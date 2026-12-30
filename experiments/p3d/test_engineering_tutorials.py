@@ -493,3 +493,37 @@ def check_vent_panel(a, job):
     assert w[40] == pytest.approx(8.65e-6, rel=.015)
     np.testing.assert_allclose(w, w[::-1], atol=.001*peak)
     check_shape(a.s, job)
+
+
+def test_drive_shaft(tmp_path):
+    with Service.blank(tmp_path/"drive-shaft") as service:
+        author(service, "drive-shaft")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        check_drive_shaft(a, job)
+
+
+def check_drive_shaft(a, job):
+    result = job["result"]
+    u, = result["fields"]
+    assert u["alias"] == "pde.u" and u["unit"] == "1"
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field="u", name="u", derived=False, mesh=u["mesh"], checksum=u["hash"])
+    spec = dict(kind="integral", source=source, level="domain", entities=[], revolved=False)
+    report = a.call("evaluate-analysis", spec=spec)
+    assert report["integral_unit"] == "m²"
+    assert report["measure"] == pytest.approx(340.2e-6, rel=.001)
+    # Prandtl's function divided by G times twist rate is refL² u.
+    # The section contains its circular core. A disk of equal area gives
+    # the Saint-Venant upper bound on the torsion constant.
+    torsion = 2 * .01**2 * report["integral"]
+    assert np.pi*.009**4/2 < torsion < report["measure"]**2/(2*np.pi)
+    assert torsion == pytest.approx(1.3658e-8, rel=.005)
+    spec = dict(kind="profile", source=source, start_m=[0, 0, 0], count=121,
+                arc=dict(plane="xy", radius_m=.0085, start_deg=0, stop_deg=360))
+    curve = a.call("evaluate-analysis", spec=spec)["primary"]
+    values = np.array([row["value"] for row in curve["samples"]])
+    assert values[0] > values[10] > 0
+    np.testing.assert_allclose(values[:-20], values[20:], atol=.001)

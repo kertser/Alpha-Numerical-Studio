@@ -1,13 +1,13 @@
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
 import { chartScale, displayUnit, fieldLabel } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { AnalysisField, CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
-import { describe, ProfileChart, XYChart } from './ScientificChart'
+import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
 import { caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import type { FieldSource } from './scene'
@@ -203,7 +203,24 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const [primaryCase, identifyCase] = useState<Reference["case"]>()
   const [referenceIssue, setReferenceIssue] = useState('')
   const request = useRef<AbortController>(null)
+  const detail = useRef<HTMLDivElement>(null)
   const answer = useRef<HTMLDivElement>(null)
+  const [evaluation, reveal] = useState(0)
+  function showAnswer() {
+    const panel = detail.current
+    const result = answer.current
+    if (!panel || !result) return
+    result.scrollTop = 0
+    // A stacked report can be taller than the entire dock. Scroll only the
+    // dock, keeping the viewport, tree and other floating editors in place.
+    if (getComputedStyle(result.parentElement!).display !== 'grid') {
+      panel.scrollTop += result.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    }
+  }
+  useLayoutEffect(() => {
+    if (detail.current) detail.current.scrollTop = 0
+  }, [epoch])
+  useLayoutEffect(showAnswer, [evaluation])
   const original = useRef<Input | undefined>(undefined)
   const retry = useRef<{ signature: string; analysis: string; key: string } | undefined>(undefined)
   const current = useRef(input)
@@ -327,7 +344,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
           setInput({ ...draft, report })
           if (draft.saved && JSON.stringify(draft.saved.spec) === JSON.stringify(spec))
             remember(bookmark(draft.saved, true))
-          requestAnimationFrame(() => answer.current?.querySelector('h3')?.scrollIntoView({ block: 'nearest' }))
+          reveal(value => value + 1)
         }
       })
       .catch((error) => { if (!controller.signal.aborted) setIssue(failureText(error)) })
@@ -404,7 +421,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         )) : <p>{index ? 'Saved queries appear here.' : 'Reading analyses…'}</p>}
         <button type="button" disabled={busy} onClick={() => reload((value) => value + 1)}>Refresh</button>
       </nav>
-      <div className="analysis-detail" data-report={!!report && !!exportable}>
+      <div ref={detail} className="analysis-detail" data-report={!!report && !!exportable}>
         {notice && <p role="status">{notice}</p>}
         {issue && <p ref={warning} role="alert">{issue}</p>}
         {queued && <div className="engineering-actions">
@@ -460,13 +477,17 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     onClick={(event) => {
                       if (event.currentTarget.form?.reportValidity()) void write()
                     }}>Save analysis</button>
+                  {report && exportable && <button type="button" className="analysis-jump" onClick={() => {
+                    showAnswer()
+                    answer.current?.focus({ preventScroll: true })
+                  }}>View result</button>}
                   {changed && <button type="button" onClick={() => open(original.current)}>Discard edits</button>}
                   {input.saved && <button type="button" onClick={() => review(true)}>Remove…</button>}
                 </div>
               </fieldset>
             </form>
             {report && exportable && (
-              <div ref={answer} className="analysis-report">
+              <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame} changePlot={plot => {
                   if (busy || !lines?.arc || report.kind !== 'profile') return
                   const arc = { ...lines.arc, plot }
@@ -488,6 +509,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   },
                 }} exports={(
                   <div className="engineering-actions">
+                    <button type="button" className="analysis-jump" onClick={() => {
+                      const panel = detail.current
+                      if (!panel) return
+                      panel.scrollTop = 0
+                      panel.querySelector<HTMLInputElement>('input[name="title"]')?.focus({ preventScroll: true })
+                    }}>Edit inputs</button>
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
                         type === 'html' ? answer.current?.querySelector('canvas')?.toDataURL('image/png') : undefined)}>
@@ -527,7 +554,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
     <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
     <PropertyFacts rows={[
       ['Integral', describe(report.integral) + ' ' + displayUnit(report.integral_unit)],
-      ['Weighted mean', describe(report.mean) + ' ' + displayUnit(report.source.quantity.unit)],
+      ['Weighted mean', reading(report.mean, displayUnit(report.source.quantity.unit))],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
@@ -586,7 +613,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
         <button type="button" onClick={() => {
           responseView.compare('difference')
           select(difference.max_absolute_index!)
-        }}>Largest |B − A| · {describe(difference.max_absolute)} {displayUnit(first.source.quantity.unit)} at {describe(difference.max_absolute_m!)} m</button>
+        }}>Largest |B − A| · {reading(difference.max_absolute, displayUnit(first.source.quantity.unit))} at {describe(difference.max_absolute_m!)} m</button>
       )}
       {graphable && first && (
         <>
@@ -624,7 +651,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
           <output aria-live="polite">
             {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{describe(first.samples[current].distance_m)} m · {series.map((curve) => {
               const value = curve.samples[current].value
-              return `${curve.label} ${value === null ? 'no value' : `${describe(value)} ${graphUnit}`}`
+              return `${curve.label} ${value === null ? 'no value' : reading(value, graphUnit)}`
             }).join(' · ')}
           </output>
         </>
@@ -690,10 +717,10 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
         ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
-        ['Time RMS', statistics ? `${describe(statistics.rms)} ${unit}` : ''],
-        ['Time standard deviation', statistics ? `${describe(statistics.standard_deviation)} ${unit}` : ''],
-        ['Time mean', statistics ? `${describe(statistics.mean)} ${unit}` : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral)} ${unit}·s` : ''],
+        ['Time RMS', statistics ? reading(statistics.rms, unit) : ''],
+        ['Time standard deviation', statistics ? reading(statistics.standard_deviation, unit) : ''],
+        ['Time mean', statistics ? reading(statistics.mean, unit) : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       <div className="analysis-chart-tools">
@@ -722,7 +749,7 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         <output aria-live="polite">
           {describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
             ? `Re ${describe(current.complex.real)} · Im ${describe(current.complex.imaginary)} ${amplitudeUnit}`
-            : current.value === null ? current.issue : `${describe(current.value)} ${unit}`}
+            : current.value === null ? current.issue : reading(current.value, unit)}
         </output>
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
           {report.phasor ? 'Show source frame' : 'Show selected frame'}

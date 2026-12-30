@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Profile, SeriesReport } from './analysisReport'
-import { describe } from './ScientificChart'
+import { describe, reading } from './ScientificChart'
 import { pickPhasor, polarPoints } from './phasorPlot'
 
 type Cursor = {active: number; select: (index: number) => void}
@@ -30,7 +30,7 @@ export function PolarProfile({ profile, active, select }: Cursor & {profile: Pro
   })
   const metric = profile.source.quantity.field === 'exterior_pressure_amplitude' ? 'Exterior pressure' : 'Value'
   return <PolarCanvas samples={samples} positiveAngles={profile.arc!.start_deg >= 0} label="Polar field profile" title={profile.arc!.plane.toUpperCase() + ' · ' + metric + ' (' + unit + ')'}
-    current={describe(angle_deg!) + '°'} detail={value === null ? 'Outside the field' : describe(value) + ' ' + unit}
+    current={describe(angle_deg!) + '°'} detail={value === null ? 'Outside the field' : reading(value, unit)}
     active={active} select={select} connect />
 }
 

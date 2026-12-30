@@ -75,3 +75,5 @@ Engineering Analysis plots finite-distance acoustic pressure patterns from archi
 Explore bending in the vented enclosure panel lesson. Display the deflected plate or a bending mode over its reference outline, save the plot directly from Results and inspect small deflections in micrometres on the profile chart.
 
 Save contour levels, velocity arrows or streamline seeds with a project plot. Reopen a prior version from Plot options after changing the local view.
+
+Estimate shaft torsional rigidity in the six-lobe drive lesson. Integrate the Prandtl function and inspect its sixfold symmetry on a polar plot. Compare both outlets of the flow distributor directly. Compact analysis panels now show the answer after evaluation and provide a shortcut back to the inputs.

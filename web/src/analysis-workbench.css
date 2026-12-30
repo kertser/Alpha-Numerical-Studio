@@ -64,6 +64,9 @@
   min-inline-size: 0;
 }
 @container analysis (min-width: 65rem) and (min-height: 25rem) {
+  .analysis-jump {
+    display: none;
+  }
   .analysis-detail[data-report='true'] {
     display: flex;
     flex-direction: column;

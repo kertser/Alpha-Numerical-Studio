@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_drive_shaft(rows):
+    for key in ("node:physics.pde", "node:pde.cfeq", "node:pde.dir", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] += ["tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_drive_shaft"
+        row["interaction"] += " and experiments/p3d/design-review/drive-polar.png"
+        row["limitation"] += " Prandtl lesson for a simply connected solid shaft in uniform twist."
+
+
 def record_overlay_history(rows):
     for node in ("arrow", "streamline", "contour"):
         row = rows["node:plot." + node]
@@ -939,6 +948,7 @@ def inventory(main, extended, baseline):
     record_exterior_pressure(ledger["rows"])
     record_panel(ledger["rows"])
     record_overlay_history(ledger["rows"])
+    record_drive_shaft(ledger["rows"])
     return ledger
 
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {tutorialAnalysis} from './tutorialAnalysis.ts'
+import {tutorialAnalysis, tutorialAnalyses} from './tutorialAnalysis.ts'
 
 test('a tutorial plot takes its source only from a compatible selected solution', () => {
   const native = {name: 'displacement', association: 'point', components: ['x', 'y'], hash: 'checksum', mesh: 'mesh'}
@@ -22,4 +22,18 @@ test('electrostatics lessons distinguish a unit terminal mode from the imposed f
   assert.equal(spec.count, 61)
   assert.deepEqual(spec.start_m, [.01, 0, 0])
   assert.deepEqual(spec.end_m, [.04, 0, 0])
+})
+
+test('linked analyses use the chosen archive and reject a different PDE dimension', () => {
+  const solve = (id, field) => tutorialAnalyses(id, {fields: [{association: 'point', mesh: 'grid', hash: 'hash', ...field}]}, 'solve', 'vtu', 9)
+  const scalar = {name: 'u', unit: '1', dimension: 2}
+  const [integral, arc] = solve('drive-shaft', scalar)
+  assert.equal(integral.spec.kind, 'integral')
+  assert.equal(arc.spec.arc.radius_m, .0085)
+  assert.equal(arc.spec.source.checksum, 'hash')
+  assert.deepEqual(solve('drive-shaft', {...scalar, dimension: 3}), [])
+  const [upper, lower] = solve('splitter', {name: 'velocity', components: ['x', 'y']})
+  assert.equal(upper.spec.source.name, 'x')
+  assert.equal(upper.spec.start_m[1], -lower.spec.end_m[1])
+  assert.equal(upper.spec.end_m[1], -lower.spec.start_m[1])
 })

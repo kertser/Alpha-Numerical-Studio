@@ -3,7 +3,7 @@ import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
-import { tutorialAnalysis } from './tutorialAnalysis'
+import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath } from './scene'
@@ -731,23 +731,23 @@ export function DatasetView({
     [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
   const acoustic = data.fields?.find(f => f.name === 'acoustic_phasor' && f.dimension === 3)
-  const lesson =
-    workbench &&
-    tutorialAnalysis(
+  const lessons = workbench ? tutorialAnalyses(
       document.documentElement.dataset.tutorial ?? '',
       data,
       run,
       artifact,
       revision,
       historyAxis,
-    )
+    ) : []
   return (
     <>
-      {lesson && onAnalyze && (
-        <button type="button" onClick={() => onAnalyze(lesson)}>
-          Tutorial plot · {lesson.title}
-        </button>
-      )}
+      {onAnalyze && lessons.length > 0 && <div className="engineering-actions">
+        {lessons.map(lesson => (
+          <button key={lesson.title} type="button" onClick={() => onAnalyze(lesson)}>
+            {lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot'} · {lesson.title}
+          </button>
+        ))}
+      </div>}
       <h4>
         {data.fields?.[0].layout?.startsWith('OpenFOAM')
           ? 'Reconstructed nodal fields'

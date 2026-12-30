@@ -18,6 +18,26 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "drive-shaft": Tutorial(
+        "Six-lobe drive shaft", "Coefficient PDE", "Stationary", 20,
+        "Estimate the torsion constant of a solid drive shaft using the Prandtl stress function. "
+        "The section has six drive teeth with chamfered tips and relieved roots. "
+        "Assume uniform twist away from the ends in an isotropic linear elastic material.",
+        "The integral is about 6.83 × 10⁻⁵ m². With refL = 10 mm this gives J ≈ 13 655 mm⁴. "
+        "A round core of radius 9 mm gives 10 306 mm⁴. The teeth add about 32% to the torsional rigidity "
+        "at fixed shear modulus. The model excludes contact loads and local stresses in the drive teeth.",
+        ("Inspect the root and tip radii. Follow the rotated teeth into the union. All 54 exterior edges have u = 0.",
+         "The stress function divided by shear modulus and twist per length is refL² u. "
+         "Set −∇²u = 2/refL² by using c = coef and f = 2 coef/refL². Inspect these expressions in Coefficient Form PDE.",
+         "Build the mesh and solve. Choose 11 contour levels in Results. Look for sixfold symmetry and a maximum near 0.456.",
+         "Open Tutorial analysis · Section integral. Evaluate over all domains. Multiply the integral by 2 refL² "
+         "to obtain J in m⁴. Multiply by 10¹² for mm⁴ and compare with π rootR⁴ / 2 for the round core.",
+         "Evaluate Tutorial plot · Sixfold symmetry. On the 8.5 mm circle compare 0°, 30° and 60°. "
+         "The first and last point face teeth. The lower value at 30° faces the gap.",
+         "Reduce maximum mesh size from 0.4 to 0.25 mm and minimum to 0.125 mm. Rebuild and solve. "
+         "Compare both integrals and check that J changes by less than 1%."),
+        "drive-shaft", "Advanced", "Engineering tutorials",
+    ),
     "vent-panel": Tutorial(
         "Vented enclosure panel", "Plate bending", "Stationary", 15,
         "Estimate the transverse deflection of a 240 × 160 mm aluminium panel under a sustained 3g acceleration. "
@@ -199,7 +219,7 @@ TUTORIALS = {
          "Mesh and solve. On the pressure plot select Velocity → Streamlines. Start at X = 10% and compare both branches.",
          "Move the seed line to X = 83%, then switch to Arrows. Line count does not measure flow. Plot axial velocity.",
          "Evaluate Tutorial plot · Upper outlet velocity. The profile integral is flow per unit depth.",
-         "Move Y from 0.027 and 0.033 m to −0.033 and −0.027 m. Compare the lower branch integral."),
+         "Open Tutorial plot · Lower outlet velocity. Evaluate and compare both integrals at the same X station."),
         "splitter", "Intermediate", "Engineering tutorials",
     ),
     "busbar": Tutorial(
@@ -348,6 +368,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "drive-shaft": ("pde", .024, .024, None),
         "flow-cell": ("spf", .04, .02, .006),
         "labyrinth": ("tds", .06, .024, None),
         "pot-magnet": ("mf", .064, .098, None),
@@ -390,7 +411,22 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "vent-panel":
+    if key == "drive-shaft":
+        edit("parameters", rows=[dict(name="rootR", expr="9[mm]"), dict(name="tipR", expr="12[mm]"),
+                                 dict(name="refL", expr="10[mm]"), dict(name="coef", expr="1e-4[m^2/s]")])
+        hub = named(edit("insert", parent=geom, kind="geom.circle", fields=dict(r="rootR")), "Solid core")
+        tooth = [("rootR-1[mm]", -3.2), ("rootR+0.1[mm]", -2.5), ("tipR-0.6[mm]", -2.3),
+                 ("tipR-0.2[mm]", -1.8), ("tipR", 0), ("tipR-0.2[mm]", 1.8),
+                 ("tipR-0.6[mm]", 2.3), ("rootR+0.1[mm]", 2.5), ("rootR-1[mm]", 3.2)]
+        teeth = []
+        for i in range(6):
+            part = outline(tooth, title=f"Tooth {i+1}")
+            if i:
+                part = edit("insert", parent=geom, kind="geom.rotate", fields=dict(input=[part], angle=str(60*i)))
+            teeth.append(part)
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[hub, *teeth], interior=False)),
+              "Drive section")
+    elif key == "vent-panel":
         edit("parameters", rows=[dict(name="gauge", expr="1.5[mm]"), dict(name="cut", expr="4[mm]"),
                                  dict(name="sheetDensity", expr="2700[kg/m^3]")])
         panel = outline([(0, 12), (12, 0), (228, 0), (240, 12), (240, 148),
@@ -537,7 +573,9 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "pot-magnet":
+    if key == "drive-shaft":
+        require(len(build["entities"]["domain"]) == 1 and len(build["entities"]["boundary"]) == 54, "tutorial-topology")
+    elif key == "pot-magnet":
         require(len(build["entities"]["domain"]) == 4, "tutorial-topology")
     elif key == "bushing":
         left = ends(.01)
@@ -673,6 +711,9 @@ def author(service, key):
         assign("plate.lemm", [], h="10[mm]")
         assign("plate.clamped", [edge["number"] for edge in build["entities"]["boundary"]])
         assign("plate.load", [1], q="1[kPa]")
+    elif key == "drive-shaft":
+        assign("pde.cfeq", [], c="coef", a="0", f="2*coef/(refL*refL)", da="1", bx="0", by="0")
+        assign("pde.dir", [item["number"] for item in build["entities"]["boundary"]], r="0")
     elif key == "scalar":
         assign("pde.cfeq", [], c="1e-3[m^2/s]", a="0", f="0", da="1", bx="0", by="0", bz="0")
         assign("pde.dir", left, r="0")
@@ -714,7 +755,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

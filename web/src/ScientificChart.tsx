@@ -3,6 +3,8 @@ import './spatial-probe.css'
 
 export type ProfileSample = { angle_deg?: number; distance_m: number; xyz_m: number[]; value: number | null }
 export const describe = (n: number) => Number(n.toPrecision(7)).toString()
+export const reading = (value: number, unit: string) =>
+  unit && unit !== '1' ? describe(value) + ' ' + unit : describe(value)
 const inset = { x: 76, y: 16, right: 12, bottom: 28 }
 const identity = (value: number) => value
 

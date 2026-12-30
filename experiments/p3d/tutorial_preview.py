@@ -58,6 +58,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "drive-shaft": ("u", 1, "Prandtl · u"),
         "vent-panel": ("deflection", 1, "Deflection · µm"),
         "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),

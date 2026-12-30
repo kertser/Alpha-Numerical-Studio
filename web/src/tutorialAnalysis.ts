@@ -9,6 +9,7 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['scalar', { title: 'Scalar potential', field: 'u', start_m: [0, .005, .005], end_m: [.04, .005, .005] }],
   ['vent-panel', { title: 'Central web deflection', field: 'deflection', count: 81,
     start_m: [.12, 0, 0], end_m: [.12, .16, 0] }],
   ['labyrinth', { title: 'Central passage', field: 'concentration', count: 97,
@@ -49,6 +50,18 @@ const templates = new Map<string, Template>([
 // availability and checksums always come from the selected archived dataset.
 export function tutorialAnalysis(id: string, data: Dataset, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'drive-shaft' && !historyAxis) {
+    const u = data.fields?.find(item => item.name === 'u' && item.dimension === 2 &&
+      item.association === 'point' && item.unit === '1' && !item.axes)
+    if (!u) return
+    return {
+      title: 'Section integral',
+      spec: {
+        kind: 'integral', level: 'domain', entities: [], revolved: false,
+        source: { run, artifact, revision, field: u.name, mesh: u.mesh, checksum: u.hash, name: u.name, derived: false },
+      },
+    }
+  }
   const template = templates.get(id)
   if (!template || template.history_axis !== historyAxis) return
   const { title, field, quantity, ...location } = template
@@ -62,4 +75,26 @@ export function tutorialAnalysis(id: string, data: Dataset, run: string, artifac
         name: quantity ?? field, derived: quantity === 'Magnitude', frame: native.axes ? native.frame : undefined },
     },
   }
+}
+
+export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): AnalysisDraft[] {
+  const main = tutorialAnalysis(...args)
+  if (!main) return []
+  const { spec } = main
+  if (args[0] === 'drive-shaft' && spec.kind === 'integral') {
+    return [main, {
+      title: 'Sixfold symmetry',
+      spec: {
+        kind: 'profile', source: spec.source, start_m: [0, 0, 0], count: 121,
+        arc: { plane: 'xy', radius_m: .0085, start_deg: 0, stop_deg: 360, plot: 'polar' },
+      },
+    }]
+  }
+  if (args[0] === 'splitter' && spec.kind === 'profile') {
+    return [main, {
+      title: 'Lower outlet velocity',
+      spec: { ...spec, start_m: [.15, -.033, 0], end_m: [.15, -.027, 0] },
+    }]
+  }
+  return [main]
 }
