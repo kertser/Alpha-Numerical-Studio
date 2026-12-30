@@ -75,7 +75,9 @@ function DetectorSpectrum({ client, run, artifact, report, index, select }: {
   </section>
 }
 
-export function ArchivedReport({ client, current, job, open, view, update, analyze }: {
+export function ArchivedReport({ client, current, job, open, view, update, analyze, doseView, saveDoseView }: {
+  doseView?: import('./particleDistribution').DoseView
+  saveDoseView: (view: import('./particleDistribution').DoseView) => void
   current: number
   analyze: (draft: AnalysisDraft) => void
   client: Client; job: Job; open: (run: string) => void; view?: OpticalView; update: (view: OpticalView) => void
@@ -106,6 +108,6 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
       <OpticalReport report={report.optical} />
     </>}
     {report.dose && <ParticleDoseReport client={client} artifact={report.artifact}
-      report={report.dose} run={job.run} open={open} expanded />}
+      report={report.dose} initial={doseView} remember={saveDoseView} run={job.run} open={open} expanded />}
   </article>
 }

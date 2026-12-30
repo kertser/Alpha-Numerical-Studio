@@ -313,6 +313,14 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_interval_rates(rows):
+    for key in ("node:results.dose", "register:O7"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/dose.py", "web/src/particleDistribution.ts"]
+        row["interaction"] += " and experiments/p3d/design-review/rate.png"
+        row["limitation"] += " History fluence rates are averages over fully covered recorded intervals."
+
+
 def record_chemical_volume(rows):
     for key in ("file:app/core/photochemistry.py", "register:O8"):
         row = rows[key]
@@ -997,6 +1005,7 @@ def inventory(main, extended, baseline):
     record_magnetic_vectors(ledger["rows"])
     record_ray_profile(ledger["rows"])
     record_chemical_volume(ledger["rows"])
+    record_interval_rates(ledger["rows"])
     return ledger
 
 

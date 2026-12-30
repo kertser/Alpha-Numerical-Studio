@@ -364,7 +364,6 @@ dialog.materialLibrary[open] {
 .cad .mlSpectrum svg {
   width: 100%;
   height: auto;
-  aspect-ratio: 400 / 184;
   color: var(--text);
   display: block;
   font-size: 13px;
@@ -457,12 +456,6 @@ dialog.materialLibrary[open] {
   background: repeating-linear-gradient(90deg, #a55719 0 4px, transparent 4px 6px);
 }
 
-@media (max-height: 800px) {
-  .cad .mlSpectrum svg {
-    width: min(100%, 51vh);
-    margin-inline: auto;
-  }
-}
 
 .mlFooter .mlDomainActions {
   display: inline-flex;

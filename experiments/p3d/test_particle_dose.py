@@ -83,6 +83,10 @@ def test_foundation_14_particles_to_spectral_dose(tmp_path):
         assert history["samples_J_m2"][0] == 0
         assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][0]["exposure_J_m2"][2])
         assert history["covered_s"] == pytest.approx(history["elapsed_s"])
+        other = a.call("exposure-history", run=job["run"], artifact=result["artifact"], particle=2, band=1)
+        np.testing.assert_allclose(history["all_bands_J_m2"],
+                                   np.add(history["samples_J_m2"], other["samples_J_m2"]))
+        assert history["all_bands_J_m2"][-1] == pytest.approx(report["all_bands"]["exposure_J_m2"][2])
         assert np.all(np.diff(history["samples_J_m2"]) >= 0)
         verify_modulation(a, flow["run"], light["run"], report)
 

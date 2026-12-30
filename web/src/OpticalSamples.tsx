@@ -1,5 +1,5 @@
 import { useDisplay } from './Display'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { download } from './api'
 import { opticalSamples } from './optical'
 
@@ -58,6 +58,17 @@ export function SpectrumChart({
   timeAxis?: string
 }) {
   const display = useDisplay()
+  const container = useRef<HTMLElement>(null)
+  const [width, resize] = useState(400)
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width) resize(Math.max(280, Math.floor(entry.contentRect.width)))
+    })
+    observer.observe(container.current!)
+    return () => observer.disconnect()
+  }, [])
+  const span = width - 112
+  const centre = 92 + span / 2
   const [column, choose] = useState(1)
   const [cursor, select] = useState(0)
   const [zoom, setZoom] = useState(1)
@@ -87,7 +98,7 @@ export function SpectrumChart({
     const compareY = compare.map((r) => (logAxis ? Math.log10(r[column]) : r[column]))
     const low = Math.min(...y, ...compareY),
       high = Math.max(...y, ...compareY)
-    const px = (v: number) => (left === right ? 228 : 78 + (300 * (v - left)) / (right - left))
+    const px = (v: number) => (left === right ? centre : 92 + (span * (v - left)) / (right - left))
     const py = (v: number) => (high === low ? 82 : 146 - (128 * (v - low)) / (high - low))
     return {
       visible,
@@ -103,10 +114,11 @@ export function SpectrumChart({
       py,
       points: visible.map((r, i) => px(r[0]).toFixed(3) + ',' + py(y[i]).toFixed(3)).join(' '),
     }
-  }, [rows, first, count, column, logAxis, comparison, zoom])
+  }, [rows, first, count, column, logAxis, comparison, zoom, centre, span])
   const axis = unit === 'K' ? 'Temperature' : unit === 's' ? timeAxis || 'Elapsed time' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
+  const matched = comparison?.rows[index]?.[0] === row[0] ? comparison.rows[index][column] : undefined
   const tableRows = compareTable && comparison ? plot.compare : plot.visible
   const tablePage = Math.max(0, Math.min(page, Math.ceil(tableRows.length / 100) - 1))
   const exportData = () => {
@@ -128,7 +140,7 @@ export function SpectrumChart({
     )
   }
   return (
-    <section className="mlSpectrum" aria-label={ariaLabel ?? (property ? 'Temperature fit samples' : 'Optical samples')}>
+    <section ref={container} className="mlSpectrum" aria-label={ariaLabel ?? (property ? 'Temperature fit samples' : 'Optical samples')}>
       <div className="mlSpectrumTools">
         {columns.length > 1 ? (
           <select
@@ -199,14 +211,14 @@ export function SpectrumChart({
         </div>
       ) : (
         <svg
-          viewBox="0 0 400 184"
+          viewBox={`0 0 ${width} 184`}
           role="img"
           aria-label={title + ' by ' + axis.toLowerCase() + ' (' + unit + ')'}
           onPointerMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect()
-            const x = ((e.clientX - rect.left) * 400) / rect.width
-            if (x < 78 || x > 378) return
-            const target = plot.left + ((x - 78) * (plot.right - plot.left)) / 300
+            const x = ((e.clientX - rect.left) * width) / rect.width
+            if (x < 92 || x > 92 + span) return
+            const target = plot.left + ((x - 92) * (plot.right - plot.left)) / span
             let nearest = 0
             for (let i = 1; i < count; i++)
               if (Math.abs(plot.visible[i][0] - target) < Math.abs(plot.visible[nearest][0] - target))
@@ -219,21 +231,21 @@ export function SpectrumChart({
             const value = plot.low + (i * (plot.high - plot.low)) / 4
             return (
               <g key={i}>
-                <path d={'M78 ' + y + 'H378'} stroke="var(--line)" />
+                <path d={`M92 ${y}H${92 + span}`} stroke="var(--line)" />
                 {(plot.low !== plot.high || i === 2) && (
-                  <text x="72" y={y + 4} textAnchor="end">
+                  <text x="86" y={y + 4} textAnchor="end">
                     {tick(logAxis ? 10 ** value : value)}
                   </text>
                 )}
-                {(plot.left !== plot.right || i === 2) && (
-                  <text x={78 + 75 * i} y="163" textAnchor="middle">
+                {(plot.left === plot.right ? i === 2 : i === 0 || i === 4 || span >= (i === 2 ? 350 : 580)) && (
+                  <text x={92 + span * i / 4} y="163" textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}>
                     {tick(plot.left + (i * (plot.right - plot.left)) / 4)}
                   </text>
                 )}
               </g>
             )
           })}
-          <text x="228" y="180" textAnchor="middle">
+          <text x={centre} y="180" textAnchor="middle">
             {axis} ({unit})
           </text>
           <polyline points={plot.points} stroke="var(--teal)" strokeWidth="1.8" fill="none" />
@@ -247,6 +259,8 @@ export function SpectrumChart({
             />
           )}
           <path d={'M' + plot.px(row[0]) + ' 18V146'} stroke="var(--muted)" />
+          {matched !== undefined && <circle cx={plot.px(row[0])}
+            cy={plot.py(logAxis ? Math.log10(matched) : matched)} r="3.5" fill="#a55719" />}
           <circle
             cx={plot.px(row[0])}
             cy={plot.py(logAxis ? Math.log10(row[column]) : row[column])}
@@ -275,9 +289,11 @@ export function SpectrumChart({
       )}
       <output>
         {tick(row[0])} {unit} ·{' '}
+        {matched !== undefined && seriesName && seriesName + ' · '}
         {property
           ? tick(row[1]) + ' ' + property.unit
           : columns.map((c, i) => c + ' = ' + tick(row[i + 1])).join(' · ')}
+        {matched !== undefined && comparison && <> · {comparison.name} · {tick(matched)} {property?.unit}</>}
       </output>
       <input
         type="range"

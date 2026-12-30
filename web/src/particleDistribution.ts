@@ -50,3 +50,53 @@ export function exposurePairs(recovered: Observation[], outlet?: number) {
     return [{ ...p, exposure: p.exposure, rate: p.residence > 0 && Number.isFinite(rate) ? rate : null }]
   }).sort((a, b) => a.residence - b.residence || a.id - b.id)
 }
+
+export type ExposureTrack = {
+  particle: number; band: number | null
+  start_s?: number | null; elapsed_s: number[]; covered_s: number[]
+  samples_J_m2: number[]; all_bands_J_m2?: number[] | null
+  coverage: 'complete' | 'lower_bound' | 'undefined'
+}
+
+// A recorded chord gives an interval average, never an instantaneous field.
+// A partial interval cannot distinguish a dark region from missing coverage.
+export function exposureIntervals(track: ExposureTrack, absolute: boolean) {
+  const { elapsed_s: time, covered_s: covered, samples_J_m2: band, all_bands_J_m2: all } = track
+  const origin = absolute ? track.start_s ?? 0 : 0
+  return time.slice(1).map((end, i) => {
+    const dt = end - time[i]
+    const known = covered[i + 1] - covered[i]
+    const tolerance = 1e-12 * dt + 8 * Number.EPSILON * end
+    const complete = dt > 0 && known > 0 && Math.abs(known - dt) <= tolerance
+    const rate = (values: number[]) => {
+      if (!complete) return null
+      const mean = (values[i + 1] - values[i]) / dt
+      return Number.isFinite(mean) && mean >= 0 ? mean : null
+    }
+    return { start: origin + time[i], end: origin + end, coordinate: origin + time[i] + dt / 2,
+      covered: known, value: rate(band), total: all ? rate(all) : null }
+  })
+}
+
+export type DoseView = {
+  band: string; metric: string; outlet: string; count: number; bin?: number
+  particle: number; history: boolean; flowClock: boolean
+  compare: boolean; rate: boolean; cursor: number
+}
+
+export function restoreDoseView(saved: DoseView | undefined, bands: number, particles: number[], outlets: number[]): DoseView {
+  const count = saved && [5, 10, 20].includes(saved.count) ? saved.count : 10
+  const band = saved?.band ?? 'all'
+  const metric = saved?.metric ?? 'dose'
+  const outlet = saved?.outlet ?? ''
+  return {
+    count, band: typeof band === 'string' && /^(0|[1-9]\d*)$/.test(band) && Number(band) < bands ? band : 'all',
+    metric: ['dose', 'time', 'pairs'].includes(metric) ? metric : 'dose',
+    outlet: outlets.some(id => id > 0 && String(id) === outlet) ? outlet : '',
+    bin: saved?.bin != null && Number.isInteger(saved.bin) && saved.bin >= 0 && saved.bin < count ? saved.bin : undefined,
+    particle: saved && particles.includes(saved.particle) ? saved.particle : particles[0],
+    history: saved?.history === true, flowClock: saved?.flowClock === true,
+    compare: saved?.compare !== false, rate: saved?.rate === true,
+    cursor: saved && Number.isSafeInteger(saved.cursor) && saved.cursor >= 0 ? saved.cursor : 0,
+  }
+}

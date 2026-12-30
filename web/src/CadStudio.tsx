@@ -59,6 +59,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { download, type Client } from './api'
 import { uploadCad } from './cadUpload'
+import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
 import type { ParticlePath } from './scene'
 import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
@@ -167,6 +168,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         result?: ResultView
         showResult?: boolean
         reportRun?: string
+        doseView?: { run: string; artifact: string; view: DoseView }
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
         analysis?: AnalysisBookmark
@@ -198,6 +200,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
+  const [doseView, saveDoseView] = useState(stored?.doseView)
   const [optical, saveOptical] = useState(stored?.optical)
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
   const [views] = useState(() => ({
@@ -850,7 +853,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: style.mode,
         edges: style.edges,
         result: lastResult,
-        optical,
+        optical, doseView,
         reportRun: scientific?.area === 'Results' && !asset ? reportJob?.run : undefined,
         showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
       },
@@ -883,7 +886,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
-    optical,
+    optical, doseView,
     reportJob?.run,
     scientific?.area,
     flowEdits,
@@ -4310,6 +4313,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
   const displayLayer = activeReport ? (
     <ArchivedReport current={base} key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
+      doseView={doseView?.run === activeReport.run && doseView.artifact === activeReport.result?.artifact ? doseView.view : undefined}
+      saveDoseView={(view) => saveDoseView({ run: activeReport.run, artifact: activeReport.result!.artifact!, view })}
       view={optical?.run === activeReport.run && optical.artifact === activeReport.result?.artifact ? optical.view : undefined}
       update={(view) => saveOptical({ run: activeReport.run, artifact: activeReport.result!.artifact!, view })} />
   ) : activeRepair ? (

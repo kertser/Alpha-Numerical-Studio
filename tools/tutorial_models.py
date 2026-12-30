@@ -89,7 +89,7 @@ TUTORIALS = {
          "Expand Particle radiant exposure. Select the flow and Apply tutorial illumination. Undo restores the flow setup.",
          "Check the normal source on the roof and the detector on the floor. Solve the editable two-line optical study.",
          "Return to Particle radiant exposure. Select the flow and optical results and Calculate exposure.",
-         "Compare outlet distributions. Select Exposure vs residence time and open a track history. Inspect the stopped particle separately.",
+         "Compare outlet distributions. Select 254 nm and open a particle history. Compare the two curves, then inspect Interval fluence rate. Check the stopped particle separately.",
          "Keep both archives. Set Source power to Time schedule and use 50% at every time. Recalculate exposure "
          "and check that both bands halve while travel times stay fixed."),
         "flow-cell", "Advanced", "Engineering tutorials",

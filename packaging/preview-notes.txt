@@ -87,3 +87,5 @@ Inspect magnetic flux density, magnetic field strength and current density in sa
 Follow a saved ray in 3D and on a packet power graph. Jump between turns, inspect incoming direction and export path length and power ratios. Compact layouts retain the active report when resizing.
 
 Explore predicted photochemical amount on the measurement grid. Inspect slices, profiles and volume totals with optical batch errors. Reopen the last section of a saved analysis and export profiles with calibration identifiers.
+
+Compare a particle’s spectral exposure with its full history. Inspect average fluence rates on fully covered time intervals and reopen the last particle, wavelength and distribution for the same result. The UV flow cell lesson includes the comparison.

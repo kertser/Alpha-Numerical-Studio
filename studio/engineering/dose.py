@@ -125,9 +125,14 @@ def history(command, blob):
     exposure = series["exposure_J_m2"][first:end]
     band = command.band
     require(band is None or band < exposure.shape[1], "missing-wavelength-band")
-    exposure = exposure.sum(axis=1) if band is None else exposure[:, band]
+    total = exposure.sum(axis=1)
+    selected = total if band is None else exposure[:, band]
     elapsed = series["elapsed_s"][first:end]
     covered = series["covered_s"][first:end]
+    require(all(np.isfinite(a).all() and a[0] == 0 and np.all(np.diff(a) >= 0)
+                for a in (elapsed, covered, total, selected)) and np.all(covered <= elapsed)
+            and np.all(total >= selected), "exposure-history-unavailable")
     return dict(start_s=float(series["start_s"][i]) if "start_s" in series else None,
-                elapsed_s=elapsed.tolist(), covered_s=covered.tolist(), samples_J_m2=exposure.tolist(),
+                elapsed_s=elapsed.tolist(), covered_s=covered.tolist(), samples_J_m2=selected.tolist(),
+                all_bands_J_m2=total.tolist() if band is not None else None,
                 coverage=result.observations["coverage"][i], particle=command.particle, band=band)

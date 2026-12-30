@@ -26911,7 +26911,7 @@
    "state": "Partially qualified",
    "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power",
    "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/pairs-compact.png",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/rate.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
@@ -26922,9 +26922,11 @@
     "studio/core/optical_fields.py",
     "web/src/OpticalPower.tsx",
     "web/src/ExposurePairs.tsx",
-    "studio/core/backends/openfoam/convert.py"
+    "studio/core/backends/openfoam/convert.py",
+    "studio/engineering/dose.py",
+    "web/src/particleDistribution.ts"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. History fluence rates are averages over fully covered recorded intervals."
   },
   "node:results.particles": {
    "extended": {
@@ -33130,7 +33132,7 @@
    "state": "Partially qualified",
    "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure > Source power",
    "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/exposure-clock.png and experiments/p3d/design-review/rate.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
@@ -33139,9 +33141,11 @@
     "web/src/ParticleDose.tsx",
     "web/src/particleDistribution.ts",
     "studio/core/optical_fields.py",
-    "web/src/OpticalPower.tsx"
+    "web/src/OpticalPower.tsx",
+    "studio/engineering/dose.py",
+    "web/src/particleDistribution.ts"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open. Time modulation assumes a common scalar factor and fixed spatial and spectral shape. History fluence rates are averages over fully covered recorded intervals."
   },
   "register:O8": {
    "r0": {
