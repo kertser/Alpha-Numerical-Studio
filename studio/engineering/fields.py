@@ -510,12 +510,13 @@ def flow_catalogue(result, blob, seal):
             if p:
                 observed, pressure = field_record(sol, "pressure", base["component"], with_array=True)
                 require(observed == p, "field-mismatch")
-                concentration = None
-                species = next((f for f in result["fields"] if f["name"] == "concentration"), None)
-                if species:
-                    actual, concentration = field_record(sol, "concentration", base["component"], with_array=True)
-                    require(actual == species, "field-mismatch")
-                balance = meridian.balance(sol, velocity, pressure, concentration)
+                scalar = next((f for f in result["fields"] if f["name"] in ("concentration", "temperature")), None)
+                transported = {}
+                if scalar:
+                    key = scalar["name"]
+                    actual, transported[key] = field_record(sol, key, base["component"], with_array=True)
+                    require(actual == scalar, "field-mismatch")
+                balance = meridian.balance(sol, velocity, pressure, **transported)
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
             record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,

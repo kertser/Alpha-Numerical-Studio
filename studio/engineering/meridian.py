@@ -29,7 +29,7 @@ def transported(speed, weights, scalar, flux, tolerance):
     return rate, mixed, two_way
 
 
-def balance(sol, velocity, pressure, concentration=None):
+def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
     """Orient each exterior edge from its unique incident triangle."""
     if sol.sdim != 2 or sol.moving or len(sol.topo.bulk) != 1:
         return
@@ -59,6 +59,7 @@ def balance(sol, velocity, pressure, concentration=None):
     if not exterior or any(len(nodes) != 1 for nodes in exterior.values()):
         return
     rows = []
+    scalar = temperature if temperature is not None else concentration
     tolerance = np.max(np.abs(velocity))*1e-9
     for number, blocks in sorted(sol.topo.bnd.items()):
         cells = np.vstack([block for _, block in blocks])
@@ -82,11 +83,14 @@ def balance(sol, velocity, pressure, concentration=None):
             return
         rows.append(dict(boundary=int(number), label=None, pressure_Pa=mean, outward=flux,
                          measure=measure))
-        if concentration is not None:
-            rate, mixed, two_way = transported(speed, weights, concentration[cells], flux, tolerance)
+        if scalar is not None:
+            rate, mixed, two_way = transported(speed, weights, scalar[cells], flux, tolerance)
             if not math.isfinite(rate) or mixed is not None and not math.isfinite(mixed):
                 return
-            rows[-1].update(advective=rate, mixed_mol_m3=mixed, backflow=two_way)
+            if temperature is not None:
+                rows[-1].update(mixed_K=mixed, backflow=two_way)
+            else:
+                rows[-1].update(advective=rate, mixed_mol_m3=mixed, backflow=two_way)
     if rows:
         return dict(revolved=revolved, unit="m^3/s" if revolved else "m^2/s", boundaries=rows,
                     net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)

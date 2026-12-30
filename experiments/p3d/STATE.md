@@ -1001,3 +1001,14 @@ Two-way or negligible flow suppresses the mixed value. These are advective
 rates, excluding diffusion. Chromium showed six streamlines on the reopened
 concentration field. The exported inlet rate was −7.854e−8 mol/s at
 4.7124 mL/min and 1 mol/m³. See design-review/transport-ports.png.
+
+### Forced heat convection on sections
+
+A stationary laminar or Stokes velocity now drives Nonisothermal Flow
+on a single planar or meridional fluid region. The existing −Z buoyancy
+setting remains spatial only. In test_convection.py the nodal temperature
+follows 300 + 100y K within 10 µK. Equal conductive rates cancel and
+ρCp Q ΔT matches the volume source within 5 ppm on each mesh.
+With a single inlet and outlet the comparison opens with both selected.
+Chromium at 1240 × 750 showed a 4 K rise and six streamlines on the
+temperature plot. See design-review/thermal-ports.png.

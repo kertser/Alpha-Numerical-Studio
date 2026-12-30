@@ -202,7 +202,7 @@ type FlowBalanceReport = {
   pressure_drop_Pa: number | null
   net_outward: number
   boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number
-    advective?: number; mixed_mol_m3?: number | null; backflow?: boolean }[]
+    advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean }[]
 }
 type ResolvedInlet = {
   boundary: number
@@ -3412,22 +3412,42 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   const [rate, chooseRate] = useState('m³/s')
   const volume = report.unit === 'm^3/s'
   const species = report.boundaries.every(row => row.advective !== undefined)
+  const thermal = report.boundaries.some(row => 'mixed_K' in row)
   const molarUnit = volume ? 'mol/s' : 'mol/(m·s)'
   const unit = volume ? rate : 'm²/s'
   const scale = volume ? volumeRates.get(rate)! : 1
   const flowText = (value: number) => (value * scale).toPrecision(5)
-  const [from, chooseFrom] = useState('')
-  const [to, chooseTo] = useState('')
+  const mixedPorts = report.boundaries.filter(row => (row.mixed_K ?? row.mixed_mol_m3) != null || row.backflow)
+  const compact = mixedPorts.length > 0 && report.boundaries.length > 6 && mixedPorts.length < report.boundaries.length
+  const [showAll, expand] = useState(false)
+  const visible = compact && !showAll ? mixedPorts : report.boundaries
+  const uniquePort = (sign: number) => {
+    const ports = mixedPorts.filter(row => sign * row.outward > 0 && !row.backflow)
+    return ports.length === 1 ? String(ports[0].boundary) : ''
+  }
+  const [from, chooseFrom] = useState(() => uniquePort(-1))
+  const [to, chooseTo] = useState(() => uniquePort(1))
   const rowName = (row: FlowBalanceReport['boundaries'][number]) =>
     [row.label, 'Boundary ' + row.boundary].filter(Boolean).join(' · ')
   const inlet = report.boundaries.find((row) => String(row.boundary) === from)
   const outlet = report.boundaries.find((row) => String(row.boundary) === to)
   const drop = inlet && outlet && inlet !== outlet ? inlet.pressure_Pa - outlet.pressure_Pa : undefined
+  const changes: [string, string][] = []
+  if (drop !== undefined && inlet && outlet) {
+    const roundoff = 8 * Number.EPSILON * Math.max(Math.abs(inlet.pressure_Pa), Math.abs(outlet.pressure_Pa))
+    changes.push(['Pressure drop', Math.abs(drop) <= roundoff ? '≈ 0 Pa' : drop.toPrecision(6) + ' Pa'])
+    if (inlet.mixed_K != null && outlet.mixed_K != null)
+      changes.push(['Temperature change', (outlet.mixed_K - inlet.mixed_K).toPrecision(6) + ' K'])
+    if (inlet.mixed_mol_m3 != null && outlet.mixed_mol_m3 != null)
+      changes.push(['Concentration change', (outlet.mixed_mol_m3 - inlet.mixed_mol_m3).toPrecision(6) + ' mol/m³'])
+  }
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
+    if (thermal) columns.push('mixed_K', 'bidirectional')
     if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
     const rows = report.boundaries.map((row) => [
       run, revision, artifact, row.boundary, row.label || '', row.outward * scale, scale === 1 ? report.unit : unit, row.pressure_Pa,
+      ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
     ])
     const csv = [columns, ...rows].map((row) =>
@@ -3451,10 +3471,18 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
         ['Net outward flow', flowText(report.net_outward) + ' ' + unit],
         ...(report.pressure_drop_Pa == null ? [] : [['Flow-weighted pressure drop', report.pressure_drop_Pa.toPrecision(5) + ' Pa'] as [string, string]]),
       ]} />
+      {compact && <label><input type="checkbox" checked={showAll} onChange={event => {
+        const all = event.target.checked
+        expand(all)
+        if (!all) {
+          if (inlet && !mixedPorts.includes(inlet)) chooseFrom(uniquePort(-1))
+          if (outlet && !mixedPorts.includes(outlet)) chooseTo(uniquePort(1))
+        }
+      }} /> Show all {report.boundaries.length} boundaries</label>}
       <div className="scientificTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
         <table>
           <thead><tr><th scope="col">Boundary</th><th scope="col">Flow ({unit})</th><th scope="col">Pressure (Pa)</th></tr></thead>
-          <tbody>{report.boundaries.map((row) => (
+          <tbody>{visible.map((row) => (
             <tr key={row.boundary}>
               <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
               <td>{flowText(row.outward)}</td>
@@ -3463,41 +3491,44 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
           ))}</tbody>
         </table>
       </div>
-      {species && <>
-        <h4>Species carried by the flow</h4>
-        <div className="scientificTable" tabIndex={0} role="region" aria-label="Advective species transport">
+      {(species || thermal) && <>
+        <h4>{thermal ? 'Flow-weighted temperature' : 'Species carried by the flow'}</h4>
+        <div className="scientificTable" tabIndex={0} role="region" aria-label={thermal ? 'Mixed temperature' : 'Advective species transport'}>
           <table>
-            <thead><tr><th scope="col">Boundary</th><th scope="col">Rate ({molarUnit})</th><th scope="col">Mixed (mol/m³)</th></tr></thead>
-            <tbody>{report.boundaries.map(row => (
+            <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate ({molarUnit})</th>}<th scope="col">Mixed ({thermal ? 'K' : 'mol/m³'})</th></tr></thead>
+            <tbody>{visible.map(row => (
               <tr key={row.boundary}>
                 <th scope="row" title={rowName(row)}>{row.label || 'Boundary ' + row.boundary}</th>
-                <td>{row.advective?.toPrecision(5)}</td>
-                <td>{row.backflow ? 'Two-way' : row.mixed_mol_m3?.toPrecision(5) ?? '—'}</td>
+                {species && <td>{row.advective?.toPrecision(5)}</td>}
+                <td>{row.backflow ? 'Two-way' : (row.mixed_K ?? row.mixed_mol_m3)?.toPrecision(6) ?? '—'}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-        <p>Outward molar rate from advection alone. Mixed concentration is weighted by flow and omitted for negligible or two-way flow.</p>
+        <p>{thermal ? 'Temperature weighted by volume flow. This gives the mixing temperature for constant density and heat capacity.'
+            : 'Outward molar rate from advection alone. Concentration weighted by volume flow.'} Mixed values are omitted for negligible or two-way flow.</p>
       </>}
       {report.boundaries.length > 1 && (
         <details className="engineering-form">
           <summary>Compare two boundaries</summary>
-          <EngineeringField label="Pressure at">
+          <EngineeringField label={thermal || species ? 'From boundary' : 'Pressure at'}>
             <select value={from} onChange={(e) => chooseFrom(e.target.value)}>
               <option value="">Select boundary</option>
-              {report.boundaries.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
+              {visible.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
             </select>
           </EngineeringField>
-          <EngineeringField label="Minus pressure at">
+          <EngineeringField label={thermal || species ? 'To boundary' : 'Minus pressure at'}>
             <select value={to} onChange={(e) => chooseTo(e.target.value)}>
               <option value="">Select boundary</option>
-              {report.boundaries.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
+              {visible.map((row) => <option key={row.boundary} value={row.boundary}>{rowName(row)}</option>)}
             </select>
           </EngineeringField>
-          <output>{drop === undefined ? 'Choose two distinct boundaries.' : drop.toPrecision(6) + ' Pa'}</output>
-          <p className="muted">Difference of the area-weighted pressures on the selected boundaries.</p>
+          {changes.length ? <PropertyFacts rows={changes} /> : <output>Choose two distinct boundaries.</output>}
+          <p className="muted">Pressure drop uses the first area mean minus the second.
+            {(species || thermal) && ' Mixed values show the change from the first to the second boundary.'}</p>
         </details>
       )}
+      {compact && !showAll && <p className="muted">Showing flow ports. CSV includes all boundaries.</p>}
       <button onClick={exportBalance}>Export boundary values (CSV)</button>
     </details>
   )

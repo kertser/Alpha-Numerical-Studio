@@ -280,6 +280,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
+    if planar and kind == "mp.nitf":
+        options = {"forced": options["forced"]}
     if kind == "cd.es" and not planar:
         options = {key: keys for key, keys in options.items() if not key.startswith("moving_")}
     if kind == "mf.coil" and not circuit:
@@ -798,7 +800,8 @@ AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
-    transport = len(active) == 1 and set(active + [kind]) == {"spf", "tds"}
+    transport = (len(active) == 1 and set(active + [kind]) in ({"spf", "tds"}, {"spf", "ht"})
+                 or set(active) == {"spf", "ht"} and kind in ("mp.nitf", "stationary"))
     if model.component.get("sdim") == "2Daxi":
         require(transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
                 or (set(active) == {"ec", "ht"} and kind == "mp.jh")
@@ -990,6 +993,8 @@ def assign(state, model, scope, change, node):
     require((kind == "cd.er") == bool(change.electrode), "electrode-required")
     if (change.variant or "").startswith("moving_"):
         require(model.component.get("sdim") == "2D", "planar-component-required")
+    if kind == "mp.nitf" and change.variant == "boussinesq":
+        require(model.component.get("sdim") == "3D", "spatial-buoyancy-required")
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
@@ -2594,8 +2599,9 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key == "mp.jh" else ["2D", "3D"] if key == "mp.ech" else ["3D"],
-                   description=description, features=list(feature_index(key)), admitted=admitted,
+                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key in ("mp.jh", "mp.nitf") else ["2D", "3D"] if key == "mp.ech" else ["3D"],
+                   description="Computed convection by a stationary laminar or Stokes velocity." if planar and key == "mp.nitf" else description,
+                   features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
                           "Requires interfaces" if compatible else "Incompatible")
     for category, title, status, description in ROADMAP:
@@ -2722,12 +2728,12 @@ def inspect(state, model, db):
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
         if planar and interfaces in (["spf"], ["tds"]) and not timed and not turbulent(comp):
-            available += ("tds",) if interfaces == ["spf"] else ("spf",)
+            available += ("tds", "ht") if interfaces == ["spf"] else ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"]) and not timed:
             if interfaces != ["ht"]:
                 available += ("ht",)
             elif not comp.child("physics.ht").child("ht.fluid"):
-                available += ("ec",) if axial else ("ec", "cd")
+                available += ("ec", "spf") if axial else ("ec", "cd", "spf")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     if view.get("flow") == "rans" or foam_study(model):
@@ -2775,6 +2781,11 @@ def inspect(state, model, db):
                              description=view["formulations"]["spf"]["restriction"])
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
+    if planar and set(interfaces) == {"ht", "spf"}:
+        for entry in view["physics"]:
+            if entry["kind"] == "spf":
+                entry.update(backend="Elmer", studies=["stationary"], formulation="Laminar or Stokes flow",
+                             description="Stationary single fluid with computed heat convection.")
     if set(interfaces) == {"spf", "tds"}:
         rule = "One species advected by stationary laminar or Stokes flow. Choose computed velocity in Transport Properties."
         if planar:

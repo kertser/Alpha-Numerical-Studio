@@ -377,6 +377,13 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_meridian_heat(rows):
+    row = rows["node:mp.nitf"]
+    row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
+    row["interaction"] += " and experiments/p3d/design-review/thermal-ports.png"
+    row["limitation"] += " Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing."
+
+
 def record_meridian_transport(rows):
     for key in ("node:tds.tp", "node:physics.tds", "node:physics.spf"):
         row = rows[key]
@@ -1444,6 +1451,7 @@ def inventory(main, extended, baseline):
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])
     record_meridian_transport(ledger["rows"])
+    record_meridian_heat(ledger["rows"])
     return ledger
 
 

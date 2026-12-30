@@ -87,3 +87,52 @@ def test_buoyancy(tmp_path):
             assert result["statistics"]["velocity"]["z"][end] == pytest.approx(.001, rel=1e-6)
         assert pressure["maximum"] == pytest.approx(1, abs=1e-6)
         assert pressure["minimum"] == pytest.approx(1 - 1000*1e-4*10*9.80665*.04, abs=1e-6)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_section_heat(tmp_path, dimension):
+    """Uniform plug, T=300+100y, with identical conductive rates at each end."""
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+    project = tmp_path/"heated"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        for kind in (["ht", "spf"] if dimension == "2D" else ["spf", "ht"]):
+            a.interface(kind)
+        a.edit("configure-flow", formulation="stokes")
+        a.insert("rectangle", w="5[mm]", h="40[mm]")
+        a.prepare()
+        build = a.shape["build"]
+        a.assign("material", [1], rho="1000", mu=".01", Cp="1000", k="10")
+        a.assign("spf.symmetry", [1])
+        a.assign("spf.inlet", [2], U0=".001")
+        a.assign("spf.outlet", [3], p0="1[Pa]")
+        a.edit("assign", kind="spf.wall", build=build, numbers=[4], variant="slip")
+        a.assign("ht.temperature", [2], T0="300[K]")
+        a.assign("ht.source", [1], Q0="1e5[W/m^3]")
+        a.edit("assign", kind="ht.heatflux", build=build, numbers=[3],
+               variant="general", fields=dict(q0="1000[W/m^2]"))
+        a.size(".65[mm]")
+        a.interface("stationary")
+        a.interface("mp.nitf")
+        with pytest.raises(Error, match="spatial-buoyancy-required"):
+            a.edit("assign", kind="mp.nitf", build=build, variant="boussinesq", fields={"Tref": "300[K]"})
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        ref = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(ref), source) as sol:
+            y = sol.topo.nodes[:, 1]*sol.scale
+            np.testing.assert_allclose(sol.arrays(0)["temperature"].flatten(), 300+100*y, rtol=0, atol=1e-5)
+        ports = {row["boundary"]: row for row in result["elmer_balance"]["boundaries"]}
+        gain = ports[3]["mixed_K"] - ports[2]["mixed_K"]
+        area = .005 if dimension == "2D" else np.pi*.005**2
+        assert gain == pytest.approx(4., abs=1e-5)
+        assert 1e6*ports[3]["outward"]*gain == pytest.approx(1e5*area*.04, rel=5e-6)
+        assert ports[4]["mixed_K"] is None

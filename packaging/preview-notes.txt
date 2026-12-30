@@ -19,3 +19,5 @@ Compare pressure or voltage drops along the same path in two solutions. Each pro
 Hover over scientific curves to read all values at the nearest sample. Drag across a sample range to zoom and press Escape on the chart to restore its full extent.
 
 Add Single-Phase Flow and Transport of Diluted Species to planar or axisymmetric models. Select computed velocity in Transport Properties and a stationary Elmer study. Check the concentration against streamlines and export advective rates and flow-weighted concentrations under Boundary flow and pressure.
+
+Stationary Nonisothermal Flow now supports forced convection on planar and axisymmetric sections. Compare flow-weighted temperatures and mean pressures at two ports. Export the full boundary table including walls.
