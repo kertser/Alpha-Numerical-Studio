@@ -16,6 +16,31 @@
   flex-wrap: wrap;
   gap: var(--gap-sm);
 }
-.tutorial-guide ol { padding-inline-start: 1.75em; }
-.tutorial-guide li { margin-block-end: var(--gap); }
-.tutorial-guide li::marker { color: var(--teal); font-weight: 600; }
+.tutorial-guide nav button { flex: 1 1 auto; }
+.tutorial-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--heading);
+  margin-block-start: var(--space-3);
+}
+.tutorial-progress h3 { margin-block: var(--gap); }
+.tutorial-progress span { font-size: var(--small); }
+.tutorial-guide ol { list-style: none; padding: 0; margin-block-start: 0; }
+.tutorial-guide li {
+  border-block-start: 1px solid var(--line);
+  border-inline-start: 3px solid transparent;
+}
+.tutorial-guide li[aria-current] { border-inline-start-color: var(--teal); background: var(--tint); }
+.tutorial-guide li label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--gap);
+  padding: var(--gap);
+  cursor: pointer;
+}
+.tutorial-guide li label:hover { background: var(--hover); }
+.tutorial-guide li input { margin: 3px 0 0; accent-color: var(--teal); }
+.tutorial-guide li b { color: var(--teal); }

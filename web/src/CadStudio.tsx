@@ -1,5 +1,5 @@
 import type { SweepView } from './sweepData'
-import { readGuide, TutorialGuide } from './TutorialGuide'
+import { readGuide, restoreProgress, type LessonProgress, TutorialGuide } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
@@ -147,6 +147,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       }
       if (!client.prefs.layout)
         b.layouts[b.current].hidden = ['jobs', 'data', 'messages', 'history', 'help']
+      if (guide && !client.prefs.layout) show(current, 'help')
       return b
     })(),
     past: [],
@@ -168,6 +169,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
         analysis?: AnalysisBookmark
+        lesson?: LessonProgress
         responseView?: SweepView
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
@@ -244,6 +246,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAutoPlotRun('')
   }
   const [prior, compareJob] = useState<Job>()
+  const [lesson, saveLesson] = useState(() => restoreProgress(guide, stored?.lesson))
   const [responseView, saveResponse] = useState<SweepView | undefined>(stored?.responseView)
   const [analysis, rememberAnalysis] = useState<AnalysisBookmark | undefined>(stored?.analysis)
   const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
@@ -305,7 +308,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   const [asset, showAsset] = useState<Layer | undefined>(stored?.showResult === false ? undefined : restored?.layer)
-  const [active, setActive] = useState<Panel>('inspect')
+  const [active, setActive] = useState<Panel>(guide && !client.prefs.layout ? 'help' : 'inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
     [busy, wait] = useState(false),
@@ -832,7 +835,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, responseView }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, responseView, lesson: lesson ?? stored?.lesson }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -884,6 +887,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     analysisDock?.visible,
     analysis,
     responseView,
+    lesson,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -4337,8 +4341,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const help = (
     <div className="pad">
-      {guide && <TutorialGuide guide={guide}>
-        {['params', 'mesh', 'preflight', 'results'].map(id =>
+      {guide && lesson && <TutorialGuide guide={guide} progress={lesson} save={saveLesson}>
+        {['params', 'physics', ...(info?.route === 'optics' ? [] : ['library','mesh']), 'preflight', 'results'].map(id =>
           <ActionButton key={id} action={actions.find(a => a.id === id)!} />)}
       </TutorialGuide>}
       {scientific && (
@@ -4768,7 +4772,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         </div>
       )}
       <Dock
-        labels={{ ...names, ...(asset && { view: asset.source ? 'Result view' : 'Mesh view' }),
+        labels={{ ...names, ...(guide && { help: 'Tutorial' }), ...(asset && { view: asset.source ? 'Result view' : 'Mesh view' }),
           ...(analysisDock?.visible && { data: 'Engineering Analysis' }),
           ...(activeReport && { view: activeReport.result?.dose ? 'Exposure report' : 'Optical report' }) }}
         layout={visibleLayout}

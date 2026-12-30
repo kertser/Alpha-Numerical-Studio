@@ -49,3 +49,5 @@ Engineering Analysis restores the last saved plot from the archived solution whe
 Compare stationary sweep cases in Results. Select a response and an axis, open the corresponding solution or export all attempts in the case table to CSV. The copper link tutorial now includes four bias voltages.
 
 Explore the cup electromagnet and armature in Engineering tutorials. Inspect flux density across both air gaps and compare magnetic energy after halving the winding current density.
+
+New tutorial workspaces show an interactive procedure. Mark steps as you go, switch to the relevant editor and return to your checklist. Engineering projects now name the individual parts in the geometry tree.

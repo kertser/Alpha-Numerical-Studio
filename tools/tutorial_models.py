@@ -320,11 +320,16 @@ def author(service, key):
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet") else "3D" if depth else "2D")
 
-    def outline(points, parent=geom):
+    def named(node, title):
+        edit("rename", node=node, label=title)
+        return node
+
+    def outline(points, parent=geom, title=None):
         def coordinates(axis):
             return " ".join(v if isinstance(v, str) else f"{v}[mm]" for v in (p[axis] for p in points))
-        return edit("insert", parent=parent, kind="geom.polygon",
+        node = edit("insert", parent=parent, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
+        return named(node, title) if title else node
 
     if key == "pot-magnet":
         edit("parameters", rows=[dict(name="gap", expr="2[mm]"), dict(name="poleZ", expr="25[mm]+gap"),
@@ -336,10 +341,15 @@ def author(service, key):
         winding = outline([(12, 2), (18, 2), (19, 3), (19, 22), (18, 23), (12, 23), (11, 22), (11, 3)])
         armature = outline([(0, "poleZ"), (26, "poleZ"), (26, "poleZ+4[mm]"), (24, "poleZ+6[mm]"),
                             (8, "poleZ+6[mm]"), (6, "poleZ+8[mm]"), (6, "poleZ+11[mm]"), (0, "poleZ+11[mm]")])
-        edit("insert", parent=geom, kind="geom.union", fields=dict(input=[air, cup, winding, armature]))
+        for node, title in ((air, "Air enclosure"), (cup, "Cup and centre pole"), (winding, "Winding pack"),
+                            (armature, "Stepped armature")):
+            named(node, title)
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[air, cup, winding, armature])),
+              "Magnetic assembly")
     elif key == "comb-cell":
         edit("parameters", rows=[dict(name="bias", expr="0.1[V]"), dict(name="fingerHeight", expr="4.7[mm]")])
         chamber = edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="14[mm]", h="6[mm]"))
+        named(chamber, "Cell envelope")
         fingers = []
         for x in (2, 6, 10):
             lower, upper = [], []
@@ -349,16 +359,18 @@ def author(service, key):
                                      (.55, "fingerHeight-0.2[mm]", "6.2[mm]-fingerHeight"), (.55, -1, 7)):
                 lower.append((round(x + dx, 2), y))
                 upper.append((round(14 - x - dx, 2), reflected))
-            fingers.extend([outline(lower), outline(upper)])
-        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[chamber], tools=fingers))
+            fingers.extend([outline(lower, title=f"Lower tooth at {x} mm"),
+                            outline(upper, title=f"Upper tooth at {14-x} mm")])
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[chamber], tools=fingers)), "Electrolyte")
     elif key == "light-guide":
         edit("parameters", rows=[dict(name="rise", expr="20[mm]"),
                                  dict(name="wallReflectance", expr="0.94")])
         plane = edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy"))
+        named(plane, "Duct section")
         outline([(0, 0), (12, 0), (20, 1), (48, "rise"), (58, "rise+1[mm]"), (80, "rise+1[mm]"),
                  (80, "rise+13[mm]"), (55, "rise+13[mm]"), (44, "rise+11[mm]"),
-                 (17, 9), (10, 6), (0, 6)], plane)
-        edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="8[mm]"))
+                 (17, 9), (10, 6), (0, 6)], plane, "Offset walls")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="8[mm]")), "Guide volume")
     elif key == "splitter":
         edit("parameters", rows=[dict(name="branchOffset", expr="30[mm]"),
                                  dict(name="outerY", expr="branchOffset+3[mm]"),
@@ -368,40 +380,44 @@ def author(service, key):
                  (180, "-outerY"), (180, "-innerY"), (101, "-innerY"), (92, "-bendY"),
                  (53, -2), (51, 0), (53, 2), (92, "bendY"), (101, "innerY"),
                  (180, "innerY"), (180, "outerY"), (101, "outerY"), (90, "branchOffset"), (50, 8),
-                 (40, 6), (0, 6)])
+                 (40, 6), (0, 6)], title="Twin outlet fluid region")
     elif key == "bushing":
         edit("parameters", rows=[dict(name="shieldRadius", expr="40[mm]"),
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
-                 ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)])
+                 ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)], title="Insulator section")
     elif key == "copper-link":
         edit("parameters", rows=[dict(name="contactBias", expr="20[mV]"),
                                  dict(name="neckHalfWidth", expr="6[mm]"),
                                  dict(name="bottom", expr="20[mm]-neckHalfWidth"),
                                  dict(name="top", expr="20[mm]+neckHalfWidth")])
         bar = outline([(0, 0), (28, 0), (46, "bottom"), (94, "bottom"), (112, 0), (140, 0),
-                       (140, 40), (112, 40), (94, "top"), (46, "top"), (28, 40), (0, 40)])
+                       (140, 40), (112, 40), (94, "top"), (46, "top"), (28, 40), (0, 40)], title="Tapered conductor")
         holes = [edit("insert", parent=geom, kind="geom.circle", fields=dict(x=f"{x}[mm]", y="20[mm]", r="5[mm]"))
                  for x in (14, 126)]
-        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[bar], tools=holes))
+        for node, label in zip(holes, ("Ground pad bore", "Live pad bore"), strict=True):
+            named(node, label)
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[bar], tools=holes)), "Drilled copper link")
     elif key == "heat-sink":
         edit("parameters", rows=[dict(name="finHeight", expr="26[mm]"), dict(name="tip", expr="6[mm]+finHeight")])
         points = [(0, 0), (80, 0), (80, 6)]
         for x in range(70, 0, -20):
             points.extend([(x+1, 6), (x+1, "tip"), (x-1, "tip"), (x-1, 6)])
-        outline([*points, (0, 6)])
+        outline([*points, (0, 6)], title="Base and cooling fins")
     elif key == "bracket":
         edit("parameters", rows=[dict(name="reliefRadius", expr="12[mm]")])
-        plate = outline([(0, 0), (24, 0), (102, 30), (120, 30), (120, 50), (102, 50), (24, 80), (0, 80)])
+        plate = outline([(0, 0), (24, 0), (102, 30), (120, 30), (120, 50), (102, 50), (24, 80), (0, 80)], title="Tapered side plate")
         holes = [edit("insert", parent=geom, kind="geom.circle",
                       fields=dict(x=f"{x}[mm]", y=f"{y}[mm]", r=r))
                  for x, y, r in ((12, 15, "5[mm]"), (12, 65, "5[mm]"), (49, 40, "reliefRadius"))]
-        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=holes))
+        for node, label in zip(holes, ("Lower fixing", "Upper fixing", "Relief bore"), strict=True):
+            named(node, label)
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=holes)), "Drilled bracket")
     elif key == "silencer":
         edit("parameters", rows=[dict(name="chamberHalfHeight", expr="60[mm]")])
         outline([(0, -20), (150, -20), (150, "-chamberHalfHeight"), (450, "-chamberHalfHeight"),
                  (450, -20), (600, -20), (600, 20), (450, 20), (450, "chamberHalfHeight"),
-                 (150, "chamberHalfHeight"), (150, 20), (0, 20)])
+                 (150, "chamberHalfHeight"), (150, 20), (0, 20)], title="Duct and expansion chamber")
     elif depth:
         edit("insert", parent=geom, kind="geom.block",
              fields={"w": f"{length}[m]", "d": f"{width}[m]", "h": f"{depth}[m]"})
