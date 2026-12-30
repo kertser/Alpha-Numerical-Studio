@@ -1,3 +1,4 @@
+import { fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { tutorialAnalysis } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
@@ -413,34 +414,6 @@ function Probe({ field, client, run, artifact, revision }: Address & { field: Fi
     </form>
   )
 }
-const fieldLabels: Record<string, string> = {
-  sound_level: 'Sound pressure level',
-  az_phasor: 'Magnetic vector potential phasor',
-  electrolyte_heat: 'Electrolyte Joule heating',
-  eddy_loss: 'Cycle-averaged eddy loss density',
-  acoustic_phasor: 'Acoustic pressure phasor',
-  displacement_phasor: 'Displacement phasor',
-  kinetic_energy: 'Turbulent kinetic energy',
-  dissipation_rate: 'Turbulent dissipation rate',
-  phis: 'Electrode potential',
-  phil: 'Electrolyte potential',
-}
-
-function fieldLabel(name: string) {
-  return fieldLabels[name] ?? name
-}
-
-const commonFieldNames: Record<string, string> = {
-  T: 'Temperature',
-  velocity: 'Velocity',
-  pressure: 'Static pressure',
-  potential: 'Potential',
-  concentration: 'Concentration',
-  stress: 'Stress',
-  displacement: 'Displacement',
-  flux_density: 'Magnetic flux density',
-}
-
 const fieldAssociations: Record<string, string> = {
   point: 'Nodes',
   cell: 'Cells',
@@ -464,16 +437,12 @@ export function DatasetView({
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
   const [selected, choose] = useState('')
-  const nameOf = (field: Field) => (workbench && commonFieldNames[field.name]) || fieldLabel(field.name)
+  const nameOf = (field: Field) => fieldLabel(field.name)
   const associationName = (key: string) => fieldAssociations[key] ?? key
   const associations = [...new Set(data.fields?.map((field) => field.association))]
-  const terms = query.trim().toLowerCase().split(/\s+/)
   const fields = data.fields?.filter((field) => {
     if (associations.includes(association) && association !== field.association) return false
-    const text = [nameOf(field), field.name, field.unit, associationName(field.association), field.association,
-      field.layout, ...field.components]
-      .join(' ').toLowerCase()
-    return terms.every((term) => text.includes(term))
+    return matchesField(query, field, associationName(field.association))
   })
   const active = fields?.find((f) => f.name === selected) || fields?.[0]
   const scopedName = (field: Field) => [nameOf(field),
@@ -498,7 +467,7 @@ export function DatasetView({
       {(workbench || (data.fields?.length ?? 0) > 2) && (
         <div className="engineering-form">
           <EngineeringField label="Find a field">
-            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, unit or component…" />
+            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, symbol, unit or component…" />
           </EngineeringField>
           {workbench && associations.length > 1 && (
             <EngineeringField label="Association">
@@ -522,6 +491,8 @@ export function DatasetView({
         <details key={field.name} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
           {workbench && <PropertyFacts rows={[
+            ['Native field', field.name],
+            ['Symbol', fieldSymbol(field.name) ?? ''],
             ['Unit', field.unit || 'Unspecified'],
             ['Association', associationName(field.association)],
             ['Components', field.components.join(', ')],

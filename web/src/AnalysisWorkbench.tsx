@@ -1,3 +1,4 @@
+import { fieldLabel } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
@@ -79,7 +80,35 @@ function Position({ name, point, change }: {
 }
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
-  if (spec.history_axis) return <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+  if (spec.history_axis) {
+    const vector = spec.source.field === 'displacement_phasor'
+    const harmonic = spec.history_axis === 'frequency' && (vector || spec.source.field === 'acoustic_phasor')
+    return <>
+      <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      {harmonic && <>
+        <EngineeringField label="Point response" hint={spec.phasor
+          ? 'Interpolate the complex field first. Peak phasor convention Re(U exp(+iωt)).'
+          : 'Interpolate the selected nodal quantity.'}>
+          <select value={spec.phasor ?? ''} onChange={(event) => {
+            const phasor = (event.target.value || undefined) as ProfileAnalysis['phasor']
+            change({...spec, phasor, phasor_axis: phasor && vector ? spec.phasor_axis ?? 'x' : undefined})
+          }}>
+            <option value="">Selected nodal quantity</option>
+            <option value="amplitude">Peak amplitude</option>
+            <option value="rms">RMS</option>
+            <option value="phase">Phase (°)</option>
+            <option value="real">Real part</option>
+            <option value="imaginary">Imaginary part</option>
+          </select>
+        </EngineeringField>
+        {vector && spec.phasor && <EngineeringField label="Displacement component">
+          <select value={spec.phasor_axis ?? 'x'} onChange={e=>change({...spec,phasor_axis:e.target.value as ProfileAnalysis['phasor_axis']})}>
+            {['x','y','z'].map(axis=><option key={axis} value={axis}>{axis.toUpperCase()}</option>)}
+          </select>
+        </EngineeringField>}
+      </>}
+    </>
+  }
   const line = !!spec.end_m
   return (
     <>
@@ -284,8 +313,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                     onChange={(event) => setInput({ ...input, title: event.target.value })} />
                 </EngineeringField>
                 <PropertyFacts rows={[[
-                  'Source A', `Revision ${input.spec.source.revision} · Solution ${input.spec.source.run.slice(0, 8)}`,
-                ], ...(lines ? [['Quantity', lines.source.field === lines.source.name ? lines.source.name : lines.source.field + ' · ' + lines.source.name] as [string, string]] : [])]} />
+                  lines?.reference ? 'Source A' : 'Dataset', `Revision ${input.spec.source.revision} · Solution ${input.spec.source.run.slice(0, 8)}`,
+                ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
@@ -435,15 +464,19 @@ function HistoryReport({ report, exports, showFrame }: {
   const [log, scale] = useState(false)
   const [logFrequency, scaleFrequency] = useState(false)
   const argument = report.axis === 'time' ? 'Time' : 'Frequency'
-  const unit = report.source.quantity.unit
+  const phase = report.phasor === 'phase'
+  const unit = phase ? '°' : report.source.quantity.unit
+  const responseName = report.phasor ? [report.phasor_axis?.toUpperCase(), {
+    phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
+  }[report.phasor]].filter(Boolean).join(' ') : 'Value'
   const index = Math.min(active, report.samples.length - 1)
   const current = report.samples[index]
   const values = report.samples.filter((sample) => sample.value !== null)
-  const canLog = values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
+  const canLog = !phase && values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
   const canLogFrequency = report.axis === 'frequency' && report.samples.every((sample) => sample.coordinate > 0)
   const statistics = report.time_statistics
   const table = {
-    headings: [`${argument} (${report.axis_unit})`, 'Frame', `Value (${unit})`, 'Issue'],
+    headings: [`${argument} (${report.axis_unit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
     rows: report.samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
   }
   return (
@@ -469,7 +502,7 @@ function HistoryReport({ report, exports, showFrame }: {
         {canLogFrequency && <label><input type="checkbox" checked={logFrequency}
           onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
       </div>
-      <XYChart series={[{ label: 'Value', samples: report.samples }]} active={index} select={select} unit={unit}
+      <XYChart separateMarkers={phase} series={[{ label: responseName, samples: report.samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />
       <label className="analysis-cursor">Frame
@@ -482,7 +515,7 @@ function HistoryReport({ report, exports, showFrame }: {
           {describe(current.coordinate)} {report.axis_unit} · {current.value === null ? current.issue : `${describe(current.value)} ${unit}`}
         </output>
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
-          Show selected frame
+          {report.phasor ? 'Show source frame' : 'Show selected frame'}
         </button>
       </div>
       <NumericalTable table={table} active={index} choose={select} />

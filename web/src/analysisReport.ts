@@ -40,7 +40,10 @@ export type SeriesReport = {
   axis_unit: 's' | 'Hz'
   xyz_m: number[]
   method: string
-  samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource }[]
+  phasor?: ProfileAnalysis['phasor']
+  phasor_axis?: ProfileAnalysis['phasor_axis'] | null
+  samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource
+    complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
 export type AnalysisReport =
@@ -63,12 +66,16 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     const unit = report.source.quantity.unit
     const stats = report.time_statistics
     return {
-      headings: [`${axis} (${report.axis_unit})`, 'Frame', `Value (${unit})`,
+      headings: [`${axis} (${report.axis_unit})`, 'Frame', `${report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
         'X (m)', 'Y (m)', 'Z (m)', 'Issue', 'Frame field hash',
+        ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
+          `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
         ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, `Time RMS (${unit})`,
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: report.samples.map((sample) => [sample.coordinate, sample.frame, sample.value,
         ...report.xyz_m, sample.issue, sample.source?.field_hash,
+        ...(report.phasor ? [report.phasor_axis, sample.complex?.real, sample.complex?.imaginary,
+          sample.complex?.amplitude, sample.complex?.rms, sample.complex?.phase, sample.source?.evaluation?.checksum] : []),
         ...(stats ? [stats.integral, stats.mean, stats.rms, stats.standard_deviation, stats.start_s, stats.end_s, stats.method] : [])]),
     }
   }

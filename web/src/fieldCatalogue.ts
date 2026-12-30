@@ -1,0 +1,67 @@
+type Description = [string, string, string?]
+
+// Aliases aid discovery only. The archive determines units and available components.
+const catalogue = new Map<string, Description>([
+  ['temperature', ['Temperature', 'T', 'thermal heat']],
+  ['T', ['Temperature', 'T', 'thermal heat']],
+  ['pressure', ['Static pressure', 'p', 'flow']],
+  ['velocity', ['Velocity', 'spf.u_vec', 'U speed magnitude flow']],
+  ['potential', ['Electric potential', 'V', 'voltage']],
+  ['terminal_potential', ['Terminal potential', 'V', 'constraint mode']],
+  ['concentration', ['Concentration', 'c', 'species solute']],
+  ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],
+  ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
+  ['mode_shape', ['Mode shape', 'solid.u_vec', 'eigenmode']],
+  ['flux_density', ['Magnetic flux density', 'mf.normB', 'B']],
+  ['magnetic_potential', ['Magnetic vector potential', 'mf.Az', 'A_phi']],
+  ['current_density', ['Current density', 'mf.normJ', 'J']],
+  ['sound_level', ['Sound pressure level', 'acpr.Lp', 'SPL decibels']],
+  ['az_phasor', ['Magnetic vector potential phasor', 'mf.Az', 'complex harmonic magnitude']],
+  ['electrolyte_heat', ['Electrolyte Joule heating', 'cd.Qjh']],
+  ['eddy_loss', ['Cycle-averaged eddy loss density', 'mf.Q_loss', 'Joule heating']],
+  [
+    'acoustic_phasor',
+    ['Acoustic pressure phasor', 'acpr.absp', 'pressure wave harmonic complex amplitude phase RMS'],
+  ],
+  ['displacement_phasor', ['Displacement phasor', 'solid.dispAmp', 'harmonic complex amplitude phase RMS']],
+  ['kinetic_energy', ['Turbulent kinetic energy', 'spf.k', 'k turbulence']],
+  ['dissipation_rate', ['Turbulent dissipation rate', 'spf.ep', 'epsilon ε turbulence']],
+  ['phis', ['Electrode potential', 'cd.phis', 'voltage']],
+  ['phil', ['Electrolyte potential', 'cd.phil', 'voltage']],
+  ['deflection', ['Plate deflection', 'plate.w']],
+  ['rotation_x', ['Plate rotation X', 'plate.thx']],
+  ['rotation_y', ['Plate rotation Y', 'plate.thy']],
+  ['plate_mode', ['Plate mode', 'plate.w', 'eigenmode']],
+  ['u', ['Scalar field', 'pde.u']],
+])
+
+export const fieldLabel = (name: string) => catalogue.get(name)?.[0] ?? name
+export const fieldSymbol = (name: string) => catalogue.get(name)?.[1]
+const normalize = (s: string) => s.normalize('NFKC').replaceAll('^', '').toLowerCase()
+
+export function matchesField(
+  query: string,
+  field: {
+    name: string
+    unit: string
+    components: string[]
+    layout?: string
+    association: string
+  },
+  associationName: string,
+) {
+  const terms = normalize(query).trim().split(/\s+/)
+  const text = normalize(
+    [
+      field.name,
+      ...(catalogue.get(field.name) ?? []),
+      field.unit,
+      associationName,
+      field.association,
+      field.layout,
+      ...field.components,
+    ].join(' '),
+  )
+  const words = text.split(/[\s._]+/)
+  return terms.every((term) => (term.length === 1 ? words.includes(term) : text.includes(term)))
+}

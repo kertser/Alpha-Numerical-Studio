@@ -1030,6 +1030,8 @@ export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type HistoryAxis = ("time" | "frequency") | null;
 export type Kind6 = "profile";
+export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
+export type PhasorAxis = ("x" | "y" | "z") | null;
 /**
  * @minItems 3
  * @maxItems 3
@@ -2177,6 +2179,8 @@ export interface ProfileAnalysis {
   end_m?: EndM1;
   history_axis?: HistoryAxis;
   kind: Kind6;
+  phasor?: Phasor;
+  phasor_axis?: PhasorAxis;
   reference?: AnalysisField | null;
   source: AnalysisField;
   start_m: StartM1;

@@ -114,6 +114,11 @@ def inputs(db, spec, project):
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
         return primary[:2], None
     descriptor(primary[0], spec.source)
+    if spec.phasor or spec.phasor_axis:
+        require(spec.phasor and spec.history_axis == "frequency" and
+                ((spec.source.field == "acoustic_phasor" and spec.phasor_axis is None)
+                 or (spec.source.field == "displacement_phasor" and spec.phasor_axis is not None)),
+                "analysis-phasor-source")
     if spec.history_axis:
         require(spec.end_m is None and spec.reference is None, "analysis-series-location")
         fields.series_axis(primary[0], spec.history_axis)

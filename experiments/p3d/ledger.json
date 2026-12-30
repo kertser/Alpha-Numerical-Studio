@@ -32525,8 +32525,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Locate extrema > Engineering Analysis",
-   "scientific": "experiments/p3d/test_transport_time.py and archived harmonic bar frames",
-   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png",
+   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -32534,7 +32534,7 @@
     "web/src/ScientificChart.tsx",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Polar, parameter-response and global plots remain open."
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase and RMS. Polar, parameter-response and global plots remain open."
   },
   "register:L11": {
    "r0": {

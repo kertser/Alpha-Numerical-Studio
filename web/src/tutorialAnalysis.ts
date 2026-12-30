@@ -2,7 +2,7 @@ import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { Dataset } from './Dataset'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
-type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis'> & {
+type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor'> & {
   title: string
   field: string
   quantity?: string
@@ -16,7 +16,7 @@ const templates = new Map<string, Template>([
   ['bracket', { title: 'Loaded edge displacement', field: 'displacement', quantity: 'y',
     start_m: [.12, .03, 0], end_m: [.12, .05, 0] }],
   ['silencer', { title: 'Outlet pressure response', field: 'acoustic_phasor', quantity: 'Magnitude',
-    history_axis: 'frequency', start_m: [.58, 0, 0] }],
+    history_axis: 'frequency', phasor: 'amplitude', start_m: [.58, 0, 0] }],
   ['species-decay', { title: 'Centre concentration', field: 'concentration',
     history_axis: 'time', start_m: [.02, .005, .005] }],
   ['wall', { title: 'Wall temperature', field: 'temperature',

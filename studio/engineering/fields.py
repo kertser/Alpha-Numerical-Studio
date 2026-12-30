@@ -406,7 +406,7 @@ def interpolate(sol, record, column, points):
     samples = pv.PolyData(points / sol.scale).sample(grid)
     mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
     values = np.asarray(samples.point_data["quantity"])
-    return values, mask & np.isfinite(values)
+    return values, mask & np.isfinite(values).reshape(len(mask), -1).all(axis=1)
 
 
 def nodal_method(derived):
@@ -450,6 +450,15 @@ def time_statistics(rows):
         return dict(**stats, method="Piecewise linear between saved times")
 
 
+def complex_reading(pair):
+    """Peak phasor convention Re(U exp(+iωt)). Phase is undefined for zero amplitude."""
+    real, imaginary = map(float, pair)
+    amplitude = float(np.hypot(real, imaginary))
+    require(np.isfinite(amplitude), "field-mismatch")
+    return dict(real=real, imaginary=imaginary, amplitude=amplitude, rms=float(amplitude / np.sqrt(2.)),
+                phase=float(np.degrees(np.arctan2(imaginary, real))) if amplitude else None)
+
+
 def point_history(spec, result, blob):
     """Evaluate one physical location over the archived frames, preserving missing samples."""
     axes, axis_unit = series_axis(result, spec.history_axis)
@@ -472,16 +481,32 @@ def point_history(spec, result, blob):
                 actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
                 require(actual == record, "field-mismatch")
                 column = selected_column(record, array, sol.topo.nodes, spec.source)
-                values, valid = interpolate(sol, record, column, np.asarray([spec.start_m]))
+                if spec.phasor:
+                    axis = XYZ.index(spec.phasor_axis) if spec.phasor_axis else 0
+                    sampled = array[:, [axis, axis + array.shape[1] // 2]]
+                else:
+                    sampled = column
+                values, valid = interpolate(sol, record, sampled, np.asarray([spec.start_m]))
                 evaluated = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
                 if frame == spec.source.frame:
                     anchor_source = evaluated
-                row.update(value=float(values[0]) if valid[0] else None, source=evaluated,
-                           issue=None if valid[0] else "Outside the field")
+                row.update(source=evaluated, issue=None if valid[0] else "Outside the field")
+                if valid[0] and spec.phasor:
+                    row["complex"] = complex_reading(values[0])
+                    row["value"] = row["complex"][spec.phasor]
+                    if row["value"] is None:
+                        row["issue"] = "Undefined phase at zero amplitude"
+                elif valid[0]:
+                    row["value"] = float(values[0])
             rows.append(row)
     require(anchor_source is not None, "field-mismatch")
     report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit, xyz_m=spec.start_m,
                   method=nodal_method(spec.source.derived), samples=rows)
+    if spec.phasor:
+        report.update(phasor=spec.phasor, phasor_axis=spec.phasor_axis,
+                      method="Interpolate real and imaginary components before reduction. "
+                             "Peak phasors Re(U exp(+iωt)), principal phase in degrees. "
+                             "RMS = amplitude / √2.")
     if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
         if statistics := time_statistics(rows):
             report["time_statistics"] = statistics

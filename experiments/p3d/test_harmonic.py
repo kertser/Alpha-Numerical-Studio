@@ -47,6 +47,19 @@ def test_rod(tmp_path):
             assert field["axes"]["frequency_Hz"] == pytest.approx(f)
             query = dict(**addr, mesh=field["mesh"], field="displacement_phasor", checksum=field["hash"])
             stats = a.call("nodal-statistics", **query, frame=i)
+            if i == 0:
+                spec = dict(kind="profile", source=dict(query, name="Magnitude", derived=True, frame=0),
+                            history_axis="frequency", phasor="phase", phasor_axis="x", start_m=[1., .025, .025])
+                samples = a.call("evaluate-analysis", spec=spec)["samples"]
+                assert len(samples) == len(FREQS)
+                for sample, hz in zip(samples, FREQS, strict=True):
+                    expected = exact_tip(hz, ALPHA, BETA)
+                    c = sample["complex"]
+                    assert abs(c["real"] + 1j*c["imaginary"] - expected) <= 2e-4*abs(expected)
+                    assert c["rms"] == pytest.approx(abs(expected)/np.sqrt(2), rel=2e-4)
+                    assert sample["value"] == pytest.approx(np.angle(expected, deg=True), abs=.02)
+                with pytest.raises(Error, match="analysis-phasor-source"):
+                    a.call("evaluate-analysis", spec=dict(spec, phasor_axis=None))
             tips = []
             for start in range(0, stats["total"], 1024):
                 samples = a.call("native-samples", **query, frame=i, start=start,
@@ -62,3 +75,14 @@ def test_rod(tmp_path):
                 assert abs(u.real) < .05*abs(u.imag)
                 packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
                 assert row["source"]["field_hash"].encode() in packet
+
+
+def test_complex_reading():
+    from studio.engineering.fields import complex_reading
+
+    assert complex_reading([0, 0])["phase"] is None
+    assert complex_reading([0, -1])["phase"] == -90.
+    pair = complex_reading([-3., 4.])
+    assert pair["amplitude"] == 5.
+    assert pair["rms"] == pytest.approx(5 / np.sqrt(2))
+    assert pair["phase"] == pytest.approx(126.86989764584402)

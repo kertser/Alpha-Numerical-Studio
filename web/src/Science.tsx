@@ -378,7 +378,7 @@ function ArchivePicker({ rows, run, base, select, job, results }: {
       r.op === 'dose' ? 'Particle radiant exposure' : r.op === 'mesh' ? 'Mesh' :
         r.operation === 'trace-rays' ? 'Ray trace' : 'Solution'
     const status = job?.run === r.run ? job.supervision?.state ?? job.status : r.status
-    return `${name} · r${r.rev}${r.rev !== base ? ' · Historical' : ''} · ${r.convergence || jobStatus(status)}`
+    return `${name} · r${r.rev}${r.rev !== base ? ' · Historical' : ''} · ${r.convergence && r.convergence !== 'unknown' ? r.convergence : jobStatus(status)}`
   })
   const repeats = new Map<string, number>()
   for (const caption of formatted) repeats.set(caption, (repeats.get(caption) || 0) + 1)
@@ -2956,7 +2956,7 @@ export function Science({
                       <>
                         {!result.values && (
                           <p>
-                            {result.convergence} · verification {result.verification} · physical validation{' '}
+                            {result.convergence === 'unknown' ? 'Convergence not established' : result.convergence} · verification {result.verification} · physical validation{' '}
                             {result.physical_validation}
                           </p>
                         )}
@@ -3093,7 +3093,7 @@ export function Science({
                     )}
                     {result.values && (
                       <PropertySection title="Derived values" id={result.foam ? undefined : resultAnchor + '-values'}>
-                        <b>{result.convergence}</b>
+                        <b>{result.convergence === 'unknown' ? 'Convergence not established' : result.convergence}</b>
                         <p>
                           Verification {result.verification} · physical validation{' '}
                           {result.physical_validation}

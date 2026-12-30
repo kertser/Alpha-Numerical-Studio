@@ -536,3 +536,5 @@ python -m pytest -q tests/test_openfoam_complete.py experiments/p3d/test_transpo
 python -m experiments.p2.schema --check
 (cd web && npm test && npm run build)
 ```
+
+[Phase response](design-review/frequency-phase.png) was inspected at all seven silencer frequencies. The optional complex point evaluation interpolates the real and imaginary fields before computing peak amplitude, RMS and phase. Wrapped phase uses individual markers and omits zero-amplitude values. The axial rod comparison in `experiments/p3d/test_harmonic.py` covers six frequencies including the first resonance. Saved queries preserve the component and reduction. A completed job can have unestablished convergence.

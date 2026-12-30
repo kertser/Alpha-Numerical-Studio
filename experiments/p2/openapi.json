@@ -7089,6 +7089,42 @@
             "title": "Kind",
             "type": "string"
           },
+          "phasor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "amplitude",
+                  "rms",
+                  "phase",
+                  "real",
+                  "imaginary"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phasor"
+          },
+          "phasor_axis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phasor Axis"
+          },
           "reference": {
             "anyOf": [
               {

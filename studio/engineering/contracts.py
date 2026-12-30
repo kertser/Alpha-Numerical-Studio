@@ -683,6 +683,8 @@ class ProfileAnalysis(Record):
     source: AnalysisField
     reference: AnalysisField | None = None
     history_axis: Literal["time", "frequency"] | None = None
+    phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
+    phasor_axis: Literal["x", "y", "z"] | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65
