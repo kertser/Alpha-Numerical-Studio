@@ -29,7 +29,7 @@ def verified_run(db, address, project):
     row = jobs.get(db, address.run)
     require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row),
             "analysis-source-unavailable", run=address.run)
-    result = decode(row["result"])
+    result = jobs.display_result(row)
     source = result.get("source", {})
     require(source.get("project") == project and source.get("artifact") == address.artifact
             and row["rev"] == address.revision, "analysis-source-changed", run=address.run)
@@ -139,7 +139,8 @@ def inputs(db, spec, project):
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
                 ((spec.source.field in ("acoustic_phasor", "az_phasor") and spec.phasor_axis is None)
-                 or (spec.source.field == "displacement_phasor" and spec.phasor_axis is not None)),
+                 or ((spec.source.field == "displacement_phasor" or spec.source.field in fields.EM_VECTORS)
+                     and spec.phasor_axis is not None)),
                 "analysis-phasor-source")
     if spec.history_axis:
         require(spec.end_m is None and spec.reference is None, "analysis-series-location")

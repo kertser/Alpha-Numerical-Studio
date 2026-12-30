@@ -17540,16 +17540,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::check_magnetic_interface",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding and experiments/p3d/design-review/em-interface.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/fields.py",
+    "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:mf.init": {
    "main": {
@@ -17693,8 +17695,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_gapped_core",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf and experiments/p3d/design-review/yoke-phase.png",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::check_magnetic_interface",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/em-interface.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17702,9 +17704,11 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "tools/tutorial_models.py",
-    "studio/engineering/analyses.py"
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:mf.mi": {
    "main": {
@@ -17901,8 +17905,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields",
-   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet and experiments/p3d/test_engineering_tutorials.py::test_gapped_core",
-   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding and experiments/p3d/design-review/magnet-profile.png and experiments/p3d/design-review/yoke-phase.png",
+   "scientific": "experiments/p3d/test_magnetic.py and experiments/p3d/test_engineering_tutorials.py::test_pot_magnet and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::check_magnetic_interface",
+   "interaction": "web/qualify-authoring.mjs PROJECT mf or winding and experiments/p3d/design-review/magnet-profile.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/em-interface.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -17910,9 +17914,11 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "tools/tutorial_models.py",
-    "studio/engineering/analyses.py"
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:cir.resistor": {
    "main": {
@@ -18147,8 +18153,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Magnetic Fields > Add Electrical Circuit",
-   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gapped_core",
-   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png and experiments/p3d/design-review/yoke-phase.png",
+   "scientific": "experiments/p3d/test_circuit.py and web/src/circuitSeries.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::check_magnetic_interface",
+   "interaction": "web/qualify-authoring.mjs PROJECT circuit, circuit-ac, circuit-rl or massive and experiments/p3d/design-review/circuit-ac.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/em-interface.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -18157,9 +18163,11 @@
     "web/src/circuitSeries.ts",
     "web/src/CircuitResponse.tsx",
     "tools/tutorial_models.py",
-    "studio/engineering/analyses.py"
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage. Gapped yoke uses a linear nonconducting core and a 1 m active length."
+   "limitation": "Planar series loop with one stranded coil. DC voltage and current. AC and transient voltage drive. Zero phase. Massive copper conductor with DC voltage. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:spf.fp": {
    "main": {

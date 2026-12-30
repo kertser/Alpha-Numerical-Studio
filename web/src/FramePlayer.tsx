@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Repeat2, Download, Square } from 'lucide-react'
-import { playback, type SavedFrame } from './seriesPlayback'
+import { playback, selectedFrames, type SavedFrame } from './seriesPlayback'
 import { fieldTitle, type FieldSource, type FrameRequest, type Layer, type Style } from './scene'
 import { animatedPng, labelledFrame } from './animationPng'
 import { download } from './api'
@@ -18,7 +18,7 @@ type Props = {
 }
 
 export function FramePlayer({
-  frames,
+  frames: raw,
   active,
   loaded,
   fixed,
@@ -31,6 +31,7 @@ export function FramePlayer({
   const [playing, play] = useState(false)
   const [repeat, loop] = useState(false)
   const [delay, pace] = useState(500)
+  const frames = useMemo(() => selectedFrames(raw, active), [raw, active])
   const series = useMemo(() => playback(frames, active), [frames, active])
   const index = active.quantity.frame
   const last = frames.length - 1

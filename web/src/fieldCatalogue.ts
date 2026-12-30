@@ -16,6 +16,9 @@ const catalogue = new Map<string, Description>([
   ['magnetic_potential', ['Magnetic vector potential', 'mf.Az', 'A_phi']],
   ['current_density', ['Current density', 'mf.normJ', 'J']],
   ['sound_level', ['Sound pressure level', 'acpr.Lp', 'SPL decibels']],
+  ['flux_density_phasor', ['Magnetic flux density phasor', 'mf.B', 'complex harmonic induction Bx By Bz']],
+  ['magnetic_field_phasor', ['Magnetic field strength phasor', 'mf.H', 'complex harmonic Hx Hy Hz']],
+  ['current_density_phasor', ['Current density phasor', 'mf.J', 'complex harmonic Jx Jy Jz']],
   ['az_phasor', ['Magnetic vector potential phasor', 'mf.Az', 'complex harmonic magnitude']],
   ['electrolyte_heat', ['Electrolyte Joule heating', 'cd.Qjh']],
   ['eddy_loss', ['Cycle-averaged eddy loss density', 'mf.Q_loss', 'Joule heating']],
@@ -79,3 +82,6 @@ export function chartScale(unit: string, peak: number): [string, number] {
   }
   return [displayUnit(unit), 1]
 }
+
+export const magneticVector = (field: string) =>
+  ['flux_density_phasor', 'magnetic_field_phasor', 'current_density_phasor'].includes(field)

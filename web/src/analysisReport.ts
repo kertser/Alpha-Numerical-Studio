@@ -12,7 +12,9 @@ export function caseTitle(trial: SweepCase) {
 type ExteriorSource = Omit<FieldSource, 'quantity'> & {
   quantity: { field: 'exterior_pressure_amplitude'; unit: 'Pa'; selection: string; frequency_Hz: number; frame: number }
 }
-export type Profile = { case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+export type Profile = {
+  elements?: {cell: number; domain: number; value: number}[]
+  case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 type LineStatistics = {
   length_m: number
   mean_absolute?: number
@@ -148,6 +150,13 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   if (report.comparison) return {
     headings: [...coordinates, `A (${unit})`, `B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],
     rows: report.comparison.map((r, i) => [...location(r, i), r.a, r.b, r.difference, r.relative_percent]),
+  }
+  if (report.primary.elements?.length) {
+    const point = report.primary.samples[0]
+    return {
+      headings: [...coordinates, `Nodal (${unit})`, 'Domain', 'VTU cell (0-based)', `Element (${unit})`],
+      rows: report.primary.elements.map(el => [...location(point, 0), point.value, el.domain, el.cell, el.value]),
+    }
   }
   return {
     headings: [...coordinates, `Value (${unit})`],

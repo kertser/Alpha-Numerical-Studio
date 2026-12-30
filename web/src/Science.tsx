@@ -29,7 +29,7 @@ import {
   type Progress,
 } from './SolverPanel'
 import { FramePlayer } from './FramePlayer'
-import type { SavedFrame } from './seriesPlayback'
+import { selectedFrames, type SavedFrame } from './seriesPlayback'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
@@ -1105,7 +1105,7 @@ export function Science({
   }
   function showSample(index: number) {
     if (!series || !job) return
-    const source = series[index].source
+    const source = selectedFrames(series, displayedSource)[index]?.source ?? series[index].source
     selectFrame({ run, frame: index })
     show({ project: client.project, revision: job.revision, run, artifact: source.artifact, source })
   }
@@ -3045,7 +3045,8 @@ export function Science({
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
-                            key={run + '/' + frame}
+                            key={run}
+                            plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
                             plot={(source) =>
                               show({
                                 project: client.project,

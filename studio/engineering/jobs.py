@@ -319,6 +319,22 @@ def force(db, run, attempt):
     return dict(run=run, status="terminating")
 
 
+def display_result(row):
+    """Read-only projections of an already validated job. Never rewrite its seal."""
+    result = decode(row["result"])
+    if (row["op"] == "solve" and result.get("series")
+            and result.get("source", {}).get("quantity", {}).get("field") == "az_amplitude"):
+        from .fields import magnetic_catalogue
+        extras = magnetic_catalogue(result, row["artifact"], row["seal"])
+        for entry, records in zip(result["series"], extras):
+            for field, statistics, projections in records:
+                if field["name"] not in entry["statistics"]:
+                    entry["fields"].append(field)
+                    entry["statistics"][field["name"]] = statistics
+                    entry.setdefault("projections", {})[field["name"]] = projections
+    return result
+
+
 def read(db, run, head, op):
     row = get(db, run)
     public = dict(run=run, stop_requested=stop_requested(db, run), attempt=row["attempt"], status=row["status"], revision=row["rev"],
@@ -327,7 +343,7 @@ def read(db, run, head, op):
     public["supervision"] = view_supervision(db, row)
     if row["status"] == "completed":
         require(valid(row), "integrity")
-        public["result"] = decode(row["result"])
+        public["result"] = display_result(row) if op == "run" else decode(row["result"])
     elif row["status"] == "failed":
         public["failure"] = decode(row["result"])
         if public["failure"].pop("repair", None):

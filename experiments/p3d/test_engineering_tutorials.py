@@ -563,3 +563,42 @@ def check_gapped_core(a, job):
         # Nonconducting linear yoke, real permeability and one stranded winding.
         assert point["value"] == pytest.approx(np.angle(current, deg=True), abs=.01)
         assert point["complex"]["rms"] == pytest.approx(point["complex"]["amplitude"]/np.sqrt(2))
+    check_magnetic_interface(a, job)
+
+
+def check_magnetic_interface(a, job):
+    from studio.engineering import jobs
+    from studio.engineering.contracts import decode, Error
+
+    entry = job["result"]["series"][3]
+    with a.s.tx(False) as db:
+        raw = jobs.get(db, job["run"])
+        assert jobs.valid(raw)
+        original = decode(raw["result"])["series"][3]
+        assert entry["source"] == original["source"]
+        assert entry["fields"][:len(original["fields"])] == original["fields"]
+    fields = {f["name"]: f for f in entry["fields"]}
+
+    def probe(key, point, name, bad=False):
+        f = fields[key]
+        source = dict(run=job["run"], revision=job["revision"], artifact=entry["source"]["artifact"],
+                      field=key, name=name, derived=True, frame=3, mesh=f["mesh"],
+                      checksum="0"*64 if bad else f["hash"])
+        spec = dict(kind="profile", source=source, start_m=point)
+        profile = a.call("evaluate-analysis", spec=spec)["primary"]
+        return {(item["domain"], item["cell"]): item["value"] for item in profile["elements"]}
+
+    pole = [.001, .018, 0]
+    with pytest.raises(Error, match="analysis-field-unavailable"):
+        probe("flux_density_phasor", pole, "x amplitude", bad=True)
+    b = probe("flux_density_phasor", pole, "x amplitude")
+    h = probe("magnetic_field_phasor", pole, "x amplitude")
+    assert b.keys() == h.keys()
+    assert len({key[0] for key in h}) == 2
+    mu = np.array([b[k]/h[k] for k in h])/1.25663706212e-6
+    assert mu.min() == pytest.approx(1., rel=1e-4)
+    assert mu.max() == pytest.approx(250., rel=1e-4)
+    j = probe("current_density_phasor", [0, 0, 0], "z amplitude")
+    coil = entry["circuit"][1]
+    current = abs(complex(coil["current_A"], coil["imag_current_A"]))
+    assert j and all(value == pytest.approx(current*60/244e-6, rel=.001) for value in j.values())

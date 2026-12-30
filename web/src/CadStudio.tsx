@@ -4317,7 +4317,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       update={editCaseRepair} close={() => closeCaseRepair()} />
   ) : asset ? (
     <AssetView
-      key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.field, asset.source?.evaluation])}
+      key={JSON.stringify([asset.run, asset.worst, asset.source?.quantity.field,
+        asset.source?.evaluation?.field, asset.source?.evaluation?.name, asset.source?.evaluation?.derived])}
       series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
       show={showAsset}
       layer={asset}

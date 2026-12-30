@@ -33,6 +33,8 @@ TUTORIALS = {
          "Select the winding branch. Its resistance should remain near 0.246 Ω. At 100 Hz choose Show field.",
          "Evaluate Tutorial plot · Winding centre potential. Switch Point response to Phase and evaluate again. "
          "Compare the phase of Az with the current lag. Az is the out-of-plane magnetic vector potential.",
+         "At 100 Hz evaluate Pole face field at X = 1 mm, Y = 18 mm. Compare the two element values of Hx "
+         "on the air and core sides. The interpolated nodal result smooths this jump. The probe stays at its original coordinates.",
          "Set halfGap to 2 mm. Rebuild the geometry and check domain assignments. Mesh and solve again. "
          "Compare the loop current at 100 Hz with the earlier dataset."),
         "gapped-core", "Advanced", "Engineering tutorials",

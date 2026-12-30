@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { playback } from './seriesPlayback.ts'
+import { playback, selectedFrames } from './seriesPlayback.ts'
 
 function frame(i) {
   return {
@@ -57,4 +57,23 @@ test('acoustic bounds enclose the complex amplitude at every frequency', () => {
     return f
   })
   assert.deepEqual(playback(frames, frames[0].source), { labels: ['100 Hz', '120 Hz'], limits: [0, 5] })
+})
+test('harmonic playback resolves the same component with each frame’s own array and column checksums', () => {
+  const frames = [0, 1].map(i => {
+    const row = frame(i)
+    row.source.mesh_hash = 'mesh'
+    Object.assign(row.source.quantity, { study: 'freq', frequency_Hz: 50*(i+1), field: 'az_amplitude', unit: 'Wb/m' })
+    row.fields = [{ frame: i, name: 'flux_density_phasor', hash: 'array'+i, mesh: 'mesh', unit: 'T' }]
+    row.projections = {flux_density_phasor: {'Re x': {derived: false, hash: 'column'+i, minimum: -i, maximum: 1+i}}}
+    return row
+  })
+  const active = {...frames[0].source, quantity: {...frames[0].source.quantity, field: 'nodal', unit: 'T'},
+    field_hash: 'column0', evaluation: {field:'flux_density_phasor', name:'Re x', derived:false, checksum:'array0'}}
+  const series = selectedFrames(frames, active)
+  assert.equal(series[1].source.evaluation.checksum, 'array1')
+  assert.equal(series[1].source.field_hash, 'column1')
+  assert.deepEqual(playback(series, active).limits, [-1,2])
+  assert.deepEqual(selectedFrames(frames, {...active, field_hash: 'stale'}), [])
+  frames[1].fields[0].mesh = 'other'
+  assert.deepEqual(selectedFrames(frames, active), [])
 })

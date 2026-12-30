@@ -92,6 +92,19 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       },
     }]
   }
+  if (args[0] === 'gapped-core' && spec.kind === 'profile') {
+    const h = args[1].fields?.find(item => item.name === 'magnetic_field_phasor' &&
+      item.unit === 'A/m' && item.association === 'point' && item.axes?.frequency_Hz !== undefined)
+    if (h && h.mesh === spec.source.mesh && h.frame === spec.source.frame) {
+      return [main, {
+        title: 'Pole face field',
+        spec: {
+          kind: 'profile', start_m: [.001, .018, 0], count: 65,
+          source: { ...spec.source, field: h.name, name: 'x amplitude', checksum: h.hash, derived: true },
+        },
+      }]
+    }
+  }
   if (args[0] === 'splitter' && spec.kind === 'profile') {
     return [main, {
       title: 'Lower outlet velocity',

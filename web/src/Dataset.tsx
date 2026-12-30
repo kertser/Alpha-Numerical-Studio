@@ -3,6 +3,7 @@ import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
+import { magneticVector } from './fieldCatalogue'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleResults, type Tracking } from './ParticleResults'
@@ -292,7 +293,7 @@ type DiffusionPorts = {
 }
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
-type Plot = { plot: (source: FieldSource) => void }
+type Plot = { plot: (source: FieldSource) => void; plotted?: FieldSource["evaluation"] }
 function Locations({
   field,
   client,
@@ -300,6 +301,7 @@ function Locations({
   artifact,
   revision,
   plot,
+  plotted,
   onAnalyze,
   historyAxis,
 }: Address &
@@ -346,12 +348,13 @@ function Locations({
       )
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
-      select(result.quantities[0])
+      const name = plotted?.field === field.name && plotted.checksum === field.hash &&
+        result.quantities.includes(plotted.name) ? plotted.name : result.quantities[0]
+      select(name)
       showPorts(result.ports)
       allowIntegration(result.integration)
       setBounds(result.bounds_m)
       if (profile && result.bounds_m) {
-        const name = result.quantities[0]
         openProfile(profile, result.bounds_m, name, result.statistics[name])
       }
     } catch (e) {
@@ -690,6 +693,7 @@ export function DatasetView({
   artifact,
   revision,
   plot,
+  plotted,
   particlePath,
   previewPath,
   workbench = false,
@@ -706,7 +710,7 @@ export function DatasetView({
   }) {
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
-  const [selected, choose] = useState('')
+  const [selected, choose] = useState(plotted?.field ?? '')
   const [receiver, chooseReceiver] = useState('')
   const observer = data.exterior?.find(o => o.tag === receiver) ?? data.exterior?.[0]
   const nameOf = (field: Field) => fieldLabel(field.name)
@@ -797,7 +801,7 @@ export function DatasetView({
         <p role="status">No matching fields in this dataset.</p>
       )}
       {(workbench ? (active ? [active] : []) : fields)?.map((field) => (
-        <details key={field.name} open>
+        <details key={field.name + '/' + field.frame} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
           {workbench && (
             <PropertyFacts
@@ -810,6 +814,10 @@ export function DatasetView({
                 ['Source', field.layout ?? ''],
               ]}
             />
+          )}
+          {magneticVector(field.name) && (
+            <p>Elmer averages these nodal vectors across material interfaces. Check mesh sensitivity near gaps
+              and corners. Magnitude is the complex vector norm. Use a component for amplitude or phase.</p>
           )}
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
@@ -830,7 +838,7 @@ export function DatasetView({
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field, plot, onAnalyze, historyAxis }} />
+          <Locations {...{ client, run, artifact, revision, field, plot, plotted, onAnalyze, historyAxis }} />
         </details>
       ))}
       {data.exterior && data.exterior.length > 1 && (

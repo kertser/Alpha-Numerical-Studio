@@ -197,7 +197,7 @@ class Service(Workspace):
                         _, state = load(db, cmd.revision)
                         if intent.get("input_hash") == digest(state):
                             diffusion_state = state
-            result = decode(row["result"])
+            result = jobs.display_result(row)
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
                 return evaluate(result, row["artifact"], cmd.expressions)

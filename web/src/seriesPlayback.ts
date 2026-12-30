@@ -1,11 +1,48 @@
 import type { Dataset } from './Dataset'
 import type { FieldSource } from './scene'
 
-export type SavedFrame = Dataset & { source: FieldSource }
+export type SavedFrame = Dataset & {
+  source: FieldSource
+  projections?: Record<string, Record<string, {hash: string; derived: boolean; minimum: number; maximum: number}>>
+}
+
+// The frame checksum belongs to a specific array. Resolve both the array
+// and its plotted column again for every step, even on a fixed mesh.
+export function selectedFrames(frames: SavedFrame[], active?: FieldSource | null): SavedFrame[] {
+  const selection = active?.evaluation
+  if (!active || !selection) return frames
+  const resolved: SavedFrame[] = []
+  for (const frame of frames) {
+    const field = frame.fields?.find(f => f.name === selection.field)
+    const projection = frame.projections?.[selection.field]?.[selection.name]
+    if (!field || !projection || projection.derived !== selection.derived ||
+        field.unit !== active.quantity.unit || field.frame !== frame.source.quantity.frame ||
+        field.mesh !== frame.source.mesh_hash || field.mesh !== active.mesh_hash ||
+        frame.source.run !== active.run || frame.source.revision !== active.revision ||
+        frame.source.project !== active.project || frame.source.quantity.selection !== active.quantity.selection ||
+        frame.source.artifact !== active.artifact || frame.source.quantity.study !== 'freq' ||
+        active.quantity.study !== 'freq' || active.quantity.field !== 'nodal' ||
+        active.quantity.selection !== 'all domains') return []
+    const source = {
+      ...frame.source,
+      quantity: {...frame.source.quantity, field: 'nodal', unit: field.unit},
+      field_hash: projection.hash,
+      evaluation: {...selection, checksum: field.hash},
+    } as FieldSource
+    resolved.push({...frame, source})
+  }
+  const anchor = resolved[active.quantity.frame]?.source
+  return anchor?.evaluation?.checksum === selection.checksum && anchor?.field_hash === active.field_hash ? resolved : []
+}
 
 // Only use archived component extrema. For a norm, the component envelope
 // bounds every saved node even if component maxima occur at different nodes.
 function bounds(frame: SavedFrame): [number, number] | undefined {
+  const evaluation = frame.source.evaluation
+  if (evaluation) {
+    const range = frame.projections?.[evaluation.field]?.[evaluation.name]
+    return range && [range.minimum, range.maximum]
+  }
   const field = frame.source.quantity.field
   const stats = frame.statistics
   if (!stats) return
@@ -30,7 +67,7 @@ function bounds(frame: SavedFrame): [number, number] | undefined {
 export function playback(frames: SavedFrame[], active: FieldSource) {
   const q = active.quantity
   if (
-    active.evaluation ||
+    (active.evaluation && !frames[q.frame]?.source.evaluation) ||
     frames.length < 2 ||
     !['time', 'freq'].includes(q.study) ||
     active.field_hash !== frames[q.frame]?.source.field_hash
@@ -46,6 +83,9 @@ export function playback(frames: SavedFrame[], active: FieldSource) {
     const axis =
       quantity.study === 'time' ? quantity.time_s : quantity.study === 'freq' ? quantity.frequency_Hz : NaN
     if (
+      source.evaluation?.field !== active.evaluation?.field ||
+      source.evaluation?.name !== active.evaluation?.name ||
+      source.evaluation?.derived !== active.evaluation?.derived ||
       source.run !== active.run ||
       source.artifact !== active.artifact ||
       source.project !== active.project ||

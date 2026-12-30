@@ -42,7 +42,7 @@ def execute(db, cmd):
     row = jobs.get(db, cmd.run)
     require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
     require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
-    result = decode(row["result"])
+    result = jobs.display_result(row)
     topo, _, source = fields.projection(cmd, result, row["artifact"], cmd)
     if cmd.display.divisions or cmd.display.flow:
         frame = fields.frame_result(result, cmd.frame)

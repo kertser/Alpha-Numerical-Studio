@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_magnetic_vectors(rows):
+    for key in ("node:physics.mf", "node:mf.coil", "node:mf.al", "node:physics.cir"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/fields.py", "web/src/seriesPlayback.ts"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::check_magnetic_interface"
+        row["interaction"] += " and experiments/p3d/design-review/em-interface.png"
+        row["limitation"] += " Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
+
+
 def record_yoke(rows):
     for key in ("node:physics.mf", "node:mf.coil", "node:physics.cir", "node:cir.resistor", "node:cir.vsource", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -968,6 +977,7 @@ def inventory(main, extended, baseline):
     record_drive_shaft(ledger["rows"])
     record_circuit_series(ledger["rows"])
     record_yoke(ledger["rows"])
+    record_magnetic_vectors(ledger["rows"])
     return ledger
 
 

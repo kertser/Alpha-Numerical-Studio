@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import base64
 from contextlib import contextmanager
+from collections import OrderedDict
+from threading import Lock
 import io
 from pathlib import Path
 import re
@@ -19,7 +21,13 @@ ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic 
 PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
 MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az", "Wb/m", []),
             "current_density": ("mf.normJ", "A/m^2", [])}
-POINT = {**MAGNETIC, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+EM_VECTORS = {
+    "flux_density_phasor": ("mf.B", "magnetic flux density", "T"),
+    "magnetic_field_phasor": ("mf.H", "magnetic field strength", "A/m"),
+    "current_density_phasor": ("mf.J", "current density", "A/m^2"),
+}
+VECTOR_PARTS = ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]
+POINT = {**MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -71,6 +79,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in EM_VECTORS:
+        from studio.core.results import CATALOG
+        _, stem, observed = EM_VECTORS[name]
+        require(any(item[0] == alias and item[1] == stem and item[4] == observed and item[5] == "vector"
+                    for item in CATALOG), "field-mismatch")
     elif name == "az_phasor":
         # The harmonic solver splits Az into two real-valued arrays.
         from studio.core.physics import PHYSICS
@@ -85,6 +98,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                 and {"phil grad", "phil flux"} <= set(grid.point_data), "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Derived from nodal electrolyte current and potential gradient"
+    elif name in EM_VECTORS:
+        require(sol.kind == "study.freq" and sol.sdim == 2 and not sol.meta.get("axi")
+                and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
+        array = harmonic_vector(grid, stem, len(sol.topo.nodes))
+        require(array is not None, "field-mismatch")
+        layout = stem + " re, im"
     elif name in ("az_phasor", "eddy_loss"):
         require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         if name == "az_phasor":
@@ -292,6 +311,71 @@ def solution_archive(blob, source):
         yield sol
 
 
+def harmonic_vector(grid, stem, count):
+    keys = [stem + suffix for suffix in (" re", " im")]
+    for key in keys:
+        if key not in grid.point_data:
+            return None
+        part = grid.point_data[key]
+        if part.shape != (count, 3) or part.dtype != np.float64 or not np.isfinite(part).all():
+            return None
+    return np.column_stack([grid.point_data[k] for k in keys])
+
+
+# Only descriptors and extrema are retained. The seal covers the full original
+# job including the artifact digest. Callers verify it before consulting this
+# cache. Sampling and plotting still re-read and validate the requested array.
+_vector_catalogues = OrderedDict()
+_vector_lock = Lock()
+
+
+def magnetic_catalogue(result, blob, seal):
+    import pyvista as pv
+    from .contracts import decode, encode
+
+    with _vector_lock:
+        if seal in _vector_catalogues:
+            _vector_catalogues.move_to_end(seal)
+            return decode(_vector_catalogues[seal])
+    frames = result["series"]
+    extras = []
+    with solution_archive(blob, result["source"]) as sol:
+        require(len(sol.frames) == len(frames) and sol.kind == "study.freq", "field-mismatch")
+        if sol.meta.get("axi") or sol.sdim != 2 or sol.meta["physics"] not in (["mf"], ["mf", "cir"]):
+            return []
+        for index, entry in enumerate(frames):
+            az = next((f for f in entry["fields"] if f["name"] == "az_phasor"), None)
+            if not az:
+                return []
+            path = Path(sol.frames[index].file)
+            require(az["frame"] == index and az["native"] == digest(path.read_bytes())
+                    and az["mesh"] == entry["source"]["mesh_hash"] == result["source"]["mesh_hash"],
+                    "field-mismatch")
+            grid = pv.read(path)
+            require_native_order(grid.points, sol.topo.nodes, sol.scale)
+            records = []
+            for key, (alias, stem, unit) in EM_VECTORS.items():
+                values = harmonic_vector(grid, stem, len(sol.topo.nodes))
+                if values is None:
+                    continue
+                record = dict(az, name=key, alias=alias, components=VECTOR_PARTS, unit=unit,
+                              layout=stem + " re, im", hash=digest(values.astype("<f8").tobytes()))
+                validate(record, values, len(sol.topo.nodes))
+                projections = {
+                    name: dict(derived=derived, hash=digest(column.astype("<f8").tobytes()),
+                               minimum=float(column.min()), maximum=float(column.max()))
+                    for name, column, derived in nodal_columns(record, values, sol.topo.nodes)
+                }
+                records.append((record, summary(values, record), projections))
+            extras.append(records)
+    packed = encode(extras)
+    with _vector_lock:
+        _vector_catalogues[seal] = packed
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return decode(packed)
+
+
 def nodal_columns(record, values, xyz):
     """Component and invariant arrays on the original nodes in field units."""
     require(len(values) and xyz.shape == (len(values), 3) and
@@ -323,7 +407,7 @@ def nodal_columns(record, values, xyz):
         derived["Mean normal stress (tension positive)"] = (xx + yy + zz) / 3
     elif record["name"] in ("az_phasor", "acoustic_phasor"):
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
-    elif record["name"] == "displacement_phasor":
+    elif record["name"] == "displacement_phasor" or record["name"] in EM_VECTORS:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
         for i, axis in enumerate(XYZ):
             derived[axis+" amplitude"] = np.hypot(values[:, i], values[:, i+3])
@@ -574,6 +658,41 @@ def exterior_profile(sol, frame, model, observer, points):
     return np.abs(pressure[1:])
 
 
+def magnetic_elements(sol, record, point, spec):
+    """Return native VTU cell samples at a probe, keeping both sides of an interface."""
+    import pyvista as pv
+    from vtkmodules.vtkCommonCore import reference
+
+    grid = pv.read(sol.frames[record["frame"]].file)
+    stem = EM_VECTORS[record["name"]][1]
+    keys = (stem+" re e", stem+" im e")
+    if "GeometryIds" not in grid.cell_data or any(key not in grid.cell_data for key in keys):
+        return []
+    ids = grid.cell_data["GeometryIds"]
+    if ids.shape != (grid.n_cells,) or any(grid.cell_data[k].shape != (grid.n_cells, 3) for k in keys):
+        return []
+    xyz = point / sol.scale
+    tol = max(grid.length * 1e-10, 1e-14)
+    bounds = np.column_stack([xyz-tol, xyz+tol]).ravel()
+    elements = []
+    for index in sorted(grid.find_cells_within_bounds(bounds)):
+        cell = grid.GetCell(index)
+        if cell.GetCellDimension() != 2 or ids[index] not in sol.topo.bulk:
+            continue
+        dist = reference(0.)
+        inside = cell.EvaluatePosition(xyz, [0.]*3, reference(0), [0.]*3, dist, [0.]*cell.GetNumberOfPoints())
+        if inside != 1 or dist.get() > tol**2:
+            continue
+        elements.append(dict(cell=int(index), domain=int(ids[index])))
+    if elements:
+        indices = [item["cell"] for item in elements]
+        values = np.column_stack([grid.cell_data[k][indices] for k in keys])
+        selected = selected_column(record, values, grid.cell_centers().points[indices] * sol.scale, spec)
+        for item, value in zip(elements, selected, strict=True):
+            item["value"] = float(value)
+    return elements
+
+
 def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
@@ -610,6 +729,11 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
                 for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
         profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
                        descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres")
+        if len(points) == 1 and valid[0] and cmd.field in EM_VECTORS:
+            elements = magnetic_elements(sol, record, start, cmd)
+            if elements:
+                profile["elements"] = elements
+                profile["method"] += ". Element values are from each containing VTU cell before nodal averaging."
         if exterior:
             tag = exterior[1]["tag"]
             profile["method"] = (f"Exterior pressure magnitude at {record['axes']['frequency_Hz']:g} Hz. "
@@ -644,7 +768,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         if plate:
             require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
             values = np.column_stack((np.zeros((len(values), 2)), values))
-        elif record["name"] == "displacement_phasor":
+        elif record["name"] == "displacement_phasor" or record["name"] in EM_VECTORS:
             # Re(U exp(i omega t)); the selected phase is a visualization parameter.
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)

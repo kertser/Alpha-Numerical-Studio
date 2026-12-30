@@ -2,7 +2,7 @@ import { EngineeringField } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import type { SpatialSamples } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
-import type { Profile } from './analysisReport'
+import { resultTable, type Profile } from './analysisReport'
 import { describe, ProfileChart } from './ScientificChart'
 import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { AnalysisDraft } from './AnalysisWorkbench'
@@ -37,8 +37,12 @@ export function SpatialProbe({
   const coverage = output?.samples.filter((row) => row.value !== null).length
   function exportProfile() {
     if (!output) return
-    const rows = output.samples.map((row) => [row.distance_m, ...row.xyz_m, row.value ?? ''])
-    const columns = ['distance_m', 'x_m', 'y_m', 'z_m', `value (${unit})`]
+    const {rows, headings: columns} = output.elements
+      ? resultTable({kind: 'profile', primary: output})
+      : {
+          rows: output.samples.map(row => [row.distance_m, ...row.xyz_m, row.value ?? '']),
+          headings: ['distance_m', 'x_m', 'y_m', 'z_m', `value (${unit})`],
+        }
     // Include the exact query so the CSV can be interpreted independently of the displayed plot.
     const context = ['run', 'revision', 'frame', 'artifact', 'quantity', 'method']
     const provenance = [
@@ -170,6 +174,14 @@ export function SpatialProbe({
             ({sample.xyz_m.map(describe).join(', ')}) m ·{' '}
             {sample.value === null ? 'Outside the field' : describe(sample.value) + ' ' + unit}
           </output>
+          {output.elements && <div className="profile-table" tabIndex={0} aria-label="Element values">
+            <table>
+              <thead><tr><th>Domain</th><th>VTU cell (0-based)</th><th>Element ({unit})</th></tr></thead>
+              <tbody>{output.elements.map(el => <tr key={el.cell}>
+                <td>{el.domain}</td><td>{el.cell}</td><td>{describe(el.value)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
           {output.samples.length > 1 && (
             <details>
               <summary>Sample table</summary>

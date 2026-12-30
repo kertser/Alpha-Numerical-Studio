@@ -1,5 +1,5 @@
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
-import { chartScale, displayUnit, fieldLabel } from './fieldCatalogue'
+import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
@@ -102,7 +102,11 @@ function Position({ name, point, change }: {
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   if (spec.history_axis) {
-    const vector = spec.source.field === 'displacement_phasor'
+    const electromagnetic = magneticVector(spec.source.field)
+    const vector = electromagnetic || spec.source.field === 'displacement_phasor'
+    const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
+      [`Re ${axis}`, `Im ${axis}`, `${axis} amplitude`].includes(spec.source.name)
+    ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
     const harmonic = spec.history_axis === 'frequency' && (vector || spec.source.field === 'acoustic_phasor' || spec.source.field === 'az_phasor')
     return <>
       <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
@@ -112,7 +116,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           : 'Interpolate the selected nodal quantity.'}>
           <select value={spec.phasor ?? ''} onChange={(event) => {
             const phasor = (event.target.value || undefined) as ProfileAnalysis['phasor']
-            change({...spec, phasor, phasor_view: phasor ? spec.phasor_view : undefined, phasor_axis: phasor && vector ? spec.phasor_axis ?? 'x' : undefined})
+            change({...spec, phasor, phasor_view: phasor ? spec.phasor_view : undefined, phasor_axis: phasor && vector ? component : undefined})
           }}>
             <option value="">Selected nodal quantity</option>
             <option value="amplitude">Peak amplitude</option>
@@ -122,8 +126,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
             <option value="imaginary">Imaginary part</option>
           </select>
         </EngineeringField>
-        {vector && spec.phasor && <EngineeringField label="Displacement component">
-          <select value={spec.phasor_axis ?? 'x'} onChange={e=>change({...spec,phasor_axis:e.target.value as ProfileAnalysis['phasor_axis']})}>
+        {vector && spec.phasor && <EngineeringField label={electromagnetic ? 'Field component' : 'Displacement component'}>
+          <select value={component} onChange={e=>change({...spec,phasor_axis:e.target.value as ProfileAnalysis['phasor_axis']})}>
             {['x','y','z'].map(axis=><option key={axis} value={axis}>{axis.toUpperCase()}</option>)}
           </select>
         </EngineeringField>}
