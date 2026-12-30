@@ -2391,7 +2391,7 @@
     "web/src/MaterialLibrary.tsx",
     "tools/import_nist_cryogenic.py"
    ],
-   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations."
+   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations. Constants can be compared on shared property rows with both sources retained."
   },
   "node:root": {
    "main": {
@@ -13731,7 +13731,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
-   "scientific": "experiments/p3d/test_transient.py",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_conductivity.py",
    "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
@@ -13739,7 +13739,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Temperature-table conductivity and heat capacity qualified on a stationary wall and transient uniformly heated solid."
   },
   "node:ht.fluid": {
    "main": {
@@ -18405,7 +18405,7 @@
     "web/src/InletTurbulence.tsx",
     "studio/core/backends/openfoam/case.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open."
   },
   "node:spf.outlet": {
    "main": {
@@ -20720,7 +20720,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Heat Transfer",
-   "scientific": "experiments/p3d/test_transient.py",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_conductivity.py",
    "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat",
    "implementation": [
     "studio/core/physics.py",
@@ -20728,7 +20728,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Temperature-table conductivity and heat capacity qualified on a stationary wall and transient uniformly heated solid."
   },
   "feature:ht.fluid": {
    "main": {
@@ -22559,7 +22559,7 @@
     "web/src/InletTurbulence.tsx",
     "studio/core/backends/openfoam/case.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open."
   },
   "feature:spf.outlet": {
    "main": {
@@ -30818,7 +30818,7 @@
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
    "scientific": "experiments/p3d/test_job_supervision.py",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-projects-offline.png",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -30826,7 +30826,7 @@
     "studio/engineering/job_supervisor.py",
     "studio/engineering/project_preview.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. The persisted offline catalogue shows last known status and native CAD thumbnails. Physical Windows/SSH and MPI acceptance and alternate catalogue layouts are open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. The offline gallery opens the transient species decay lesson as an independent editable project. Physical Windows/SSH and MPI acceptance remain open."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -32468,10 +32468,18 @@
      "plot.tablegraph"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Locate extrema > Engineering Analysis",
+   "scientific": "experiments/p3d/test_transport_time.py and archived harmonic bar frames",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/ScientificChart.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Polar, parameter-response and global plots remain open."
   },
   "register:L11": {
    "r0": {

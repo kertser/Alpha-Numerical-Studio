@@ -121,13 +121,28 @@ def record_workbench_backlog(rows):
                    "or available association, with exact native metadata. Named dataset objects and full association "
                    "coverage remain open.")
     rows["register:L3"]["ui"] = "Results > Plot quantity > Plot options > Shape"
+    rows["register:L10"].update(
+        state="Partially qualified", ui="Results > Locate extrema > Engineering Analysis",
+        implementation=["studio/engineering/analyses.py", "studio/engineering/fields.py",
+                        "web/src/AnalysisWorkbench.tsx", "web/src/ScientificChart.tsx", "web/src/analysisReport.ts"],
+        scientific="experiments/p3d/test_transport_time.py and archived harmonic bar frames",
+        interaction="experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png",
+        limitation="Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots "
+                   "link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time "
+                   "histories include trapezoidal integration over saved times. Polar, parameter-response and global plots remain open.")
+    for key in ("node:ht.solid", "feature:ht.solid"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_conductivity.py"
+        row["limitation"] += " Temperature-table conductivity and heat capacity qualified on a stationary wall and transient uniformly heated solid."
+    rows["node:material"]["limitation"] += " Constants can be compared on shared property rows with both sources retained."
     for key in ("node:spf.inlet", "feature:spf.inlet"):
         row = rows[key]
         row["implementation"] += ["web/src/InletTurbulence.tsx", "studio/core/backends/openfoam/case.py"]
         row["scientific"] += " and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides"
         row["limitation"] += (" Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios "
                               "and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity "
-                              "and the inlet speed. Axisymmetric RANS and external-flow benchmarks remain open.")
+                              "and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic "
+                              "opening. Axisymmetric RANS and external-flow benchmarks remain open.")
     rows["register:L8"].update(
         state="Partially qualified", ui="Results > Coordinate probe or line profile > Engineering Analysis",
         implementation=["studio/engineering/fields.py", "studio/engineering/analyses.py",
@@ -150,13 +165,14 @@ def record_workbench_backlog(rows):
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
                         "studio/engineering/job_supervisor.py", "studio/engineering/project_preview.py"],
         scientific="experiments/p3d/test_job_supervision.py",
-        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-projects-offline.png",
+        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png",
         limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
                    "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
                    "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
-                   "The persisted offline catalogue shows last known status and native CAD thumbnails. "
-                   "Physical Windows/SSH and MPI acceptance and alternate catalogue layouts are open.")
+                   "Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. "
+                   "The offline gallery opens the transient species decay lesson as an independent editable project. "
+                   "Physical Windows/SSH and MPI acceptance remain open.")
 
 
 def inventory(main, extended, baseline):

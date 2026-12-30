@@ -9,3 +9,9 @@ OpenFOAM inlets can use a turbulent viscosity ratio with the selected fluid's mo
 Studio Manager shows saved CAD thumbnails and can retry a safely stopped job using its original committed revision and execution settings when they still match the project.
 
 The Workbench keeps project identity visible at compact widths and groups commands consistently across new and existing projects. Results puts archive provenance above the graphics canvas, keeps advanced plot settings within an anchored control and shows native field units, components and association next to field selection.
+
+Engineering Analysis plots fixed-point time histories and frequency responses from archived solutions. Select a sample to inspect its original VTK field, save the query, or export the measurements. Complete time histories include an integral and mean over the saved interval.
+
+Material Library compares constant datasets side by side with shared units and separate sources. Elmer Heat Transfer accepts a temperature-dependent heat-capacity table and reports the sampled range. OpenFOAM derives a shared hydraulic diameter from connected patches of an authored inlet. Studio Manager adds an editable species decay lesson.
+
+Projects in Studio Manager can use Table or Gallery. Both views share search, filters and project actions. Gallery remembers the layout and keeps saved CAD previews available across offline restarts.

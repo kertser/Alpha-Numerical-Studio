@@ -28,6 +28,7 @@ else:
 INK, MUTED, ACCENT = "#233447", "#5d6c7d", "#00746d"
 PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f6f8fa", "#d7dfe6", "#e1f1ed"
 HEADER = "#162b40"
+CANVAS = "#edf2f6"
 SPACE = 8
 PROJECT_ACTION_ISSUES = {
     "active-job": "The project has an active or unresolved job. Inspect it in Jobs before retrying.",
@@ -212,7 +213,107 @@ def reflow_label(widget, parent, reserve=0):
     """Keep prose readable as the Manager window and font scale change."""
     def resize(event):
         widget.configure(wraplength=max(140, event.width - reserve))
-    parent.bind("<Configure>", resize, add="+")
+    binding = parent.bind("<Configure>", resize, add="+")
+
+    def release(event):
+        if event.widget is widget and parent.winfo_exists():
+            parent.unbind("<Configure>", binding)
+
+    widget.bind("<Destroy>", release, add="+")
+
+
+class ProjectGallery(ttk.Frame):
+    """A second view of the filtered project catalogue and its current selection."""
+
+    def __init__(self, parent, choose, activate, context):
+        super().__init__(parent)
+        self.choose, self.activate, self.context = choose, activate, context
+        self.cards = {}
+        self.canvas = tk.Canvas(self, width=1, height=1, background=PANEL, borderwidth=0, highlightthickness=0)
+        self.scroll = ttk.Scrollbar(self, command=self.canvas.yview)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.scroll.grid(row=0, column=1, sticky="ns")
+        self.canvas.configure(yscrollcommand=self.update_scroll)
+        self.content = ttk.Frame(self.canvas)
+        self.window = self.canvas.create_window(0, 0, anchor="nw", window=self.content)
+        self.canvas.bind("<Configure>", self.reflow)
+        self.content.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox(self.window)))
+        for widget in (self.canvas, self.content):
+            self.bind_scroll(widget)
+
+    def update_scroll(self, first, last):
+        self.scroll.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            self.scroll.grid_remove()
+        else:
+            self.scroll.grid()
+
+    def bind_scroll(self, widget):
+        def scroll(event):
+            direction = (-1 if event.num == 4 else 1) if event.num in (4, 5) else (-1 if event.delta > 0 else 1)
+            self.canvas.yview_scroll(direction * 3, "units")
+            return "break"
+
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            widget.bind(event, scroll)
+
+    def render(self, entries):
+        position = self.canvas.yview()[0]
+        for card, _, _ in self.cards.values():
+            card.destroy()
+        self.cards.clear()
+        for project, title, metadata, image in entries:
+            card = ttk.Frame(self.content, style="Card.TFrame", padding=SPACE)
+            preview = tk.Frame(card, height=max(104, round(card.winfo_fpixels("78p"))), background=CANVAS)
+            preview.pack(fill="x")
+            preview.pack_propagate(False)
+            view = tk.Label(preview, image=image or "", text="" if image else "No saved view", bg=CANVAS, fg=MUTED)
+            view.pack(fill="both", expand=True)
+            button = tk.Button(card, text=title, font=("TkDefaultFont", 10, "bold"), anchor="w",
+                               bg=PAPER, fg=INK, activebackground=SELECTED, relief="flat", borderwidth=0,
+                               highlightbackground=LINE, highlightcolor=ACCENT, highlightthickness=2,
+                               padx=SPACE, pady=SPACE, command=lambda item=project: self.choose(item))
+            button.pack(fill="x", pady=(SPACE, 0))
+            caption = label(card, metadata, "Card.TLabel", justify="left")
+            caption.pack(fill="x", pady=(SPACE, 0))
+            self.cards[project] = card, button, caption
+            for widget in (card, button, caption, view):
+                self.bind_scroll(widget)
+                widget.bind("<Button-3>", lambda e, item=project: self.context(e, item))
+            view.bind("<Button-1>", lambda _, item=project: self.choose(item))
+            view.bind("<Double-1>", lambda _, item=project: self.activate(item))
+            button.bind("<Shift-F10>", lambda e, item=project: self.context(e, item))
+            button.bind("<Double-1>", lambda _, item=project: self.activate(item))
+            button.bind("<Return>", lambda _, item=project: self.activate(item))
+            button.bind("<FocusIn>", lambda _, panel=card: self.reveal(panel))
+        self.reflow()
+        self.canvas.yview_moveto(position)
+
+    def reflow(self, _=None):
+        width = max(self.canvas.winfo_width(), 1)
+        columns = max(1, min(len(self.cards), 4, width // 224))
+        column_width = min(width // columns, 340)
+        self.canvas.itemconfigure(self.window, width=columns * column_width)
+        for col in range(4):
+            self.content.columnconfigure(col, weight=int(col < columns), uniform="project" if col < columns else "")
+        for index, (card, button, caption) in enumerate(self.cards.values()):
+            card.grid(row=index // columns, column=index % columns, padx=4, pady=4, sticky="nsew")
+            wrap = max(column_width - 42, 150)
+            button.configure(wraplength=wrap)
+            caption.configure(wraplength=wrap)
+
+    def reveal(self, card):
+        y, height = card.winfo_y(), self.canvas.winfo_height()
+        top = self.canvas.canvasy(0)
+        if y < top or y + card.winfo_height() > top + height:
+            self.canvas.yview_moveto(y / max(self.content.winfo_height(), 1))
+
+    def select(self, selection):
+        for project, (_, button, _) in self.cards.items():
+            chosen = project in selection
+            button.configure(bg=SELECTED if chosen else PAPER, highlightbackground=ACCENT if chosen else LINE)
 
 
 def entry(parent, caption, initial):
@@ -270,20 +371,27 @@ class Manager:
         self.inventory_observed = None
         self.preview_failure = ""
         self.preferences_file = dev.PROFILES.parent/"manager-view.json"
+        self.project_display = self.view_preferences().get("project_display", "Table")
         self.key = self.last_connection()
         self.load_connection()
         self.projects()
         if (self.dev.ROOT/"manager.revision").is_file():
             self.win.after(1500, self.background_preview_check)
 
-    def last_connection(self):
+    def view_preferences(self):
         try:
             if not self.preferences_file.is_symlink():
-                key = json.loads(self.preferences_file.read_text(encoding="utf-8"))["connection"]
-                if key in self.connection_keys():
-                    return key
+                data = json.loads(self.preferences_file.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
         except (OSError, ValueError, KeyError, TypeError):
             pass
+        return {}
+
+    def last_connection(self):
+        key = self.view_preferences().get("connection")
+        if key in self.connection_keys():
+            return key
         return next(iter(self.connection_keys()), "")
 
     def connection_keys(self):
@@ -300,9 +408,13 @@ class Manager:
                 self.error(exc)
 
     def remember_connection(self):
+        self.save_view_preferences(connection=self.key)
+
+    def save_view_preferences(self, **changes):
         if not self.preferences_file.is_symlink():
             try:
-                self.dev.save(self.preferences_file, {"connection": self.key})
+                preferences = dict(self.view_preferences(), **changes)
+                self.dev.save(self.preferences_file, preferences)
             except OSError:
                 pass  # Launch remains available when preferences cannot be saved.
 
@@ -1190,11 +1302,13 @@ class Manager:
         thumb.pack(side="left", anchor="n", padx=(0, 12))
         scroll = ttk.Scrollbar(details)
         scroll.pack(side="right", fill="y")
-        summary = tk.Text(details, height=7, width=1, font="TkDefaultFont",
+        summary = tk.Text(details, height=9, width=1, font="TkDefaultFont",
                           fg=INK, bg=PAPER, bd=0, padx=SPACE, pady=SPACE, wrap="word",
                           yscrollcommand=scroll.set)
         summary.pack(side="left", fill="x", expand=True)
         scroll.configure(command=summary.yview)
+        summary.tag_configure("heading", font=("TkDefaultFont", 10, "bold"), spacing1=SPACE, spacing3=3)
+        summary.tag_configure("metadata", foreground=MUTED, spacing3=SPACE)
         gallery = table(self.body, {"Tutorial": 370, "Physics": 250, "Duration": 75}, 6)
         rows = []
 
@@ -1206,18 +1320,22 @@ class Manager:
 
         def selection_changed(_=None):
             tutorial = TUTORIALS.get(key())
+            summary.configure(state="normal")
+            summary.delete("1.0", "end")
             if tutorial:
-                text = (f"{tutorial.study} · {tutorial.difficulty} · {tutorial.minutes} min\n\n"
-                        f"{tutorial.objective}\n\n{tutorial.steps}\n\n{tutorial.expected}")
+                summary.insert("end", f"{tutorial.study} · {tutorial.difficulty} · {tutorial.minutes} min\n", "metadata")
+                steps = tutorial.steps if isinstance(tutorial.steps, str) else "\n".join(
+                    f"{index}. {step}" for index, step in enumerate(tutorial.steps, 1))
+                sections = (("Goal", tutorial.objective), ("Reference result", tutorial.expected), ("Procedure", steps))
+                for title, body in sections:
+                    summary.insert("end", title+"\n", "heading")
+                    summary.insert("end", body+"\n")
                 image = self.dev.ROOT/"web/public/tutorials"/(tutorial.image+".png")
                 thumb.image = tk.PhotoImage(file=image) if image.is_file() else None
                 thumb.configure(image=thumb.image or "")
             else:
-                text = "Select a tutorial to see its steps and expected results."
+                summary.insert("end", "Select a tutorial to see its steps and expected results.")
                 thumb.configure(image="")
-            summary.configure(state="normal")
-            summary.delete("1.0", "end")
-            summary.insert("1.0", text)
             summary.configure(state="disabled")
             summary.yview_moveto(0)
             self.states()
@@ -1233,7 +1351,9 @@ class Manager:
                     gallery.insert("", "end", iid=tutorial_id, values=(items[0], items[1], items[4]))
             first = next(iter(gallery.get_children()), "")
             if first:
-                gallery.selection_set(selected if selected and gallery.exists(selected) else first)
+                visible = selected if selected and gallery.exists(selected) else first
+                gallery.selection_set(visible)
+                gallery.see(visible)
             selection_changed()
 
         self.button(controls, "Start editable study", lambda: self.open("tutorial", tutorial=key()),
@@ -1573,18 +1693,36 @@ class Manager:
         self.sort.pack(side="left", padx=(10, 0))
         self.sort.bind("<<ComboboxSelected>>", lambda _: self.render())
         self.readonly.append(self.sort)
-        self.tree = table(self.body, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
+        label(row, "View", "Muted.TLabel").pack(side="left", padx=(14, 6))
+        self.project_view = ttk.Combobox(row, width=9, state="readonly", values=("Table", "Gallery"))
+        self.project_display = self.project_display if self.project_display in ("Table", "Gallery") else "Table"
+        self.project_view.set(self.project_display)
+        self.project_view.pack(side="left")
+        self.readonly.append(self.project_view)
+        catalogue = ttk.Frame(self.body)
+        catalogue.pack(fill="both", expand=True)
+        self.tree = table(catalogue, {"Project": 240, "Model": 125, "Study status": 120, "Modified": 110}, 4)
         self.project_images = {}
         self.tree.column("#0", width=52, minwidth=52, stretch=False)
         self.tree.configure(selectmode="extended")
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.select_project())
 
-        def job_menu(event):
-            row_id = self.tree.identify_row(event.y) if event.num == 3 else self.tree.focus()
+        def choose(project):
+            self.tree.selection_set(project)
+            self.select_project()
+
+        def open_card(project):
+            choose(project)
+            if self.current and not self.current["trash"] and self.connected and not self.busy:
+                self.open()
+            return "break"
+
+        def job_menu(event, project=None):
+            row_id = project or (self.tree.identify_row(event.y) if event.num == 3 else self.tree.focus())
             row = next((record for record in self.rows if record["project"] == row_id), None)
             if not row or not self.connected or self.busy:
                 return
-            self.tree.selection_set(row_id)
+            choose(row_id)
             scope = dict(row, station=self.key)
             commands = tk.Menu(self.tree, tearoff=False)
             commands.add_command(label="View jobs", command=lambda: self.job_page(scope))
@@ -1598,6 +1736,14 @@ class Manager:
         self.tree.bind("<Shift-F10>", job_menu)
         for event in ("<Double-1>", "<Return>"):
             self.tree.bind(event, lambda _: self.open() if self.current else None)
+        self.gallery = ProjectGallery(catalogue, choose, open_card, job_menu)
+
+        def view_changed(_):
+            self.project_display = self.project_view.get()
+            self.save_view_preferences(project_display=self.project_display)
+            self.render()
+
+        self.project_view.bind("<<ComboboxSelected>>", view_changed)
         self.project_actions = row = bar(self.body, pady=(SPACE, 0))
         project_actions = ttk.Menubutton(row, text="Project actions")
         actions = tk.Menu(project_actions, tearoff=False, postcommand=lambda: self.fill_project_actions(actions))
@@ -1751,6 +1897,8 @@ class Manager:
             "Name": lambda r: r["title"].casefold(),
             "Last modified": lambda r: -(r.get("modified") or 0),
         }.get(self.sort.get(), lambda r: ranks.get(r["project"], len(ranks)))
+        gallery = self.project_display == "Gallery"
+        entries = []
         for row in sorted(self.rows, key=key):
             if scope in ("recent", "favorites"):
                 if row["trash"] or row["project"] not in order:
@@ -1765,6 +1913,11 @@ class Manager:
             if thumbnail != row.get("thumbnail"):
                 thumbnail, images = row.get("thumbnail"), project_thumbnail(row, self.tree)
                 self.project_images[project] = thumbnail, images
+            if gallery:
+                date = self.project_date(row)
+                view = f"Saved view r{thumbnail['revision']} · {date}" if images else date
+                metadata = "\n".join((model, self.project_status(row), view))
+                entries.append((project, row["title"], metadata, images[0] if images else None))
             self.tree.insert("", "end", iid=row["project"], values=(row["title"], model,
                              self.project_status(row), self.project_date(row)),
                              **({"image": images[1]} if images else {}),
@@ -1779,6 +1932,13 @@ class Manager:
             self.tree.selection_set(*saved)
         elif scope == "recent" and not query and (items := self.tree.get_children()):
             self.tree.selection_set(items[0])
+        if gallery:
+            self.tree.master.pack_forget()
+            self.gallery.pack(fill="both", expand=True, pady=(8, 12))
+            self.gallery.render(entries)
+        else:
+            self.gallery.pack_forget()
+            self.tree.master.pack(fill="both", expand=True, pady=(8, 12))
         guidance = {
             "Projects": "" if self.tree.get_children() else "No matching projects.",
             "Recent": "Recently opened projects on this connection.",
@@ -1808,11 +1968,13 @@ class Manager:
 
     def select_project(self):
         selection = self.tree.selection()
+        if self.project_display == "Gallery":
+            self.gallery.select(selection)
         self.current = next((row for row in self.rows if row["project"] in selection), None) if len(selection) == 1 else None
         action = "Restore" if self.scope.get() == "Trash" else "Open project" if selection else "New project"
         self.project_primary.configure(text=action)
         thumbnail, images = self.project_images.get(self.current["project"] if self.current else None, (None, None))
-        if images:
+        if images and self.project_display == "Table":
             self.project_preview_image.configure(image=images[0])
             self.project_preview_title.configure(text=self.current["title"])
             self.project_preview_caption.configure(text=f"Saved view · r{thumbnail['revision']}")

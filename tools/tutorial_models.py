@@ -11,7 +11,7 @@ class Tutorial:
     minutes: int
     objective: str
     expected: str
-    steps: str
+    steps: str | tuple[str, ...]
     image: str
     difficulty: str = "Introductory"
 
@@ -68,6 +68,19 @@ TUTORIALS = {
         "Inspect the two Concentration boundaries and the Transport Properties. Generate the mesh, "
         "Solve and probe Concentration. Keep concentrations on separate end faces.",
         "diffusion",
+    ),
+    "species-decay": Tutorial(
+        "Species decay over time", "Chemical Species Transport", "Time dependent", 10,
+        "Track first-order decay in a closed, initially uniform sample.",
+        "With a decay rate of 1 s⁻¹ and an initial concentration of 1 mol/m³, "
+        "c(t) = exp(−t) mol/m³ when t is in seconds. At 0.5 s expect about 0.6065 mol/m³. "
+        "Concentration stays uniform because every point has the same initial value and reaction rate, "
+        "with zero flow and no flux through the boundaries.",
+        ("Review the initial concentration and Reaction. Check the five saved times in Study. Mesh and Solve.",
+         "In Results, choose Concentration, click Locate extrema, then Plot point history.",
+         "Enter the centre (0.02, 0.005, 0.005) m. Evaluate and compare the chart with the decay law.",
+         "Select a table row to inspect its saved frame and export the numerical history."),
+        "species-decay", "Intermediate",
     ),
     "current": Tutorial(
         "Conduction in a bar", "Electric Currents", "Stationary", 8,
@@ -154,6 +167,7 @@ def author(service, key):
         "capacitor": ("es", .04, .01, .01),
         "axial": ("solid", .03, .01, .01),
         "diffusion": ("tds", .04, .01, .01),
+        "species-decay": ("tds", .04, .01, .01),
         "current": ("ec", .04, .01, .01),
         "column": ("spf", .04, .01, .01),
         "duct": ("acpr", 1., .05, None),
@@ -181,7 +195,7 @@ def author(service, key):
     edit("interface", kind=interface)
     if key == "circuit":
         edit("interface", kind="cir")
-    edit("interface", kind={"spectrum": "raytrace", "duct": "freq"}.get(key, "stationary"))
+    edit("interface", kind={"spectrum": "raytrace", "duct": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -215,6 +229,11 @@ def author(service, key):
         assign("tds.tp", [], D="1e-9[m^2/s]", ux="0", uy="0", uz="0")
         assign("tds.conc", left, c0="100[mol/m^3]")
         assign("tds.conc", right, c0="200[mol/m^3]")
+    elif key == "species-decay":
+        assign("tds.tp", [], "galerkin", D="1e-6[m^2/s]", ux="0", uy="0", uz="0")
+        assign("tds.init", [], c0="1[mol/m^3]")
+        assign("tds.reac", [1], k="1[1/s]", R0="0")
+        edit("configure-time", study=study, interval="0.1[s]", outputs=5, substeps=5, bdf="2")
     elif key == "current":
         assign("material", [1], sigma="1000[S/m]")
         assign("ec.pot", left, V0="1[V]")
@@ -263,7 +282,8 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if key != "spectrum":
-        mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005}.get(key, .004)
+        mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+                "species-decay": .005}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

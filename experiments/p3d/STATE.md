@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-263 partial and 519 pending entries include discovery leads. Function-level
+264 partial and 518 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -23,11 +23,12 @@ inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 |---|---|---|---|
 | Critical | Persistent execution, Stop, Force terminate and recovery (DS07) | Linux supervisor, attempt and deployment leases, owner authorization in Manager and Workbench | Durable Stop deadline and verified-owner force requests. The disposable mesh replay closes the project, stops its tree including a detached child, preserves an independent job and retries the same revision through Manager. Retry checks the original attempt lock, model revision and resolved settings. Physical Windows/SSH and MPI acceptance and durable admission for remaining expensive operations are open. |
 | Critical | Permanent deletion and integrity after interruption | Verified project identity and revision, writer and attempt locks, sealed completed results | Interrupted and terminated attempts are eligible terminal states. Active or unknown attempts, incomplete archive records, held or replaced leases, invalid completed evidence and unsafe files block purge. Reproduce the mixed history in a disposable project and display distinct outcomes in Manager. |
-| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The owner confirmed updating through Manager. The workflow started automatically after Source and Packages passed for `e7efe36`, and the owner published the Preview. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
-| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Both Workbenches use the same shell and command groups. The compact dock keeps direct navigation and a persistent selector for other panels. Shared fields and dialogs cover CAD, science and study inputs. Manager retains a read-only inventory offline. Finish migration and visual audit of all editor instances, reports and advanced modes. Obtain owner acceptance of real before/after captures. |
-| High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlets support independent hydraulic-length, viscosity-ratio and prescribed-value settings. Explicit stationary couplings and their interfaces support disable, enable, removal with dependent settings and Undo. Finish implicit coupling mappings, interface/default coverage and applicable axisymmetric turbulence. |
+| Critical | Preview approval and coordinated update (A02, DS09) | Protected main workflow, exact PR #23 head and package artifacts, owner-only environment approval | The `9a492ee` Preview was published. Both required workflows passed on `d4d2b09` and [its signed Preview workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52693538048) entered owner approval. Physical Windows/SSH, coordinated rollback and deferral acceptance remain open. |
+| High | Global Studio Design System (DS01–DS06, DS08–DS12) | Shared Web components, equivalent native Manager controls, Chromium and Windows review | Both Workbenches use the same shell and command groups. The compact dock keeps direct navigation and a persistent selector for other panels. Shared fields and dialogs cover CAD, science and study inputs. Manager shares its filtered catalogue and project selection between Table and Gallery and retains saved previews offline. Finish migration and visual audit of all editor instances, reports and advanced modes. Obtain owner acceptance of real before/after captures. |
+| High | Physics, lifecycle, defaults and Multiphysics (A06, A07, A09) | Native routes, model scope and inheritance, reversible edits and consistent SI units | Foundation RANS inlets support independent hydraulic-length, viscosity-ratio and prescribed-value settings. Connected coplanar patches of one inlet share one hydraulic diameter. Elmer heat transfer evaluates tabulated conductivity and heat capacity. Explicit stationary couplings support disable, enable, removal with dependent settings and Undo. Finish implicit coupling mappings, interface/default coverage and applicable axisymmetric turbulence. |
 | High | Mesh quality (A08, DS06) | Native mesh, geometry and entity identity | minSICN filtering, sections and corner edge ratios on Gmsh meshes. OpenFOAM reports native cell measure and the edge ratio distribution with the worst cell’s identity and coordinates. Archived checkMesh diagnostics give global non-orthogonality and skewness. Finish per-face quality distributions, spatial isolation, comparisons and sizing/rebuild transitions. |
-| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Saved results open with dataset and frame controls, searchable field selection and probes. Study shows the committed output schedule and retains it with the submitted job. Engineering Analysis saves reusable profiles and CFD calculations, compares compatible archived solutions at identical coordinates and exports HTML, CSV or JSON. Finish output presets, monitor settings, scientific plot types, project-level reports and field associations. |
+| High | Results, visualization and engineering analysis (A10–A17, DS08) | Sealed data, unit-safe analysis, study output settings and VTK.wasm | Saved results open with dataset and frame controls, searchable fields and probes. Engineering Analysis saves profiles, fixed-point time and frequency histories and CFD calculations. It compares compatible solutions and exports HTML, CSV or JSON. Finish output presets, monitor settings, independent plot objects, field associations, scientific graphics and project-level reports. |
+| High | Materials and tutorials | Authoritative property sources, domain and study requirements, editable projects and benchmarks | Shared library compares constants and curves with their conditions and sources. Manager opens the transient species decay tutorial as an independent editable project. Complete legacy optical and engineering catalogue reconciliation, scoped constitutive requirements and a verified lesson for each physics. |
 | High | Remaining scientific parity and owner acceptance | Outstanding capability ledger entries and physical Windows → SSH/Linux and GPU equipment | Implement the outstanding native paths. Verify new numerical routes against analytical or established benchmarks. Review T01–T52/A01–A17, DS01–DS12 and paired packages. Keep PR #23 open and draft for the owner. |
 
 Later evidence in the same archive covers power and species coupling,
@@ -40,13 +41,27 @@ electrodes, planar electrical fields and Joule heating.
 
 | Area | Runtime evidence | Acceptance still needed |
 |---|---|---|
-| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk visual audit, isolated job recovery and Trash details, catalogue refresh, rendered CAD thumbnails, offline restart and reconnect. [Review captures](design-review/) | Physical Windows and SSH/Linux, alternate catalogue layouts and complete tutorial coverage |
+| Manager, projects, Jobs, connections, solvers, updates, settings and tutorials | Linux Tk review, isolated job recovery and Trash details, catalogue refresh, Table and Gallery with real saved CAD thumbnails. Gallery selection and filtering were checked online, and saved views and preferred layout survived an offline restart. [Gallery](design-review/manager-project-gallery.png) · [Offline gallery](design-review/manager-project-gallery-offline.png) | Physical Windows and SSH/Linux and complete tutorial coverage |
 | Model Wizard, model tree, CAD, materials, physics and boundaries | Chromium project and form review. Physics picker, scope and material reassignments, inlet overrides, and actual authoring at narrow and regular widths. [Workbench replay](completion-review/) | Advanced forms, contextual quantitative defaults, native scope transitions and docking across the full set of editors |
 | Mesh, Study and monitors | Chromium mesh controls, native checkMesh diagnostics and edge ratio histogram, committed output schedule and real jobs. [Mesh inspector](completion-review/mesh.png) | OpenFOAM per-face metrics, sizing transitions and configurable monitor profiles |
 | Results, reports, export, and Help | Archived profiles and quantities, saved A/B analysis, deformation, contextual Help and export with provenance. A saved beam at 1024×640 exercises the new project header, provenance above the canvas and anchored plot settings. The compact dock and field search were exercised at 790×640. [Before](design-review/workbench-before.png) · [After](design-review/workbench-after.png) · [Plot options](design-review/workbench-plot-options.png) | Remaining result objects, scientific graphics inventory, physical GPU and owner visual acceptance |
 
 ### Completion workstream replay
 
+- A12–A13. A fixed-point species history reused ten archived samples between
+  0.05 and 0.5 s. It reproduces exponential decay and the time integral to
+  within 1%. The archived harmonic bar supplies the 1 Hz and 1 kHz response.
+  Chromium saved and exported both queries and opened the selected 3D frame.
+  [Time history](design-review/point-history.png) · [Frequency response](design-review/frequency-response.png)
+- A06. Native Elmer reproduced transient heating with tabulated heat capacity
+  within 0.04 K and reached 310 K at 5 s. Preflight identified an initial
+  temperature above the table range. A split 3D inlet returned 4A/P using the
+  connected rim. Two independent inlet conditions did not reuse that rim.
+  [Native heat-capacity result](design-review/heat-capacity.png)
+- DS04. Material Library displayed Aluminum and Copper constants with common
+  unit columns and reference conditions. Manager showed the illustrated decay
+  lesson and created two distinct project copies. [Materials](design-review/material-constants.png) ·
+  [Tutorial](design-review/tutorial-species-decay.png)
 - A08. Elements and Quality share one mesh view and section plane. Quality
   uses native Gmsh minSICN, count or share, a logarithmic scale, percentiles
   and range isolation. The 2,648-cell bar retained the same 129 intersected
