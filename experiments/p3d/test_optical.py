@@ -61,6 +61,15 @@ def test_two_lines(tmp_path):
         x = (np.arange(10)+.5)*.01
         exact = 2500*(.6*(np.exp(-10*(x-.005))-np.exp(-10*(x+.005)))/.1 + .4)
         np.testing.assert_allclose(mean.ravel(), exact, rtol=1e-6)
+        volume = a.call("optical-volume", **source, quantity="fluence_rate")
+        assert volume["shape"] == [10, 1, 1]
+        np.testing.assert_allclose(volume["mean"], exact, rtol=1e-6)
+        first = a.call("optical-volume", **source, quantity="absorbed_power_density", band=0)
+        second = a.call("optical-volume", **source, quantity="absorbed_power_density", band=1)
+        assert np.sum(first["mean"]) * np.prod(first["spacing_m"]) == pytest.approx(1 - expected)
+        np.testing.assert_allclose(second["mean"], 0.)
+        with pytest.raises(Error, match="missing-optical-band"):
+            a.call("optical-volume", **source, quantity="fluence_rate", band=2)
 
 
 def test_cancel_trace_and_reopen(tmp_path):
@@ -197,6 +206,11 @@ def test_point_inverse_square(tmp_path):
             path = tmp_path/"point.npz"
             path.write_bytes(archive.read(name))
         mean, se = OpticalResult.load(path).grid_values()
+        volume = a.call("optical-volume", run=job["run"], artifact=job["result"]["artifact"],
+                        quantity="fluence_rate", band=0)
+        assert volume["shape"] == [8, 8, 8]
+        np.testing.assert_allclose(volume["mean"], mean.ravel())
+        np.testing.assert_allclose(volume["standard_error"], se.ravel())
     centers = np.stack(np.meshgrid(*([np.arange(8)*.125+.0625]*3), indexing="ij"), axis=-1).reshape(-1,3)
     selected = np.linalg.norm(centers-.5, axis=1) > .2
     nodes, weights = np.polynomial.legendre.leggauss(6)

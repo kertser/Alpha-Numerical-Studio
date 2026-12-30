@@ -1,3 +1,4 @@
+import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
 import { AnalysisWorkbench, type AnalysisDraft } from './AnalysisWorkbench'
@@ -151,6 +152,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         edges: boolean
         result?: ResultView
         showResult?: boolean
+        reportRun?: string
+        optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
@@ -159,6 +162,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
   const currentPreference = useRef<string | undefined>(undefined)
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
+  const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
+    /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
+  const [optical, saveOptical] = useState(stored?.optical)
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
   const [views] = useState(() => ({
     current:
@@ -179,7 +185,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
       )
     })
-  const [scientific, openScience] = useState<Context | undefined>(restored && stored?.showResult !== false ? { area: 'Results' } : undefined)
+  const [scientific, openScience] = useState<Context | undefined>(restoredReport || (restored && stored?.showResult !== false) ? { area: 'Results' } : undefined)
   const [hiddenSymbols, hideSymbols] = useState<string[]>([])
   const [showSymbols, setShowSymbols] = useState(true)
   const [symbolDensity, setSymbolDensity] = useState(5)
@@ -189,7 +195,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [physicsError, setPhysicsError] = useState('')
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
-  const [run, selectRun] = useState(restored?.layer.run || '')
+  const [run, selectRun] = useState(restoredReport || restored?.layer.run || '')
   const [reportJob, displayReport] = useState<Job>()
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
   const [particlePath, showParticlePath] = useState<ParticlePath>()
@@ -781,6 +787,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: style.mode,
         edges: style.edges,
         result: lastResult,
+        optical,
+        reportRun: scientific?.area === 'Results' && !asset ? reportJob?.run : undefined,
         showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
       },
     })
@@ -812,6 +820,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
+    optical,
+    reportJob?.run,
+    scientific?.area,
     flowEdits,
     analysisDock?.visible,
   ])
@@ -4193,7 +4204,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset ? reportJob : undefined
   const displayLayer = activeReport ? (
-    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun} />
+    <ArchivedReport key={activeReport.run} client={client} job={activeReport} open={inspectRun}
+      view={optical?.run === activeReport.run && optical.artifact === activeReport.result?.artifact ? optical.view : undefined}
+      update={(view) => saveOptical({ run: activeReport.run, artifact: activeReport.result!.artifact!, view })} />
   ) : activeRepair ? (
     <RepairViewport key={activeRepair.review.run} client={client} repair={activeRepair}
       update={editCaseRepair} close={() => closeCaseRepair()} />

@@ -4,6 +4,8 @@ import { EngineeringField } from './EngineeringForm'
 import { OpticalReport, type TraceReport } from './OpticalStudy'
 import { ParticleDoseReport } from './ParticleDose'
 import type { Job } from './Science'
+import { OpticalVolume } from './OpticalVolume'
+import { restoreOpticalView, type OpticalView } from './opticalGrid'
 import './archived-report.css'
 
 type Bands = { detector: number; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
@@ -69,7 +71,9 @@ function DetectorSpectrum({ client, run, artifact, report }: {
   </section>
 }
 
-export function ArchivedReport({ client, job, open }: { client: Client; job: Job; open: (run: string) => void }) {
+export function ArchivedReport({ client, job, open, view, update }: {
+  client: Client; job: Job; open: (run: string) => void; view?: OpticalView; update: (view: OpticalView) => void
+}) {
   const report = job.result
   if (!report?.artifact) return null
   return <article className="archived-report" aria-label="Archived report">
@@ -78,6 +82,8 @@ export function ArchivedReport({ client, job, open }: { client: Client; job: Job
     {report.optical && <>
       {!!report.optical.detectors.length &&
         <DetectorSpectrum report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
+      <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
+        view={restoreOpticalView(view, report.optical.wavelengths_nm.length)} update={update} />
       <OpticalReport report={report.optical} />
     </>}
     {report.dose && <ParticleDoseReport client={client} artifact={report.artifact}

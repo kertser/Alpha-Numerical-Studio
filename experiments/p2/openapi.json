@@ -2162,6 +2162,7 @@
             "native-samples": "#/components/schemas/NativeSamples",
             "nodal-statistics": "#/components/schemas/NodalStatistics",
             "optical-spectrum": "#/components/schemas/OpticalSpectrum",
+            "optical-volume": "#/components/schemas/OpticalVolume",
             "particle-dose": "#/components/schemas/ParticleDose",
             "personal-materials": "#/components/schemas/PersonalLibrary",
             "plot-history": "#/components/schemas/PlotHistory",
@@ -2288,6 +2289,9 @@
           },
           {
             "$ref": "#/components/schemas/ExposureHistory"
+          },
+          {
+            "$ref": "#/components/schemas/OpticalVolume"
           },
           {
             "$ref": "#/components/schemas/OpticalSpectrum"
@@ -6273,6 +6277,67 @@
           "detector"
         ],
         "title": "OpticalSpectrum",
+        "type": "object"
+      },
+      "OpticalVolume": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Band"
+          },
+          "op": {
+            "const": "optical-volume",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "quantity": {
+            "enum": [
+              "fluence_rate",
+              "absorbed_power_density"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "artifact",
+          "quantity"
+        ],
+        "title": "OpticalVolume",
         "type": "object"
       },
       "Parameter": {

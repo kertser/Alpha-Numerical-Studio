@@ -49,3 +49,37 @@
 td:nth-child(3) .power-line { background: var(--teal); }
 .archived-report .outlet-bars { height: 145px; }
 .archived-report .outlet-bars button { border-radius: 0; }
+.grid-figure {
+  background: var(--light);
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  padding: var(--space-3);
+  margin-block: var(--gap);
+  min-height: 76px;
+}
+.grid-figure canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.voxel-marker {
+  position: absolute;
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #111;
+  transform: translate(-50%, -50%);
+}
+.volume-scale {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  margin-block: var(--gap);
+}
+.volume-scale span { flex: 1; height: 10px; }
+.report-tools input[type=range] { vertical-align: middle; width: min(22cqi, 180px); }

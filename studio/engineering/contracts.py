@@ -803,6 +803,14 @@ class ParticleDose(Write):
     optical: Id
 
 
+class OpticalVolume(Request):
+    op: Literal["optical-volume"]
+    run: Id
+    artifact: Hash
+    quantity: Literal["fluence_rate", "absorbed_power_density"]
+    band: Annotated[int, Field(ge=0)] | None = None
+
+
 class OpticalSpectrum(Request):
     op: Literal["optical-spectrum"]
     run: Id
@@ -935,7 +943,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis],
                                 Field(discriminator="op")])
 

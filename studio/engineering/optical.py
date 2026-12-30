@@ -8,20 +8,38 @@ import sys
 
 import numpy as np
 
-from studio.core.optics import OpticalResult
+from studio.core.optics import EvaluationGrid, OpticalResult
 from studio.core import optical_native, project, ray_optics
 from studio.core.study_runner import StudyCancelled
 from .contracts import Error, OpticalParameters, digest, require
 
 
-def archived_trace(blob):
+def archived_trace(blob, *, load_mesh=True):
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         entries = [item for item in archive.infolist()
                    if item.filename.startswith("work/") and item.filename.endswith("/result.npz")]
         require(len(entries) == 1 and entries[0].file_size <= 64 << 20, "invalid-optical-archive")
-        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])))
+        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])), load_mesh=load_mesh)
     optical.validate_physical()
     return optical
+
+
+def optical_volume(blob, quantity, band):
+    """Full voxel averages in original C order, with z varying fastest."""
+    try:
+        result = archived_trace(blob, load_mesh=False)
+        grid = EvaluationGrid(**result.metadata["case"]["evaluation_grid"])
+        grid.validate()
+        require(math.prod(grid.shape) <= 65536 and max(grid.shape) <= 128, "invalid-optical-grid")
+        require(band is None or 0 <= band < len(result.wavelengths_nm), "missing-optical-band")
+        mean, se = result.grid_values(quantity, band)
+        require(mean.size == math.prod(grid.shape) and np.isfinite(mean).all() and np.isfinite(se).all(),
+                "invalid-optical-grid")
+        return dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape,
+                    mean=mean.ravel().tolist(), standard_error=se.ravel().tolist(),
+                    quantity=quantity, band=band)
+    except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise Error("invalid-optical-archive") from exc
 
 
 def detector_spectrum(blob, index):

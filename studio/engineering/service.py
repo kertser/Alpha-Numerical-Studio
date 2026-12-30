@@ -218,10 +218,12 @@ class Service(Workspace):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 return candidates(db)
-        if isinstance(cmd, contracts.OpticalSpectrum):
-            from .optical import detector_spectrum
+        if isinstance(cmd, (contracts.OpticalSpectrum, contracts.OpticalVolume)):
+            from .optical import detector_spectrum, optical_volume
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             blob = self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact))
+            if isinstance(cmd, contracts.OpticalVolume):
+                return optical_volume(blob, cmd.quantity, cmd.band)
             return detector_spectrum(blob, cmd.detector)
         if isinstance(cmd, contracts.ExposureHistory):
             from .dose import history

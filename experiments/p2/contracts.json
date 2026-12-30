@@ -2161,6 +2161,7 @@
           "native-samples": "#/$defs/NativeSamples",
           "nodal-statistics": "#/$defs/NodalStatistics",
           "optical-spectrum": "#/$defs/OpticalSpectrum",
+          "optical-volume": "#/$defs/OpticalVolume",
           "particle-dose": "#/$defs/ParticleDose",
           "personal-materials": "#/$defs/PersonalLibrary",
           "plot-history": "#/$defs/PlotHistory",
@@ -2287,6 +2288,9 @@
         },
         {
           "$ref": "#/$defs/ExposureHistory"
+        },
+        {
+          "$ref": "#/$defs/OpticalVolume"
         },
         {
           "$ref": "#/$defs/OpticalSpectrum"
@@ -6272,6 +6276,67 @@
         "detector"
       ],
       "title": "OpticalSpectrum",
+      "type": "object"
+    },
+    "OpticalVolume": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "band": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band"
+        },
+        "op": {
+          "const": "optical-volume",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "quantity": {
+          "enum": [
+            "fluence_rate",
+            "absorbed_power_density"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "artifact",
+        "quantity"
+      ],
+      "title": "OpticalVolume",
       "type": "object"
     },
     "Parameter": {

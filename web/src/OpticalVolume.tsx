@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState } from 'react'
+import { download, explain, type Client } from './api'
+import type { TraceReport } from './OpticalStudy'
+import { gridSlice, type OpticalView, type Volume } from './opticalGrid'
+import { EngineeringField } from './EngineeringForm'
+
+const axes = 'XYZ'
+const fmt = (v: number) => Number(v.toPrecision(6)).toString()
+const palette = [
+  [68, 1, 84],
+  [59, 82, 139],
+  [33, 145, 140],
+  [94, 201, 98],
+  [253, 231, 37],
+]
+const rgb = (color: number[]) => 'rgb(' + color.join(',') + ')'
+const ramp = 'linear-gradient(to right,' + palette.map(rgb).join(',') + ')'
+function color(value: number) {
+  const t = value * (palette.length - 1)
+  const i = Math.min(palette.length - 2, Math.floor(t))
+  return rgb(palette[i].map((a, j) => Math.round(a + (t - i) * (palette[i + 1][j] - a))))
+}
+
+type Controls = { view: OpticalView; update: (next: OpticalView) => void }
+
+function Plane({
+  data,
+  view,
+  update,
+  run,
+  artifact,
+  report,
+}: Controls & {
+  data: Volume
+  run: string
+  artifact: string
+  report: TraceReport
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const s = gridSlice(data, view)
+  const { n, u, v, point, cols, rows } = s
+  const unit = data.quantity === 'fluence_rate' ? 'W/m²' : 'W/m³'
+  const low = data.mean.reduce((a, b) => Math.min(a, b))
+  const high = data.mean.reduce((a, b) => Math.max(a, b))
+  const selected = s.index(point)
+  const xyz = s.centre(point)
+  const layer = point[n]
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d')
+    if (!ctx) return
+    const slice = gridSlice(data, { ...view, voxel: point })
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const value = data.mean[slice.index(slice.locate(x, y))]
+        ctx.fillStyle = color(high === low ? 0.5 : (value - low) / (high - low))
+        ctx.fillRect(x, y, 1, 1)
+      }
+  }, [data, n, layer, cols, rows, low, high])
+
+  function csv() {
+    const lines = [
+      'run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error',
+    ]
+    const i = data.band
+    const spectral =
+      i === null ? ['', '', ''] : [report.wavelengths_nm[i], report.edges_nm?.[i], report.edges_nm?.[i + 1]]
+    for (let x = 0; x < data.shape[0]; x++)
+      for (let y = 0; y < data.shape[1]; y++)
+        for (let z = 0; z < data.shape[2]; z++) {
+          const index = s.index([x, y, z])
+          lines.push(
+            [
+              run,
+              artifact,
+              data.quantity,
+              unit,
+              ...spectral,
+              ...s.centre([x, y, z]),
+              ...data.spacing_m,
+              data.mean[index],
+              data.standard_error[index],
+            ].join(','),
+          )
+        }
+    download(
+      new Blob([lines.join('\n')], { type: 'text/csv' }),
+      run + '-' + data.quantity + '-' + (i ?? 'integrated') + '.csv',
+    )
+  }
+  function move(axis: number, value: number) {
+    const next = [...point]
+    next[axis] = Math.max(0, Math.min(data.shape[axis] - 1, value))
+    update({ ...view, voxel: next })
+  }
+  const ratio = s.width / s.height
+  return (
+    <>
+      <div className="report-tools">
+        <label>
+          Plane{' '}
+          <select aria-label="Plane"
+            value={n}
+            onChange={(e) => update({ ...view, normal: Number(e.target.value), voxel: point })}
+          >
+            <option value="2">XY</option>
+            <option value="1">XZ</option>
+            <option value="0">YZ</option>
+          </select>
+        </label>
+        <label>
+          Slice{' '}
+          <input
+            type="range"
+            min="1"
+            max={data.shape[n]}
+            value={layer + 1}
+            disabled={data.shape[n] === 1}
+            onChange={(e) => move(n, e.target.valueAsNumber - 1)}
+          />{' '}
+          {layer + 1} / {data.shape[n]}
+        </label>
+        <button type="button" onClick={csv}>
+          Export volume CSV
+        </button>
+      </div>
+      <div className="grid-figure">
+        <div
+          style={{ width: 'min(100%, ' + ratio * 325 + 'px)', aspectRatio: ratio, position: 'relative' }}
+        >
+          <canvas
+            width={cols}
+            height={rows}
+            ref={canvas}
+            role="img"
+            tabIndex={0}
+            aria-label={axes[u] + axes[v] + ' optical section. Click or use arrow keys to inspect a voxel.'}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect()
+              const x = Math.min(cols - 1, Math.floor(((e.clientX - rect.left) * cols) / rect.width))
+              const y = Math.min(rows - 1, Math.floor(((e.clientY - rect.top) * rows) / rect.height))
+              update({ ...view, voxel: s.locate(x, y) })
+            }}
+            onKeyDown={(e) => {
+              const keys: Record<string, number[]> = {
+                ArrowLeft: [u, -1],
+                ArrowRight: [u, 1],
+                ArrowDown: [v, -1],
+                ArrowUp: [v, 1],
+              }
+              if (!Object.hasOwn(keys, e.key)) return
+              e.preventDefault()
+              const [axis, delta] = keys[e.key]
+              move(axis, point[axis] + delta)
+            }}
+          />
+          <span
+            className="voxel-marker"
+            style={{
+              left: (100 * (point[u] + 0.5)) / cols + '%',
+              top: 100 * (1 - (point[v] + 0.5) / rows) + '%',
+            }}
+          />
+        </div>
+      </div>
+      <div className="report-tools">
+        <span>
+          {axes[u]} → {fmt(s.width)} m · {axes[v]} ↑ {fmt(s.height)} m
+        </span>
+        <span>
+          {cols} × {rows} voxels · {axes[n]} = {fmt(xyz[n])} m
+        </span>
+      </div>
+      <div className="volume-scale">
+        {fmt(low)}
+        <span style={{ background: high === low ? color(0.5) : ramp }} />
+        {fmt(high)} {unit}
+      </div>
+      <p aria-live="polite">
+        ({xyz.map(fmt).join(', ')}) m ·{' '}
+        <strong>
+          {fmt(data.mean[selected])} {unit}
+        </strong>
+        {' · '}Standard error {fmt(data.standard_error[selected])} {unit}
+      </p>
+      <small>
+        Click the section or use arrow keys. Each value averages a full voxel, including void space. The
+        scale spans all slices in this volume.
+      </small>
+    </>
+  )
+}
+
+export function OpticalVolume({
+  client,
+  run,
+  artifact,
+  report,
+  view,
+  update,
+}: Controls & {
+  client: Client
+  run: string
+  artifact: string
+  report: TraceReport
+}) {
+  const [data, receive] = useState<Volume>()
+  const [issue, fail] = useState('')
+  const [attempt, retry] = useState(0)
+  const { quantity, band } = view
+  useEffect(() => {
+    const abort = new AbortController()
+    fail('')
+    client
+      .query<Volume>({ op: 'optical-volume', run, artifact, quantity, band }, abort.signal)
+      .then((value) => {
+        if (!abort.signal.aborted) receive(value)
+      })
+      .catch((error) => {
+        if (!abort.signal.aborted) fail(explain(error))
+      })
+    return () => abort.abort()
+  }, [client, run, artifact, quantity, band, attempt])
+  return (
+    <section aria-label="Optical volume">
+      <h3>Optical volume</h3>
+      <EngineeringField label="Grid quantity">
+        <select
+          value={quantity}
+          onChange={(e) => update({ ...view, quantity: e.target.value as Volume['quantity'] })}
+        >
+          <option value="fluence_rate">Fluence rate (W/m²)</option>
+          <option value="absorbed_power_density">Absorbed power density (W/m³)</option>
+        </select>
+      </EngineeringField>
+      <EngineeringField label="Spectral selection">
+        <select
+          value={band ?? ''}
+          onChange={(e) => update({ ...view, band: e.target.value === '' ? null : Number(e.target.value) })}
+        >
+          <option value="">All bands</option>
+          {report.wavelengths_nm.map((w, i) => (
+            <option key={i} value={i}>
+              {report.edges_nm ? fmt(report.edges_nm[i]) + '–' + fmt(report.edges_nm[i + 1]) : fmt(w)} nm
+            </option>
+          ))}
+        </select>
+      </EngineeringField>
+      {issue ? (
+        <p role="alert">
+          {issue} <button onClick={() => retry(attempt + 1)}>Retry</button>
+        </p>
+      ) : data?.quantity === quantity && data.band === band ? (
+        <Plane data={data} view={view} update={update} run={run} artifact={artifact} report={report} />
+      ) : (
+        <p role="status">Reading archived voxel tallies…</p>
+      )}
+    </section>
+  )
+}

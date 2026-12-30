@@ -1493,12 +1493,13 @@ class OpticalResult:
                      grid_scores=self.grid_scores if self.grid_scores is not None else np.empty(0), **paths)
 
     @classmethod
-    def load(cls, filename):
+    def load(cls, filename, *, load_mesh=True):
+        """Omit tetrahedral reconstruction only for mesh-independent tally queries."""
         with np.load(filename, allow_pickle=False) as z:
             meta = json.loads(str(z["metadata"]))
             if meta["schema"] != 1:
                 raise ValueError("Unsupported optical result schema.")
-            result = cls(_load_mesh(z), z["scores"], z["surfaces"], z["balances"], z["events"], meta,
+            result = cls(_load_mesh(z) if load_mesh else None, z["scores"], z["surfaces"], z["balances"], z["events"], meta,
                          z["histories"], z["grid_scores"] if "grid_scores" in z else None)
             if "path_codes" in z:
                 result.path_codes, result.path_power, result.path_rays = (z["path_codes"], z["path_power"],
