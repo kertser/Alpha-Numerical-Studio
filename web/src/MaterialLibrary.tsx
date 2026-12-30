@@ -1,4 +1,4 @@
-import { EngineeringDialog } from './EngineeringForm'
+import { EngineeringDialog, EngineeringField, PropertyFacts } from './EngineeringForm'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -197,6 +197,12 @@ function Details({
   const fit = card.temperatureFits?.[temperatureFit]
   const tempRows = useMemo(() => fit && temperatureSamples(fit), [fit])
   const [other, compareWith] = useState('')
+  const [constantReference, compareConstants] = useState('')
+  const constantFields = [...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]
+    .filter((p) => required.includes(p.key) || card.properties[p.key])
+  const constantOptions = constants ? catalogue.filter((candidate) => candidate.id !== card.id &&
+    constantFields.some(({ key }) => card.properties[key] && candidate.properties[key])) : []
+  const comparisonCard = constantOptions.find((candidate) => candidate.id === constantReference)
   const compareOptions = useMemo(
     () =>
       catalogue.flatMap((candidate) => {
@@ -221,8 +227,7 @@ function Details({
   )
   const comparison = compareOptions.find((entry) => entry.id === other)
   const compareControl = compareOptions.length ? (
-    <label className="mlCompare">
-      Compare with
+    <EngineeringField label="Compare with" stacked>
       <select value={comparison?.id || ''} onChange={(event) => compareWith(event.target.value)}>
         <option value="">Select a material dataset</option>
         {compareOptions.map((entry) => (
@@ -231,7 +236,7 @@ function Details({
           </option>
         ))}
       </select>
-    </label>
+    </EngineeringField>
   ) : null
   return (
     <>
@@ -250,37 +255,53 @@ function Details({
         </div>
       )}
       {constants && (
-        <table>
-          <thead>
-            <tr>
-              <th>Property</th>
-              <th>Value</th>
-              <th>Unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]
-              .filter((p) => required.includes(p.key) || card.properties[p.key])
-              .map((p) => (
-                <tr
-                  key={p.key}
-                  title={[card.citation, card.conditions, card.grade, card.status].join(' · ')}
-                >
-                  <td>
-                    {p.label}
-                    {required.includes(p.key) && <b className="mlRequired"> *</b>}
-                  </td>
-                  <td>{card.properties[p.key] || <small>Missing</small>}</td>
-                  <td>{p.unit}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+        <>
+          {!!constantOptions.length && (
+            <EngineeringField label="Compare constants with" stacked>
+              <select value={comparisonCard?.id ?? ''} onChange={(event) => compareConstants(event.target.value)}>
+                <option value="">Select a reference material</option>
+                {constantOptions.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+                ))}
+              </select>
+            </EngineeringField>
+          )}
+          <table className="mlConstants">
+            <thead>
+              <tr>
+                <th scope="col">Property</th>
+                <th scope="col" title={card.name}>{comparisonCard ? 'Selected' : 'Value'}</th>
+                {comparisonCard && <th scope="col" title={comparisonCard.name}>Reference</th>}
+                <th scope="col">Unit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {constantFields.map((p) => (
+                  <tr
+                    key={p.key}
+                    title={[card.citation, card.conditions, card.grade, card.status].join(' · ')}
+                  >
+                    <th scope="row">
+                      {p.label}
+                      {required.includes(p.key) && <b className="mlRequired"> *</b>}
+                    </th>
+                    <td>{card.properties[p.key] || <small>Missing</small>}</td>
+                    {comparisonCard && <td>{comparisonCard.properties[p.key] || '—'}</td>}
+                    <td>{p.unit}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          {comparisonCard && <PropertyFacts rows={[
+            ['Reference', comparisonCard.name],
+            ['Reference conditions', comparisonCard.conditions || 'Unspecified'],
+            ['Reference source', comparisonCard.citation],
+          ]} />}
+        </>
       )}
       {fit && tempRows && (
         <section>
-          <label>
-            Temperature-dependent property
+          <EngineeringField label="Temperature-dependent property" stacked>
             <select
               value={temperatureFit}
               onChange={(e) => {
@@ -295,7 +316,7 @@ function Details({
                 </option>
               ))}
             </select>
-          </label>
+          </EngineeringField>
           {compareControl}
           <SpectrumChart
             key={temperatureFit}
@@ -497,8 +518,8 @@ function Library({
     opticalAssignment,
     info.indices,
   ])
-  const chartCards = useMemo(
-    () => cards.map(({ c }) => c).filter((c) => c.indexCurve || c.temperatureFits?.length),
+  const comparisonCards = useMemo(
+    () => cards.map(({ c }) => c),
     [cards],
   )
   const groups = useMemo(() => {
@@ -1127,7 +1148,7 @@ function Library({
                     ))}
                 </fieldset>
               )}
-              <Details card={item} fields={fields} required={required} catalogue={chartCards} />
+              <Details card={item} fields={fields} required={required} catalogue={comparisonCards} />
             </>
           ) : (
             <p>

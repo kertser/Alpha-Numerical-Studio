@@ -192,6 +192,7 @@ type ResolvedInlet = {
   intensity: number | null
   length_m: number | null
   hydraulic_diameter_m: number | null
+  opening_patches?: number
   viscosity_ratio?: number
   molecular_nu_m2_s?: number
   speed_m_s?: [number, number] | null
@@ -245,6 +246,7 @@ export type Job = {
     optical?: TraceReport
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
+    thermal_laws?: { material: string; property: 'k' | 'Cp'; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
     circuit?: Array<{
@@ -2081,9 +2083,9 @@ export function Science({
                                     'Optional'
                                   )}
                                 </small>
-                                {p.key === 'k' && info.interfaces.some((item) => item.kind === 'ht') && (
-                                  <small>For temperature-dependent conductivity, enter a table function such as wallK(T).
-                                    Define its axes in kelvin and W/(m·K) under Definitions.</small>
+                                {(p.key === 'k' || p.key === 'Cp') && info.required.includes(p.key) && (
+                                  <small>For temperature dependence, use a table function such as {p.key === 'k' ? 'wallK(T)' : 'wallCp(T)'}.
+                                    Set its axes to K and {p.key === 'k' ? 'W/(m·K)' : 'J/(kg·K)'} under Definitions.</small>
                                 )}
                               </>
                             )}
@@ -2903,9 +2905,10 @@ export function Science({
                         {result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
                       </PropertySection>
                     )}
-                    {result.conductivity?.map((law) => (
-                      <p key={law.material}>
-                        {law.material} · conductivity evaluated over {law.interval_K.map(format).join('–')} K.
+                    {(result.thermal_laws ?? result.conductivity?.map((law) => ({ ...law, property: 'k' as const })))?.map((law) => (
+                      <p key={law.material + '/' + law.property}>
+                        {law.material} · {law.property === 'k' ? 'conductivity' : 'heat capacity'} evaluated over{' '}
+                        {law.interval_K.map(format).join('–')} K in the saved solution.
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
                     ))}
@@ -3302,6 +3305,7 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
             ['Specification', entry.basis],
             ['Hydraulic diameter', entry.hydraulic_diameter_m == null || entry.length_m == null
               ? '' : format(entry.hydraulic_diameter_m) + ' m'],
+            ['Opening', entry.opening_patches ? `${entry.opening_patches} connected inlet patches` : ''],
             ['Length', entry.length_m == null ? '' : format(entry.length_m) + ' m'],
             ['Intensity', entry.intensity == null ? '' : format(100 * entry.intensity) + '%'],
             ['Speed', entry.speed_m_s ? range(entry.speed_m_s) + ' m/s' : ''],

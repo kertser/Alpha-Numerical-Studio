@@ -313,22 +313,29 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         for material in model.component.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):
                 continue
-            definition = intent["inputs"].get(material.tag, {}).get("k", {})
-            if definition.get("variable") == "T":
+            definitions = [(key, body) for key, body in intent["inputs"].get(material.tag, {}).items()
+                           if key in science.TEMPERATURE_LAWS and body.get("variable") == "T"]
+            if not definitions:
+                continue
+            regions = material.selection.resolve(mesh.bulk)
+            ids = np.unique(np.concatenate([conn.ravel() for d in regions for _, conn in mesh.bulk[d]]))
+            interval = [float("inf"), -float("inf")]
+            for i in range(len(sol.frames)):
+                temperature = sol.evaluate("T", i)[ids]
+                interval = [min(interval[0], float(temperature.min())), max(interval[1], float(temperature.max()))]
+            for key, definition in definitions:
                 low, high = definition["interval_K"]
-                regions = material.selection.resolve(mesh.bulk)
-                ids = np.unique(np.concatenate([conn.ravel() for d in regions for _, conn in mesh.bulk[d]]))
-                interval = [float("inf"), -float("inf")]
-                for i in range(len(sol.frames)):
-                    temperature = sol.evaluate("T", i)[ids]
-                    interval = [min(interval[0], float(temperature.min())), max(interval[1], float(temperature.max()))]
                 tolerance = 1e-8*(high-low)
                 require(low-tolerance <= interval[0] <= interval[1] <= high+tolerance,
-                        "conductivity-outside-table", material=material.label, interval_K=interval,
+                        science.TEMPERATURE_LAWS[key][1]+"-outside-table", material=material.label, interval_K=interval,
                         valid_interval_K=[low, high])
-                laws.append(dict(material=material.label, interval_K=interval, valid_interval_K=[low, high]))
+                laws.append(dict(material=material.label, property=key, interval_K=interval, valid_interval_K=[low, high]))
         if laws:
-            extra["conductivity"] = laws
+            extra["thermal_laws"] = laws
+            # Keep conductivity evidence available to existing clients.
+            conductivity = [{k: v for k, v in law.items() if k != "property"} for law in laws if law["property"] == "k"]
+            if conductivity:
+                extra["conductivity"] = conductivity
     if "cd" in physics and (metal := model.component.child("physics.cd").child("cd.electrode")):
         domains = set(sol.topo.bulk)
         solid = set(metal.selection.entities)

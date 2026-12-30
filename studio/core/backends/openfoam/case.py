@@ -151,6 +151,7 @@ class FoamPlan:
     labels: dict = field(default_factory=dict)      # boundary -> feature label (for messages)
     sdim: int = 2
     inlet_rates: dict = field(default_factory=dict)  # boundary -> (inlet group tag, total volumetric rate)
+    inlet_groups: dict = field(default_factory=dict)  # boundary -> authored inlet feature tag
 
     @property
     def dissipation_field(self):
@@ -312,6 +313,7 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.labels[b] = f.label
         if P.turbulence and f.kind == "spf.inlet":
             P.inlet_turbulence[b] = f.meta.get("inlet_turbulence", {})
+            P.inlet_groups[b] = f.tag
         if f.kind == "spf.inlet" and f.get("type") in INLET_RATE_UNITS:
             try:
                 rate = inlet_rate_value(f, ctx)
@@ -649,6 +651,8 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
                                           "or direct quantities. Automatic hydraulic diameter needs a planar internal-flow opening.")
                     length = .07 * diameter
                     basis = "0.07 × hydraulic diameter"
+                    if spec.get("opening_patches", 1) > 1:
+                        derivation["opening_patches"] = spec["opening_patches"]
             if not np.isfinite(length) or length <= 0:
                 raise FoamRefusal(f"{P.labels.get(b, b)}: the turbulence length must be positive.")
             if b not in vel and P.turb_length_rule != "legacy" and "speed_m_s" not in override:
@@ -755,6 +759,7 @@ def boundary_specs(P: FoamPlan, pm) -> dict:
             edges = np.stack((faces, np.roll(faces, -1, axis=1)), axis=-1).reshape(-1, 2)
             rim = walls if kind == "wall" else symmetry
             rim.update(tuple(edge) for edge in np.sort(edges, axis=1))
+    openings = {}
     for b, (kind, ex) in P.bcs.items():
         fl = pm.patch_faces(f"bnd{b}")
         C = pm.face_centres[fl]
@@ -766,8 +771,7 @@ def boundary_specs(P: FoamPlan, pm) -> dict:
         out[b] = {"kind": kind, "faces": fl, "normals": n, "centres": C, "values": vals, "cells": own, "delta": d,
                   "extent": np.ptp(pts, axis=0)}
         if P.turbulence and (kind in ("inlet_normal", "inlet_field") or b in P.inlet_turbulence or kind in _OPEN):
-            out[b]["hydraulic_diameter"] = inlet_hydraulic_diameter(
-                pm.points, pm.faces[fl], n, P.sdim, walls, symmetry)
+            openings.setdefault(P.inlet_groups.get(b, b), []).append(b)
         if b in P.inlet_rates:
             group, rate = P.inlet_rates[b]
             speed = rate * depth / group_areas[group]
@@ -775,6 +779,21 @@ def boundary_specs(P: FoamPlan, pm) -> dict:
                 _fail(f"{P.labels[b]}: the specified rate and area do not yield a positive finite speed.")
             vals["U0"] = np.full(len(fl), speed)
             out[b]["volume_flow_rate"] = speed * areas[b]
+    for boundaries in openings.values():
+        # One authored inlet can be split into several CAD faces. Shared seams
+        # are internal to that opening and do not contribute to the wetted rim.
+        faces = np.concatenate([out[b]["faces"] for b in boundaries])
+        normals = np.concatenate([out[b]["normals"] for b in boundaries])
+        diameter = inlet_hydraulic_diameter(pm.points, pm.faces[faces], normals, P.sdim, walls, symmetry)
+        for b in boundaries:
+            if diameter is None and len(boundaries) > 1:
+                # An inlet condition may also target separate openings. Retain
+                # their own scale if a patch has a complete physical rim.
+                out[b]["hydraulic_diameter"] = inlet_hydraulic_diameter(
+                    pm.points, pm.faces[out[b]["faces"]], out[b]["normals"], P.sdim, walls, symmetry)
+            else:
+                out[b]["hydraulic_diameter"] = diameter
+                out[b]["opening_patches"] = len(boundaries)
     return out
 
 

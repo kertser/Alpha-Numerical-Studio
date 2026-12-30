@@ -251,6 +251,27 @@ def test_ras_distinguishes_wetted_edges_and_inlet_overrides():
     np.testing.assert_allclose(resolved[9]["k"], 1.5 * (.05 * .3)**2)
     np.testing.assert_allclose(resolved[9]["nut"], 5e-6)
 
+
+def test_ras_groups_coplanar_patches_from_one_inlet():
+    from types import SimpleNamespace
+    from studio.core.backends.openfoam.case import boundary_specs
+
+    points = np.array([[0, 0, 0], [0, .01, 0], [0, .01, .02], [0, 0, .02], [.1, 0, 0]])
+    faces = np.array([[0, 1, 2], [0, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
+    mesh = SimpleNamespace(points=points, faces=faces, owner=np.zeros(len(faces), dtype=int),
+                           face_centres=points[faces].mean(axis=1), cell_centres=np.array([[.01, .005, .01]]),
+                           patch_faces=lambda name: np.array([int(name[3:])-1]))
+    plan = FoamPlan("spf", "simpleFoam", False, {}, sdim=3, turbulence="k_omega_sst",
+                    inlet_groups={1: "same-inlet", 2: "same-inlet"})
+    plan.bcs = {b: ("inlet_normal" if b <= 2 else "wall", {}) for b in range(1, 7)}
+    connected = boundary_specs(plan, mesh)
+    np.testing.assert_allclose([connected[b]["hydraulic_diameter"] for b in (1, 2)], 4 * .01 * .02 / .06)
+    assert connected[1]["opening_patches"] == 2
+    plan.inlet_groups[2] = "other-inlet"
+    separate = boundary_specs(plan, mesh)
+    assert all(separate[b]["hydraulic_diameter"] is None for b in (1, 2))
+
+
 # --------------------------------------------------------------------- geometry / mesh
 def test_axisymmetric_component_is_refused():
     """The wedge mesh is not implemented: blockMesh emitted flat z-faces, which OpenFOAM v2606 rejects

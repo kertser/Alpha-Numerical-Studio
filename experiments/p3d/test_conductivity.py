@@ -41,3 +41,39 @@ def test_stationary_wall_uses_conductivity_interpolated_at_temperature(tmp_path)
         issues = a.science()["issue_refs"].values()
         assert any(item["code"] == "conductivity-outside-table" and item["node"] == hot["node"]
                    and item["field"] == "T0" for item in issues)
+
+
+def test_transient_heat_capacity_uses_the_temperature_table(tmp_path):
+    with Service.blank(tmp_path/"heating") as service:
+        a = Author(service)
+        a.interface("ht")
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("time")
+        a.size("5[mm]")
+        a.edit("define", kind="func.interp", name="wallCp", argument="temperature", argument_unit="K",
+               output_unit="J/(kg*K)", table=[dict(x="295[K]", y="500[J/(kg*K)]"),
+                                                dict(x="320[K]", y="3000[J/(kg*K)]")])
+        a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="wallCp(T)")
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", [1], Q0="3e6[W/m^3]")
+        a.edit("configure-time", study=a.science()["study"], interval="0.5[s]", outputs=10, substeps=5, bdf="2")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        frames = result["series"]
+        for frame in frames:
+            t = frame["source"]["quantity"]["time_s"]
+            # Integral of (1000 + 100(T − 300)) dT from the initial temperature.
+            expected = 290 + np.sqrt(100 + 60*t)
+            limits = frame["statistics"]["temperature"]["temperature"]
+            assert limits["minimum"] == pytest.approx(expected, abs=.04)
+            assert limits["maximum"] == pytest.approx(expected, abs=.04)
+        law, = result["thermal_laws"]
+        assert law["property"] == "Cp" and law["valid_interval_K"] == [295., 320.]
+        assert law["interval_K"][1] == pytest.approx(310, abs=.04)
+        a.assign("ht.init", T0="321[K]")
+        assert any(issue["code"] == "heat-capacity-outside-table" and issue["field"] == "T0"
+                   for issue in a.science()["issue_refs"].values())

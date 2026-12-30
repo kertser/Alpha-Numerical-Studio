@@ -17,6 +17,7 @@ from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
+TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity")}
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
@@ -1526,16 +1527,17 @@ def kinetic_expression(model, env, expr):
     return dict(unit="A/m^2", variable="eta", dependencies=sorted(symbols | calls))
 
 
-def temperature_table(model, expression, unit):
+def temperature_table(model, expression, key):
     call = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*T\s*\)\s*", expression)
     if not call:
         return None
+    unit, name = TEMPERATURE_LAWS[key]
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
-    require(table is not None, "conductivity-temperature-table", field="k")
+    require(table is not None, name+"-temperature-table", field=key)
     xs, ys, dx, dy = definitions.points(table, modeling.parameters(model))
-    require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field="k", expected=unit)
-    require(xs[0] > 0 and min(ys) > 0, "nonpositive", field="k")
+    require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
+    require(xs[0] > 0 and min(ys) > 0, "nonpositive", field=key)
     return dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
 
 
@@ -1551,7 +1553,7 @@ def evaluate(model):
             if k not in expressions(n):
                 continue
             expr = expressions(n)[k]
-            if kind == "material" and k == "k" and (law := temperature_table(model, expr, p["unit"])):
+            if kind == "material" and k in TEMPERATURE_LAWS and (law := temperature_table(model, expr, k)):
                 values[k] = law
                 continue
             # The native mesh size evaluator has global parameter scope only.
@@ -1839,24 +1841,29 @@ def issues(state, model, refs=None):
     if h and study:
         configs = study.child("study.solvers")
         env, _ = definitions.inspect(model)
-        prescribed = [n for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
+        prescribed = [(n, {d for b in n.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]})
+                      for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
+        initial = h.child("ht.init")
+        if study.child("study.time") and initial and initial.enabled:
+            prescribed.append((initial, {item["number"] for item in scope["entities"]["domain"]}))
         for material in comp.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):
                 continue
-            law = temperature_table(model, material.get("values").get("k", ""), "W/(m*K)")
-            if not law:
-                continue
-            if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
-                issue("Temperature-dependent conductivity needs nonlinear iterations.",
-                      "conductivity-needs-nonlinear-iterations", node=study, field="solver")
-            lo, hi = law["interval_K"]
-            for node in prescribed:
-                regions = {d for b in node.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]}
-                if regions.intersection(material.selection.entities):
-                    temp, _ = definitions.scalar(node.get("T0"), env, "K", "T0")
-                    if not lo <= temp <= hi:
-                        issue(f"{material.label} conductivity covers {lo:g}–{hi:g} K.",
-                              "conductivity-outside-table", node=node, field="T0")
+            for key, (_, name) in TEMPERATURE_LAWS.items():
+                law = temperature_table(model, material.get("values").get(key, ""), key)
+                if not law:
+                    continue
+                label = name.replace("-", " ")
+                if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
+                    issue(f"Temperature-dependent {label} needs nonlinear iterations.",
+                          name+"-needs-nonlinear-iterations", node=study, field="solver")
+                lo, hi = law["interval_K"]
+                for node, regions in prescribed:
+                    if regions.intersection(material.selection.entities):
+                        temp, _ = definitions.scalar(node.get("T0"), env, "K", "T0")
+                        if not lo <= temp <= hi:
+                            issue(f"{material.label} {label} covers {lo:g}–{hi:g} K.",
+                                  name+"-outside-table", node=node, field="T0")
     if not h and not route:
         issue("Add heat transfer in solids", "missing-physics", command="add-physics-picker")
     if e and h and not comp.child("multiphysics"):

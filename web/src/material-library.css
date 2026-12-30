@@ -224,6 +224,14 @@ dialog.materialLibrary[open] {
   background: var(--light);
   font-weight: 600;
 }
+.mlBody .mlConstants th[scope='row'] {
+  background: transparent;
+  font-weight: 500;
+}
+.mlBody .mlConstants td:not(:last-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .mlBody tr :nth-child(2) {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -233,7 +241,7 @@ dialog.materialLibrary[open] {
   white-space: nowrap;
   width: 19%;
 }
-.mlBody dl {
+.mlBody dl:not(.property-facts) {
   display: grid;
   grid-template-columns: 90px 1fr;
   gap: 5px;
