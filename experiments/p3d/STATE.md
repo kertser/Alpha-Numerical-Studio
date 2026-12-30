@@ -1056,3 +1056,8 @@ invalid and missing values. Each class keeps its colour at zero count.
 The Chromium heat replay checked all thirteen swatches against the chart
 and the minSICN field on 1179 Tet10 elements. The element size map keeps
 its continuous legend. See design-review/mesh-classes.png.
+
+Continuing from the completed heat workflow archive, the restored cut
+closed its options automatically. The midpoint and quarter sections gave
+300 and 305 K. The cut CSV contained 317668 bytes. Pinning the solution,
+opening the mesh and returning to Results retained the comparison.

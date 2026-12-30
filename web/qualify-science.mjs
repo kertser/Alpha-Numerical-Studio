@@ -263,7 +263,7 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await cut('Plot options')
     await cut('Restore cut')
     await read(300)
-    await cut('Close Plot options')
+    await controls.getByRole('button', {name: 'Restore cut', exact: true}).waitFor({state: 'hidden'})
     await page.locator('.legend').waitFor()
     await shot('cut')
     const table = page.waitForEvent('download')
