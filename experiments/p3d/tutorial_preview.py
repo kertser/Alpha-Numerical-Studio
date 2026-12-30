@@ -11,6 +11,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "copper-link": ("temperature", 1, "Temperature · K"),
         "heat-sink": ("temperature", 1, "Temperature · K"),
         "bracket": ("displacement", 1, "Displacement · µm"),
         "silencer": ("pressure wave", 3, "286 Hz · Pa"),

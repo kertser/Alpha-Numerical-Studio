@@ -56,6 +56,20 @@ TUTORIALS = {
          "Reduce the expansion ratio, rebuild and compare the outlet response at the same frequencies."),
         "silencer", "Intermediate", "Engineering tutorials",
     ),
+    "copper-link": Tutorial(
+        "Bolted copper link", "Electric Currents and Heat Transfer", "Stationary", 18,
+        "Investigate current crowding and Joule heating in a reduced copper section between two drilled pads. "
+        "The 2D model assumes constant properties, uniform thickness and cooled end contacts. "
+        "The bores and other edges are electrically and thermally insulated.",
+        "For 20 mV across the link and both contacts at 300 K, the hottest section approaches 307.25 K. "
+        "At potential V the exact temperature rise is σ V (0.020 V − V) / (2 k), with V in volts. "
+        "Narrowing the link changes the current and the temperature profile. The fixed voltage sets the peak rise.",
+        ("Inspect neckHalfWidth, the contact voltage and both temperature constraints.",
+         "Mesh and solve. Display electric potential, then temperature. Locate the 10 mV contour.",
+         "Evaluate Tutorial plot · Link temperature. Check the midpoint against the analytical peak.",
+         "Reduce neckHalfWidth from 6 mm to 4 mm. Rebuild, check selections and compare the profiles."),
+        "copper-link", "Intermediate", "Engineering tutorials",
+    ),
     "busbar": Tutorial(
         "Busbar heating", "Electric Currents and Heat Transfer", "Stationary", 15,
         "Inspect an electrical conductor with convective cooling and Joule heating.",
@@ -201,6 +215,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "copper-link": ("ht", .14, .04, None),
         "heat-sink": ("ht", .08, .032, None),
         "bracket": ("solid", .12, .08, None),
         "silencer": ("acpr", .6, .12, None),
@@ -229,7 +244,16 @@ def author(service, key):
         return edit("insert", parent=geom, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "heat-sink":
+    if key == "copper-link":
+        edit("parameters", rows=[dict(name="neckHalfWidth", expr="6[mm]"),
+                                 dict(name="bottom", expr="20[mm]-neckHalfWidth"),
+                                 dict(name="top", expr="20[mm]+neckHalfWidth")])
+        bar = outline([(0, 0), (28, 0), (46, "bottom"), (94, "bottom"), (112, 0), (140, 0),
+                       (140, 40), (112, 40), (94, "top"), (46, "top"), (28, 40), (0, 40)])
+        holes = [edit("insert", parent=geom, kind="geom.circle", fields=dict(x=f"{x}[mm]", y="20[mm]", r="5[mm]"))
+                 for x in (14, 126)]
+        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[bar], tools=holes))
+    elif key == "heat-sink":
         edit("parameters", rows=[dict(name="finHeight", expr="26[mm]"), dict(name="tip", expr="6[mm]+finHeight")])
         points = [(0, 0), (80, 0), (80, 6)]
         for x in range(70, 0, -20):
@@ -260,6 +284,9 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "copper-link":
+        edit("interface", kind="ec")
+        edit("interface", kind="mp.jh")
     if key == "circuit":
         edit("interface", kind="cir")
     edit("interface", kind={"spectrum": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
@@ -276,7 +303,12 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "heat-sink":
+    if key == "copper-link":
+        assign("material", [1], k="400[W/(m*K)]", rho="8960", Cp="385", sigma="58e6[S/m]")
+        assign("ec.ground", left)
+        assign("ec.pot", right, V0="0.02[V]")
+        assign("ht.temperature", left + right, T0="300[K]")
+    elif key == "heat-sink":
         edges = build["entities"]["boundary"]
         base = [edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (1, 4)) < 1e-9]
         require(len(base) == 1, "tutorial-topology")
@@ -372,7 +404,7 @@ def author(service, key):
              ])
     if key != "spectrum":
         mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
-                "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009}.get(key, .004)
+                "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

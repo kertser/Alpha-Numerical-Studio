@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis'> & {
 }
 
 const templates = new Map<string, Template>([
+  ['copper-link', { title: 'Link temperature', field: 'temperature',
+    start_m: [.025, .02, 0], end_m: [.115, .02, 0] }],
   ['heat-sink', { title: 'Fin temperature', field: 'temperature',
     start_m: [.01, 0, 0], end_m: [.01, .032, 0] }],
   ['bracket', { title: 'Loaded edge displacement', field: 'displacement', quantity: 'y',

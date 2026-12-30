@@ -48,6 +48,17 @@ def check_bracket(project):
         assert fixed.sum() > 4 and np.abs(u[fixed]).max() < 1e-10
 
 
+def check_link(project):
+    _, xyz, temp = field(project, "temperature")
+    _, _, potential = field(project, "potential")
+    assert potential[np.isclose(xyz[:, 0], .14)] == pytest.approx(.02)
+    assert temp.max() == pytest.approx(307.25, abs=1e-3)
+    # With constant material properties and insulated side walls, the
+    # potential-temperature relation holds even around the bores.
+    rise = 58e6 * potential * (.02 - potential) / (2 * 400)
+    np.testing.assert_allclose(temp - 300, rise, rtol=0, atol=1e-3)
+
+
 def check_silencer(project):
     for frame, freq in enumerate((100, 200, 286, 350, 450, 572, 650), 1):
         _, xyz, p = field(project, "pressure wave", frame)
@@ -66,7 +77,7 @@ def check_silencer(project):
 
 
 @pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),
-                                       ("silencer", check_silencer)])
+                                       ("silencer", check_silencer), ("copper-link", check_link)])
 def test_engineering_lesson(tmp_path, key, check):
     project = tmp_path / key
     assert TUTORIALS[key].category == "Engineering tutorials"
