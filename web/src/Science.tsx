@@ -468,6 +468,7 @@ function explainGeometry(code: string) {
     'stale-geometry': 'Geometry changed. Build all to check existing assignments.',
     'prescribed-heat-velocity':
       'Use prescribed velocity with Heat Transfer alone in a planar or 3D model. Remove it before coupling computed flow.',
+    'migration-boundaries-required': 'For 2D ion migration use prescribed potential and concentration on matching edges. Remove reactions, current sources and flux conditions first.',
     'planar-component-required': 'Create a 2D component to model the plate midsurface.',
     'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
@@ -1696,7 +1697,7 @@ export function Science({
                 {spec?.kind === 'tds.tp' && (
                   <p>
                     {spec.variant === 'migration'
-                      ? 'Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same faces. The potential gradient drives migration without feedback from the species.'
+                      ? `Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same ${planar ? 'edges' : 'faces'}. The potential gradient drives migration without feedback from the species.`
                       : spec.variant?.startsWith('flow_')
                         ? 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
                         : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}

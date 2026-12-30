@@ -795,23 +795,37 @@ def material_keys(model):
 
 
 AXISYMMETRIC = ("solid", "spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
+MIGRATION_EXCLUDED = (*SOLID_ELECTRODE, "cd.es", "cd.er", "cd.ncd", "cd.source", "dg.pnmv",
+                      "tds.esc", "tds.reac", "tds.flux", "tds.outflow")
+
+
+def section_migration(comp):
+    return (comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.cd") is not None
+            and comp.child("physics.tds") is not None)
+
+
 AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
+    migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
+                 or set(active) == {"cd", "tds"} and kind == "stationary")
+    if migration and model.component.get("sdim") != "3D":
+        require(not any(n.kind in MIGRATION_EXCLUDED and n.meta.get("assignment")
+                        for n in model.component.walk()), "migration-boundaries-required")
     expansion = (len(active) == 1 and set(active + [kind]) == {"solid", "ht"}
                  or set(active) == {"solid", "ht"} and kind in ("mp.te", "stationary"))
     transport = (len(active) == 1 and set(active + [kind]) in ({"spf", "tds"}, {"spf", "ht"})
                  or set(active) == {"spf", "ht"} and kind in ("mp.nitf", "stationary"))
     if model.component.get("sdim") == "2Daxi":
-        require(expansion or transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
+        require(migration or expansion or transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
                 or (set(active) == {"ec", "ht"} and kind == "mp.jh")
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require(expansion or transport or (set(active) == {"spf", "tds"} and kind == "stationary")
+        require(migration or expansion or transport or (set(active) == {"spf", "tds"} and kind == "stationary")
                 or (set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
                 or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
                 or (active in (["ec"], ["es"]) and kind == "stationary")
@@ -992,6 +1006,9 @@ def material_snapshot(node):
 
 def assign(state, model, scope, change, node):
     kind, fields = change.kind, change.fields
+    if section_migration(model.component):
+        require(kind not in MIGRATION_EXCLUDED and (kind != "tds.tp" or change.variant == "migration"),
+                "migration-boundaries-required")
     require((kind == "cd.er") == bool(change.electrode), "electrode-required")
     if (change.variant or "").startswith("moving_"):
         require(model.component.get("sdim") == "2D", "planar-component-required")
@@ -2331,7 +2348,8 @@ def issues(state, model, refs=None):
     if comp.child("physics.tds"):
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
-            problems.append("Set the diffusion coefficient and velocity in Transport Properties.")
+            problems.append("Set diffusivity, signed charge and absolute temperature in Transport Properties."
+                            if section_migration(comp) else "Set the diffusion coefficient and velocity in Transport Properties.")
         if comp.child("physics.cd") and "tds.esc" in kinds:
             transport = ph.child("tds.tp")
             inputs = evaluate(model).get(transport.tag, {})
@@ -2354,14 +2372,17 @@ def issues(state, model, refs=None):
                 if not surface or variant_of(surface) not in ("linear", "bv", "bv_conc"):
                     problems.append(f"{flux.label} requires a matching potential-controlled linear or Butler–Volmer electrode.")
         elif comp.child("physics.cd"):
-            if not ph.child("tds.tp").get("mig"):
+            if not ph.child("tds.tp").get("mig") and not section_migration(comp):
                 problems.append("Choose Nernst–Planck in Transport Properties or add Electrode Surface Coupling.")
+            if section_migration(comp) and ph.child("tds.tp").meta.get("configured") and not ph.child("tds.tp").get("mig"):
+                problems.append("Switch Transport Properties to Nernst–Planck migration.")
             if kinds.intersection(("cd.es", "cd.ncd", "tds.flux", "tds.outflow", "tds.reac")):
                 problems.append("Migration supports prescribed electrolyte potentials and concentrations only.")
             def faces(kind):
                 return {b for n in comp.walk() if n.kind == kind and n.meta.get("assignment") for b in n.selection.entities}
             if faces("cd.pot") != faces("tds.conc"):
-                problems.append("Prescribe concentration on the same faces as electrolyte potential.")
+                problems.append("Prescribe concentration on the same edges as electrolyte potential."
+                                if section_migration(comp) else "Prescribe concentration on the same faces as electrolyte potential.")
         if flow and ph.child("tds.tp").get("usrc") != "spf":
             problems.append("Choose computed velocity in Transport Properties to couple Laminar Flow.")
         movers = [n for n in comp.child("definitions").children if n.kind == "dg.pnmv"]
@@ -2738,6 +2759,9 @@ def inspect(state, model, db):
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):
             available += ("cir",)
+        if planar and interfaces in (["cd"], ["tds"]) and not timed and not any(
+                n.kind in MIGRATION_EXCLUDED and n.meta.get("assignment") for n in comp.walk()):
+            available += ("tds",) if interfaces == ["cd"] else ("cd",)
         if planar and interfaces in (["spf"], ["tds"]) and not timed and not turbulent(comp):
             available += ("tds", "ht") if interfaces == ["spf"] else ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
@@ -2792,6 +2816,12 @@ def inspect(state, model, db):
                              description=view["formulations"]["spf"]["restriction"])
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."
+    if section_migration(comp):
+        rule = "Stationary Nernst–Planck migration. Assign concentration and potential to the same edges. Other edges are insulating."
+        for entry in view["physics"]:
+            if entry["kind"] in ("cd", "tds"):
+                entry.update(backend="Elmer", studies=["stationary"], description=rule)
+                view["formulations"][entry["kind"]].update(restriction=rule)
     if planar and set(interfaces) == {"ht", "spf"}:
         for entry in view["physics"]:
             if entry["kind"] == "spf":
@@ -2873,6 +2903,8 @@ def inspect(state, model, db):
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k not in SOLID_ELECTRODE or comp.get("sdim") == "2D")
              and (k != "tds.esc" or "cd" in interfaces)]
+    if section_migration(comp):
+        specs = [item for item in specs if item["kind"] not in MIGRATION_EXCLUDED]
     if not mapped_supported(comp, scope) and not comp.child("mesh").child("mesh.mapped"):
         specs = [item for item in specs if item["kind"] != "mesh.mapped"]
     if comp.child("mesh").child("mesh.mapped"):
@@ -2905,7 +2937,10 @@ def inspect(state, model, db):
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]
                                 if ("spf" in interfaces or not v["key"].startswith("flow_"))
-                                and ("cd" in interfaces or v["key"] != "migration")]
+                                and ("cd" in interfaces or v["key"] != "migration")
+                                and (not section_migration(comp) or v["key"] == "migration")]
+            if section_migration(comp):
+                item.update(variant="migration", fields=item["variants"][0]["fields"])
         if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
                               and ("acpr" in interfaces or p["key"] != "c")]

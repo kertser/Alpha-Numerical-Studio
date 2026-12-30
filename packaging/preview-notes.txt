@@ -1,3 +1,5 @@
 Combine Heat Transfer and Solid Mechanics in a 2D or axisymmetric stationary model with Thermal Expansion. For plane strain, Studio includes constrained through-thickness thermal stress in the displayed tensor, profiles and equivalent stress. The original solver VTU contains reduced components.
 
 In Differential thermal flexure, use Rail expansion to compare the hot and cold sides of the slot without crossing the gap. Profile and response charts now come before the method and statistics.
+
+Model stationary dilute-ion migration in planar and axisymmetric cells. Pair Current Distribution with Transport of Diluted Species, then set electrolyte potential and concentration on matching edges.

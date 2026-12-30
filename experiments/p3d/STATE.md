@@ -1102,3 +1102,9 @@ Five Elmer controls in test_expansion.py pass. With E = 200 GPa, ν = 0.25 and �
 ### Comparison across the slotted flexure
 
 The Rail expansion preset follows both rails through solid material. On two archived meshes the axial displacements at X = 27 mm were 22.99 and 22.97 µm on the heated side and 2.650 and 2.645 µm on the cooler side. All 157 samples were supported. The lesson identifies the controls by their visible labels. In Chromium the panel now opens on the whole trace at 1440 × 900 docked and maximized and 855 × 560 maximized. Method and statistics remain below. See design-review/rail-expansion.png.
+
+### Dilute ion migration on sections
+
+A stationary Current Distribution and Diluted Species pair admits Nernst–Planck drift from the computed electrolyte potential in one planar or revolved electrolyte. Prescribe potential and concentration on matching edges. No concentration feedback, advection, reaction or moving electrodes in this route. Both interface orders tested.
+
+On a 1 mm, 50 mV axial gradient at 298.15 K the analytical concentration is 1 + expm1(Pe y/L) / expm1(Pe), with Pe = −zFΔφ/(RT). With z = +1 and −2 the peak absolute errors at 921 nodes were 9.33e−8 and 5.07e−7 mol/m³ in the plane, 1.20e−7 and 6.58e−7 mol/m³ in the meridian. Tests also cover assignment admission and archive reopening.

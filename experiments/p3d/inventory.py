@@ -1103,7 +1103,7 @@ def inventory(main, extended, baseline):
                    scientific="experiments/p3d/test_species.py",
                    interaction="web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species" if name in (
                        "physics.tds", "tds.tp", "tds.tp.eq", "tds.conc", "tds.reac", "tds.reac.mat") else None,
-                   limitation="Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
+                   limitation="Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately.")
     for key in ("node:study.time", "node:physics.spf", "node:physics.tds", "node:tds.init"):
         row = ledger["rows"][key]
         row.update(scientific=row["scientific"]+" and experiments/p3d/test_transport_time.py",
