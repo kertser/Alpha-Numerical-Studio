@@ -83,6 +83,19 @@ TUTORIALS = {
          "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
         "bushing", "Intermediate", "Engineering tutorials",
     ),
+    "splitter": Tutorial(
+        "Twin outlet flow distributor", "Single-Phase Flow", "Stationary", 20,
+        "Balance two branches of a planar flow distributor. A 12 mm feed divides into two 6 mm channels "
+        "around a tapered splitter. The liquid is Newtonian with viscosity 0.04 Pa·s and density 1000 kg/m³. "
+        "The 2D model neglects sidewall drag across the depth.",
+        "A 30 Pa pressure difference drives equal flow through both branches by symmetry. "
+        "At 150 mm each branch carries about 9.65 × 10⁻⁵ m²/s per unit depth. The centre speed approaches 1.5 times the section mean.",
+        ("Inspect branchOffset, the pressure inlet and the two equal outlet pressures.",
+         "Mesh and solve. Plot pressure and the axial component of velocity.",
+         "Evaluate Tutorial plot · Upper outlet velocity. The profile integral is flow per unit depth.",
+         "Move Y from 0.027 and 0.033 m to −0.033 and −0.027 m. Compare the lower branch integral."),
+        "splitter", "Intermediate", "Engineering tutorials",
+    ),
     "busbar": Tutorial(
         "Busbar heating", "Electric Currents and Heat Transfer", "Stationary", 15,
         "Inspect an electrical conductor with convective cooling and Joule heating.",
@@ -228,6 +241,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "splitter": ("spf", .18, .066, None),
         "bushing": ("es", .04, .18, None),
         "copper-link": ("ht", .14, .04, None),
         "heat-sink": ("ht", .08, .032, None),
@@ -258,7 +272,17 @@ def author(service, key):
         return edit("insert", parent=geom, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "bushing":
+    if key == "splitter":
+        edit("parameters", rows=[dict(name="branchOffset", expr="30[mm]"),
+                                 dict(name="outerY", expr="branchOffset+3[mm]"),
+                                 dict(name="innerY", expr="branchOffset-3[mm]"),
+                                 dict(name="bendY", expr="branchOffset-6[mm]")])
+        outline([(0, -6), (40, -6), (50, -8), (90, "-branchOffset"), (101, "-outerY"),
+                 (180, "-outerY"), (180, "-innerY"), (101, "-innerY"), (92, "-bendY"),
+                 (53, -2), (51, 0), (53, 2), (92, "bendY"), (101, "innerY"),
+                 (180, "innerY"), (180, "outerY"), (101, "outerY"), (90, "branchOffset"), (50, 8),
+                 (40, 6), (0, 6)])
+    elif key == "bushing":
         edit("parameters", rows=[dict(name="shieldRadius", expr="40[mm]"),
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
@@ -321,13 +345,17 @@ def author(service, key):
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
     else:
         left, right = ends(0), ends(length)
-        require(len(left) == len(right) == 1, "tutorial-topology")
+        require(len(left) == 1 and len(right) == (2 if key == "splitter" else 1), "tutorial-topology")
 
     def assign(kind, numbers, variant=None, library=None, **fields):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "bushing":
+    if key == "splitter":
+        assign("material", [1], rho="1000", mu="0.04[Pa*s]")
+        assign("spf.inlet", left, "pressure", p0="31[Pa]")
+        assign("spf.outlet", right, "traction", p0="1[Pa]")
+    elif key == "bushing":
         assign("material", [1], epsr="4")
         assign("es.pot", left, V0="10000[V]")
         assign("es.ground", right)
@@ -431,7 +459,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if key != "spectrum":
-        mesh = {"bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

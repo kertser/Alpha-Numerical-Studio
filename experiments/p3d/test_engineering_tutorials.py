@@ -59,6 +59,25 @@ def check_link(project):
     np.testing.assert_allclose(temp - 300, rise, rtol=0, atol=1e-3)
 
 
+def check_splitter(project):
+    _, xyz, v = field(project, "velocity")
+
+    def flux(x, centre, width):
+        mask = np.isclose(xyz[:, 0], x) & (np.abs(xyz[:, 1] - centre) <= width/2 + 1e-9)
+        y = xyz[mask, 1]
+        order = np.argsort(y)
+        u = v[mask, 0][order]
+        assert len(u) >= 10 and np.ptp(y) == pytest.approx(width)
+        # Exact signed integral of the linear edge interpolant.
+        return np.dot(np.diff(y[order]), (u[1:] + u[:-1])/2)
+
+    inlet = flux(0., 0., .012)
+    upper, lower = (flux(.18, y, .006) for y in (.030, -.030))
+    assert upper == pytest.approx(lower, rel=.002)
+    assert upper + lower == pytest.approx(inlet, rel=.002)
+    assert inlet == pytest.approx(1.94e-4, rel=.02)
+
+
 def check_bushing(project):
     _, xyz, voltage = field(project, "potential")
     r, z, _ = xyz.T
@@ -92,7 +111,7 @@ def check_silencer(project):
 
 @pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),
                                        ("silencer", check_silencer), ("copper-link", check_link),
-                                       ("bushing", check_bushing)])
+                                       ("bushing", check_bushing), ("splitter", check_splitter)])
 def test_engineering_lesson(tmp_path, key, check):
     project = tmp_path / key
     assert TUTORIALS[key].category == "Engineering tutorials"

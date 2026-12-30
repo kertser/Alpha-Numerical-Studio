@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['splitter', { title: 'Upper outlet velocity', field: 'velocity', quantity: 'x', count: 121,
+    start_m: [.15, .027, 0], end_m: [.15, .033, 0] }],
   ['bushing', { title: 'Radial potential', field: 'potential', count: 61,
     start_m: [.01, 0, 0], end_m: [.04, 0, 0] }],
   ['copper-link', { title: 'Link temperature', field: 'temperature',

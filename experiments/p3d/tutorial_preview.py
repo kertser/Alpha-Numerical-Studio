@@ -11,6 +11,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
         "copper-link": ("temperature", 1, "Temperature · K"),
         "heat-sink": ("temperature", 1, "Temperature · K"),
@@ -23,6 +24,8 @@ def render(key, solution, destination):
     data = reader.GetOutput()
     x, y, _ = vtk_to_numpy(data.GetPoints().GetData()).T
     values = vtk_to_numpy(data.GetPointData().GetArray(field))
+    if key == "splitter":
+        values = np.linalg.norm(values, axis=1) * 1e3
     if key == "bracket":
         values = np.linalg.norm(values, axis=1) * 1e6
     if key == "silencer":
@@ -30,7 +33,10 @@ def render(key, solution, destination):
     # Retain the node values on all four subtriangles of each quadratic triangle.
     triangles = []
     for i in range(data.GetNumberOfCells()):
-        if data.GetCellType(i) == 22:
+        if data.GetCellType(i) == 5:
+            cell = data.GetCell(i)
+            triangles.append(tuple(cell.GetPointId(j) for j in range(3)))
+        elif data.GetCellType(i) == 22:
             cell = data.GetCell(i)
             a, b, c, d, e, f = (cell.GetPointId(j) for j in range(6))
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
