@@ -11,9 +11,10 @@ import { OpticalVolume } from './OpticalVolume'
 import { relativePower, restoreOpticalView, type OpticalView } from './opticalGrid'
 import './archived-report.css'
 
-type Bands = { detector: number; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
+type Bands = { detector: number; boundaries: number[]; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
 
-function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate }: {
+function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate, chemistry }: {
+  chemistry: (ids: number[], lesson?: boolean) => void
   calibrate: () => void
   index: number; select: (index: number) => void
   client: Client; run: string; artifact: string; report: TraceReport
@@ -31,6 +32,9 @@ function DetectorSpectrum({ client, run, artifact, report, index, select, calibr
       .catch((error) => { if (!controller.signal.aborted) fail(explain(error)) })
     return () => controller.abort()
   }, [client, run, artifact, index, attempt])
+  const lesson = document.documentElement.dataset.tutorial === 'solar-trough' &&
+    report.detectors[index]?.label === 'Active underside' && !report.edges_nm &&
+    report.wavelengths_nm.join(',') === '450,630'
   const edges = report.edges_nm
   const max = Math.max(...report.emitted_W, ...(data?.band_W.map(Math.abs) ?? []))
   const fmt = (v: number | null) => v == null ? '—' : Number(v.toPrecision(7)).toString()
@@ -56,6 +60,12 @@ function DetectorSpectrum({ client, run, artifact, report, index, select, calibr
     </EngineeringField>
     {issue ? <p role="alert">{issue} <button onClick={() => retry(attempt + 1)}>Retry</button></p>
       : !data ? <p role="status">Reading archived surface tallies…</p> : <>
+        {data.boundaries?.length > 0 && data.boundaries.length <= 128 && <div className="report-tools">
+          <span>Detector boundaries · {data.boundaries.join(', ')}</span>
+          <button onClick={() => chemistry(data.boundaries, lesson)}>
+            {lesson ? 'Tutorial analysis · Receiver coating' : 'Analyze surface absorption…'}
+          </button>
+        </div>}
         <div className="report-scroll">
           <table className="detector-spectrum">
             <thead><tr><th>{edges ? 'Band' : 'Line'} (nm)</th><th>Emitted (W)</th>
@@ -88,9 +98,11 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
   const report = job.result
   if (!report?.artifact) return null
   const optical = restoreOpticalView(view, report.optical?.wavelengths_nm.length ?? 0, report.optical?.detectors.length)
-  const chemistry = (ids?: number[]) => analyze({ title: ids ? 'Surface reaction' : 'Photochemical amount', spec: {
+  const chemistry = (ids?: number[], lesson = false) => analyze({ title: lesson ? 'Receiver coating' : ids ? 'Surface reaction' : 'Photochemical amount', spec: {
     kind: 'photochemistry', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
     species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',
+    ...(lesson && { species: 'Film A', reaction: 'A to B', spectrum: '450 0.2 0.5\n630 0.2 0.5',
+      duration_s: 10, profile_source: 'Synthetic tutorial example', conditions: 'Uniform active coating' }),
     physical_spectrum: false, use_band_centres: false, boundaries: ids?.length ? [ids[0], ...ids.slice(1)] : undefined,
   } })
   return <article className="archived-report" aria-label="Archived report">
@@ -105,7 +117,7 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
     {report.optical && !optical.surface && <>
       {report.optical.search && <DesignReport key={job.run} search={report.optical.search} run={job.run} artifact={report.artifact} />}
       {!!report.optical.detectors.length &&
-        <DetectorSpectrum index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
+        <DetectorSpectrum chemistry={chemistry} index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
           calibrate={() => analyze({ title: 'Detector ' + ((optical.detector ?? 0) + 1) + ' signal', spec: {
             kind: 'detector', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
             detector: optical.detector ?? 0, response: 'responsivity', spectrum: '', profile_source: '',

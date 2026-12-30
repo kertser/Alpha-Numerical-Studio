@@ -71,7 +71,7 @@ def detector_spectrum(blob, index):
         item = detectors[index]
         data = result.detector(item["boundaries"], item["response"], measurement=item["measurement"],
                                axis=item["axis"], spectrum=True)
-        return dict(data, detector=index, wavelengths_nm=result.wavelengths_nm.tolist())
+        return dict(data, detector=index, boundaries=item["boundaries"], wavelengths_nm=result.wavelengths_nm.tolist())
     except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
         raise Error("invalid-optical-archive") from exc
 

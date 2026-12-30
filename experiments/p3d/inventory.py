@@ -377,6 +377,14 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_trough(rows):
+    for key in ("node:optics.detector", "register:O8"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "tools/tutorial_models.py"]
+        row["interaction"] += " and experiments/p3d/design-review/solar-coating.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_solar_trough"
+
+
 def record_translation(rows):
     row = rows["register:S3"]
     row["implementation"] = [*row["implementation"], "web/src/CadStudio.tsx"]
@@ -1298,6 +1306,7 @@ def inventory(main, extended, baseline):
     record_optical_search(ledger["rows"])
     record_film_amount(ledger["rows"])
     record_translation(ledger["rows"])
+    record_trough(ledger["rows"])
     return ledger
 
 

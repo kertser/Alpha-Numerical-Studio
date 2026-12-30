@@ -122,7 +122,7 @@ def render(key, solution, destination):
         axes.autoscale_view()
         axes.margins(.01)
         return save(fig, plot, min(values), max(values), "Speed · mm/s", destination / f"{key}.png")
-    if key == "light-guide":
+    if key in ("light-guide", "solar-trough"):
         from studio.core.optics import OpticalResult
         result = OpticalResult.load(solution / "result.npz")
         grid = result.metadata["case"]["evaluation_grid"]
@@ -135,6 +135,14 @@ def render(key, solution, destination):
         axes.set_axis_off()
         plot = axes.imshow(values, origin="lower", extent=(0, x * dx, 0, y * dy),
                            interpolation="nearest", cmap="viridis", vmin=0)
+        if key == "solar-trough":
+            # Project representative native histories through the extruded cavity.
+            origin = np.array(grid["origin"][:2])
+            for x0 in np.linspace(-.038, .038, 13):
+                path = min(result.histories, key=lambda p: abs(p[0, 0]-x0))
+                path = path[np.isfinite(path[:, 0]), :2] - origin
+                axes.plot(*path.T, color="#fff4c4", linewidth=.55, alpha=.78)
+            axes.set(xlim=(0, x*dx), ylim=(0, y*dy))
         return save(fig, plot, 0., values.max(), "kW/m²", destination / f"{key}.png")
     from matplotlib.tri import Triangulation
     from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader

@@ -28719,8 +28719,8 @@
    },
    "state": "Partially qualified",
    "ui": "Ray Optics > Detector and Results > Detector spectrum > Apply calibration",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance",
-   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/detector-calibration.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance and experiments/p3d/test_engineering_tutorials.py::test_solar_trough",
+   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/detector-calibration.png and experiments/p3d/design-review/solar-coating.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28730,7 +28730,8 @@
     "web/src/Coating.tsx",
     "web/src/ArchivedReport.tsx",
     "web/src/DetectorForm.tsx",
-    "web/src/analysisReport.ts"
+    "web/src/analysisReport.ts",
+    "tools/tutorial_models.py"
    ],
    "limitation": "Stored crossing groups on resolved 3D traces. Linear transmission, responsivity or external quantum efficiency at line wavelengths or accepted band centres. No sensor saturation or calibration uncertainty."
   },
@@ -33349,8 +33350,8 @@
    },
    "state": "Partially qualified",
    "ui": "Optical report > Analyze photochemistry and Surface & rays > Surface photochemistry",
-   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance and experiments/p3d/test_optical.py::test_static_exposure",
-   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png and experiments/p3d/design-review/film-amount.png and experiments/p3d/design-review/film-error.png",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance and experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_engineering_tutorials.py::test_solar_trough",
+   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png and experiments/p3d/design-review/film-amount.png and experiments/p3d/design-review/film-error.png and experiments/p3d/design-review/solar-coating.png",
    "implementation": [
     "studio/core/photochemistry.py",
     "studio/engineering/optical.py",
@@ -33359,7 +33360,8 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts",
     "web/src/ChemicalSurface.tsx",
-    "web/src/FacePicker.tsx"
+    "web/src/FacePicker.tsx",
+    "tools/tutorial_models.py"
    ],
    "limitation": "Fixed-field prediction on a uniform grid or up to 128 selected exterior boundaries. Map and triangle CSV up to 24000 faces. No depletion, feedback or general spectral response library."
   },

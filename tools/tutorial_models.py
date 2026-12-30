@@ -18,6 +18,31 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "solar-trough": Tutorial(
+        "Faceted light concentrator", "Ray Optics and Surface Photochemistry", "Ray tracing", 25,
+        "Concentrate a parallel two-colour beam onto a coated strip. Sixteen mirror facets trace a parabola "
+        "with a 22 mm focal length. A 10 × 20 mm receiver shadows the centre. Only the underside is active. "
+        "The air volume excludes the solid strip. The model omits mounting hardware and thermal feedback.",
+        "The 80 × 20 mm aperture admits 1.60 W. About 1.09 W reaches the active face, or 5.43 times the input "
+        "irradiance. The upper face intercepts another 0.20 W directly. The illustrative reaction gives "
+        "about 4.74 µmol after 10 s. Its calibration is synthetic.",
+        ("Inspect the XY section. Find the slot representing the receiver. Rotate the view to see the 20 mm depth. "
+         "In Ray Optics, locate the incident detector on the underside and the 94% reflective facets.",
+         "Solve the two lines at 450 and 630 nm. Compare the detector power with the incident 1.60 W. "
+         "Divide by 0.0002 m² to find the mean irradiance on the active strip.",
+         "In Surface & rays choose Absorbed flux and All bands. Open Power by boundary. "
+         "Inspect the face with about 1.09 W. The opposite face receives only 0.20 W.",
+         "Return to Spectrum & volume. Open Tutorial analysis · Receiver coating. Check the detector boundary "
+         "and the synthetic assumptions. A yield of 0.2 applies to half the absorbed power on each line. "
+         "Confirm the spectrum is unweighted and evaluate for 10 s.",
+         "Rotate the amount map and inspect the optical standard error. Save the analysis. The fixed-field model "
+         "assumes no depletion. The small triangles may need more packets for local estimates.",
+         "Change receiverHeight to 25 mm and rebuild. In Physics open each flagged assignment, preview the "
+         "boundary IDs and inspect them before applying. The mirror and source stay fixed. The receiver and "
+         "detector move up 3 mm. Check that the detector faces the mirror. Solve again. "
+         "The active power should fall to about 0.78 W as the beam spreads beyond the strip."),
+        "solar-trough", "Intermediate", "Engineering tutorials",
+    ),
     "gas-mixer": Tutorial(
         "Y-junction gas mixer", "Laminar Flow and Transport of Diluted Species", "Stationary", 20,
         "Can two streams reach the desired average concentration while remaining poorly mixed? "
@@ -504,6 +529,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "solar-trough": ("optics", .08, .032, .020),
         "gas-mixer": ("spf", .04, .016, .004),
         "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
@@ -553,7 +579,21 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "gas-mixer":
+    if key == "solar-trough":
+        edit("parameters", rows=[dict(name="receiverHeight", expr="22[mm]"),
+                                 dict(name="halfStrip", expr="5[mm]"), dict(name="mirrorR", expr="0.94"), dict(name="sag", expr="25[mm]/88")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Trough profile")
+        # Chords of y=x²/(4f) in mm. The aperture is above the entire receiver.
+        bowl = outline([(x, f"{(x//5)**2}*sag") for x in range(-40, 41, 5)] + [(40,32), (-40,32)],
+                       plane, "Sixteen mirror facets")
+        strip = outline([("-halfStrip", "receiverHeight"), ("halfStrip", "receiverHeight"),
+                         ("halfStrip", "receiverHeight+1[mm]"), ("-halfStrip", "receiverHeight+1[mm]")],
+                        plane, "Receiver strip")
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[bowl], tools=[strip])),
+              "Optical cavity")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="20[mm]")),
+              "Trough air space")
+    elif key == "gas-mixer":
         edit("parameters", rows=[dict(name="depth", expr="4[mm]"), dict(name="feedPressure", expr="0.06[Pa]"),
                                  dict(name="tracer", expr="0.1[mol/m^3]"), dict(name="diffusivity", expr="1e-5[m^2/s]"),
                                  dict(name="divider", expr="14[mm]")])
@@ -785,14 +825,22 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "gas-mixer":
+    if key == "solar-trough":
+        walls = [f for f in build["entities"]["boundary"] if f["bounds"][5] - f["bounds"][2] > .01999]
+        facets = [f["number"] for f in walls if f["bounds"][4] < .019]
+        aperture = [f["number"] for f in walls if f["bounds"][1] > .03199]
+        strip = [f["number"] for f in walls if f["bounds"][1] > .02199 and f["bounds"][4] < .02301]
+        active = [f["number"] for f in walls if f["number"] in strip and f["bounds"][4] < .02201]
+        require(len(facets) == 16 and len(strip) == 4 and len(aperture) == len(active) == 1,
+                "tutorial-topology")
+    elif key == "gas-mixer":
         left, right = ends(0), ends(length)
         require(len(left) == 2 and len(right) == 1, "tutorial-topology")
         upper = [f["number"] for f in build["entities"]["boundary"] if f["number"] in left and f["bounds"][1] > 0]
@@ -820,7 +868,18 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "gas-mixer":
+    if key == "solar-trough":
+        assign("optics.medium", [], n="1", scattering="0[1/m]", g="0")
+        named(assign("optics.surfsrc", aperture, power="1.6[W]"), "Parallel illumination")
+        named(assign("optics.finish", facets, "mirror", R="mirrorR"), "Faceted mirror")
+        named(assign("optics.finish", strip, "absorber"), "Black receiver")
+        named(assign("optics.detector", active, "incident"), "Active underside")
+        edit("configure-optics", study=study, packets=48000, batches=12, seed=1, threads=2,
+             mesh_size=4, grid=[100, 40, 4], lines=[
+                 dict(wavelength_nm=450, weight=.6, absorption_per_m=0),
+                 dict(wavelength_nm=630, weight=.4, absorption_per_m=0),
+             ])
+    elif key == "gas-mixer":
         assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
         assign("spf.inlet", left, "pressure", p0="feedPressure")
         assign("spf.outlet", right, p0="0[Pa]")

@@ -910,3 +910,67 @@ def test_guide_design(tmp_path):
         assert editor.science()["optical_design"]["parameters"][0]["value"] == .94
         assert editor.science()["optical"]["search"] == search
         assert editor.call("run", run=job["run"])["result"]["optical"] == report
+
+
+def trough_power(height):
+    """Independent aperture-width integral in mm, using symmetry and a collimated beam."""
+    width = 0.
+    # The central 10 mm of the input hits the back of the receiver directly.
+    for left in range(5, 40, 5):
+        right = left + 5
+        slope = (left + right) / 88
+        # Invert the ray from y=m*x-left*right/88 reflected along (-2m,1-m²).
+        def incoming(x_receiver):
+            return (x_receiver * (1 - slope**2) + 2*slope*(height + left*right/88)) / (1 + slope**2)
+        width += max(0., min(right, incoming(5)) - max(left, incoming(-5)))
+    return 1.6 * .94 * width / 40
+
+
+def check_receiver(a, job, height):
+    result = job["result"]
+    report = result["optical"]
+    detector, = report["detectors"]
+    expected = trough_power(height)
+    assert detector["area_m2"] == pytest.approx(.01*.02)
+    assert abs(detector["power"]-expected) < 4*detector["standard_error"] < .02
+    assert abs(report["balance"]["closure_W"]) < 1e-10
+    source = dict(run=job["run"], artifact=result["artifact"])
+    bands = a.call("optical-spectrum", detector=0, **source)
+    assert len(bands["boundaries"]) == 1
+    assert sum(bands["band_W"]) == pytest.approx(detector["power"])
+    spec = dict(kind="photochemistry", source=dict(source, revision=job["revision"]),
+                boundaries=bands["boundaries"], duration_s=10, reaction="A to B", species="Film A",
+                spectrum="450 0.2 0.5\n630 0.2 0.5", profile_source="Synthetic tutorial example",
+                conditions="Uniform active coating", physical_spectrum=True, use_band_centres=False)
+    film = a.call("evaluate-analysis", spec=spec)
+    # 10 seconds, 0.2 mol/mol yield and a species share of 0.5.
+    amount = np.dot(bands["band_W"], [450.,630.]) * 1e-9 / (6.62607015e-34*299792458*6.02214076e23)
+    assert film["surface"]["area_m2"] == pytest.approx(.0002)
+    assert film["total_mol"] == pytest.approx(amount, rel=1e-10, abs=0)
+
+
+def test_solar_trough(tmp_path):
+    with Service.blank(tmp_path/"solar-trough") as service:
+        author(service, "solar-trough")
+        a = Author(service)
+        study = a.science()["study"]
+        initial = run_job(a, "trace-rays", study=study)
+        check_receiver(a, initial, 22)
+        a.edit("parameters", rows=[dict(name="receiverHeight", expr="25[mm]"),
+                                   dict(name="halfStrip", expr="5[mm]"), dict(name="mirrorR", expr="0.94"),
+                                   dict(name="sag", expr="25[mm]/88")])
+        a.prepare()
+        info = a.science()
+        rows = [n for n in info["rows"] if n.get("review")]
+        assert len(rows) == 4 and info["diagnostics"]
+        for node in rows:
+            assert not node.get("assignment") and not node["selection"]["entities"]
+            review = node["review"]
+            if node["label"] in ("Black receiver", "Active underside"):
+                assert review["translation_m"] == [0., .003, 0.]
+            assert len(review["preview"]) == len(review["entities"])
+            a.edit("assign", kind=node["kind"], node=node["node"], variant=node.get("variant"),
+                   fields=node["fields"], build=a.shape["build"], numbers=review["preview"])
+        assert not a.science()["diagnostics"]
+        check_receiver(a, run_job(a, "trace-rays", study=study), 25)
+        check_receiver(a, initial, 22)
