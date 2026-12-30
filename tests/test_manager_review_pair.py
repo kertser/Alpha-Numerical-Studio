@@ -123,3 +123,92 @@ dev_host.hold_activation()
                 pytest.fail("The workstation released its simulation gate before the pair switch.")
     with FileLock(activity/".gate", wait=0):
         pass
+
+
+@pytest.mark.parametrize("report", [True, False])
+def test_archive_binary_pipe_preserves_every_byte(tmp_path, report):
+    payload = bytes(range(256)) * 16385 + b"\r\n\x00\x1a"
+    source = tmp_path/"payload"
+    source.write_bytes(payload)
+    events = []
+    child = ("import hashlib,sys; sys.stderr.write('x'*100000); "
+             "print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())")
+    with source.open("rb") as stream:
+        result = manager.send_archive([sys.executable, "-I", "-c", child], {}, stream, 15,
+                                      (lambda *event: events.append(event)) if report else None)
+    assert result.returncode == 0
+    assert result.stdout.strip() == hashlib.sha256(payload).hexdigest()
+    if report:
+        assert events == sorted(events)
+        assert events[-1] == (len(payload), len(payload))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux path verification")
+def test_repair_proves_absence_and_requires_activation_lock(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(manager, "PROFILES", tmp_path/"profiles")
+    old = dict(server="", checkout=str(tmp_path/"gone"), pin="a"*40, favorites=["beam"])
+    new = dict(server="", checkout="/managed", pin="b"*40, review_service=True)
+    manager.save(manager.profile_path("Lab"), old)
+    invoke = Mock(side_effect=RuntimeError("active-job"))
+    monkeypatch.setattr(manager, "invoke", invoke)
+    check = Mock(return_value={"features": []})
+    monkeypatch.setattr(manager, "check", check)
+    lock = Mock(side_effect=RuntimeError("active-job"))
+    monkeypatch.setattr(manager, "hold_activation", lock)
+    (tmp_path/"gone").symlink_to(tmp_path/"unknown")
+    with pytest.raises(RuntimeError, match="redirected"):
+        manager.activate_review_pair("Lab", old, new, repair=True)
+    (tmp_path/"gone").unlink()
+    (tmp_path/"gone").mkdir()
+    with pytest.raises(RuntimeError, match="active-job"):
+        manager.activate_review_pair("Lab", old, new, repair=True)
+    (tmp_path/"gone").rmdir()
+    with pytest.raises(RuntimeError, match="activation lock"):
+        manager.activate_review_pair("Lab", old, new, repair=True)
+    check.return_value["features"].append("update-lease-1")
+    with pytest.raises(RuntimeError, match="active-job"):
+        manager.activate_review_pair("Lab", old, new, repair=True)
+    assert manager.read_profile("Lab") == old
+    lock.side_effect = None
+    lock.return_value = nullcontext()
+    manager.activate_review_pair("Lab", old, new, repair=True)
+    assert manager.read_profile("Lab") == dict(new, favorites=["beam"])
+    invoke.assert_called_once_with(old, "activate")
+
+
+def test_edit_host_checks_identity_and_keeps_pin(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(manager, "PROFILES", tmp_path)
+    old = dict(server="lab", checkout="/managed", pin="a"*40, review_service=True)
+    manager.save(manager.profile_path("Lab"), old)
+    monkeypatch.setattr(manager, "invoke", Mock())
+    monkeypatch.setattr(manager, "hold_activation", lambda *_: nullcontext())
+    check = Mock(side_effect=RuntimeError("Host key verification failed"))
+    monkeypatch.setattr(manager, "check", check)
+    with pytest.raises(RuntimeError, match="Host key"):
+        manager.edit_review_host("Lab", old, "lab2")
+    assert manager.read_profile("Lab") == old
+    check.side_effect = None
+    check.return_value = {"features": ["update-lease-1"]}
+    manager.edit_review_host("Lab", old, "lab2")
+    assert manager.read_profile("Lab") == dict(old, server="lab2")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="Windows Manager ships CPython 3.12")
+def test_windows_repair_compares_complete_slot(tmp_path):
+    import runpy
+
+    matches = runpy.run_path(str(Path(__file__).parents[1]/"packaging/verify_manager_slot.py"))["matches"]
+    staged, installed = tmp_path/"new", tmp_path/"installed"
+    for path in (staged, installed):
+        (path/"tools").mkdir(parents=True)
+        (path/"tools/start.py").write_bytes(b"original")
+    (installed/"Uninstall.exe").touch()
+    assert matches(staged, installed)
+    (installed/"tools/start.py").write_bytes(b"tampered")
+    assert not matches(staged, installed)
+    (installed/"tools/start.py").unlink()
+    assert not matches(staged, installed)

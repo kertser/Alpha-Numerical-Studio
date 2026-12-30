@@ -62,38 +62,51 @@ def transport_command(profile, command, *, bootstrap=False):
                          encoding="utf-8", errors="replace", creationflags=HIDDEN, env=env)
 
 
+def send_archive(command, options, archive, timeout, progress):
+    """Keep the archive handle private. Only binary pipe bytes reach SSH."""
+    options = {k: v for k, v in options.items() if k not in ("text", "encoding", "errors")}
+    size = os.fstat(archive.fileno()).st_size
+    # File-backed output prevents a full diagnostic pipe from blocking stdin.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=out, stderr=err, **options) as child:
+        failures = []
+
+        def feed():
+            sent = 0
+            try:
+                with child.stdin:
+                    while block := archive.read(256 * 1024):
+                        sent += child.stdin.write(block)
+                        if progress:
+                            progress(sent, size)
+            except Exception as exc:
+                failures.append(exc)
+
+        writer = Thread(target=feed)
+        writer.start()
+        try:
+            child.wait(timeout=timeout)
+        except BaseException:
+            child.kill()
+            child.wait()
+            raise
+        finally:
+            writer.join()
+        if failures and not child.returncode:
+            raise failures[0]
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(command, child.returncode, out.read().decode("utf-8", "replace"),
+                                           err.read().decode("utf-8", "replace"))
+
+
 def transport(profile, command, request=None, timeout=90, *, bootstrap=False, archive=None, progress=None):
     command, options = transport_command(profile, command, bootstrap=bootstrap)
-    options.update(capture_output=True, timeout=timeout)
     if archive is None:
-        response = subprocess.run(command, input=json.dumps(request) if request else "", **options)
-    elif progress is None:
-        response = subprocess.run(command, stdin=archive, **options)
+        response = subprocess.run(command, input=json.dumps(request) if request else "",
+                                  capture_output=True, timeout=timeout, **options)
     else:
-        # The child's inherited file handle exposes the archive bytes it has
-        # consumed. The remote verification reply still gates activation.
-        from time import monotonic
-
-        options.pop("capture_output")
-        options.pop("timeout")
-        deadline = monotonic() + timeout
-        size = os.fstat(archive.fileno()).st_size
-        with subprocess.Popen(command, stdin=archive, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              **options) as child:
-            try:
-                while True:
-                    try:
-                        out, err = child.communicate(timeout=min(.25, max(0, deadline - monotonic())))
-                        break
-                    except subprocess.TimeoutExpired:
-                        if monotonic() >= deadline:
-                            raise subprocess.TimeoutExpired(command[0], timeout) from None
-                        progress(min(size, os.lseek(archive.fileno(), 0, os.SEEK_CUR)), size)
-            except BaseException:
-                child.kill()
-                child.communicate()
-                raise
-            response = subprocess.CompletedProcess(command, child.returncode, out, err)
+        response = send_archive(command, options, archive, timeout, progress)
     if response.returncode:
         raise RuntimeError(response.stderr.strip()[-1600:] or "Server check failed")
     return response.stdout
@@ -390,22 +403,67 @@ def stage_review_service(profile, path, revision, service, *, progress=None):
     return candidate
 
 
-def activate_review_pair(key, current, candidate, *, create=False):
+def missing_checkout(profile):
+    """Prove absence independently of shell messages or checkout code."""
+    checkout = profile["checkout"]
+    transport_command(profile, ["true"])  # Validate the absolute path before bootstrap.
+    probe = """import os, stat, sys
+from pathlib import Path
+path = Path("/")
+for part in Path(sys.argv[1]).parts[1:]:
+    path /= part
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        print("missing")
+        break
+    if not stat.S_ISDIR(mode):
+        sys.exit("The service path is redirected or is not a directory.")
+else:
+    print("present")
+"""
+    state = transport(profile, ["python3.12", "-I", "-B", "-c", probe, checkout], bootstrap=True).strip()
+    if state not in ("present", "missing"):
+        raise RuntimeError("Could not verify the previous service directory.")
+    return state == "missing"
+
+
+def edit_review_host(key, current, server):
+    """Validate both ends before changing a managed alias. Keep its slot pins."""
+    candidate = dict(current, server=server)
+    if server != current["server"]:
+        invoke(current, "activate")
+    health = check(candidate, "activate")
+    if "update-lease-1" not in health.get("features", ()):
+        raise RuntimeError("Repair the connection with a current service before editing its host.")
+    with hold_activation(candidate):
+        save(profile_path(key), candidate, expected=current, immediate=True)
+
+
+def activate_review_pair(key, current, candidate, *, create=False, repair=False):
     file = profile_path(key)
     if candidate["server"] != current.get("server", candidate["server"]):
         raise ValueError("The selected package belongs to a different workstation.")
     if (create and file.exists()) or (not create and read_profile(key) != current):
         raise RuntimeError("The connection changed. Reopen Updates and try again.")
-    if current.get("pin"):
+    absent = repair and missing_checkout(current)
+    if current.get("pin") and not absent:
         invoke(current, "activate")
     health = check(candidate, "activate")
     binding = {k: v for k, v in candidate.items() if k != "previous"}
     binding.update(preferences(current))
-    if current.get("pin"):
+    same = all(current.get(k) == candidate.get(k) for k in ("pin", "checkout", "review_client"))
+    if (absent or same) and current.get("previous"):
+        binding["previous"] = current["previous"]
+    elif current.get("pin") and not absent and not same:
         binding["previous"] = {k: v for k, v in current.items() if k != "previous"}
     guarded = isinstance(health, dict) and "update-lease-1" in health.get("features", ())
+    if repair and (not guarded or not candidate.get("review_service")):
+        raise RuntimeError("Repair requires a managed service with an activation lock.")
     lease = hold_activation(candidate) if guarded else nullcontext()
     with lease:
+        if absent and not missing_checkout(current):
+            raise RuntimeError("The previous service directory reappeared. Test the connection again.")
         save(file, binding, create=create, expected=None if create else current, immediate=guarded)
 
 

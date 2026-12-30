@@ -745,8 +745,11 @@ class Manager:
         self.profiles.bind("<<ComboboxSelected>>", lambda _: self.select())
         self.button(row, "Edit", lambda: self.edit(True), lambda: self.profile)
         self.button(row, "Remove", self.remove, lambda: self.key)
-        self.button(row, "Connect", lambda: self.check(True), lambda: self.profile, True, True)
-        self.button(row, "Test connection", self.check, lambda: self.profile, right=True)
+        actions = bar(self.body, pady=(SPACE, 0))
+        if (self.dev.ROOT/"manager.revision").is_file():
+            self.button(actions, "Repair connection…", self.repair_connection, lambda: self.profile)
+        self.button(actions, "Connect", lambda: self.check(True), lambda: self.profile, True, True)
+        self.button(actions, "Test connection", self.check, lambda: self.profile, right=True)
         card = ttk.Frame(self.body, style="Card.TFrame", padding=16)
         card.pack(fill="x", pady=16)
         self.address = label(card, self.workstation(), "CardName.TLabel")
@@ -833,7 +836,7 @@ class Manager:
         self.reset("Updates")
         profile = self.profile or {}
         label(self.body, f"Preview channel  ·  {self.workstation()}", "Muted.TLabel").pack(anchor="w")
-        deployment = table(self.body, {"Component": 205, "Active connection": 320, "Proposed": 270},
+        deployment = table(self.body, {"Component": 160, "Active connection": 234, "Proposed": 180},
                            2, expand=False)
         preview = self.preview_plan
         current = self.dev.client_version()
@@ -843,14 +846,35 @@ class Manager:
         deployment.insert("", "end", values=("Linux service", service[:12] or "No workstation selected", proposed))
         already_installed = preview and preview["revision"] == current == service
         staged = updates.pending(self.dev, self.key) if updates and self.key else None
+        if staged and profile not in (staged["before"], staged["candidate"]) and any(
+                profile.get(k) != staged["candidate"].get(k) for k in ("pin", "review_client", "server", "checkout")):
+            staged = None  # A repaired or edited profile needs a fresh plan.
         if staged:
             target = staged["candidate"]["pin"][:12]
-            label(self.body, f"Preview {target} is staged. Activation waits for active simulations to finish.",
+            label(self.body, f"Preview {target} is staged. Active jobs defer activation. "
+                  "For a missing service folder, open Installation and recovery.",
                   wraplength=760).pack(anchor="w", pady=(0, 8))
         if preview:
-            label(self.body, "This connection is up to date." if already_installed else
-                  preview["notes"][:800] or f"Preview {proposed}",
-                  wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
+            def notes():
+                from tkinter.scrolledtext import ScrolledText
+                dialog = tk.Toplevel(self.win)
+                dialog.title(f"Preview {proposed} · Release notes")
+                dialog.transient(self.win)
+                dialog.grab_set()
+                ttk.Button(dialog, text="Close", command=dialog.destroy).pack(side="bottom", pady=SPACE)
+                text = ScrolledText(dialog, width=74, height=18, wrap="word", padx=16, pady=12,
+                                    font="TkDefaultFont", foreground=INK, background=PAPER)
+                text.insert("1.0", preview["notes"])
+                text.configure(state="disabled")
+                text.pack(fill="both", expand=True)
+                text.focus_set()
+                dialog.bind("<Escape>", lambda _: dialog.destroy())
+
+            summary = bar(self.body)
+            label(summary, "This connection is up to date." if already_installed else
+                  f"Signed Preview {proposed} available").pack(side="left")
+            if preview["notes"]:
+                self.button(summary, "Release notes…", notes, right=True)
         if self.preview_failure:
             label(self.body, self.preview_failure[:300], wraplength=760).pack(anchor="w", pady=(0, 8))
         if updates:
@@ -866,10 +890,11 @@ class Manager:
                 self.button(update_row, target, lambda: self.install_preview(updates),
                             lambda: bool(profile and trusted), primary=True)
         maintenance = bar(self.body, pady=(SPACE, 0))
-        recovery = tk.BooleanVar()
+        recovery = tk.BooleanVar(value=getattr(self, "show_recovery", False))
         recovery_panel = ttk.Frame(self.body)
 
         def reveal():
+            self.show_recovery = recovery.get()
             if recovery.get():
                 recovery_panel.pack(fill="x", pady=(SPACE, 0))
             else:
@@ -878,13 +903,17 @@ class Manager:
         ttk.Checkbutton(maintenance, text="Installation and recovery", variable=recovery,
                         command=reveal).pack(side="left")
         row = bar(recovery_panel)
+        if staged and staged["before"] == profile:
+            self.button(bar(recovery_panel, pady=(SPACE, 0)), "Repair connection with staged update",
+                        lambda: self.activate_preview(updates, repair=True))
         self.button(row, "Install matching service…", lambda: self.review_pair(self.key, profile),
                     lambda: bool(profile))
         self.button(row, "Choose offline package…", lambda: self.review_pair(self.key, profile, offline=True),
                     lambda: bool(profile))
         self.button(row, "Roll back connection", self.rollback_review_pair,
                     lambda: bool(profile.get("previous")))
-        self.button(bar(recovery_panel, pady=(SPACE, 0)), "Production channel…", self.production)
+        self.button(maintenance, "Production channel…", self.production, right=True)
+        reveal()
         self.states()
 
     def enroll_preview(self, updates):
@@ -945,7 +974,7 @@ class Manager:
                   lambda _: self.activate_preview(updates) if self.key == key else None,
                   updates=progress)
 
-    def activate_preview(self, updates):
+    def activate_preview(self, updates, *, repair=False):
         key = self.key
         self.remember_connection()
 
@@ -963,10 +992,35 @@ class Manager:
         def deferred(exc):
             self.review_updates()
             self.error(exc)
-        self.work("Checking workstation health and active jobs…", lambda: updates.activate(self.dev, key),
+        self.work("Checking workstation health and active jobs…", lambda: updates.activate(self.dev, key, repair=repair),
                   done, failed=deferred)
 
-    def review_pair(self, key, profile, create=False, offline=False):
+    def repair_connection(self):
+        key, profile = self.key, self.profile.copy()
+        dialog = tk.Toplevel(self.win)
+        dialog.title("Repair connection")
+        dialog.transient(self.win)
+        dialog.grab_set()
+        body = ttk.Frame(dialog, padding=20)
+        body.pack(fill="both", expand=True)
+        label(body, self.workstation(), "Strong.TLabel", wraplength=440).pack(anchor="w")
+        label(body, "Restore the service matching this Manager on the same workstation. "
+              "Studio checks the existing path, package integrity and active jobs before switching. "
+              "Projects and preferences stay in place.", wraplength=440,
+              justify="left").pack(anchor="w", pady=(8, 16))
+
+        def start(offline):
+            dialog.destroy()
+            self.review_pair(key, profile, offline=offline, repair=True)
+
+        row = bar(body)
+        ttk.Button(row, text="Offline package…", command=lambda: start(True)).pack(side="left")
+        ttk.Button(row, text="Download and repair", style="Primary.TButton",
+                   command=lambda: start(False)).pack(side="right")
+        ttk.Button(row, text="Cancel", command=dialog.destroy).pack(side="right", padx=6)
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+
+    def review_pair(self, key, profile, create=False, offline=False, repair=False):
         try:
             service = self.dev.bootstrap_service()
         except ValueError as exc:
@@ -981,7 +1035,7 @@ class Manager:
             path = Path(selected)
         size = service["bytes"] / 1024**2
         workstation = profile["server"] or "Local Linux"
-        if not messagebox.askokcancel("Install matching service",
+        if not repair and not messagebox.askokcancel("Install matching service",
                 f"{workstation}\n{service['name']} · {size:,.1f} MiB\n\n"
                 "Manager will verify and install this build after checking the workstation.",
                 default="cancel", parent=self.win):
@@ -1001,7 +1055,7 @@ class Manager:
 
         def ready(candidate):
             self.work("Checking for active jobs and switching the connection…",
-                      lambda: self.dev.activate_review_pair(key, profile, candidate, create=create),
+                      lambda: self.dev.activate_review_pair(key, profile, candidate, create=create, repair=repair),
                       lambda _: self.review_pair_activated(key))
 
         self.work("Verifying and transferring the service package. Preparing offline dependencies…",
@@ -1030,15 +1084,18 @@ class Manager:
         self.work("Checking the previous pair and active jobs…",
                   lambda: self.dev.activate_review_pair(key, current, previous), restored)
 
-    def edit_review_connection(self):
+    def edit_review_connection(self, editing=False):
+        current = self.profile.copy() if editing else {}
         dialog = tk.Toplevel(self.win)
-        dialog.title("Connect a workstation")
+        dialog.title("Edit connection" if editing else "Connect a workstation")
         dialog.transient(self.win)
         dialog.grab_set()
         body = ttk.Frame(dialog, padding=20)
         body.pack(fill="both", expand=True)
-        key = entry(body, "Connection name", "")
-        host = entry(body, "SSH alias or user@host" + (" · blank for local Linux" if sys.platform == "linux" else ""), "")
+        key = entry(body, "Connection name", self.key if editing else "")
+        if editing:
+            key.configure(state="readonly")
+        host = entry(body, "SSH alias or user@host" + (" · blank for local Linux" if sys.platform == "linux" else ""), current.get("server", ""))
         label(body, "Verify the workstation’s SSH host key before the first connection.",
               "Muted.TLabel").pack(anchor="w", pady=(12, 0))
 
@@ -1055,7 +1112,7 @@ class Manager:
         def select_package(offline=False):
             try:
                 name = self.dev.name(key.get().strip())
-                if self.dev.profile_path(name).exists():
+                if not editing and self.dev.profile_path(name).exists():
                     raise ValueError("This connection name is already in use.")
                 target = host.get().strip()
                 if target or sys.platform != "linux":
@@ -1064,11 +1121,46 @@ class Manager:
             except ValueError as exc:
                 messagebox.showerror("Connection", str(exc), parent=dialog)
                 return
+            if editing:
+                def saved(_):
+                    dialog.destroy()
+                    self.load_connection()
+                    self.connections()
+                    self.diagnostics.configure(text="Saved · Connection verified")
+
+                def failed(exc):
+                    feedback.configure(text=str(exc)[:280])
+                    save.configure(state="normal")
+                    host.configure(state="normal")
+                    host.focus_set()
+
+                host.configure(state="disabled")
+                save.configure(state="disabled")
+                feedback.configure(text="Checking workstation and active jobs…")
+                self.work("Verifying connection…", lambda: self.dev.edit_review_host(name, current, target),
+                          saved, failed=failed)
+                return
             dialog.destroy()
             self.review_pair(name, {"server": target}, create=True, offline=offline)
 
         row = bar(body, pady=(20, 0))
         ttk.Button(row, text="Verify host…", command=verify_host).pack(side="left")
+        if editing:
+            feedback = label(body, "", "Muted.TLabel", wraplength=440, justify="left")
+            feedback.pack(fill="x", pady=(8, 0))
+            save = ttk.Button(row, text="Verify and save", style="Primary.TButton", command=select_package)
+            save.pack(side="right")
+
+            def dismiss(*_):
+                if not self.busy:
+                    dialog.destroy()
+
+            ttk.Button(row, text="Cancel", command=dismiss).pack(side="right", padx=6)
+            dialog.protocol("WM_DELETE_WINDOW", dismiss)
+            dialog.bind("<Escape>", dismiss)
+            host.bind("<Return>", lambda _: select_package() if not self.busy else None)
+            host.focus_set()
+            return
         ttk.Button(row, text="Existing development connection…",
                    command=lambda: (dialog.destroy(), self.edit(False, advanced=True))).pack(side="left", padx=6)
         ttk.Button(row, text="Install service…", command=select_package,
@@ -1078,11 +1170,9 @@ class Manager:
         key.focus_set()
 
     def edit(self, editing, advanced=False):
-        if (self.dev.ROOT/"manager.revision").is_file() and not advanced:
-            if editing:
-                self.review_updates()
-            else:
-                self.edit_review_connection()
+        if ((self.dev.ROOT/"manager.revision").is_file() and not advanced
+                and (not editing or self.profile.get("review_service"))):
+            self.edit_review_connection(editing)
             return
         previous = self.profile if editing else {}
         dialog = tk.Toplevel(self.win)
@@ -1237,7 +1327,7 @@ class Manager:
 
         def failed(exc):
             self.connected = False
-            self.diagnostics.configure(text="Unavailable. Check the workstation or use Settings to inspect the installation.")
+            self.diagnostics.configure(text="Unavailable. Check SSH and the workstation. For a missing service, choose Repair connection.")
             self.status.configure(text=str(exc)[:250], foreground="#9b342c")
 
         self.work("Checking connection…", lambda: self.inspect(self.profile), self.checked, failed=failed)

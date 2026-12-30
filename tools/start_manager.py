@@ -59,7 +59,11 @@ if sys.argv[1:] == ["--verify-update-slot"]:
     sys.exit(0)
 
 try:
-    if (target := paired_manager()) != root:
+    # Setup can open the newly verified Manager even when the saved
+    # connection still pins an older pair. Keep ordinary launches paired.
+    if sys.argv[1:] == ["--installed"]:
+        sys.argv.pop()
+    elif (target := paired_manager()) != root:
         executable = target/"python/pythonw.exe" if sys.platform == "win32" else Path(sys.executable)
         os.execv(str(executable), [str(executable), "-I", "-B", str(target/"tools/start_manager.py")])
     runpy.run_path(str(tools/"development.py"), run_name="__main__")

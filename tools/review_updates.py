@@ -203,7 +203,7 @@ def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=Non
         return plan
 
 
-def activate(dev, key):
+def activate(dev, key, *, repair=False):
     root = update_root(dev)
     with FileLock(root/".deploy.lock", wait=2):
         pair = pending(dev, key)
@@ -217,7 +217,7 @@ def activate(dev, key):
         if any(profile.get(k) != candidate.get(k) for k in keys):
             if profile != pair["before"]:
                 raise tuf.UpdateError("The connection changed while the Preview was staged.")
-            dev.activate_review_pair(key, profile, candidate)
+            dev.activate_review_pair(key, profile, candidate, repair=repair)
         pending_path(dev, key).unlink()
         return dev.client_root(candidate)
 

@@ -509,3 +509,9 @@ service from an offline package.
 python -m pytest -q experiments/p3d/test_foam.py experiments/p3d/test_sweep.py tests/test_review_updates.py
 OPENFOAM_REVIEW_VERSION=14 node web/qualify-authoring.mjs "$(mktemp -d)/channel" openfoam
 ```
+
+### A01–A02 · Manager recovery
+
+- Windows Setup uses an exclusive new stage, checks the extracted Manager and offers Repair (compare installed files with the payload) or Reinstall (retain the displaced slot). Finish can open the installed build even with a different saved pair. NSIS compiled on Linux. Native Windows installation, interruption and locked-file acceptance are open.
+- [Edit connection](design-review/manager-edit.png) and [Repair connection](design-review/manager-repair.png) were opened in Tk at 880×575. Repair proves a missing checkout independently and checks again under the candidate activation lease. A missing path is excluded from rollback. Existing checkouts still need to pass activation.
+- The automated and offline paths now stream binary stdin without inspecting the SSH process file position. A disposable Linux OpenSSH loopback transferred 33,554,436 bytes in each mode with identical SHA-256. Windows OpenSSH remains an owner replay. Run tests/test_manager_review_pair.py and tests/test_review_updates.py for profile, integrity, activation and rollback regressions.
