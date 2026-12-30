@@ -28718,9 +28718,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png",
+   "ui": "Ray Optics > Detector and Results > Detector spectrum > Apply calibration",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance",
+   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/detector-calibration.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28728,9 +28728,11 @@
     "studio/engineering/worker.py",
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx",
-    "web/src/ArchivedReport.tsx"
+    "web/src/ArchivedReport.tsx",
+    "web/src/DetectorForm.tsx",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
+   "limitation": "Stored crossing groups on resolved 3D traces. Linear transmission, responsivity or external quantum efficiency at line wavelengths or accepted band centres. No sensor saturation or calibration uncertainty."
   },
   "node:physics.optics": {
    "extended": {
@@ -33205,8 +33207,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png and experiments/p3d/design-review/detector-calibration.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -33218,7 +33220,9 @@
     "web/src/scene.ts",
     "web/src/Viewport.tsx",
     "web/src/opticalGrid.ts",
-    "web/src/ScientificChart.tsx"
+    "web/src/ScientificChart.tsx",
+    "web/src/DetectorForm.tsx",
+    "web/src/analysisReport.ts"
    ],
    "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },

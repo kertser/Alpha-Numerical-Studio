@@ -1,10 +1,10 @@
 import { transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import type { FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 
-export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -115,6 +115,9 @@ export type AnalysisReport =
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number
       port?: BoundaryTransport }
+  | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
+      wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
+      unit: 'W' | 'A'; total: number; standard_error: number; profile_hash: string }
   | { kind: 'photochemistry'; volume: import('./opticalGrid').ChemicalVolume; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
       evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
       share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
@@ -165,6 +168,12 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     rows: [[report.source.evaluation?.field, report.source.evaluation?.name, report.level, report.entities.join(' '),
       report.measure, report.integral, report.mean, ...(report.port ? [report.port.normal,
         ...transportReadings(report.port).map(([,value]) => value), report.port.bidirectional ? 'yes' : 'no', report.port.velocity_hash] : [])]],
+  }
+  if (report.kind === 'detector') return {
+    headings: ['Wavelength (nm)', ...(report.edges_nm ? ['Lower (nm)', 'Upper (nm)'] : []),
+      'Unweighted (W)', report.unit === 'W' ? 'Transmission' : 'Response (A/W)', 'Signal (' + report.unit + ')'],
+    rows: report.wavelengths_nm.map((w, i) => [w, ...(report.edges_nm ? [report.edges_nm[i], report.edges_nm[i+1]] : []),
+      report.raw_W[i], report.factors[i], report.contributions[i]]),
   }
   if (report.kind === 'photochemistry') return {
     headings: ['Wavelength (nm)', 'Yield (mol/mol photons)', 'Share', 'Amount (mol)'],
@@ -224,12 +233,14 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 }
 
 function sources(report: AnalysisReport) {
-  if (report.kind === 'photochemistry') return []
+  if (report.kind === 'photochemistry' || report.kind === 'detector') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
 function method(report: AnalysisReport) {
+  if (report.kind === 'detector') return report.label + ' · ' + report.measurement + '. Total ' +
+    report.total + ' ' + report.unit + '. Optical standard error ' + report.standard_error + ' ' + report.unit + '. ' + report.method
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
     ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
@@ -257,10 +268,14 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
   if (format === 'json') {
     content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
   } else if (format === 'csv') {
-    const origin = report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
+    const origin = report.kind === 'detector' ? ['Method', 'Run', 'Revision', 'Artifact', 'Calibration SHA-256',
+      'Total (' + report.unit + ')', 'Standard error (' + report.unit + ')', 'Query JSON'] :
+      report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
       'Share SHA-256', 'Query JSON'] : ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
-    const values = report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
+    const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
+      report.source.artifact, report.profile_hash, report.total, report.standard_error, JSON.stringify(spec)] :
+      report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
       report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
@@ -285,7 +300,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
     const profiles = report.kind === 'profile' ? [report.primary, report.reference] : []
-    const provenance = report.kind === 'photochemistry'
+    const provenance = report.kind === 'detector'
+      ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
+        `Calibration SHA-256 <code>${escape(report.profile_hash)}</code></li>`
+      : report.kind === 'photochemistry'
       ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
         `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
       : [a, b].filter((s) => s !== undefined).map((s, i) =>

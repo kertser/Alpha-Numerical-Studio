@@ -29,3 +29,5 @@ Fit in an orthographic view now follows panel size changes. Manual zoom and pan 
 Use Results → Add result to browse the archive, field and component in the left dock. Create a profile, distribution, point or integral directly. Save and open keeps an edited analysis when switching tools.
 
 Edit a Region Source to see its emitting edges and direction through the CAD model. Check the projected shape and physical extent before tracing. Keep the entire emitter inside the medium.
+
+In Results → Detector spectrum, apply a calibration to archived crossings and save the predicted current or filtered power. The new response replaces earlier detector weighting.

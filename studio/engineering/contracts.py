@@ -778,6 +778,16 @@ class CellAnalysis(Record):
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
 
 
+class DetectorAnalysis(Record):
+    kind: Literal["detector"]
+    source: AnalysisRun
+    detector: Annotated[int, Field(ge=0, lt=64)]
+    response: Literal["transmission", "responsivity", "quantum_efficiency"]
+    profile_source: Annotated[str, Field(min_length=1, max_length=512)]
+    spectrum: Annotated[str, Field(min_length=1, max_length=8192)]
+    use_band_centres: bool
+
+
 class PhotochemicalAnalysis(Record):
     kind: Literal["photochemistry"]
     source: AnalysisRun
@@ -791,7 +801,7 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
-AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
+AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

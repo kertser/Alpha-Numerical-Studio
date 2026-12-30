@@ -12,7 +12,8 @@ import './archived-report.css'
 
 type Bands = { detector: number; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
 
-function DetectorSpectrum({ client, run, artifact, report, index, select }: {
+function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate }: {
+  calibrate: () => void
   index: number; select: (index: number) => void
   client: Client; run: string; artifact: string; report: TraceReport
 }) {
@@ -42,6 +43,7 @@ function DetectorSpectrum({ client, run, artifact, report, index, select }: {
   return <section aria-label="Detector spectrum">
     <div className="report-tools">
       <h3>Detector spectrum</h3>
+      <button type="button" onClick={calibrate}>Apply calibration…</button>
       <button type="button" disabled={!data} onClick={csv}>Export spectrum CSV</button>
     </div>
     <EngineeringField label="Detector">
@@ -97,6 +99,11 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
     {report.optical && !optical.surface && <>
       {!!report.optical.detectors.length &&
         <DetectorSpectrum index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
+          calibrate={() => analyze({ title: 'Detector ' + ((optical.detector ?? 0) + 1) + ' signal', spec: {
+            kind: 'detector', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
+            detector: optical.detector ?? 0, response: 'responsivity', spectrum: '', profile_source: '',
+            use_band_centres: false,
+          } })}
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={optical} update={update} />

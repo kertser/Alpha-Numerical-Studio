@@ -82,6 +82,27 @@ def test_two_lines(tmp_path):
         with pytest.raises(Error, match="missing-optical-band"):
             a.call("optical-volume", **source, quantity="fluence_rate", band=2)
 
+        calibration = dict(kind="detector", source=dict(source, revision=job["revision"]), detector=0,
+                           response="responsivity", profile_source="Synthetic calibration",
+                           spectrum="400 0.1\n700 0.7", use_band_centres=False)
+        signal = a.call("evaluate-analysis", spec=calibration)
+        assert signal["unit"] == "A"
+        readings = np.array([.6*np.exp(-1)*.2, .4*.6])
+        np.testing.assert_allclose(signal["contributions"], readings, atol=2e-10, rtol=0)
+        assert signal["total"] == pytest.approx(readings.sum(), rel=1e-9)
+        assert signal["standard_error"] < 1e-10
+        filtered = a.call("evaluate-analysis", spec=dict(calibration, response="transmission"))
+        assert filtered["unit"] == "W" and filtered["total"] == signal["total"]
+        photo = a.call("evaluate-analysis", spec=dict(calibration, response="quantum_efficiency"))
+        qe = readings @ np.array([450, 650]) * 1e-9 * 1.602176634e-19 / (6.62607015e-34 * 299792458)
+        assert photo["total"] == pytest.approx(qe, rel=1e-9)
+        for invalid in (dict(spectrum="451 .2\n650 .7"), dict(spectrum="450 .2\n440 .2"),
+                        dict(spectrum="450 -.1\n650 .7"), dict(profile_source=" "),
+                        dict(spectrum="450 .2\n650 1.01", response="quantum_efficiency")):
+            with pytest.raises(Error, match="detector-input"):
+                a.call("evaluate-analysis", spec=dict(calibration, **invalid))
+        a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Photocurrent", spec=calibration)
+
         chemical = dict(kind="photochemistry", source=dict(source, revision=job["revision"]),
                         species="Synthetic absorber", reaction="A to B", duration_s=10,
                         spectrum="450 .2 .5\n650 .3 .4", profile_source="Synthetic calibration",
@@ -116,8 +137,9 @@ def test_two_lines(tmp_path):
         a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Predicted amount", spec=chemical)
     with Service(project) as service:
         a = Author(service)
-        saved, = a.call("analyses")["analyses"]
-        assert a.call("evaluate-analysis", spec=saved["spec"]) == reading
+        saved = {x["title"]: x["spec"] for x in a.call("analyses")["analyses"]}
+        assert a.call("evaluate-analysis", spec=saved["Predicted amount"]) == reading
+        assert a.call("evaluate-analysis", spec=saved["Photocurrent"]) == signal
 
 
 def test_cancel_trace_and_reopen(tmp_path):
@@ -683,3 +705,31 @@ def test_oblique_region(tmp_path, second):
         print("oblique", second, power, expected)
         assert power == pytest.approx(expected, rel=.004)
         assert abs(result["balance"]["closure_W"]) < 1e-10
+
+
+def test_detector_band_covariance(monkeypatch):
+    from types import SimpleNamespace
+    from studio.engineering import optical
+    from studio.engineering.contracts import DetectorAnalysis
+
+    data = dict(detectors=[{}], wavelengths_nm=[450., 550.], edges_nm=[400., 500., 600.])
+    spec = DetectorAnalysis(kind="detector", detector=0, response="transmission", spectrum="450 .5\n550 1",
+                            source=dict(run=uid(), artifact="a"*64, revision=2),
+                            profile_source="Synthetic", use_band_centres=False)
+    with pytest.raises(Error, match="detector-input"):
+        optical.detector_profile(spec, data)
+    spec = spec.model_copy(update=dict(use_band_centres=True))
+    with pytest.raises(Error, match="detector-input"):
+        optical.detector_profile(spec, data)
+    spec = spec.model_copy(update=dict(spectrum="400 .5\n450 .5\n550 1\n600 1"))
+    item = dict(label="Crossings", measurement="escaped", axis=None, boundaries=[1], response=[.5, 0])
+    meta = dict(detectors=[item], spectral_edges_nm=data["edges_nm"])
+    trace = SimpleNamespace(mesh=SimpleNamespace(face_labels=np.array([1]), face_areas=np.ones(1)),
+                            surfaces=np.zeros((4, 2, 1, 6)), wavelengths_nm=np.array(data["wavelengths_nm"]),
+                            metadata=dict(case=dict(metadata=meta)), require_resolved=lambda: None, scores=np.ones(4))
+    trace.surfaces[:, :, 0, 2] = [[0, 1], [2, 0]] * 2
+    trace.detector = OpticalResult.detector.__get__(trace)
+    monkeypatch.setattr(optical, "archived_trace", lambda blob: trace)
+    answer = optical.detector_signal(spec, dict(optical=data), b"")
+    assert answer["contributions"] == [.5, .5]
+    assert answer["total"] == 1 and answer["standard_error"] == 0

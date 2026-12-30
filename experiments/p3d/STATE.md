@@ -762,3 +762,9 @@ Chromium at 1440 × 900 and 1100 × 720 plotted the X velocity component, evalua
 The [region editor](design-review/oblique-emitter.png) shows the origin, span and a symbolic emission direction on the reviewed CAD projection. A separate sketch offers four projections, centre coordinates and the length, area or volume of the source. Near-dependent edges trigger a warning. Unsupported expressions wait for a verified SI evaluation. Display does not establish containment.
 
 With 64,000 packets per run, collimated light from a tilted line and parallelogram in an index-matched absorbing cube gave 0.401749 and 0.372205 W. Integrating the exponential attenuation over independent uniform edge coordinates gives 0.401373 and 0.371849 W. Closure was below 10⁻¹⁰ W. Chromium checked a plane, reducing it to a line, collinear edges and a zero direction. See test_optical.py::test_oblique_region and web/src/emitter.test.mjs.
+
+### Calibrated detector spectra
+
+[Detector signal](design-review/detector-calibration.png) uses raw surface crossings from the selected archived detector. A saved, sourced table gives transmission, responsivity or external quantum efficiency. Integrated bands require explicit centre approximation and coverage through both edges. The estimate requires at least four resolved optical batches. It excludes calibration uncertainty and nonlinear response.
+
+In test_optical.py::test_two_lines the 450 and 650 nm contributions gave 0.284145533 A against 0.28414553294 A by exponential attenuation. The service reopened the saved calibration and evaluated transmission and quantum efficiency. test_detector_band_covariance checks cancellation of opposite weighted deviations and replacement of earlier detector weights. Chromium at 1440 × 900 and 1100 × 720 checked range recovery, contributions and CSV, HTML and JSON exports.

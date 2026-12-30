@@ -1087,7 +1087,17 @@ export type Run16 = string;
 export type Version51 = 1;
 export type Op86 = "evaluate-analysis";
 export type Project52 = string;
-export type Spec = ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
+export type Spec =
+  DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
+export type Detector1 = number;
+export type Kind6 = "detector";
+export type ProfileSource = string;
+export type Response = "transmission" | "responsivity" | "quantum_efficiency";
+export type Artifact11 = string;
+export type Revision11 = number;
+export type Run17 = string;
+export type Spectrum = string;
+export type UseBandCentres = boolean;
 export type Plane = "xy" | "yz" | "zx";
 export type Plot = "polar" | "angle" | "distance";
 export type RadiusM = number;
@@ -1101,7 +1111,7 @@ export type Normalization = "peak" | "axis" | "pressure";
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type ExteriorTag = string | null;
 export type HistoryAxis = ("time" | "frequency") | null;
-export type Kind6 = "profile";
+export type Kind7 = "profile";
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z") | null;
 export type PhasorView = "polar" | null;
@@ -1115,28 +1125,25 @@ export type StartM1 = [number | number, number | number, number | number];
  * @maxItems 8
  */
 export type Expressions2 = [string, ...string[]];
-export type Kind7 = "cells";
-export type Artifact11 = string;
-export type Revision11 = number;
-export type Run17 = string;
+export type Kind8 = "cells";
 /**
  * @maxItems 512
  */
 export type Entities = number[];
-export type Kind8 = "integral";
+export type Kind9 = "integral";
 export type Level3 = "domain" | "boundary";
 export type Revolved = boolean;
 export type Conditions2 = string;
 export type DurationS1 = number;
-export type Kind9 = "photochemistry";
+export type Kind10 = "photochemistry";
 export type PhysicalSpectrum = boolean;
-export type ProfileSource = string;
+export type ProfileSource1 = string;
 export type Reaction = string;
 export type Species = string;
-export type Spectrum = string;
-export type UseBandCentres = boolean;
+export type Spectrum1 = string;
+export type UseBandCentres1 = boolean;
 export type Bins = number;
-export type Kind10 = "distribution";
+export type Kind11 = "distribution";
 export type Threshold = number | null;
 export type Unit = string;
 export type Version52 = 1;
@@ -1145,7 +1152,8 @@ export type Key18 = string;
 export type Op87 = "save-analysis";
 export type Previous3 = number;
 export type Project53 = string;
-export type Spec1 = ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
+export type Spec1 =
+  DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
 export type Title = string;
 export type Version53 = 1;
 export type Analysis2 = string;
@@ -1170,7 +1178,7 @@ export type Artifact15 = string;
 export type Project57 = string;
 export type Run20 = string;
 export type Version57 = 1;
-export type Kind11 = string;
+export type Kind12 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project58 = string;
 export type Seq = number;
@@ -1238,7 +1246,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind12 = string;
+export type Kind13 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1318,7 +1326,7 @@ export type Section = string;
 export type Unit6 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind13 = string;
+export type Kind14 = string;
 export type Title1 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2330,6 +2338,20 @@ export interface EvaluateAnalysis {
   spec: Spec;
   version: Version52;
 }
+export interface DetectorAnalysis {
+  detector: Detector1;
+  kind: Kind6;
+  profile_source: ProfileSource;
+  response: Response;
+  source: AnalysisRun;
+  spectrum: Spectrum;
+  use_band_centres: UseBandCentres;
+}
+export interface AnalysisRun {
+  artifact: Artifact11;
+  revision: Revision11;
+  run: Run17;
+}
 export interface ProfileAnalysis {
   arc?: ProfileArc | null;
   comparison_view?: ComparisonView;
@@ -2338,7 +2360,7 @@ export interface ProfileAnalysis {
   end_m?: EndM1;
   exterior_tag?: ExteriorTag;
   history_axis?: HistoryAxis;
-  kind: Kind6;
+  kind: Kind7;
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
   phasor_view?: PhasorView;
@@ -2360,17 +2382,12 @@ export interface Directivity {
 }
 export interface CellAnalysis {
   expressions: Expressions2;
-  kind: Kind7;
+  kind: Kind8;
   source: AnalysisRun;
-}
-export interface AnalysisRun {
-  artifact: Artifact11;
-  revision: Revision11;
-  run: Run17;
 }
 export interface IntegralAnalysis {
   entities: Entities;
-  kind: Kind8;
+  kind: Kind9;
   level: Level3;
   revolved: Revolved;
   source: AnalysisField;
@@ -2378,18 +2395,18 @@ export interface IntegralAnalysis {
 export interface PhotochemicalAnalysis {
   conditions: Conditions2;
   duration_s: DurationS1;
-  kind: Kind9;
+  kind: Kind10;
   physical_spectrum: PhysicalSpectrum;
-  profile_source: ProfileSource;
+  profile_source: ProfileSource1;
   reaction: Reaction;
   source: AnalysisRun;
   species: Species;
-  spectrum: Spectrum;
-  use_band_centres: UseBandCentres;
+  spectrum: Spectrum1;
+  use_band_centres: UseBandCentres1;
 }
 export interface DistributionAnalysis {
   bins: Bins;
-  kind: Kind10;
+  kind: Kind11;
   source: AnalysisField;
   threshold?: Threshold;
   unit: Unit;
@@ -2437,7 +2454,7 @@ export interface Artifact14 {
 }
 export interface Event {
   data: Data;
-  kind: Kind11;
+  kind: Kind12;
   producer: Producer;
   project: Project58;
   seq: Seq;
@@ -2573,7 +2590,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind12;
+  kind: Kind13;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -2714,7 +2731,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind13;
+  kind: Kind14;
   title: Title1;
 }
 export interface CadEvaluation {

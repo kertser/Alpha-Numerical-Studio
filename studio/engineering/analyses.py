@@ -4,7 +4,7 @@ import math
 import time
 
 from . import cell_results, domain, fields, jobs
-from .contracts import (AnalysisField, CellAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
                         decode, encode, require)
 from .storage import event, load
 
@@ -103,8 +103,8 @@ def references(db, cmd):
 
 
 def inputs(db, spec, project):
-    if isinstance(spec, PhotochemicalAnalysis):
-        from .optical import chemical_profiles
+    if isinstance(spec, (DetectorAnalysis, PhotochemicalAnalysis)):
+        from .optical import chemical_profiles, detector_profile
 
         row = jobs.get(db, spec.source.run)
         require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row),
@@ -113,7 +113,10 @@ def inputs(db, spec, project):
         require(result.get("optical") and decode(row["intent"])["project"] == project
                 and result["artifact"] == spec.source.artifact and row["rev"] == spec.source.revision,
                 "analysis-source-changed")
-        chemical_profiles(spec, result["optical"])
+        if isinstance(spec, DetectorAnalysis):
+            detector_profile(spec, result["optical"])
+        else:
+            chemical_profiles(spec, result["optical"])
         return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
     if isinstance(spec, CellAnalysis):
@@ -171,6 +174,9 @@ def evaluate(spec, project, primary, reference):
         return fields.distribution(spec, project, *primary)
     if isinstance(spec, IntegralAnalysis):
         return fields.integrate(spec, project, *primary)
+    if isinstance(spec, DetectorAnalysis):
+        from .optical import detector_signal
+        return detector_signal(spec, *primary)
     if isinstance(spec, PhotochemicalAnalysis):
         from .optical import photochemical_amount
         return photochemical_amount(spec, *primary)

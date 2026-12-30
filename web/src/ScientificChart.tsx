@@ -43,7 +43,7 @@ export function ProfileChart({
 }
 
 export function XYChart({ series, active, select, unit, logarithmic, logArgument = false,
-  argument, argumentUnit, label, markSamples = false, separateMarkers = false }: {
+  argument, argumentUnit, label, markSamples = false, separateMarkers = false, stems = false }: {
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
   select: (i: number) => void
@@ -55,6 +55,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   label: string
   markSamples?: boolean
   separateMarkers?: boolean
+  stems?: boolean
 }) {
   const samples = series[0].samples
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -95,8 +96,9 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
     const visible = series.map(({ samples }) => samples.slice(from, to + 1))
     const values = visible.flatMap((samples) => samples.flatMap(({ value }) => value === null ? [] : [value]))
     const project = logarithmic ? Math.log10 : identity
-    const lo = Math.min(...values)
-    const hi = Math.max(...values)
+    const fromZero = stems && !logarithmic
+    const lo = Math.min(fromZero ? 0 : Infinity, ...values)
+    const hi = Math.max(fromZero ? 0 : -Infinity, ...values)
     const render = () => {
       const { width, height } = element.getBoundingClientRect()
       if (width <= inset.x + inset.right) return
@@ -175,6 +177,13 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
         }
       }
       const inks = [color('--chart-ink'), color('--color-info')]
+      if (fromZero && lo < 0 && hi > 0) {
+        ctx.strokeStyle = color('--muted')
+        ctx.beginPath()
+        ctx.moveTo(left, y(0))
+        ctx.lineTo(right, y(0))
+        ctx.stroke()
+      }
       visible.forEach((curve, curveIndex) => {
         ctx.strokeStyle = inks[curveIndex % inks.length]
         ctx.setLineDash(curveIndex ? [5, 4] : [])
@@ -188,7 +197,10 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
           }
           const px = x(sample.coordinate)
           const py = y(sample.value)
-          if (connected && !separateMarkers) ctx.lineTo(px, py)
+          if (fromZero) {
+            ctx.moveTo(px, y(0))
+            ctx.lineTo(px, py)
+          } else if (connected && !separateMarkers) ctx.lineTo(px, py)
           else {
             ctx.moveTo(px - 1, py)
             ctx.lineTo(px, py)
@@ -228,15 +240,15 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
     const observer = new ResizeObserver(render)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples, separateMarkers])
+  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples, separateMarkers, stems])
   return (
     <figure className="profile-chart">
       <figcaption>
         <span>{series.length === 1 && markSamples ? series[0].label : 'Value'} ({unit}){logarithmic && ' · Log scale'} · {argument}{logArgument && ' · Log scale'}</span>
-        <span className="profile-zoom">
+        {(span > 2 || limited) && <span className="profile-zoom">
           <button type="button" disabled={span <= 2} onClick={zoomIn}>Zoom in</button>
           {limited && <button type="button" onClick={() => setZoom(undefined)}>Reset zoom</button>}
-        </span>
+        </span>}
       </figcaption>
       {series.length > 1 && (
         <ul className="profile-legend" aria-label="Curves">

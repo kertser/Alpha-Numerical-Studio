@@ -3251,6 +3251,61 @@
       "title": "Describe",
       "type": "object"
     },
+    "DetectorAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "detector": {
+          "exclusiveMaximum": 64,
+          "minimum": 0,
+          "title": "Detector",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "detector",
+          "title": "Kind",
+          "type": "string"
+        },
+        "profile_source": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Profile Source",
+          "type": "string"
+        },
+        "response": {
+          "enum": [
+            "transmission",
+            "responsivity",
+            "quantum_efficiency"
+          ],
+          "title": "Response",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        },
+        "spectrum": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "title": "Spectrum",
+          "type": "string"
+        },
+        "use_band_centres": {
+          "title": "Use Band Centres",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "detector",
+        "response",
+        "profile_source",
+        "spectrum",
+        "use_band_centres"
+      ],
+      "title": "DetectorAnalysis",
+      "type": "object"
+    },
     "Directivity": {
       "additionalProperties": false,
       "properties": {
@@ -3663,6 +3718,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
@@ -3671,6 +3727,9 @@
             "propertyName": "kind"
           },
           "oneOf": [
+            {
+              "$ref": "#/$defs/DetectorAnalysis"
+            },
             {
               "$ref": "#/$defs/ProfileAnalysis"
             },
@@ -8476,6 +8535,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
@@ -8484,6 +8544,9 @@
             "propertyName": "kind"
           },
           "oneOf": [
+            {
+              "$ref": "#/$defs/DetectorAnalysis"
+            },
             {
               "$ref": "#/$defs/ProfileAnalysis"
             },

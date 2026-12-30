@@ -1,3 +1,4 @@
+import { DetectorForm } from './DetectorForm'
 import { transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
@@ -38,6 +39,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'distribution') return 'Nodal distribution'
   if (spec.kind === 'integral') return 'Integral and mean'
+  if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
@@ -65,7 +67,7 @@ function sourceName(source: AnalysisField, entry?: Reference) {
 
 function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
-  if (code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
+  if (code === 'detector-input' || code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
     'exterior-point-required': 'Place every sample outside the radiation sphere. Check the centre and radius.',
     'exterior-reference-mismatch': 'The reconstructed exterior field differs from the saved complex receiver pressure.',
@@ -511,6 +513,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
@@ -673,6 +676,20 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
       ]} />
       {report.port.bidirectional && <p className="warning">The flow changes direction. The signed mean can lie outside the sampled range.</p>}
     </>}
+    <p>{report.method}</p>
+  </>
+  if (report.kind === 'detector') return <>
+    <div className="analysis-report-header"><h3>{report.unit === 'A' ? 'Photocurrent' : 'Transmitted power'}</h3>{exports}</div>
+    <PropertyFacts rows={[
+      ['Detector', report.label + ' · ' + report.measurement],
+      ['Total signal', reading(report.total, report.unit)],
+      ['Optical standard error', reading(report.standard_error, report.unit)],
+    ]} />
+    {report.wavelengths_nm.length > 1 && <XYChart unit={report.unit} logarithmic={false}
+      argument="Wavelength" argumentUnit="nm" label="Detector contributions" active={active} select={select}
+      markSamples stems series={[{ label: 'Signal', samples: report.wavelengths_nm.map((coordinate, i) =>
+        ({ coordinate, value: report.contributions[i] })) }]} />}
+    <NumericalTable table={resultTable(report)} active={active} choose={select} />
     <p>{report.method}</p>
   </>
   if (report.kind === 'photochemistry') return <>

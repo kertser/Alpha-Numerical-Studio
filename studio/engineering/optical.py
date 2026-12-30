@@ -75,6 +75,79 @@ def detector_spectrum(blob, index):
         raise Error("invalid-optical-archive") from exc
 
 
+def detector_profile(spec, optical):
+    from studio.core.spectral_response import HC, ResponseProfile
+
+    require(spec.detector < len(optical["detectors"]), "missing-detector")
+    try:
+        if not spec.profile_source.strip():
+            raise ValueError("Identify the calibration and operating conditions.")
+        edges = optical.get("edges_nm")
+        if edges and not spec.use_band_centres:
+            raise ValueError("Accept evaluation at band centres for this integrated spectrum.")
+        rows = []
+        for i, line in enumerate(spec.spectrum.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                wavelength, value = map(float, line.replace(",", " ").split())
+            except ValueError as exc:
+                raise ValueError(f"Row {i} needs wavelength in nm and response.") from exc
+            if not math.isfinite(wavelength) or not math.isfinite(value):
+                raise ValueError(f"Use finite numbers in row {i}.")
+            if spec.response != "responsivity" and not 0 <= value <= 1:
+                raise ValueError(f"Enter a fraction from 0 to 1 in row {i}.")
+            rows.append((wavelength, value))
+        units = "A/W" if spec.response == "responsivity" else "1"
+        identity = digest([spec.response, rows, spec.profile_source])
+        profile = ResponseProfile(spec.response, "absolute_coefficient", units, tuple(rows),
+                                  source=spec.profile_source, profile_id=identity[:32])
+        wavelengths = np.asarray(optical["wavelengths_nm"])
+        factors = profile.evaluate(wavelengths, band_extents_nm=edges)
+        if spec.response == "quantum_efficiency":
+            factors = factors * (1.602176634e-19 * wavelengths * 1e-9 / HC)
+        if not np.isfinite(factors).all():
+            raise ValueError("Check response magnitudes.")
+        return factors, profile.digest()
+    except ValueError as exc:
+        raise Error("detector-input", reason=str(exc)) from exc
+
+
+def detector_signal(spec, result, blob):
+    optical = result["optical"]
+    factors, profile_hash = detector_profile(spec, optical)
+    try:
+        trace = archived_trace(blob)
+        if len(trace.scores) < 4:
+            raise Error("detector-input", reason="Quantitative calibration requires at least four independent batches.")
+        trace.require_resolved()
+        item = trace.metadata["case"]["metadata"]["detectors"][spec.detector]
+        require(trace.wavelengths_nm.tolist() == optical["wavelengths_nm"] and
+                trace.metadata["case"]["metadata"].get("spectral_edges_nm") == optical.get("edges_nm"),
+                "analysis-source-changed")
+        options = dict(measurement=item["measurement"], axis=item["axis"])
+        # The user table replaces any original weighting. Start with raw crossings.
+        bands = trace.detector(item["boundaries"], spectrum=True, **options)
+        with np.errstate(over="raise", invalid="raise"):
+            signal = trace.detector(item["boundaries"], response=factors, **options)
+            contributions = factors * bands["band_W"]
+        require(np.isfinite([signal["power"], signal["standard_error"], *contributions]).all(),
+                "invalid-detector-signal")
+        return dict(kind="detector", source=spec.source.model_dump(), detector=spec.detector,
+                    label=item["label"], measurement=signal["measurement"], profile_hash=profile_hash,
+                    wavelengths_nm=optical["wavelengths_nm"], edges_nm=optical.get("edges_nm"),
+                    raw_W=bands["band_W"], factors=factors.tolist(), contributions=contributions.tolist(),
+                    unit="W" if spec.response == "transmission" else "A", total=signal["power"],
+                    standard_error=signal["standard_error"],
+                    method=("Linear interpolation at " + ("band centres" if optical.get("edges_nm") else "line wavelengths")
+                            + ". Calibration replaces prior detector weighting on the same crossings. "
+                            "Sum within each batch before estimating optical standard error. Calibration uncertainty excluded."))
+    except FloatingPointError as exc:
+        raise Error("detector-input", reason="Response is too large to evaluate.") from exc
+    except (IndexError, KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise Error("invalid-optical-archive", reason=str(exc)) from exc
+
+
 def profile():
     source = Path(optical_native.__file__).with_name("optical_kernel.cpp")
     packaged = getattr(sys, "frozen", False)

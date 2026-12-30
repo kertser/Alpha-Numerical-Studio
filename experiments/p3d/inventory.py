@@ -377,6 +377,18 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_calibration(rows):
+    for key in ("node:optics.detector", "register:O4"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/DetectorForm.tsx", "web/src/analysisReport.ts"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_detector_band_covariance"
+        row["interaction"] += " and experiments/p3d/design-review/detector-calibration.png"
+    rows["node:optics.detector"].update(
+        ui="Ray Optics > Detector and Results > Detector spectrum > Apply calibration",
+        limitation="Stored crossing groups on resolved 3D traces. Linear transmission, responsivity or external quantum "
+                   "efficiency at line wavelengths or accepted band centres. No sensor saturation or calibration uncertainty.")
+
+
 def record_oblique_emitter(rows):
     row = rows["node:optics.regsrc"]
     row["implementation"] = [*row["implementation"], "web/src/emitter.ts", "web/src/RegionGeometry.tsx",
@@ -1250,6 +1262,7 @@ def inventory(main, extended, baseline):
     record_gas_mixer(ledger["rows"])
     record_result_navigator(ledger["rows"])
     record_oblique_emitter(ledger["rows"])
+    record_calibration(ledger["rows"])
     return ledger
 
 
