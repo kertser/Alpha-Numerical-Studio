@@ -652,3 +652,34 @@ def test_independent_spectral_loss(tmp_path):
             assert report["detectors"][0]["power"] == pytest.approx(transmission, rel=5e-9)
     with Service(path) as service:
         assert Author(service).science()["optical"]["loss"] == loss
+
+
+@pytest.mark.parametrize("second", [False, True], ids=["line", "plane"])
+def test_oblique_region(tmp_path, second):
+    """Average Beer–Lambert transmission over one or two uniform edge coordinates."""
+    with Service.blank(tmp_path/"source") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="100[mm]", h="100[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        origin = [.02, .025, .025]
+        axis = [1, .25, .05]
+        edges = [[.04, .015, 0], [-.01, .01, .02] if second else [0]*3, [0]*3]
+        region(a, origin, edges, "collimated", axis)
+        a.assign("optics.detector", [6])
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=64000, batches=8, seed=17, threads=2,
+               mesh_size=5, grid=[8]*3, lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=15)])
+        result = run_job(a, "trace-rays", study=study)["result"]["optical"]
+        # All rays hit +X. The x-dependent path length is divided by the direction cosine.
+        coefficient = 15*np.linalg.norm(axis)
+        expected = np.exp(-coefficient*(.1-origin[0]))
+        for x, _, _ in edges:
+            if x:
+                expected *= np.expm1(coefficient*x)/(coefficient*x)
+        power = result["detectors"][0]["power"]
+        print("oblique", second, power, expected)
+        assert power == pytest.approx(expected, rel=.004)
+        assert abs(result["balance"]["closure_W"]) < 1e-10

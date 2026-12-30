@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_oblique_emitter(rows):
+    row = rows["node:optics.regsrc"]
+    row["implementation"] = [*row["implementation"], "web/src/emitter.ts", "web/src/RegionGeometry.tsx",
+                             "web/src/Viewport.tsx"]
+    row["scientific"] += " and experiments/p3d/test_optical.py::test_oblique_region and web/src/emitter.test.mjs"
+    row["interaction"] += " and experiments/p3d/design-review/oblique-emitter.png"
+    row["limitation"] = ("Isotropic interior point and collimated line, parallelogram and volume sources. "
+                         "Through-geometry preview uses saved SI values or numeric drafts. Containment is not certified by the overlay.")
+
+
 def record_result_navigator(rows):
     for key in ("node:results", "node:results.datasets", "node:results.derived", "node:dset.solution"):
         rows[key].update(state="Partially qualified", ui="Results > Add result",
@@ -1239,6 +1249,7 @@ def inventory(main, extended, baseline):
     record_archived_faces(ledger["rows"])
     record_gas_mixer(ledger["rows"])
     record_result_navigator(ledger["rows"])
+    record_oblique_emitter(ledger["rows"])
     return ledger
 
 

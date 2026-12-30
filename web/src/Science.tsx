@@ -1,3 +1,4 @@
+import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, recordChoice } from './fieldCatalogue'
 import { createPortal } from 'react-dom'
 import { ResultNavigator } from './ResultNavigator'
@@ -300,6 +301,7 @@ export type Job = {
 }
 type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
+  previewEmitter?: (source?: Emission) => void
   resultSlot?: HTMLDivElement | null
   focusTools?: () => void
   analysisVersion?: string
@@ -526,7 +528,7 @@ function ModeSettings({
   )
 }
 export function Science({
-  resultSlot, analysisVersion, focusTools,
+  resultSlot, analysisVersion, focusTools, previewEmitter,
   responseView, saveResponse, circuitView, saveCircuit, client,
   projectTitle,
   base,
@@ -1426,11 +1428,11 @@ export function Science({
                   <RayTableEditor key={context.node ?? 'new'} rays={rays} locked={locked}
                     change={value => { setRays(value); dirty(true) }} />
                 )}
+                {spec?.kind === 'optics.regsrc' && <RegionGeometry inputs={inputs} units={written.current} law={spec.variant ?? "isotropic"} saved={row} preview={previewEmitter} />}
                 {spec?.kind === 'optics.regsrc' && (
                   <p>
-                    Place the origin inside the optical domain. Zero edge vectors give a point. Set one, two
-                    or three edges for a line, area or volume source. Keep the whole source inside the
-                    domain.
+                    The overlay shows the emitter through the geometry. Arrow length is symbolic.
+                    Keep the whole source inside the optical domain. Set unused edges to zero.
                   </p>
                 )}
                 {spec?.kind === 'optics.surfsrc' && (

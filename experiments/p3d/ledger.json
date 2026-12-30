@@ -28455,15 +28455,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics > Region Source",
-   "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT region",
+   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_oblique_region and web/src/emitter.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT region and experiments/p3d/design-review/oblique-emitter.png",
    "implementation": [
     "studio/core/ray_optics.py",
     "studio/engineering/science.py",
     "studio/engineering/optical.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/emitter.ts",
+    "web/src/RegionGeometry.tsx",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Isotropic interior point and collimated volume source. Oblique line and plane cases pending."
+   "limitation": "Isotropic interior point and collimated line, parallelogram and volume sources. Through-geometry preview uses saved SI values or numeric drafts. Containment is not certified by the overlay."
   },
   "node:optics.raysrc": {
    "extended": {

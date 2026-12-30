@@ -314,6 +314,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     ))
   })
   const [flowForm, resetFlowForm] = useState(0)
+  const [emission, previewEmitter] = useState<import('./RegionGeometry').Emission>()
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
@@ -4077,6 +4078,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         current={base}
         saveThumbnail={live && !!scene?.final && !asset && !preview}
         reviewedPick={assigning}
+        emitter={assigning ? emission : undefined}
         selected={
           preview ? facesFor(operands('input')) : highlighted.length ? highlighted : renderedSelection
         }
@@ -4951,6 +4953,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   )
                 }}
                 dirty={setDirty}
+                previewEmitter={previewEmitter}
                 previewBoundary={setBoundaryDraft}
                 problem={inputError}
               />

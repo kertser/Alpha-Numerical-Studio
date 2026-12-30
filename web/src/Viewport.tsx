@@ -1,3 +1,4 @@
+import { EmitterOverlay, type Emission } from './RegionGeometry'
 import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
@@ -240,6 +241,7 @@ type Props = {
   layer: Layer
   current: number
   reviewedPick?: boolean
+  emitter?: Emission
   eligibleIds?: number[]
   selected: number[]
   epoch: { current: number }
@@ -1187,6 +1189,8 @@ export function Viewport(props: Props) {
         ) : (
           <>
             {props.cad?.overlay}
+            {props.emitter && frame && loaded && style.visible && !style.plane &&
+              <EmitterOverlay source={props.emitter} frame={frame} />}
             {props.cad && frame && style.plane?.guide && (
               <Guide
                 plane={style.plane}
