@@ -15,3 +15,19 @@ export function restoreParticleView(saved: ParticleView | undefined, run: string
     shown: saved.shown === true,
   }
 }
+
+// Adaptive integration gives each particle its own physical time grid.
+export function pathPosition(track: { time_s: number[]; position_m: number[][] }, time: number) {
+  const { time_s: times, position_m: points } = track
+  let left = 0, right = times.length - 1
+  if (!times.length || !Number.isFinite(time) || time < times[0] || time > times[right]) return
+  while (right - left > 1) {
+    const i = (left + right) >>> 1
+    if (times[i] <= time) left = i
+    else right = i
+  }
+  if (time === times[left]) return points[left]
+  if (time === times[right]) return points[right]
+  const f = (time - times[left]) / (times[right] - times[left])
+  return points[left].map((v,i) => v + f * (points[right][i] - v))
+}

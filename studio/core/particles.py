@@ -537,6 +537,7 @@ class TrackingSettings:
     walls: tuple[int, ...] = ()
     relaxation_s: float | None = None
     initial_slip_m_s: tuple[float, float, float] = (0., 0., 0.)
+    acceleration_m_s2: tuple[float, float, float] = (0., 0., 0.)
 
     def validate(self):
         for k in ("max_time", "max_step", "min_step", "rtol", "atol"):
@@ -549,7 +550,12 @@ class TrackingSettings:
         slip = np.asarray(self.initial_slip_m_s, dtype=float)
         if slip.shape != (3,) or not np.isfinite(slip).all():
             raise ValueError("Initial velocity relative to the fluid must be three finite components.")
+        acceleration = np.asarray(self.acceleration_m_s2, dtype=float)
+        if acceleration.shape != (3,) or not np.isfinite(acceleration).all():
+            raise ValueError("Effective acceleration requires three finite components.")
         if self.relaxation_s is None:
+            if acceleration.any():
+                raise ValueError("Particle acceleration requires inertial tracking.")
             if slip.any():
                 raise ValueError("Initial slip requires inertial tracking.")
         elif not np.isfinite(self.relaxation_s) or self.relaxation_s < 2 * self.min_step:
@@ -790,6 +796,9 @@ def trace(field: MeshField, release: Release, settings=None, *,
     n = len(release.positions)
     t = release.times.copy()
     tau = settings.relaxation_s
+    acceleration = np.asarray(settings.acceleration_m_s2, dtype=float)
+    if field.dimension == 2 and acceleration[2]:
+        raise ValueError("Planar tracking requires zero out-of-plane acceleration.")
     if field.dimension == 2 and settings.initial_slip_m_s[2]:
         raise ValueError("Planar tracking requires zero out-of-plane slip.")
     # Position, arclength, scalar integrals, then optional particle velocity.
@@ -824,7 +833,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         if tau is None:
             return np.column_stack((fluid[:, :3], np.linalg.norm(fluid[:, :3], axis=1), fluid[:, 3:]))
         vp = state[:, -3:]
-        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], (fluid[:, :3] - vp) / tau))
+        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], (fluid[:, :3] - vp) / tau + acceleration))
 
     while np.any(status == ""):
         active = np.flatnonzero(status == "")
@@ -838,7 +847,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         active = active[~done]
         if not len(active):
             break
-        if field.times is None:
+        if field.times is None and not acceleration.any():
             slow = np.linalg.norm(values[active, :3], axis=1) <= settings.stagnation_speed
             if tau is not None:
                 slow &= np.linalg.norm(velocity[active], axis=1) <= settings.stagnation_speed

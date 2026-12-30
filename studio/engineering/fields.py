@@ -270,6 +270,8 @@ def trace(sol, model, release, cancel=lambda: False):
                                           outlets=boundaries("spf.outlet"),
                                           walls=tuple(sorted(exterior - ports)) if inertia else (),
                                           relaxation_s=inertia["relaxation_s"] if inertia else None,
+                                          acceleration_m_s2=tuple(inertia.get("acceleration_m_s2", (0., 0., 0.)))
+                                          if inertia else (0., 0., 0.),
                                           initial_slip_m_s=tuple(inertia["initial_slip_m_s"]) if inertia else (0., 0., 0.))
     result = particles.trace(field, seed, settings, cancel=cancel)
     if cancel() or any(p.status == "cancelled" for p in result.trajectories):
@@ -292,12 +294,20 @@ def trace(sol, model, release, cancel=lambda: False):
                 pressure_statistics=result.statistics(integral="pressure") if scalars else None)
 
 
-def passive_reference(result, blob, model):
+def particle_reference(result, blob, model, inertia=None):
     """Replay the archived injection on the same immutable velocity field."""
     original = result["trajectory"]
     release = dict(original["release"])
     require(model.studies()[0].meta.get("particle") == release, "particle-reference-unavailable")
-    del release["inertia"]
+    if inertia is None:
+        require(release.get("inertia"), "particle-reference-unavailable")
+        del release["inertia"]
+    else:
+        release["inertia"] = inertia.model_dump(exclude_none=True)
+        release["step"] = min(release["step"], inertia.relaxation_s / 2)
+        total = release.get("count", 1) * release.get("pulses", 1)
+        require(1 <= total <= 64 and release["duration"]/release["step"] <= min(2000, 8192//total),
+                "particle-reference-budget")
     with solution_archive(blob, result["source"]) as sol:
         require(not sol.moving and sol.sdim == 3, "particle-reference-unavailable")
         control = trace(sol, model, release)

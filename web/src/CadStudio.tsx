@@ -207,7 +207,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
   const [fieldPreferences, saveFieldPreferences] = useState(() => readFieldPreferences(stored?.fieldPreferences))
   const [particleView, saveParticleView] = useState(stored?.particleView)
-  const passiveCache = useRef<{ run: string; artifact: string; data: Tracking } | undefined>(undefined)
+  const referenceCache = useRef<{ run: string; artifact: string; data: Tracking } | undefined>(undefined)
   const [doseView, saveDoseView] = useState(stored?.doseView)
   const [optical, saveOptical] = useState(stored?.optical)
   const [lastResult, saveResult] = useState<ResultView | undefined>(restored)
@@ -4869,7 +4869,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
                 returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
-                particleControls={{ particleView, saveParticleView, passiveCache, visibleRun: asset?.source?.run }}
+                particleControls={{ particleView, saveParticleView, referenceCache, visibleRun: asset?.source?.run }}
                 shortcuts={{ fieldPreferences, saveFieldPreferences }}
                 onAnalyze={openAnalysis}
                 particlePath={particlePath?.run === run ? particlePath : undefined}

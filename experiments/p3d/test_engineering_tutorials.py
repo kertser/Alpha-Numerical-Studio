@@ -672,6 +672,18 @@ def verify_bend(editor, run, revision):
         else:
             assert x == pytest.approx(.036)
         assert z == pytest.approx(.003, abs=.0001)
+    motion = dict(relaxation_s=.1, initial_slip_m_s=[0, 0, 0])
+    with pytest.raises(Error, match="particle-reference-budget"):
+        editor.call("inertial-reference", **source, inertia=dict(motion, relaxation_s=.0001))
+    with pytest.raises(Error, match="analysis-source-changed"):
+        editor.call("inertial-reference", **dict(source, artifact="0"*64), inertia=motion)
+    short = editor.call("inertial-reference", **source, inertia=motion)
+    assert short["rtd"]["counts"] == {"outlet": 9}
+    assert short["rtd"]["mean"] == pytest.approx(2.4, rel=.03)
+    acceleration = dict(motion, relaxation_s=.35, acceleration_m_s2=[0,0,-.01])
+    impact = editor.call("inertial-reference", **source, inertia=acceleration)
+    assert impact["rtd"]["counts"] == {"wall": 9}
+    assert impact["release"]["inertia"] == acceleration
     assert editor.call("run", run=run)["result"]["trajectory"] == original
 
 

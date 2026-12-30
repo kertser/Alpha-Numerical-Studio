@@ -365,6 +365,16 @@ def record_bend(rows):
         row["limitation"] += " The offset duct compares nine midplane samples with passive trajectories at the same injection points."
 
 
+def record_particle_motion(rows):
+    for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/ParticleMotion.tsx", "web/src/particleView.ts"]
+        row["limitation"] = row["limitation"].replace(
+            "No rebound, gravity,", "User-specified constant effective acceleration. No rebound, automatic buoyancy,")
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::verify_bend"
+        row["interaction"] += " and experiments/p3d/design-review/particle-motion.png"
+
+
 def record_linear_drag(rows):
     for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -1101,6 +1111,7 @@ def inventory(main, extended, baseline):
     record_extrema(ledger["rows"])
     record_surface_probe(ledger["rows"])
     record_directivity(ledger["rows"])
+    record_particle_motion(ledger["rows"])
     return ledger
 
 

@@ -50,6 +50,8 @@ TUTORIALS = {
          "Select trajectory 5. Show it in graphics and choose XY in the view toolbar. "
          "Follow the Y velocity to wall contact at about 0.88 s. The dashed path continues to the outlet.",
          "Inspect trajectory 9 and export the comparison. Check the terminal status before comparing times.",
+         "In Compare particle motion set τ to 0.1 s and choose Trace on saved flow. All nine particles should "
+         "now exit. Move the cursor to compare the circle and square at the same time.",
          "For a mesh check reduce the maximum element size from 1.5 to 1.2 mm, rebuild and solve. "
          "Compare the contact locations and the number of exits."),
         "offset-bend", "Advanced", "Engineering tutorials",

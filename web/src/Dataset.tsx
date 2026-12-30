@@ -6,6 +6,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoice, type FieldPreferencesControls } from './fieldCatalogue'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
+import { ParticleMotion, readMotion } from './ParticleMotion'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath, NodeLocation } from './scene'
 import { useEffect, useRef, useState } from 'react'
@@ -80,10 +81,9 @@ export function ParticleSetup({
           setError('')
           if (inertial && value('step') > value('tau') / 2)
             return setError('Reduce the maximum step to at most ' + value('tau') / 2 + ' s to resolve relaxation.')
-          const initialSlip: [number, number, number] = [value('slipX'), value('slipY'), value('slipZ')]
           const tracking = {
             duration: value('duration'), step: value('step'), delay: value('delay'),
-            ...(inertial ? { inertia: { relaxation_s: value('tau'), initial_slip_m_s: initialSlip } } : {}),
+            ...(inertial ? { inertia: readMotion(data) } : {}),
           }
           const schedule = {
             ...tracking,
@@ -141,23 +141,7 @@ export function ParticleSetup({
               <option value="linear">Inertial · linear drag</option>
             </select>
           </EngineeringField>
-          {inertial && <>
-            <small>One-way point particles, dv/dt = (u − v)/τ. Use at low relative Reynolds number.
-              No gravity or collisions between particles. Tracking stops at first wall contact.</small>
-            <EngineeringField label="Relaxation time τ (s)">
-              <input type="number" name="tau" required min={2e-9} max={1e6} step="any"
-                value={draft.tau ?? release?.inertia?.relaxation_s ?? ''}
-                onChange={e => changeValue('tau', e.target.value)} />
-            </EngineeringField>
-            <small>Initial slip v − u is added to the local fluid velocity at each release.</small>
-            {['X', 'Y', 'Z'].map((axis, i) => (
-              <EngineeringField key={axis} label={'Initial slip ' + axis + ' (m/s)'}>
-                <input type="number" name={'slip' + axis} required step="any"
-                  value={draft['slip' + axis] ?? release?.inertia?.initial_slip_m_s[i] ?? 0}
-                  onChange={e => changeValue('slip' + axis, e.target.value)} />
-              </EngineeringField>
-            ))}
-          </>}
+          {inertial && <ParticleMotion original={release?.inertia} draft={draft} edit={changeValue} />}
           <EngineeringField label="Release from">
             <select
               value={mode}

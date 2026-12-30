@@ -232,16 +232,17 @@ class Service(Workspace):
             if isinstance(cmd, contracts.OpticalVolume):
                 return optical_volume(blob, cmd.quantity, cmd.band)
             return detector_spectrum(blob, cmd.detector)
-        if isinstance(cmd, contracts.PassiveReference):
+        if isinstance(cmd, (contracts.PassiveReference, contracts.InertialReference)):
             from . import analyses, fields
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 result, blob, intent = analyses.verified_run(db, cmd, self.project)
                 _, state = load(db, cmd.revision)
                 require(not intent.get("sweep") and intent["input_hash"] == digest(state)
-                        and result.get("trajectory", {}).get("release", {}).get("inertia"),
+                        and result.get("trajectory", {}).get("release"),
                         "particle-reference-unavailable")
-            return fields.passive_reference(result, blob, domain.model_at(state))
+            return fields.particle_reference(result, blob, domain.model_at(state),
+                                             cmd.inertia if isinstance(cmd, contracts.InertialReference) else None)
         if isinstance(cmd, contracts.ExposureHistory):
             from .dose import history
             require(principal == "owner" and cmd.project == self.project, "forbidden")

@@ -162,7 +162,9 @@ export function explain(e: unknown) {
   if (p?.error === 'particle-release-segment')
     return 'Enter distinct start and end points for the release line.'
   if (p?.error === 'particle-reference-unavailable')
-    return 'The archived release and flow must match exactly. Choose an individual inertial flow solution.'
+    return 'The archived release and flow must match exactly. Choose a single archived solution with particle tracks.'
+  if (p?.error === 'particle-reference-budget')
+    return 'This relaxation time requires too many steps for the saved release. Increase τ.'
   if (p?.error === 'particle-relaxation-step')
     return 'Set the maximum time step to half the particle relaxation time or less.'
   if (p?.error === 'particle-release-box')

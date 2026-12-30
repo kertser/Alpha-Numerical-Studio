@@ -441,3 +441,20 @@ def test_inertial_unsteady_and_still_fluid():
         expected = acceleration * (t - .1) + (.4 + .1 * acceleration) * np.exp(-t / .1)
         np.testing.assert_allclose(p.velocity[:, 0], expected, atol=2e-7)
         np.testing.assert_allclose(p.path_length, p.position[:, 0] - .1, atol=1e-9)
+
+
+def test_inertial_settling_from_rest():
+    field = field2d(velocity=lambda x, t: np.zeros((len(x), 3)))
+    settings = TrackingSettings(max_time=1., max_step=.05, relaxation_s=.1, acceleration_m_s2=(0., -2., 0.),
+                                rtol=1e-7, atol=1e-10)
+    p, = trace(field, Release([[.2, .6]]), settings).trajectories
+    assert p.status == "max_time"
+    transient = 1 - np.exp(-p.time/.1)
+    np.testing.assert_allclose(p.velocity[:,1], -.2*transient, atol=2e-7)
+    np.testing.assert_allclose(p.position[:,1], .6-.2*(p.time-.1*transient), atol=2e-7)
+    settings.acceleration_m_s2 = (0., 0., 1.)
+    with pytest.raises(ValueError, match="out-of-plane"):
+        trace(field, Release([[.2, .6]]), settings)
+    settings.relaxation_s = None
+    with pytest.raises(ValueError, match="requires inertial"):
+        settings.validate()

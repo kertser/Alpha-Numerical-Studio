@@ -814,6 +814,7 @@ class SaveMaterials(Request):
 
 
 class ParticleInertia(Record):
+    acceleration_m_s2: Annotated[list[Number], Field(min_length=3, max_length=3)] | None = None
     relaxation_s: Number = Field(ge=2e-9, le=1e6)
     initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]
 
@@ -900,6 +901,11 @@ class OpticalSpectrum(Request):
 
 class PassiveReference(Request, AnalysisRun):
     op: Literal["passive-reference"]
+
+
+class InertialReference(Request, AnalysisRun):
+    op: Literal["inertial-reference"]
+    inertia: ParticleInertia
 
 
 class ExposureHistory(Request):
@@ -1034,7 +1040,7 @@ COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
-                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis, PassiveReference],
+                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis, PassiveReference, InertialReference],
                                 Field(discriminator="op")])
 
 

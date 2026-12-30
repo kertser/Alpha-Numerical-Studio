@@ -2154,6 +2154,7 @@
             "force-job": "#/components/schemas/ForceJob",
             "generate-mesh": "#/components/schemas/MeshAsset",
             "geometry": "#/components/schemas/Read",
+            "inertial-reference": "#/components/schemas/InertialReference",
             "library": "#/components/schemas/Library",
             "mesh": "#/components/schemas/Submit",
             "model-commit": "#/components/schemas/ModelCommit",
@@ -2360,6 +2361,9 @@
           },
           {
             "$ref": "#/components/schemas/PassiveReference"
+          },
+          {
+            "$ref": "#/components/schemas/InertialReference"
           }
         ],
         "title": "Command"
@@ -4463,6 +4467,56 @@
           "revision"
         ],
         "title": "History",
+        "type": "object"
+      },
+      "InertialReference": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "inertia": {
+            "$ref": "#/components/schemas/ParticleInertia"
+          },
+          "op": {
+            "const": "inertial-reference",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run",
+          "revision",
+          "artifact",
+          "version",
+          "project",
+          "op",
+          "inertia"
+        ],
+        "title": "InertialReference",
         "type": "object"
       },
       "InletRelease": {
@@ -6624,6 +6678,30 @@
       "ParticleInertia": {
         "additionalProperties": false,
         "properties": {
+          "acceleration_m_s2": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Acceleration M S2"
+          },
           "initial_slip_m_s": {
             "items": {
               "anyOf": [
