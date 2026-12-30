@@ -7797,18 +7797,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Velocity",
-   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
-   "interaction": "experiments/p3d/design-review/velocity-arrows.png and experiments/p3d/design-review/overlay-restore.png",
+   "ui": "Results > Velocity and Results > Cut plane > In-plane velocity",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity and experiments/p3b2/test_projection.py",
+   "interaction": "experiments/p3d/design-review/velocity-arrows.png and experiments/p3d/design-review/overlay-restore.png and experiments/p3d/design-review/mixer-arrows.png",
    "implementation": [
     "web/scene.py",
     "web/src/flowLines.ts",
     "web/src/render.worker.ts",
     "web/src/FlowControls.tsx",
     "studio/engineering/plots.py",
-    "web/src/ProjectPlot.tsx"
+    "web/src/ProjectPlot.tsx",
+    "web/projections.py",
+    "web/src/PlotControls.tsx"
    ],
-   "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
+   "limitation": "Stationary planar or projected velocity on an arbitrary 3D cut. Linearized triangles. No spatial, transient or cell-field streamlines."
   },
   "node:plot.streamline": {
    "main": {
@@ -7926,18 +7928,20 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Velocity",
-   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
-   "interaction": "experiments/p3d/design-review/streamlines.png and experiments/p3d/design-review/overlay-restore.png",
+   "ui": "Results > Velocity and Results > Cut plane > In-plane velocity",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity and experiments/p3b2/test_projection.py",
+   "interaction": "experiments/p3d/design-review/streamlines.png and experiments/p3d/design-review/overlay-restore.png and experiments/p3d/design-review/mixer-section.png",
    "implementation": [
     "web/scene.py",
     "web/src/flowLines.ts",
     "web/src/render.worker.ts",
     "web/src/FlowControls.tsx",
     "studio/engineering/plots.py",
-    "web/src/ProjectPlot.tsx"
+    "web/src/ProjectPlot.tsx",
+    "web/projections.py",
+    "web/src/PlotControls.tsx"
    ],
-   "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
+   "limitation": "Stationary planar or projected velocity on an arbitrary 3D cut. Linearized triangles. No spatial, transient or cell-field streamlines."
   },
   "node:plot.mesh": {
    "main": {
@@ -32933,10 +32937,16 @@
      "plot.streamline"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Velocity or Exterior Field Calculation",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_sphere.py",
+   "interaction": "experiments/p3d/design-review/mixer-section.png and experiments/p3d/design-review/scattered-pattern.png",
+   "implementation": [
+    "web/src/flowLines.ts",
+    "web/src/FlowControls.tsx",
+    "web/src/PolarResponse.tsx"
+   ],
+   "limitation": "Stationary velocity in a plane. Acoustic pressure at finite distance. General spatial vectors remain open."
   },
   "register:L8": {
    "r0": {

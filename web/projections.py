@@ -7,7 +7,7 @@ SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
                 [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
 
 
-def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None):
+def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None, vectors=None):
     grid = topo.bulk_grid()
     order = topo.order
     require((order == 1 and set(grid.celltypes) == {10}) or
@@ -28,8 +28,18 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
         d = np.asarray(values, dtype=float).copy()
         offset = float(level)
     d -= offset
+    if vectors is not None:
+        # A plane through an existing node can miss it by a few ulps. Nearly
+        # zero cut edges then leave cracks in the streamline adjacency graph.
+        # Snap signed distances only, retaining each distinct native node ID.
+        roundoff = 16 * np.finfo(float).eps * (np.abs(xyz) @ np.abs(normal) + max(map(abs, span)))
+        d[np.abs(d) <= roundoff] = 0.
     require(np.isfinite(d).all(), "invalid-projection")
     data = np.column_stack((xyz, values))
+    if vectors is not None:
+        require(level is None and cell_values is None and vectors.shape == xyz.shape
+                and np.isfinite(vectors).all(), "invalid-projection")
+        data = np.column_stack((data, vectors))
     cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
     # Split each element independently. No welding across interfaces or holes.
     hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
@@ -61,7 +71,13 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
             def cross(i, j):
                 require(np.isfinite(d[i] - d[j]).all(), "invalid-projection")
                 t = d[i] / (d[i] - d[j])
-                return data[i] + (data[j] - data[i]) * t[:, None]
+                interpolated = data[i] + (data[j] - data[i]) * t[:, None]
+                if vectors is None:
+                    return interpolated
+                # Join adjacent display triangles by the native edge or vertex
+                # that was intersected. Never weld coincident walls by position.
+                u, v = np.where(d[j] == 0, j, i), np.where(d[i] == 0, i, j)
+                return np.column_stack((interpolated, np.minimum(u, v), np.maximum(u, v)))
             if n == 2:
                 p, q, r, s = cross(a,c), cross(a,e), cross(b,e), cross(b,c)
                 facets = [(p,q,r), (p,r,s)]
@@ -95,6 +111,11 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
         stats = dict(area=float(area.sum()), level=float(level), minimum=float(level), maximum=float(level))
     if cell_values is not None:
         stats["nativeElements"] = len(np.unique(native))
+    if vectors is not None:
+        points = facets.reshape(-1, 9)
+        _, index, inverse = np.unique(points[:, -2:], axis=0, return_index=True, return_inverse=True)
+        return (points[index, :3], inverse.reshape(-1, 3), np.concatenate(ids)[good],
+                points[index, 3], stats, points[index, 4:7])
     return (facets[:, :, :3].reshape(-1, 3), np.arange(len(facets)*3).reshape(-1,3),
             np.concatenate(ids)[good], temp.ravel(), stats)
 

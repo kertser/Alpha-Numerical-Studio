@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-323 partial and 459 pending entries include discovery leads. Function-level
+324 partial and 458 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -810,3 +810,9 @@ Select Spherical Wave Radiation on a closed outer sphere and set a Cartesian pro
 test_sphere.py::test_rigid_sphere_scattering compares a rigid sphere of radius 0.1 m with the partial-wave series for a 500 Hz, 2 Pa plane wave along −X. At 2 m, the old linearized surface calculation gave 30.2% and 17.9% relative complex error over four receivers on meshes with 6355 and 14331 nodes. Seven-point quadrature on curved tri6 faces reduced these to 7.08% and 2.37%. Over 73 azimuths, relative L2 errors were 4.23% and 1.40% for magnitude, 4.60% and 1.56% for complex pressure. The finer replay used hmax 75 mm instead of 120 mm. A trial at 110 mm was rejected by mesh quality checks. Check convergence of weak scattered fields and sensitivity to the first-order absorbing sphere.
 
 Chromium at 1366 × 768 checked the incident editor, scattered pressure and level plots, rejected samples inside the sphere, polar cursors, CSV, HTML and saved analysis recall. The shared selection panel omits its own assignment and collapses lists longer than two entries.
+
+### Flow on an arbitrary cut
+
+[Streamlines](design-review/mixer-section.png) and [arrows](design-review/mixer-arrows.png) show velocity tangential to the section on the same linear subcells as the scalar. The first fluid cut defaults to the shortest extent when available. Set the seed line in local U or V coordinates. Use Cut CSV for the original three velocity components at each triangle corner. Coverage is limited to stationary native nodal velocities on the same mesh, including coupled temperature or concentration. Streamline arc length does not measure residence time. Particle tracking uses the spatial velocity field.
+
+Chromium on the archived 3101-element gas mixer showed 12 streams extending through both inlets to the outlet at z = 2 mm and 276 arrows at the same sampling setting. Saving the plot, opening it from Surface and reloading preserved the 12 seeds. The area stayed 349 mm². Tests in experiments/p3b2/test_projection.py cover intersections through existing nodes and coincident separate channels. web/src/flowLines.test.mjs checks tilted sections, out-of-plane vectors and outline exclusion.

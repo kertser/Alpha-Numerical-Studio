@@ -8,7 +8,7 @@ from .storage import event
 
 def validate(display):
     require(not (display.plane and display.deformation), "invalid-deformation")
-    require(not (display.plane and (display.flow or display.divisions)), "invalid-plane")
+    require(not (display.plane and (display.divisions or (display.flow and display.plane.level is not None))), "invalid-plane")
     require(not (display.deformation and display.flow), "invalid-deformation")
     try:
         if display.plane:
@@ -52,10 +52,14 @@ def execute(db, cmd):
     if cmd.display.divisions or cmd.display.flow:
         frame = fields.frame_result(result, cmd.frame)
         record = next(item for item in frame["fields"] if item["name"] == cmd.field)
-        require(record["dimension"] == 2, "invalid-projection")
+        section = cmd.display.plane
+        dimension = record["dimension"]
+        require((dimension == 2 and not section) or
+                (dimension == 3 and section and section.level is None and not cmd.display.divisions),
+                "invalid-projection")
         if flow := cmd.display.flow:
-            vector = fields.planar_velocity(frame, record["component"])
-            require(vector and flow.checksum == vector["hash"] and cmd.field in ("velocity", "pressure")
+            vector = fields.planar_velocity(frame, record["component"], dimension)
+            require(vector and flow.checksum == vector["hash"] and cmd.field in ("velocity", "pressure", "temperature", "concentration")
                     and source["quantity"]["study"] == "stationary"
                     and source["quantity"]["selection"] == "all domains", "field-mismatch")
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)

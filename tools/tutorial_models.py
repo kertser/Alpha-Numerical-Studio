@@ -57,6 +57,9 @@ TUTORIALS = {
          "Mesh and solve. In Results inspect the concentration cut at mid-depth. Trace the widening "
          "transition downstream from the divider. Small excursions beyond the inlet range near the "
          "junction are numerical. Check them on a finer mesh.",
+         "Choose In-plane velocity → Streamlines. Set 12 seeds along the line at U = 10%. "
+         "Follow the two streams into the contraction. The concentration transition widens across "
+         "the projected flow lines as tracer diffuses. Compare with Arrows.",
          "Evaluate Tutorial plot · After the divider at X = 18 mm. Record the standard deviation. "
          "Compare with Tutorial plot · Outlet traverse at X = 40 mm. Each line spans its local width.",
          "Open Tutorial analysis · Tracer flow. Select X max and evaluate. Expect about 1.03 × 10⁻⁷ mol/s. "

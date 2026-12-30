@@ -77,3 +77,42 @@ def test_isosurface_counts_a_coincident_face_once():
     topo = SimpleNamespace(bulk_grid=lambda:grid, nodes=nodes, scale=1, order=1)
     xyz, tri, *_ = cut(topo, np.array([0.,0,0,1,1,-1]), [0,1,0], .5, level=0)
     assert np.count_nonzero((xyz[tri,2] == 0).all(axis=1)) == 1
+
+
+def test_velocity_cut_keeps_coincident_disconnected_passages_separate():
+    # Coincident geometry with different connectivity must retain distinct vectors.
+    corners = np.array([[0.,0,0],[1,0,0],[0,1,0],[0,0,1]])
+    mid = np.mean(corners[[[0,1],[1,2],[2,0],[0,3],[1,3],[2,3]]], axis=1)
+    nodes = np.tile(np.vstack([corners,mid]), (2, 1))
+    grid = SimpleNamespace(celltypes=[24,24], cell_connectivity=np.arange(20), cell_data={"dom":[1,2]})
+    topo = SimpleNamespace(bulk_grid=lambda:grid, nodes=nodes, scale=1., order=2)
+    velocity = nodes.copy()
+    velocity[10:] *= -1
+    for fraction in (.25, .5, .75):
+        xyz, tri, ids, values, stats, vectors = cut(topo, nodes[:,0], [1,1,1], fraction, vectors=velocity)
+        np.testing.assert_allclose(xyz.sum(1), fraction)
+        np.testing.assert_allclose(values, xyz[:,0])
+        assert stats["area"] == pytest.approx(np.sqrt(3)*fraction**2)
+        assert not np.intersect1d(tri[ids==1], tri[ids==2]).size
+        if fraction == .75:
+            assert len(xyz) < tri.size
+        for domain, sign in [(1, 1), (2, -1)]:
+            indices = tri[ids==domain]
+            np.testing.assert_allclose(vectors[indices], sign*xyz[indices], atol=1e-15)
+
+
+def test_section_through_nodes_avoids_roundoff_cracks():
+    vertices = np.array([[0.,0,0], [1,0,0], [0,1,0], [0,0,1]])
+    midpoints = np.mean(vertices[[[0,1],[1,2],[2,0],[0,3],[1,3],[2,3]]], axis=1)
+    points = np.vstack((vertices, midpoints))
+    grid = SimpleNamespace(celltypes=[24], cell_connectivity=np.arange(10), cell_data={"dom":[1]})
+    topo = SimpleNamespace(bulk_grid=lambda:grid, nodes=points, scale=.001, order=2)
+    samples = points[:,0]
+    def section(z):
+        return cut(topo, samples, [0,0,1], z, vectors=points)
+    exact = section(.5)
+    for target in (0., 1.):
+        rounded = section(np.nextafter(.5, target))
+        np.testing.assert_array_equal(rounded[1], exact[1])
+        np.testing.assert_allclose(rounded[0], exact[0], atol=1e-17)
+        np.testing.assert_array_equal(rounded[5], exact[5])

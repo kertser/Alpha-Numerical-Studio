@@ -11,3 +11,5 @@ Engineering tutorials now include a faceted light concentrator. Move a coated re
 In Optical report, set exposure time on an archived grid. Explore fluence or absorbed energy density by band, inspect threshold coverage and export distributions, profiles or full volumes.
 
 Pressure Acoustics now accepts incident plane waves on a closed radiation sphere in a single homogeneous 3D fluid. Compare total, incident and scattered fields and inspect scattered pressure patterns outside the sphere.
+
+Cut a stationary 3D flow or coupled solution to see projected streamlines and arrows on pressure, speed, temperature or tracer concentration. Save the overlay with the plot. Cut CSV includes all three velocity components.

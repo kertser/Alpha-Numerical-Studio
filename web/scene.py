@@ -197,6 +197,7 @@ def render_data(service: Service, request: Scene) -> bytes:
 
     require(not (request.cut and request.deformation), "invalid-deformation")
     projected = request.cut or request.metric or request.deformation
+    section_velocity = None
     require(not projected or (request.run and not request.build and request.worst is None
                                and not (request.metric and request.cut and request.metric != "quality")), "invalid-projection")
     with service.tx(False) as db:
@@ -302,7 +303,17 @@ def render_data(service: Service, request: Scene) -> bytes:
         if topo.sdim == 2:
             if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
                 info["elementFamily"] = "quad9"
+        vector = None
         if source and topo.sdim == 3:
+            if (request.planar_velocity and source["quantity"]["study"] == "stationary"
+                    and source["quantity"]["selection"] == "all domains"
+                    and (request.evaluation.field if request.evaluation else source["quantity"]["field"])
+                        in ("pressure", "velocity", "T", "temperature", "concentration")):
+                from studio.engineering.fields import planar_velocity
+                vector = planar_velocity(frame, info["component"], 3)
+                if vector:
+                    info["sectionVelocity"] = dict(checksum=vector["hash"],
+                                                   axis=int(np.argmin(np.ptp(topo.nodes, axis=0))))
             info["volumeRange"] = [float(temp.min()), float(temp.max())]
         if request.cut and not source:
             require(request.cut.level is None and not request.cut.contours and not request.cut.outline and topo.sdim == 3,
@@ -346,7 +357,18 @@ def render_data(service: Service, request: Scene) -> bytes:
                 c = request.cut
                 require(c.level is None or not c.contours, "invalid-isosurface")
                 skeleton = outline(xyz, tri, face) if c.outline else None
-                xyz, tri, face, temp, info["section"] = cut(topo, temp, c.normal, c.position, level=c.level)
+                vectors = None
+                if vector and c.level is None:
+                    from studio.engineering.fields import velocity_overlay
+                    query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
+                                            artifact=request.artifact, mesh=source["mesh_hash"],
+                                            field="velocity", checksum=vector["hash"])
+                    vectors = velocity_overlay(query, job["result"], blob, topo.nodes * topo.scale)
+                xyz, tri, face, temp, info["section"], *overlay = cut(
+                    topo, temp, c.normal, c.position, level=c.level, vectors=vectors)
+                if overlay:
+                    section_velocity = overlay[0]
+                    info["velocityHash"] = vector["hash"]
                 info["cut"] = c.model_dump(exclude_none=True)
                 owners = {str(int(i)): None for i in np.unique(face)}
                 signatures = {k: digest([source["mesh_hash"], k, info["cut"]]) for k in owners}
@@ -420,6 +442,11 @@ def render_data(service: Service, request: Scene) -> bytes:
         face = np.tile(face, 2)
         temp = np.tile(temp, 2)
     velocity = None
+    if section_velocity is not None:
+        if 56*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
+            velocity = np.pad(section_velocity, ((0, len(xyz)-len(section_velocity)), (0, 0)))
+        else:
+            del info["velocityHash"]
     if (request.planar_velocity and source and info.get("surface") == "domain"
             and source["quantity"]["study"] == "stationary"
             and (request.evaluation.field if request.evaluation else source["quantity"]["field"]) in ("pressure", "velocity")

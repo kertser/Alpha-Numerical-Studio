@@ -1,16 +1,19 @@
-import { initialFlow, type FlowStyle } from './flowLines'
+import { sectionBasis, initialFlow, type FlowStyle } from './flowLines'
 
 export function FlowControls({
   flow,
-  setFlow,
+  setFlow, normal,
 }: {
+  normal?: number[]
   flow?: FlowStyle
   setFlow: (options?: FlowStyle) => void
 }) {
+  const axes = normal && sectionBasis(normal)
+  const describe = (a: number[]) => '(' + a.map(x => Number(x.toFixed(3))).join(', ') + ')'
   return (
     <>
       <label>
-        Velocity
+        {normal ? 'In-plane velocity' : 'Velocity'}
         <select
           aria-label="Velocity overlay"
           value={flow?.mode ?? ''}
@@ -51,8 +54,8 @@ export function FlowControls({
             value={flow.axis}
             onChange={(event) => setFlow({ ...flow, axis: event.target.value === '0' ? 0 : 1 })}
           >
-            <option value={0}>X</option>
-            <option value={1}>Y</option>
+            <option value={0}>{normal ? 'U' : 'X'}</option>
+            <option value={1}>{normal ? 'V' : 'Y'}</option>
           </select>
           <input
             aria-label="Seed position"
@@ -66,6 +69,7 @@ export function FlowControls({
           {flow.station}%
         </label>
       )}
+      {flow && axes && <small>Projected onto the cut · U {describe(axes.u)} · V {describe(axes.v)}</small>}
     </>
   )
 }

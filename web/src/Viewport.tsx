@@ -856,8 +856,8 @@ export function Viewport(props: Props) {
             {mode && frame?.flow === null && ' · Flow overlay unavailable on this mesh'}
             {mode && frame?.flow && style.flow && (
               style.flow.mode === 'arrows'
-                ? ' · ' + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak) + ' m/s · below 3% hidden'
-                : ' · ' + frame.flow.count + ' streamlines · seed ' + 'XY'[style.flow.axis] +
+                ? (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak) + ' m/s · below 3% hidden'
+                : (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' streamlines · seed ' + (layer.cut ? 'UV' : 'XY')[style.flow.axis] +
                   ' = ' + displayUnits.number(frame.flow.plane) + ' m' +
                   (frame.flow.count ? '' : ' · move the seed line into the flow')
             )}

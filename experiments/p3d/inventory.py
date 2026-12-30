@@ -377,6 +377,22 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_section_flow(rows):
+    for node, image in (("arrow", "mixer-arrows"), ("streamline", "mixer-section")):
+        row = rows["node:plot."+node]
+        row["ui"] += " and Results > Cut plane > In-plane velocity"
+        row["implementation"] = [*row["implementation"], "web/projections.py", "web/src/PlotControls.tsx"]
+        row["interaction"] += f" and experiments/p3d/design-review/{image}.png"
+        row["scientific"] += " and experiments/p3b2/test_projection.py"
+        row["limitation"] = "Stationary planar or projected velocity on an arbitrary 3D cut. Linearized triangles. No spatial, transient or cell-field streamlines."
+    rows["register:L7"].update(
+        state="Partially qualified", ui="Results > Velocity or Exterior Field Calculation",
+        implementation=["web/src/flowLines.ts", "web/src/FlowControls.tsx", "web/src/PolarResponse.tsx"],
+        scientific="web/src/flowLines.test.mjs and experiments/p3d/test_sphere.py",
+        interaction="experiments/p3d/design-review/mixer-section.png and experiments/p3d/design-review/scattered-pattern.png",
+        limitation="Stationary velocity in a plane. Acoustic pressure at finite distance. General spatial vectors remain open.")
+
+
 def record_scattering_sphere(rows):
     for prefix in ("node:", "feature:"):
         for name in ("acpr.swr", "acpr.efc"):
@@ -1336,6 +1352,7 @@ def inventory(main, extended, baseline):
     record_trough(ledger["rows"])
     record_grid_exposure(ledger["rows"])
     record_scattering_sphere(ledger["rows"])
+    record_section_flow(ledger["rows"])
     return ledger
 
 

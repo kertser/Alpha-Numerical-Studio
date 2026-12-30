@@ -278,7 +278,7 @@ export async function connect(credential: string) {
             mirrored,
             deformation,
             planar_velocity: source?.quantity.study === 'stationary' &&
-              ['pressure', 'velocity'].includes(source.evaluation?.field ?? source.quantity.field) || undefined,
+              ['pressure', 'velocity', 'temperature', 'T', 'concentration'].includes(source.evaluation?.field ?? source.quantity.field) || undefined,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,
           },

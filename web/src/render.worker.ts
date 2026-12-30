@@ -1,4 +1,4 @@
-import { flowLines } from './flowLines'
+import { flowLines, sectionFlow } from './flowLines'
 import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, fitScale, eligible } from './selection'
@@ -342,7 +342,9 @@ function displayFlow(surface: Surface, next: Style, field: boolean) {
       String(next.limits) !== String(style.limits) || JSON.stringify(next.flow) !== JSON.stringify(style.flow)) {
     flow = undefined
     if (surface.velocity && surface.temp && field && next.flow) {
-      const result = flowLines(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp)
+      const result = surface.m.cut
+        ? sectionFlow(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp, surface.m.cut.normal)
+        : flowLines(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp)
       flow = result ? {count: result.count, plane: result.plane, peak: result.peak} : null
       if (result?.coordinates.length) setSegments(flowOverlay, result.coordinates, result.samples)
     }

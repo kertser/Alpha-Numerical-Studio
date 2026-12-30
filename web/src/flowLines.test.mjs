@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { flowLines, initialFlow as base } from './flowLines.ts'
+import { sectionFlow, sectionBasis, flowLines, initialFlow as base } from './flowLines.ts'
 import { restoreAppearance } from './resultView.ts'
 
 const initialFlow = { ...base, density: 12 }
@@ -64,4 +64,27 @@ test('grid arrows point with the velocity and suppress zero speed', () => {
   }
   assert.deepEqual(restoreAppearance({ style: { flow: cfg } }).style.flow, cfg)
   assert.equal(restoreAppearance({ style: { flow: { ...cfg, density: 500 } } }).style.flow, undefined)
+})
+
+test('tilted streamlines stay on the cut, ignore outline vertices and suppress purely normal flow', () => {
+  const normal = [1, -2, 3]
+  const { u, v, n } = sectionBasis(normal)
+  const xyz = new Float64Array(15), uvw = new Float64Array(15)
+  const amplitude = new Float64Array([2, 4, 6, 8, -10])
+  for (let j = 0; j < 4; j++)
+    for (let k = 0; k < 3; k++) {
+      xyz[3*j+k] = 2*n[k] + (j%2)*u[k] + Math.floor(j/2)*v[k]
+      uvw[3*j+k] = 7*n[k] + 2*u[k]
+    }
+  xyz.set([200, 400, 500], 12)
+  for (const mode of ['arrows', 'streamlines']) {
+    const result = sectionFlow(xyz, cells, uvw, { ...initialFlow, mode }, amplitude, normal)
+    assert.ok(Math.abs(result.peak-2) < 1e-12 && result.count > 0)
+    assert.ok(result.samples.length && result.samples.every(v => v >= 1.999 && v <= 8.001))
+    const points = result.coordinates
+    for (let i = 0; i < points.length; i+=3)
+      assert.ok(Math.abs(n[0]*points[i] + n[1]*points[i+1] + n[2]*points[i+2]-2) < 1e-10)
+  }
+  for (let i = 0; i < 4; i++) uvw.set(normal, i*3)
+  assert.equal(sectionFlow(xyz, cells, uvw, initialFlow, amplitude, normal).count, 0)
 })

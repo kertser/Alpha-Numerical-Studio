@@ -80,6 +80,9 @@ export function PlotControls({
     update({ metric: 'quality', qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
+  const defaultCut = draft === initial && manifest?.sectionVelocity
+    ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][manifest.sectionVelocity.axis] }
+    : draft
   const iso = layer.cut?.level
   const bounds = manifest?.volumeRange
   const [levelText, editLevel] = useState<string>()
@@ -130,8 +133,10 @@ export function PlotControls({
   async function csv() {
     try {
       const data = await readScene(await client.scene(layer), layer)
+      const velocity = data.m.cut && data.velocity
       const rows = [
-        'triangle,domain,corner,x_m,y_m,z_m,' + (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit),
+        'triangle,domain,corner,x_m,y_m,z_m,' + (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit) +
+          (velocity ? ',vx_m_s,vy_m_s,vz_m_s' : ''),
       ]
       data.tri.forEach((j, i) =>
         rows.push(
@@ -141,6 +146,7 @@ export function PlotControls({
             (i % 3) + 1,
             ...data.xyz.subarray(3 * j, 3 * j + 3),
             data.temp![j],
+            ...(velocity ? velocity.subarray(3*j, 3*j+3) : []),
           ].join(','),
         ),
       )
@@ -175,7 +181,6 @@ export function PlotControls({
                 </select>
               </label>
             )}
-            {manifest?.velocityHash && <FlowControls flow={flow} setFlow={setFlow} />}
             {(manifest?.meridian || layer.mirrored) && (
               <button aria-pressed={!!layer.mirrored}
                 disabled={!layer.mirrored && !manifest?.mirrorAvailable}
@@ -194,7 +199,7 @@ export function PlotControls({
                 >
                   Surface
                 </button>
-                <button aria-pressed={!!layer.cut && iso == null} onClick={() => apply({ ...draft, level: undefined })}>
+                <button aria-pressed={!!layer.cut && iso == null} onClick={() => apply({ ...defaultCut, level: undefined })}>
                   Cut plane
                 </button>
                 {bounds && (
@@ -206,6 +211,7 @@ export function PlotControls({
                 )}
               </>
             )}
+            {manifest?.velocityHash && <FlowControls flow={flow} setFlow={setFlow} normal={layer.cut?.normal} />}
             {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
               <ToolOptions label="Plot options">
                 {manifest && !planar && (
@@ -357,8 +363,8 @@ export function PlotControls({
                     evaluation={plotField}
                     client={client}
                     layer={layer}
-                    style={{ ...style, divisions: planar ? divisions : undefined, flow }}
-                    velocityHash={manifest?.velocityHash}
+                    style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash ? flow : undefined }}
+                    velocityHash={manifest?.velocityHash ?? manifest?.sectionVelocity?.checksum}
                     ready={!!manifest && (!layer.cut || !!s)}
                     open={(plane, scale, deformation) => {
                       if (plane) apply(plane, scale)

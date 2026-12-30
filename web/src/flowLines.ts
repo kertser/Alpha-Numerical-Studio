@@ -217,3 +217,48 @@ export function flowLines(
   }
   return finish(count)
 }
+
+// Project a world axis onto the section, then complete a right-handed frame.
+// Keep axis-aligned cuts easy to read (XY, YZ, ZX for +Z, +X, +Y normals).
+export function sectionBasis(normal: number[]) {
+  const length = Math.hypot(...normal)
+  if (!Number.isFinite(length) || length < 1e-12) throw Error('Invalid section normal')
+  const n = normal.map(x => x / length)
+  const a = n.map(Math.abs)
+  const i = (a.indexOf(Math.max(...a)) + 1) % 3
+  const b = n.map((v, k) => Number(k === i) - n[i] * v)
+  const u = b.map(x => x / Math.hypot(...b))
+  const v = n.map((_, k) => n[(k + 1) % 3] * u[(k + 2) % 3] - n[(k + 2) % 3] * u[(k + 1) % 3])
+  return { n, u, v }
+}
+
+export function sectionFlow(xyz: Float64Array, tri: Int32Array, velocity: Float64Array, options: FlowStyle,
+  background: Float64Array, normal: number[]) {
+  const { n, u, v } = sectionBasis(normal)
+  // Contours and the optional exterior wire have separate points after the last triangle.
+  const count = 1 + tri.reduce((top, i) => Math.max(top, i), -1)
+  if (!count) return
+  const local = new Float64Array(3 * count)
+  const uv = new Float64Array(2 * count)
+  const dot = (a: Float64Array, i: number, b: number[]) => a[i] * b[0] + a[i+1] * b[1] + a[i+2] * b[2]
+  const offset = dot(xyz, 0, n)
+  for (let j = 0; j < count; j++) {
+    const i = 3 * j
+    local[i] = dot(xyz, i, u)
+    local[i+1] = dot(xyz, i, v)
+    const epsilon = 32 * Number.EPSILON * Math.hypot(velocity[i], velocity[i+1], velocity[i+2])
+    const x = dot(velocity, i, u), y = dot(velocity, i, v)
+    if (Math.hypot(x, y) > epsilon) {
+      uv[2*j] = x
+      uv[2*j+1] = y
+    }
+  }
+  const result = flowLines(local, tri, uv, options, background)
+  if (!result) return
+  const points = result.coordinates
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i], y = points[i+1]
+    for (let k = 0; k < 3; k++) points[i+k] = x*u[k] + y*v[k] + offset*n[k]
+  }
+  return result
+}
