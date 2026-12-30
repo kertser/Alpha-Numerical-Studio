@@ -3468,8 +3468,8 @@ export function AssetView({
         layer.source?.quantity.field === 'pressure_amplitude')
       return { ...layer, cut: { normal: [0,1,0], position: .5, contours: 0, outline: false } }
     if (!restore && !nodeLocation && !layer.cut && !layer.deformation &&
-        document.documentElement.dataset.tutorial === 'cold-plate' &&
-        layer.source?.quantity.field === 'T')
+        ((document.documentElement.dataset.tutorial === 'cold-plate' && layer.source?.quantity.field === 'T') ||
+         (document.documentElement.dataset.tutorial === 'gas-mixer' && layer.source?.quantity.field === 'concentration')))
       return { ...layer, cut: { normal: [0,0,1], position: .5, contours: 0, outline: false } }
     return layer
   })

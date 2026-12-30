@@ -18624,8 +18624,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Conditions or Loads and Sources > Inlet",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_release.py experiments/p3d/test_flow.py and tests/test_openfoam_complete.py::test_ras_distinguishes_wetted_edges_and_inlet_overrides and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse web/qualify-authoring.mjs PROJECT k-epsilon; experiments/p3d/ux-review and experiments/p3d/design-review/gas-mixer-cut.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18635,9 +18635,11 @@
     "web/src/Science.tsx",
     "web/src/physicsSymbols.ts",
     "web/src/InletTurbulence.tsx",
-    "studio/core/backends/openfoam/case.py"
+    "studio/core/backends/openfoam/case.py",
+    "tools/tutorial_models.py",
+    "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Foundation RANS supports inherited or inlet-specific hydraulic lengths, viscosity ratios and prescribed k–ε or k–ω. Viscosity-ratio initialization uses the molecular viscosity and the inlet speed. Connected coplanar patches assigned to one inlet share the wetted hydraulic opening. Axisymmetric RANS and external-flow benchmarks remain open. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow."
   },
   "node:spf.outlet": {
    "main": {
@@ -19852,17 +19854,19 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png and experiments/p3d/design-review/gas-mixer-cut.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "web/src/transport.ts",
-    "web/src/IntegralForm.tsx"
+    "web/src/IntegralForm.tsx",
+    "tools/tutorial_models.py",
+    "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow."
   },
   "node:tds.init": {
    "main": {
@@ -20225,15 +20229,17 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
+   "interaction": "experiments/p3d/design-review/gas-mixer-cut.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "tools/tutorial_models.py",
+    "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Computed flow and migration limited to 3D. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow."
   },
   "node:physics.tds": {
    "main": {

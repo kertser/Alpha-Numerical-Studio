@@ -45,7 +45,7 @@ def render(key, solution, destination):
         plot = axes.tripcolor(tri, pressure, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, pressure, levels=6, colors="white", linewidths=.35, alpha=.6)
         return save(fig, plot, 0, pressure.max(), "|p| · mPa", destination / f"{key}.png")
-    if key in ("offset-bend", "cold-plate", "thermal-flexure"):
+    if key in ("offset-bend", "cold-plate", "thermal-flexure", "gas-mixer"):
         import pyvista as pv
         from matplotlib.tri import Triangulation
         grid = pv.read(solution / "case_t0001.vtu")
@@ -60,6 +60,12 @@ def render(key, solution, destination):
         axes.set_aspect("equal")
         axes.set_axis_off()
         tri = Triangulation(x, y, triangles)
+        if key == "gas-mixer":
+            concentration = section.point_data["concentration"].ravel()
+            plot = axes.tripcolor(tri, concentration, cmap="viridis", shading="gouraud")
+            axes.tricontour(tri, concentration, levels=[.025, .05, .075], colors="white", linewidths=.5, alpha=.8)
+            axes.margins(.01)
+            return save(fig, plot, concentration.min(), concentration.max(), "mol/m³", destination / f"{key}.png")
         if key == "cold-plate":
             temperature = section.point_data["temperature"].ravel() - 293.15
             plot = axes.tripcolor(tri, temperature, cmap="inferno", shading="gouraud", vmin=0)

@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['gas-mixer', { title: 'After the divider', field: 'concentration', count: 81,
+    start_m: [.018, -.005, .002], end_m: [.018, .005, .002] }],
   ['thermal-flexure', { title: 'Hot rail deflection', field: 'displacement', quantity: 'y', count: 57,
     start_m: [0, .003, .001], end_m: [.028, .003, .001] }],
   ['cold-plate', { title: 'Outlet temperature profile', field: 'temperature', count: 81,
@@ -106,6 +108,16 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     return [main, {
       title: 'Nose drift',
       spec: { kind: 'profile', source: spec.source, start_m: [.034, 0, .001] },
+    }]
+  }
+  if (args[0] === 'gas-mixer' && spec.kind === 'profile' &&
+      args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {
+    return [main, {
+      title: 'Outlet traverse',
+      spec: { ...spec, start_m: [.04, -.004, .002], end_m: [.04, .004, .002] },
+    }, {
+      title: 'Tracer flow',
+      spec: { kind: 'integral', level: 'boundary', entities: [], revolved: false, source: spec.source },
     }]
   }
   if (args[0] === 'cold-plate' && spec.kind === 'profile' &&

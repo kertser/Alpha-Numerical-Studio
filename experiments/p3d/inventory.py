@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_gas_mixer(rows):
+    for key in ("node:tds.tp", "node:tds.outflow", "node:spf.inlet"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + "experiments/p3d/design-review/gas-mixer-cut.png"
+        row["limitation"] += " Y-junction with two pressure feeds and one passive tracer under stationary laminar flow."
+
+
 def record_archived_faces(rows):
     for key in ("node:eval.avg", "node:eval.surfint", "register:L9"):
         row = rows[key]
@@ -1217,6 +1226,7 @@ def inventory(main, extended, baseline):
     record_particle_recovery(ledger["rows"])
     record_boundary_transport(ledger["rows"])
     record_archived_faces(ledger["rows"])
+    record_gas_mixer(ledger["rows"])
     return ledger
 
 

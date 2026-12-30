@@ -832,3 +832,41 @@ def test_thermal_flexure(tmp_path):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         verify_thermal_flexure(editor, job)
+
+
+def verify_gas_mixer(editor, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    field = next(f for f in result["fields"] if f["name"] == "concentration")
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field=field["name"], mesh=field["mesh"], checksum=field["hash"], name=field["name"], derived=False)
+    selection = {r["kind"]: r["selection"]["entities"] for r in editor.science()["rows"]
+                 if r["kind"] in ("spf.inlet", "spf.outlet")}
+    assert len(selection["spf.inlet"]) == 2
+
+    def flow(kind):
+        return editor.call("evaluate-analysis", spec=dict(kind="integral", source=source, level="boundary",
+                           entities=selection[kind], revolved=False))["port"]
+
+    feeds, outlet = flow("spf.inlet"), flow("spf.outlet")
+    assert not feeds["bidirectional"] and not outlet["bidirectional"]
+    assert outlet["outward_m3_s"] == pytest.approx(2.07e-6, rel=.02)
+    assert outlet["outward_m3_s"] == pytest.approx(-feeds["outward_m3_s"], rel=1e-6)
+    assert outlet["advective_mol_s"] == pytest.approx(-feeds["advective_mol_s"], rel=.002)
+    assert outlet["mixed_mol_m3"] == pytest.approx(.05, abs=.0001)
+    for x, half_width, spread in [(.018, .005, .045), (.04, .004, .0255)]:
+        profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                              start_m=[x, -half_width, .002], end_m=[x, half_width, .002], count=81))
+        stats = profile["primary"]["line_statistics"]
+        assert stats["standard_deviation"] == pytest.approx(spread, rel=.03)
+        assert stats["mean"] == pytest.approx(.05, abs=.0005)
+
+
+def test_gas_mixer(tmp_path):
+    with Service.blank(tmp_path/"gas-mixer") as service:
+        author(service, "gas-mixer")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_gas_mixer(editor, job)

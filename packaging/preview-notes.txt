@@ -21,3 +21,5 @@ Particle analysis now plots cumulative outlet recovery from individual arrivals.
 In Integral and mean, select a planar opening on a 3D concentration solution with archived velocity. Compare area mean, flow-weighted concentration and signed advective molar flow. Negative indicates inflow. The molar flow excludes diffusion and migration.
 
 In Integral and mean, choose Boundaries and click visible faces on the archived mesh. Drag to rotate or use Opposite. Numeric selection remains available on large meshes.
+
+Try Y-junction gas mixer. Compare concentration profiles downstream of the divider and at the outlet, then check signed advective flow at both ends. The guide explains why the outlet average alone cannot show whether mixing is complete.

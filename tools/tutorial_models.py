@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "gas-mixer": Tutorial(
+        "Y-junction gas mixer", "Laminar Flow and Transport of Diluted Species", "Stationary", 20,
+        "Can two streams reach the desired average concentration while remaining poorly mixed? "
+        "Two square ducts feed a short mixing chamber and a contraction. A dilute passive tracer enters "
+        "through the upper branch. The carrier is incompressible and tracer concentration does not affect flow.",
+        "At the outlet expect about 0.050 mol/m³ by flow but 0.016 to 0.084 mol/m³ along the mid-depth traverse. "
+        "Its standard deviation falls from about 0.045 to 0.026 mol/m³ between sections. "
+        "The two streams still occupy distinct parts of the outlet.",
+        ("Inspect the XY work plane. Locate the divider tip and the change in passage width from 10 to 8 mm.",
+         "Check both inlets at 0.06 Pa and the outlet at zero gauge pressure. The +Y feed carries "
+         "0.1 mol/m³ of tracer. Check that transport uses computed velocity and a diffusivity of 10⁻⁵ m²/s.",
+         "Mesh and solve. In Results inspect the concentration cut at mid-depth. Trace the widening "
+         "transition downstream from the divider. Small excursions beyond the inlet range near the "
+         "junction are numerical. Check them on a finer mesh.",
+         "Evaluate Tutorial plot · After the divider at X = 18 mm. Record the standard deviation. "
+         "Compare with Tutorial plot · Outlet traverse at X = 40 mm. Each line spans its local width.",
+         "Open Tutorial analysis · Tracer flow. Select X max and evaluate. Expect about 1.03 × 10⁻⁷ mol/s. "
+         "Select X min to include both feeds and check the opposite sign. This measures advection only.",
+         "Reduce mesh limits to 1.15 and 0.575 mm. Compare outlet flow and profile spread. "
+         "Then increase diffusivity and predict which measure will change more."),
+        "gas-mixer", "Intermediate", "Engineering tutorials",
+    ),
     "thermal-flexure": Tutorial(
         "Differential thermal flexure", "Heat Transfer and Solid Mechanics", "Stationary", 20,
         "Study the drift of a slotted aluminium positioning finger between a heated rail and a cold rail. "
@@ -476,6 +498,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "gas-mixer": ("spf", .04, .016, .004),
         "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
         "twin-driver": ("acpr", .48, .48, .48),
@@ -524,7 +547,17 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "thermal-flexure":
+    if key == "gas-mixer":
+        edit("parameters", rows=[dict(name="depth", expr="4[mm]"), dict(name="feedPressure", expr="0.06[Pa]"),
+                                 dict(name="tracer", expr="0.1[mol/m^3]"), dict(name="diffusivity", expr="1e-5[m^2/s]"),
+                                 dict(name="divider", expr="14[mm]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Feed manifold")
+        outline([(0,-8), (6,-8), (14,-5), (21,-5), (24,-4), (40,-4), (40,4),
+                 (24,4), (21,5), (14,5), (6,8), (0,8), (0,4), (5,4),
+                 ("divider",0), (5,-4), (0,-4)], plane, "Two branches and contraction")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")),
+              "Gas passage")
+    elif key == "thermal-flexure":
         edit("parameters", rows=[dict(name="mountT", expr="293.15[K]"), dict(name="railT", expr="333.15[K]"), dict(name="plateDepth", expr="2[mm]"),
                                  dict(name="halfSlot", expr="2[mm]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Flexure profile")
@@ -733,6 +766,8 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "gas-mixer":
+        edit("interface", kind="tds")
     if key == "thermal-flexure":
         edit("interface", kind="solid")
         edit("interface", kind="mp.te")
@@ -751,7 +786,12 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "twin-driver":
+    if key == "gas-mixer":
+        left, right = ends(0), ends(length)
+        require(len(left) == 2 and len(right) == 1, "tutorial-topology")
+        upper = [f["number"] for f in build["entities"]["boundary"] if f["number"] in left and f["bounds"][1] > 0]
+        require(len(upper) == 1, "tutorial-topology")
+    elif key == "twin-driver":
         faces = build["entities"]["boundary"]
         pistons = [f["number"] for f in faces if max(abs(f["bounds"][i]-.082) for i in (2,5)) < 1e-8]
         sphere = [f["number"] for f in faces if f["bounds"][3]-f["bounds"][0] > .45]
@@ -774,7 +814,15 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "thermal-flexure":
+    if key == "gas-mixer":
+        assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
+        assign("spf.inlet", left, "pressure", p0="feedPressure")
+        assign("spf.outlet", right, p0="0[Pa]")
+        assign("tds.tp", [], "flow_supg", D="diffusivity")
+        assign("tds.conc", upper, c0="tracer")
+        assign("tds.conc", [n for n in left if n not in upper], c0="0")
+        assign("tds.outflow", right)
+    elif key == "thermal-flexure":
         def rail(y):
             faces = [face["number"] for face in build["entities"]["boundary"]
                      if max(abs(face["bounds"][i]-y) for i in (1, 4)) < 1e-9]
@@ -986,7 +1034,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

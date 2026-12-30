@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-306 partial and 476 pending entries include discovery leads. Function-level
+316 partial and 466 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -740,3 +740,9 @@ Both SUPG and Galerkin plug-flow tests recovered −10⁻⁷ m³/s and −10⁻�
 ### Picking archived faces for integration
 
 The [face picker](design-review/archived-faces.png) reads only the archived solution mesh after field verification. Visible faces and pointer hits share a depth buffer. P2 triangles use four linear display facets. Preview geometry is requested only for boundary selection and is omitted above 24,000 display triangles or 16,000 vertices, or for unsupported cells. The numeric list and the native integration operator remain available. Wide analysis docks keep both 2D and 3D maps alongside the list. Chromium checked direct selection of the outlet, evaluation, opposite view and rotation with the selection retained at 1440 × 900 and 1100 × 720.
+
+### Y-junction gas mixer
+
+The nineteenth [engineering lesson](design-review/gas-mixer-gallery.png) has a parametric splitter, contraction and two square pressure feeds. It couples laminar flow to one passive tracer with SUPG. A uniform inlet-speed trial produced unequal discrete branch rates around the no-slip edges. The authored version uses equal inlet pressures. Branch flows then differed by less than 0.1% on both meshes. The [mid-depth cut](design-review/gas-mixer-cut.png) and gallery preview use the native concentration field.
+
+On 3,101 and 5,977 quadratic tetrahedra the outlet flow was 2.0636 and 2.0707 mL/s. Signed means were 0.050021 and 0.049986 mol/m³. The advective outlet rate was within 0.01% of the incoming rate. Diffusion is excluded from that comparison. Both 81-point mid-depth traverses show incomplete mixing. Line standard deviations near the junction were 0.04501 and 0.04477 mol/m³ and at the outlet 0.02549 and 0.02560 mol/m³. Local numerical excursions outside the feed range occurred on both grids. Do not infer negative physical concentrations. Chromium checked both profiles and both port selections. Manager checked search, steps, expected results and the independent benchmark category.
