@@ -23,3 +23,5 @@ In Integral and mean, select a planar opening on a 3D concentration solution wit
 In Integral and mean, choose Boundaries and click visible faces on the archived mesh. Drag to rotate or use Opposite. Numeric selection remains available on large meshes.
 
 Try Y-junction gas mixer. Compare concentration profiles downstream of the divider and at the outlet, then check signed advective flow at both ends. The guide explains why the outlet average alone cannot show whether mixing is complete.
+
+Fit in an orthographic view now follows panel size changes. Manual zoom and pan keep the chosen scale. Use Fit once on older saved cameras to enable automatic sizing.

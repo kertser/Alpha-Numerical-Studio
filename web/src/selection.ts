@@ -54,6 +54,15 @@ function cameraBasis(c: Camera) {
   return { forward, right, up }
 }
 
+// Cache the projected spans only for an explicit fit. No scan of a large
+// mesh is required when a sibling dock or the legend changes the aspect.
+export function fitScale(span: Camera['fitSpan'], aspect: number) {
+  if (!Array.isArray(span) || span.length !== 2 || !span.every(n => Number.isFinite(n) && n >= 0 && n < 1e12) ||
+      !Number.isFinite(aspect) || aspect <= 0) return
+  const scale = Math.max(span[0] / aspect, span[1]) / 1.64
+  return Number.isFinite(scale) && scale >= 1e-12 ? scale : undefined
+}
+
 // VTK's enclosing sphere reserves the same diameter in both directions.
 // Fit in projected coordinates so long parts also fill a wide graphics panel.
 export function fitParallel(xyz: Float64Array, c: Camera, aspect: number) {
@@ -69,11 +78,12 @@ export function fitParallel(xyz: Float64Array, c: Camera, aspect: number) {
     bottom = Math.min(bottom, v)
     top = Math.max(top, v)
   }
-  const scale = Math.max((end - left) / (aspect * 1.64), (top - bottom) / 1.64)
-  if (!Number.isFinite(scale) || scale < 1e-12) return
+  const fitSpan: [number, number] = [end - left, top - bottom]
+  const scale = fitScale(fitSpan, aspect)
+  if (!scale) return
   const offset = right.map((v, i) => (v * (end + left) + up[i] * (bottom + top)) / 2)
   return {
-    ...c, scale, target: c.target.map((v, i) => v + offset[i]),
+    ...c, scale, fitSpan, target: c.target.map((v, i) => v + offset[i]),
     position: c.position.map((v, i) => v + offset[i]),
   }
 }

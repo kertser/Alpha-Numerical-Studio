@@ -216,6 +216,7 @@ export type Camera = {
   up: number[]
   scale: number
   angle: number
+  fitSpan?: [number, number]
   parallel: boolean
 }
 export type NodeLocation = {

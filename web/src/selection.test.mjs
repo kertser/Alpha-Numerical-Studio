@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { combine, sameBuild, boxHits, fraction, fitParallel, projectPoints } from './selection.ts'
+import { combine, sameBuild, boxHits, fraction, fitParallel, fitScale, projectPoints } from './selection.ts'
 test('selection algebra and stale topology', () => {
   assert.deepEqual(combine([7], [14, 7], 'add'), [7, 14])
   assert.deepEqual(combine([7], [14, 14, 7], 'toggle'), [14])
@@ -91,6 +91,8 @@ test('orthographic fit recentres offset and oblique parts within the projected c
   const xyz = Float64Array.from([0,0,0, 0,0.02,0, 1,0,0.1, 1,0.02,0.1])
   for (const aspect of [0.6, 1, 4]) {
     const fit = fitParallel(xyz, camera, aspect)
+    const restored = fitParallel(xyz, camera, 2)
+    assert.equal(fitScale(restored.fitSpan, aspect), fit.scale)
     const uv = projectPoints(xyz, fit, aspect)
     for (const axis of [0, 1]) {
       const coords = uv.filter((_, i) => i % 2 === axis)
@@ -115,4 +117,10 @@ test('surface samples use the visible triangle and perspective-correct world wei
   const hit = probe([0.5,2/3])
   assert.ok(Math.abs(hit.value - 12/7) < 1e-10)
   assert.ok(hit.xyz_m.every((v,i) => Math.abs(v - [0,-4/7,-5/7][i]) < 1e-10))
+})
+
+test('manually scaled and legacy cameras have no automatic resize', () => {
+  for (const span of [undefined, null, [1], [1, NaN], [-1, 0], [0,0], [0,Infinity]]) {
+    assert.equal(fitScale(span, 1), undefined)
+  }
 })

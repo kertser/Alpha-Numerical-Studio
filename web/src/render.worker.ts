@@ -1,7 +1,7 @@
 import { flowLines } from './flowLines'
 import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
-import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
+import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, fitScale, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
 import { readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
@@ -556,8 +556,14 @@ function project(pt: number[]) {
   renderer.worldToDisplay()
   return renderer.getDisplayPoint()
 }
+let fitSpan: Camera['fitSpan']
+function resizeFit() {
+  const scale = fitScale(fitSpan, canvas.width / canvas.height)
+  if (scale) camera.setParallelScale(scale)
+}
 function adjust(g: Gesture) {
   const c = camera
+  if (g.direction || g.orient) fitSpan = undefined
   if (g.direction) {
     const delta = vector(c.getPosition(), c.getFocalPoint()),
       distance = Math.hypot(...delta)
@@ -584,6 +590,7 @@ function adjust(g: Gesture) {
         c.setFocalPoint(...fit.target)
         c.setPosition(...fit.position)
         c.setParallelScale(fit.scale)
+        fitSpan = fit.fitSpan
       }
     }
   }
@@ -609,8 +616,11 @@ function adjust(g: Gesture) {
     c.setParallelScale(a.scale)
     c.setViewAngle(a.angle)
     c.setParallelProjection(+a.parallel)
+    fitSpan = a.parallel ? a.fitSpan : undefined
+    resizeFit()
   }
   if (g.project !== undefined) c.setParallelProjection(+g.project)
+  if (g.bounds || g.orbit || g.zoom || g.pan || g.project === false) fitSpan = undefined
   if (g.orbit) {
     c.azimuth(g.orbit[0])
     c.elevation(g.orbit[1])
@@ -646,6 +656,7 @@ function state(): Camera {
     target: camera.getFocalPoint(),
     up: camera.getViewUp(),
     scale: camera.getParallelScale(),
+    fitSpan,
     angle: camera.getViewAngle(),
     parallel: !!camera.getParallelProjection(),
   }
@@ -832,7 +843,10 @@ async function update(data: any) {
   }
   if (lost) return
   const start = performance.now()
-  if (data.size) win.setSize(...data.size)
+  if (data.size) {
+    win.setSize(...data.size)
+    resizeFit()
+  }
   if (data.raw) await resolveLayers([{ raw: data.raw, layer: data.layer }, ...data.extra])
   if (!scene) return
   if (scene.m.cad && (data.size || data.raw)) {
