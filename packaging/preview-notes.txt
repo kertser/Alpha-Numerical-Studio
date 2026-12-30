@@ -19,3 +19,7 @@ Projects in Studio Manager can use Table or Gallery. Both views share search, fi
 OpenFOAM mesh inspection displays internal-face non-orthogonality and skewness distributions derived from archived connectivity. Worst-face entries include adjacent cell IDs and coordinates.
 
 Windows Setup offers Repair and Reinstall for an existing version. At Finish, open the newly installed Manager to service a connection pinned to an older version. Connections → Edit verifies a managed SSH alias. Repair connection restores a missing service from a download or an offline package. A staged Preview can also repair a missing folder under Installation and recovery. Both transfer paths use the same binary stream and verify the service checksum on Linux.
+
+Manager checks installed files before reusing an existing Preview during a coordinated update. Tutorials separates verification benchmarks from editable engineering projects. Explore a finned heat sink, a drilled support bracket, an expansion silencer or a copper link with Joule heating. Each has a preset plot for its solved dataset.
+
+Results adds boundary-face diagnostics for OpenFOAM and interval RMS and standard deviation for complete time histories. Inspect detector spectra, export optical voxel grids, compare outlet distributions and open particle exposure histories. Analyze fixed-field photochemical amounts with documented quantum yield and absorption share profiles.

@@ -26654,15 +26654,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > Ray Tracing > Static optical dose",
-   "scientific": "experiments/p3d/test_optical.py::test_static_exposure",
-   "interaction": "web/qualify-optics.mjs PROJECT dose",
+   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png",
    "implementation": [
     "studio/core/dose.py",
     "studio/engineering/optical.py",
-    "web/src/OpticalStudy.tsx"
+    "web/src/OpticalStudy.tsx",
+    "studio/engineering/dose.py",
+    "web/src/ParticleDose.tsx",
+    "web/src/particleDistribution.ts"
    ],
-   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Historical recomputation and trajectory dose pending."
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open."
   },
   "node:results.particles": {
    "extended": {
@@ -26943,15 +26946,18 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
     "web/src/Dataset.tsx",
-    "web/src/ParticleResults.tsx"
+    "web/src/ParticleResults.tsx",
+    "studio/engineering/dose.py",
+    "web/src/ParticleDose.tsx",
+    "web/src/particleDistribution.ts"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. No independent particle wall selection or optical exposure."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
   },
   "node:particle.outlet": {
    "extended": {
@@ -26966,15 +26972,18 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
     "web/src/Dataset.tsx",
-    "web/src/ParticleResults.tsx"
+    "web/src/ParticleResults.tsx",
+    "studio/engineering/dose.py",
+    "web/src/ParticleDose.tsx",
+    "web/src/particleDistribution.ts"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. No independent particle wall selection or optical exposure."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
   },
   "node:particle.wall": {
    "extended": {
@@ -27133,10 +27142,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
+   ],
+   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:optical.material": {
    "extended": {
@@ -27777,7 +27794,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:optics.surfsrc": {
    "extended": {
@@ -27908,7 +27925,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:optics.regsrc": {
    "extended": {
@@ -28257,7 +28274,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:optics.detector": {
    "extended": {
@@ -28298,17 +28315,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py",
-   "interaction": "web/qualify-optics.mjs PROJECT film",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
     "studio/engineering/optical.py",
     "studio/engineering/worker.py",
     "web/src/OpticalStudy.tsx",
-    "web/src/Coating.tsx"
+    "web/src/Coating.tsx",
+    "web/src/ArchivedReport.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:physics.optics": {
    "extended": {
@@ -28373,7 +28391,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:study.raytrace": {
    "extended": {
@@ -28624,7 +28642,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "node:dset.optical": {
    "extended": {
@@ -28671,10 +28689,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
+   ],
+   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:raytrace.plot": {
    "extended": {
@@ -28849,10 +28875,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
+   ],
+   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:raytrace.report": {
    "extended": {
@@ -28891,10 +28925,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
+   ],
+   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:study.opticopt": {
    "extended": {
@@ -29111,7 +29153,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "feature:optics.surfsrc": {
    "extended": {
@@ -29136,7 +29178,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "feature:optics.regsrc": {
    "extended": {
@@ -29207,7 +29249,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "feature:optics.detector": {
    "extended": {
@@ -29232,7 +29274,7 @@
     "web/src/OpticalStudy.tsx",
     "web/src/Coating.tsx"
    ],
-   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet."
+   "limitation": "One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet."
   },
   "file:app/core/backends/openfoam/dialect.py": {
    "extended": {
@@ -29562,10 +29604,17 @@
    "baseline": {
     "source": "studio/core/photochemistry.py"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Optical report > Analyze photochemistry",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py",
+   "interaction": "experiments/p3d/design-review/photochemistry.png",
+   "implementation": [
+    "studio/core/photochemistry.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/analyses.py",
+    "web/src/PhotochemicalForm.tsx"
+   ],
+   "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
   },
   "file:app/core/property_repository.py": {
    "extended": {
@@ -30817,16 +30866,19 @@
    },
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
-   "scientific": "experiments/p3d/test_job_supervision.py",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png",
+   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
     "studio/engineering/jobs.py",
     "studio/engineering/job_supervisor.py",
-    "studio/engineering/project_preview.py"
+    "studio/engineering/project_preview.py",
+    "tools/tutorial_models.py",
+    "web/src/tutorialAnalysis.ts",
+    "tools/review_updates.py"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. The offline gallery opens the transient species decay lesson as an independent editable project. Physical Windows/SSH and MPI acceptance remain open."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset plots for the heat sink, bracket, silencer and copper link. Physical Windows/SSH and MPI acceptance remain open."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -31611,14 +31663,16 @@
    },
    "state": "Partially qualified",
    "ui": "Mesh > Show mesh > Elements / Quality",
-   "scientific": "tests/test_mesh_quality_inspector.py",
-   "interaction": "experiments/p3d/completion-review/mesh.png",
+   "scientific": "tests/test_mesh_quality_inspector.py and tests/test_openfoam_complete.py",
+   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "studio/engineering/cell_results.py",
+    "web/src/CellEvaluation.tsx"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary-face skewness and spatial isolation remain open."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open."
   },
   "register:M4": {
    "r0": {
@@ -32385,16 +32439,17 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Coordinate probe or line profile > Engineering Analysis",
-   "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar",
-   "interaction": "experiments/p3d/design-review/results-analysis.png",
+   "scientific": "experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar and experiments/p3d/test_transport_time.py",
+   "interaction": "experiments/p3d/design-review/results-analysis.png and experiments/p3d/design-review/time-statistics.png",
    "implementation": [
     "studio/engineering/fields.py",
     "studio/engineering/analyses.py",
     "web/src/SpatialProbe.tsx",
     "web/src/AnalysisWorkbench.tsx",
-    "web/src/ScientificChart.tsx"
+    "web/src/ScientificChart.tsx",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Viewport-click probes, face and integration-point sources remain open."
+   "limitation": "Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. Complete time histories include integral, mean, RMS and standard deviation over saved times. Viewport-click probes, face and integration-point sources remain open."
   },
   "register:L9": {
    "r0": {
@@ -32631,10 +32686,18 @@
      "raytrace.report"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Optical report",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "implementation": [
+    "studio/core/optics.py",
+    "studio/engineering/optical.py",
+    "web/src/ArchivedReport.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
+   ],
+   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "register:O5": {
    "r0": {
@@ -32676,10 +32739,20 @@
      "results.particles"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Passive particle > All assigned inlets",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
+   "implementation": [
+    "studio/core/particles.py",
+    "studio/engineering/fields.py",
+    "web/src/Dataset.tsx",
+    "web/src/ParticleResults.tsx",
+    "studio/engineering/dose.py",
+    "web/src/ParticleDose.tsx",
+    "web/src/particleDistribution.ts"
+   ],
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
   },
   "register:O7": {
    "r0": {
@@ -32696,10 +32769,19 @@
      "results.dose"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Ray Tracing > Static optical dose and Results > Particle radiant exposure",
+   "scientific": "experiments/p3d/test_optical.py::test_static_exposure and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
+   "interaction": "web/qualify-optics.mjs PROJECT dose and experiments/p3d/design-review/outlet-history.png",
+   "implementation": [
+    "studio/core/dose.py",
+    "studio/engineering/optical.py",
+    "web/src/OpticalStudy.tsx",
+    "studio/engineering/dose.py",
+    "web/src/ParticleDose.tsx",
+    "web/src/particleDistribution.ts"
+   ],
+   "limitation": "Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open."
   },
   "register:O8": {
    "r0": {
@@ -32711,10 +32793,17 @@
      "tests/test_gui_process_response.py"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Optical report > Analyze photochemistry",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py",
+   "interaction": "experiments/p3d/design-review/photochemistry.png",
+   "implementation": [
+    "studio/core/photochemistry.py",
+    "studio/engineering/optical.py",
+    "studio/engineering/analyses.py",
+    "web/src/PhotochemicalForm.tsx"
+   ],
+   "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
   },
   "register:F1": {
    "r0": {

@@ -81,7 +81,7 @@ def record_completion_work(rows):
         implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx"],
         scientific="tests/test_mesh_quality_inspector.py",
         interaction="experiments/p3d/completion-review/mesh.png",
-        limitation="Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM non-orthogonality and skewness, spatial isolation and synchronized before/after comparison are open.")
+        limitation="Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation and synchronized before/after comparison are open.")
     rows["register:L3"].update(
         state="Partially qualified", ui="Results > Plot quantity > Shape",
         implementation=["studio/engineering/fields.py", "web/scene.py", "web/src/PlotControls.tsx"],
@@ -150,7 +150,7 @@ def record_workbench_backlog(rows):
         scientific="experiments/p3b2/test_science.py::test_native and the two archived load cases of the stationary 3D bar",
         interaction="experiments/p3d/design-review/results-analysis.png",
         limitation="Named coordinate probes and straight profiles use native interpolation with compatible-solution comparison. "
-                   "Viewport-click probes, face and integration-point sources remain open.")
+                   "Complete time histories include integral, mean, RMS and standard deviation over saved times. Viewport-click probes, face and integration-point sources remain open.")
     rows["register:L9"]["implementation"] += ["studio/engineering/analyses.py", "web/src/analysisReport.ts"]
     rows["register:L9"]["limitation"] += " Native cell queries can be named, reopened and reported with archive provenance."
     for step in ("time", "freq", "eigen"):
@@ -161,7 +161,7 @@ def record_workbench_backlog(rows):
         "OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and "
         "global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness "
         "distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. "
-        "Boundary-face skewness and spatial isolation remain open.")
+        "Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open.")
     rows["file:tools/dev_manager.py"].update(
         ui="Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
@@ -173,8 +173,48 @@ def record_workbench_backlog(rows):
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
                    "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
                    "Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. "
-                   "The offline gallery opens the transient species decay lesson as an independent editable project. "
+                   "Offline gallery separates verification from editable engineering lessons with preset plots for the heat sink, bracket, silencer and copper link. "
                    "Physical Windows/SSH and MPI acceptance remain open.")
+
+
+
+def record_archived_reports(rows):
+    for key, paths, tests, image in (
+        ("register:M3", ["studio/engineering/cell_results.py", "web/src/CellEvaluation.tsx"],
+         "tests/test_openfoam_complete.py", "openfoam-boundary-faces"),
+        ("register:L8", ["web/src/analysisReport.ts"], "experiments/p3d/test_transport_time.py", "time-statistics"),
+        ("file:tools/dev_manager.py", ["tools/tutorial_models.py", "web/src/tutorialAnalysis.ts", "tools/review_updates.py"],
+         "experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py", "engineering-gallery"),
+        ("node:optics.detector", ["web/src/ArchivedReport.tsx"], "web/src/opticalGrid.test.mjs", "detector-spectrum"),
+    ):
+        row = rows[key]
+        row["implementation"] += paths
+        row["scientific"] += " and " + tests
+        row["interaction"] += " and experiments/p3d/design-review/" + image + ".png"
+    for key in ("node:results.particles", "node:particle.outlet", "node:results.dose"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/dose.py", "web/src/ParticleDose.tsx", "web/src/particleDistribution.ts"]
+        row["scientific"] += " and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs"
+        row["interaction"] += " and experiments/p3d/design-review/outlet-history.png"
+    rows["node:results.dose"]["ui"] += " and Results > Particle radiant exposure"
+    for name in ("register:O7", "register:O6"):
+        source = rows["node:results.dose" if name == "register:O7" else "node:results.particles"]
+        rows[name].update({field: source[field] for field in
+            ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
+    for key in ("node:dset.optical", "node:raytrace.plot", "node:raytrace.report", "node:results.optical", "register:O4"):
+        rows[key].update(state="Partially qualified", ui="Results > Optical report",
+            implementation=["studio/core/optics.py", "studio/engineering/optical.py", "web/src/ArchivedReport.tsx",
+                            "web/src/OpticalVolume.tsx", "web/src/opticalGrid.ts"],
+            scientific="experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
+            interaction="experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+            limitation="Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open.")
+    for key in ("file:app/core/photochemistry.py", "register:O8"):
+        rows[key].update(state="Partially qualified", ui="Optical report > Analyze photochemistry",
+            implementation=["studio/core/photochemistry.py", "studio/engineering/optical.py",
+                            "studio/engineering/analyses.py", "web/src/PhotochemicalForm.tsx"],
+            scientific="experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py",
+            interaction="experiments/p3d/design-review/photochemistry.png",
+            limitation="Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open.")
 
 
 def inventory(main, extended, baseline):
@@ -360,7 +400,7 @@ def inventory(main, extended, baseline):
                             "web/src/Dataset.tsx", "web/src/ParticleResults.tsx"],
             interaction="web/qualify-authoring.mjs PROJECT pulse",
             scientific="experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py",
-            limitation="Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. No independent particle wall selection or optical exposure.")
+            limitation="Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open.")
     for key in ("node:spf.inlet", "node:spf.outlet"):
         ledger["rows"][key].update(interaction="web/qualify-authoring.mjs PROJECT pulse",
             scientific="experiments/p3d/test_flow.py and experiments/p3d/test_release.py")
@@ -498,7 +538,7 @@ def inventory(main, extended, baseline):
                        implementation=["studio/core/dose.py", "studio/engineering/optical.py", "web/src/OpticalStudy.tsx"],
                        scientific="experiments/p3d/test_optical.py::test_static_exposure",
                        interaction="web/qualify-optics.mjs PROJECT dose",
-                       limitation="Static cell or grid volume and detector faces during trace. SI batch archives. Historical recomputation and trajectory dose pending.")
+                       limitation="Static cell or grid volume and detector faces during trace. SI batch archives. Saved matching STEP flow and ray solutions support spectral trajectory dose and residence distributions. General historical static dose editing remains open.")
         if name == "optics.raysrc":
             row.update(state="Partially qualified", ui="Physics > Ray Optics > Ray File Source",
                        implementation=["studio/core/optics.py", "studio/core/ray_optics.py",
@@ -520,7 +560,7 @@ def inventory(main, extended, baseline):
                                        "web/src/OpticalStudy.tsx", "web/src/Coating.tsx"],
                        scientific="experiments/p3d/test_optical.py",
                        interaction=("web/qualify-optics.mjs PROJECT glass" if name == "optics.medium" else "web/qualify-optics.mjs PROJECT film" if name in {"optics.finish", "optics.detector"} else "web/qualify-optics.mjs PROJECT bands"),
-                       limitation="One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. No optical viewport yet.")
+                       limitation="One homogeneous 3D medium. Built-in dispersion snapshots, personal optical import pending. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. No ray overlay yet.")
         if name in {"physics.cir", "cir.vsource", "cir.isource", "cir.resistor"}:
             row.update(state="Partially qualified", ui="Physics > Magnetic Fields > Add Electrical Circuit",
                        implementation=["studio/core/physics.py", "studio/engineering/science.py",
@@ -651,6 +691,7 @@ def inventory(main, extended, baseline):
             ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
     record_completion_work(ledger["rows"])
     record_workbench_backlog(ledger["rows"])
+    record_archived_reports(ledger["rows"])
     return ledger
 
 
