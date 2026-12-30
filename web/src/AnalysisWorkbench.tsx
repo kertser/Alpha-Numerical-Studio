@@ -4,7 +4,7 @@ import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
-import { transportReadings } from './transport'
+import { loadReadings, transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
@@ -59,6 +59,7 @@ function analysisName(spec: DraftSpec) {
 }
 
 function validated(spec: DraftSpec): AnalysisSpec | undefined {
+  if (spec.kind === 'integral' && spec.moment_origin_m?.some(x => !Number.isFinite(x))) return
   if (spec.kind !== 'cells') return spec
   const [first, ...rest] = spec.expressions
   return first && rest.length < 8 ? { ...spec, expressions: [first, ...rest] } : undefined
@@ -84,6 +85,7 @@ function failureText(reason: unknown) {
     'analysis-arc': 'Enter at least three samples and an increasing angular range of at most 360°.',
     'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
+    'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
@@ -781,11 +783,16 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
       ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
       ...(report.outward ? [['Net outward rate', integralReading(report.outward.value, report.outward.unit)] as [string, string]] : []),
-      [report.outward ? 'Selected scalar integral' : 'Integral', integralReading(report.integral, report.integral_unit)],
+      [report.outward || report.resultant ? 'Selected scalar integral' : 'Integral', integralReading(report.integral, report.integral_unit)],
       [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
+    {report.resultant && <>
+      <h3>Force and moment · stress estimate</h3>
+      <PropertyFacts rows={loadReadings(report.resultant).map(([label, value, unit]) =>
+        [label, reading(value, unit)] as [string, string])} />
+    </>}
     {report.port && <>
       <h3>Flow through opening</h3>
       <PropertyFacts rows={[

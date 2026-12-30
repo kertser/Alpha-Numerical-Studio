@@ -24,12 +24,12 @@ export function useCoordinateUnit(valid: boolean) {
   return { unit, control }
 }
 
-export function Position({ name, point, unit, change, prefix }: {
-  name: string; point: Point; unit: LengthUnit; change: (next: Point) => void; prefix?: string
+export function Position({ name, point, unit, change, prefix, planar }: {
+  name: string; point: Point; unit: LengthUnit; change: (next: Point) => void; prefix?: string; planar?: boolean
 }) {
   return <fieldset key={unit} className="profile-coordinates">
     <legend>{name} ({unit})</legend>
-    {['X', 'Y', 'Z'].map((axis, index) => (
+    {['X', 'Y', 'Z'].slice(0, planar ? 2 : 3).map((axis, index) => (
       <label key={axis}>
         {axis}
         <input type="number" step="any" required inputMode="decimal"

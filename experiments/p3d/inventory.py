@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_stress_loads(rows):
+    row = rows["node:physics.solid"]
+    row["implementation"].extend(["studio/engineering/traction.py", "studio/engineering/quadrature.py",
+                                  "web/src/IntegralForm.tsx"])
+    row["interaction"] += " and experiments/p3d/design-review/bracket-resultant.png"
+    row["scientific"] += " and experiments/p3d/test_traction.py, test_features.py::test_bar_controls"
+    row["limitation"] += (" Exterior stress resultants estimate loads on one stationary small-strain simplex "
+                          "domain. Constraint reactions require independent verification.")
+
+
 def record_total_strain(rows):
     for key in ("node:physics.solid", "node:mp.te"):
         row = rows[key]
@@ -1540,6 +1550,7 @@ def inventory(main, extended, baseline):
     record_electric_recovery(ledger["rows"])
     record_conductivity_feedback(ledger["rows"])
     record_total_strain(ledger["rows"])
+    record_stress_loads(ledger["rows"])
     return ledger
 
 

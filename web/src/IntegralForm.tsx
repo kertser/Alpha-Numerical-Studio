@@ -1,3 +1,4 @@
+import { Position, useCoordinateUnit } from './CoordinateFields'
 import { createPortal } from 'react-dom'
 import { FacePicker } from './FacePicker'
 import type { FaceMesh } from './faceMap'
@@ -91,6 +92,7 @@ export function IntegralForm({
   const [focus, highlight] = useState<number>()
   const listRef = useRef<HTMLDivElement>(null)
   const { source, entities, level } = spec
+  const originUnit = useCoordinateUnit(!spec.moment_origin_m || spec.moment_origin_m.every(Number.isFinite))
   const { run, revision, artifact, field, checksum, mesh, frame } = source
   useEffect(() => {
     if (initial) return
@@ -179,13 +181,30 @@ export function IntegralForm({
           onChange={(e) => {
             search('')
             highlight(undefined)
-            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [] })
+            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], moment_origin_m: undefined })
           }}
         >
           <option value="domain">Domains</option>
           {scope.boundary.length > 0 && <option value="boundary">Boundaries</option>}
         </select>
       </EngineeringField>
+      {level === 'boundary' && field === 'stress' && (
+        scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
+          <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
+            {scope.dimension === 2 && !scope.axisymmetric && ' Resultants are per metre of thickness.'}</small>
+          <label>
+            <input type="checkbox" checked={!!spec.moment_origin_m}
+              onChange={e => change({ ...spec, moment_origin_m: e.target.checked ? [0, 0, 0] : undefined })} />
+            {' '}Shift moment origin
+          </label>
+          {spec.moment_origin_m && <>
+            {originUnit.control}
+            <Position name="Moment origin" point={spec.moment_origin_m} unit={originUnit.unit}
+              planar={scope.dimension === 2 && !scope.axisymmetric}
+              change={moment_origin_m => change({ ...spec, moment_origin_m })} />
+          </>}
+        </>
+      )}
       {level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
@@ -215,7 +234,7 @@ export function IntegralForm({
           <input
             type="checkbox"
             checked={spec.revolved}
-            onChange={(e) => change({ ...spec, revolved: e.target.checked })}
+            onChange={(e) => change({ ...spec, revolved: e.target.checked, moment_origin_m: undefined })}
           />{' '}
           Revolve around the symmetry axis (2πr)
         </label>

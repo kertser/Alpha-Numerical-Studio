@@ -791,6 +791,7 @@ class IntegralAnalysis(Record):
     level: Literal["domain", "boundary"]
     entities: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)]
     revolved: bool
+    moment_origin_m: Point3 | None = None
 
 
 class DistributionAnalysis(Record):

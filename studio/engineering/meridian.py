@@ -96,12 +96,24 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
                     net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
 
 
-def outward_flux(xyz, bulk, edges, vectors, revolved):
-    """Integrate v·n on selected linear or quadratic exterior edges.
+def edge_rule(quadratic):
+    t, w = np.polynomial.legendre.leggauss(5 if quadratic else 2)
+    t, w = (t+1)/2, w/2
+    if quadratic:
+        shape = np.column_stack(((1-t)*(1-2*t), t*(2*t-1), 4*t*(1-t)))
+        deriv = np.column_stack((4*t-3, 4*t-1, 4-8*t))
+    else:
+        shape = np.column_stack((1-t, t))
+        deriv = np.tile([-1., 1.], (len(t), 1))
+    return w, shape, deriv
+
+
+def edge_integral(xyz, bulk, edges, values, revolved, integrand):
+    """Integrate a scalar or vector density on linear or quadratic exterior edges.
 
     For an isoparametric P2 edge the rotated tangent includes the line
     Jacobian. The optional revolution adds another quadratic factor, so
-    three Gauss points integrate the degree-five polynomial exactly.
+    the rule integrates the degree-five polynomial exactly.
     """
     if (not edges or not bulk or any(kind not in (2, 9) for kind, _ in bulk)
             or sum(len(cells) for _, cells in bulk) > 150000):
@@ -124,21 +136,12 @@ def outward_flux(xyz, bulk, edges, vectors, revolved):
                     adjacent.append((tri[(i+2) % 3], tri[3+i] if kind == 9 else None))
     if not incident or any(len(group) != 1 for group in incident.values()):
         return
-    t, w = np.polynomial.legendre.leggauss(3)
-    t, w = (t+1)/2, w/2
     total = 0.
     for kind, cells in edges:
         support = [incident[min(a, b), max(a, b)][0] for a, b in cells[:, :2]]
-        if kind == 8:
-            if any(mid != row[2] for (_, mid), row in zip(support, cells)):
-                return
-            shape = np.column_stack(((1-t)*(1-2*t), t*(2*t-1), 4*t*(1-t)))
-            deriv = np.column_stack((4*t-3, 4*t-1, 4-8*t))
-        else:
-            if any(mid is not None for _, mid in support):
-                return
-            shape = np.column_stack((1-t, t))
-            deriv = np.tile([-1., 1.], (3, 1))
+        if any(mid != (row[2] if kind == 8 else None) for (_, mid), row in zip(support, cells)):
+            return
+        w, shape, deriv = edge_rule(kind == 8)
         points = xyz[cells, :2]
         at = shape @ points
         tangent = deriv @ (points-points[:, :1])
@@ -147,10 +150,18 @@ def outward_flux(xyz, bulk, edges, vectors, revolved):
         side = np.sign((normal*inside).sum(axis=2))
         if not side.all() or np.any(side != side[:, :1]):
             return
-        rate = -side*(normal*(shape @ vectors[cells, :2])).sum(axis=2)
+        normal *= -side[:, :, None]
         if revolved:
             if np.any(at[:, :, 0] < 0):
                 return
-            rate *= 2*math.pi*at[:, :, 0]
-        total += (rate @ w).sum()
-    return float(total) if np.isfinite(total) else None
+            normal *= 2*math.pi*at[:, :, :1]
+        density = integrand(at, normal, shape @ values[cells])
+        total = total + np.einsum("cqi,q->i", density, w)
+    return total if np.isfinite(total).all() else None
+
+
+def outward_flux(xyz, bulk, edges, vectors, revolved):
+    def flux(at, normal, data):
+        return (normal*data).sum(axis=2, keepdims=True)
+    result = edge_integral(xyz, bulk, edges, vectors[:, :2], revolved, flux)
+    return float(result[0]) if result is not None else None

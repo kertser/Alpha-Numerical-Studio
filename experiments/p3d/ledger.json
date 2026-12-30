@@ -15560,8 +15560,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_traction.py, test_features.py::test_bar_controls",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/bracket-resultant.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -15571,9 +15571,12 @@
     "studio/engineering/fields.py",
     "web/src/Dataset.tsx",
     "studio/engineering/strain.py",
-    "studio/engineering/gradients.py"
+    "studio/engineering/gradients.py",
+    "studio/engineering/traction.py",
+    "studio/engineering/quadrature.py",
+    "web/src/IntegralForm.tsx"
    ],
-   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Exterior stress resultants estimate loads on one stationary small-strain simplex domain. Constraint reactions require independent verification."
   },
   "node:plate.lemm": {
    "main": {

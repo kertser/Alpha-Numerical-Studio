@@ -421,6 +421,9 @@ TUTORIALS = {
          "Evaluate Tutorial plot · Loaded edge displacement. Refine the mesh and compare the tip deflection.",
          "Evaluate Loaded edge strain. The maximum in-plane principal strain at the edge midpoint is about "
          "3.35 microstrain. Compare this with the field around the relief bore. Exclude sharp constraint corners.",
+         "Open Edge force and moment. Select X max and evaluate. Expect about −9980 N/m along Y and "
+         "−1199 N·m/m about Z. Multiply by 0.005 m for a 5 mm plate. Compare with −50 N and −6 N·m. "
+         "Shift the moment origin to (120, 40) mm. Why is the remaining moment small?",
          "Change reliefRadius and rebuild. Check both fixed bores before comparing solutions."),
         "bracket", "Intermediate", "Engineering tutorials",
     ),

@@ -44,7 +44,21 @@ def test_bar_controls(tmp_path):
                                       ("pressure", dict(p="1[MPa]"), -1)):
             load = a.edit("assign", build=a.shape["build"], kind="solid.bload", node=load, numbers=[6],
                           variant=variant, fields=fields)
-            result = solve(a, mesh)
+            view = a.science()
+            assert not view["diagnostics"]
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            stress = next(f for f in result["fields"] if f["name"] == "stress")
+            address = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                           field="stress", mesh=stress["mesh"], name="von Mises stress", derived=True, checksum=stress["hash"])
+            spec = dict(kind="integral", source=address, level="boundary", revolved=False, entities=[6])
+            loads = a.call("evaluate-analysis", spec=spec)["resultant"]
+            assert loads["force"] == pytest.approx([100*sign, 0, 0], abs=.001)
+            assert loads["moment"] == pytest.approx([0, .5*sign, -.5*sign], abs=1e-5)
+            spec.update(moment_origin_m=[.04, .005, .005])
+            centred = a.call("evaluate-analysis", spec=spec)["resultant"]
+            assert centred["moment"] == pytest.approx([0, 0, 0], abs=1e-5)
             extreme = "maximum" if sign > 0 else "minimum"
             stats = result["statistics"]
             print(variant, stats["displacement"]["x"][extreme], stats["stress"]["xx"][extreme], flush=True)

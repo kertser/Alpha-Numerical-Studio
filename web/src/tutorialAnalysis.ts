@@ -216,6 +216,14 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
           via_m: [[.027, .003, .001], [.030, 0, .001], [.027, -.003, .001]], end_m: [0, -.003, .001] },
       }, nose]
     }
+    if (bracket) {
+      const stress = args[1].fields?.find(f => f.name === 'stress' && f.association === 'point' &&
+        f.unit === 'Pa' && !f.axes && f.dimension === 2 && f.mesh === spec.source.mesh && f.components.includes('xy'))
+      if (stress) list.push({ title: 'Edge force and moment', spec: {
+        kind: 'integral', level: 'boundary', entities: [], revolved: false,
+        source: { ...spec.source, field: stress.name, name: 'xy', checksum: stress.hash, derived: false },
+      } })
+    }
     if (!adapter) return list
     const radial = args[1].fields?.find(f => f.name === 'displacement' && f.association === 'point' &&
       f.unit === 'm' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes && f.components.includes('x'))

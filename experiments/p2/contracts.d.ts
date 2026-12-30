@@ -1169,6 +1169,7 @@ export type ThroughCell = number | null;
 export type Entities = number[];
 export type Kind9 = "integral";
 export type Level3 = "domain" | "boundary";
+export type MomentOriginM = [number | number, number | number, number | number] | null;
 export type Revolved = boolean;
 export type Boundaries = [number, ...number[]] | null;
 export type Conditions2 = string;
@@ -2462,6 +2463,7 @@ export interface IntegralAnalysis {
   entities: Entities;
   kind: Kind9;
   level: Level3;
+  moment_origin_m?: MomentOriginM;
   revolved: Revolved;
   source: AnalysisField;
 }

@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import electric, flow_gradients, ion_flux, meridian, strain
+from . import electric, flow_gradients, ion_flux, meridian, quadrature, strain, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -454,6 +454,11 @@ def solution_archive(blob, source):
             require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
             sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
+        if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
+                and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
+            deck = archive.read(sif).decode("utf-8", errors="replace")
+            sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
+                                       and "Large Deflection" not in deck and "ElasticSolver" not in deck)
         if (sol.kind == "study.stationary" and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             sol.electric_coefficient = electric.coefficient(
@@ -1686,21 +1691,19 @@ def integrate(spec, project, result, blob):
         ids = sorted(spec.entities) if spec.entities else available
         require(ids and set(ids) <= set(available), "integration-selection")
         column = selected_column(record, array, sol.topo.nodes, spec.source)
-        linear_ring = spec.revolved and spec.level == "boundary" and all(
-            kind == 1 for entity in ids for kind, _ in sol.topo.bnd[entity])
-        if linear_ring:
-            cells = np.vstack([conn for entity in ids for _, conn in sol.topo.bnd[entity]])
-            weights = meridian.line_weights(sol.topo.nodes[cells]*sol.scale, True)
-            total, size = float((column[cells]*weights).sum()), float(weights.sum())
-        else:
-            total, size = sol._integral(column, spec.level, ids, revolved=spec.revolved)
+        mesh = sol.topo.bnd if spec.level == "boundary" else sol.topo.bulk
+        groups = [group for entity in ids for group in mesh[entity]]
+        integrated = quadrature.integrate(sol.topo.nodes*sol.scale, groups, column, spec.revolved)
+        total, size = integrated if integrated is not None else sol._integral(
+            column, spec.level, ids, revolved=spec.revolved)
         require(np.isfinite(total) and np.isfinite(size) and size > 0 and np.isfinite(total / size),
                 "integration-unavailable")
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
         measure_unit = {1: "m", 2: "m²", 3: "m³"}[dimension]
         unit = record["unit"]
         integral_unit = measure_unit if unit == "1" else f"({unit})·{measure_unit}"
-        method = "VTK integration of the archived nodal field in SI geometry."
+        method = ("Gauss quadrature of the archived isoparametric field in SI geometry." if integrated is not None
+                  else "VTK integration of the archived nodal field in SI geometry.")
         if spec.source.derived:
             method += " Derived values are evaluated at nodes before integration."
         if record["name"] in ACOUSTIC_VECTORS:
@@ -1711,13 +1714,11 @@ def integrate(spec, project, result, blob):
                            " Signed component along the selected axis. No projection onto outward normals.")
                 if dimension == 1:
                     method += " Per metre of out-of-plane depth."
-        if linear_ring:
-            method = "Exact integral of the linear edge representation with the full 2πr surface measure."
-            if record["name"] == "velocity":
+        if spec.revolved:
+            method += (" Includes 2πr at quadrature points." if integrated is not None else " Nodal weights include 2πr.")
+            if record["name"] == "velocity" and spec.level == "boundary":
                 integral_unit = "m³/s"
                 method += " Selected velocity quantity, without projection on the outward normal."
-        elif spec.revolved:
-            method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
         if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss"):
@@ -1740,6 +1741,21 @@ def integrate(spec, project, result, blob):
                 method += " Includes the full 2πr measure."
             elif sol.sdim == 2:
                 method += " Rates are per metre of depth."
+        load = None
+        if spec.level == "boundary" and record["name"] == "stress":
+            load = traction.resultant(sol, array, ids, spec.revolved, spec.moment_origin_m)
+            if load:
+                method += (" Force on the solid integrates σ·n over the exterior using the outward normal. "
+                           "Moment integrates (x−origin) × (σ·n). Recovered nodal stress gives an estimate "
+                           "that can differ from solver reactions, particularly near constraints.")
+                if spec.revolved:
+                    method += " Full revolution about Y cancels the radial contributions."
+                elif sol.sdim == 2:
+                    method += " Per metre of thickness. Multiply both resultants by thickness in metres."
+            else:
+                method += (" No force estimate. Use a stationary small-strain solid with a single simplex "
+                           "domain, exterior boundaries and full revolution for axial symmetry.")
+        require(load is not None or spec.moment_origin_m is None, "traction-unavailable")
         port = boundary_transport(sol, record, column, spec, result)
         if port and "advective_mol_s" in port:
             method += (" Signed outward advective molar flow integrates c times normal velocity on straight-sided "
@@ -1750,6 +1766,7 @@ def integrate(spec, project, result, blob):
                        "for one-way flow with constant density and heat capacity.")
         return dict(kind="integral", method=method, level=spec.level, entities=ids,
                     **({"port": port} if port else {}),
+                    **({"resultant": load} if load else {}),
                     **({"outward": normal} if normal else {}),
                     source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
                     measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
