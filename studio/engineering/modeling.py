@@ -462,6 +462,15 @@ def apply(state, model, change, lookup):
     return n
 
 
+def displayed_label(node):
+    # Earlier unspecified materials were titled "Custom solid" even for
+    # electrolytes or gases. Preserve names supplied by the material catalogue.
+    if (node.kind == "material" and node.label == "Custom solid" and node.meta.get("assignment")
+            and not node.meta.get("source", {}).get("library")):
+        return "Custom material"
+    return node.label
+
+
 def snapshot(state, model):
     ids = state["ids"]
     values, dims = parameters(model)
@@ -477,7 +486,7 @@ def snapshot(state, model):
         operands = {key: [ids[t] for t in n.props[key]] for key in ("input", "tools")
                     if n.kind in FEATURES and n.props.get(key)}
         construction = prefix(model, ids, n, len(n.children)) if n.kind == "geometry" else None
-        label = n.label
+        label = displayed_label(n)
         if n.kind == "physics.spf" and label in ("Single-Phase Flow", "Laminar Flow", "Stokes Flow", "Turbulent Flow"):
             label = flow_title(n)
             if not n.meta.get("foam_turbulence") and len(model.studies()) == 1:

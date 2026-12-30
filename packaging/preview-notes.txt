@@ -41,3 +41,5 @@ In a harmonic point response, select Polar amplitude and phase to inspect the co
 Engineering Analysis samples a circle or arc in XY, YZ or ZX. Inspect a positive quantity in polar coordinates, plot against angle or arc length, and export the sampled positions with the measurements.
 
 Explore an interdigitated electrochemical cell with Butler–Volmer kinetics. The tutorial compares opposite points on a circular profile. Planar electrode results now show current per metre of depth, including earlier archives with a stored field dimension.
+
+Choose an axisymmetric component for stationary current distribution with fixed electrodes. Currents include the full revolution. Open a line or circular profile directly from Fields & probes. Initial positions use the selected field extent and remain editable.

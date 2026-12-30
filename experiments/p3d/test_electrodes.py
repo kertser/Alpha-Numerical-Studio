@@ -240,3 +240,84 @@ def test_polarization(tmp_path, law):
         measured = result["electrodes"][0]["current_A_per_m"]/1e-4
         print(law, expected, measured)
         assert measured == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize("control", ["primary", "bv", "current_bv", "avg_bv"])
+def test_revolved_annulus(tmp_path, control):
+    """An annular electrode facing an equipotential electrolyte plane at z=L."""
+    import math
+    from studio.engineering.contracts import Error
+    from tests.test_electrochemistry import f
+
+    inner, outer, length, sigma, voltage = .001, .004, .002, 20., .1
+    area = math.pi * (outer**2 - inner**2)
+    with Service.blank(tmp_path/"annulus") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("cd")
+        a.insert("rectangle", x="1[mm]", w="3[mm]", h="2[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], sigma="20[S/m]")
+        edges = a.shape["entities"]["boundary"]
+        bottom, top = [next(e["number"] for e in edges if max(abs(e["bounds"][i]-y) for i in (1,4)) < 1e-9)
+                       for y in (0., length)]
+        a.assign("cd.pot", [top], phil0="0")
+        with pytest.raises(Error, match="planar-component-required"):
+            a.edit("assign", kind="cd.es", variant="moving_avg_bv", build=a.shape["build"], numbers=[bottom], fields={})
+        props = dict(phis="0.1[V]", Eeq="0")
+        if control != "primary":
+            props.update(aa=".5", ac=".5", T="298.15[K]", i0="50[A/m^2]")
+        if control == "current_bv":
+            props.update(phis="0", Iset=f"{area*400}[A]")
+        if control == "avg_bv":
+            props.update(phis="0", iavg="-250[A/m^2]")
+        a.edit("assign", kind="cd.es", variant=control, build=a.shape["build"], numbers=[bottom], fields=props)
+        a.size("0.25[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        assert next(p for p in info["physics"] if p["kind"] == "cd")["studies"] == ["stationary"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert result["electrode_geometry"] == "2Daxi"
+        entry, = result["electrodes"]
+        density = {"primary": voltage*sigma/length, "bv": exact_current(KINETICS["bv"], voltage, length, sigma),
+                   "current_bv": 400., "avg_bv": -250.}[control]
+        print(control, density*area, entry, flush=True)
+        assert entry["current_A"] == pytest.approx(density*area, rel=1e-6)
+        if control in ("current_bv", "avg_bv"):
+            assert entry["solved_V"] == pytest.approx(2/f*math.asinh(density/100) + density*length/sigma, abs=1e-6)
+        if control == "avg_bv":
+            assert entry["average_A_m2"] == pytest.approx(density, rel=1e-6)
+        field, = result["fields"]
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      field="phil", name="phil", derived=False, mesh=field["mesh"], checksum=field["hash"])
+        spec = dict(kind="integral", source=source, level="boundary", entities=[bottom], revolved=True)
+        ring = a.call("evaluate-analysis", spec=spec)
+        assert ring["measure"] == pytest.approx(area, rel=1e-7)
+        assert ring["mean"] == pytest.approx(density*length/sigma, rel=1e-6)
+
+
+def test_revolved_cell_authoring(tmp_path):
+    from studio.engineering.contracts import Error
+    with Service.blank(tmp_path/"revolved") as service:
+        a = Author(service)
+        choices = next(group for group in a.science()["guided"] if group["dimension"] == "2Daxi")
+        cell, = [option for option in choices["options"] if "cd" in option["interfaces"]]
+        assert cell["interfaces"] == ["cd"] and cell["studies"] == ["stationary"]
+        with pytest.raises(Error, match="incompatible-guided-model"):
+            a.edit("guided-model", dimension="2Daxi", interfaces=["cd"], study="time")
+        a.edit("guided-model", dimension="2Daxi", interfaces=["cd"], study="stationary")
+        a.insert("rectangle", x="1[mm]", w="3[mm]", h="2[mm]")
+        a.prepare()
+        a.assign("material", [1], sigma="20[S/m]")
+        info = a.science()
+        assert any(row["kind"] == "material" and row["label"] == "Custom material" for row in a.snap["nodes"])
+        assignments = {item["kind"]: item for item in info["assignments"]}
+        assert "cd.ies" not in assignments
+        choices = {v["key"]: v for v in assignments["cd.es"]["variants"]}
+        assert not any(key.startswith("moving") for key in choices)
+        current = next(field for field in choices["current_bv"]["fields"] if field["key"] == "Iset")
+        assert current["unit"] == "A" and "depth" not in current["label"]

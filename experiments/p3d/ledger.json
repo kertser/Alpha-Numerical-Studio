@@ -16705,15 +16705,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "node:cd.init": {
    "main": {
@@ -16894,15 +16894,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "node:cd.ncd": {
    "main": {
@@ -17204,15 +17204,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing and experiments/p3d/test_engineering_tutorials.py::test_interdigitated_cell",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/cell-profile.png",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing and experiments/p3d/test_engineering_tutorials.py::test_interdigitated_cell and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/cell-profile.png and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Planar currents are per metre of depth. The total current input assumes one metre."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. Planar currents are per metre of depth. The total current input assumes one metre. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "node:physics.cd": {
    "main": {
@@ -17367,15 +17367,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_motion.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT motion or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. See cd.ies for the stationary two-domain stack. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. See cd.ies for the stationary two-domain stack. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "node:mf.al": {
    "main": {
@@ -21990,15 +21990,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "feature:cd.elyte.eq": {
    "main": {
@@ -22158,15 +22158,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_ions.py and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT ions and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "feature:cd.ncd": {
    "main": {
@@ -22214,15 +22214,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Secondary Current Distribution",
-   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing and experiments/p3d/test_engineering_tutorials.py::test_interdigitated_cell",
-   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/cell-profile.png",
+   "scientific": "experiments/p3d/test_electrodes.py and experiments/p3d/test_faraday.py, experiments/p3d/test_motion.py::test_electropolishing and experiments/p3d/test_engineering_tutorials.py::test_interdigitated_cell and experiments/p3d/test_electrodes.py::test_revolved_annulus",
+   "interaction": "web/qualify-authoring.mjs PROJECT cd, current, average, film, competing or polarization or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/cell-profile.png and experiments/p3d/design-review/annular-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Planar currents are per metre of depth. The total current input assumes one metre."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Planar currents are per metre of depth. The total current input assumes one metre. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control."
   },
   "feature:mf.al": {
    "main": {
@@ -32660,7 +32660,7 @@
    "state": "Partially qualified",
    "ui": "Results > Locate extrema > Engineering Analysis",
    "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
-   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/annular-profile.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -32668,7 +32668,9 @@
     "web/src/ScientificChart.tsx",
     "web/src/analysisReport.ts",
     "web/src/PolarResponse.tsx",
-    "web/src/phasorPlot.ts"
+    "web/src/phasorPlot.ts",
+    "web/src/Dataset.tsx",
+    "web/src/profileLocation.ts"
    ],
    "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
   },

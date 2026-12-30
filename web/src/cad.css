@@ -904,18 +904,25 @@
   gap: 6px;
   font-size: 12.5px;
 }
-.modelRow button[data-tag] span {
-  white-space: nowrap;
+.modelRow button[data-tag] > span:first-of-type {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-align: start;
+}
+.modelRow button[data-tag] small:empty {
+  display: none;
 }
 .modelRow .gripIcon {
   display: none;
 }
 .modelRow:hover .gripIcon {
   display: inline;
-  order: -1;
-  cursor: grab;
+  position: absolute;
+  inset-inline-start: 2px;
+  pointer-events: none;
   width: 12px;
-  margin-left: -13px;
   color: #7388a3;
 }
 .modelRow .failedIcon {

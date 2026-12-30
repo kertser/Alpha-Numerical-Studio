@@ -718,7 +718,7 @@ def material_keys(model):
     return MATERIAL if {"ec", "cd"}.intersection(interfaces) else MATERIAL[:3]
 
 
-AXISYMMETRIC = ("tds", "pde", "ec", "es", "mf", "ht")
+AXISYMMETRIC = ("tds", "pde", "ec", "es", "mf", "ht", "cd")
 AXIAL_EXCLUDED = ("mf.coil", "mf.pot", "mf.pmc")
 
 
@@ -936,7 +936,7 @@ def assign(state, model, scope, change, node):
         node = node or model.create("material", comp.child("materials"))
         source = material_snapshot(node) if same else presets.get(name, {})
         node.meta["material_snapshot"] = dict(source)
-        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if flow else "Custom solid")
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if flow else "Custom material")
         node.props.update(values={**source, **fields}, libname=name or "")
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
@@ -2564,6 +2564,10 @@ def inspect(state, model, db):
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
                                              restriction="Single axisymmetric domain. X is radius, Y is axial position.")
+        cell = "One stationary electrolyte. X is radius, Y is axial position. Electrode currents include the full revolution."
+        view["formulations"]["cd"].update(restriction=cell, boundaries=["cd.pot", "cd.es", "cd.ncd", "cd.sym"])
+        for key in ("ec", "es"):
+            view["formulations"][key]["restriction"] = formulations.ROUTES[key].restriction + " X is radius."
         label = "Axisymmetric magnetic fields · azimuthal vector potential"
         view["formulations"]["mf"].update(formulation=label, boundaries=[])
         for entry in view["physics"]:
@@ -2572,6 +2576,8 @@ def inspect(state, model, db):
                              features=[f for f in entry["features"] if f["kind"] not in AXIAL_EXCLUDED])
             if entry["kind"] == "ht":
                 entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
+            elif entry["kind"] == "cd":
+                entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", False)))
             elif entry["kind"] == "tds":
                 entry["description"] = "Diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
@@ -2641,7 +2647,9 @@ def inspect(state, model, db):
     except (Error, OSError, RuntimeError):
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
-    specs = [descriptor(k, planar=planar, circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
+    # Axisymmetric electrodes share fixed-surface controls and total-current
+    # units with 3D. Moving electrodes are planar only.
+    specs = [descriptor(k, planar=planar and not (axial and k == "cd.es"), circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k not in SOLID_ELECTRODE or comp.get("sdim") == "2D")
              and (k != "tds.esc" or "cd" in interfaces)]
@@ -2692,7 +2700,7 @@ def inspect(state, model, db):
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.kind != "acpr.efc" and bc.meta.get("assignment")
                         for i in bc.selection.entities}
             effective = [i for i in exterior if i not in explicit]
-        rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None, effective=effective, kind=kind_of(n), label=n.label, default=bool(n.meta.get("default")),
+        rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None, effective=effective, kind=kind_of(n), label=modeling.displayed_label(n), default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"),
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]

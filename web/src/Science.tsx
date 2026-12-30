@@ -260,6 +260,7 @@ export type Job = {
       imag_voltage_V?: number
       loss_W?: number
     }>
+    electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {
       tag: string
       label: string
@@ -2969,12 +2970,13 @@ export function Science({
                           // Older planar archives used current_A for a per-depth reaction sum.
                           // Use the sealed field dimension even when a different model is open.
                           const perDepth = electrode.current_A_per_m !== undefined ||
-                            result.fields?.some(field => field.name === 'phil' && field.dimension === 2)
+                            (!result.electrode_geometry && result.fields?.some(field => field.name === 'phil' && field.dimension === 2))
                           const unit = perDepth ? 'A/m' : 'A'
                           const target = electrode.target_A_per_m ?? electrode.target_A
                           return <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
                             {(electrode.current_A_per_m ?? electrode.current_A!).toExponential(6)} {unit}
+                            {result.electrode_geometry === '2Daxi' && ' · full revolution'}
                             {electrode.kinetic_A_m2 && (
                               <>
                                 {' '}

@@ -1,3 +1,4 @@
+import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
 import { fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
@@ -223,20 +224,21 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
   historyAxis?: 'time' | 'frequency'
 }) {
   const [statistics, report] = useState<Record<string, Measure>>()
+  const [bounds, setBounds] = useState<FieldBounds>()
   const [scope, allowIntegration] = useState<IntegrationScope>()
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
   const [failure, fail] = useState('')
   const request = useRef<AbortController>(null)
   useEffect(() => () => request.current?.abort(), [])
-  async function evaluate() {
+  async function evaluate(profile?: 'line' | 'arc') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     wait(true)
     fail('')
     try {
-      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; integration?: IntegrationScope }>({
+      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; bounds_m?: FieldBounds; integration?: IntegrationScope }>({
         op: 'nodal-statistics',
         run,
         artifact,
@@ -250,11 +252,27 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       select(result.quantities[0])
       allowIntegration(result.integration)
+      setBounds(result.bounds_m)
+      if (profile && result.bounds_m) {
+        const name = result.quantities[0]
+        openProfile(profile, result.bounds_m, name, result.statistics[name])
+      }
     } catch (e) {
       if (!controller.signal.aborted) fail(explain(e))
     } finally {
       if (!controller.signal.aborted) wait(false)
     }
+  }
+  function openProfile(shape: 'line' | 'arc', extent: FieldBounds, name: string, measurement: Measure) {
+    const location = profileLocation(extent, shape)
+    if (!location) return fail('Choose a field with a nonzero spatial extent.')
+    onAnalyze?.({
+      title: fieldLabel(field.name) + (field.name === name ? '' : ' · ' + name) +
+        (shape === 'arc' ? ' · circular profile' : ' · line profile'),
+      spec: { kind: 'profile', ...location,
+        source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+          frame: field.axes ? field.frame : undefined, name, derived: measurement.derived } },
+    })
   }
   const metric = statistics?.[selected]
   const ends = ['minimum', 'maximum'] as const
@@ -299,11 +317,18 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
   }
   return (
     <section aria-label={field.name + ' extrema'}>
-      {!statistics && (
-        <button disabled={busy} onClick={evaluate}>
-          {busy ? 'Evaluating…' : 'Locate extrema'}
-        </button>
-      )}
+      {!statistics && <button disabled={busy} onClick={() => evaluate()}>
+        {busy ? 'Evaluating…' : 'Locate extrema'}
+      </button>}
+      {onAnalyze && (!statistics || bounds) && <div className="engineering-actions">
+        {(['line', 'arc'] as const).map(shape => (
+          <button key={shape} type="button" disabled={busy}
+            title={statistics ? 'Use the selected quantity' : 'Use the first native quantity. Locate extrema for other components.'}
+            onClick={() => metric && bounds ? openProfile(shape, bounds, selected, metric) : void evaluate(shape)}>
+            {shape === 'arc' ? 'Circular profile…' : 'Line profile…'}
+          </button>
+        ))}
+      </div>}
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>

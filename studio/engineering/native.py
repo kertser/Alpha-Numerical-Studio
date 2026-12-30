@@ -479,6 +479,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         ph = model.component.child("physics.cd")
         bind_results(model, sol, mesh.geometry)
         extra["electrolyte_backend"] = _cd_backend(ph)
+        extra["electrode_geometry"] = model.component.get("sdim")
         extra["electrodes"] = []
         for surface in ph.children:
             if surface.kind in ("cd.es", "cd.ies") and surface.meta.get("assignment"):

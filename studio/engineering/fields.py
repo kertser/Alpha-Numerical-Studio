@@ -644,8 +644,11 @@ def samples(cmd, result, blob):
     with verified_array(cmd, result, blob) as (sol, record, array, source):
         indices = field_nodes(sol, record)
         if cmd.op == "nodal-statistics":
-            statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale, source, indices)
+            xyz = sol.topo.nodes * sol.scale
+            statistics = nodal_statistics(record, array, xyz, source, indices)
+            extent = xyz if indices is None else xyz[indices]
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
+                        bounds_m=[extent.min(axis=0).tolist(), extent.max(axis=0).tolist()],
                         quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record))
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")

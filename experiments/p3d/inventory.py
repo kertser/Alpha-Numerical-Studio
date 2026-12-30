@@ -303,6 +303,20 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_revolved_cell(rows):
+    for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
+                "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_electrodes.py::test_revolved_annulus"
+        row["interaction"] += " and experiments/p3d/design-review/annular-electrode.png"
+        row["limitation"] = row["limitation"].replace("Stationary planar or 3D", "Stationary planar, axisymmetric or 3D")
+        row["limitation"] += (" Axisymmetric qualification covers a fixed annular electrode with primary or "
+                              "Butler–Volmer kinetics and full-revolution total or mean-density control.")
+    row = rows["register:L10"]
+    row["implementation"] += ["web/src/Dataset.tsx", "web/src/profileLocation.ts"]
+    row["interaction"] += " and experiments/p3d/design-review/annular-profile.png"
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -784,6 +798,7 @@ def inventory(main, extended, baseline):
     record_optical_surfaces(ledger["rows"])
     record_polar_profiles(ledger["rows"])
     record_comb_cell(ledger["rows"])
+    record_revolved_cell(ledger["rows"])
     return ledger
 
 
