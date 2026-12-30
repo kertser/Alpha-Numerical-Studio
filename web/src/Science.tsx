@@ -74,6 +74,7 @@ type Spec = {
   variant?: Assignment['variant']
   variants?: { key: NonNullable<Assignment['variant']>; label: string; fields: Spec['fields'] }[]
   group?: string | null
+  assignment_group?: string | null
   title: string
   level?: Target
   fields: {
@@ -1066,19 +1067,43 @@ export function Science({
     }
     return ''
   }
-  const otherAssignments = (() => {
-    if (!reviewed || !spec?.level || level !== spec.level || !picked.length) return []
-    const ids = new Set(picked)
-    return info.rows.flatMap(r => {
-      if (r.node === row?.node) return []
-      const defaults = level === 'boundary' && r.effective
-      const explicit = r.assignment && r.selection?.level === level && r.selection.entities
-      const shared = (defaults || explicit || []).filter(i => ids.has(i))
-      return shared.length ? [
-        <p key={r.node}>{defaults ? 'Default' : 'Explicit'} · {r.label} · {shared.join(', ')}</p>,
-      ] : []
-    })
-  })()
+  const otherAssignments = []
+  const conflicts = []
+  if (spec?.level) {
+    const targetLevel = spec.level
+    let ids: Set<number>
+    try {
+      const draft = named ? info.named[named].numbers : numbers ? parseIds(numbers, allowedIds(spec)) : []
+      ids = new Set(draft)
+    } catch {
+      ids = new Set()
+    }
+    if (targetPick) ids = new Set(level === targetLevel ? picked : [])
+    if (ids.size) {
+      const groups = new Map<string, string | null | undefined>(
+        info.assignments.map(item => [item.kind, item.assignment_group]))
+      for (const r of info.rows) {
+        if (r.node === row?.node) continue
+        const defaults = targetLevel === 'boundary' && r.effective
+        const explicit = r.assignment && r.selection?.level === targetLevel && r.selection.entities
+        const shared = (defaults || explicit || []).filter(i => ids.has(i))
+        if (!shared.length) continue
+        const names = shared.slice(0, 12).join(', ') + (shared.length > 12 ? ' …' : '')
+        if (explicit && spec.assignment_group && groups.get(r.kind) === spec.assignment_group) {
+          conflicts.push(<div key={r.node}>{r.label} · {names}</div>)
+        } else {
+          otherAssignments.push(<p key={r.node}>{defaults ? 'Default' : 'Explicit'} · {r.label} · {names}</p>)
+        }
+      }
+    }
+  }
+  const overlap = conflicts.length > 0 && (
+    <div className="warning" role="status">
+      <strong>Conflicting assignments</strong>
+      {conflicts}
+      <p>Choose different targets or edit the existing assignment before solving.</p>
+    </div>
+  )
   const scopeIssue =
     spec?.kind === 'cd.er' && !surfaces.some((s) => s.node === electrodeId)
       ? surfaces.length
@@ -1291,6 +1316,7 @@ export function Science({
               {level === spec.level ? 'Clear' : 'Restore level'}
             </button>
           </div>
+          {overlap}
           {otherAssignments.length > 0 && <details>
             <summary>Other assignments · {otherAssignments.length}</summary>{otherAssignments}
           </details>}
@@ -1973,6 +1999,7 @@ export function Science({
                         <small>
                           Applied · {row?.selection?.entities.join(', ') || 'none'} · draft above
                         </small>
+                        {overlap}
                         {otherAssignments.length > 2 ? (
                           <details key={row?.node}>
                             <summary>Other assignments on selection · {otherAssignments.length}</summary>

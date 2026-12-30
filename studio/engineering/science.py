@@ -1905,6 +1905,13 @@ def negative_radius(bounds):
     return bounds[0] < -32*math.ulp(max(map(abs, bounds)))
 
 
+def assignment_group(kind):
+    """Explicit conditions in a group compete at the same level and entity."""
+    if kind in ("local.size", "mesh.distribution", "acpr.efc"):
+        return None
+    return kind if kind in ("solid.damp", "ht.fluid") else kind.split(".")[0]
+
+
 def issues(state, model, refs=None):
     scope = current(state, model)
     comp = model.component
@@ -2041,10 +2048,11 @@ def issues(state, model, refs=None):
         if kind_of(n) in ("local.size", "mesh.distribution"):
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
-        if n.kind == "acpr.efc":
+        group = assignment_group(n.kind)
+        if not group:
             continue  # Observation surfaces do not impose a boundary condition.
         for number in sel.entities:
-            key = (n.kind if n.kind in ("solid.damp", "ht.fluid") else n.kind.split(".")[0], number, sel.level)
+            key = (group, number, sel.level)
             if key in seen:
                 issue(f"Conflict on {sel.level} {number} between {seen[key].label} and {n.label}",
                       "assignment-conflict", node=n, field="selection",
@@ -2889,6 +2897,8 @@ def inspect(state, model, db):
             "Global size" if comp.child("mesh").child("mesh.mapped") else
             "Free triangles · linear" if linear_mesh(comp) else "Free triangles · quadratic")
     for item in specs:
+        if item.get("level") or item["kind"] == "local.size":
+            item["assignment_group"] = assignment_group(item["kind"])
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]
                                 if ("spf" in interfaces or not v["key"].startswith("flow_"))

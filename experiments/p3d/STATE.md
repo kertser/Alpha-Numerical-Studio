@@ -1043,3 +1043,8 @@ continues to work. On the preheater a canvas pick changed inlet edge 2 to
 edge 6 in a draft and kept an incomplete pressure expression. The 3D heat
 workflow verified Escape, Clear, Done and the local mesh size before
 generating its mesh. See design-review/pick-assignment.png.
+
+The editor now uses the same assignment groups as server preflight. In
+the stored heater project, picking the return as a second inlet flagged
+Oil return on edge 6 before applying. The thermal default on the same edge
+remained informational. Named sets and typed IDs use the same comparison.
