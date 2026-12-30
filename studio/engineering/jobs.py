@@ -323,9 +323,9 @@ def display_result(row):
     """Read-only projections of an already validated job. Never rewrite its seal."""
     result = decode(row["result"])
     if (row["op"] == "solve" and result.get("series")
-            and result.get("source", {}).get("quantity", {}).get("field") == "az_amplitude"):
-        from .fields import magnetic_catalogue
-        extras = magnetic_catalogue(result, row["artifact"], row["seal"])
+            and result.get("source", {}).get("quantity", {}).get("field") in ("az_amplitude", "pressure_amplitude")):
+        from .fields import harmonic_catalogue
+        extras = harmonic_catalogue(result, row["artifact"], row["seal"])
         for entry, records in zip(result["series"], extras):
             for field, statistics, projections in records:
                 if field["name"] not in entry["statistics"]:

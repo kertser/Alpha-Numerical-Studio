@@ -56,7 +56,7 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
 } & (
     | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
     | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
-    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' }
+    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'W/m^2' }
     | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
@@ -103,6 +103,9 @@ export type FieldSource = (
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
+  if (e?.field === 'acoustic_velocity') return 'Acoustic velocity · ' + (e.name === 'Magnitude' ? 'Phasor norm' : e.name)
+  if (e?.field === 'active_intensity') return 'Active intensity · ' + e.name
+  if (e?.field === 'reactive_intensity') return 'Reactive intensity · ' + e.name
   if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
   if (e?.field === 'phis') return 'Electrode potential'
   if (e?.field === 'phil') return 'Electrolyte potential'
@@ -395,6 +398,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'A/m',
             'Wb/m',
             'W/m^3',
+            'W/m^2',
             'Pa',
             'm/s',
             'm^2/s^2',
@@ -440,8 +444,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.evaluation.field !== 'sound_level' ||
               s.evaluation.name !== 'Sound pressure level'
             : !['m', 'Pa', 'Wb/m'].includes(s.quantity.unit) &&
+              ((['m/s', 'W/m^2'].includes(s.quantity.unit) && !s.evaluation?.derived) ||
               !['W/m^3:eddy_loss', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
-                'A/m^2:current_density_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field))
+                'm/s:acoustic_velocity', 'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
+                'A/m^2:current_density_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

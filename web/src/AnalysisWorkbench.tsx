@@ -12,7 +12,7 @@ import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
 import { caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
-import type { FieldSource } from './scene'
+import { fieldTitle, type FieldSource } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
 
@@ -105,7 +105,7 @@ function Position({ name, point, change }: {
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   if (spec.history_axis) {
     const electromagnetic = magneticVector(spec.source.field)
-    const vector = electromagnetic || spec.source.field === 'displacement_phasor'
+    const vector = electromagnetic || spec.source.field === 'displacement_phasor' || spec.source.field === 'acoustic_velocity'
     const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
       [`Re ${axis}`, `Im ${axis}`, `${axis} amplitude`].includes(spec.source.name)
     ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
@@ -128,7 +128,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
             <option value="imaginary">Imaginary part</option>
           </select>
         </EngineeringField>
-        {vector && spec.phasor && <EngineeringField label={electromagnetic ? 'Field component' : 'Displacement component'}>
+        {vector && spec.phasor && <EngineeringField label={spec.source.field === 'displacement_phasor' ? 'Displacement component' : 'Field component'}>
           <select value={component} onChange={e=>change({...spec,phasor_axis:e.target.value as ProfileAnalysis['phasor_axis']})}>
             {['x','y','z'].map(axis=><option key={axis} value={axis}>{axis.toUpperCase()}</option>)}
           </select>
@@ -693,23 +693,30 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
   responseView: ResponseView
   report: SeriesReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
-  const [active, select] = useState(() => Math.max(0, report.samples.findIndex((sample) => sample.value !== null)))
+  const [active, select] = useState(() => {
+    const anchor = report.samples.findIndex(sample => sample.frame === report.source.quantity.frame && sample.source)
+    return anchor >= 0 ? anchor : Math.max(0, report.samples.findIndex(sample => sample.value !== null))
+  })
   const [log, scale] = useState(false)
   const [logFrequency, scaleFrequency] = useState(false)
   const argument = report.axis === 'time' ? 'Time' : 'Frequency'
   const phase = report.phasor === 'phase'
-  const unit = phase ? '°' : report.source.quantity.unit
+  const polar = !!report.phasor && responseView.polar
+  const [unit, factor] = chartScale(phase ? '°' : report.source.quantity.unit,
+    polar ? 0 : Math.max(0, ...report.samples.map(sample => Math.abs(sample.value ?? 0))))
+  const samples = report.samples.map(sample => ({
+    ...sample, value: sample.value === null ? null : sample.value * factor,
+  }))
   const responseName = report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
-  }[report.phasor]].filter(Boolean).join(' ') : 'Value'
+  }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source)
   const index = Math.min(active, report.samples.length - 1)
-  const current = report.samples[index]
+  const current = samples[index]
   const values = report.samples.filter((sample) => sample.value !== null)
   const canLog = !phase && values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
   const canLogFrequency = report.axis === 'frequency' && report.samples.every((sample) => sample.coordinate > 0)
   const statistics = report.time_statistics
-  const polar = !!report.phasor && responseView.polar
-  const amplitudeUnit = report.source.quantity.unit
+  const amplitudeUnit = displayUnit(report.source.quantity.unit)
   const table = polar ? {
     headings: ['Frequency (Hz)', 'Frame', 'Peak (' + amplitudeUnit + ')', 'Phase (°)', 'Real (' + amplitudeUnit + ')',
       'Imaginary (' + amplitudeUnit + ')', 'Issue'],
@@ -717,7 +724,7 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
       complex?.phase, complex?.real, complex?.imaginary, complex?.amplitude === 0 ? 'Undefined phase at zero amplitude' : issue]),
   } : {
     headings: [`${argument} (${report.axis_unit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
-    rows: report.samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
+    rows: samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
   }
   return (
     <>
@@ -730,10 +737,10 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
         ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
-        ['Time RMS', statistics ? reading(statistics.rms, unit) : ''],
-        ['Time standard deviation', statistics ? reading(statistics.standard_deviation, unit) : ''],
-        ['Time mean', statistics ? reading(statistics.mean, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
+        ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
+        ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       <div className="analysis-chart-tools">
@@ -750,7 +757,7 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
           onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
       </div>
       {polar ? <PolarResponse report={report} active={index} select={select} /> :
-      <XYChart separateMarkers={phase} series={[{ label: responseName, samples: report.samples }]} active={index} select={select} unit={unit}
+      <XYChart separateMarkers={phase} series={[{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />}
       <label className="analysis-cursor">Frame
@@ -776,10 +783,21 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
 function NumericalTable({ table, active, choose }: {
   table: ReturnType<typeof resultTable>; active?: number; choose: (index: number) => void
 }) {
+  const container = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const pane = container.current
+    const row = pane?.querySelector('tr[aria-current="true"]')
+    if (!pane || !row) return
+    const bounds = pane.getBoundingClientRect()
+    const target = row.getBoundingClientRect()
+    const top = bounds.top + (pane.querySelector('thead')?.getBoundingClientRect().height ?? 0)
+    if (target.top < top) pane.scrollTop += target.top - top
+    else if (target.bottom > bounds.top + pane.clientHeight) pane.scrollTop += target.bottom - bounds.top - pane.clientHeight + 2
+  }, [active])
   const show = (value: typeof table.rows[number][number]) =>
     typeof value === 'number' ? describe(value) : value ?? '—'
   return (
-    <div className="analysis-table" role="region" tabIndex={0} aria-label="Numerical result table">
+    <div ref={container} className="analysis-table" role="region" tabIndex={0} aria-label="Numerical result table">
       <table>
         <thead><tr>{table.headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
         <tbody>

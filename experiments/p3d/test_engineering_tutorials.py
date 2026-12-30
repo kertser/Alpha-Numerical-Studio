@@ -109,6 +109,28 @@ def check_silencer(project):
         assert amplitude[xyz[:, 0] > .599999].mean() == pytest.approx(1 / abs(pair[0]), rel=.08)
 
 
+def verify_silencer_history(editor, job):
+    frame = editor.call("run", run=job["run"])["result"]["series"][0]
+
+    def response(key, name, **options):
+        field = next(f for f in frame["fields"] if f["name"] == key)
+        source = dict(run=job["run"], revision=frame["source"]["revision"], artifact=frame["source"]["artifact"],
+                      field=key, name=name, derived=True, frame=0, mesh=field["mesh"], checksum=field["hash"])
+        spec = dict(kind="profile", source=source, start_m=[.58, 0, 0], history_axis="frequency", **options)
+        samples = editor.call("evaluate-analysis", spec=spec)["samples"]
+        assert [s["coordinate"] for s in samples] == [100, 200, 286, 350, 450, 572, 650]
+        return np.array([s["value"] for s in samples])
+
+    pressure = response("acoustic_phasor", "Magnitude")
+    active = response("active_intensity", "x")
+    reactive = response("reactive_intensity", "x")
+    velocity = response("acoustic_velocity", "x amplitude", phasor="amplitude", phasor_axis="x")
+    impedance = 1.204 * 343.2
+    np.testing.assert_allclose(velocity, pressure / impedance, rtol=.003)
+    np.testing.assert_allclose(active, pressure**2 / (2 * impedance), rtol=.003)
+    assert np.max(abs(reactive / active)) < .001
+
+
 @pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),
                                        ("silencer", check_silencer), ("copper-link", check_link),
                                        ("bushing", check_bushing), ("splitter", check_splitter)])
@@ -125,6 +147,8 @@ def test_engineering_lesson(tmp_path, key, check):
             verify_meridian(service, job, axial=False)
         if key == "splitter":
             verify_velocity(service, job)
+        if key == "silencer":
+            verify_silencer_history(editor, job)
         check(project)
 
 

@@ -15,6 +15,9 @@ const catalogue = new Map<string, Description>([
   ['flux_density', ['Magnetic flux density', 'mf.normB', 'B']],
   ['magnetic_potential', ['Magnetic vector potential', 'mf.Az', 'A_phi']],
   ['current_density', ['Current density', 'mf.normJ', 'J']],
+  ['acoustic_velocity', ['Acoustic particle velocity', 'acpr.v', 'harmonic phasor amplitude phase sound']],
+  ['active_intensity', ['Active acoustic intensity', 'acpr.I', 'sound energy flux time averaged']],
+  ['reactive_intensity', ['Reactive acoustic intensity', 'acpr.Q', 'sound energy flux quadrature']],
   ['sound_level', ['Sound pressure level', 'acpr.Lp', 'SPL decibels']],
   ['flux_density_phasor', ['Magnetic flux density phasor', 'mf.B', 'complex harmonic induction Bx By Bz']],
   ['magnetic_field_phasor', ['Magnetic field strength phasor', 'mf.H', 'complex harmonic Hx Hy Hz']],
@@ -75,6 +78,10 @@ export const displayUnit = (unit: string) =>
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number): [string, number] {
+  if (peak > 0 && peak < 1) {
+    if (unit === 'W/m^2') return ['mW/m²', 1000]
+    if (unit === 'm/s') return ['mm/s', 1000]
+  }
   if (unit === 'm' && peak > 0) {
     if (peak < 1e-6) return ['nm', 1e9]
     if (peak < .001) return ['µm', 1e6]

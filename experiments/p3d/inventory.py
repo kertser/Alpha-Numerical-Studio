@@ -313,6 +313,16 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_acoustic_vectors(rows):
+    for key in ("node:physics.acpr", "node:acpr.soft", "node:acpr.pwr"):
+        row = rows[key]
+        row["implementation"] += ["web/src/AnalysisWorkbench.tsx", "web/src/Dataset.tsx"]
+        row["interaction"] = ((row["interaction"] + " and ") if row["interaction"] else "") + (
+            "experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png")
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history"
+        row["limitation"] += " Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
+
+
 def record_interval_rates(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -1006,6 +1016,7 @@ def inventory(main, extended, baseline):
     record_ray_profile(ledger["rows"])
     record_chemical_volume(ledger["rows"])
     record_interval_rates(ledger["rows"])
+    record_acoustic_vectors(ledger["rows"])
     return ledger
 
 

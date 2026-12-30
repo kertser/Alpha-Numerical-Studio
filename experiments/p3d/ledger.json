@@ -19213,16 +19213,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d and experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
   },
   "node:acpr.pressure": {
    "main": {
@@ -19422,16 +19424,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history",
+   "interaction": "experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
   },
   "node:acpr.swr": {
    "main": {
@@ -19662,16 +19666,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d",
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d and experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "studio/engineering/native.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
   },
   "node:tds.tp": {
    "main": {

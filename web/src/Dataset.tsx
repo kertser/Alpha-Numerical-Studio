@@ -906,6 +906,14 @@ export function DatasetView({
               ]}
             />
           )}
+          {field.name === 'acoustic_velocity' && <p>
+            Peak phasor from the pressure gradient, exp(+iωt). Magnitude is the complex vector norm.
+            Check mesh sensitivity near edges.
+          </p>}
+          {['active_intensity', 'reactive_intensity'].includes(field.name) && <p>
+            {field.name === 'active_intensity' ? 'Real' : 'Imaginary'} part of ½ p v*.
+            Select a signed component to check direction. Magnitude has no sign.
+          </p>}
           {magneticVector(field.name) && (
             <p>Elmer averages these nodal vectors across material interfaces. Check mesh sensitivity near gaps
               and corners. Magnitude is the complex vector norm. Use a component for amplitude or phase.</p>

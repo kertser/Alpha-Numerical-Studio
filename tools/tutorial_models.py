@@ -163,6 +163,7 @@ TUTORIALS = {
         ("Inspect chamberHalfHeight, the 1 Pa inlet and the plane-wave radiation boundary.",
          "Mesh and solve the frequency study. Display acoustic pressure magnitude.",
          "Evaluate Tutorial plot · Outlet pressure response. Select 286 Hz and show the saved frame.",
+         "Evaluate Outlet active intensity. Compare the x component at 286 Hz (0.243 mW/m²) and 572 Hz (1.21 mW/m²).",
          "Reduce the expansion ratio, rebuild and compare the outlet response at the same frequencies."),
         "silencer", "Intermediate", "Engineering tutorials",
     ),

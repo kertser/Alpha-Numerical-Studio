@@ -92,6 +92,17 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       },
     }]
   }
+  if (args[0] === 'silencer' && spec.kind === 'profile') {
+    const intensity = args[1].fields?.find(item => item.name === 'active_intensity' && item.unit === 'W/m^2'
+      && item.association === 'point' && item.mesh === spec.source.mesh && item.frame === spec.source.frame)
+    if (intensity) return [main, {
+      title: 'Outlet active intensity',
+      spec: {
+        kind: 'profile', start_m: [.58, 0, 0], count: 65, history_axis: 'frequency',
+        source: { ...spec.source, field: intensity.name, name: 'x', checksum: intensity.hash, derived: true },
+      },
+    }]
+  }
   if (args[0] === 'gapped-core' && spec.kind === 'profile') {
     const h = args[1].fields?.find(item => item.name === 'magnetic_field_phasor' &&
       item.unit === 'A/m' && item.association === 'point' && item.axes?.frequency_Hz !== undefined)

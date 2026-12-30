@@ -22,6 +22,7 @@ def test_duct(tmp_path, termination):
         if planar:
             a.insert("rectangle", w="1[m]", h="50[mm]")
         else:
+            a.edit("component", dimension="3D")
             a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
         a.prepare()
         a.assign("material", [1], library="Air")
@@ -68,7 +69,8 @@ def test_duct(tmp_path, termination):
         result = a.call("run", run=job["run"])["result"]
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
         for i, (row, f) in enumerate(zip(result["series"], [100, 200], strict=True)):
-            field, level = row["fields"]
+            field, level, velocity_field, active_field, reactive_field = row["fields"]
+            assert [r["unit"] for r in (velocity_field, active_field, reactive_field)] == ["m/s", "W/m^2", "W/m^2"]
             assert level["unit"] == "dB" and level["alias"] == "acpr.Lp"
             assert field["axes"]["frequency_Hz"] == f and field["unit"] == "Pa"
             args = dict(**addr, mesh=field["mesh"], field=field["name"], checksum=field["hash"], frame=i)
@@ -87,8 +89,41 @@ def test_duct(tmp_path, termination):
             assert levels["derived"] and levels["source"]["quantity"]["unit"] == "dB"
             maximum = 20*np.log10(np.abs(real + 1j*imag).max()/np.sqrt(2)/20e-6)
             assert levels["maximum"]["value"] == pytest.approx(maximum, abs=1e-9)
+            if termination in ("soft", "pwr"):
+                def vector(record):
+                    key = dict(args, field=record["name"], checksum=record["hash"])
+                    columns = 3 + len(record["components"])
+                    raw = [a.call("native-samples", **key, start=j, count=min(1024, count-j))["binary"]
+                           for j in range(0, count, 1024)]
+                    return np.frombuffer(b"".join(map(base64.b64decode, raw)), dtype="<f8").reshape(-1, columns)[:, 3:]
+
+                velocity = vector(velocity_field)
+                vx = velocity[:, 0] + 1j * velocity[:, 3]
+                intensity = vector(active_field) + 1j * vector(reactive_field)
+                impedance = 1.204 * 343.2
+                expected_v = (-1j * np.cos(k * (1-x)) / np.sin(k)
+                              if termination == "soft" else exact) / impedance
+                expected_i = 0.5 * exact * expected_v.conj()
+                relative_v = np.linalg.norm(vx - expected_v) / np.linalg.norm(expected_v)
+                relative_i = np.linalg.norm(intensity[:, 0] - expected_i) / np.linalg.norm(expected_i)
+                print("velocity/intensity relative L2", f, relative_v, relative_i, flush=True)
+                assert relative_v < .003 and relative_i < .003
+                if termination == "soft":
+                    assert np.max(np.abs(intensity.real)) < 1e-8
+                else:
+                    assert np.all(intensity[:, 0].real > 0)
             error = np.max(np.abs(real + 1j*imag - exact))
             print(termination, f, error, imag[x.argmax()], flush=True)
             assert error < 2e-2
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
             assert row["source"]["field_hash"].encode() in packet
+
+
+def test_acoustic_density():
+    from studio.engineering.fields import acoustic_density
+
+    deck = "Material 1\n  Density = Real 1.204e0\nEnd\n"
+    assert acoustic_density(deck.replace("\n", "\r\n")) == 1.204
+    for invalid in ("", deck * 2, deck.replace("End", "Density = Variable Time\nEnd"),
+                    deck.replace("1.204e0", "0"), deck.replace("1.204e0", "1e999")):
+        assert acoustic_density(invalid) is None

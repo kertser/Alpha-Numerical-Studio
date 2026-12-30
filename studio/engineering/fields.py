@@ -27,7 +27,13 @@ EM_VECTORS = {
     "current_density_phasor": ("mf.J", "current density", "A/m^2"),
 }
 VECTOR_PARTS = ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]
-POINT = {**MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+ACOUSTIC_VECTORS = {
+    "acoustic_velocity": ("acpr.v", "m/s", VECTOR_PARTS),
+    "active_intensity": ("acpr.I", "W/m^2", XYZ),
+    "reactive_intensity": ("acpr.Q", "W/m^2", XYZ),
+}
+PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity"}
+POINT = {**ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -79,6 +85,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in ACOUSTIC_VECTORS:
+        observed = ACOUSTIC_VECTORS[name][1]
     elif name in EM_VECTORS:
         from studio.core.results import CATALOG
         _, stem, observed = EM_VECTORS[name]
@@ -133,6 +141,10 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Derived RMS pressure level re 20 µPa, floor 1e-30 Pa"
+    elif name in ACOUSTIC_VECTORS:
+        vectors = acoustic_vectors(sol, frame)
+        require(name in vectors, "field-mismatch")
+        array, layout = vectors[name]
     elif name == "acoustic_phasor":
         # ResultOutputSolver can publish the two pressure components separately.
         # Solution.arrays normalizes those and packed vectors to the same node order.
@@ -305,10 +317,58 @@ def solution_archive(blob, source):
             (folder / name[len(prefix):]).write_bytes(archive.read(name))
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
+        sif = prefix + "case.sif"
+        if (sol.kind == "study.freq" and sol.meta.get("physics") == ["acpr"] and sif in archive.namelist()
+                and archive.getinfo(sif).file_size <= 4 << 20):
+            sol.acoustic_density = acoustic_density(archive.read(sif).decode("utf-8", errors="replace"))
         if sol.moving:
             sol.flux_boundaries = set(sol.meta["flux_boundaries"])
             require(sol.flux_boundaries and sol.flux_boundaries <= set(sol.topo.bnd), "field-mismatch")
         yield sol
+
+
+def acoustic_density(deck):
+    """Accept only one homogeneous, constant-density Helmholtz material."""
+    if len(re.findall(r"(?im)^[ \t]*Material[ \t]+\d+[ \t]*\r?$", deck)) != 1:
+        return None
+    blocks = re.findall(r"(?ims)^[ \t]*Material[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
+    if len(blocks) != 1 or len(re.findall(r"(?im)^[ \t]*Density\b", blocks[0])) != 1:
+        return None
+    entries = re.findall(r"(?im)^[ \t]*Density[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", blocks[0])
+    if len(entries) != 1:
+        return None
+    try:
+        density = float(entries[0])
+    except ValueError:
+        return None
+    return density if np.isfinite(density) and density > 0 else None
+
+
+def acoustic_vectors(sol, frame):
+    # Peak amplitudes, exp(+iωt). Use the same pressure recovery as ExteriorField,
+    # differentiating in metres. No particle-velocity estimate across materials.
+    density = getattr(sol, "acoustic_density", None)
+    frequency = sol.frames[frame].value
+    if (not density or sol.meta.get("physics") != ["acpr"] or sol.kind != "study.freq"
+            or sol.meta.get("axi") or len(sol.topo.bulk) != 1 or not np.isfinite(frequency) or frequency <= 0):
+        return {}
+    wave = sol.arrays(frame).get("pressure wave")
+    if wave is None or wave.ndim != 2 or wave.shape[1] < 2:
+        return {}
+    grid = sol.bulk_grid().copy()
+    grid.points = np.asarray(sol.topo.nodes, dtype=float) * sol.scale
+    grid.point_data["wave"] = np.ascontiguousarray(wave[:, :2], dtype=float)
+    gradient = grid.compute_derivative(scalars="wave", gradient="grad").point_data["grad"]
+    if gradient.shape != (len(wave), 6) or not np.isfinite(gradient).all():
+        return {}
+    v = 1j * (gradient[:, :3] + 1j * gradient[:, 3:]) / (2 * np.pi * frequency * density)
+    intensity = 0.5 * (wave[:, 0] + 1j * wave[:, 1])[:, None] * v.conj()
+    if not np.isfinite(v).all() or not np.isfinite(intensity).all():
+        return {}
+    method = f"Recovered nodal pressure gradient, density {density:g} kg/m³"
+    return {"acoustic_velocity": (np.column_stack([v.real, v.imag]), method),
+            "active_intensity": (intensity.real.copy(), method),
+            "reactive_intensity": (intensity.imag.copy(), method)}
 
 
 def harmonic_vector(grid, stem, count):
@@ -329,7 +389,7 @@ _vector_catalogues = OrderedDict()
 _vector_lock = Lock()
 
 
-def magnetic_catalogue(result, blob, seal):
+def harmonic_catalogue(result, blob, seal):
     import pyvista as pv
     from .contracts import decode, encode
 
@@ -341,25 +401,36 @@ def magnetic_catalogue(result, blob, seal):
     extras = []
     with solution_archive(blob, result["source"]) as sol:
         require(len(sol.frames) == len(frames) and sol.kind == "study.freq", "field-mismatch")
-        if sol.meta.get("axi") or sol.sdim != 2 or sol.meta["physics"] not in (["mf"], ["mf", "cir"]):
+        acoustic = sol.meta.get("physics") == ["acpr"]
+        if not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
-            az = next((f for f in entry["fields"] if f["name"] == "az_phasor"), None)
-            if not az:
+            origin = "acoustic_phasor" if acoustic else "az_phasor"
+            base = next((f for f in entry["fields"] if f["name"] == origin), None)
+            if not base:
                 return []
             path = Path(sol.frames[index].file)
-            require(az["frame"] == index and az["native"] == digest(path.read_bytes())
-                    and az["mesh"] == entry["source"]["mesh_hash"] == result["source"]["mesh_hash"],
+            require(base["frame"] == index and base["native"] == digest(path.read_bytes())
+                    and base["mesh"] == entry["source"]["mesh_hash"] == result["source"]["mesh_hash"],
                     "field-mismatch")
             grid = pv.read(path)
             require_native_order(grid.points, sol.topo.nodes, sol.scale)
+            if acoustic:
+                vectors = acoustic_vectors(sol, index)
+                if vectors:
+                    pressure = sol.arrays(index)["pressure wave"][:, :2]
+                    validate(base, pressure, len(sol.topo.nodes))
+                    require(base["axes"]["frequency_Hz"] == sol.frames[index].value, "field-mismatch")
+            else:
+                vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), stem + " re, im")
+                           for key, (_, stem, _) in EM_VECTORS.items()}
             records = []
-            for key, (alias, stem, unit) in EM_VECTORS.items():
-                values = harmonic_vector(grid, stem, len(sol.topo.nodes))
+            for key, (values, layout) in vectors.items():
                 if values is None:
                     continue
-                record = dict(az, name=key, alias=alias, components=VECTOR_PARTS, unit=unit,
-                              layout=stem + " re, im", hash=digest(values.astype("<f8").tobytes()))
+                alias, unit, components = POINT[key]
+                record = dict(base, name=key, alias=alias, components=components, unit=unit,
+                              layout=layout, hash=digest(values.astype("<f8").tobytes()))
                 validate(record, values, len(sol.topo.nodes))
                 projections = {
                     name: dict(derived=derived, hash=digest(column.astype("<f8").tobytes()),
@@ -407,7 +478,7 @@ def nodal_columns(record, values, xyz):
         derived["Mean normal stress (tension positive)"] = (xx + yy + zz) / 3
     elif record["name"] in ("az_phasor", "acoustic_phasor"):
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
-    elif record["name"] == "displacement_phasor" or record["name"] in EM_VECTORS:
+    elif record["name"] in PHASOR_VECTORS:
         derived["Magnitude"] = np.hypot.reduce(values, axis=1)
         for i, axis in enumerate(XYZ):
             derived[axis+" amplitude"] = np.hypot(values[:, i], values[:, i+3])
@@ -416,7 +487,7 @@ def nodal_columns(record, values, xyz):
 
     for name, column in {**derived, **columns}.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -506,7 +577,12 @@ def interpolate(sol, record, column, points):
     return values, mask & np.isfinite(values).reshape(len(mask), -1).all(axis=1)
 
 
-def nodal_method(derived):
+def nodal_method(derived, field):
+    if field in ACOUSTIC_VECTORS:
+        quantity = {"active_intensity": "Re(p v*)/2", "reactive_intensity": "Im(p v*)/2",
+                    "acoustic_velocity": "v = i∇p/(ρω)"}[field]
+        return f"{quantity} at nodes from recovered pressure gradients, exp(+iωt). Interpolate on original elements."
+
     return ("Nodal invariant interpolated on original elements" if derived else
             "Nodal interpolation on original elements")
 
@@ -631,10 +707,11 @@ def point_history(spec, result, blob):
             rows.append(row)
     require(anchor_source is not None, "field-mismatch")
     report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit, xyz_m=spec.start_m,
-                  method=nodal_method(spec.source.derived), samples=rows)
+                  method=nodal_method(spec.source.derived, spec.source.field), samples=rows)
     if spec.phasor:
+        recovery = "Nodal v = i∇p/(ρω). " if spec.source.field == "acoustic_velocity" else ""
         report.update(phasor=spec.phasor, phasor_axis=spec.phasor_axis,
-                      method="Interpolate real and imaginary components before reduction. "
+                      method=recovery + "Interpolate real and imaginary components before reduction. "
                              "Peak phasors Re(U exp(+iωt)), principal phase in degrees. "
                              "RMS = amplitude / √2.")
     if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
@@ -728,7 +805,7 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
         rows = [dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
                 for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
         profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
-                       descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres")
+                       descriptor=record, method=nodal_method(cmd.derived, record["name"]), coordinates="Cartesian metres")
         if len(points) == 1 and valid[0] and cmd.field in EM_VECTORS:
             elements = magnetic_elements(sol, record, start, cmd)
             if elements:
@@ -768,7 +845,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         if plate:
             require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
             values = np.column_stack((np.zeros((len(values), 2)), values))
-        elif record["name"] == "displacement_phasor" or record["name"] in EM_VECTORS:
+        elif record["name"] == "displacement_phasor":
             # Re(U exp(i omega t)); the selected phase is a visualization parameter.
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)
@@ -817,6 +894,8 @@ def integrate(spec, project, result, blob):
         method = "VTK integration of the archived nodal field in SI geometry."
         if spec.source.derived:
             method += " Derived values are evaluated at nodes before integration."
+        if record["name"] in ACOUSTIC_VECTORS:
+            method += " Recovered from nodal pressure gradients. A component integral is not an outward flux."
         if spec.revolved:
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
