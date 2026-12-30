@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['labyrinth', { title: 'Central passage', field: 'concentration', count: 97,
+    start_m: [.03, -.012, 0], end_m: [.03, .012, 0] }],
   ['pot-magnet', { title: 'Air gap flux density', field: 'flux_density', count: 121,
     start_m: [0, .026, 0], end_m: [.03, .026, 0] }],
   ['comb-cell', { title: 'Central gap potential', field: 'phil', count: 73,

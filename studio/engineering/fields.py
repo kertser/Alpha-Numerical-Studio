@@ -653,7 +653,54 @@ def integrate(spec, project, result, blob):
                     integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}")
 
 
-def samples(cmd, result, blob):
+def diffusion_ports(sol, record, state):
+    """Sum signed Dirichlet reactions once per port, including corner nodes."""
+    from studio.core.model import selection_entities
+    from . import domain, science
+
+    if (sol.meta.get("physics") != ["tds"] or sol.meta.get("axi") or sol.moving or
+            record["study"] != "study.stationary" or selection(record) != "all domains"):
+        return
+    model = domain.model_at(state)
+    component = domain.resolve(model, state["ids"], record["component"])
+    physics = component.child("physics.tds")
+    if not physics or not physics.enabled or component.tag != sol.meta.get("comp"):
+        return
+    law = physics.child("tds.tp")
+    if not law or law.get("mig") or law.get("usrc") != "user":
+        return
+    inputs = science.evaluate(model).get(law.tag, {})
+    if any(inputs.get(key, {}).get("si") != 0 for key in ("ux", "uy", "uz")[:sol.sdim]):
+        return
+    loads = sol.arrays(0).get("concentration loads")
+    if loads is None or loads.shape != (len(sol.topo.nodes),) or not np.isfinite(loads).all():
+        return
+    used = np.zeros(len(loads), dtype=bool)
+    rows = []
+    for node in physics.children:
+        if not node.enabled:
+            continue
+        if node.kind not in {"tds.conc", "tds.init", "tds.tp", "tds.nf", "tds.sym"}:
+            return
+        if node.kind != "tds.conc" or node.selection is None:
+            continue
+        ids = sorted(set(selection_entities(node, sol.meta)))
+        if not ids or not set(ids) <= sol.topo.bnd.keys():
+            return
+        indices = np.unique(np.concatenate([cells.ravel() for b in ids for _, cells in sol.topo.bnd[b]]))
+        if not len(indices) or used[indices].any():
+            return  # Shared nodal reactions cannot be split uniquely between ports.
+        used[indices] = True
+        outward = -float(loads[indices].sum())
+        if not np.isfinite(outward):
+            return
+        rows.append(dict(boundaries=ids, outward=outward))
+    if rows:
+        return dict(unit="mol/(m·s)" if sol.sdim == 2 else "mol/s", rows=rows,
+                    net=sum(r["outward"] for r in rows))
+
+
+def samples(cmd, result, blob, *, diffusion_state=None):
     """Return exact node rows from native arrays. Never interpolate across cells."""
     with verified_array(cmd, result, blob) as (sol, record, array, source):
         indices = field_nodes(sol, record)
@@ -662,6 +709,7 @@ def samples(cmd, result, blob):
             statistics = nodal_statistics(record, array, xyz, source, indices)
             extent = xyz if indices is None else xyz[indices]
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
+                        ports=diffusion_ports(sol, record, diffusion_state) if diffusion_state is not None else None,
                         bounds_m=[extent.min(axis=0).tolist(), extent.max(axis=0).tolist()],
                         quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record))
         end = cmd.start + cmd.count

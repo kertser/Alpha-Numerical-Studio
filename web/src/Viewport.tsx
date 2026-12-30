@@ -1,3 +1,4 @@
+import { displayUnit } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
 import { metricNames, sameMap } from './scene'
@@ -1095,7 +1096,7 @@ export function Viewport(props: Props) {
             )}
             {mode && values && palette && layer.metric !== 'quality' && (
               <div className="legend">
-                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : unit.replaceAll('^3', '³').replaceAll('^2', '²')}</b>
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : displayUnit(unit)}</b>
                 <div
                   className="scale"
                   style={{

@@ -1,6 +1,7 @@
+import { useDisplay } from './Display'
 import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
-import { fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
+import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { tutorialAnalysis } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
@@ -215,6 +216,11 @@ export type Dataset = {
 }
 type Field = NonNullable<Dataset['fields']>[number]
 type Address = { client: Client; run: string; artifact: string; revision: number }
+type DiffusionPorts = {
+  unit: string
+  rows: { boundaries: number[]; outward: number }[]
+  net: number
+}
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
 type Plot = { plot: (source: FieldSource) => void }
@@ -225,6 +231,8 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
 }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [bounds, setBounds] = useState<FieldBounds>()
+  const display = useDisplay()
+  const [ports, showPorts] = useState<DiffusionPorts>()
   const [scope, allowIntegration] = useState<IntegrationScope>()
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
@@ -238,7 +246,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
     wait(true)
     fail('')
     try {
-      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; bounds_m?: FieldBounds; integration?: IntegrationScope }>({
+      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; bounds_m?: FieldBounds; integration?: IntegrationScope; ports?: DiffusionPorts }>({
         op: 'nodal-statistics',
         run,
         artifact,
@@ -251,6 +259,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       select(result.quantities[0])
+      showPorts(result.ports)
       allowIntegration(result.integration)
       setBounds(result.bounds_m)
       if (profile && result.bounds_m) {
@@ -317,8 +326,28 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
   }
   return (
     <section aria-label={field.name + ' extrema'}>
+      {ports && (
+        <section className="port-rates" aria-label="Diffusion ports">
+          <h4>Outward transfer · {ports.unit}</h4>
+          <PropertyFacts rows={[
+            ...ports.rows.map(({ boundaries, outward }): [string, string] => [
+              'Boundary ' + boundaries.join(', '), display.number(outward),
+            ]),
+            ['Net outward', display.number(ports.net)],
+          ]} />
+          <small>Fixed concentration · negative enters the domain. Summed Elmer nodal reactions
+            {field.dimension === 2 ? ' per metre of depth' : ''}.</small>
+          <button type="button" onClick={() => {
+            const csv = ['run,revision,artifact,mesh,field_checksum,boundaries,outward,unit',
+              ...ports.rows.map(row => [run, revision, artifact, field.mesh, field.hash,
+                row.boundaries.join(' '), row.outward, ports.unit].join(','))].join('\n')
+            download(new Blob([csv], { type: 'text/csv' }), run + '-diffusion-ports.csv')
+          }}>Export port rates CSV</button>
+        </section>
+      )}
       {!statistics && <button disabled={busy} onClick={() => evaluate()}>
-        {busy ? 'Evaluating…' : 'Locate extrema'}
+        {busy ? 'Evaluating…' : field.name === 'concentration' && !historyAxis ?
+          'Locate extrema · check port rates' : 'Locate extrema'}
       </button>}
       {onAnalyze && (!statistics || bounds) && <div className="engineering-actions">
         {(['line', 'arc'] as const).map(shape => (
@@ -329,6 +358,10 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
           </button>
         ))}
       </div>}
+      {statistics && field.name === 'concentration' && !historyAxis && !ports && (
+        <small>Port rates require archived nodal reactions, separate fixed-concentration boundaries
+          and stationary diffusion in a stagnant Cartesian model without reactions or prescribed fluxes.</small>
+      )}
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
         <>
@@ -351,7 +384,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
             <p key={end}>
               {end === 'minimum' ? 'Minimum' : 'Maximum'} ·{' '}
               <b>
-                {metric[end].value.toPrecision(7)} {field.unit}
+                {metric[end].value.toPrecision(7)} {displayUnit(field.unit)}
               </b>
               <br />
               Node {metric[end].node} · XYZ (m){' '}
@@ -485,7 +518,7 @@ export function DatasetView({
   const scopedName = (field: Field) => [nameOf(field),
     (field.layout === 'Elmer domain potential' || field.layout === 'Derived electrolyte domain heating') &&
       field.regions?.length && `Domain ${field.regions.join(', ')}`].filter(Boolean).join(' · ')
-  const representation = (field: Field) => [scopedName(field), field.unit, field.association].filter(Boolean).join(' · ')
+  const representation = (field: Field) => [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
   const lesson = workbench && tutorialAnalysis(document.documentElement.dataset.tutorial ?? '', data,
     run, artifact, revision, historyAxis)
@@ -530,7 +563,7 @@ export function DatasetView({
           {workbench && <PropertyFacts rows={[
             ['Native field', field.name],
             ['Symbol', fieldSymbol(field.name) ?? ''],
-            ['Unit', field.unit || 'Unspecified'],
+            ['Unit', displayUnit(field.unit) || 'Unspecified'],
             ['Association', associationName(field.association)],
             ['Components', field.components.join(', ')],
             ['Source', field.layout ?? ''],

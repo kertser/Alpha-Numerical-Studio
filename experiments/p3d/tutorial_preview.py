@@ -25,6 +25,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
         "splitter": ("velocity", 1, "Speed · mm/s"),

@@ -65,3 +65,7 @@ export function matchesField(
   const words = text.split(/[\s._]+/)
   return terms.every((term) => (term.length === 1 ? words.includes(term) : text.includes(term)))
 }
+
+// Keep archive expressions and machine-readable exports in their native syntax.
+export const displayUnit = (unit: string) =>
+  unit.replace(/\^([23])(?![\d.])/g, (_, power) => power === '2' ? '²' : '³')

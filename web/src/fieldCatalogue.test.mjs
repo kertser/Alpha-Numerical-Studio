@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { matchesField, fieldLabel } from './fieldCatalogue.ts'
+import { matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
 
 test('native names, symbols, units and derived quantities find the archived parent field', () => {
   const match = (query, name, unit = '', components = []) =>
@@ -13,4 +13,9 @@ test('native names, symbols, units and derived quantities find the archived pare
   assert(match('acpr.absp imaginary', 'acoustic_phasor', 'Pa', ['Real', 'Imaginary']))
   assert(match('unknown', 'unknown_native_field'))
   assert.equal(fieldLabel('custom_solver_field'), 'custom_solver_field')
+})
+
+test('SI display exponents never rewrite longer powers', () => {
+  assert.equal(displayUnit('mol/(m^2*s) · mol/m^3'), 'mol/(m²*s) · mol/m³')
+  assert.equal(displayUnit('m^20 m^2.5'), 'm^20 m^2.5')
 })

@@ -190,6 +190,13 @@ class Service(Workspace):
                 row = jobs.get(db, cmd.run)
                 require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
+                diffusion_state = None
+                if isinstance(cmd, contracts.NodalStatistics) and cmd.field == "concentration":
+                    intent = decode(row["intent"])
+                    if not intent.get("sweep"):
+                        _, state = load(db, cmd.revision)
+                        if intent.get("input_hash") == digest(state):
+                            diffusion_state = state
             result = decode(row["result"])
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
@@ -197,7 +204,7 @@ class Service(Workspace):
             if isinstance(cmd, contracts.SpatialSamples):
                 from .fields import spatial_samples
                 return spatial_samples(cmd, result, row["artifact"])
-            return samples(cmd, result, row["artifact"])
+            return samples(cmd, result, row["artifact"], diffusion_state=diffusion_state)
         if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")

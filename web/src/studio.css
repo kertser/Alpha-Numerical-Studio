@@ -1160,3 +1160,12 @@ progress {
     transform: translateY(0);
   }
 }
+
+.port-rates {
+  margin: var(--space-3) 0;
+  font-variant-numeric: tabular-nums;
+}
+.port-rates small {
+  display: block;
+  margin-bottom: var(--gap-sm);
+}

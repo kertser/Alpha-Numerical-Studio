@@ -1183,7 +1183,7 @@ try {
             : pde
               ? '1'
               : species || transport || ions
-                ? 'mol/m^3'
+                ? 'mol/m³'
                 : (plate && !modal) || spring || patch || dynamic || harmonic || finite
                   ? 'm'
                   : modal

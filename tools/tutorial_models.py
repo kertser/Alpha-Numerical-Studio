@@ -18,6 +18,25 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "labyrinth": Tutorial(
+        "Labyrinth diffusion seal", "Chemical Species Transport", "Stationary", 15,
+        "Estimate tracer leakage through a vent with four alternating baffles and tapered ports. "
+        "The gas is stagnant. Reservoirs maintain 1 and 0 mol/m³. Impermeable walls isolate the path. "
+        "This planar model ignores end effects and pressure-driven flow.",
+        "A half turn interchanges the reservoirs. Opposite concentrations along the central passage "
+        "sum to 1 mol/m³ and the midpoint is at 0.5 mol/m³. At 4 and 20 mm along the profile expect 0.551 and "
+        "0.449 mol/m³. Outward transfer per metre of depth rises from about 0.550 to 0.701 µmol/(m·s) "
+        "when the clearance increases from 4 to 6 mm.",
+        ("Inspect clearance and the four chamfered baffle tips. Check the concentration at each port.",
+         "Mesh and solve. In Results choose Contours → 19 levels. Trace the path from the rich reservoir.",
+         "For Concentration, choose Locate extrema · check port rates. Check the outlet rate and net outward transfer.",
+         "Evaluate Tutorial plot · Central passage. Compare concentrations at 4 and 20 mm along the line.",
+         "Increase clearance from 4 to 6 mm. Build all (F8).",
+         "Reassign Concentration 1 to the left port (1 mol/m³) and Concentration 2 to the right (0 mol/m³). "
+         "Remesh and solve. "
+         "Compare the two profiles. Which feature at the midpoint survives the change?"),
+        "labyrinth", "Intermediate", "Engineering tutorials",
+    ),
     "pot-magnet": Tutorial(
         "Cup electromagnet and armature", "Magnetic Fields", "Stationary", 20,
         "Trace the magnetic circuit from a stepped central pole across the air gap to the armature "
@@ -194,9 +213,10 @@ TUTORIALS = {
     "diffusion": Tutorial(
         "Species diffusion", "Chemical Species Transport", "Stationary", 8,
         "Diffuse a single species between faces held at 100 and 200 mol/m³.",
-        "The midpoint concentration is 150 mol/m³ with zero advection and reaction.",
+        "The midpoint concentration is 150 mol/m³. With D = 10⁻⁹ m²/s, area 100 mm² and length 40 mm, "
+        "the outward rate at the lower concentration is 2.5 × 10⁻¹⁰ mol/s.",
         "Inspect the two Concentration boundaries and the Transport Properties. Generate the mesh, "
-        "Solve and probe Concentration. Keep concentrations on separate end faces.",
+        "Solve and probe Concentration. Choose Locate extrema · check port rates. Compare both rates.",
         "diffusion",
     ),
     "species-decay": Tutorial(
@@ -292,6 +312,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "labyrinth": ("tds", .06, .024, None),
         "pot-magnet": ("mf", .064, .098, None),
         "splitter": ("spf", .18, .066, None),
         "bushing": ("es", .04, .18, None),
@@ -331,7 +352,19 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "pot-magnet":
+    if key == "labyrinth":
+        edit("parameters", rows=[dict(name="clearance", expr="4[mm]"), dict(name="tipY", expr="12[mm]-clearance"),
+                                 dict(name="shoulderY", expr="tipY-1[mm]")])
+        vent = outline([(0, -4), (4, -4), (8, -12), (52, -12), (56, -4), (60, -4),
+                        (60, 4), (56, 4), (52, 12), (8, 12), (4, 4), (0, 4)], title="Tapered vent")
+        baffles = []
+        for i, x in enumerate((12, 24, 36, 48)):
+            base, shoulder, tip = (13, "-shoulderY", "-tipY") if i % 2 else (-13, "shoulderY", "tipY")
+            baffles.append(outline([(x-2, base), (x-2, shoulder), (x-1, tip), (x+1, tip),
+                                    (x+2, shoulder), (x+2, base)], title=f"Baffle {i+1}"))
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[vent], tools=baffles)),
+              "Connected gas passage")
+    elif key == "pot-magnet":
         edit("parameters", rows=[dict(name="gap", expr="2[mm]"), dict(name="poleZ", expr="25[mm]+gap"),
                                  dict(name="windingJ", expr="1.2[A/mm^2]")])
         air = edit("insert", parent=geom, kind="geom.rectangle",
@@ -531,6 +564,10 @@ def author(service, key):
         assign("material", [1], E="100[GPa]", nu="0", rho="7800")
         assign("solid.fixed", left)
         assign("solid.bload", right, "force", Fx="1[MPa]", Fy="0", Fz="0")
+    elif key == "labyrinth":
+        assign("tds.tp", [], "galerkin", D="1e-5[m^2/s]", ux="0", uy="0")
+        assign("tds.conc", left, c0="1[mol/m^3]")
+        assign("tds.conc", right, c0="0[mol/m^3]")
     elif key == "diffusion":
         assign("tds.tp", [], D="1e-9[m^2/s]", ux="0", uy="0", uz="0")
         assign("tds.conc", left, c0="100[mol/m^3]")
@@ -600,7 +637,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics":
-        mesh = {"pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

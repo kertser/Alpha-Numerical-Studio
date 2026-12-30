@@ -325,3 +325,51 @@ def test_pot_magnet(tmp_path):
         reduced, weaker = measure(.6e6)
         assert reduced == pytest.approx(energy/4, rel=1e-4)
         np.testing.assert_allclose(weaker, field/2, rtol=1e-3)
+
+
+def test_labyrinth(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    with Service.blank(tmp_path/"labyrinth") as service:
+        author(service, "labyrinth")
+        editor = Author(service)
+
+        def measure():
+            info = editor.science()
+            ports = [row["selection"]["entities"] for row in info["rows"] if row["kind"] == "tds.conc"]
+            mesh = run_job(editor, "generate-mesh", component=info["component"])
+            job = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
+            source = job["result"]["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                sol.flux_boundaries = {b for port in ports for b in port}
+                inlet, outlet = [sol.integrate("tds.ntflux", 0, "boundary", port) for port in ports]
+                field = next(f for f in job["result"]["fields"] if f["name"] == "concentration")
+                rates = editor.call("nodal-statistics", run=job["run"], artifact=source["artifact"],
+                                    revision=job["revision"], field=field["name"], checksum=field["hash"],
+                                    mesh=field["mesh"])["ports"]
+                assert rates["unit"] == "mol/(m·s)"
+                assert [r["boundaries"] for r in rates["rows"]] == ports
+                np.testing.assert_allclose([r["outward"] for r in rates["rows"]], [inlet, outlet], rtol=1e-9)
+                assert inlet < 0 and outlet == pytest.approx(-inlet, rel=1e-5, abs=1e-15)
+                points = np.column_stack([np.full(97, .03), np.linspace(-.012, .012, 97)])
+                c = sol.point_eval("c", 0, points)
+                np.testing.assert_allclose(c+c[::-1], 1., atol=2e-4)
+                assert np.all(np.diff(c) < 0)
+                return outlet, c
+
+        flow, profile = measure()
+        assert flow == pytest.approx(5.501e-7, rel=.005)
+        np.testing.assert_allclose(profile[[16, 48, 80]], [.551, .5, .449], atol=.001)
+        editor.edit("parameters", rows=[dict(name="clearance", expr="6[mm]"),
+                                        dict(name="tipY", expr="12[mm]-clearance"),
+                                        dict(name="shoulderY", expr="tipY-1[mm]")])
+        editor.prepare()
+        # The passage changed. Verify both assignments on the new geometry.
+        ports = [row for row in editor.science()["rows"] if row["kind"] == "tds.conc"]
+        for row, x, c in zip(ports, (0., .06), (1, 0), strict=True):
+            edge, = [e["number"] for e in editor.shape["entities"]["boundary"]
+                     if max(abs(e["bounds"][i]-x) for i in (0, 3)) < 1e-9]
+            editor.assign("tds.conc", [edge], node=row["node"], c0=f"{c}[mol/m^3]")
+        wider, _ = measure()
+        assert wider == pytest.approx(7.009e-7, rel=.005)

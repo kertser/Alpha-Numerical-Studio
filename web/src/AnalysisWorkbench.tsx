@@ -1,5 +1,5 @@
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
-import { fieldLabel } from './fieldCatalogue'
+import { displayUnit, fieldLabel } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
@@ -510,8 +510,8 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
   if (report.kind === 'integral') return <>
     <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
     <PropertyFacts rows={[
-      ['Integral', describe(report.integral) + ' ' + report.integral_unit],
-      ['Weighted mean', describe(report.mean) + ' ' + report.source.quantity.unit],
+      ['Integral', describe(report.integral) + ' ' + displayUnit(report.integral_unit)],
+      ['Weighted mean', describe(report.mean) + ' ' + displayUnit(report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
@@ -533,7 +533,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
   const first = report.kind === 'profile' ? report.primary : undefined
   const comparison = report.kind === 'profile' ? report.comparison : undefined
   const method = report.kind === 'profile' ? report.comparison_method || report.primary.method : report.cells.method
-  const graphUnit = view === 'relative' ? '%' : first?.source.quantity.unit || ''
+  const graphUnit = view === 'relative' ? '%' : displayUnit(first?.source.quantity.unit || '')
   const curves = !first ? [] : view !== 'values' && comparison ? [{
     label: view === 'difference' ? 'Difference' : 'Relative change',
     samples: comparison.map((row) => ({ ...row, value: view === 'difference' ? row.difference : row.relative_percent })),
@@ -563,7 +563,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
         <button type="button" onClick={() => {
           responseView.compare('difference')
           select(difference.max_absolute_index!)
-        }}>Largest |B − A| · {describe(difference.max_absolute)} {first.source.quantity.unit} at {describe(difference.max_absolute_m!)} m</button>
+        }}>Largest |B − A| · {describe(difference.max_absolute)} {displayUnit(first.source.quantity.unit)} at {describe(difference.max_absolute_m!)} m</button>
       )}
       {graphable && first && (
         <>
@@ -613,7 +613,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
             <table>
               <thead><tr><th scope="col">Quantity</th>{lines.rows.map(r => <th key={r.name} scope="col">{r.name}</th>)}</tr></thead>
               <tbody>{lines.labels.map((label, i) => <tr key={label}>
-                <th scope="row">{label}</th>
+                <th scope="row">{displayUnit(label)}</th>
                 {lines.rows.map(row => <td key={row.name}>{row.values[i] == null ? '—' : describe(row.values[i])}</td>)}
               </tr>)}</tbody>
             </table>

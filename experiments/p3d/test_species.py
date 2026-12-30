@@ -53,7 +53,15 @@ def test_diffusion(tmp_path):
             assert field["unit"] == "mol/m^3"
             addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
             query = dict(**addr, mesh=field["mesh"], field="concentration", checksum=field["hash"])
-            total = a.call("nodal-statistics", **query)["total"]
+            stats = a.call("nodal-statistics", **query)
+            total = stats["total"]
+            if job is first:
+                # A D Δc / L on the archived first revision after later edits.
+                rates = stats["ports"]
+                assert rates["unit"] == "mol/s"
+                np.testing.assert_allclose([p["outward"] for p in rates["rows"]], [-1e-8, 1e-8], rtol=1e-5)
+            else:
+                assert stats["ports"] is None
             errors = []
             for start in range(0, total, 1024):
                 data = a.call("native-samples", **query, start=start, count=min(1024, total-start))
