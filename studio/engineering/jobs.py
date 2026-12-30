@@ -331,7 +331,11 @@ def display_result(row):
             if field["name"] not in result["statistics"]:
                 result["fields"].append(field)
                 result["statistics"][field["name"]] = statistics
-    if (row["op"] == "solve" and result.get("series")
+    # P2 stores the verification status in series. Only native frame
+    # lists contain datasets and may receive field display metadata.
+    frames = result.get("series")
+    frames = frames if isinstance(frames, list) else []
+    if (row["op"] == "solve" and frames
             and result.get("source", {}).get("quantity", {}).get("field") in ("az_amplitude", "pressure_amplitude")):
         from .fields import harmonic_catalogue
         extras = harmonic_catalogue(result, row["artifact"], row["seal"])
@@ -343,7 +347,7 @@ def display_result(row):
                     entry.setdefault("projections", {})[field["name"]] = projections
     if row["op"] == "solve":
         from .fields import quantity_names
-        for dataset in [result, *(result.get("series") or ())]:
+        for dataset in [result, *frames]:
             options = {f["name"]: quantity_names(f) for f in dataset.get("fields", ())
                        if f.get("association") == "point" and f.get("components")}
             if options:
