@@ -88,6 +88,7 @@ export const displayUnit = (unit: string) =>
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number): [string, number] {
   if (unit === 'Pa') {
+    if (peak > 0 && peak < .1) return ['mPa', 1e3]
     if (peak >= 1e9) return ['GPa', 1e-9]
     if (peak >= 1e6) return ['MPa', 1e-6]
     if (peak >= 1e3) return ['kPa', 1e-3]
@@ -96,6 +97,7 @@ export function chartScale(unit: string, peak: number): [string, number] {
     if (unit === 'W/m^2') return ['mW/m²', 1000]
     if (unit === 'm/s') return ['mm/s', 1000]
   }
+  if (unit === 'V' && peak > 0 && peak < .1) return ['mV', 1e3]
   if (unit === 'm' && peak > 0) {
     if (peak < 1e-6) return ['nm', 1e9]
     if (peak < .001) return ['µm', 1e6]

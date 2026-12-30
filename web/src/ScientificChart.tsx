@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { chartScale } from './fieldCatalogue'
 import './spatial-probe.css'
 
 export type ProfileSample = { angle_deg?: number; distance_m: number; xyz_m: number[]; value: number | null }
@@ -31,13 +32,14 @@ export function ProfileChart({
   unit: string
   logarithmic?: boolean
 }) {
+  const [lengthUnit, multiplier] = chartScale('m', series[0].samples.at(-1)?.distance_m ?? 0)
   return (
     <XYChart
       series={series.map(({ label, samples }) => ({
-        label, samples: samples.map(({ distance_m, value }) => ({ coordinate: distance_m, value })),
+        label, samples: samples.map(({ distance_m, value }) => ({ coordinate: distance_m * multiplier, value })),
       }))}
       active={active} select={select} unit={unit} logarithmic={logarithmic}
-      argument="Distance" argumentUnit="m" label="Line profile"
+      argument="Distance" argumentUnit={lengthUnit} label="Line profile"
     />
   )
 }
@@ -71,7 +73,39 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   const xMin = scaleX(start)
   const xMax = scaleX(end)
 
+  type Hit = { index: number; x: number; width: number }
+  const [hover, inspect] = useState<Hit>()
+  const [anchor, begin] = useState<Hit>()
+  const hit = hover && hover.index >= from && hover.index <= to ? hover : undefined
+  const band = hit && anchor && Math.abs(anchor.x - hit.x) > 5 && Math.abs(anchor.index - hit.index) >= 2
+  function nearestSample(event: React.PointerEvent<HTMLCanvasElement>): Hit {
+    const { left, width } = event.currentTarget.getBoundingClientRect()
+    const span = Math.max(1, width - inset.x - inset.right)
+    const at = xMin + (xMax - xMin) * (event.clientX - left - inset.x) / span
+    let index = from
+    for (let i = from + 1; i <= to; i++) {
+      if (Math.abs(scaleX(samples[i].coordinate) - at) < Math.abs(scaleX(samples[index].coordinate) - at))
+        index = i
+    }
+    const fraction = xMax === xMin ? .5 : (scaleX(samples[index].coordinate) - xMin) / (xMax - xMin)
+    return { index, width, x: inset.x + span * fraction }
+  }
+
+  function finishDrag(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!anchor || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const end = nearestSample(event)
+    const from = Math.min(anchor.index, end.index)
+    const to = Math.max(anchor.index, end.index)
+    begin(undefined)
+    inspect(undefined)
+    if (to - from >= 2 && Math.abs(anchor.x - end.x) > 5) {
+      setZoom({ from, to })
+      if (active < from || active > to) select(Math.round((from + to) / 2))
+    } else select(end.index)
+  }
+
   function moveTo(index: number) {
+    inspect(undefined)
     const next = Math.max(0, Math.min(samples.length - 1, index))
     if (limited && (next < from || next > to)) {
       const first = next < from ? next : next - span
@@ -178,7 +212,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
         }
       }
       const inks = [color('--chart-ink'), color('--color-info')]
-      if (fromZero && lo < 0 && hi > 0) {
+      if (!logarithmic && lo < 0 && hi > 0) {
         ctx.strokeStyle = color('--muted')
         ctx.beginPath()
         ctx.moveTo(left, y(0))
@@ -245,7 +279,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   return (
     <figure className="profile-chart">
       <figcaption>
-        <span>{series.length === 1 && markSamples ? series[0].label : 'Value'} ({unit}){logarithmic && ' · Log scale'} · {argument}{logArgument && ' · Log scale'}</span>
+        <span>{series.length === 1 && markSamples ? series[0].label : 'Value'} ({unit}){logarithmic && ' · Log scale'} · {argument}{argumentUnit && ' (' + argumentUnit + ')'}{logArgument && ' · Log scale'}</span>
         {(span > 2 || limited) && <span className="profile-zoom">
           <button type="button" disabled={span <= 2} onClick={zoomIn}>Zoom in</button>
           {limited && <button type="button" onClick={() => setZoom(undefined)}>Reset zoom</button>}
@@ -256,31 +290,65 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
           {series.map(({ label }) => <li key={label}>{label}</li>)}
         </ul>
       )}
-      <canvas
-        ref={canvas}
-        role="img"
-        tabIndex={0}
-        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
-        onKeyDown={(event) => {
-          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-          const target = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: samples.length - 1 }
-          if (!Object.hasOwn(target, event.key)) return
-          event.preventDefault()
-          event.stopPropagation()
-          moveTo(target[event.key as keyof typeof target])
-        }}
-        aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. Use left and right arrows to select samples. The samples are available in the table.`}
-        onClick={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          const relative = event.clientX - rect.left
-          const at = xMin + (xMax - xMin) * (relative - inset.x) / (rect.width - inset.x - inset.right)
-          let nearest = from
-          for (let index = from + 1; index <= to; index++) {
-            if (Math.abs(scaleX(samples[index].coordinate) - at) < Math.abs(scaleX(samples[nearest].coordinate) - at)) nearest = index
-          }
-          select(nearest)
-        }}
-      />
+      <div className="profile-plot">
+        <canvas
+          ref={canvas}
+          role="img"
+          tabIndex={0}
+          aria-keyshortcuts="ArrowLeft ArrowRight Home End Escape"
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            if (event.key === 'Escape' && (limited || anchor)) {
+              event.preventDefault()
+              event.stopPropagation()
+              if (anchor) begin(undefined)
+              else setZoom(undefined)
+              inspect(undefined)
+              return
+            }
+            const target = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: samples.length - 1 }
+            if (!Object.hasOwn(target, event.key)) return
+            event.preventDefault()
+            event.stopPropagation()
+            moveTo(target[event.key as keyof typeof target])
+          }}
+          aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. Use left and right arrows to select samples. Drag over a range to zoom. The samples are available in the table.`}
+          onPointerDown={event => {
+            if (event.button !== 0 || !event.isPrimary) return
+            event.currentTarget.setPointerCapture(event.pointerId)
+            const start = nearestSample(event)
+            begin(start)
+            inspect(start)
+          }}
+          onPointerMove={event => {
+            if (!event.isPrimary) return
+            const next = nearestSample(event)
+            if (next.index !== hit?.index || next.width !== hit.width) inspect(next)
+          }}
+          onPointerUp={finishDrag}
+          onLostPointerCapture={() => begin(undefined)}
+          onPointerCancel={() => { begin(undefined); inspect(undefined) }}
+          onPointerLeave={() => { if (!anchor) inspect(undefined) }}
+        />
+        {hit && (
+          <>
+            <div className="profile-guide" aria-hidden="true" style={{
+              left: band ? Math.min(anchor.x, hit.x) : hit.x,
+              width: band ? Math.abs(anchor.x - hit.x) : 0,
+              top: inset.y, bottom: inset.bottom,
+            }} />
+            <div className="profile-reading" aria-hidden="true" style={hit.x > hit.width / 2 ?
+              { right: hit.width - hit.x + 8 } : { left: hit.x + 8 }}>
+              <b>{argument} · {band && describe(samples[anchor.index].coordinate) + ' → '}
+                {reading(samples[hit.index].coordinate, argumentUnit)}</b>
+              {series.map((curve, i) => {
+                const value = curve.samples[hit.index]?.value
+                return <span key={i}>{curve.label} · {value == null ? 'No sample' : reading(value, unit)}</span>
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </figure>
   )
 }

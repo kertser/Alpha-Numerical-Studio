@@ -33,7 +33,7 @@ test('pin and recall quantities across solver frames without storing arrays or c
 })
 
 test('pressure and stress legends use engineering prefixes with one multiplier', () => {
-  for (const [peak, expected] of [[.025,'Pa'], [3000,'kPa'], [5e6,'MPa'], [1e9,'GPa']]) {
+  for (const [peak, expected] of [[.025,'mPa'], [.21,'Pa'], [3000,'kPa'], [5e6,'MPa'], [1e9,'GPa']]) {
     const [unit, multiplier] = chartScale('Pa', peak)
     assert.equal(unit, expected)
     assert.ok(peak * multiplier < 1000)

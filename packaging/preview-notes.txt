@@ -15,3 +15,5 @@ Select a component or invariant before plotting or opening a profile. For statio
 Try Shouldered hydraulic adapter to compare hoop stress and radial expansion along a pressurised fitting at two loads.
 
 Compare pressure or voltage drops along the same path in two solutions. Each profile uses its own first sample as the reference. Inspect the largest difference and relative L² difference, then save the comparison or export the values.
+
+Hover over scientific curves to read all values at the nearest sample. Drag across a sample range to zoom and press Escape on the chart to restore its full extent.

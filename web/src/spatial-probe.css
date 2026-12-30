@@ -169,3 +169,36 @@
 .recovery-trace + .recovery-trace {
   border-inline-start: 3px dashed var(--color-info);
 }
+
+.profile-plot {
+  position: relative;
+}
+.profile-plot canvas {
+  touch-action: pan-y;
+}
+.analysis-report .profile-plot canvas {
+  height: clamp(170px, 26vh, 320px);
+}
+.profile-guide,
+.profile-reading {
+  position: absolute;
+  pointer-events: none;
+}
+.profile-guide {
+  border-inline: 1px dashed var(--chart-ink);
+  background: color-mix(in srgb, var(--chart-ink) 10%, transparent);
+}
+.profile-reading {
+  display: grid;
+  top: 8px;
+  max-width: calc(50% - 16px);
+  max-height: calc(100% - 36px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 2px 6px #1232;
+  padding: var(--gap-sm) var(--gap);
+}

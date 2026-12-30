@@ -769,6 +769,9 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     })),
   }))
   const selectedAngle = first?.samples[current]?.angle_deg
+  const [lengthUnit, lengthScale] = chartScale('m', first?.samples.at(-1)?.distance_m ?? 0)
+  const distance = (value: number) => reading(value * lengthScale, lengthUnit)
+  const [differenceUnit, differenceScale] = chartScale(first?.source.quantity.unit ?? '', difference?.max_absolute ?? 0)
   return (
     <>
       <div className="analysis-report-header">
@@ -786,7 +789,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
         <button type="button" onClick={() => {
           responseView.compare('difference')
           select(difference.max_absolute_index!)
-        }}>Largest |B − A| · {reading(difference.max_absolute, displayUnit(first.source.quantity.unit))} at {describe(difference.max_absolute_m!)} m</button>
+        }}>Largest |B − A| · {reading(difference.max_absolute * differenceScale, differenceUnit)} at {distance(difference.max_absolute_m!)}</button>
       )}
       {graphable && first && (
         <>
@@ -818,11 +821,11 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
             <ProfileChart series={series} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
           <label className="analysis-cursor">Sample
             <input type="range" min={0} max={first.samples.length - 1} value={current}
-              aria-valuetext={selectedAngle === undefined ? `${describe(first.samples[current].distance_m)} m` : describe(selectedAngle) + "°"}
+              aria-valuetext={selectedAngle === undefined ? distance(first.samples[current].distance_m) : describe(selectedAngle) + "°"}
               onChange={(event) => select(event.target.valueAsNumber)} />
           </label>
           <output aria-live="polite">
-            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{describe(first.samples[current].distance_m)} m · {series.map((curve) => {
+            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{distance(first.samples[current].distance_m)} · {series.map((curve) => {
               const value = curve.samples[current].value
               return `${curve.label} ${value === null ? 'no value' : reading(value, graphUnit)}`
             }).join(' · ')}

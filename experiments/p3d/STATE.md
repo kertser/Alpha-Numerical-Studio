@@ -981,3 +981,11 @@ selected maximum absolute difference, saved and reopened the B − A chart,
 then checked the CSV with start values, source hashes and both profiles.
 See design-review/pressure-drop.png. In the archived copper link bias sweep
 a 4× voltage drive gave a 4× drop and 300% relative L² difference.
+
+### Common scientific chart readout
+
+On the reopened sleeve comparison in Chromium, hovering at 16 mm read
+2.35179 mPa in difference mode. Dragging to 25.333 mm zoomed the sample
+range. Escape restored the full range. At 29.667 mm the two-value readout
+gave 11.76163 and 11.76358 Pa. Data exports keep original units and sample
+locations. See design-review/drop-range.png.
