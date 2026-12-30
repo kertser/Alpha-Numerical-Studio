@@ -85,7 +85,7 @@ Section
   SetOutPath "$2"
   InitPluginsDir
   File /oname=$PLUGINSDIR\runtime.zip "${PAYLOAD}/../runtime.zip"
-  File /oname=$PLUGINSDIR\verify.py "verify_manager_slot.py"
+  File /oname=$PLUGINSDIR\verify.py "../tools/verify_manager_slot.py"
   nsExec::ExecToLog '"$WINDIR\Sysnative\tar.exe" -xf "$PLUGINSDIR\runtime.zip" -C "$2"'
   Pop $0
   StrCmp $0 0 +2

@@ -201,7 +201,7 @@ def test_edit_host_checks_identity_and_keeps_pin(tmp_path, monkeypatch):
 def test_windows_repair_compares_complete_slot(tmp_path):
     import runpy
 
-    matches = runpy.run_path(str(Path(__file__).parents[1]/"packaging/verify_manager_slot.py"))["matches"]
+    matches = runpy.run_path(str(Path(__file__).parents[1]/"tools/verify_manager_slot.py"))["matches"]
     staged, installed = tmp_path/"new", tmp_path/"installed"
     for path in (staged, installed):
         (path/"tools").mkdir(parents=True)

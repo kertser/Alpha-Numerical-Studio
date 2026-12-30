@@ -11,6 +11,12 @@ import tkinter
 
 PAYLOAD = Path(__file__).resolve().parents[1]
 
+if __package__:
+    from .verify_manager_slot import matches
+else:
+    sys.path.insert(0, str(PAYLOAD/"tools"))
+    from verify_manager_slot import matches
+
 
 def atomic_text(destination, text):
     with tempfile.NamedTemporaryFile("w", dir=destination.parent, encoding="utf-8", delete=False) as stream:
@@ -25,16 +31,10 @@ def atomic_text(destination, text):
 
 
 def check_slot(slot, revision):
-    if slot.is_symlink() or (slot / "manager.revision").read_text().strip() != revision:
-        raise ValueError("The installed version slot does not match the review package.")
-    manifest = "manager.bootstrap.json"
-    if (PAYLOAD / manifest).is_file() and (slot / manifest).read_bytes() != (PAYLOAD / manifest).read_bytes():
-        raise ValueError("The installed bootstrap metadata does not match the review package.")
-    for source in sorted((PAYLOAD / "tools").glob("*.py")):
-        candidate = slot / "tools" / source.name
-        if candidate.is_symlink() or candidate.read_bytes() != source.read_bytes():
-            raise ValueError(f"Installed version differs from the package in {source.name}.")
-        compile(candidate.read_bytes(), source.name, "exec")
+    if not matches(PAYLOAD, slot) or (slot/"manager.revision").read_text().strip() != revision:
+        raise ValueError("The installed Manager differs from the package. Its files were preserved.")
+    for source in sorted((slot/"tools").glob("*.py")):
+        compile(source.read_bytes(), source.name, "exec")
 
 
 def install(data):
@@ -70,7 +70,8 @@ def install(data):
                     shutil.copyfile(PAYLOAD / "manager.bootstrap.json", staged / "manager.bootstrap.json")
                 check_slot(staged, revision)
                 staged.replace(slot)
-        check_slot(slot, revision)
+        else:
+            check_slot(slot, revision)
 
         active = root / "current"
         relative = Path("slots") / revision

@@ -16,6 +16,11 @@ from studio.core.solver_storage import FileLock, atomic_json, extract
 from studio.core.update_repository import PREVIEW_CHANNEL as CHANNEL, PREVIEW_PREFIX as PREFIX
 from studio.core.update_repository import preview_package_names as package_names
 
+if __package__:
+    from .verify_manager_slot import file_digest, matches, redirected
+else:
+    from verify_manager_slot import file_digest, matches, redirected
+
 MAX_SLOT = 1024**3
 
 
@@ -97,7 +102,7 @@ def verified_download(repo, target, entry, cache, scratch, progress=None):
         raise tuf.UpdateError("The Preview download cache was redirected.")
     if path.is_file() and path.stat().st_size == entry["bytes"]:
         with path.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() == entry["sha256"]:
+            if file_digest(stream).hexdigest() == entry["sha256"]:
                 return path
     fresh = scratch/entry["name"]
     repo.download(target, fresh, progress=progress)
@@ -113,11 +118,8 @@ def stage_client(dev, archive, entry, revision, scratch):
     root = installed_root(dev)
     slot = slot_path(root, revision)
     record = {"revision": revision, "sha256": entry["sha256"]}
-    if slot.exists() or slot.is_symlink():
-        if (not slot.is_symlink() and (slot/".review-ready.json").is_file()
-                and json.loads((slot/".review-ready.json").read_text(encoding="utf-8")) == record):
-            return
-        raise tuf.UpdateError("This Manager slot already exists. Its contents were preserved.")
+    if redirected(slot.parent) or redirected(slot):
+        raise tuf.UpdateError("The Manager slot was redirected.")
     expanded = scratch/"expanded"
     expanded.mkdir()
     extract(archive, expanded, MAX_SLOT, lambda: False)
@@ -130,6 +132,16 @@ def stage_client(dev, archive, entry, revision, scratch):
                              creationflags=dev.HIDDEN)
     if checked.returncode or checked.stdout.strip() != revision:
         raise tuf.UpdateError("Candidate Manager health check failed. " + checked.stderr.strip()[-500:])
+    if slot.exists():
+        # A manual install has no updater marker. A previous stage can have
+        # a matching marker but damaged files. Neither is proof of identity.
+        try:
+            if matches(payload, slot):
+                return
+        except (OSError, ValueError) as exc:
+            raise tuf.UpdateError("Could not verify the existing Manager slot. Its files were preserved.") from exc
+        raise tuf.UpdateError("The installed Manager differs from this signed package. "
+                              "Its files were preserved. Repair or reinstall this version.")
     atomic_json(payload/".review-ready.json", record)
     payload.replace(slot)
 

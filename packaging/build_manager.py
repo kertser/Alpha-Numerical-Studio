@@ -76,7 +76,7 @@ def build(out):
         root = stage/"manager"
         root.mkdir()
         names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager",
-                 "install_review_service", "node_runtime", "start_manager", "tutorial_models", "review_updates")]
+                 "install_review_service", "node_runtime", "start_manager", "tutorial_models", "review_updates", "verify_manager_slot")]
         names += ["studio/__init__.py", "studio/core/__init__.py", "studio/core/update_repository.py",
                   "studio/core/solver_storage.py"]
         names += ["web/"+name+".mjs" for name in ("desktop", "icon", "launch", "remote")]

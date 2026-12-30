@@ -102,3 +102,66 @@ def test_signed_preview_staging_deferred_activation_recovery_and_rollback(tmp_pa
     dev.activate_review_pair("Lab", active, active["previous"])
     restored = dev.read_profile("Lab")
     assert restored["pin"] == restored["review_client"] == before
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="uses an isolated Linux Manager slot")
+def test_reuse_manual_install_requires_all_signed_files(tmp_path, monkeypatch):
+    before, revision = "c"*40, "d"*40
+    old = tmp_path/"product/slots"/before
+    old.mkdir(parents=True)
+    (old/"manager.revision").write_text(before)
+    monkeypatch.setattr(dev, "ROOT", old)
+    folder = tmp_path/"ci"
+    entry = build_candidate(folder, revision)["linux-manager-x64"]
+    existing = old.parent/revision
+    (folder/"payload").rename(existing)
+
+    def stage(name):
+        scratch = tmp_path/name
+        scratch.mkdir()
+        updates.stage_client(dev, folder/entry["name"], entry, revision, scratch)
+
+    stage("matching-manual-install")
+    marker = existing/".review-ready.json"
+    assert not marker.exists()
+    marker.write_text(json.dumps(dict(revision=revision, sha256=entry["sha256"])))
+    stage("matching-staged-install")
+    entrypoint = existing/"tools/start_manager.py"
+    entrypoint.write_text("raise RuntimeError('modified')")
+    with pytest.raises(updates.tuf.UpdateError, match="differs"):
+        stage("changed-after-staging")
+    assert "modified" in entrypoint.read_text()
+    entrypoint.unlink()
+    entrypoint.symlink_to(old/"manager.revision")
+    with pytest.raises(updates.tuf.UpdateError, match="preserved"):
+        stage("redirected")
+    assert entrypoint.is_symlink()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="XDG installation")
+def test_manual_install_checks_runtime_and_keeps_previous_slot(tmp_path, monkeypatch):
+    from tools import install_review_manager as installer
+
+    payload = tmp_path/"distribution"
+    data = tmp_path/"data"
+    monkeypatch.setattr(installer, "PAYLOAD", payload)
+    (payload/"runtime/bin").mkdir(parents=True)
+    node = payload/"runtime/bin/node"
+    node.write_bytes(b"runtime")
+    node.chmod(0o755)
+    for name in ("LICENSE", "NOTICE.md", "install-manager.sh"):
+        (payload/name).touch()
+    revision = "f"*40
+    (payload/"manager.revision").write_text(revision)
+    installer.install(data)
+    installer.install(data)
+    active = data/"alpha-numerical-studio-review/current"
+    installed = active/"runtime/bin/node"
+    installed.chmod(0o644)
+    with pytest.raises(ValueError, match="preserved"):
+        installer.install(data)
+    installed.chmod(0o755)
+    installed.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="preserved"):
+        installer.install(data)
+    assert active.resolve().name == revision and installed.read_bytes() == b"changed"
