@@ -1,3 +1,4 @@
+import { RayTableEditor } from './RayTableEditor'
 import { SweepResponse } from './SweepResponse'
 import type { SweepView } from './sweepData'
 import { JobControls, RetryAttempt, jobStatus, type Supervision } from './JobControls'
@@ -487,30 +488,27 @@ function ModeSettings({
         })
       }}
     >
-      <fieldset disabled={locked}>
+      <fieldset className="engineering-form" disabled={locked}>
         <legend>{plate ? 'Plate modes · unloaded' : 'Structural modes · fixed supports'}</legend>
         {!plate && (
-          <label>
-            Analysis
+          <EngineeringField label="Analysis">
             <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
               <option value="modal">Unloaded eigenfrequency</option>
               <option value="prestress">Prestressed eigenfrequency</option>
               <option value="buckling">Linear buckling</option>
             </select>
-          </label>
+          </EngineeringField>
         )}
         {analysis === 'buckling' && (
           <p>Factors multiply the applied load. Negative factors reverse its direction.</p>
         )}
-        <label>
-          Number of modes
+        <EngineeringField label="Number of modes">
           <input name="modes" required type="number" min={1} max={12} defaultValue={settings.modes} />
-        </label>
+        </EngineeringField>
         {analysis !== 'buckling' && (
-          <label>
-            Search frequency (Hz)
+          <EngineeringField label="Search frequency (Hz)">
             <input name="shift" required defaultValue={settings.shift} />
-          </label>
+          </EngineeringField>
         )}
         <button type="submit">Apply modal settings</button>
       </fieldset>
@@ -1147,7 +1145,7 @@ export function Science({
       <div
         className="pad"
         onChangeCapture={(e) => {
-          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer'))
+          if ((form || def) && !(e.target as HTMLElement).closest('.materialPicker,.symbolExplorer,input[type=file]'))
             dirty(true)
         }}
       >
@@ -1375,73 +1373,8 @@ export function Science({
                   </p>
                 )}
                 {spec?.kind === 'optics.raysrc' && (
-                  <fieldset disabled={locked} onChange={() => dirty(true)}>
-                    <legend>Measured rays</legend>
-                    <p>
-                      Supply x, y, z, dx, dy, dz, power (W) and optional wavelength (nm). Ray powers replace
-                      the relative study weights. Use a wavelength column for multiple lines.
-                    </p>
-                    <label>
-                      Ray coordinates
-                      <select
-                        value={rays.length_unit}
-                        onChange={(e) =>
-                          setRays({ ...rays, length_unit: e.target.value as RayTable['length_unit'] })
-                        }
-                      >
-                        {['m', 'mm', 'cm', 'um'].map((unit) => (
-                          <option key={unit}>{unit}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Exterior medium
-                      <select
-                        value={rays.exterior}
-                        onChange={(e) =>
-                          setRays({ ...rays, exterior: e.target.value as RayTable['exterior'] })
-                        }
-                      >
-                        <option value="void">Void · interior origins only</option>
-                        <option value="ambient">Ambient · external rays, index 1</option>
-                      </select>
-                    </label>
-                    <label>
-                      Import rays (CSV or text, 128 KiB)
-                      <input
-                        type="file"
-                        accept=".csv,.txt,.ray,.dat"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0]
-                          if (!file) return
-                          setRays((prev) => ({ ...prev, text: '' }))
-                          const control = e.currentTarget
-                          if (file.size > 131072) return fail('Use a ray table no larger than 128 KiB.')
-                          try {
-                            const text = new TextDecoder('utf-8', { fatal: true }).decode(
-                              await file.arrayBuffer(),
-                            )
-                            if (!control.isConnected || control.files?.[0] !== file) return
-                            setRays((prev) => ({ ...prev, text }))
-                            fail('')
-                          } catch {
-                            fail('Choose a readable UTF-8 ray table.')
-                          }
-                        }}
-                      />
-                    </label>
-                    <label>
-                      Ray table
-                      <textarea
-                        rows={5}
-                        required
-                        aria-label="Ray table"
-                        maxLength={131072}
-                        value={rays.text}
-                        onChange={(e) => setRays({ ...rays, text: e.target.value })}
-                      />
-                    </label>
-                  </fieldset>
+                  <RayTableEditor key={context.node ?? 'new'} rays={rays} locked={locked}
+                    change={value => { setRays(value); dirty(true) }} />
                 )}
                 {spec?.kind === 'optics.regsrc' && (
                   <p>

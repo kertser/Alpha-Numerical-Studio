@@ -34,7 +34,20 @@ export function ParticleSetup({
   const [mode, setMode] = useState<'point' | 'inlet' | 'line' | 'region'>(saved?.mode || 'point')
   const inlet = mode === 'inlet'
   const spatial = mode === 'line' || mode === 'region'
-  const distribution = inlet ? (saved?.mode === 'inlet' ? saved.distribution : 'flux') : space?.distribution || 'uniform'
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  function changeValue(key: string, value: string) {
+    setDraft((current) => ({ ...current, [key]: value }))
+    setError('')
+  }
+  const distribution =
+    draft[mode + '-distribution'] ??
+    (inlet ? (saved?.mode === 'inlet' ? saved.distribution : 'flux') : space?.distribution || 'uniform')
+  const count = inlet || spatial ? Number(draft.count ?? saved?.count ?? 8) : 1
+  const pulses = inlet || spatial ? Number(draft.pulses ?? saved?.pulses ?? 1) : 1
+  const particles = count * pulses
+  const duration = Number(draft.duration ?? release?.duration)
+  const step = Number(draft.step ?? release?.step)
+  const estimated = particles * Math.ceil(duration / step)
   return (
     <details open={focus || undefined}>
       <summary>Passive particle · {release ? 'enabled' : 'off'}</summary>
@@ -42,7 +55,7 @@ export function ParticleSetup({
         Recheck injection locations after geometry changes.{' '}
         {start === undefined
           ? 'One-way tracing uses the stationary velocity field.'
-            : 'Release delay is measured from the first saved velocity frame (' +
+          : 'Release delay is measured from the first saved velocity frame (' +
             start +
             ' s). Tracing ends no later than the last saved frame.'}
       </p>
@@ -52,9 +65,13 @@ export function ParticleSetup({
           e.preventDefault()
           const data = new FormData(e.currentTarget)
           const value = (name: string) => Number(data.get(name))
+          if (!(value('duration') > 0)) return setError('Enter a positive tracking duration.')
           if (value('duration') / value('step') > 2000) return setError('Use at most 2000 nominal steps.')
           const total = value('count') * value('pulses')
-          if (mode !== 'point' && (total > 64 || value('duration') / value('step') > Math.floor(8192 / total)))
+          if (
+            mode !== 'point' &&
+            (total > 64 || value('duration') / value('step') > Math.floor(8192 / total))
+          )
             return setError(
               'Use up to 64 particles and 8192 nominal steps in total. Reduce the release count or tracking duration.',
             )
@@ -86,8 +103,13 @@ export function ParticleSetup({
               return setError('Each upper coordinate of the release box must exceed its lower coordinate.')
             return void commit({
               op: 'configure-trace',
-              release: { mode, distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
-                         first, last, ...schedule },
+              release: {
+                mode,
+                distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
+                first,
+                last,
+                ...schedule,
+              },
             })
           }
           void commit({
@@ -101,46 +123,68 @@ export function ParticleSetup({
           })
         }}
       >
-        <fieldset disabled={locked}>
-          <label className="cadField">
-            Release from
+        <fieldset className="engineering-form" disabled={locked}>
+          <EngineeringField label="Release from">
             <select
-              aria-label="Release from"
               value={mode}
-              onChange={(e) => setMode(e.target.value as typeof mode)}
+              onChange={(e) => {
+                setError('')
+                setMode(e.target.value as typeof mode)
+              }}
             >
               <option value="point">Point in fluid</option>
               <option value="inlet">All assigned inlets</option>
               <option value="line">Line segment</option>
               <option value="region">Box region</option>
             </select>
-          </label>
-          {!inlet && (
-            <>
-              {(['x', 'y', 'z'] as const).map((axis, i) => (
-                <label className="cadField" key={axis}>
-                  {spatial ? (mode === 'line' ? 'Start ' : 'Lower ') : ''}{axis} (m)
-                  <input type="number" required name={axis} step="any" defaultValue={space?.first[i] ?? point?.[axis]} />
-                </label>
-              ))}
-              {spatial && (['x', 'y', 'z'] as const).map((axis, i) => (
-                <label className="cadField" key={axis}>
-                  {mode === 'line' ? 'End ' : 'Upper '}{axis} (m)
-                  <input type="number" required name={axis + 'End'} step="any" defaultValue={space?.last[i]} />
-                </label>
-              ))}
-            </>
-          )}
+          </EngineeringField>
+          {!inlet &&
+            (spatial ? ['first', 'last'] : ['first']).map((end) => {
+              const last = end === 'last'
+              const prefix = spatial
+                ? mode === 'line'
+                  ? last
+                    ? 'End '
+                    : 'Start '
+                  : last
+                    ? 'Upper '
+                    : 'Lower '
+                : ''
+              return (
+                <div key={end}>
+                  {(['x', 'y', 'z'] as const).map((axis, i) => {
+                    const name = axis + (last ? 'End' : '')
+                    const fallback = last ? space?.last[i] : (space?.first[i] ?? point?.[axis])
+                    const key = mode + '-' + name
+                    return (
+                      <EngineeringField key={name} label={prefix + axis + ' (m)'}>
+                        <input
+                          type="number"
+                          required
+                          name={name}
+                          step="any"
+                          value={draft[key] ?? fallback ?? ''}
+                          onChange={(e) => changeValue(key, e.target.value)}
+                        />
+                      </EngineeringField>
+                    )
+                  })}
+                </div>
+              )
+            })}
           {mode !== 'point' && (
             <>
-              <label className="cadField">
-                Sampling
-                <select key={mode} name="distribution" defaultValue={distribution}>
+              <EngineeringField label="Sampling">
+                <select
+                  name="distribution"
+                  value={distribution}
+                  onChange={(e) => changeValue(mode + '-distribution', e.target.value)}
+                >
                   {inlet && <option value="flux">Inward flux</option>}
                   <option value="uniform">{inlet ? 'Uniform area' : 'Evenly distributed'}</option>
                   {!inlet && <option value="random">Uniform random</option>}
                 </select>
-              </label>
+              </EngineeringField>
               {(
                 [
                   ['count', 'Particles per pulse', 8, 1, 64],
@@ -149,8 +193,7 @@ export function ParticleSetup({
                   ['seed', 'Random seed', 0, 0, 2147483647],
                 ] as const
               ).map(([k, label, v, min, max]) => (
-                <label key={k} className="cadField">
-                  {label}
+                <EngineeringField key={k} label={label}>
                   <input
                     required
                     type="number"
@@ -158,27 +201,53 @@ export function ParticleSetup({
                     min={min}
                     max={max}
                     step={k === 'period' ? 'any' : 1}
-                    defaultValue={saved?.[k] ?? v}
+                    value={draft[k] ?? saved?.[k] ?? v}
+                    onChange={(e) => changeValue(k, e.target.value)}
                   />
-                </label>
+                </EngineeringField>
               ))}
               <label>
-                <input type="checkbox" name="pressure" defaultChecked={saved?.integrate_pressure} />
+                <input
+                  type="checkbox"
+                  name="pressure"
+                  checked={
+                    draft.pressure !== undefined ? draft.pressure === '1' : !!saved?.integrate_pressure
+                  }
+                  onChange={(e) => changeValue('pressure', e.target.checked ? '1' : '0')}
+                />
                 Integrate pressure over time
               </label>
             </>
           )}
-          <label className="cadField">
-            Release delay (s)
-            <input id="input-particle-release" required type="number" name="delay" min="0" max="1000000" step="any"
-              defaultValue={release?.delay ?? 0} autoFocus={focus} />
-          </label>
-          {(['duration', 'step'] as const).map((k) => (
-            <label className="cadField" key={k}>
-              {k === 'duration' ? 'Tracking duration' : 'Maximum step'} (s)
-              <input required type="number" name={k} step="any" defaultValue={release?.[k]} />
-            </label>
+          {(['delay', 'duration', 'step'] as const).map((k) => (
+            <EngineeringField
+              key={k}
+              label={
+                { delay: 'Release delay (s)', duration: 'Tracking duration (s)', step: 'Maximum step (s)' }[
+                  k
+                ]
+              }
+            >
+              <input
+                id={k === 'delay' ? 'input-particle-release' : undefined}
+                required
+                type="number"
+                name={k}
+                min={k === 'step' ? 1e-9 : 0}
+                max={1e6}
+                step="any"
+                value={draft[k] ?? release?.[k] ?? (k === 'delay' ? 0 : '')}
+                onChange={(e) => changeValue(k, e.target.value)}
+                autoFocus={k === 'delay' && focus}
+              />
+            </EngineeringField>
           ))}
+          {particles > 0 && Number.isInteger(particles) && (
+            <output aria-live="polite">
+              {particles} of 64 particles
+              {Number.isFinite(estimated) && estimated > 0 && ' · ' + estimated + ' of 8192 nominal steps'}
+            </output>
+          )}
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <button disabled={locked}>Save release</button>
@@ -224,11 +293,21 @@ type DiffusionPorts = {
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
 type Plot = { plot: (source: FieldSource) => void }
-function Locations({ field, client, run, artifact, revision, plot, onAnalyze, historyAxis }: Address & Plot & {
-  field: Field
-  onAnalyze?: (draft: AnalysisDraft) => void
-  historyAxis?: 'time' | 'frequency'
-}) {
+function Locations({
+  field,
+  client,
+  run,
+  artifact,
+  revision,
+  plot,
+  onAnalyze,
+  historyAxis,
+}: Address &
+  Plot & {
+    field: Field
+    onAnalyze?: (draft: AnalysisDraft) => void
+    historyAxis?: 'time' | 'frequency'
+  }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [bounds, setBounds] = useState<FieldBounds>()
   const display = useDisplay()
@@ -246,16 +325,25 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
     wait(true)
     fail('')
     try {
-      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; bounds_m?: FieldBounds; integration?: IntegrationScope; ports?: DiffusionPorts }>({
-        op: 'nodal-statistics',
-        run,
-        artifact,
-        revision,
-        field: field.name,
-        frame: field.axes ? field.frame : undefined,
-        checksum: field.hash,
-        mesh: field.mesh,
-      }, controller.signal)
+      const result = await client.query<{
+        quantities: string[]
+        statistics: Record<string, Measure>
+        bounds_m?: FieldBounds
+        integration?: IntegrationScope
+        ports?: DiffusionPorts
+      }>(
+        {
+          op: 'nodal-statistics',
+          run,
+          artifact,
+          revision,
+          field: field.name,
+          frame: field.axes ? field.frame : undefined,
+          checksum: field.hash,
+          mesh: field.mesh,
+        },
+        controller.signal,
+      )
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       select(result.quantities[0])
@@ -276,11 +364,25 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
     const location = profileLocation(extent, shape)
     if (!location) return fail('Choose a field with a nonzero spatial extent.')
     onAnalyze?.({
-      title: fieldLabel(field.name) + (field.name === name ? '' : ' · ' + name) +
+      title:
+        fieldLabel(field.name) +
+        (field.name === name ? '' : ' · ' + name) +
         (shape === 'arc' ? ' · circular profile' : ' · line profile'),
-      spec: { kind: 'profile', ...location,
-        source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
-          frame: field.axes ? field.frame : undefined, name, derived: measurement.derived } },
+      spec: {
+        kind: 'profile',
+        ...location,
+        source: {
+          run,
+          artifact,
+          revision,
+          mesh: field.mesh,
+          checksum: field.hash,
+          field: field.name,
+          frame: field.axes ? field.frame : undefined,
+          name,
+          derived: measurement.derived,
+        },
+      },
     })
   }
   const metric = statistics?.[selected]
@@ -329,38 +431,79 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
       {ports && (
         <section className="port-rates" aria-label="Diffusion ports">
           <h4>Outward transfer · {ports.unit}</h4>
-          <PropertyFacts rows={[
-            ...ports.rows.map(({ boundaries, outward }): [string, string] => [
-              'Boundary ' + boundaries.join(', '), display.number(outward),
-            ]),
-            ['Net outward', display.number(ports.net)],
-          ]} />
-          <small>Fixed concentration · negative enters the domain. Summed Elmer nodal reactions
-            {field.dimension === 2 ? ' per metre of depth' : ''}.</small>
-          <button type="button" onClick={() => {
-            const csv = ['run,revision,artifact,mesh,field_checksum,boundaries,outward,unit',
-              ...ports.rows.map(row => [run, revision, artifact, field.mesh, field.hash,
-                row.boundaries.join(' '), row.outward, ports.unit].join(','))].join('\n')
-            download(new Blob([csv], { type: 'text/csv' }), run + '-diffusion-ports.csv')
-          }}>Export port rates CSV</button>
+          <PropertyFacts
+            rows={[
+              ...ports.rows.map(({ boundaries, outward }): [string, string] => [
+                'Boundary ' + boundaries.join(', '),
+                display.number(outward),
+              ]),
+              ['Net outward', display.number(ports.net)],
+            ]}
+          />
+          <small>
+            Fixed concentration · negative enters the domain. Summed Elmer nodal reactions
+            {field.dimension === 2 ? ' per metre of depth' : ''}.
+          </small>
+          <button
+            type="button"
+            onClick={() => {
+              const csv = [
+                'run,revision,artifact,mesh,field_checksum,boundaries,outward,unit',
+                ...ports.rows.map((row) =>
+                  [
+                    run,
+                    revision,
+                    artifact,
+                    field.mesh,
+                    field.hash,
+                    row.boundaries.join(' '),
+                    row.outward,
+                    ports.unit,
+                  ].join(','),
+                ),
+              ].join('\n')
+              download(new Blob([csv], { type: 'text/csv' }), run + '-diffusion-ports.csv')
+            }}
+          >
+            Export port rates CSV
+          </button>
         </section>
       )}
-      {!statistics && <button disabled={busy} onClick={() => evaluate()}>
-        {busy ? 'Evaluating…' : field.name === 'concentration' && !historyAxis ?
-          'Locate extrema · check port rates' : 'Locate extrema'}
-      </button>}
-      {onAnalyze && (!statistics || bounds) && <div className="engineering-actions">
-        {(['line', 'arc'] as const).map(shape => (
-          <button key={shape} type="button" disabled={busy}
-            title={statistics ? 'Use the selected quantity' : 'Use the first native quantity. Locate extrema for other components.'}
-            onClick={() => metric && bounds ? openProfile(shape, bounds, selected, metric) : void evaluate(shape)}>
-            {shape === 'arc' ? 'Circular profile…' : 'Line profile…'}
-          </button>
-        ))}
-      </div>}
+      {!statistics && (
+        <button disabled={busy} onClick={() => evaluate()}>
+          {busy
+            ? 'Evaluating…'
+            : field.name === 'concentration' && !historyAxis
+              ? 'Locate extrema · check port rates'
+              : 'Locate extrema'}
+        </button>
+      )}
+      {onAnalyze && (!statistics || bounds) && (
+        <div className="engineering-actions">
+          {(['line', 'arc'] as const).map((shape) => (
+            <button
+              key={shape}
+              type="button"
+              disabled={busy}
+              title={
+                statistics
+                  ? 'Use the selected quantity'
+                  : 'Use the first native quantity. Locate extrema for other components.'
+              }
+              onClick={() =>
+                metric && bounds ? openProfile(shape, bounds, selected, metric) : void evaluate(shape)
+              }
+            >
+              {shape === 'arc' ? 'Circular profile…' : 'Line profile…'}
+            </button>
+          ))}
+        </div>
+      )}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
-        <small>Port rates require archived nodal reactions, separate fixed-concentration boundaries
-          and stationary diffusion in a stagnant Cartesian model without reactions or prescribed fluxes.</small>
+        <small>
+          Port rates require archived nodal reactions, separate fixed-concentration boundaries and
+          stationary diffusion in a stagnant Cartesian model without reactions or prescribed fluxes.
+        </small>
       )}
       {failure && <p role="alert">{failure}</p>}
       {statistics && metric && (
@@ -393,29 +536,79 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
           ))}
           <button onClick={() => plot(metric.source)}>Plot quantity</button>
           {scope && onAnalyze && (
-            <button onClick={() => onAnalyze({
-              title: fieldLabel(field.name) + ' · Integral and mean', scope,
-              spec: { kind:'integral', level:'domain', entities:[], revolved:scope.axisymmetric,
-                source:{run,artifact,revision,mesh:field.mesh,checksum:field.hash,field:field.name,
-                  frame:field.axes ? field.frame : undefined,name:selected,derived:metric.derived} },
-            })}>Integral and mean…</button>
+            <button
+              onClick={() =>
+                onAnalyze({
+                  title: fieldLabel(field.name) + ' · Integral and mean',
+                  scope,
+                  spec: {
+                    kind: 'integral',
+                    level: 'domain',
+                    entities: [],
+                    revolved: scope.axisymmetric,
+                    source: {
+                      run,
+                      artifact,
+                      revision,
+                      mesh: field.mesh,
+                      checksum: field.hash,
+                      field: field.name,
+                      frame: field.axes ? field.frame : undefined,
+                      name: selected,
+                      derived: metric.derived,
+                    },
+                  },
+                })
+              }
+            >
+              Integral and mean…
+            </button>
           )}
           {historyAxis && onAnalyze && (
-            <button onClick={() => onAnalyze({
-              title: `${fieldLabel(field.name)} · ${historyAxis === 'time' ? 'time history' : 'frequency response'}`,
-              spec: { kind: 'profile', history_axis: historyAxis,
-                source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
-                  frame: field.frame, name: selected, derived: metric.derived },
-                start_m: metric.maximum.xyz_m as [number, number, number] },
-            })}>
+            <button
+              onClick={() =>
+                onAnalyze({
+                  title: `${fieldLabel(field.name)} · ${historyAxis === 'time' ? 'time history' : 'frequency response'}`,
+                  spec: {
+                    kind: 'profile',
+                    history_axis: historyAxis,
+                    source: {
+                      run,
+                      artifact,
+                      revision,
+                      mesh: field.mesh,
+                      checksum: field.hash,
+                      field: field.name,
+                      frame: field.frame,
+                      name: selected,
+                      derived: metric.derived,
+                    },
+                    start_m: metric.maximum.xyz_m as [number, number, number],
+                  },
+                })
+              }
+            >
               {historyAxis === 'time' ? 'Plot point history' : 'Plot frequency response'}
             </button>
           )}
-          <SpatialProbe key={selected} client={client} unit={field.unit} initial={metric.maximum.xyz_m} onAnalyze={onAnalyze}
+          <SpatialProbe
+            key={selected}
+            client={client}
+            unit={field.unit}
+            initial={metric.maximum.xyz_m}
+            onAnalyze={onAnalyze}
             address={{
-              run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
-              frame: field.axes ? field.frame : undefined, name: selected, derived: metric.derived,
-            }} />
+              run,
+              artifact,
+              revision,
+              mesh: field.mesh,
+              checksum: field.hash,
+              field: field.name,
+              frame: field.axes ? field.frame : undefined,
+              name: selected,
+              derived: metric.derived,
+            }}
+          />
           <button onClick={exportTable}>Export all extrema (CSV)</button>
         </>
       )}
@@ -502,8 +695,15 @@ export function DatasetView({
   workbench = false,
   onAnalyze,
   historyAxis,
-}: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void;
-  workbench?: boolean; onAnalyze?: (draft: AnalysisDraft) => void; historyAxis?: 'time' | 'frequency' }) {
+}: Address &
+  Plot & {
+    data: Dataset
+    particlePath?: ParticlePath
+    previewPath?: (path?: ParticlePath) => void
+    workbench?: boolean
+    onAnalyze?: (draft: AnalysisDraft) => void
+    historyAxis?: 'time' | 'frequency'
+  }) {
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
   const [selected, choose] = useState('')
@@ -515,17 +715,35 @@ export function DatasetView({
     return matchesField(query, field, associationName(field.association))
   })
   const active = fields?.find((f) => f.name === selected) || fields?.[0]
-  const scopedName = (field: Field) => [nameOf(field),
-    (field.layout === 'Elmer domain potential' || field.layout === 'Derived electrolyte domain heating') &&
-      field.regions?.length && `Domain ${field.regions.join(', ')}`].filter(Boolean).join(' · ')
-  const representation = (field: Field) => [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
+  const scopedName = (field: Field) =>
+    [
+      nameOf(field),
+      (field.layout === 'Elmer domain potential' ||
+        field.layout === 'Derived electrolyte domain heating') &&
+        field.regions?.length &&
+        `Domain ${field.regions.join(', ')}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  const representation = (field: Field) =>
+    [scopedName(field), displayUnit(field.unit), field.association].filter(Boolean).join(' · ')
   if (!data.statistics) return null
-  const lesson = workbench && tutorialAnalysis(document.documentElement.dataset.tutorial ?? '', data,
-    run, artifact, revision, historyAxis)
+  const lesson =
+    workbench &&
+    tutorialAnalysis(
+      document.documentElement.dataset.tutorial ?? '',
+      data,
+      run,
+      artifact,
+      revision,
+      historyAxis,
+    )
   return (
     <>
       {lesson && onAnalyze && (
-        <button type="button" onClick={() => onAnalyze(lesson)}>Tutorial plot · {lesson.title}</button>
+        <button type="button" onClick={() => onAnalyze(lesson)}>
+          Tutorial plot · {lesson.title}
+        </button>
       )}
       <h4>
         {data.fields?.[0].layout?.startsWith('OpenFOAM')
@@ -537,37 +755,59 @@ export function DatasetView({
       {(workbench || (data.fields?.length ?? 0) > 2) && (
         <div className="engineering-form">
           <EngineeringField label="Find a field">
-            <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Name, symbol, unit or component…" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder="Name, symbol, unit or component…"
+            />
           </EngineeringField>
           {workbench && associations.length > 1 && (
             <EngineeringField label="Association">
-              <select value={associations.includes(association) ? association : ''} onChange={(event) => setAssociation(event.target.value)}>
+              <select
+                value={associations.includes(association) ? association : ''}
+                onChange={(event) => setAssociation(event.target.value)}
+              >
                 <option value="">All associations</option>
-                {associations.map((key) => <option key={key} value={key}>{associationName(key)}</option>)}
+                {associations.map((key) => (
+                  <option key={key} value={key}>
+                    {associationName(key)}
+                  </option>
+                ))}
               </select>
             </EngineeringField>
           )}
           {workbench && active && (
             <EngineeringField label="Field">
               <select value={active.name} onChange={(event) => choose(event.target.value)}>
-                {fields?.map((field) => <option key={field.name} value={field.name}>{scopedName(field)}</option>)}
+                {fields?.map((field) => (
+                  <option key={field.name} value={field.name}>
+                    {scopedName(field)}
+                  </option>
+                ))}
               </select>
             </EngineeringField>
           )}
         </div>
       )}
-      {(query.trim() || association) && !fields?.length && <p role="status">No matching fields in this dataset.</p>}
-      {(workbench ? active ? [active] : [] : fields)?.map((field) => (
+      {(query.trim() || association) && !fields?.length && (
+        <p role="status">No matching fields in this dataset.</p>
+      )}
+      {(workbench ? (active ? [active] : []) : fields)?.map((field) => (
         <details key={field.name} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
-          {workbench && <PropertyFacts rows={[
-            ['Native field', field.name],
-            ['Symbol', fieldSymbol(field.name) ?? ''],
-            ['Unit', displayUnit(field.unit) || 'Unspecified'],
-            ['Association', associationName(field.association)],
-            ['Components', field.components.join(', ')],
-            ['Source', field.layout ?? ''],
-          ]} />}
+          {workbench && (
+            <PropertyFacts
+              rows={[
+                ['Native field', field.name],
+                ['Symbol', fieldSymbol(field.name) ?? ''],
+                ['Unit', displayUnit(field.unit) || 'Unspecified'],
+                ['Association', associationName(field.association)],
+                ['Components', field.components.join(', ')],
+                ['Source', field.layout ?? ''],
+              ]}
+            />
+          )}
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>
           )}

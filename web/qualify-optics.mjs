@@ -1,4 +1,5 @@
 // Native CPU two-line optical benchmark from an empty project.
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
@@ -136,6 +137,20 @@ try {
     }
     if (kind === 'raysrc') {
       await panel.getByLabel('Exterior medium').selectOption('ambient')
+      const previous = '0,0,0,1,0,0,0.25'
+      const table = panel.getByLabel('Ray table', { exact: true })
+      await table.fill(previous)
+      const file = panel.getByLabel('Import rays')
+      await file.setInputFiles({name:'oversize.csv',mimeType:'text/csv',buffer:Buffer.alloc(131073)})
+      await panel.getByText(/no larger than 128 KiB/).waitFor()
+      assert.equal(await table.inputValue(), previous)
+      await file.setInputFiles({name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from([255])})
+      await panel.getByText(/readable UTF-8/).waitFor()
+      assert.equal(await table.inputValue(), previous)
+      await file.setInputFiles({name:'other.csv',mimeType:'text/csv',buffer:Buffer.from('0,1,0,1,0,0,1')})
+      await button('Restore table before import').click()
+      assert.equal(await table.inputValue(),previous)
+      if (process.env.P3D_RAY_EDITOR) await page.screenshot({ path: process.env.P3D_RAY_EDITOR })
       const csv =
         film || glass
           ? '-10,10,10,1,0,0,1'

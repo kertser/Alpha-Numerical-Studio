@@ -63,3 +63,5 @@ Inspect concentration contours in the new Labyrinth diffusion seal tutorial. Cha
 For supported stationary planar Elmer flows, plot velocity arrows or streamlines on pressure and velocity fields. Adjust seed count and position without running the solver again. The twin outlet distributor tutorial demonstrates both modes.
 
 Particle exposure can follow a source power schedule using saved trajectories and an optical solution with fixed spectrum and spatial pattern. Results preserve the schedule, support the flow clock and account for paths that leave and re-enter optical coverage.
+
+Particle release preserves coordinates and sampling choices when switching sources and estimates the tracking budget. Measured-ray imports retain the current table on read failure and offer restoration after replacement.

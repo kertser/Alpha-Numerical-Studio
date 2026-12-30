@@ -1,4 +1,5 @@
 // From empty project to a ready static study. Use only a fresh review directory and private HOME.
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { start, localPage } from './launch.mjs'
@@ -971,7 +972,25 @@ try {
     if (pulse) {
       await page.locator('[data-tag=std1]').first().click()
       await panel.getByText('Passive particle · off', { exact: true }).click()
-      await panel.getByLabel('Release from').selectOption('inlet')
+      const mode = panel.getByLabel('Release from')
+      const input = (name) => panel.locator('input[name="' + name + '"]')
+      await mode.selectOption('line')
+      await input('x').fill('0.0125')
+      await input('yEnd').fill('0.0075')
+      await input('count').fill('5')
+      await panel.getByLabel('Sampling').selectOption('random')
+      await mode.selectOption('point')
+      await input('x').fill('0.0001')
+      await mode.selectOption('region')
+      await input('x').fill('0.0015')
+      await mode.selectOption('line')
+      assert.equal(await input('x').inputValue(), '0.0125')
+      assert.equal(await input('yEnd').inputValue(), '0.0075')
+      assert.equal(await input('count').inputValue(), '5')
+      assert.equal(await panel.getByLabel('Sampling').inputValue(), 'random')
+      await mode.selectOption('point')
+      assert.equal(await input('x').inputValue(), '0.0001')
+      await mode.selectOption('inlet')
       for (const [name, v] of Object.entries({
         count: '6',
         pulses: '2',
@@ -982,6 +1001,7 @@ try {
       }))
         await panel.locator('input[name="' + name + '"]').fill(v)
       await panel.getByLabel('Integrate pressure over time').check()
+      await panel.getByText(/1080 of 8192/).waitFor()
       await button('Save release').click()
       await saved()
     }
