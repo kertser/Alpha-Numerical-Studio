@@ -603,11 +603,24 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
 
 export type FrameRequest = { id: string; index: number; accept: (frame: Frame) => void }
 
+// Two quantities may have identical bytes, especially zero components.
+// Frame changes within a series intentionally keep the same plot controls.
+export function plotQuantity(source?: FieldSource | null) {
+  const e = source?.evaluation
+  return JSON.stringify([source?.quantity.field, e?.field, e?.name, e?.derived])
+}
+
+export function sameQuantity(shown?: FieldSource | null, wanted?: FieldSource | null) {
+  return shown?.field_hash === wanted?.field_hash && shown?.mesh_hash === wanted?.mesh_hash &&
+    shown?.quantity.frame === wanted?.quantity.frame && shown?.evaluation?.checksum === wanted?.evaluation?.checksum &&
+    plotQuantity(shown) === plotQuantity(wanted)
+}
+
 // A palette or overlay edit only repaints an existing scene. Its verified
 // metadata remains current until a new scene transfer is actually requested.
 export function sceneKey(layer: Layer) {
   return JSON.stringify([
-    layer.source?.quantity.frame, layer.source?.field_hash, layer.cut, layer.metric,
+    layer.source?.quantity.frame, layer.source?.field_hash, layer.source?.quantity.field, layer.cut, layer.metric,
     layer.optical, layer.mirrored, layer.qualityBins, layer.deformation, layer.source?.evaluation,
   ]) + (layer.build || layer.run || 'cad' + layer.revision)
 }

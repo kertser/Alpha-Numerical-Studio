@@ -139,8 +139,18 @@ def outline(xyz, tri, face):
     # CAD patches have independent point IDs. Find free edges *within* each patch.
     edges = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     edges.sort(axis=1)
-    unique, count = np.unique(np.column_stack((edges, np.tile(face, 3))), axis=0, return_counts=True)
-    return np.unique(unique[count == 1, :2], axis=0)
+    if not len(edges):
+        return edges
+    # Sort integer columns directly. Keep singletons within each patch,
+    # then emit each seam once even when both adjacent patches contributed.
+    patch = np.tile(face, 3)
+    order = np.lexsort((patch, edges[:, 1], edges[:, 0]))
+    edges, patch = edges[order], patch[order]
+    shared = (patch[1:] == patch[:-1]) & (edges[1:] == edges[:-1]).all(axis=1)
+    rim = edges[~(np.r_[shared, False] | np.r_[False, shared])]
+    if not len(rim):
+        return rim
+    return rim[np.r_[True, (rim[1:] != rim[:-1]).any(axis=1)]]
 
 
 def optical_surface(blob, report, spec, info):

@@ -907,3 +907,14 @@ flow by 2.16 and 1.02% in relative L². Replayed both archived mesh sizes
 with test_engineering_tutorials.verify_sleeve. Checked the Manager gallery
 at two sizes, then the mirrored field and both preset profiles in Chromium.
 See design-review/sleeve-mirror.png and sleeve-pressure.png.
+
+### Switching quantities within a saved run
+
+The VTK worker and canvas now survive field and component changes within
+one artifact. Reset field controls and accept the matched field, component,
+mesh and frame even when two arrays have the same values. The per-patch
+outline uses sorted integer keys. In a local headless Chromium replay on
+the 14822-triangle pipe, switching to pressure took 2.20 s (previously
+4.46 s) and back to speed 1.32 s (previously 2.94 s). No new worker
+started in either transition. These are individual software-rendering
+measurements. Hardware GPU acceptance remains open.

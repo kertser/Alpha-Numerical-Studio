@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readScene } from './scene.ts'
+import { readScene, sameQuantity, plotQuantity } from './scene.ts'
 
 // Tiny transport fault fixture only. Scientific values are tested with native Elmer.
 const ref = { project: 'p', revision: 3, run: 'r', artifact: 'a' }
@@ -117,4 +117,15 @@ test('domain potentials reject triangles outside the solved region', async () =>
   await readScene(packet(region(43)), region(43))
   await assert.rejects(readScene(packet(region(43)), region(42)), /Field source mismatch/)
   await assert.rejects(readScene(packet(region(42)), region(42)), /connectivity/)
+})
+
+test('same numeric array in another field cannot validate a stale viewport frame', () => {
+  const selected = { ...source, evaluation: {field: 'velocity', name: 'x', derived: false, checksum: 'v'} }
+  assert.ok(sameQuantity(selected, structuredClone(selected)))
+  assert.equal(sameQuantity(selected, source), false)
+  for (const change of [{name: 'y'}, {field: 'displacement'}, {derived: true}, {checksum: 'other'}])
+    assert.equal(sameQuantity(selected, {...selected, evaluation: {...selected.evaluation, ...change}}), false)
+  const next = {...selected, quantity: {...source.quantity, frame: 1}}
+  assert.equal(plotQuantity(selected), plotQuantity(next))
+  assert.equal(sameQuantity(selected, next), false)
 })

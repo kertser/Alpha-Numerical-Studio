@@ -2,7 +2,7 @@ import { EmitterOverlay, type Emission } from './RegionGeometry'
 import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
-import { metricNames, sameMap, sceneKey } from './scene'
+import { metricNames, sameMap, sameQuantity, sceneKey } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
@@ -262,8 +262,7 @@ type Props = {
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 function sameFrame(m: Manifest, layer: Layer) {
-  return !!m.mirrored === !!layer.mirrored && sameMap(m.optical, layer.optical) && m.source?.quantity.frame === layer.source?.quantity.frame &&
-    m.source?.field_hash === layer.source?.field_hash
+  return !!m.mirrored === !!layer.mirrored && sameMap(m.optical, layer.optical) && sameQuantity(m.source, layer.source)
 }
 
 export function Viewport(props: Props) {
@@ -468,7 +467,9 @@ export function Viewport(props: Props) {
   useEffect(() => {
     // A scene transfer may overlap a UI update. Never address the previous mesh
     // with the new build's vertex IDs. load() takes the latest style and selection.
-    if (!layer.build || layer.build === view.current?.layer?.build) view.current?.display(style, selected)
+    const shown = view.current?.layer
+    if (shown && (!layer.build || layer.build === shown.build) && sameQuantity(shown.source, layer.source))
+      view.current?.display(style, selected)
   }, [style, selected.join(','), instance])
   function send(g: Gesture) {
     view.current?.gesture(g)

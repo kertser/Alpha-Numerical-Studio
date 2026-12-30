@@ -36,7 +36,7 @@ import {
 } from './SolverPanel'
 import { FramePlayer } from './FramePlayer'
 import { selectedFrames, type SavedFrame } from './seriesPlayback'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
 import { editable, overrides, type Choice, type NativeCard, type Property } from './materials'
@@ -57,7 +57,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { fieldTitle, modeLabel, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
+import { fieldTitle, modeLabel, plotQuantity, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -3512,14 +3512,13 @@ export function AssetView({
     epoch = useRef(0)
   const [requestFrame, capture] = useState<FrameRequest>()
   const wholeMeshPose = useRef<Camera | undefined>(undefined)
-  const [style, setStyle] = useState<Style>({
-    ...initialStyle,
-    mode: layer.source ? 'Temperature' : 'Mesh',
-    ...restore?.style,
+  const initialAppearance = (): Style => ({
+    ...initialStyle, mode: layer.source ? 'Temperature' : 'Mesh', ...restore?.style,
   })
+  const [style, setStyle] = useState<Style>(initialAppearance)
   const surfaceEdges = useRef(style.edges)
   const [ids, choose] = useState<number[]>([])
-  const [display, project] = useState((): Layer => {
+  const initialDisplay = (): Layer => {
     if (!restore && !nodeLocation && !layer.cut && !layer.deformation &&
         document.documentElement.dataset.tutorial === 'twin-driver' &&
         layer.source?.quantity.field === 'pressure_amplitude')
@@ -3529,7 +3528,8 @@ export function AssetView({
          (document.documentElement.dataset.tutorial === 'gas-mixer' && layer.source?.quantity.field === 'concentration')))
       return { ...layer, cut: { normal: [0,0,1], position: .5, contours: 0, outline: false } }
     return restore?.layer ?? layer
-  })
+  }
+  const [display, project] = useState(initialDisplay)
   const surfacePose = useRef<Camera | undefined>(undefined)
   const [manifest, report] = useState<Manifest>()
   const [pose, setPose] = useState(restore?.camera)
@@ -3565,7 +3565,26 @@ export function AssetView({
     }
     previousLocation.current = nodeLocation
   }, [nodeLocation, display, layer])
-  if (display.source?.quantity.frame !== layer.source?.quantity.frame) {
+  // Keep the canvas and VTK session for this archive. Reset the plot controls
+  // and references before accepting any frames for a different quantity.
+  const quantity = plotQuantity(layer.source)
+  const previousQuantity = useRef(quantity)
+  useLayoutEffect(() => {
+    if (quantity === previousQuantity.current) return
+    previousQuantity.current = quantity
+    epoch.current++
+    camera.current = restore?.camera
+    surfacePose.current = wholeMeshPose.current = undefined
+    surfaceEdges.current = style.edges
+  }, [quantity, restore, style.edges])
+  if (plotQuantity(display.source) !== quantity) {
+    project(initialDisplay())
+    setStyle(initialAppearance())
+    setPose(restore?.camera)
+    capture(undefined)
+    choose([])
+    report(undefined)
+  } else if (display.source?.quantity.frame !== layer.source?.quantity.frame) {
     project({ ...layer, cut: display.cut, deformation: display.deformation })
     report(undefined)
     choose([])
@@ -3578,6 +3597,7 @@ export function AssetView({
   return (
     <>
       <PlotControls
+        key={quantity}
         playback={series && display.source && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           limits={limits => setStyle(current => ({...current, limits}))} />}
