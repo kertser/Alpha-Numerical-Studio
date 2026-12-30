@@ -1,0 +1,67 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { flowLines, initialFlow as base } from './flowLines.ts'
+import { restoreAppearance } from './resultView.ts'
+
+const initialFlow = { ...base, density: 12 }
+const xy = new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])
+const cells = new Int32Array([0, 1, 2, 1, 3, 2])
+const u = new Float64Array([1, 0, 1, 0, 1, 0, 1, 0])
+test('constant flow crosses the diagonal in both directions and stops at a wall', () => {
+  const { count, coordinates, plane } = flowLines(xy, cells, u, initialFlow)
+  assert.equal(plane, 0.1)
+  assert.equal(count, 12)
+  const exits = new Set()
+  for (let i = 0; i < coordinates.length; i += 6) {
+    const [x, y, , xx, yy] = coordinates.slice(i, i + 6)
+    assert(x >= -1e-8 && xx <= 1 + 1e-8)
+    if (xx > 0.998 && yy === y) exits.add(Math.round(24 * y))
+  }
+  assert.deepEqual([...exits], [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23])
+  const first = flowLines(xy, cells.slice(0, 3), u, initialFlow)
+  for (let i = 0; i < first.coordinates.length; i += 6) {
+    const [x, y, , xx, yy] = first.coordinates.slice(i, i + 6)
+    if (yy === y) assert(x + y <= 1 + 1e-8 && xx + yy <= 1 + 1e-8)
+  }
+})
+test('rigid rotation preserves streamline radius, independently of speed scaling', () => {
+  const v = new Float64Array([0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, 0.5])
+  const opts = { ...initialFlow, axis: 1, station: 50 }
+  const { coordinates } = flowLines(xy, cells, v, opts)
+  assert(coordinates.length > 10000)
+  for (let i = 0; i < coordinates.length; i += 6) {
+    const [x, y, , xx, yy] = coordinates.slice(i, i + 6)
+    if (Math.hypot(xx - x, yy - y) > 0.002) continue // direction marker
+    const r = Math.hypot(xx - 0.5, yy - 0.5)
+    assert(Math.abs(Math.round(r * 24) - r * 24) < 0.001)
+  }
+  assert.deepEqual(
+    coordinates,
+    flowLines(
+      xy,
+      cells,
+      v.map((x) => 2 * x),
+      opts,
+    ).coordinates,
+  )
+})
+test('grid arrows point with the velocity and suppress zero speed', () => {
+  const cfg = { ...initialFlow, mode: 'arrows' }
+  assert.equal(
+    flowLines(
+      xy,
+      cells,
+      u.map(() => 0),
+      cfg,
+    ).count,
+    0,
+  )
+  const { coordinates: c, peak } = flowLines(xy, cells, u, cfg)
+  assert.equal(peak, 1)
+  for (let i = 0; i < c.length; i += 18) {
+    assert(c[i + 3] > c[i])
+    assert.equal(c[i + 1], c[i + 4])
+  }
+  assert.deepEqual(restoreAppearance({ style: { flow: cfg } }).style.flow, cfg)
+  assert.equal(restoreAppearance({ style: { flow: { ...cfg, density: 500 } } }).style.flow, undefined)
+})

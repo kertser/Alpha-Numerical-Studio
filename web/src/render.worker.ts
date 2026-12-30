@@ -1,3 +1,4 @@
+import { flowLines } from './flowLines'
 import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, fitParallel, eligible } from './selection'
@@ -23,6 +24,7 @@ let scalar: Frame['scalar']
 let opaqueCount = 0
 let main: any,
   edges: any,
+  flowOverlay: any,
   contours: any,
   reference: any,
   mark: any,
@@ -81,6 +83,8 @@ async function init(target: OffscreenCanvas) {
   picker.setTolerance(0.00001)
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
+  flowOverlay = layer(false, 1, 1, 1)
+  flowOverlay.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-4, -4)
   contours = layer(false, 1, 1, 1)
   contours.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-3, -3)
   reference = layer(false, 0.44, 0.49, 0.55)
@@ -305,6 +309,45 @@ function displayCaps(next: Style) {
   }
   capState = { areas, fallback: false }
 }
+function setSegments(target: ReturnType<typeof layer>, coordinates: Float64Array, samples?: number[]) {
+  const start = owned.length
+  const vertices = keep(vtk.vtkPoints())
+  vertices.setData(array(coordinates, 3))
+  const ids = Int32Array.from({ length: coordinates.length / 3 }, (_, i) => i)
+  const lines = poly(ids, 2, vertices)
+  if (samples && scalar) {
+    // Keep direction markers legible over both ends of the scalar palette.
+    const {minimum, maximum, center, palette} = scalar
+    const table = rgba(transfer(palette, center, minimum, maximum).stops)
+    const colors = new Uint8Array(samples.length * 3)
+    samples.forEach((value,i) => {
+      const index = 4 * Math.round(Math.max(0,Math.min(1,(value-minimum)/(maximum-minimum))) * 1023)
+      const luma = table[index]*.213 + table[index+1]*.715 + table[index+2]*.072
+      colors.set(luma > 142 ? [20,40,60] : [255,255,255], i*3)
+    })
+    lines.getCellData().setScalars(array(colors, 3, 'Contrast'))
+    target.mapper.setScalarVisibility(1)
+    target.mapper.setScalarModeToUseCellData()
+    target.mapper.setColorModeToDirectScalars()
+  }
+  target.mapper.setInputData(lines)
+  for (const obj of owned.splice(start).reverse()) obj.$delete()
+}
+
+let flow: Frame['flow']
+function displayFlow(surface: Surface, next: Style, field: boolean) {
+  if (!style || next.mode !== style.mode || next.palette !== style.palette || next.centerK !== style.centerK ||
+      String(next.limits) !== String(style.limits) || JSON.stringify(next.flow) !== JSON.stringify(style.flow)) {
+    flow = undefined
+    if (surface.velocity && surface.temp && field && next.flow) {
+      const result = flowLines(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp)
+      flow = result ? {count: result.count, plane: result.plane, peak: result.peak} : null
+      if (result?.coordinates.length) setSegments(flowOverlay, result.coordinates, result.samples)
+    }
+  }
+  flowOverlay.actor.setVisibility(+(next.visible && !!flow?.count))
+}
+
 let contourLevels: Frame['contourLevels']
 function displayContours(surface: Surface, next: Style, field: boolean) {
   if (next.divisions !== style?.divisions || next.mode !== style?.mode ||
@@ -313,14 +356,7 @@ function displayContours(surface: Surface, next: Style, field: boolean) {
     if (field && surface.temp && surface.m.source && surface.m.surface === 'domain' && next.divisions && scalar) {
       const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, next.divisions)
       contourLevels = result?.levels ?? null
-      if (result?.coordinates.length) {
-        const start = owned.length
-        const vertices = keep(vtk.vtkPoints())
-        vertices.setData(array(result.coordinates, 3))
-        const ids = Int32Array.from({ length: result.coordinates.length / 3 }, (_, i) => i)
-        contours.mapper.setInputData(poly(ids, 2, vertices))
-        for (const obj of owned.splice(start).reverse()) obj.$delete()
-      }
+      if (result?.coordinates.length) setSegments(contours, result.coordinates)
     }
   }
   contours.actor.setVisibility(+(next.visible && !!contourLevels?.length))
@@ -412,6 +448,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
   displayContours(scene, next, field)
+  displayFlow(scene, next, field)
   edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
   reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
@@ -945,6 +982,7 @@ async function update(data: any) {
     pixels: [canvas.width, canvas.height],
     cap: capState,
     contourLevels,
+    flow,
     scalar,
     draws: ++draws,
     highlights: selection.length,

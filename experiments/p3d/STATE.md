@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-304 partial and 478 pending entries include discovery leads. Function-level
+306 partial and 476 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -604,3 +604,5 @@ The [mirrored section](design-review/mirrored-magnet.png) uses the archived meri
 The tenth [engineering tutorial](design-review/labyrinth-gallery-compact.png) models an open labyrinth diffusion seal with four alternating chamfered baffles. The thumbnail uses the native Elmer concentration. The [97-point central profile](design-review/labyrinth-profile.png) satisfied the half-turn complement condition within 2.4 × 10⁻⁶ mol/m³. The test widens the clearance from 4 to 6 mm and explicitly reassigns both ports following the geometry change. Transfer rises from 0.550098 to 0.700933 µmol/(m·s).
 
 The [port report](design-review/labyrinth-ports.png) sums disjoint fixed-concentration nodal reactions directly on the pinned solution. The independent reconstructed field integral must restrict the lumped weights to the fixed-concentration boundaries, since including insulated edges dilutes corner contributions. Both methods agreed. The 3D verification slab gave 2.5 × 10⁻¹⁰ mol/s, matching Fick’s law. The reopened 3D channel test queries an earlier revision after later transport edits. Convection, source reactions, shared nodes between ports, axisymmetric, nonstationary, moving, sweep and coupled cases are excluded. Chromium checked the CSV against the archived solution. The gallery replay exercised the ten cards, category, filter, selection and compact reflow.
+
+[Streamlines](design-review/streamlines.png) on the twin-outlet distributor used 12 seeds at x = 18 mm. Six paths reached each branch. Chromium moved the seeds to x = 149.4 mm, restored the result after reopening, and switched to [velocity arrows](design-review/velocity-arrows.png). The UI reports peak nodal speed (0.0249765 m/s). Arrows scale with local velocity and omit samples below 3% of the peak. Colors adapt to the underlying scalar field. The worker integrates unit tangents in both directions using midpoint steps of 1/650 of the longest side, stopping at the mesh boundary, stagnation, loop closure or two span lengths in each direction. Tests cover straight flow, solid rotation, stagnation and incomplete domains. Velocity and pressure match the archived arrays. Separate edge integrals check mass balance. These curves do not quantify discharge or particle travel times.

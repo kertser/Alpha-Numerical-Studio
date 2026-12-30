@@ -161,7 +161,8 @@ TUTORIALS = {
         "A 30 Pa pressure difference drives equal flow through both branches by symmetry. "
         "At 150 mm each branch carries about 9.65 × 10⁻⁵ m²/s per unit depth. The centre speed approaches 1.5 times the section mean.",
         ("Inspect branchOffset, the pressure inlet and the two equal outlet pressures.",
-         "Mesh and solve. Plot pressure and the axial component of velocity.",
+         "Mesh and solve. On the pressure plot select Velocity → Streamlines. Start at X = 10% and compare both branches.",
+         "Move the seed line to X = 83%, then switch to Arrows. Line count does not measure flow. Plot axial velocity.",
          "Evaluate Tutorial plot · Upper outlet velocity. The profile integral is flow per unit depth.",
          "Move Y from 0.027 and 0.033 m to −0.033 and −0.027 m. Compare the lower branch integral."),
         "splitter", "Intermediate", "Engineering tutorials",

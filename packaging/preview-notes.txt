@@ -59,3 +59,5 @@ Compare profiles across compatible parameter cases. Jump to the largest sampled 
 Results can show both halves of an axisymmetric section for supported stationary scalar fields. Probes still use positive radii. The bushing and cup magnet guides demonstrate this view.
 
 Inspect concentration contours in the new Labyrinth diffusion seal tutorial. Change the clearance, reassign the ports and compare transfer rates. For steady Cartesian diffusion in stagnant media, Results can export signed fixed-concentration port rates from archived Elmer reactions.
+
+For supported stationary planar Elmer flows, plot velocity arrows or streamlines on pressure and velocity fields. Adjust seed count and position without running the solver again. The twin outlet distributor tutorial demonstrates both modes.

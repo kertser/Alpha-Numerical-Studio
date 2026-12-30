@@ -131,6 +131,7 @@ type Extra =
       worst?: number
       cut?: Layer['cut']
       mirrored?: boolean
+      planar_velocity?: boolean
       deformation?: Layer['deformation']
       metric?: Layer['metric']
       optical?: Layer['optical']
@@ -266,6 +267,8 @@ export async function connect(credential: string) {
             optical,
             mirrored,
             deformation,
+            planar_velocity: source?.quantity.study === 'stationary' &&
+              ['pressure', 'velocity'].includes(source.evaluation?.field ?? source.quantity.field) || undefined,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,
           },

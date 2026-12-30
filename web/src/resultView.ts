@@ -1,8 +1,9 @@
+import { validFlow } from './flowLines.ts'
 import { validIntervals } from './isolines.ts'
 import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
 
-type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions'>
+type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow'>
 export type ResultAppearance = { camera?: Camera; style?: ResultStyle }
 export type ResultView = ResultAppearance & { layer: Layer }
 
@@ -60,6 +61,7 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
   return {
     camera: validCamera ? camera : undefined,
     style: s && {
+      ...(validFlow(s.flow) ? {flow:s.flow} : {}),
       ...(validIntervals(s.divisions) ? { divisions: s.divisions } : {}),
       palette: s.palette && Object.hasOwn(maps, s.palette) ? s.palette : undefined,
       limits: validLimits ? s.limits : undefined,

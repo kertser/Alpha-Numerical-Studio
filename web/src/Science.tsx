@@ -3487,8 +3487,8 @@ export function AssetView({
   }
   useEffect(() => {
     if (!display.source || !manifest) return
-    const { palette, limits, centerK, axes, edges, divisions } = style
-    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions } })
+    const { palette, limits, centerK, axes, edges, divisions, flow } = style
+    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow } })
   }, [display, manifest, style, poseKey, save])
   return (
     <>
@@ -3500,6 +3500,8 @@ export function AssetView({
         layer={display}
         manifest={manifest}
         style={style}
+        flow={style.flow}
+        setFlow={flow => setStyle(current => ({ ...current, flow }))}
         divisions={style.divisions}
         setDivisions={divisions => setStyle(current => ({ ...current, divisions }))}
         geometry={close}

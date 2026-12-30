@@ -160,6 +160,7 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    velocityHash?: string
     meridian?: boolean
     mirrorAvailable?: boolean
     opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number }
@@ -210,6 +211,7 @@ export type Camera = {
 }
 export type ParticlePath = { run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
+  flow?: import('./flowLines').FlowStyle
   divisions?: number
   palette?: import('./colors').Palette
   centerK?: number
@@ -252,6 +254,7 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
+  flow?: { count: number; peak: number; plane: number } | null
   contourLevels?: number[] | null
   scalar?: {
     dataMin: number
@@ -489,12 +492,18 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         !Number.isSafeInteger(m.opticalTotal.rayBand) || m.opticalTotal.rayBand < 0 ||
         !Number.isSafeInteger(m.opticalTotal.histories) || m.opticalTotal.histories < 0)))
     throw Error('Invalid optical surface data')
+  if (m.velocityHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.velocityHash) ||
+      s?.quantity.study !== 'stationary' || m.surface !== 'domain' || m.mirrored || m.cut || m.deformation ||
+      !['pressure','velocity'].includes(s.evaluation?.field ?? s.quantity.field))) throw Error('Invalid velocity projection')
+  const vectorBytes = m.velocityHash ? 16*n : 0
   const scalar = s || m.metric || m.optical
-  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + 32 * count + 16 * c + (m.cad ? 12 : 8) * l)
+  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + vectorBytes + 32 * count + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = scalar ? new Float64Array(data, 24 * n, n) : null
-  const offset = (scalar ? 32 : 24) * n + 32 * count
+  const velocity = m.velocityHash ? new Float64Array(data, 32*n, 2*n) : undefined
+  if (velocity && !velocity.every(Number.isFinite)) throw Error('Non-finite velocity')
+  const offset = (scalar ? 32 : 24) * n + vectorBytes + 32 * count
   if (count) {
     const samples = new Float64Array(data, 32 * n, 4 * count)
     if (!samples.every(Number.isFinite)) throw Error('Invalid optical history')
@@ -531,7 +540,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   if (m.optical && temp) {
     m.radiantBoundaries = boundaryPower(xyz, temp, tri, faces)
   }
-  return { m, xyz, temp, tri, faces, lines, curves }
+  return { m, xyz, temp, tri, faces, lines, curves, velocity }
 }
 
 export type FrameRequest = { id: string; index: number; accept: (frame: Frame) => void }

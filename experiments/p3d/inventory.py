@@ -303,6 +303,17 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_flow_overlays(rows):
+    for node, image in (("arrow", "velocity-arrows"), ("streamline", "streamlines")):
+        rows["node:plot."+node].update(
+            state="Partially qualified", ui="Results > Velocity",
+            implementation=["web/scene.py", "web/src/flowLines.ts", "web/src/render.worker.ts", "web/src/FlowControls.tsx"],
+            scientific="web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
+            interaction=f"experiments/p3d/design-review/{image}.png",
+            limitation="Native stationary Cartesian planar velocity with pressure or velocity plots. "
+                       "Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines.")
+
+
 def record_contours(rows):
     rows["node:plot.contour"].update(
         state="Partially qualified", ui="Results > Contours",
@@ -875,6 +886,7 @@ def inventory(main, extended, baseline):
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
     record_initial_conditions(ledger["rows"])
+    record_flow_overlays(ledger["rows"])
     record_contours(ledger["rows"])
     record_mirrored_meridian(ledger["rows"])
     record_comparison_profiles(ledger["rows"])

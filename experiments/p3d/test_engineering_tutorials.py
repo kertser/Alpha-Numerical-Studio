@@ -123,6 +123,8 @@ def test_engineering_lesson(tmp_path, key, check):
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         if key == "heat-sink":
             verify_meridian(service, job, axial=False)
+        if key == "splitter":
+            verify_velocity(service, job)
         check(project)
 
 
@@ -252,6 +254,29 @@ def test_link_bias_response(tmp_path):
             metrics = {m["name"]: m["value"] for m in point["measures"]}
             assert metrics["Temperature · Nodal maximum"] == pytest.approx(300 + 58e6*voltage**2/(8*400), abs=1e-3)
             assert metrics["Potential · Nodal maximum"] == pytest.approx(voltage)
+
+
+def verify_velocity(service, job):
+    import json
+    from web.scene import Scene, render_data
+    from studio.engineering.fields import solution_archive
+
+    source = job["result"]["source"]
+    args = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+    request = Scene(**args, op="scene", revision=job["revision"], planar_velocity=True)
+    velocity = next(f for f in job["result"]["fields"] if f["name"] == "velocity")
+    packet = render_data(service, request)
+    start = 4 + int.from_bytes(packet[:4], "little")
+    meta = json.loads(packet[4:start])
+    assert meta["velocityHash"] == velocity["hash"] and meta["source"] == source
+    n = meta["points"]
+    xy = np.frombuffer(packet, "<f8", 2*n, start+32*n).reshape(n, 2)
+    with solution_archive(service.artifact(args), source) as sol:
+        np.testing.assert_array_equal(xy, sol.arrays(0)["velocity"][:, :2])
+        np.testing.assert_array_equal(np.frombuffer(packet, "<f8", n, start+24*n), sol.arrays(0)["pressure"])
+    plain = render_data(service, request.model_copy(update={"planar_velocity": False}))
+    header = 4 + int.from_bytes(plain[:4], "little")
+    assert plain[header:] == packet[start:start+32*n] + packet[start+48*n:]
 
 
 def verify_meridian(service, job, axial=True):

@@ -1,0 +1,71 @@
+import { initialFlow, type FlowStyle } from './flowLines'
+
+export function FlowControls({
+  flow,
+  setFlow,
+}: {
+  flow?: FlowStyle
+  setFlow: (options?: FlowStyle) => void
+}) {
+  return (
+    <>
+      <label>
+        Velocity
+        <select
+          aria-label="Velocity overlay"
+          value={flow?.mode ?? ''}
+          onChange={(event) =>
+            setFlow(
+              event.target.value
+                ? { ...(flow || initialFlow), mode: event.target.value as FlowStyle['mode'] }
+                : undefined,
+            )
+          }
+        >
+          <option value="">Off</option>
+          <option value="streamlines">Streamlines</option>
+          <option value="arrows">Arrows</option>
+        </select>
+      </label>
+      {flow && (
+        <label>
+          {flow.mode === 'arrows' ? 'Density' : 'Seeds'}
+          <select
+            aria-label="Flow sampling"
+            value={flow.density}
+            onChange={(event) => setFlow({ ...flow, density: Number(event.target.value) })}
+          >
+            {[6, 12, 24].map((n, i) => (
+              <option key={n} value={n}>
+                {flow.mode === 'arrows' ? ['Low', 'Medium', 'High'][i] : n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {flow?.mode === 'streamlines' && (
+        <label title="Distribute seeds over the fluid at this fraction of the model span">
+          Seed at
+          <select
+            aria-label="Seed axis"
+            value={flow.axis}
+            onChange={(event) => setFlow({ ...flow, axis: event.target.value === '0' ? 0 : 1 })}
+          >
+            <option value={0}>X</option>
+            <option value={1}>Y</option>
+          </select>
+          <input
+            aria-label="Seed position"
+            type="range"
+            min="1"
+            max="99"
+            style={{ width: 84 }}
+            value={flow.station}
+            onChange={(event) => setFlow({ ...flow, station: Number(event.target.value) })}
+          />
+          {flow.station}%
+        </label>
+      )}
+    </>
+  )
+}

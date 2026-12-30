@@ -1,3 +1,5 @@
+import { FlowControls } from './FlowControls'
+import type { FlowStyle } from './flowLines'
 import { intervals } from './isolines'
 import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
@@ -26,12 +28,16 @@ export function PlotControls({
   highlightQuality,
   divisions,
   setDivisions,
+  flow,
+  setFlow,
   geometry,
 }: {
   playback?: ReactNode
   client: Client
   layer: Layer
   manifest?: Manifest
+  flow?: FlowStyle
+  setFlow: (value?: FlowStyle) => void
   divisions?: number
   setDivisions: (value?: number) => void
   style: Scale
@@ -146,6 +152,7 @@ export function PlotControls({
                 </select>
               </label>
             )}
+            {manifest?.velocityHash && <FlowControls flow={flow} setFlow={setFlow} />}
             {(manifest?.meridian || layer.mirrored) && (
               <button aria-pressed={!!layer.mirrored}
                 disabled={!layer.mirrored && !manifest?.mirrorAvailable}

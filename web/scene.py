@@ -46,6 +46,7 @@ class Scene(Scope):
     evaluation: Evaluation | None = None
     deformation: Deformation | None = None
     mirrored: bool = False
+    planar_velocity: bool = False
     version: Literal[1]
     op: Literal["scene"]
     build: Hash | None = None
@@ -405,9 +406,30 @@ def render_data(service: Service, request: Scene) -> bytes:
         lines = np.vstack((lines, lines + count))
         face = np.tile(face, 2)
         temp = np.tile(temp, 2)
+    velocity = None
+    if (request.planar_velocity and source and info.get("surface") == "domain"
+            and source["quantity"]["study"] == "stationary"
+            and (request.evaluation.field if request.evaluation else source["quantity"]["field"]) in ("pressure", "velocity")
+            and not request.mirrored and not projected and source["quantity"]["selection"] == "all domains"):
+        from studio.engineering.fields import verified_array
+        vector = next((r for r in frame.get("fields", []) if r["name"] == "velocity" and
+                       r["layout"] == "native" and r["dimension"] == 2 and r["components"] == ["x", "y", "z"]
+                       and r["unit"] == "m/s" and r["component"] == info["component"]), None)
+        # Preserve the scalar view if the optional vector array cannot fit.
+        if vector and 48*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
+            query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
+                                    artifact=request.artifact, mesh=source["mesh_hash"],
+                                    field="velocity", checksum=vector["hash"])
+            with verified_array(query, job["result"], blob) as (sol, _, uvw, _):
+                require(np.array_equal(xyz, sol.topo.nodes*sol.scale), "mesh-mismatch")
+                if not sol.meta.get("axi") and not sol.moving and np.all(uvw[:, 2] == 0):
+                    info["velocityHash"] = vector["hash"]
+                    velocity = uvw[:, :2]
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))
+    if velocity is not None:
+        arrays.append(velocity.astype("<f8"))
     if history is not None:
         arrays.append(history.astype("<f8"))
     arrays.extend(a.astype("<i4") for a in [tri, face, lines])

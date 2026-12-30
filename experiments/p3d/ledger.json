@@ -7735,10 +7735,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Velocity",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
+   "interaction": "experiments/p3d/design-review/velocity-arrows.png",
+   "implementation": [
+    "web/scene.py",
+    "web/src/flowLines.ts",
+    "web/src/render.worker.ts",
+    "web/src/FlowControls.tsx"
+   ],
+   "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
   },
   "node:plot.streamline": {
    "main": {
@@ -7855,10 +7862,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Velocity",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
+   "interaction": "experiments/p3d/design-review/streamlines.png",
+   "implementation": [
+    "web/scene.py",
+    "web/src/flowLines.ts",
+    "web/src/render.worker.ts",
+    "web/src/FlowControls.tsx"
+   ],
+   "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
   },
   "node:plot.mesh": {
    "main": {
