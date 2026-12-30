@@ -6765,6 +6765,27 @@
           "default": null,
           "title": "Band"
         },
+        "duration_s": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration S"
+        },
         "op": {
           "const": "optical-volume",
           "title": "Op",

@@ -7,3 +7,5 @@ In Surface & rays, select boundaries to estimate a fixed-field surface reaction 
 After moving a part, inspect suggested exterior face groups and their displacement before applying assignments. Picking stays available across consecutive scientific edits in a reopened project.
 
 Engineering tutorials now include a faceted light concentrator. Move a coated receiver away from focus and compare its absorbed power and estimated reaction yield from two archived solutions.
+
+In Optical report, set exposure time on an archived grid. Explore fluence or absorbed energy density by band, inspect threshold coverage and export distributions, profiles or full volumes.

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sectionView, rayProfile, boundaryPower, integrateVoxels, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
+import { coverage, sectionView, rayProfile, boundaryPower, integrateVoxels, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
 
 test('orthogonal optical slices preserve the native voxel and C-order values', () => {
   const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2] }
@@ -81,4 +81,15 @@ test('chemical amount uses its own section errors and restores spatial selection
   assert.deepEqual(integrateVoxels(grid, input), {
     thickness: 1, voxel: 2, slab: 2, total: 3, error: { voxel: .5, slab: .5, total: 0 }
   })
+})
+
+test('exposure coverage includes exact ties, full grid voids and the selected physical plane', () => {
+  const grid = { shape: [2, 2, 3], spacing_m: [1, 2, 3], origin_m: [0, 0, 0],
+    mean: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+  const view = { ...initialOpticalView, duration_s: 4.2, voxel: [1, 0, 2], threshold: 5 }
+  for (const [normal, slice] of [[0, 1], [1, 3/6], [2, 3/4]])
+    assert.deepEqual(coverage(grid, { ...view, normal }, 5), { total: 7/12, slice })
+  assert.deepEqual(restoreOpticalView(view, 2), view)
+  assert.equal(restoreOpticalView({ ...view, duration_s: -1 }, 2).threshold, undefined)
+  assert.equal(restoreOpticalView({ ...view, threshold: Infinity }, 2).threshold, undefined)
 })

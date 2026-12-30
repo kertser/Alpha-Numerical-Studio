@@ -935,6 +935,7 @@ class ParticleDose(Write):
 
 
 class OpticalVolume(Request):
+    duration_s: Annotated[int | float, Field(gt=0, le=1e12)] | None = None
     op: Literal["optical-volume"]
     run: Id
     artifact: Hash

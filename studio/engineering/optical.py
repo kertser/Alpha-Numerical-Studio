@@ -40,7 +40,7 @@ def volume_errors(batches, shape):
                         for axis in (1, 2, 3)])
 
 
-def optical_volume(blob, quantity, band):
+def optical_volume(blob, quantity, band, duration_s=None):
     """Full voxel averages in original C order, with z varying fastest."""
     try:
         result = archived_trace(blob, load_mesh=False)
@@ -48,16 +48,35 @@ def optical_volume(blob, quantity, band):
         grid.validate()
         require(math.prod(grid.shape) <= 65536 and max(grid.shape) <= 128, "invalid-optical-grid")
         require(band is None or 0 <= band < len(result.wavelengths_nm), "missing-optical-band")
-        mean, se = result.grid_values(quantity, band)
+        extra = {}
+        if duration_s is None:
+            mean, se = result.grid_values(quantity, band)
+        else:
+            from studio.core.dose import DoseRequest, analyse
+
+            kind = "fluence" if quantity == "fluence_rate" else "absorbed_volume"
+            try:
+                exposure = analyse(result, DoseRequest("volume", kind, duration_s, "voxels"),
+                                   memory_limit_mib=128)
+                mean, se = exposure.values(band)
+                stats = exposure.statistics(band)
+            except ValueError as exc:
+                raise Error("exposure-input", reason=str(exc)) from exc
+            extra = dict(duration_s=duration_s, distribution={k: stats[k] for k in (
+                "mean", "mean_optical_se", "median", "bin_edges", "frequency", "histogram_cdf")})
         require(mean.size == math.prod(grid.shape) and np.isfinite(mean).all() and np.isfinite(se).all(),
                 "invalid-optical-grid")
         errors = None
         if quantity == "absorbed_power_density":
-            raw = result.grid_scores[..., 1]
-            errors = volume_errors(raw.sum(axis=1) if band is None else raw[:, band], grid.shape)
+            if duration_s is None:
+                raw = result.grid_scores[..., 1]
+                samples = raw.sum(axis=1) if band is None else raw[:, band]
+            else:
+                samples = exposure.samples(band) * grid.volume
+            errors = volume_errors(samples, grid.shape)
         return dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape, integral_se=errors,
                     mean=mean.ravel().tolist(), standard_error=se.ravel().tolist(),
-                    quantity=quantity, band=band)
+                    quantity=quantity, band=band, **extra)
     except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
         raise Error("invalid-optical-archive") from exc
 

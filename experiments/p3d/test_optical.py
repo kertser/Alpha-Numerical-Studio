@@ -79,6 +79,17 @@ def test_two_lines(tmp_path):
         second = a.call("optical-volume", **source, quantity="absorbed_power_density", band=1)
         assert np.sum(first["mean"]) * np.prod(first["spacing_m"]) == pytest.approx(1 - expected)
         np.testing.assert_allclose(second["mean"], 0.)
+        fluence = a.call("optical-volume", **source, quantity="fluence_rate", duration_s=15)
+        np.testing.assert_allclose(fluence["mean"], 15*exact, rtol=1e-6)
+        assert fluence["distribution"]["mean"] == pytest.approx(15*exact.mean())
+        assert sum(fluence["distribution"]["frequency"]) == pytest.approx(1)
+        assert fluence["integral_se"] is None
+        energy = a.call("optical-volume", **source, quantity="absorbed_power_density", band=0, duration_s=15)
+        assert energy["duration_s"] == 15
+        assert sum(energy["mean"]) * np.prod(energy["spacing_m"]) == pytest.approx(15*(1-expected))
+        assert energy["integral_se"]["total"] == pytest.approx(15*first["integral_se"]["total"], abs=1e-12)
+        assert energy["distribution"]["histogram_cdf"][-1] == pytest.approx(1.)
+        np.testing.assert_allclose(energy["standard_error"], 15*np.array(first["standard_error"]), atol=1e-9)
         with pytest.raises(Error, match="missing-optical-band"):
             a.call("optical-volume", **source, quantity="fluence_rate", band=2)
 

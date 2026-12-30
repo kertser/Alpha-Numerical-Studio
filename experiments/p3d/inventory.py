@@ -377,6 +377,17 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_grid_exposure(rows):
+    for key in ("node:results.dose", "register:O7"):
+        row = rows[key]
+        row["ui"] += " and Results > Optical report > Grid quantity"
+        row["implementation"] = [*row["implementation"], "web/src/ExposureDistribution.tsx", "web/src/OpticalVolume.tsx"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_two_lines and web/src/opticalGrid.test.mjs"
+        row["interaction"] += " and experiments/p3d/design-review/grid-exposure.png"
+        row["limitation"] = row["limitation"].replace("General historical static dose editing remains open.",
+            "Archived static exposure maps use full measurement voxels, including voids. Tetrahedra and face editing remain open.")
+
+
 def record_trough(rows):
     for key in ("node:optics.detector", "register:O8"):
         row = rows[key]
@@ -1307,6 +1318,7 @@ def inventory(main, extended, baseline):
     record_film_amount(ledger["rows"])
     record_translation(ledger["rows"])
     record_trough(ledger["rows"])
+    record_grid_exposure(ledger["rows"])
     return ledger
 
 

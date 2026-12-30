@@ -3,6 +3,7 @@ import { download, explain, type Client } from './api'
 import type { TraceReport } from './OpticalStudy'
 import { XYChart } from './ScientificChart'
 import { gridSlice, initialOpticalView, sectionView, type SectionView, integrateVoxels, opticalProfile, type ChemicalVolume, type OpticalView, type Volume } from './opticalGrid'
+import { ExposureDistribution } from './ExposureDistribution'
 import { EngineeringField } from './EngineeringForm'
 
 const axes = 'XYZ'
@@ -41,10 +42,17 @@ function Plane({
   const s = gridSlice(data, view)
   const { n, u, v, point, cols, rows } = s
   const chemical = data.quantity === 'photochemical_amount_density'
-  const unit = chemical ? 'mol/m³' : data.quantity === 'fluence_rate' ? 'W/m²' : 'W/m³'
-  const integralUnit = chemical ? 'mol' : 'W'
-  const context = chemical ? [data.duration_s, data.yield_hash, data.share_hash] : []
-  const fields = chemical ? ',duration_s,yield_sha256,share_sha256' : ''
+  const exposure = !chemical && data.duration_s !== undefined
+  const threshold = exposure ? view.threshold : undefined
+  const fluence = data.quantity === 'fluence_rate'
+  const unit = chemical ? 'mol/m³' : exposure ? (fluence ? 'J/m²' : 'J/m³') : fluence ? 'W/m²' : 'W/m³'
+  const integralUnit = chemical ? 'mol' : exposure ? 'J' : 'W'
+  const integralTitle = chemical ? 'Predicted amount' : exposure ? 'Absorbed energy' : 'Absorbed power'
+  const label = chemical ? 'Predicted amount density' : exposure ? (fluence ? 'Fluence' : 'Absorbed energy density')
+    : fluence ? 'Fluence rate' : 'Absorbed power density'
+  const quantity = exposure ? (fluence ? 'fluence' : 'absorbed_energy_density') : data.quantity
+  const context = chemical ? [data.duration_s, data.yield_hash, data.share_hash] : exposure ? [data.duration_s, threshold] : []
+  const fields = chemical ? ',duration_s,yield_sha256,share_sha256' : exposure ? ',duration_s,threshold' : ''
   const low = data.mean.reduce((a, b) => Math.min(a, b))
   const high = data.mean.reduce((a, b) => Math.max(a, b))
   const integral = integrateVoxels(data, view)
@@ -59,10 +67,10 @@ function Plane({
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const value = data.mean[slice.index(slice.locate(x, y))]
-        ctx.fillStyle = color(high === low ? 0.5 : (value - low) / (high - low))
+        ctx.fillStyle = threshold !== undefined && value < threshold ? '#bcc3ca' : color(high === low ? 0.5 : (value - low) / (high - low))
         ctx.fillRect(x, y, 1, 1)
       }
-  }, [data, n, layer, cols, rows, low, high])
+  }, [data, n, layer, cols, rows, low, high, threshold])
 
   function csv() {
     const lines = [
@@ -79,7 +87,7 @@ function Plane({
             [
               run,
               artifact,
-              data.quantity,
+              quantity,
               unit,
               ...spectral,
               ...s.centre([x, y, z]),
@@ -91,7 +99,7 @@ function Plane({
         }
     download(
       new Blob([lines.join('\n')], { type: 'text/csv' }),
-      run + '-' + data.quantity + '-' + (i ?? 'integrated') + '.csv',
+      run + '-' + quantity + '-' + (i ?? 'integrated') + '.csv',
     )
   }
   function move(axis: number, value: number) {
@@ -103,12 +111,12 @@ function Plane({
     if (!line) return
     const band = data.band
     const rows = line.samples.map(sample => [
-      run, artifact, data.quantity, unit, band === null ? '' : report.wavelengths_nm[band],
+      run, artifact, quantity, unit, band === null ? '' : report.wavelengths_nm[band],
       band === null ? '' : report.edges_nm?.[band], band === null ? '' : report.edges_nm?.[band + 1],
       axes[line.axis], ...sample.xyz, ...data.spacing_m, sample.value, sample.error, ...context,
     ].join(','))
     download(new Blob(['run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,axis,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error' + fields + '\n',
-      rows.join('\n')], { type: 'text/csv' }), run + '-' + data.quantity + '-' + (band ?? 'all') + '-' + axes[line.axis] + '.csv')
+      rows.join('\n')], { type: 'text/csv' }), run + '-' + quantity + '-' + (band ?? 'all') + '-' + axes[line.axis] + '.csv')
   }
   const ratio = s.width / s.height
   return (
@@ -141,6 +149,8 @@ function Plane({
           Export volume CSV
         </button>
       </div>
+      {exposure && <ExposureDistribution data={data} view={view} update={update} unit={unit} run={run}
+        artifact={artifact} bandEdges={report.edges_nm} wavelength={data.band === null ? undefined : report.wavelengths_nm[data.band]} />}
       <div className="grid-figure">
         <div
           style={{ width: 'min(100%, ' + ratio * 325 + 'px)', aspectRatio: ratio, position: 'relative' }}
@@ -204,8 +214,8 @@ function Plane({
         Click the section or use arrow keys. Each value averages a full voxel, including void space. The
         scale spans all slices in this volume.
       </small>
-      {integral && <section aria-label={chemical ? "Predicted amount" : "Absorbed power"}>
-        <h4>{chemical ? 'Predicted amount · all bands' : 'Absorbed power · selected spectrum'}</h4>
+      {integral && <section aria-label={integralTitle}>
+        <h4>{integralTitle} · {chemical ? 'all bands' : 'selected spectrum'}</h4>
         <div className="report-scroll">
           <table>
             <thead><tr><th>Estimate</th><th>Voxel ({integralUnit})</th><th>Slice · {fmt(integral.thickness)} m thick ({integralUnit})</th><th>Volume ({integralUnit})</th></tr></thead>
@@ -228,7 +238,7 @@ function Plane({
           </label>
           <button type="button" onClick={profileCsv}>Export profile CSV</button>
         </div>
-        <XYChart key={line.axis} series={[{ label: chemical ? 'Predicted amount density' : data.quantity === 'fluence_rate' ? 'Fluence rate' : 'Absorbed power density',
+        <XYChart key={line.axis} series={[{ label,
           samples: line.samples }]} active={line.active} select={i => move(line.axis, i)} unit={unit}
           logarithmic={false} argument={axes[line.axis]} argumentUnit="m" label="Voxel profile" markSamples separateMarkers />
         <details>
@@ -276,12 +286,12 @@ export function OpticalVolume({
   const [data, receive] = useState<Volume>()
   const [issue, fail] = useState('')
   const [attempt, retry] = useState(0)
-  const { quantity, band } = view
+  const { quantity, band, duration_s } = view
   useEffect(() => {
     const abort = new AbortController()
     fail('')
     client
-      .query<Volume>({ op: 'optical-volume', run, artifact, quantity, band }, abort.signal)
+      .query<Volume>({ op: 'optical-volume', run, artifact, quantity, band, duration_s }, abort.signal)
       .then((value) => {
         if (!abort.signal.aborted) receive(value)
       })
@@ -289,19 +299,34 @@ export function OpticalVolume({
         if (!abort.signal.aborted) fail(explain(error))
       })
     return () => abort.abort()
-  }, [client, run, artifact, quantity, band, attempt])
+  }, [client, run, artifact, quantity, band, duration_s, attempt])
   return (
     <section aria-label="Optical volume">
       <h3>Optical volume</h3>
       <EngineeringField label="Grid quantity">
         <select
-          value={quantity}
-          onChange={(e) => update({ ...view, quantity: e.target.value as Volume['quantity'] })}
+          value={(duration_s ? 'exposure-' : '') + quantity}
+          onChange={(e) => {
+            const choice = e.target.value
+            update({ ...view, quantity: choice.endsWith('fluence_rate') ? 'fluence_rate' : 'absorbed_power_density',
+              duration_s: choice.startsWith('exposure-') ? duration_s ?? 1 : undefined, threshold: undefined })
+          }}
         >
           <option value="fluence_rate">Fluence rate (W/m²)</option>
           <option value="absorbed_power_density">Absorbed power density (W/m³)</option>
+          <option value="exposure-fluence_rate">Fluence (J/m²)</option>
+          <option value="exposure-absorbed_power_density">Absorbed energy density (J/m³)</option>
         </select>
       </EngineeringField>
+      {duration_s !== undefined && <form className="report-tools" key={duration_s} onSubmit={e => {
+        e.preventDefault()
+        update({ ...view, duration_s: (e.currentTarget.elements.namedItem('seconds') as HTMLInputElement).valueAsNumber })
+      }}>
+        <label>Exposure time (s) <input type="number" name="seconds" required min={Number.MIN_VALUE} max="1e12"
+          step="any" defaultValue={duration_s} /></label>
+        <button type="submit">Apply time</button>
+        <small>Constant field from the archived trace</small>
+      </form>}
       <EngineeringField label="Spectral selection">
         <select
           value={band ?? ''}
@@ -319,7 +344,7 @@ export function OpticalVolume({
         <p role="alert">
           {issue} <button onClick={() => retry(attempt + 1)}>Retry</button>
         </p>
-      ) : data?.quantity === quantity && data.band === band ? (
+      ) : data?.quantity === quantity && data.band === band && data.duration_s === duration_s ? (
         <Plane data={data} view={view} update={update} run={run} artifact={artifact} report={report} />
       ) : (
         <p role="status">Reading archived voxel tallies…</p>

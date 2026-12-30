@@ -918,6 +918,7 @@ export type Run5 = string;
 export type Version32 = 1;
 export type Artifact2 = string;
 export type Band1 = number | null;
+export type DurationS1 = number | null;
 export type Op67 = "optical-volume";
 export type Project33 = string;
 export type Quantity2 = "fluence_rate" | "absorbed_power_density";
@@ -1149,7 +1150,7 @@ export type Level3 = "domain" | "boundary";
 export type Revolved = boolean;
 export type Boundaries = [number, ...number[]] | null;
 export type Conditions2 = string;
-export type DurationS1 = number;
+export type DurationS2 = number;
 export type Kind10 = "photochemistry";
 export type PhysicalSpectrum = boolean;
 export type ProfileSource1 = string;
@@ -2132,6 +2133,7 @@ export interface ExposureHistory {
 export interface OpticalVolume {
   artifact: Artifact2;
   band?: Band1;
+  duration_s?: DurationS1;
   op: Op67;
   project: Project33;
   quantity: Quantity2;
@@ -2425,7 +2427,7 @@ export interface IntegralAnalysis {
 export interface PhotochemicalAnalysis {
   boundaries?: Boundaries;
   conditions: Conditions2;
-  duration_s: DurationS1;
+  duration_s: DurationS2;
   kind: Kind10;
   physical_spectrum: PhysicalSpectrum;
   profile_source: ProfileSource1;

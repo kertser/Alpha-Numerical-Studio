@@ -1,4 +1,15 @@
+export type ExposureStats = {
+  mean: number
+  mean_optical_se: number
+  median: number
+  bin_edges: number[]
+  frequency: number[]
+  histogram_cdf: number[]
+}
+
 export type Volume = {
+  duration_s?: number
+  distribution?: ExposureStats
   origin_m: number[]
   spacing_m: number[]
   shape: number[]
@@ -18,6 +29,8 @@ export type ChemicalVolume = Omit<Volume, 'quantity' | 'band'> & {
 }
 
 export type OpticalView = {
+  duration_s?: number
+  threshold?: number
   appearance?: import('./resultView').ResultAppearance
   surface?: import('./scene').OpticalMap['quantity']
   history?: number | null
@@ -56,6 +69,10 @@ export function restoreOpticalView(input: OpticalView | undefined, bands: number
   ) {
     return initialOpticalView
   }
+  if (input.duration_s !== undefined && !(Number.isFinite(input.duration_s) && input.duration_s > 0 && input.duration_s <= 1e12))
+    input = { ...input, duration_s: undefined }
+  if (input.threshold !== undefined && (!input.duration_s || !Number.isFinite(input.threshold) || input.threshold < 0))
+    input = { ...input, threshold: undefined }
   if ((input.surface !== undefined && !['incident', 'escaped', 'absorbed'].includes(input.surface)) ||
     (input.sample !== undefined && (!Number.isSafeInteger(input.sample) || input.sample < 0)) ||
     (input.history != null && (!Number.isSafeInteger(input.history) || input.history < 0))) {
@@ -187,4 +204,19 @@ export function rayProfile(ray: number[][]) {
     ) : null
     return { ...row, turn }
   })
+}
+
+
+// Every measurement voxel has the same volume. Count raw means directly,
+// including ties at the cutoff, independently of the histogram bin edges.
+export function coverage(grid: Volume, view: OpticalView, threshold: number) {
+  const slice = gridSlice(grid, view)
+  let all = 0, layer = 0
+  const stride = grid.shape.slice(slice.n + 1).reduce((a, b) => a * b, 1)
+  grid.mean.forEach((value, i) => {
+    if (value < threshold) return
+    all++
+    if (Math.floor(i / stride) % grid.shape[slice.n] === slice.point[slice.n]) layer++
+  })
+  return { total: all / grid.mean.length, slice: layer / (slice.cols * slice.rows) }
 }

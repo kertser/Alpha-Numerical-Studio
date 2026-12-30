@@ -113,3 +113,28 @@ td:nth-child(3) .power-line { background: var(--teal); }
 @container (min-width: 880px) {
   .ray-inspection { grid-template-columns: minmax(0, 3fr) minmax(350px, 2fr); }
 }
+.exposure-bars {
+  display: flex;
+  gap: 2px;
+  height: 96px;
+  background: var(--light);
+  border-block-end: 1px solid var(--stroke);
+}
+.archived-report .exposure-bars button {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  height: 100%;
+}
+.exposure-bars button span { width: 100%; background: var(--teal); }
+.exposure-bars button:is(:hover, [aria-pressed=true], :focus-visible) {
+  outline: 2px solid var(--color-info);
+  outline-offset: -1px;
+}
+.archived-report form.report-tools { justify-content: flex-start; margin-block: var(--gap); }
+.archived-report .report-tools input[type=number] { width: min(18ch, 100%); }

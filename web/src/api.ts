@@ -180,6 +180,8 @@ export function explain(e: unknown) {
     return 'Choose an increasing interval covered by the wavelength samples.'
   if (p?.error === 'empty-optical-window')
     return 'Include at least one emitting wavelength in the interval.'
+  if (p?.error === 'exposure-input')
+    return String(p.details?.reason || 'Use a resolved trace with at least four batches.')
   if (p?.error === 'invalid-optical-spectrum')
     return String(p.details?.reason || 'Check the source spectrum.')
   if (p?.error === 'invalid-optical-scatter')
