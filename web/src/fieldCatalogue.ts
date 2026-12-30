@@ -19,6 +19,8 @@ const catalogue = new Map<string, Description>([
   ['velocity_divergence', ['Velocity divergence', 'spf.div', 'div continuity velocity gradient']],
   ['strain_rate', ['Shear rate', 'spf.shear', 'strain rate deformation velocity gradient']],
   ['rotation_q', ['Q criterion', 'spf.Q', 'vortex rotation strain velocity gradient']],
+  ['dynamic_pressure', ['Dynamic pressure', 'q', 'incompressible kinetic pressure head density speed']],
+  ['total_pressure', ['Total pressure', 'pₜ', 'incompressible stagnation pressure static dynamic']],
   ['velocity', ['Velocity', 'spf.u_vec', 'U speed magnitude flow']],
   ['potential', ['Electric potential', 'V', 'voltage']],
   ['terminal_potential', ['Terminal potential', 'V', 'constraint mode']],

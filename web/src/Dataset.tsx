@@ -982,6 +982,11 @@ export function DatasetView({
               : 'Signed vector sum of diffusion and electrical drift. No advection.'}
             {' '}Nodal flux density. Use a signed component to inspect direction.
           </p>}
+          {field.layout?.startsWith('Incompressible pressure') && <p>
+            {field.name === 'total_pressure' ? 'pₜ = p + ρ|u|²/2. Uses the static pressure reference of this solution. Compare drops between runs.'
+              : 'q = ρ|u|²/2 from the nodal velocity. Potential energy is excluded.'}
+            {' '}{field.layout}.
+          </p>}
           {field.layout?.startsWith('Velocity gradient') && <p>
             {field.name === 'velocity_divergence' ? 'Trace of the velocity gradient. Check local expansion or compression.'
               : field.name === 'rotation_q' ? 'Q = (‖Ω‖² − ‖S‖²)/2. Positive values indicate rotation dominates strain.'

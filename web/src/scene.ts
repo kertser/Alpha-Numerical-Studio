@@ -6,7 +6,7 @@ export const planarFlux = (name: string) =>
   ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
 
 export const velocityBackground = (name: string, section = false) =>
-  ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
+  ['pressure', 'total_pressure', 'dynamic_pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
   ['temperature', 'T', 'concentration'].includes(name)
 
@@ -451,6 +451,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
           ((s.quantity.unit === 'J/m^3') !== (s.evaluation.field === 'electric_energy')) ||
           (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
+          (['dynamic_pressure', 'total_pressure'].includes(s.evaluation.field) &&
+            (s.quantity.unit !== 'Pa' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           (['small_strain', 'green_strain'].includes(s.evaluation.field) &&
             (s.quantity.unit !== '1' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||

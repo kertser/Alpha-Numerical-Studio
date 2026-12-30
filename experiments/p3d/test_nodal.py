@@ -129,7 +129,7 @@ def test_field_menu_matches_evaluated_columns():
         assert [name for name, _, _ in columns] == quantity_names(record)
 
 
-@pytest.mark.parametrize("field", ["pressure", "potential"])
+@pytest.mark.parametrize("field", ["pressure", "total_pressure", "potential"])
 def test_comparison_removes_independent_offsets(field):
     from studio.engineering.analyses import drop_profile
 

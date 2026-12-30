@@ -126,7 +126,7 @@ export type AnalysisReport =
   | NodeDistributionReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number
-      resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string } }
+      resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } }
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
       unit: 'W' | 'A'; total: number; standard_error: number; profile_hash: string }
@@ -178,12 +178,14 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
       `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`,
       ...(report.resultant ? loadReadings(report.resultant).map(([label,,unit]) => label + ' (' + unit + ')') : []),
+      ...(report.outward?.mass != null ? ['Net outward mass flow (' + report.outward.mass_unit + ')', 'Density (kg/m³)'] : []),
       ...(report.outward ? ['Net outward rate (' + report.outward.unit + ')'] : []),
       ...(report.port ? ['Outward normal', ...transportReadings(report.port).map(([label,,unit]) => label + ' (' + unit + ')'),
         'Bidirectional flow detected', 'Velocity SHA-256'] : [])],
     rows: [[report.source.evaluation?.field, report.source.evaluation?.name, report.level, report.entities.join(' '),
       report.measure, report.integral, report.mean,
       ...(report.resultant ? loadReadings(report.resultant).map(([,value]) => value) : []),
+      ...(report.outward?.mass != null ? [report.outward.mass, report.outward.density_kg_m3] : []),
       ...(report.outward ? [report.outward.value] : []),
       ...(report.port ? [report.port.normal,
         ...transportReadings(report.port).map(([,value]) => value), report.port.bidirectional ? 'yes' : 'no', report.port.velocity_hash] : [])]],

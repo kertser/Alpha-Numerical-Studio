@@ -237,7 +237,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   if (args[0] === 'metering-sleeve' && spec.kind === 'profile') {
     const pressure = args[1].fields?.find(f => f.name === 'pressure' && f.association === 'point' &&
       f.unit === 'Pa' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)
-    if (pressure) return [main, {
+    const dynamic = args[1].fields?.find(f => f.name === 'dynamic_pressure' && f.unit === 'Pa' && !f.axes &&
+      f.association === 'point' && f.mesh === spec.source.mesh)
+    const list = [main]
+    if (dynamic) list.push({ title: 'Dynamic pressure across land',
+      spec: { ...spec, source: { ...spec.source, field: dynamic.name, name: dynamic.name, checksum: dynamic.hash, derived: true } } })
+    if (pressure) return [...list, {
       title: 'Pressure along sleeve',
       spec: { ...spec, start_m: [.0045, 0, 0], end_m: [.0045, .036, 0],
         source: { ...spec.source, field: pressure.name, name: pressure.name, checksum: pressure.hash } },

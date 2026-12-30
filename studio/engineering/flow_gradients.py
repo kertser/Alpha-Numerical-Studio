@@ -121,3 +121,23 @@ def cell_gradient(centres, velocity, owner, neighbour, dimension):
             return None
     gradient = rhs @ np.linalg.inv(gram)
     return gradient if np.isfinite(gradient).all() else None
+
+
+PRESSURES = {"dynamic_pressure": ("spf.q", "Pa", []), "total_pressure": ("spf.pt", "Pa", [])}
+
+
+def pressure_layout(sol):
+    return f"Incompressible pressure · archived density {sol.flow_density:.12g} kg/m³"
+
+
+def pressure_fields(sol, velocity, pressure):
+    density = getattr(sol, "flow_density", None)
+    if (density is None or not (0 < density < np.inf) or sol.moving or len(sol.topo.bulk) != 1
+            or sol.kind != "study.stationary" or sol.meta.get("backend") == "openfoam"
+            or "spf" not in sol.meta.get("physics", ()) or velocity.shape != (len(sol.topo.nodes), 3)
+            or pressure.shape != (len(velocity),)):
+        return {}
+    with np.errstate(over="ignore", invalid="ignore"):
+        q = (.5*density)*np.einsum("ij,ij->i", velocity, velocity)
+        total = pressure+q
+    return dict(dynamic_pressure=q, total_pressure=total) if np.isfinite(total).all() else {}

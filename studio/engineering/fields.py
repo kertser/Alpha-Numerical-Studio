@@ -47,7 +47,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -116,6 +116,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = electric.QUANTITIES[name][1]
     elif name in ion_flux.QUANTITIES:
         observed = ion_flux.UNIT
+    elif name in flow_gradients.PRESSURES:
+        observed = "Pa"
     elif name in flow_gradients.QUANTITIES:
         observed = flow_gradients.QUANTITIES[name][1]
     elif name in SCATTERING:
@@ -194,6 +196,13 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(name in fluxes, "field-mismatch")
         array = fluxes[name]
         layout = ion_flux.LAYOUT
+    elif name in flow_gradients.PRESSURES:
+        require({"velocity", "pressure"} <= set(grid.point_data), "field-mismatch")
+        values = flow_gradients.pressure_fields(sol, np.asarray(grid.point_data["velocity"]),
+                                               np.asarray(grid.point_data["pressure"]))
+        require(name in values, "field-mismatch")
+        array = values[name]
+        layout = flow_gradients.pressure_layout(sol)
     elif name in flow_gradients.QUANTITIES:
         require("velocity" in grid.point_data, "field-mismatch")
         gradients = flow_gradients.recover(sol, np.asarray(grid.point_data["velocity"]))
@@ -454,6 +463,11 @@ def solution_archive(blob, source):
             require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
             sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
+        if (sol.kind == "study.stationary" and "spf" in sol.meta.get("physics", ())
+                and sol.meta.get("backend") != "openfoam" and len(sol.topo.bulk) == 1
+                and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
+            deck = archive.read(sif).decode("utf-8", errors="replace")
+            sol.flow_density = material_constant(deck, "Density")
         if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
@@ -657,11 +671,18 @@ def flow_catalogue(result, blob, seal):
     with solution_archive(blob, source) as sol:
         actual, velocity = field_record(sol, "velocity", base["component"], with_array=True)
         require(actual == base, "field-mismatch")
-        if sol.sdim == 2 and "spf" in sol.meta.get("physics", ()):
+        if "spf" in sol.meta.get("physics", ()):
             p = next((f for f in result["fields"] if f["name"] == "pressure"), None)
             if p:
                 observed, pressure = field_record(sol, "pressure", base["component"], with_array=True)
                 require(observed == p, "field-mismatch")
+                for key, values in flow_gradients.pressure_fields(sol, velocity, pressure).items():
+                    alias, unit, components = POINT[key]
+                    record = dict(p, name=key, alias=alias, unit=unit, components=components,
+                                  layout=flow_gradients.pressure_layout(sol), hash=digest(values.astype("<f8").tobytes()))
+                    validate(record, values, len(velocity))
+                    records.append((record, summary(values, record)))
+            if p and sol.sdim == 2:
                 scalar = next((f for f in result["fields"] if f["name"] in ("concentration", "temperature")), None)
                 transported = {}
                 if scalar:
@@ -670,6 +691,8 @@ def flow_catalogue(result, blob, seal):
                     require(actual == scalar, "field-mismatch")
                 balance = meridian.balance(sol, velocity, pressure, **transported)
                 if balance:
+                    if getattr(sol, "flow_density", None):
+                        balance["density_kg_m3"] = sol.flow_density
                     flow_labels(blob, balance)
         records.extend(transport_records(sol, result))
         for key, values in flow_gradients.recover(sol, velocity).items():
@@ -809,7 +832,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -872,7 +895,7 @@ def planar_flux(frame, component, name):
 
 
 def velocity_background(name, dimension):
-    return name in flow_gradients.QUANTITIES or name in ("velocity", "pressure") or (
+    return name in flow_gradients.QUANTITIES or name in flow_gradients.PRESSURES or name in ("velocity", "pressure") or (
         dimension in (2, 3) and name in ("temperature", "T", "concentration"))
 
 
@@ -1021,6 +1044,9 @@ def nodal_method(derived, field):
         return ion_flux.LAYOUT + ". Interpolation of nodal flux values. Not conservative face reactions."
     if field == "vorticity_theta":
         return FLOW_LAYOUT + ". Local azimuthal curl ∂uᵣ/∂Y − ∂uᵧ/∂r about +Y. Zero on the symmetry axis."
+    if field in flow_gradients.PRESSURES:
+        return ("Incompressible dynamic pressure ρ|u|²/2 evaluated at nodes with the archived constant density. "
+                "Total pressure adds the saved static pressure and retains its reference.")
     if field in flow_gradients.QUANTITIES:
         return FLOW_LAYOUT + ". Invariants evaluated after gradient recovery. Interpolate on original elements."
     if field in SCATTERING:
@@ -1678,7 +1704,13 @@ def normal_rate(sol, record, array, ids, revolved):
         port = port_flux(xyz, edges, np.ones(len(array)), array)
         rate = port["flux"] if port else None
     if rate is not None:
-        return dict(value=rate, unit=unit)
+        result = dict(value=rate, unit=unit)
+        if record["name"] == "velocity" and getattr(sol, "flow_density", None):
+            mass = rate*sol.flow_density
+            if np.isfinite(mass):
+                result.update(mass=mass, mass_unit="kg/s" if unit == "m³/s" else "kg/(m·s)",
+                              density_kg_m3=sol.flow_density)
+        return result
 
 
 def integrate(spec, project, result, blob):

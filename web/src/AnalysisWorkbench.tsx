@@ -558,7 +558,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const report = input?.report
   const emptySelection = input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
   const exportable = input && validated(input.spec)
-  const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
+  const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'total_pressure' ? 'total pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
   const currentReference = lines?.reference
   const available = currentReference && !references?.some((r) => r.source.run === currentReference.run)
     ? [...(references || []), { source: currentReference }] : references || []
@@ -801,6 +801,10 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       ['Quantity', fieldTitle(report.source)],
       ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
       ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
+      ...(report.outward?.mass != null ? [
+        ['Net outward mass flow', reading(report.outward.mass, report.outward.mass_unit!)],
+        ['Density', reading(report.outward.density_kg_m3!, 'kg/m³')],
+      ] as [string, string][] : []),
       ...(report.outward ? [['Net outward rate', integralReading(report.outward.value, report.outward.unit)] as [string, string]] : []),
       [report.outward || report.resultant ? 'Selected scalar integral' : 'Integral', integralReading(report.integral, report.integral_unit)],
       [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.source.quantity.unit)],

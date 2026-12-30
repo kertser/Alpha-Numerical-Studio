@@ -200,6 +200,7 @@ function complexValue(real: number, imaginary?: number) {
   return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
 }
 type FlowBalanceReport = {
+  density_kg_m3?: number
   revolved?: boolean
   unit: 'm^2/s' | 'm^3/s'
   pressure_drop_Pa: number | null
@@ -257,6 +258,7 @@ export type Job = {
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
     foam?: {
+      rho?: number
       cell_hash?: string
       version?: string
       closure?: keyof typeof foamClosureLabels
@@ -3099,7 +3101,7 @@ export function Science({
                             qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
-                          <FlowBalance key={`balance-${job.run}`} report={result.foam.flow_balance} transient={!!series}
+                          <FlowBalance key={`balance-${job.run}`} report={{ ...result.foam.flow_balance, density_kg_m3: result.foam.rho }} transient={!!series}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact} />
                         )}
                       </PropertySection>
@@ -3562,10 +3564,18 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   const species = report.boundaries.every(row => row.advective !== undefined)
   const thermal = report.boundaries.some(row => 'mixed_K' in row)
   const molarUnit = volume ? 'mol/s' : 'mol/(m·s)'
-  const unit = volume ? rate : 'm²/s'
-  const scale = volume ? volumeRates.get(rate)! : 1
+  const density = report.density_kg_m3
+  const rates = volume ? new Map(volumeRates) : new Map([['m²/s', 1]])
+  if (density && density > 0 && Number.isFinite(density)) {
+    rates.set(volume ? 'kg/s' : 'kg/(m·s)', density)
+    rates.set(volume ? 'g/s' : 'g/(m·s)', density * 1000)
+    rates.set(volume ? 'mg/s' : 'mg/(m·s)', density * 1e6)
+  }
+  const unit = rates.has(rate) ? rate : volume ? 'm³/s' : 'm²/s'
+  const scale = rates.get(unit)!
   const flowText = (value: number) => (value * scale).toPrecision(5)
-  const mixedPorts = report.boundaries.filter(row => (row.mixed_K ?? row.mixed_mol_m3) != null || row.backflow)
+  const mixedPorts = report.boundaries.filter(row =>
+    row.outward !== 0 || (row.mixed_K ?? row.mixed_mol_m3) != null || row.backflow)
   const compact = mixedPorts.length > 0 && report.boundaries.length > 6 && mixedPorts.length < report.boundaries.length
   const [showAll, expand] = useState(false)
   const visible = compact && !showAll ? mixedPorts : report.boundaries
@@ -3591,10 +3601,12 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   }
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
+    if (density) columns.push('density_kg_m3')
     if (thermal) columns.push('mixed_K', 'bidirectional')
     if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
     const rows = report.boundaries.map((row) => [
-      run, revision, artifact, row.boundary, row.label || '', row.outward * scale, scale === 1 ? report.unit : unit, row.pressure_Pa,
+      run, revision, artifact, row.boundary, row.label || '', row.outward * scale, unit === 'm³/s' || unit === 'm²/s' ? report.unit : unit, row.pressure_Pa,
+      ...(density ? [density] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
     ])
@@ -3609,9 +3621,9 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
         {report.revolved && ' Full revolution about Y. The axis has zero area. Velocity X is radial and Y is axial.'}
         {report.revolved !== undefined && ' Integrated from linear Elmer boundary elements. Compare the actual inlet and outlet rates.'}
       </p>
-      {volume && <EngineeringField label="Flow unit">
-        <select value={rate} onChange={e => chooseRate(e.target.value)}>
-          {Array.from(volumeRates.keys(), label => <option key={label}>{label}</option>)}
+      {rates.size > 1 && <EngineeringField label="Flow unit" hint={density ? 'Archived density ' + density + ' kg/m³' : undefined}>
+        <select value={unit} onChange={e => chooseRate(e.target.value)}>
+          {Array.from(rates.keys(), label => <option key={label}>{label}</option>)}
         </select>
       </EngineeringField>}
       <PropertyFacts rows={[
@@ -3628,7 +3640,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
       }} /> Show all {report.boundaries.length} boundaries</label>}
       <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
         <table>
-          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow <span>({unit})</span></th><th scope="col">Pressure <span>(Pa)</span></th></tr></thead>
+          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow <span>({unit})</span></th><th scope="col">Mean p <span>(Pa)</span></th></tr></thead>
           <tbody>{visible.map((row) => (
             <tr key={row.boundary}>
               <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>

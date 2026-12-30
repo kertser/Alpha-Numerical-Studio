@@ -1026,13 +1026,20 @@ def verify_sleeve(a, job):
         descriptor = next(f for f in result["fields"] if f["name"] == field)
         source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                       name=quantity, field=field, checksum=descriptor["hash"], mesh=descriptor["mesh"],
-                      derived=False)
+                      derived=field in ("dynamic_pressure", "total_pressure"))
         spec = dict(kind="profile", source=source, count=109, start_m=start, end_m=end)
         report = a.call("evaluate-analysis", spec=spec)["primary"]
         return np.array([sample["value"] for sample in report["samples"]])
 
     speed = profile("velocity", "y", [.004,.018,0], [.005,.018,0])
     pressure = profile("pressure", "pressure", [.0045,0,0], [.0045,.036,0])
+    density = flow["density_kg_m3"]
+    assert density == pytest.approx(870.)
+    assert rate*density*1e6 == pytest.approx(26.4, rel=.01)
+    dynamic = profile("dynamic_pressure", "dynamic_pressure", [.0045,0,0], [.0045,.036,0])
+    total = profile("total_pressure", "total_pressure", [.0045,0,0], [.0045,.036,0])
+    np.testing.assert_allclose(total - pressure, dynamic, atol=1e-13)
+    assert dynamic[54] == pytest.approx(.5*density*speed[54]**2, rel=.01)
     assert pressure[36] - pressure[72] == pytest.approx(9.30, abs=.1)
     # Local annular Poiseuille solution away from both shoulders. Measure the
     # pressure gradient in the central 6 mm to exclude expansion/entry losses.

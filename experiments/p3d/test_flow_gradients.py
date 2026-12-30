@@ -93,3 +93,20 @@ def test_cylindrical_extension():
     assert not cylindrical(grad, radius, velocity)
     velocity[0] = [0,0,.1]
     assert not cylindrical(grad, radius, velocity)
+
+
+def test_mechanical_pressure_uses_all_components_and_archived_density():
+    from types import SimpleNamespace
+    from studio.engineering.flow_gradients import pressure_fields
+
+    sol = SimpleNamespace(meta={"physics": ["spf"]}, moving=False, kind="study.stationary",
+                          topo=SimpleNamespace(nodes=np.zeros((2, 3)), bulk={1: []}))
+    velocity = np.array([[3., 0., 4.], [0., -2., 0.]])
+    p = np.array([-10., 25.])
+    assert not pressure_fields(sol, velocity, p)
+    sol.flow_density = 2.
+    data = pressure_fields(sol, velocity, p)
+    np.testing.assert_allclose(data["dynamic_pressure"], [25, 4])
+    np.testing.assert_allclose(data["total_pressure"], [15, 29])
+    sol.topo.bulk[2] = []
+    assert not pressure_fields(sol, velocity, p)

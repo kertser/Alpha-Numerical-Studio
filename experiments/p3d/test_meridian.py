@@ -39,6 +39,8 @@ def verify_pipe(editor, job):
                        entities=[3], revolved=True, source=address))
     assert rate["integral"] == pytest.approx(outlet["outward"], rel=1e-9)
     assert rate["integral_unit"] == "m³/s"
+    assert rate["outward"]["mass_unit"] == "kg/s"
+    assert rate["outward"]["mass"] == pytest.approx(998.2*outlet["outward"], rel=1e-9)
     with solution_archive(editor.s.artifact(dict(version=1, project=editor.s.project, **ref)), source) as sol:
         r, z, _ = sol.topo.nodes.T
         data = sol.arrays(0)

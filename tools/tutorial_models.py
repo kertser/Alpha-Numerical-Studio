@@ -130,8 +130,11 @@ TUTORIALS = {
          "Mesh and solve. In Results open Boundary flow and pressure. Choose mL/min and compare inlet and outlet.",
          "Select Velocity, plot the field and choose Mirror about axis. View both sides of the oil film. "
          "The flow totals already include the full revolution.",
-         "Under Fields & probes choose Tutorial plot · Land clearance and Evaluate. Check the no-slip "
+         "Switch Flow unit to mg/s. At 870 kg/m³, 1.82 mL/min is about 26.4 mg/s. Check the outlet sign.",
+         "Under Fields & probes choose Tutorial plot · Land clearance. Check the no-slip "
          "ends and the peak at about 0.5 mm across the gap.",
+         "Open Dynamic pressure across land. Use the centre velocity to check ρ|u|²/2, about 1.1 mPa. "
+         "This is small compared with the static pressure drop.",
          "Evaluate Pressure along sleeve. Read the pressure at 12 and 24 mm along the profile. "
          "Explain why treating the central land as the entire resistance overestimates leakage.",
          "Plot Azimuthal vorticity without mirroring. Choose Streamlines and seed at axial Y = 50%. "

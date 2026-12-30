@@ -50,13 +50,14 @@ def descriptor(result, address):
 RECOVERED = {
     **dict.fromkeys(strain.QUANTITIES, ("displacement",)),
     **dict.fromkeys(electric.QUANTITIES, ("potential", "terminal_potential")),
+    **dict.fromkeys(flow_gradients.PRESSURES, ("pressure",)),
     **dict.fromkeys(flow_gradients.QUANTITIES, ("velocity",)),
     **dict.fromkeys(ion_flux.QUANTITIES, ("concentration",)),
     **{key: (entry[0],) for key, entry in fields.TRANSPORT.items()},
 }
 
 
-DROPS = {"pressure": "Pressure drop", "potential": "Voltage drop"}
+DROPS = {"pressure": "Pressure drop", "total_pressure": "Total pressure drop", "potential": "Voltage drop"}
 
 
 def comparison_basis(db, result, intent, address):
