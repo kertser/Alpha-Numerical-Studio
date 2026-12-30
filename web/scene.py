@@ -311,6 +311,8 @@ def render_data(service: Service, request: Scene) -> bytes:
         else:
             require(not request.evaluation and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))
+            if job["result"].get("asset", {}).get("frame"):
+                info["meshFrame"] = job["result"]["asset"]["frame"]
         info["elementOrder"] = topo.order
         if topo.sdim == 2:
             if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:

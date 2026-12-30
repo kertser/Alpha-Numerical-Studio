@@ -139,3 +139,15 @@ test('corner quality bins label descending ratios and skew, signed Jacobian and 
   assert.deepEqual(qualityBin('scaledJacobian', 10), ['0.9', '[0.9, 1]'])
   assert.deepEqual(qualityBin('quality', 12), ['?', 'Missing'])
 })
+
+test('mesh references match the physical section, geometry and interpolation order', async () => {
+  const { compatibleQuality, qualityAxis } = await import('./meshQuality.ts')
+  const view = { metric:'edgeRatio', project:'p', topology:'geo', component:'c', meshFrame:'Cartesian',
+    elementOrder:2, metrics:{sectionOffset:.3}, cut:{normal:[0,1,0]} }
+  assert(compatibleQuality(view, {...view, run:'other', revision:3, metrics:{sectionOffset:.1+.2}}))
+  for (const patch of [{metrics:{sectionOffset:.31}}, {cut:{normal:[1,0,0]}}, {cut:undefined}, {project:'q'},
+    {meshFrame:'Axisymmetric'}, {component:'another'}, {topology:'changed'}, {elementOrder:1},
+    {elementFamily:'quad9'}, {metric:'quality'}]) assert(!compatibleQuality(view, {...view,...patch}))
+  assert.equal(qualityAxis(5,20,true), qualityAxis(9,36,true))
+  assert.equal(qualityAxis(5,20,false), 5)
+})

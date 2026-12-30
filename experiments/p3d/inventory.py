@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_mesh_comparison(rows):
+    row = rows["register:M3"]
+    row["implementation"].append("web/src/useMeshReference.ts")
+    row["interaction"] += " and experiments/p3d/design-review/mesh-reference.png"
+    row["limitation"] = row["limitation"].replace("OpenFOAM spatial isolation and synchronized before/after comparison are open.",
+        "OpenFOAM spatial isolation remains open. Mesh references compare distributions on matching geometry, "
+        "element family and order, coordinate frame and physical section. No cell correspondence assumed.")
+
+
 def record_mesh_metrics(rows):
     row = rows["register:M3"]
     row["implementation"].append("web/src/meshQuality.ts")
@@ -1593,6 +1602,7 @@ def inventory(main, extended, baseline):
     record_pressure_head(ledger["rows"])
     record_plate_bending(ledger["rows"])
     record_mesh_metrics(ledger["rows"])
+    record_mesh_comparison(ledger["rows"])
     return ledger
 
 

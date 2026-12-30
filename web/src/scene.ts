@@ -222,6 +222,7 @@ export type Manifest = Geometry &
       edgeRatio?: [number, number, number, number] | null
       unavailableEdgeRatio?: number
       zeroQuality?: number
+      sectionOffset?: number
       sectionElements?: number
       selectedElements: number
       smallest: number
@@ -231,6 +232,7 @@ export type Manifest = Geometry &
     }
     section?: { level?: number; span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
+    meshFrame?: string
     elementOrder?: 1 | 2
     elementFamily?: 'quad9'
     plotEvaluation?: Evaluation

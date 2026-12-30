@@ -293,7 +293,7 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
             unavailableEdgeRatio=len(sample)-len(ratio),
         )
     if section_data is not None:
-        stats.update(selectedElements=section["nativeElements"], sectionElements=len(sample))
+        stats.update(selectedElements=section["nativeElements"], sectionElements=len(sample), sectionOffset=section["offset"])
         return section_data, stats
     if quality_bins is not None:
         first, last = quality_bins

@@ -32268,7 +32268,7 @@
    "state": "Partially qualified",
    "ui": "Mesh > Show mesh > Elements / Quality and OpenFOAM > Cell calculations > Map in Analysis",
    "scientific": "tests/test_mesh_quality_inspector.py and tests/test_openfoam_complete.py and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py and web/src/scene.test.mjs",
-   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png and experiments/p3d/design-review/cell-quality.png and experiments/p3d/design-review/quality-section.png",
+   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png and experiments/p3d/design-review/cell-quality.png and experiments/p3d/design-review/quality-section.png and experiments/p3d/design-review/mesh-reference.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
@@ -32277,9 +32277,10 @@
     "web/src/CellEvaluation.tsx",
     "studio/engineering/flow_gradients.py",
     "web/src/CellMap.tsx",
-    "web/src/meshQuality.ts"
+    "web/src/meshQuality.ts",
+    "web/src/useMeshReference.ts"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open. Corner scaled Jacobian and edge ratio for Tri3/6, Quad9, Tet10, normalized simplex aspect and planar angular skew. Section statistics count intersected parents. These geometric scores exclude midside nodes and do not replace archived minSICN."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation remains open. Mesh references compare distributions on matching geometry, element family and order, coordinate frame and physical section. No cell correspondence assumed. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open. Corner scaled Jacobian and edge ratio for Tri3/6, Quad9, Tet10, normalized simplex aspect and planar angular skew. Section statistics count intersected parents. These geometric scores exclude midside nodes and do not replace archived minSICN."
   },
   "register:M4": {
    "r0": {

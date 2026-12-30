@@ -4407,6 +4407,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       update={editCaseRepair} close={() => closeCaseRepair()} />
   ) : asset ? (
     <AssetView
+      meshRuns={asset.source ? undefined : info?.runs}
       key={JSON.stringify([asset.run, asset.artifact, asset.worst, !!asset.source])}
       series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
       show={showAsset}

@@ -1,3 +1,5 @@
+import type { Manifest } from './scene'
+
 // Classes always progress from worse to better. Native element counts precede display tessellation.
 export const qualityNames = {
   quality: 'minSICN',
@@ -33,4 +35,20 @@ export function qualityBin(id: QualityMetric, i: number): [string, string] {
     return [String((10-i)/10), i ? `[${(10-i)/10}, ${(11-i)/10})` : '1']
   return i === 0 ? ['−', id === 'quality' ? 'Inverted · [−1, 0)' : 'Negative · [−1, 0)']
     : [String((i-1)/10), `[${(i-1)/10}, ${i/10}${i === 10 ? ']' : ')'}`]
+}
+
+
+export function compatibleQuality(a: Manifest, b: Manifest) {
+  if (!a.metrics || !b.metrics || a.project !== b.project || !a.component || a.component !== b.component ||
+    !a.topology || a.topology !== b.topology || !a.meshFrame || a.meshFrame !== b.meshFrame ||
+    a.surface !== b.surface || a.elementOrder !== b.elementOrder || a.elementFamily !== b.elementFamily ||
+    !isQuality(a.metric) || a.metric !== b.metric || !!a.cut !== !!b.cut) return false
+  if (!a.cut) return true
+  const x = a.metrics.sectionOffset, y = b.metrics.sectionOffset
+  return a.cut.normal.join() === b.cut?.normal.join() && x !== undefined && y !== undefined &&
+    Math.abs(x-y) <= 1e-12*Math.max(1, Math.abs(x), Math.abs(y))
+}
+
+export function qualityAxis(count: number, total: number, share: boolean) {
+  return share ? (total > 0 ? 100*count/total : 0) : count
 }

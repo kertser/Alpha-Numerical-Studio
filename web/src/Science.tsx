@@ -3695,6 +3695,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
 }
 
 export function AssetView({
+  meshRuns,
   series,
   show,
   client,
@@ -3710,6 +3711,7 @@ export function AssetView({
   nodeLocation?: import('./scene').NodeLocation
   clearLocation: () => void
   series?: SavedFrame[]
+  meshRuns?: Row[]
   show: (layer: Layer) => void
   client: Client
   base: number
@@ -3809,6 +3811,7 @@ export function AssetView({
   return (
     <>
       <PlotControls
+        meshRuns={meshRuns}
         key={quantity}
         playback={series && display.source && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}

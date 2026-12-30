@@ -1,4 +1,5 @@
-import { isQuality, qualityBin, qualityDescription, type QualityMetric } from './meshQuality'
+import { useMeshReference } from './useMeshReference'
+import { isQuality, qualityAxis, qualityBin, qualityDescription, type QualityMetric } from './meshQuality'
 import { displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import type { FlowStyle } from './flowLines'
@@ -33,7 +34,9 @@ export function PlotControls({
   flow,
   setFlow,
   geometry,
+  meshRuns,
 }: {
+  meshRuns?: import("./api").Row[]
   playback?: ReactNode
   client: Client
   layer: Layer
@@ -79,10 +82,19 @@ export function PlotControls({
   const [histogram, showHistogram] = useState(true)
   const [logCounts, setLogCounts] = useState(false)
   const [share, setShare] = useState(false)
-  const top = Math.max(1, ...(m?.histogram || []))
-  const axisValue = (count: number) =>
-    share && m ? `${short((100 * count) / population)}%` : Math.round(count).toLocaleString()
-  const barHeight = (count: number) => 100 * (logCounts ? Math.log1p(count) / Math.log1p(top) : count / top)
+  const compare = useMeshReference(client, meshRuns, layer, manifest)
+  const ref = compare.baseline?.metrics
+  const otherCount = ref?.sectionElements ?? ref?.elements ?? 0
+  const refSelected = selection && ref?.histogram.slice(Math.min(...selection), Math.max(...selection)+1)
+    .reduce((sum, count) => sum+count, 0)
+  const top = Math.max(1e-12,
+    qualityAxis(Math.max(0, ...(m?.histogram ?? [])), population, share),
+    qualityAxis(Math.max(0, ...(ref?.histogram ?? [])), otherCount, share))
+  const axisValue = (value: number) => share ? short(value) + '%' : Math.round(value).toLocaleString()
+  const barHeight = (count: number, total: number) => {
+    const value = qualityAxis(count, total, share)
+    return 100 * (logCounts ? Math.log1p(value) / Math.log1p(top) : value / top)
+  }
   function isolate(first: number, last: number) {
     const bins: [number, number] = [Math.min(first, last), Math.max(first, last)]
     if (!m?.histogram.slice(bins[0], bins[1] + 1).some(Boolean)) return
@@ -593,7 +605,28 @@ export function PlotControls({
                   />
                   Logarithmic scale
                 </label>
+                {compare.choices.length > 0 && <label>Compare
+                  <select aria-label="Compare mesh" value={compare.id} onChange={e => {
+                    compare.select(e.target.value)
+                    if (e.target.value) setShare(true)
+                  }}>
+                    <option value="">No reference</option>
+                    {compare.choices.map(item => <option key={item.run} value={item.run}>
+                      r{item.rev} · {item.run.slice(0, 8)}
+                    </option>)}
+                  </select>
+                </label>}
               </div>
+              {compare.pending && <p role="status">Reading reference mesh…</p>}
+              {compare.error && <p role="alert">{compare.error}</p>}
+              {ref && <div className="qualityComparison" aria-label="Mesh comparison">
+                <span>Current r{layer.revision} · {population.toLocaleString()}</span>
+                <span>Reference r{compare.baseline!.revision} · {otherCount.toLocaleString()}</span>
+                <span>{layer.cut ? 'intersected elements' : 'elements'}</span>
+                {ref.qualityPercentiles && m.qualityPercentiles && <span>
+                  {signed ? 'P5' : 'P95'} · Reference → current · {short(ref.qualityPercentiles[signed ? 1 : 3])} → {short(m.qualityPercentiles[signed ? 1 : 3])}
+                </span>}
+              </div>}
               <div className="qualityChart">
                 <div className="qualityTicks" aria-hidden="true">
                   {[1, 0.75, 0.5, 0.25, 0].map((t) => (
@@ -601,7 +634,7 @@ export function PlotControls({
                   ))}
                 </div>
                 <div
-                  className="qualityBins"
+                  className={'qualityBins' + (ref ? ' compared' : '')}
                   aria-label="Quality histogram"
                   onPointerLeave={() => {
                     anchor.current = null
@@ -611,7 +644,8 @@ export function PlotControls({
                 >
                   {m.histogram.map((count, i) => {
                     const [tick, label] = qualityBin(measure, i)
-                    const description = `${label} · ${count.toLocaleString()} elements · ${short((100 * count) / population)}%`
+                    const description = `${label} · ${count.toLocaleString()} elements · ${short((100 * count) / population)}%` +
+                      (ref ? ` · Reference ${ref.histogram[i].toLocaleString()} · ${short(100*ref.histogram[i]/otherCount)}%` : '')
                     return (
                       <button
                         key={i}
@@ -655,9 +689,12 @@ export function PlotControls({
                         <i
                           style={{
                             background: qualityColors[i],
-                            height: `calc(var(--chart-height) * ${barHeight(count) / 100})`,
+                            height: `calc(var(--chart-height) * ${barHeight(count, population) / 100})`,
                           }}
                         />
+                        {ref && <i className="referenceCount" style={{
+                          height: `calc(var(--chart-height) * ${barHeight(ref.histogram[i], otherCount) / 100})`,
+                        }} />}
                         <span aria-hidden="true" style={{ borderTopColor: qualityColors[i] }}>
                           {tick}
                         </span>
@@ -668,6 +705,9 @@ export function PlotControls({
               </div>
               <div className="qualityReadout">
                 <span>{metricNames[measure]} · {signed ? 'Higher' : 'Lower'} is better</span>
+                {refSelected !== undefined && selected !== undefined && <span>
+                  Reference {refSelected.toLocaleString()} · Δ {short(100*selected/population - 100*refSelected/otherCount)} pp
+                </span>}
                 <span>{selection && selected !== undefined
                   ? [qualityBin(measure, Math.min(...selection))[1],
                       ...(selection[0] === selection[1] ? [] : [qualityBin(measure, Math.max(...selection))[1]])].join(' … ') +
@@ -677,7 +717,7 @@ export function PlotControls({
               </div>
               <small>
                 Lower bin limits · {signed && '− Negative · '}× Invalid · ? Missing
-                {logCounts && ' · Vertical spacing uses log(1 + count)'}
+                {logCounts && ' · Vertical spacing uses log(1 + axis value)'}
                 {measure !== 'quality' && ' · Corner nodes only'}
                 {layer.cut && ' · Section only'}
               </small>
