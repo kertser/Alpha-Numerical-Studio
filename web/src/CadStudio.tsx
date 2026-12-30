@@ -311,7 +311,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   const [asset, showAsset] = useState<Layer | undefined>(stored?.showResult === false ? undefined : restored?.layer)
-  const [active, setActive] = useState<Panel>(guide && !client.prefs.layout ? 'help' : 'inspect')
+  const [active, setActive] = useState<Panel>(asset || restoredReport ? 'view' : guide && !client.prefs.layout ? 'help' : 'inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
     [busy, wait] = useState(false),
@@ -4782,6 +4782,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         layout={visibleLayout}
         change={change}
         active={active}
+        remember={setActive}
         activate={activate}
         content={{
           tree,

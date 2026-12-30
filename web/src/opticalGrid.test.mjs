@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { boundaryPower, opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
+import { rayProfile, boundaryPower, opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
 
 test('orthogonal optical slices preserve the native voxel and C-order values', () => {
   const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2] }
@@ -54,4 +54,17 @@ test('face powers use area weighting across orthogonal triangles sharing a bound
   assert.deepEqual(boundaryPower(xyz, flux, tri, ids), [{ id: 9, area: 4, power: 10 }])
   flux[3] = 1
   assert.throws(() => boundaryPower(xyz, flux, tri, ids), /triangle/)
+})
+
+test('saved rays use incoming direction, geometric distance and local post-event packet ratio', () => {
+  const rows = rayProfile([[0,0,0,1], [3,4,0,.94], [3,4,2,.94], [3,4,0,0]])
+  assert.deepEqual(rows.map(r => r.distance), [0,5,7,9])
+  assert.deepEqual(rows.map(r => r.turn), [null,90,180,null])
+  assert.deepEqual(rows.map(r => r.ratio), [null,.94,1,0])
+  assert.deepEqual(rows[1].direction, [.6,.8,0])
+  assert.equal(rows[0].direction, null)
+  const repeat = rayProfile([[0,0,0,1], [0,0,0,1], [1,1,1,.25]])
+  assert.equal(repeat[1].direction, null)
+  assert.equal(repeat[1].turn, null)
+  assert.equal(repeat[2].distance, Math.sqrt(3))
 })

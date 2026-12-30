@@ -110,7 +110,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
       const right = width - inset.right
       const bottom = height - inset.bottom
       const top = inset.y
-      const x = (d: number) => left + ((right - left) * (scaleX(d) - xMin)) / (xMax - xMin)
+      const x = (d: number) => xMax === xMin ? (left + right) / 2 : left + ((right - left) * (scaleX(d) - xMin)) / (xMax - xMin)
       const y = (v: number) =>
         hi === lo ? (top + bottom) / 2 : bottom - ((bottom - top) * (project(v) - project(lo))) / (project(hi) - project(lo))
       ctx.strokeStyle = color('--stroke')

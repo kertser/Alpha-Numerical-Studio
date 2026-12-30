@@ -4,7 +4,8 @@ import { download, type Client } from './api'
 import { sameMap, type Camera, type Manifest, type OpticalMap, type Style } from './scene'
 import { combine } from './selection'
 import { initialStyle, Viewport } from './Viewport'
-import type { OpticalView } from './opticalGrid'
+import { XYChart } from './ScientificChart'
+import { rayProfile, type OpticalView } from './opticalGrid'
 import type { TraceReport } from './OpticalStudy'
 import type { Job } from './Science'
 
@@ -30,10 +31,23 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
   const path = useMemo(() => ray && history !== null ? {
     run: job.run, particle: history, points: ray.map(p => p.slice(0, 3)), sample,
   } : undefined, [ray, history, job.run, sample])
+  const rows = useMemo(() => ray ? rayProfile(ray) : [], [ray])
+  const series = useMemo(() => [{ label: 'Packet power', samples: rows.map(r =>
+    ({ coordinate: r.distance * 1000, value: r.power * 1000 })) }], [rows])
+  const [showRows, setShowRows] = useState(false)
+  const currentRow = rows[sample]
+  const turns = useMemo(() => rows.flatMap((r, i) => r.turn !== null && r.turn >= 1 ? [i] : []), [rows])
+  const previous = turns.findLast(i => i < sample)
+  const next = turns.find(i => i > sample)
+  function selectSample(i: number) { update({ ...view, sample: i }) }
   function saveRay() {
     if (!ray || history === null) return
-    const rows = ray.map((p, i) => [job.run, artifact, report.wavelengths_nm[rayBand], history + 1, i + 1, ...p].join(','))
-    download(new Blob(['run,artifact,display_band_nm,history,sample,x_m,y_m,z_m,batch_packet_W\n', rows.join('\n')],
+    const csv = ray.map((p, i) => {
+      const r = rows[i]
+      return [job.run, artifact, report.wavelengths_nm[rayBand], history + 1, i + 1, ...p,
+        r.distance, r.length, ...(r.direction ?? [null, null, null]), r.turn, r.ratio].join(',')
+    })
+    download(new Blob(['run,artifact,display_band_nm,history,sample,x_m,y_m,z_m,batch_packet_W,path_m,segment_m,incoming_x,incoming_y,incoming_z,turn_deg,packet_ratio\n', csv.join('\n')],
       { type: 'text/csv' }), job.run + '-history-' + (history + 1) + '.csv')
   }
   return <section aria-label="Optical surface">
@@ -66,6 +80,11 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
         </select>
       </label>
     </div>
+    {!canTrace && !!manifest?.opticalTotal?.histories && <p>
+      Saved rays are available at {fmt(report.wavelengths_nm[rayBand])} nm.{' '}
+      <button type="button" onClick={() => update({ ...view, band: rayBand, history: view.history ?? 0 })}>Show ray band</button>
+    </p>}
+    <div className={ray ? "ray-inspection" : undefined}>
     <div className="optical-scene view">
       <Viewport client={client} layer={{ project: client.project, revision: job.revision, run: job.run, artifact,
         source: null, optical }} current={current} reviewedPick epoch={epoch} camera={camera}
@@ -80,6 +99,46 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
         describeOwner={owner => 'Same feature · ' + owner.slice(0, 8)}
         style={{ ...style, particlePath: path }} setStyle={setStyle} record
         geometry={() => update({ ...view, surface: undefined })} />
+    </div>
+    {ray && currentRow && <section aria-label="Ray profile">
+      <div className="report-tools">
+        <label>Ray sample{' '}
+          <input type="range" min={1} max={ray.length} value={sample + 1}
+            onChange={e => selectSample(e.target.valueAsNumber - 1)} />
+          {sample + 1} / {ray.length}
+        </label>
+        <button type="button" onClick={saveRay}>Export ray CSV</button>
+      </div>
+      <XYChart key={history} series={series} active={sample} select={selectSample} unit="mW"
+        logarithmic={false} argument="Geometric path" argumentUnit="mm" label="Ray power" markSamples />
+      {turns.length > 0 && <div className="report-tools">
+        <span>Turns ≥ 1° · {turns.length}</span>
+        <button type="button" disabled={previous === undefined}
+          onClick={() => previous !== undefined && selectSample(previous)}>Previous turn</button>
+        <button type="button" disabled={next === undefined}
+          onClick={() => next !== undefined && selectSample(next)}>Next turn</button>
+      </div>}
+      <p><strong>{fmt(currentRow.distance * 1000)} mm</strong> of {fmt(rows[rows.length - 1].distance * 1000)} mm
+        {' · '}{fmt(currentRow.power * 1000)} mW
+        {currentRow.ratio !== null && <> · {fmt(currentRow.ratio * 100)}% of previous</>}</p>
+      <p>Position ({ray[sample].slice(0, 3).map(fmt).join(', ')}) m</p>
+      {currentRow.direction && <p>Incoming ({currentRow.direction.map(fmt).join(', ')})
+        {currentRow.turn !== null && <> · Turn {fmt(currentRow.turn)}°</>}</p>}
+      <small>Batch packet after each event. Zero can indicate escape or absorption.
+        Direction changes alone do not identify the interaction.</small>
+      <details onToggle={e => setShowRows(e.currentTarget.open)}>
+        <summary>Ray samples · {fmt(report.wavelengths_nm[rayBand])} nm</summary>
+        <div className="report-scroll profile-table">
+          <table><thead><tr><th>Sample</th><th>Path (mm)</th><th>Packet (mW)</th><th>Turn (°)</th></tr></thead>
+            <tbody>{showRows && rows.map((r, i) => <tr key={i} aria-current={sample === i}>
+              <td><button type="button" onClick={() => selectSample(i)}>{i+1}</button></td>
+              <td>{fmt(r.distance * 1000)}</td><td>{fmt(r.power * 1000)}</td>
+              <td>{r.turn === null ? '—' : fmt(r.turn)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </section>}
     </div>
     {totals && <p aria-live="polite">
       Exterior integral <strong>{fmt(totals.power)} W</strong> · Batch standard error {fmt(totals.error)} W
@@ -101,14 +160,5 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
     </details>}
     <small>Values are constant on each native triangle. Incident power counts repeated reflections.
       Stored rays are sampled in the first active band ({fmt(report.wavelengths_nm[rayBand])} nm), drawn through surfaces for inspection.</small>
-    {ray && <div className="report-tools">
-      <label>Ray sample{' '}
-        <input type="range" min={1} max={ray.length} value={sample + 1}
-          onChange={e => update({ ...view, sample: e.target.valueAsNumber - 1 })} />
-        {sample + 1} / {ray.length}
-      </label>
-      <span>({ray[sample].slice(0, 3).map(fmt).join(', ')}) m · Batch packet {fmt(ray[sample][3])} W</span>
-      <button type="button" onClick={saveRay}>Export ray CSV</button>
-    </div>}
   </section>
 }

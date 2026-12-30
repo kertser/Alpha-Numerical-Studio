@@ -143,3 +143,25 @@ export function boundaryPower(xyz: Float64Array, flux: Float64Array, tri: Int32A
   })
   return Array.from(totals.values()).sort((a, b) => a.id - b.id)
 }
+
+// Histories store the packet after each event. They do not store refractive
+// index, event kind or the destination of power at termination.
+export function rayProfile(ray: number[][]) {
+  let distance = 0
+  const rows = ray.map((p, i) => {
+    const delta = i ? p.slice(0, 3).map((x, k) => x - ray[i - 1][k]) : []
+    const length = Math.hypot(...delta)
+    distance += length
+    const direction = length ? delta.map(x => x / length) : null
+    const ratio = i && ray[i - 1][3] > 0 ? p[3] / ray[i - 1][3] : null
+    return { distance, length, direction, ratio, power: p[3] }
+  })
+  return rows.map((row, i) => {
+    const a = row.direction, b = rows[i + 1]?.direction
+    // Half-angle formula stays accurate close to zero and 180 degrees.
+    const turn = a && b ? 360 / Math.PI * Math.atan2(
+      Math.hypot(...a.map((v, k) => v - b[k])), Math.hypot(...a.map((v, k) => v + b[k]))
+    ) : null
+    return { ...row, turn }
+  })
+}

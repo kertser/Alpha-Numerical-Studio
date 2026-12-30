@@ -83,3 +83,5 @@ Open Circuit response for a saved harmonic or transient series loop. Plot a bran
 Study the frequency response of a winding in a gapped magnetic core. Compare circuit reactance with magnetic vector potential at a point. The tutorial gallery now searches instructions and expected results. Jump directly to a lesson’s steps or results and press Escape in search to clear the filter.
 
 Inspect magnetic flux density, magnetic field strength and current density in saved planar harmonic solutions. Step through frequencies with a fixed scale or plot a component response. Use the pole face probe in Gapped magnetic core to compare the averaged nodal field with original element values on each side.
+
+Follow a saved ray in 3D and on a packet power graph. Jump between turns, inspect incoming direction and export path length and power ratios. Compact layouts retain the active report when resizing.

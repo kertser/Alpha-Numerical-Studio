@@ -965,6 +965,8 @@ async function update(data: any) {
     const p = project(b.slice(0, 3).map((v, j) => (v + b[j + 3]) / 2))
     return [p[0] / canvas.width, 1 - p[1] / canvas.height]
   })
+  const pathPoint = pathPoints && style.particlePath?.points[style.particlePath.sample]
+  const cursor = pathPoint ? project(pathPoint) : undefined
   const frame: Frame = {
     camera: c,
     axis,
@@ -988,6 +990,8 @@ async function update(data: any) {
     highlights: selection.length,
     symbolCount,
     pathPoints,
+    pathCursor: cursor && cursor[2] >= 0 && cursor[2] <= 1
+      ? [cursor[0] / canvas.width, 1 - cursor[1] / canvas.height] : undefined,
     curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })

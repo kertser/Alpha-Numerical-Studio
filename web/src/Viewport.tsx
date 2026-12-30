@@ -1134,6 +1134,10 @@ export function Viewport(props: Props) {
                 ))}
               </div>
             )}
+            {frame?.pathCursor && style.particlePath && (
+              <span aria-hidden="true" className="path-cursor"
+                style={{ left: frame.pathCursor[0] * 100 + '%', top: frame.pathCursor[1] * 100 + '%' }} />
+            )}
             {frame && style.axes && (
               <svg className="axes" viewBox="-48 -48 96 96">
                 {frame.axis.map(([x, y], i) => (

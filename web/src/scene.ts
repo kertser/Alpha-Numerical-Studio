@@ -287,6 +287,7 @@ export type Frame = {
   highlights: number
   symbolCount?: number
   pathPoints?: number
+  pathCursor?: [number, number]
   curveCount?: number
   cap?: { areas: number[]; fallback: boolean }
   draws: number

@@ -1169,3 +1169,14 @@ progress {
   display: block;
   margin-bottom: var(--gap-sm);
 }
+
+.path-cursor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 0 0 2px #123046, inset 0 0 0 1px #123046;
+  pointer-events: none;
+}

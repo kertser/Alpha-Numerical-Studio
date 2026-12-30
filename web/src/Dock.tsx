@@ -18,6 +18,7 @@ type Props = {
   change: (fn: (l: Layout) => void, gesture?: symbol | false) => void
   content: Record<Panel, ReactNode>
   active: Panel
+  remember: (p: Panel) => void
   activate: (p: Panel) => void
 }
 
@@ -40,7 +41,7 @@ function drag(e: PointerEvent, move: (dx: number, dy: number, gesture: symbol) =
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', end)
 }
-export function Dock({ labels = defaults, layout: l, change, content, active, activate }: Props) {
+export function Dock({ labels = defaults, layout: l, change, content, active: last, remember, activate }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const edit = useRef<HTMLElement | null>(null)
   const [size, setSize] = useState({ width: 1280, height: 780 })
@@ -53,6 +54,8 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
     return () => observer.disconnect()
   }, [])
   const compact = size.width < 860 || size.height < 420
+  // Compact mode follows the visible workspace without editing the layout journal.
+  const active = l.max ?? (l.hidden.includes(last) ? panels.find(p => !l.hidden.includes(p)) ?? 'view' : last)
   const { slots, splits } = arrange(l, { left: 0, top: 0, ...size }, compact ? active : undefined)
   function relocate(p: Panel, dest: Panel | null, edge?: string) {
     change((d) => move(d, p, dest, edge))
@@ -127,7 +130,9 @@ export function Dock({ labels = defaults, layout: l, change, content, active, ac
             hidden={!slot}
             className={'panel ' + (floating ? 'float' : '')}
             style={compact ? undefined : { ...rect, zIndex: floating ? 10 + slots.indexOf(slot!) : 1 }}
+            onFocusCapture={() => { if (slot && !compact) remember(p) }}
             onPointerDownCapture={() => {
+              if (slot && !compact) remember(p)
               if (floating && slots.at(-1) !== slot)
                 change((d) => {
                   const i = d.floats.findIndex((f) => f.panel === p)

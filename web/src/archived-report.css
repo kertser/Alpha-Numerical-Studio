@@ -102,3 +102,14 @@ td:nth-child(3) .power-line { background: var(--teal); }
   border: 1px solid var(--stroke);
   container-type: inline-size;
 }
+.ray-inspection {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.ray-inspection > section { min-width: 0; padding-block: var(--gap); }
+.ray-inspection input[type=range] { max-width: 100%; vertical-align: middle; }
+@container (min-width: 880px) {
+  .ray-inspection { grid-template-columns: minmax(0, 3fr) minmax(350px, 2fr); }
+}

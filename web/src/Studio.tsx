@@ -825,6 +825,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       )}
       <Dock
         active={panel}
+        remember={setPanel}
         activate={activate}
         layout={layout}
         change={change}

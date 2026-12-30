@@ -27405,8 +27405,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -27416,9 +27416,11 @@
     "web/scene.py",
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "web/src/opticalGrid.ts",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:optical.material": {
    "extended": {
@@ -28956,8 +28958,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -28967,9 +28969,11 @@
     "web/scene.py",
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "web/src/opticalGrid.ts",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:raytrace.plot": {
    "extended": {
@@ -29146,8 +29150,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -29157,9 +29161,11 @@
     "web/scene.py",
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "web/src/opticalGrid.ts",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:raytrace.report": {
    "extended": {
@@ -29200,8 +29206,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -29211,9 +29217,11 @@
     "web/scene.py",
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "web/src/opticalGrid.ts",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:study.opticopt": {
    "extended": {
@@ -33030,8 +33038,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -33041,9 +33049,11 @@
     "web/scene.py",
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "web/src/opticalGrid.ts",
+    "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "register:O5": {
    "r0": {

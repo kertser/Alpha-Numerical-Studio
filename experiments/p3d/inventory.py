@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_ray_profile(rows):
+    for key in ("node:dset.optical", "node:raytrace.plot", "node:raytrace.report", "node:results.optical", "register:O4"):
+        row = rows[key]
+        row["implementation"] += ["web/src/opticalGrid.ts", "web/src/ScientificChart.tsx"]
+        row["scientific"] += " and web/src/opticalGrid.test.mjs"
+        row["interaction"] += " and experiments/p3d/design-review/ray-bend.png"
+        row["limitation"] += " Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
+
+
 def record_magnetic_vectors(rows):
     for key in ("node:physics.mf", "node:mf.coil", "node:mf.al", "node:physics.cir"):
         row = rows[key]
@@ -978,6 +987,7 @@ def inventory(main, extended, baseline):
     record_circuit_series(ledger["rows"])
     record_yoke(ledger["rows"])
     record_magnetic_vectors(ledger["rows"])
+    record_ray_profile(ledger["rows"])
     return ledger
 
 
