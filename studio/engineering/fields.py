@@ -13,6 +13,7 @@ import zipfile
 
 import numpy as np
 
+from . import flow_gradients
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -38,7 +39,7 @@ SCATTERING = {
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
-POINT = {**SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+POINT = {**flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -90,6 +91,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in flow_gradients.QUANTITIES:
+        observed = flow_gradients.QUANTITIES[name][1]
     elif name in SCATTERING:
         observed = SCATTERING[name][1]
     elif name in ACOUSTIC_VECTORS:
@@ -144,6 +147,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(raw.shape == (len(sol.topo.nodes), 3), "field-mismatch")
         array = raw[:, PLATE_AXES[name]]
         layout = "Deflection "+str(PLATE_AXES[name]+1)
+    elif name in flow_gradients.QUANTITIES:
+        require("velocity" in grid.point_data, "field-mismatch")
+        gradients = flow_gradients.recover(sol, np.asarray(grid.point_data["velocity"]))
+        require(name in gradients, "field-mismatch")
+        array = gradients[name]
+        layout = FLOW_LAYOUT
     elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
@@ -459,6 +468,41 @@ _vector_catalogues = OrderedDict()
 _vector_lock = Lock()
 
 
+FLOW_LAYOUT = "Velocity gradient · Jacobian-weighted nodal recovery"
+
+
+def flow_catalogue(result, blob, seal):
+    """Derive metadata from a sealed stationary velocity field once per archive."""
+    from .contracts import decode, encode
+
+    source = result.get("source", {})
+    if source.get("quantity", {}).get("study") != "stationary":
+        return []
+    base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
+                 and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
+    if not base:
+        return []
+    with _vector_lock:
+        if seal in _vector_catalogues:
+            _vector_catalogues.move_to_end(seal)
+            return decode(_vector_catalogues[seal])
+    records = []
+    with solution_archive(blob, source) as sol:
+        actual, velocity = field_record(sol, "velocity", base["component"], with_array=True)
+        require(actual == base, "field-mismatch")
+        for key, values in flow_gradients.recover(sol, velocity).items():
+            alias, unit, components = POINT[key]
+            record = dict(base, name=key, alias=alias, unit=unit, layout=FLOW_LAYOUT, components=components,
+                          hash=digest(values.astype("<f8").tobytes()))
+            validate(record, values, len(velocity))
+            records.append((record, summary(values, record)))
+    with _vector_lock:
+        _vector_catalogues[seal] = encode(records)
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return records
+
+
 def harmonic_catalogue(result, blob, seal):
     import pyvista as pv
     from .contracts import decode, encode
@@ -559,7 +603,7 @@ def nodal_columns(record, values, xyz):
 
     for name, column in {**derived, **columns}.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -610,6 +654,11 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
+def velocity_background(name, dimension):
+    return name in flow_gradients.QUANTITIES or name in ("velocity", "pressure") or (
+        dimension == 3 and name in ("temperature", "T", "concentration"))
+
+
 def planar_velocity(frame, component, dimension=2):
     return next((r for r in frame.get("fields", []) if r["name"] == "velocity" and
                  r["layout"] == "native" and r["dimension"] == dimension and r["components"] == ["x", "y", "z"]
@@ -653,6 +702,8 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in flow_gradients.QUANTITIES:
+        return FLOW_LAYOUT + ". Invariants evaluated after gradient recovery. Interpolate on original elements."
     if field in SCATTERING:
         return "Plane wave at nodes, exp(+iωt). Scattered pressure is total minus incident. Interpolate nodal values on original elements."
     if field in ACOUSTIC_VECTORS:
@@ -711,7 +762,7 @@ def time_statistics(rows):
 
 def line_statistics(samples, field, key="value"):
     """Statistics of the sampled curve, without inferring topology between samples."""
-    if len(samples) < 2 or field in {"sound_level", "mode_shape", "plate_mode"}:
+    if len(samples) < 2 or field in {"sound_level", "scattered_level", "mode_shape", "plate_mode"}:
         return None
     stats = linear_statistics([row["distance_m"] for row in samples], [row[key] for row in samples])
     if stats:
@@ -1113,7 +1164,7 @@ def boundary_map(sol, scope, xyz):
 def integration_scope(sol, record, xyz=None):
     # Restrict this operator to the displayed, dimensional finite-element
     # nodal field. Native CFD cell measures use the cell evaluation route.
-    if (record["name"] in {"sound_level", "mode_shape", "plate_mode"}
+    if (record["name"] in {"sound_level", "scattered_level", "mode_shape", "plate_mode"}
             or record.get("layout", "").startswith("OpenFOAM")):
         return None
     restricted = selection(record) != "all domains"

@@ -1,15 +1,1 @@
-Study → Configure solver now offers detector power optimization on fixed native geometry. Use a global parameter directly for mirror or diffuse reflectance, surface source power or cone half-angle. Inspect trial history and the final trace in Results. The Offset LED light guide lesson walks through a 0.50 W design target.
-
-Switching from a standalone report to Study restores the geometry. Narrow windows keep the exposed tab when panels collapse. The mixer, cold plate, offset bend and light guide open in plan.
-
-In Surface & rays, select boundaries to estimate a fixed-field surface reaction from archived absorption. Inspect the amount and optical standard error per area and export triangle coordinates.
-
-After moving a part, inspect suggested exterior face groups and their displacement before applying assignments. Picking stays available across consecutive scientific edits in a reopened project.
-
-Engineering tutorials now include a faceted light concentrator. Move a coated receiver away from focus and compare its absorbed power and estimated reaction yield from two archived solutions.
-
-In Optical report, set exposure time on an archived grid. Explore fluence or absorbed energy density by band, inspect threshold coverage and export distributions, profiles or full volumes.
-
-Pressure Acoustics now accepts incident plane waves on a closed radiation sphere in a single homogeneous 3D fluid. Compare total, incident and scattered fields and inspect scattered pressure patterns outside the sphere.
-
-Cut a stationary 3D flow or coupled solution to see projected streamlines and arrows on pressure, speed, temperature or tracer concentration. Save the overlay with the plot. Cut CSV includes all three velocity components.
+In Results, switch between pressure, vorticity, shear rate, divergence and Q while keeping the same section and camera. Inspect gradients on saved stationary Cartesian Elmer solutions with one fluid region and up to 150000 triangles or tetrahedra. Check sensitivity near walls and corners before interpreting peaks.

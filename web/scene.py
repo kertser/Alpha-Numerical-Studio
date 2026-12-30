@@ -10,6 +10,7 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
+from studio.engineering.fields import velocity_background
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -307,8 +308,7 @@ def render_data(service: Service, request: Scene) -> bytes:
         if source and topo.sdim == 3:
             if (request.planar_velocity and source["quantity"]["study"] == "stationary"
                     and source["quantity"]["selection"] == "all domains"
-                    and (request.evaluation.field if request.evaluation else source["quantity"]["field"])
-                        in ("pressure", "velocity", "T", "temperature", "concentration")):
+                    and velocity_background(request.evaluation.field if request.evaluation else source["quantity"]["field"], 3)):
                 from studio.engineering.fields import planar_velocity
                 vector = planar_velocity(frame, info["component"], 3)
                 if vector:
@@ -449,7 +449,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             del info["velocityHash"]
     if (request.planar_velocity and source and info.get("surface") == "domain"
             and source["quantity"]["study"] == "stationary"
-            and (request.evaluation.field if request.evaluation else source["quantity"]["field"]) in ("pressure", "velocity")
+            and velocity_background(request.evaluation.field if request.evaluation else source["quantity"]["field"], 2)
             and not request.mirrored and not projected and source["quantity"]["selection"] == "all domains"):
         from studio.engineering.fields import planar_velocity, velocity_overlay
         vector = planar_velocity(frame, info["component"])

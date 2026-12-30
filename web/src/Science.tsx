@@ -3507,7 +3507,7 @@ export function AssetView({
         ((document.documentElement.dataset.tutorial === 'cold-plate' && layer.source?.quantity.field === 'T') ||
          (document.documentElement.dataset.tutorial === 'gas-mixer' && layer.source?.quantity.field === 'concentration')))
       return { ...layer, cut: { normal: [0,0,1], position: .5, contours: 0, outline: false } }
-    return layer
+    return restore?.layer ?? layer
   })
   const surfacePose = useRef<Camera | undefined>(undefined)
   const [manifest, report] = useState<Manifest>()

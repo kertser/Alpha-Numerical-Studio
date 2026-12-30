@@ -59,7 +59,7 @@ def execute(db, cmd):
                 "invalid-projection")
         if flow := cmd.display.flow:
             vector = fields.planar_velocity(frame, record["component"], dimension)
-            require(vector and flow.checksum == vector["hash"] and cmd.field in ("velocity", "pressure", "temperature", "concentration")
+            require(vector and flow.checksum == vector["hash"] and fields.velocity_background(cmd.field, dimension)
                     and source["quantity"]["study"] == "stationary"
                     and source["quantity"]["selection"] == "all domains", "field-mismatch")
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)

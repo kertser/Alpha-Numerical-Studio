@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_velocity_gradients(rows):
+    for key in ("register:L7", "node:physics.spf"):
+        row = rows[key]
+        row["ui"] += " and Results > Vorticity, shear rate, divergence or Q criterion"
+        row["implementation"] = [*row["implementation"], "studio/engineering/flow_gradients.py", "web/src/resultView.ts"]
+        row["scientific"] += " and experiments/p3d/test_flow_gradients.py"
+        row["interaction"] += " and experiments/p3d/design-review/bend-Q.png"
+        row["limitation"] += " Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements."
+
+
 def record_section_flow(rows):
     for node, image in (("arrow", "mixer-arrows"), ("streamline", "mixer-section")):
         row = rows["node:plot."+node]
@@ -1353,6 +1363,7 @@ def inventory(main, extended, baseline):
     record_grid_exposure(ledger["rows"])
     record_scattering_sphere(ledger["rows"])
     record_section_flow(ledger["rows"])
+    record_velocity_gradients(ledger["rows"])
     return ledger
 
 

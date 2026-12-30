@@ -547,7 +547,7 @@ function Locations({
           <EngineeringField label="Quantity" stacked>
             <select value={selected} onChange={(e) => select(e.target.value)}>
               {Object.keys(statistics).map((name) => (
-                <option key={name}>{name}</option>
+                <option key={name} value={name}>{name === field.name ? fieldLabel(name) : name}</option>
               ))}
             </select>
           </EngineeringField>
@@ -941,6 +941,13 @@ export function DatasetView({
               ]}
             />
           )}
+          {field.layout?.startsWith('Velocity gradient') && <p>
+            {field.name === 'velocity_divergence' ? 'Trace of the velocity gradient. Check local expansion or compression.'
+              : field.name === 'rotation_q' ? 'Q = (‖Ω‖² − ‖S‖²)/2. Positive values indicate rotation dominates strain.'
+              : field.name === 'strain_rate' ? 'Shear rate √(2 S:S) from the symmetric velocity gradient.'
+              : 'Curl of velocity. Positive components follow the right-hand rule.'}
+            {' '}Derivatives are averaged at nodes before evaluation. Check mesh sensitivity near edges and walls.
+          </p>}
           {field.name === 'acoustic_velocity' && <p>
             Peak phasor from the pressure gradient, exp(+iωt). Magnitude is the complex vector norm.
             Check mesh sensitivity near edges.
@@ -969,7 +976,7 @@ export function DatasetView({
               key={component}
               title={'Node indices · ' + r.min_node + ' / ' + r.max_node}
             >
-              {['sound_level', 'scattered_level'].includes(field.name) ? 'Level' : component}{' '}
+              {['sound_level', 'scattered_level'].includes(field.name) ? 'Level' : component === field.name ? fieldLabel(component) : component}{' '}
               <b>
                 {r.minimum.toPrecision(5)} … {r.maximum.toPrecision(5)}
               </b>

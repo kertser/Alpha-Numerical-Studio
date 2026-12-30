@@ -19130,9 +19130,9 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png",
+   "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -19144,9 +19144,11 @@
     "studio/engineering/foam.py",
     "web/src/FlowBackend.tsx",
     "tools/tutorial_models.py",
-    "web/src/ParticleResults.tsx"
+    "web/src/ParticleResults.tsx",
+    "studio/engineering/flow_gradients.py",
+    "web/src/resultView.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric pending. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements."
   },
   "node:acpr.pam": {
    "main": {
@@ -32938,15 +32940,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Velocity or Exterior Field Calculation",
-   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_sphere.py",
-   "interaction": "experiments/p3d/design-review/mixer-section.png and experiments/p3d/design-review/scattered-pattern.png",
+   "ui": "Results > Velocity or Exterior Field Calculation and Results > Vorticity, shear rate, divergence or Q criterion",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_sphere.py and experiments/p3d/test_flow_gradients.py",
+   "interaction": "experiments/p3d/design-review/mixer-section.png and experiments/p3d/design-review/scattered-pattern.png and experiments/p3d/design-review/bend-Q.png",
    "implementation": [
     "web/src/flowLines.ts",
     "web/src/FlowControls.tsx",
-    "web/src/PolarResponse.tsx"
+    "web/src/PolarResponse.tsx",
+    "studio/engineering/flow_gradients.py",
+    "web/src/resultView.ts"
    ],
-   "limitation": "Stationary velocity in a plane. Acoustic pressure at finite distance. General spatial vectors remain open."
+   "limitation": "Stationary velocity in a plane. Acoustic pressure at finite distance. General spatial vectors remain open. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements."
   },
   "register:L8": {
    "r0": {

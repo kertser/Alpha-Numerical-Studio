@@ -816,3 +816,24 @@ Chromium at 1366 × 768 checked the incident editor, scattered pressure and leve
 [Streamlines](design-review/mixer-section.png) and [arrows](design-review/mixer-arrows.png) show velocity tangential to the section on the same linear subcells as the scalar. The first fluid cut defaults to the shortest extent when available. Set the seed line in local U or V coordinates. Use Cut CSV for the original three velocity components at each triangle corner. Coverage is limited to stationary native nodal velocities on the same mesh, including coupled temperature or concentration. Streamline arc length does not measure residence time. Particle tracking uses the spatial velocity field.
 
 Chromium on the archived 3101-element gas mixer showed 12 streams extending through both inlets to the outlet at z = 2 mm and 276 arrows at the same sampling setting. Saving the plot, opening it from Surface and reloading preserved the 12 seeds. The area stayed 349 mm². Tests in experiments/p3b2/test_projection.py cover intersections through existing nodes and coincident separate channels. web/src/flowLines.test.mjs checks tilted sections, out-of-plane vectors and outline exclusion.
+
+### Velocity gradients and field comparisons
+
+Results recovers derivatives from the native velocity in physical coordinates,
+including isoparametric quadratic triangles and tetrahedra. At a shared node
+the local Jacobian determinant weights incident derivatives. Curl, divergence,
+shear rate √(2 S:S) and Q = (Ω:Ω − S:S)/2 use that averaged tensor.
+These are recovered nodal estimates, sensitive to corners and wall resolution.
+Scope is one fixed Cartesian Elmer region, stationary, up to 150000 simplices.
+Signed planar curl is the z component. Spatial curl supports vector magnitude
+and signed components. Isosurfaces use the existing linear subcell convention.
+
+Rigid rotation on affine and curved elements recovers twice the angular
+velocity, zero shear and Q equal to angular speed squared. A quadratic
+profile checks signed shear and a two-element patch checks weighting.
+Both native inlet controls check vanishing gradients in uniform flow.
+Chromium on the archived offset bend retained the XY section when switching
+from curl to Q, then drew Q = 2 s⁻² over 3.99468e-4 m². See design-review/bend-vortex.png
+and bend-Q.png. Comparison carries the camera, section and flow settings
+within a single undeformed all-domain frame. Isovalues and scalar limits
+are excluded. Project, mesh, frame and run changes reset comparison.

@@ -322,6 +322,12 @@ def force(db, run, attempt):
 def display_result(row):
     """Read-only projections of an already validated job. Never rewrite its seal."""
     result = decode(row["result"])
+    if row["op"] == "solve" and not result.get("series") and result.get("statistics"):
+        from .fields import flow_catalogue
+        for field, statistics in flow_catalogue(result, row["artifact"], row["seal"]):
+            if field["name"] not in result["statistics"]:
+                result["fields"].append(field)
+                result["statistics"][field["name"]] = statistics
     if (row["op"] == "solve" and result.get("series")
             and result.get("source", {}).get("quantity", {}).get("field") in ("az_amplitude", "pressure_amplitude")):
         from .fields import harmonic_catalogue

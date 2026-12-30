@@ -71,3 +71,21 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
     },
   }
 }
+
+// Retain spatial context when comparing two quantities on the very same
+// solution. Scalar limits, isovalues and deformation belong to the old field.
+export function compareField(saved: ResultView | undefined, layer: Layer): ResultView | undefined {
+  const old = saved?.layer
+  const from = old?.source, to = layer.source
+  if (!old || !from || !to || !from.mesh_hash || from.mesh_hash !== to.mesh_hash ||
+      old.project !== layer.project || old.run !== layer.run || old.artifact !== layer.artifact ||
+      old.revision !== layer.revision || from.quantity.study !== to.quantity.study ||
+      from.quantity.frame !== to.quantity.frame || from.quantity.configuration !== 'undeformed' ||
+      to.quantity.configuration !== 'undeformed' || from.quantity.selection !== 'all domains' ||
+      to.quantity.selection !== 'all domains' || layer.cut || old.cut?.level != null ||
+      old.deformation || layer.deformation || old.mirrored || layer.mirrored) return
+  const style = saved?.style
+  return { layer: { ...layer, cut: old.cut }, camera: saved?.camera,
+    style: style && { palette: style.palette, axes: style.axes, edges: style.edges,
+      divisions: style.divisions, flow: style.flow } }
+}

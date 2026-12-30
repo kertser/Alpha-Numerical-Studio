@@ -1,3 +1,4 @@
+import { displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import type { FlowStyle } from './flowLines'
 import { intervals } from './isolines'
@@ -86,7 +87,7 @@ export function PlotControls({
   const iso = layer.cut?.level
   const bounds = manifest?.volumeRange
   const [levelText, editLevel] = useState<string>()
-  const nativeUnit = field?.unit || 'K'
+  const nativeUnit = displayUnit(field?.unit || 'K')
   function drawLevel(level: number) {
     if (!Number.isFinite(level) || (bounds && !(bounds[0] < level && level < bounds[1])))
       return notify('Enter a level strictly inside the nodal range.')
@@ -399,7 +400,7 @@ export function PlotControls({
               </form>
               {s && bounds && (
                 <output>
-                  {title} · {temperature(iso)} {unit}　Area {displayUnits.number(s.area)} m²　· Nodal range{' '}
+                  {title} · {temperature(iso)} {displayUnit(unit)}　Area {displayUnits.number(s.area)} m²　· Nodal range{' '}
                   {bounds.map(displayUnits.number).join(' to ')} {nativeUnit} ·{' '}
                   {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'} · Shaded
                 </output>
@@ -502,7 +503,7 @@ export function PlotControls({
               {s && (
                 <output>
                   n · x = {short(s.offset)} m　Area {short(s.area)} m²　Area mean {temperature(s.mean)}{' '}
-                  {unit}　· {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
+                  {displayUnit(unit)}　· {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
                 </output>
               )}
             </>

@@ -1,6 +1,11 @@
 import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
+export const velocityBackground = (name: string, section = false) =>
+  ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
+    section ? 'vorticity' : 'vorticity_z'].includes(name) ||
+  section && ['temperature', 'T', 'concentration'].includes(name)
+
 export type Geometry = {
   project: string
   revision: number
@@ -44,6 +49,8 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'm/s'
     | 'm^2/s^2'
     | 'm^2/s^3'
+    | '1/s'
+    | '1/s^2'
     | 'K'
     | 'V'
     | 'mol/m^3'
@@ -103,6 +110,11 @@ export type FieldSource = (
 ) & { evaluation?: Evaluation }
 export function fieldTitle(source?: FieldSource | null) {
   const e = source?.evaluation
+  if (e?.field === 'vorticity') return 'Vorticity · ' + e.name
+  if (e?.field === 'vorticity_z') return 'Vorticity · z'
+  if (e?.field === 'strain_rate') return 'Shear rate'
+  if (e?.field === 'rotation_q') return 'Q criterion'
+  if (e?.field === 'velocity_divergence') return 'Velocity divergence'
   if (e?.field === 'acoustic_velocity') return 'Acoustic velocity · ' + (e.name === 'Magnitude' ? 'Phasor norm' : e.name)
   if (e?.field === 'incident_phasor') return 'Incident pressure · ' + e.name
   if (e?.field === 'scattered_phasor') return 'Scattered pressure · ' + e.name
@@ -412,6 +424,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
+          (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
+          (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'omega'].includes(s.evaluation.field)) ||
           ![
             'm',
             'rad',
@@ -425,6 +439,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm/s',
             'm^2/s^2',
             'm^2/s^3',
+            '1/s',
+            '1/s^2',
             'K',
             'V',
             'a.u.',
@@ -533,8 +549,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   if (m.velocityHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.velocityHash) ||
       s?.quantity.study !== 'stationary' || m.mirrored || m.deformation || s.quantity.selection !== 'all domains' ||
       (m.cut ? m.velocityHash !== m.sectionVelocity?.checksum || m.cut.level != null || !m.section || m.surface === 'domain' ||
-        !['pressure', 'velocity', 'temperature', 'T', 'concentration'].includes(s.evaluation?.field ?? s.quantity.field)
-        : m.surface !== 'domain' || !['pressure','velocity'].includes(s.evaluation?.field ?? s.quantity.field))))
+        !velocityBackground(s.evaluation?.field ?? s.quantity.field, true)
+        : m.surface !== 'domain' || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
     throw Error('Invalid velocity projection')
   const vectorBytes = m.velocityHash ? (m.cut ? 24 : 16) * n : 0
   const scalar = s || m.metric || m.optical

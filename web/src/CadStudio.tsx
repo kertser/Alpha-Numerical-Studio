@@ -77,7 +77,7 @@ import {
 } from './Science'
 import type { ParticleView } from './particleView'
 import type { Tracking } from './ParticleResults'
-import { restoreResult, type ResultView } from './resultView'
+import { compareField, restoreResult, type ResultView } from './resultView'
 import type { Layer } from './scene'
 import { CommandGroup, Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
@@ -4414,7 +4414,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       base={base}
       client={client}
       close={returnToGeometry}
-      restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored : undefined}
+      restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored :
+        locator?.layer === asset ? undefined : compareField(lastResult, asset)}
       save={saveResult}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
       nodeLocation={locator?.layer === asset ? locator.point : undefined}

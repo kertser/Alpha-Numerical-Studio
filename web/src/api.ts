@@ -8,6 +8,7 @@ import type {
   Chart,
   Table1 as Table,
 } from '../../experiments/p2/contracts'
+import { velocityBackground } from './scene.ts'
 import type { Layer, Camera, Style } from './scene'
 export type { Changes, Evidence, Source }
 export type TreeNode = {
@@ -278,7 +279,8 @@ export async function connect(credential: string) {
             mirrored,
             deformation,
             planar_velocity: source?.quantity.study === 'stationary' &&
-              ['pressure', 'velocity', 'temperature', 'T', 'concentration'].includes(source.evaluation?.field ?? source.quantity.field) || undefined,
+              velocityBackground(source.evaluation?.field ?? source.quantity.field, true) ||
+              source?.quantity.study === 'stationary' && source.evaluation?.field === 'vorticity_z' || undefined,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,
           },

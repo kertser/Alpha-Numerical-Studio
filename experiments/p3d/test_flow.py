@@ -61,6 +61,9 @@ def test_inlets(tmp_path):
             print(key, speed, flush=True)
             for extreme in ("maximum", "minimum"):
                 assert speed[extreme] == pytest.approx(1e-3, rel=1e-5)
+                for key in ("vorticity", "velocity_divergence", "strain_rate", "rotation_q"):
+                    for values in result["statistics"][key].values():
+                        assert abs(values[extreme]) < 1e-6
     with Service(folder) as service:
         info = Author(service).science()
         assert info["flow"] == "stokes"
