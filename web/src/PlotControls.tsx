@@ -101,8 +101,9 @@ export function PlotControls({
     update({ metric: measure, qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
-  const defaultCut = draft === initial && manifest?.sectionVelocity
-    ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][manifest.sectionVelocity.axis] }
+  const sectionVector = manifest?.sectionVelocity ?? manifest?.sectionFlux
+  const defaultCut = draft === initial && sectionVector
+    ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][sectionVector.axis] }
     : draft
   const iso = layer.cut?.level
   const bounds = manifest?.volumeRange
@@ -387,7 +388,7 @@ export function PlotControls({
                     client={client}
                     layer={layer}
                     style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
-                    vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? manifest?.sectionVelocity?.checksum}
+                    vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? sectionVector?.checksum}
                     ready={!!manifest && (!layer.cut || !!s)}
                     open={(plane, scale, deformation) => {
                       if (plane) apply(plane, scale)

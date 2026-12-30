@@ -60,7 +60,7 @@ def execute(db, cmd):
         if flow := cmd.display.flow:
             vector = (fields.planar_velocity(frame, record["component"], dimension)
                       if fields.velocity_background(cmd.field, dimension) else
-                      fields.planar_flux(frame, record["component"], cmd.field))
+                      fields.planar_flux(frame, record["component"], cmd.field, dimension))
             require(vector and flow.checksum == vector["hash"]
                     and fields.fixed_snapshot(source)
                     and source["quantity"]["selection"] == "all domains", "field-mismatch")

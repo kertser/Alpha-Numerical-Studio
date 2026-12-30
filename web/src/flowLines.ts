@@ -189,6 +189,11 @@ export function flowLines(
       if (!mid) break
       const next = advance(current, mid, sign * step)
       if (!next) break
+      // Normalizing the vector erases its speed near a stagnation point.
+      // Stop before a step would cross a reversal or bounce back and forth.
+      const dx = sign * (next.p[0] - current.p[0]), dy = sign * (next.p[1] - current.p[1])
+      const [ux, uy] = vector(current), [vx, vy] = vector(next)
+      if (ux * dx + uy * dy <= 0 || vx * dx + vy * dy <= 0) break
       sample(mid.i, mid.w)
       line(current.p, next.p)
       if (j % 150 === 44 + (seedIndex % 3) * 24)

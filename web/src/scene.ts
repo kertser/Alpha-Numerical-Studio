@@ -9,7 +9,7 @@ export const fixedSnapshot = (source?: FieldSource | null): source is FieldSourc
     (source.quantity.study === 'stationary' || source.quantity.study === 'time')
 
 export const planarFlux = (name: string) =>
-  ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'temperature_gradient', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
+  ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'temperature_gradient', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux'].includes(name)
 
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'total_pressure', 'dynamic_pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
@@ -138,6 +138,8 @@ export function fieldTitle(source?: FieldSource | null) {
   if (e?.field === 'heat_flux') return 'Conductive heat flux · ' + e.name
   if (e?.field === 'electrolyte_current') return 'Electrolyte current density · ' + e.name
   if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
+  if (e?.field === 'species_flux') return 'Total species flux · ' + e.name
+  if (e?.field === 'convective_flux') return 'Advective flux · ' + e.name
   if (e?.field === 'ion_flux') return 'Total ion flux · ' + e.name
   if (e?.field === 'migration_flux') return 'Migration flux · ' + e.name
   if (e?.field === 'diffusive_flux') return 'Diffusive flux · ' + e.name
@@ -214,6 +216,7 @@ export type Manifest = Geometry &
     seedAxis?: 0 | 1
     velocityHash?: string
     fluxHash?: string
+    sectionFlux?: { checksum: string; axis: number }
     sectionVelocity?: { checksum: string; axis: number }
     meridian?: boolean
     mirrorAvailable?: boolean
@@ -457,7 +460,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.field !== expected.source.evaluation.field ||
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
-          ((s.quantity.unit === 'mol/(m^2*s)') !== ['ion_flux', 'migration_flux', 'diffusive_flux'].includes(s.evaluation.field)) ||
+          ((s.quantity.unit === 'mol/(m^2*s)') !== ['ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux'].includes(s.evaluation.field)) ||
           (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
           ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
@@ -572,9 +575,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              (['K/m', 'K/s', 'V/m', 'W/m^3'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
+              (['K/m', 'K/s', 'V/m', 'W/m^3', 'mol/(m^2*s)'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
                 ? !s.evaluation?.derived || !['K/m:temperature_gradient', 'V/m:electric_field',
                     'K/s:advective_rate', 'K/s:local_temperature_rate', 'K/s:material_temperature_rate',
+                    'mol/(m^2*s):species_flux', 'mol/(m^2*s):convective_flux', 'mol/(m^2*s):diffusive_flux',
                     'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
                 : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
@@ -616,8 +620,14 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         !velocityBackground(s.evaluation?.field ?? s.quantity.field, true)
         : m.surface !== 'domain' || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
     throw Error('Invalid velocity projection')
+  if (m.sectionFlux && (m.sectionVelocity || m.velocityHash || !s?.evaluation || !planarFlux(s.evaluation.field) ||
+      !/^[a-f0-9]{64}$/.test(m.sectionFlux.checksum) || m.sectionFlux.checksum !== s.evaluation.checksum ||
+      ![0, 1, 2].includes(m.sectionFlux.axis) || !m.volumeRange || !fixedSnapshot(s)))
+    throw Error('Invalid section flux')
   if (m.fluxHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.fluxHash) || m.velocityHash !== undefined ||
-      m.cut || m.mirrored || m.deformation || m.sectionVelocity || m.surface !== 'domain' ||
+      m.mirrored || m.deformation || m.sectionVelocity ||
+      (m.cut ? m.fluxHash !== m.sectionFlux?.checksum || m.cut.level != null || !m.section || m.surface === 'domain'
+        : m.surface !== 'domain' || m.sectionFlux) ||
       !fixedSnapshot(s) || s.quantity.selection !== 'all domains' ||
       !s.evaluation || !planarFlux(s.evaluation.field) || m.fluxHash !== s.evaluation.checksum))
     throw Error('Invalid flux projection')

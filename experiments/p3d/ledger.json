@@ -3462,8 +3462,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py and experiments/p3d/test_transient_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
@@ -3474,9 +3474,10 @@
     "web/src/ProfileLocator.tsx",
     "tools/tutorial_models.py",
     "studio/engineering/thermal.py",
-    "web/src/flowLines.ts"
+    "web/src/flowLines.ts",
+    "studio/engineering/ion_flux.py"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
   },
   "node:study.eigen": {
    "main": {
@@ -19217,8 +19218,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion and Axisymmetric flow > Results > Boundary flow and pressure and Results > Azimuthal vorticity > Velocity overlay",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve and experiments/p3d/test_transient_convection.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve and experiments/p3d/test_transient_convection.py and experiments/p3d/test_transient_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -19237,9 +19238,10 @@
     "web/src/FlowBackend.tsx",
     "studio/engineering/meridian.py",
     "studio/engineering/thermal.py",
-    "web/src/flowLines.ts"
+    "web/src/flowLines.ts",
+    "studio/engineering/ion_flux.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
   },
   "node:acpr.pam": {
    "main": {
@@ -19981,8 +19983,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png and experiments/p3d/design-review/gas-mixer-cut.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png and experiments/p3d/design-review/gas-mixer-cut.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19995,9 +19997,10 @@
     "studio/engineering/meridian.py",
     "studio/engineering/ion_flux.py",
     "tools/tutorial_models.py",
-    "web/src/tutorialAnalysis.ts"
+    "web/src/tutorialAnalysis.ts",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
   },
   "node:tds.init": {
    "main": {
@@ -20489,8 +20492,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20499,9 +20502,10 @@
     "studio/engineering/meridian.py",
     "studio/engineering/ion_flux.py",
     "tools/tutorial_models.py",
-    "web/src/tutorialAnalysis.ts"
+    "web/src/tutorialAnalysis.ts",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
   },
   "node:pde.cfeq": {
    "main": {

@@ -212,10 +212,10 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = raw[:, PLATE_AXES[name]]
         layout = "Deflection "+str(PLATE_AXES[name]+1)
     elif name in ion_flux.QUANTITIES:
-        fluxes = ion_flux.vectors(sol)
+        fluxes = ion_flux.recover(sol, frame)
         require(name in fluxes, "field-mismatch")
         array = fluxes[name]
-        layout = ion_flux.LAYOUT
+        layout = ion_flux.layout(sol, name)
     elif name in flow_gradients.PRESSURES:
         require({"velocity", "pressure"} <= set(grid.point_data), "field-mismatch")
         values = flow_gradients.pressure_fields(sol, np.asarray(grid.point_data["velocity"]),
@@ -492,6 +492,20 @@ def solution_archive(blob, source):
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.flow_density = material_constant(deck, "Density")
+            if set(sol.meta["physics"]) == {"tds", "spf"}:
+                lines = {line.strip() for line in deck.splitlines()}
+                galerkin = ({'Procedure = "ModelPDE" "AdvDiffSolver"',
+                             'Flux Coefficient = String "Diffusion Coefficient"',
+                             'Convection Coefficient = Real 1.0'} <= lines and not sol.meta.get("axi")
+                            and all(f"Convection Velocity {i} = Equals Velocity {i}" in lines
+                                    for i in range(1, sol.sdim+1)))
+                supg = {'Procedure = "AdvectionDiffusion" "AdvectionDiffusionSolver"',
+                        'Flux Coefficient = String "Concentration Diffusivity"',
+                        'Concentration Convection = String "Computed"',
+                        'Convection Field Variable = String "Flow Solution"'} <= lines
+                sol.computed_transport = (galerkin or supg) and {
+                    'Variable = Concentration', 'Flux Variable = String "Concentration"',
+                    'Procedure = "FluxSolver" "FluxSolver"', 'Calculate Flux = Logical True'} <= lines
             if set(sol.meta["physics"]) == {"ht", "spf"}:
                 sol.computed_convection = ('Convection = String "Computed"' in deck
                     and 'Procedure = "HeatSolve" "HeatSolver"' in deck)
@@ -617,6 +631,15 @@ def flow_labels(blob, balance):
 
 
 def transport_records(sol, result):
+    concentration = next((f for f in result["fields"] if f["name"] == "concentration"
+                          and f["layout"] == "native" and len(f["regions"]) == 1), None)
+    if concentration:
+        for name, values in ion_flux.flow_vectors(sol, 0).items():
+            alias, unit, components = POINT[name]
+            record = dict(concentration, name=name, alias=alias, components=components, unit=unit,
+                          layout=ion_flux.FLOW_LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+            validate(record, values, len(sol.topo.nodes))
+            yield record, summary(values, record)
     temperature = next((f for f in result["fields"] if f["name"] == "temperature" and f["layout"] == "native"
                         and len(f["regions"]) == 1 and f["association"] == "point"), None)
     if temperature:
@@ -677,7 +700,7 @@ def transport_catalogue(result, blob, seal):
                               layout=electric.layout(sol, name), hash=digest(values.astype("<f8").tobytes()))
                 validate(record, values, len(sol.topo.nodes))
                 records.append((record, summary(values, record)))
-        ions = ion_flux.vectors(sol) if {"phil", "concentration"} <= {f["name"] for f in result["fields"]} else {}
+        ions = ion_flux.recover(sol) if {"phil", "concentration"} <= {f["name"] for f in result["fields"]} else {}
         for name, values in ions.items():
             base = next(f for f in result["fields"] if f["name"] == "concentration")
             alias, unit, components = POINT[name]
@@ -768,12 +791,13 @@ def series_catalogue(result, blob, seal):
     with solution_archive(blob, result["source"]) as sol:
         joule = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"ec", "ht"}
         heat = sol.kind == "study.time" and "ht" in sol.meta.get("physics", ())
-        require(len(sol.frames) == len(frames) and (heat or sol.kind == "study.freq"), "field-mismatch")
+        solute = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"tds", "spf"}
+        require(len(sol.frames) == len(frames) and (heat or solute or sol.kind == "study.freq"), "field-mismatch")
         acoustic = sol.meta.get("physics") == ["acpr"]
-        if not heat and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+        if not heat and not solute and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
-            origin = "temperature" if heat else "acoustic_phasor" if acoustic else "az_phasor"
+            origin = "concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else "az_phasor"
             base = next((f for f in entry["fields"] if f["name"] == origin), None)
             if not base:
                 return []
@@ -783,10 +807,10 @@ def series_catalogue(result, blob, seal):
                     "field-mismatch")
             grid = pv.read(path)
             require_native_order(grid.points, sol.topo.nodes, sol.scale)
-            if heat:
+            if heat or solute:
                 require(base["axes"]["time_s"] == sol.frames[index].value, "field-mismatch")
                 validate(base, sol.arrays(index)[origin], len(sol.topo.nodes))
-                modules = (electric, thermal) if joule else (thermal,)
+                modules = (ion_flux,) if solute else (electric, thermal) if joule else (thermal,)
                 vectors = {key: (values, module.layout(sol, key)) for module in modules
                            for key, values in module.recover(sol, index).items()}
             elif acoustic:
@@ -945,10 +969,10 @@ def verified_array(cmd, result, blob):
 PLANAR_FLUX = frozenset(("temperature_gradient", *TRANSPORT, *ion_flux.QUANTITIES, *(k for k, (_, _, axes) in electric.QUANTITIES.items() if axes)))
 
 
-def planar_flux(frame, component, name):
+def planar_flux(frame, component, name, dimension=2):
     if name not in PLANAR_FLUX:
         return
-    return next((r for r in frame.get("fields", []) if r["name"] == name and r["dimension"] == 2
+    return next((r for r in frame.get("fields", []) if r["name"] == name and r["dimension"] == dimension
                  and r["components"] == XYZ and r["component"] == component and r["unit"] == POINT[name][1]
                  and r["association"] == "point" and selection(r) == "all domains"), None)
 
@@ -1117,7 +1141,7 @@ def nodal_method(derived, field):
         return ("Interpolated Elmer nodal flux projection. Signed components use the model axes. "
                 "Local values are not conservative boundary reactions.")
     if field in ion_flux.QUANTITIES:
-        return ion_flux.LAYOUT + ". Interpolation of nodal flux values. Not conservative face reactions."
+        return "Interpolated molar flux at mesh nodes. Check convergence before estimating a boundary rate."
     if field == "vorticity_theta":
         return FLOW_LAYOUT + ". Local azimuthal curl ∂uᵣ/∂Y − ∂uᵧ/∂r about +Y. Zero on the symmetry axis."
     if field in flow_gradients.PRESSURES:
@@ -1785,7 +1809,8 @@ def boundary_transport(sol, record, column, spec, result):
 def normal_rate(sol, record, array, ids, revolved):
     units = {"electric_displacement": "C", "conduction_current": "A", "electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
              **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
-    if (record["name"] not in units or sol.kind != "study.stationary" or sol.moving
+    transient = sol.kind == "study.time" and record["name"] in (*ion_flux.QUANTITIES, "velocity")
+    if (record["name"] not in units or (sol.kind != "study.stationary" and not transient) or sol.moving
             or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
         return
     xyz = sol.topo.nodes*sol.scale

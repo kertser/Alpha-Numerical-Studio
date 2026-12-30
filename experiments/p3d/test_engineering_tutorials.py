@@ -918,6 +918,16 @@ def verify_gas_mixer(editor, job):
         stats = profile["primary"]["line_statistics"]
         assert stats["standard_deviation"] == pytest.approx(spread, rel=.03)
         assert stats["mean"] == pytest.approx(.05, abs=.0005)
+    means = {}
+    for name in ("diffusive_flux", "convective_flux", "species_flux"):
+        field = next(f for f in result["fields"] if f["name"] == name)
+        flux = dict(source, field=name, name="y", checksum=field["hash"], derived=True)
+        profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=flux,
+                              start_m=[.018, -.005, .002], end_m=[.018, .005, .002], count=81))
+        means[name] = profile["primary"]["line_statistics"]["mean"]
+    assert means["diffusive_flux"] == pytest.approx(-.0001, rel=.03)
+    assert means["species_flux"] == pytest.approx(-.00031, rel=.04)
+    assert means["species_flux"] == pytest.approx(means["diffusive_flux"] + means["convective_flux"])
 
 
 def test_gas_mixer(tmp_path):

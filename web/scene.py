@@ -209,7 +209,7 @@ def render_data(service: Service, request: Scene) -> bytes:
 
     require(not (request.cut and request.deformation), "invalid-deformation")
     projected = request.cut or request.metric or request.deformation
-    section_velocity = None
+    section_vector = None
     require(not projected or (request.run and not request.build and request.worst is None
                                and not (request.metric and request.cut and request.metric not in QUALITY_MODES)), "invalid-projection")
     with service.tx(False) as db:
@@ -319,14 +319,16 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad9"
         vector = None
         if source and topo.sdim == 3:
-            if (request.planar_velocity and fixed_snapshot(source)
-                    and source["quantity"]["selection"] == "all domains"
-                    and velocity_background(request.evaluation.field if request.evaluation else source["quantity"]["field"], 3)):
-                from studio.engineering.fields import planar_velocity
-                vector = planar_velocity(frame, info["component"], 3)
+            if fixed_snapshot(source) and source["quantity"]["selection"] == "all domains":
+                name = request.evaluation.field if request.evaluation else source["quantity"]["field"]
+                if request.planar_velocity and velocity_background(name, 3):
+                    from studio.engineering.fields import planar_velocity
+                    vector = planar_velocity(frame, info["component"], 3)
+                elif request.planar_flux and request.evaluation:
+                    vector = planar_flux(frame, info["component"], name, 3)
                 if vector:
-                    info["sectionVelocity"] = dict(checksum=vector["hash"],
-                                                   axis=int(np.argmin(np.ptp(topo.nodes, axis=0))))
+                    key = "sectionVelocity" if vector["name"] == "velocity" else "sectionFlux"
+                    info[key] = dict(checksum=vector["hash"], axis=int(np.argmin(np.ptp(topo.nodes, axis=0))))
             info["volumeRange"] = [float(temp.min()), float(temp.max())]
         if request.cut and not source:
             require(request.cut.level is None and not request.cut.contours and not request.cut.outline and topo.sdim == 3,
@@ -375,13 +377,13 @@ def render_data(service: Service, request: Scene) -> bytes:
                     from studio.engineering.fields import vector_overlay
                     query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                             artifact=request.artifact, mesh=source["mesh_hash"],
-                                            field="velocity", checksum=vector["hash"], frame=request.frame)
+                                            field=vector["name"], checksum=vector["hash"], frame=request.frame)
                     vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
                 xyz, tri, face, temp, info["section"], *overlay = cut(
                     topo, temp, c.normal, c.position, level=c.level, vectors=vectors)
                 if overlay:
-                    section_velocity = overlay[0]
-                    info["velocityHash"] = vector["hash"]
+                    section_vector = overlay[0]
+                    info["fluxHash" if "sectionFlux" in info else "velocityHash"] = vector["hash"]
                 info["cut"] = c.model_dump(exclude_none=True)
                 owners = {str(int(i)): None for i in np.unique(face)}
                 signatures = {k: digest([source["mesh_hash"], k, info["cut"]]) for k in owners}
@@ -459,11 +461,11 @@ def render_data(service: Service, request: Scene) -> bytes:
         face = np.tile(face, 2)
         temp = np.tile(temp, 2)
     velocity = None
-    if section_velocity is not None:
+    if section_vector is not None:
         if 56*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
-            velocity = np.pad(section_velocity, ((0, len(xyz)-len(section_velocity)), (0, 0)))
+            velocity = np.pad(section_vector, ((0, len(xyz)-len(section_vector)), (0, 0)))
         else:
-            del info["velocityHash"]
+            del info["fluxHash" if "sectionFlux" in info else "velocityHash"]
     flux = request.planar_flux and evaluation and evaluation.field in PLANAR_FLUX
     if ((flux or request.planar_velocity and source and velocity_background(
             evaluation.field if evaluation else source["quantity"]["field"], 2))

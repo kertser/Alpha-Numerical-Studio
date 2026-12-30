@@ -213,6 +213,9 @@ TUTORIALS = {
          "the projected flow lines as tracer diffuses. Compare with Arrows.",
          "Evaluate Tutorial plot · After the divider at X = 18 mm. Record the standard deviation. "
          "Compare with Tutorial plot · Outlet traverse at X = 40 mm. Each line spans its local width.",
+         "Open Cross-stream diffusion. The negative Y flux points toward the lean stream. "
+         "At X = 18 mm expect a line mean near −0.10 mmol/(m²·s). Add the mean from Cross-stream advection "
+         "and compare with Net cross-stream flux, about −0.31 mmol/(m²·s).",
          "Open Tutorial analysis · Tracer flow. Select X max and evaluate. Expect about 1.03 × 10⁻⁷ mol/s. "
          "Select X min to include both feeds and check the opposite sign. This measures advection only.",
          "Reduce mesh limits to 1.15 and 0.575 mm. Compare outlet flow and profile spread. "

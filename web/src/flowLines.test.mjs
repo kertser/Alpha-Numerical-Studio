@@ -106,3 +106,12 @@ test('seed line crosses the field even on a rotated cut with opposing streams', 
   }
   assert.equal(exits.size, 12)
 })
+
+test('field lines stop on their own side of a sign reversal between mesh nodes', () => {
+  const zero = .381
+  const source = new Float64Array([-zero,0,1-zero,0,-zero,0,1-zero,0])
+  const {coordinates, count} = flowLines(xy, cells, source, initialFlow)
+  assert.equal(count, 12)
+  assert(coordinates.length < 12 * 6 * 300)
+  for (let i = 0; i < coordinates.length; i += 3) assert(coordinates[i] < zero)
+})

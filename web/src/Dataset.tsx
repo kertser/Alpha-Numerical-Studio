@@ -996,6 +996,12 @@ export function DatasetView({
             {field.name === 'heat_flux' ? 'Conductive heat flux excludes advection.' : 'For total current use electrode reactions when available.'}
             {' '}Elmer projects the vector onto mesh nodes.
           </p>}
+          {field.layout?.startsWith('Species transport') && <p>
+            {field.name === 'convective_flux' ? 'Advection c u from the computed velocity.'
+              : field.name === 'diffusive_flux' ? 'Diffusion −D∇c projected by Elmer.'
+              : 'Total molar flux c u − D∇c. Includes advection and diffusion.'}
+            {' '}Use a signed component for direction or a boundary integral for the outward rate.
+          </p>}
           {field.layout?.startsWith('Nernst–Planck') && <p>
             {field.name === 'diffusive_flux' ? 'Diffusion −D∇c from the archived solution.'
               : field.name === 'migration_flux' ? 'Electrical drift −zDFc∇φ/(RT) from the archived potential gradient.'

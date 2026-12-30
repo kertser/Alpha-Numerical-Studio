@@ -307,13 +307,20 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'gas-mixer' && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {
-    return [main, {
+    const list: AnalysisDraft[] = [main, {
       title: 'Outlet traverse',
       spec: { ...spec, start_m: [.04, -.004, .002], end_m: [.04, .004, .002] },
     }, {
       title: 'Tracer flow',
       spec: { kind: 'integral', level: 'boundary', entities: [], revolved: false, source: spec.source },
     }]
+    for (const [name, title] of [['diffusive_flux', 'Cross-stream diffusion'], ['convective_flux', 'Cross-stream advection'],
+      ['species_flux', 'Net cross-stream flux']]) {
+      const f = args[1].fields?.find(f => f.name === name && f.dimension === 3 && !f.axes &&
+        f.mesh === spec.source.mesh && f.association === 'point' && f.unit === 'mol/(m^2*s)' && f.components.includes('y'))
+      if (f) list.push({ title, spec: { ...spec, source: { ...spec.source, field: f.name, name: 'y', derived: true, checksum: f.hash } } })
+    }
+    return list
   }
   if (args[0] === 'cold-plate' && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {

@@ -42,7 +42,7 @@ ROUTES = {
                  "Dimensionless u, SI diffusion, absorption, source and convection. One domain."),
     "tds": Route("Advection–diffusion · SUPG or Galerkin", (), ("tds.conc", "tds.flux", "tds.sym", "tds.outflow"),
                  ("concentration",), "experiments/p3d/test_species.py",
-                 "One species and domain, prescribed or stationary computed velocity. First-order reactions require Galerkin."),
+                 "One species and domain, prescribed or computed velocity. First-order reactions require Galerkin."),
     "es": Route("Electrostatic potential", ("epsr",), ("es.ground", "es.pot", "es.scd", "es.terminal", "es.infinity"),
                 ("potential",), "experiments/p3d/test_electrical.py",
                 "Connected dielectrics with continuous potential, fixed potential or charge. One terminal against ground. Spherical infinity requires one 3D domain."),

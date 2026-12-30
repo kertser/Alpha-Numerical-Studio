@@ -179,3 +179,17 @@ test('foil heater readings retain the selected thermal frame and its own loss fi
   assert.equal(plots(heat, { ...loss, frame: 4 }).length, 3)
   assert.deepEqual(plots({ ...heat, axes: undefined }), [])
 })
+
+test('gas mixer traces only signed fluxes from the selected stationary solution', () => {
+  const sol = { name:'concentration', mesh:'mesh', unit:'mol/m^3', association:'point', hash:'c', dimension:3 }
+  const flow = {...sol, name:'velocity', hash:'v', unit:'m/s', components:['x','y','z']}
+  const flux = {...flow, name:'species_flux', hash:'f', unit:'mol/(m^2*s)'}
+  const load = changes => tutorialAnalyses('gas-mixer', {fields:[sol, flow, {...flux, ...changes}]}, 'run', 'archive', 3)
+  const [main, outlet, integral, total] = load()
+  assert.equal(total.spec.source.name, 'y')
+  assert.equal(total.spec.source.checksum, 'f')
+  assert.equal(total.spec.source.derived, true)
+  assert.deepEqual(total.spec.end_m, main.spec.end_m)
+  for (const mismatch of [{mesh:'old'}, {components:['x']}, {unit:'V'}, {dimension:2}, {axes:{time_s:1}}])
+    assert.deepEqual(load(mismatch), [main, outlet, integral])
+})

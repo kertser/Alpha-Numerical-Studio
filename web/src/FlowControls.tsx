@@ -13,14 +13,14 @@ export function FlowControls({
 }) {
   // Most meridional passages run along Y. Seed across the radius at midspan.
   const seeds: FlowStyle = {
-    ...initialFlow, axis: seedAxis ?? (meridian ? 1 : 0), station: meridian ? 50 : initialFlow.station,
+    ...initialFlow, axis: seedAxis ?? (meridian ? 1 : 0), station: meridian || flux ? 50 : initialFlow.station,
   }
   const axes = normal && sectionBasis(normal)
   const describe = (a: number[]) => '(' + a.map(x => Number(x.toFixed(3))).join(', ') + ')'
   return (
     <>
       <label>
-        {flux ? 'Vectors' : normal ? 'In-plane velocity' : 'Velocity'}
+        {flux ? normal ? 'In-plane vectors' : 'Vectors' : normal ? 'In-plane velocity' : 'Velocity'}
         <select
           aria-label={flux ? 'Vector overlay' : 'Velocity overlay'}
           value={flow?.mode ?? ''}

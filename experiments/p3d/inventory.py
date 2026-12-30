@@ -377,6 +377,18 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_flow_species(rows):
+    for key in ("node:physics.tds", "node:tds.tp", "node:physics.spf", "node:study.time"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/solute-section.png, mixer-transfer.png"
+        row["scientific"] += " and experiments/p3d/test_transient_species.py"
+        row["limitation"] += (" Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. "
+                              "Total molar flux requires recorded diffusion and computed convection.")
+        for path in ("studio/engineering/ion_flux.py", "web/src/flowLines.ts"):
+            if path not in row["implementation"]:
+                row["implementation"].append(path)
+
+
 def record_study_change(rows):
     for key in ("node:study.time", "node:study.stationary"):
         row = rows[key]
@@ -1684,6 +1696,7 @@ def inventory(main, extended, baseline):
     record_probe_histories(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])
     record_study_change(ledger["rows"])
+    record_flow_species(ledger["rows"])
     return ledger
 
 

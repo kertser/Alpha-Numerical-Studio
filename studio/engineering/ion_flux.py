@@ -1,4 +1,4 @@
-"""Stationary one-way Nernst–Planck transport on archived Elmer nodes."""
+"""Molar fluxes from migration or computed advection on archived Elmer nodes."""
 
 import numpy as np
 
@@ -7,6 +7,7 @@ from studio.core.physics import F_CONST, R_CONST
 
 UNIT = "mol/(m^2*s)"
 QUANTITIES = {key: (alias, UNIT, ["x", "y", "z"]) for key, alias in (
+    ("species_flux", "tds.Ntot"), ("convective_flux", "tds.Nc"),
     ("ion_flux", "tds.N"), ("diffusive_flux", "tds.Nd"), ("migration_flux", "tds.Nm"))}
 LAYOUT = "Nernst–Planck · archived nodal diffusion and electrolyte potential gradient"
 
@@ -35,7 +36,34 @@ def coefficients(snapshot, sol):
         return  # Missing or legacy model data cannot establish the drift coefficient.
 
 
-def vectors(sol):
+FLOW_LAYOUT = "Species transport · archived diffusion and computed velocity"
+
+
+def layout(sol, name):
+    return FLOW_LAYOUT if "spf" in sol.meta["physics"] else LAYOUT
+
+
+def flow_vectors(sol, frame):
+    if (not getattr(sol, "computed_transport", False) or sol.moving or len(sol.topo.bulk) != 1
+            or sol.kind not in ("study.stationary", "study.time")
+            or set(sol.meta.get("physics", ())) != {"tds", "spf"}
+            or {"velocity", "concentration"}.intersection(sol.meta.get("var_domains", {}))):
+        return {}
+    raw = sol.arrays(frame)
+    n = len(sol.topo.nodes)
+    c, u, flux = (raw.get(k) for k in ("concentration", "velocity", "concentration flux"))
+    if (c is None or c.shape != (n,) or
+            any(v is None or v.shape != (n, 3) for v in (u, flux))):
+        return {}
+    with np.errstate(over="ignore", invalid="ignore"):
+        advected = c[:, None]*u
+        result = dict(convective_flux=advected, diffusive_flux=flux, species_flux=flux+advected)
+    return result if all(np.isfinite(v).all() for v in result.values()) else {}
+
+
+def recover(sol, frame=0):
+    if "spf" in sol.meta.get("physics", ()):
+        return flow_vectors(sol, frame)
     factor = getattr(sol, "ion_drift", None)
     if (factor is None or sol.kind != "study.stationary" or sol.moving or len(sol.topo.bulk) != 1
             or set(sol.meta.get("physics", ())) != {"cd", "tds"}):
