@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_yoke(rows):
+    for key in ("node:physics.mf", "node:mf.coil", "node:physics.cir", "node:cir.resistor", "node:cir.vsource", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] += ["tools/tutorial_models.py", "studio/engineering/analyses.py"]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_gapped_core"
+        row["interaction"] += " and experiments/p3d/design-review/yoke-phase.png"
+        row["limitation"] += " Gapped yoke uses a linear nonconducting core and a 1 m active length."
+
+
 def record_circuit_series(rows):
     for key, row in rows.items():
         if key.split(":", 1)[-1] in ("physics.cir", "cir.vsource", "cir.resistor") and key.startswith(("node:", "feature:")):
@@ -958,6 +967,7 @@ def inventory(main, extended, baseline):
     record_overlay_history(ledger["rows"])
     record_drive_shaft(ledger["rows"])
     record_circuit_series(ledger["rows"])
+    record_yoke(ledger["rows"])
     return ledger
 
 

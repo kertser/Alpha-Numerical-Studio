@@ -295,9 +295,11 @@ class ProjectGallery(ttk.Frame):
             self.cards[project] = card, button, caption
             for widget in (card, button, caption, view):
                 self.bind_scroll(widget)
+                if widget is not button:
+                    widget.configure(cursor="hand2")
+                    widget.bind("<Button-1>", lambda _, item=project: self.choose(item))
+                    widget.bind("<Double-1>", lambda _, item=project: self.activate(item))
                 widget.bind("<Button-3>", lambda e, item=project: self.context(e, item))
-            view.bind("<Button-1>", lambda _, item=project: self.choose(item))
-            view.bind("<Double-1>", lambda _, item=project: self.activate(item))
             button.bind("<Shift-F10>", lambda e, item=project: self.context(e, item))
             button.bind("<Double-1>", lambda _, item=project: self.activate(item))
             button.bind("<Return>", lambda _, item=project: self.activate(item))
@@ -308,7 +310,7 @@ class ProjectGallery(ttk.Frame):
     def reflow(self, _=None):
         width = max(self.canvas.winfo_width(), 1)
         columns = max(1, min(len(self.cards), 4, width // 224))
-        column_width = min(width // columns, 340)
+        column_width = width // columns
         self.canvas.itemconfigure(self.window, width=columns * column_width)
         for col in range(4):
             self.content.columnconfigure(col, weight=int(col < columns), uniform="project" if col < columns else "")
@@ -327,8 +329,10 @@ class ProjectGallery(ttk.Frame):
     def reveal(self, card):
         y, height = card.winfo_y(), self.canvas.winfo_height()
         top = self.canvas.canvasy(0)
-        if y < top or y + card.winfo_height() > top + height:
-            self.canvas.yview_moveto(y / max(self.content.winfo_height(), 1))
+        bottom = y + card.winfo_height()
+        if y < top or bottom > top + height:
+            target = y - 4 if y < top or card.winfo_height() >= height else bottom + 4 - height
+            self.canvas.yview_moveto(max(0, target) / max(self.content.winfo_height(), 1))
 
     def select(self, selection):
         self.selected_card = next((key for key in selection if key in self.cards), None)
@@ -1430,6 +1434,7 @@ class Manager:
         label(toolbar, "Search", "Strong.TLabel").pack(side="left", padx=SPACE)
         search = ttk.Entry(toolbar, textvariable=query, width=12)
         search.pack(side="left", fill="x", expand=True)
+        search.bind("<Escape>", lambda event: query.set(""))
         controls = bar(self.body, side="bottom", pady=(SPACE, 0))
         split = ttk.Frame(self.body)
         split.pack(fill="both", expand=True)
@@ -1438,6 +1443,13 @@ class Manager:
         split.rowconfigure(0, weight=1)
         details = ttk.Frame(split, style="Card.TFrame", padding=SPACE)
         details.grid(row=0, column=1, sticky="nsew", padx=(SPACE, 0))
+        jumps = ttk.Frame(details, style="Card.TFrame")
+        jumps.pack(fill="x", pady=(0, SPACE))
+        links = []
+        for part, title in (("intro", "Overview"), ("procedure", "Steps"), ("expected", "Results")):
+            link = ttk.Button(jumps, text=title, width=0, command=lambda mark=part: summary.yview(mark))
+            link.pack(side="left", expand=True, fill="x")
+            links.append(link)
         scroll = ttk.Scrollbar(details)
         scroll.pack(side="right", fill="y")
         summary = tk.Text(details, height=1, width=1, font="TkDefaultFont", fg=INK, bg=PAPER,
@@ -1460,19 +1472,28 @@ class Manager:
             if key:
                 self.tutorial_key = key
             gallery.select([key])
+            gallery.after_idle(gallery.reveal_selection)
             summary.configure(state="normal")
             summary.delete("1.0", "end")
+            for link in links:
+                link.configure(state="normal" if key else "disabled")
             if key:
                 lesson = TUTORIALS[key]
+                summary.mark_set("intro", "1.0")
+                summary.mark_gravity("intro", "left")
                 summary.insert("end", lesson.title+"\n", "title")
                 summary.insert("end", f"{lesson.physics}\n{lesson.study} · {lesson.difficulty}\n", "metadata")
                 summary.insert("end", lesson.objective+"\n")
+                summary.mark_set("procedure", "end-1c")
+                summary.mark_gravity("procedure", "left")
                 summary.insert("end", "Procedure\n", "heading")
                 if isinstance(lesson.steps, str):
                     summary.insert("end", lesson.steps+"\n")
                 else:
                     for index, step in enumerate(lesson.steps, 1):
                         summary.insert("end", f"{index}. {step}\n", "step")
+                summary.mark_set("expected", "end-1c")
+                summary.mark_gravity("expected", "left")
                 summary.insert("end", "Expected result\n", "heading")
                 summary.insert("end", lesson.expected)
             else:
@@ -1497,14 +1518,16 @@ class Manager:
                 if lesson.category != category.get():
                     continue
                 terms = f"{lesson.title} {lesson.physics} {lesson.study} {lesson.difficulty} {lesson.minutes} min"
-                if not all(word in terms.casefold() for word in words):
+                steps = lesson.steps if isinstance(lesson.steps, str) else " ".join(lesson.steps)
+                text = " ".join((terms, lesson.objective, steps, lesson.expected)).casefold()
+                if not all(word in text for word in words):
                     continue
                 if lesson.image not in images:
                     image = self.dev.ROOT/"web/public/tutorials"/(lesson.image+".png")
                     if image.is_file():
                         photo = tk.PhotoImage(file=image)
                         images[lesson.image] = photo.subsample(max(1, math.ceil(photo.width()/208)))
-                entries.append((key, lesson.title, f"{lesson.physics} · {lesson.minutes} min", images.get(lesson.image)))
+                entries.append((key, lesson.title, f"{lesson.physics} · {lesson.minutes}\u00a0min", images.get(lesson.image)))
             gallery.render(entries)
             gallery.canvas.yview_moveto(0)
             choose(selected if selected in gallery.cards else next(iter(gallery.cards), ""))

@@ -138,7 +138,7 @@ def inputs(db, spec, project):
                 0 < spec.arc.stop_deg - spec.arc.start_deg <= 360, "analysis-arc")
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
-                ((spec.source.field == "acoustic_phasor" and spec.phasor_axis is None)
+                ((spec.source.field in ("acoustic_phasor", "az_phasor") and spec.phasor_axis is None)
                  or (spec.source.field == "displacement_phasor" and spec.phasor_axis is not None)),
                 "analysis-phasor-source")
     if spec.history_axis:

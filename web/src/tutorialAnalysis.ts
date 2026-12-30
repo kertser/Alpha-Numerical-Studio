@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['gapped-core', { title: 'Winding centre potential', field: 'az_phasor', quantity: 'Magnitude',
+    history_axis: 'frequency', phasor: 'amplitude', start_m: [0, 0, 0] }],
   ['scalar', { title: 'Scalar potential', field: 'u', start_m: [0, .005, .005], end_m: [.04, .005, .005] }],
   ['vent-panel', { title: 'Central web deflection', field: 'deflection', count: 81,
     start_m: [.12, 0, 0], end_m: [.12, .16, 0] }],

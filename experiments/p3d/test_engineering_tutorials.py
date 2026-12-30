@@ -527,3 +527,39 @@ def check_drive_shaft(a, job):
     values = np.array([row["value"] for row in curve["samples"]])
     assert values[0] > values[10] > 0
     np.testing.assert_allclose(values[:-20], values[20:], atol=.001)
+
+
+def test_gapped_core(tmp_path):
+    with Service.blank(tmp_path/"gapped-core") as service:
+        author(service, "gapped-core")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        check_gapped_core(a, job)
+
+
+def check_gapped_core(a, job):
+    frames = job["result"]["series"]
+    field = next(f for f in frames[0]["fields"] if f["name"] == "az_phasor")
+    source = dict(run=job["run"], revision=job["revision"], artifact=frames[0]["source"]["artifact"],
+                  field="az_phasor", name="Magnitude", derived=True, frame=0,
+                  mesh=field["mesh"], checksum=field["hash"])
+    spec = dict(kind="profile", source=source, start_m=[0, 0, 0], history_axis="frequency", phasor="phase")
+    report = a.call("evaluate-analysis", spec=spec)
+    assert report["source"]["quantity"]["unit"] == "Wb/m"
+    resistance = 2 + 60**2 / (5.998e7 * 244e-6)
+    for frame, point, f in zip(frames, report["samples"], (10, 25, 50, 100, 200, 400, 800), strict=True):
+        assert point["coordinate"] == f
+        drive, coil, ballast = frame["circuit"]
+        current = complex(drive["current_A"], drive["imag_current_A"])
+        voltage = sum(complex(r["voltage_V"], r["imag_voltage_V"]) for r in (coil, ballast))
+        assert voltage == pytest.approx(1.)
+        impedance = voltage / current
+        assert impedance.real == pytest.approx(resistance, rel=1e-5)
+        inductance = impedance.imag / (2*np.pi*f)
+        assert inductance == pytest.approx(.027, rel=.01)
+        assert frame["energy_J_per_m"] == pytest.approx(.5*inductance*abs(current)**2, rel=.005)
+        # Nonconducting linear yoke, real permeability and one stranded winding.
+        assert point["value"] == pytest.approx(np.angle(current, deg=True), abs=.01)
+        assert point["complex"]["rms"] == pytest.approx(point["complex"]["amplitude"]/np.sqrt(2))

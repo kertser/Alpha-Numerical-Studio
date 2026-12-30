@@ -103,7 +103,7 @@ function Position({ name, point, change }: {
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   if (spec.history_axis) {
     const vector = spec.source.field === 'displacement_phasor'
-    const harmonic = spec.history_axis === 'frequency' && (vector || spec.source.field === 'acoustic_phasor')
+    const harmonic = spec.history_axis === 'frequency' && (vector || spec.source.field === 'acoustic_phasor' || spec.source.field === 'az_phasor')
     return <>
       <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {harmonic && <>

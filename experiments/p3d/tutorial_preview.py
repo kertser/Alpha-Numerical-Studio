@@ -58,6 +58,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "gapped-core": ("az re", 4, "|Az| · µWb/m"),
         "drive-shaft": ("u", 1, "Prandtl · u"),
         "vent-panel": ("deflection", 1, "Deflection · µm"),
         "labyrinth": ("concentration", 1, "mol/m³"),
@@ -76,6 +77,8 @@ def render(key, solution, destination):
     data = reader.GetOutput()
     x, y, _ = vtk_to_numpy(data.GetPoints().GetData()).T
     values = vtk_to_numpy(data.GetPointData().GetArray(field))
+    if key == "gapped-core":
+        values = np.hypot(values, vtk_to_numpy(data.GetPointData().GetArray("az im"))) * 1e6
     if key == "vent-panel":
         values = values[:, 0] * 1e6
     if key == "comb-cell":
@@ -111,6 +114,23 @@ def render(key, solution, destination):
     axes.set_axis_off()
     plot = axes.tripcolor(grid, values, cmap="viridis", shading="gouraud")
     axes.tricontour(grid, values, levels=7, colors="white", linewidths=.45, alpha=.55)
+    if key == "gapped-core":
+        # Trace the actual material interfaces on the quadratic mesh.
+        from matplotlib.collections import LineCollection
+        ids = vtk_to_numpy(data.GetCellData().GetArray("GeometryIds"))
+        sides = {}
+        interfaces = []
+        for i in range(data.GetNumberOfCells()):
+            if data.GetCellType(i) != 22:
+                continue
+            cell = data.GetCell(i)
+            for j in range(3):
+                a, b = sorted((cell.GetPointId(j), cell.GetPointId((j + 1) % 3)))
+                if sides.setdefault((a, b), ids[i]) != ids[i]:
+                    interfaces.append([(x[k], y[k]) for k in (a, cell.GetPointId(j+3), b)])
+        axes.add_collection(LineCollection(interfaces, colors="#132838", linewidths=.65))
+        axes.set_xlim(-.042, .042)
+        axes.set_ylim(-.032, .032)
     if key == "pot-magnet":
         # Reflect the magnitude of the meridional solution. Each half has its own axis nodes.
         mirror = Triangulation(-x, y, np.asarray(triangles)[:, ::-1])

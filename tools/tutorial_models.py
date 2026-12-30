@@ -18,6 +18,25 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "gapped-core": Tutorial(
+        "Gapped magnetic core", "Magnetic Fields and Electrical Circuit", "Frequency domain", 20,
+        "Estimate how a 2 mm gap affects the impedance of a 60-turn winding in a split yoke. A 1 V "
+        "harmonic source drives the winding and a 2 Ω ballast resistor. The 2D model represents a 1 m active "
+        "length. The core has constant relative permeability 250 and zero conductivity. End turns, external "
+        "return flux, hysteresis and saturation are excluded.",
+        "At 100 Hz the original loop has 2.246 Ω resistance, 16.97 Ω reactance and about 58.4 mA current "
+        "amplitude. A 4 mm gap reduces the reactance to about 11.27 Ω and increases the current to 87.0 mA. "
+        "Compare these changes with the sensitivity to mesh size.",
+        ("Inspect the two pole faces. The full air gap is twice halfGap. Check the coil selection and series resistor.",
+         "Build the mesh and solve seven frequencies. In Results open Circuit response. Compare current and reactance "
+         "for the source from 10 to 800 Hz. Calculate the inductance from X divided by 2πf.",
+         "Select the winding branch. Its resistance should remain near 0.246 Ω. At 100 Hz choose Show field.",
+         "Evaluate Tutorial plot · Winding centre potential. Switch Point response to Phase and evaluate again. "
+         "Compare the phase of Az with the current lag. Az is the out-of-plane magnetic vector potential.",
+         "Set halfGap to 2 mm. Rebuild the geometry and check domain assignments. Mesh and solve again. "
+         "Compare the loop current at 100 Hz with the earlier dataset."),
+        "gapped-core", "Advanced", "Engineering tutorials",
+    ),
     "drive-shaft": Tutorial(
         "Six-lobe drive shaft", "Coefficient PDE", "Stationary", 20,
         "Estimate the torsion constant of a solid drive shaft using the Prandtl stress function. "
@@ -368,6 +387,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "gapped-core": ("mf", .1, .1, None),
         "drive-shaft": ("pde", .024, .024, None),
         "flow-cell": ("spf", .04, .02, .006),
         "labyrinth": ("tds", .06, .024, None),
@@ -411,7 +431,19 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "drive-shaft":
+    if key == "gapped-core":
+        edit("parameters", rows=[dict(name="halfGap", expr="1[mm]"), dict(name="turns", expr="60"),
+                                 dict(name="ballast", expr="2[ohm]")])
+        air = named(edit("insert", parent=geom, kind="geom.circle", fields=dict(r="50[mm]")), "Air enclosure")
+        core = outline([("halfGap", 24), (18, 24), (23, 19), (23, -19), (18, -24),
+                        (-18, -24), (-23, -19), (-23, 19), (-18, 24), ("-halfGap", 24),
+                        ("-halfGap", 13), (-9, 13), (-12, 10), (-12, -10), (-9, -13),
+                        (9, -13), (12, -10), (12, 10), (9, 13), ("halfGap", 13)], title="Split magnetic yoke")
+        winding = outline([(-5, 9), (5, 9), (7, 7), (7, -7), (5, -9), (-5, -9), (-7, -7), (-7, 7)],
+                          title="Stranded winding")
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[air, core, winding])),
+              "Winding and magnetic path")
+    elif key == "drive-shaft":
         edit("parameters", rows=[dict(name="rootR", expr="9[mm]"), dict(name="tipR", expr="12[mm]"),
                                  dict(name="refL", expr="10[mm]"), dict(name="coef", expr="1e-4[m^2/s]")])
         hub = named(edit("insert", parent=geom, kind="geom.circle", fields=dict(r="rootR")), "Solid core")
@@ -564,16 +596,18 @@ def author(service, key):
     if key == "copper-link":
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
-    if key == "circuit":
+    if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "drive-shaft":
+    if key == "gapped-core":
+        require(len(build["entities"]["domain"]) == 3, "tutorial-topology")
+    elif key == "drive-shaft":
         require(len(build["entities"]["domain"]) == 1 and len(build["entities"]["boundary"]) == 54, "tutorial-topology")
     elif key == "pot-magnet":
         require(len(build["entities"]["domain"]) == 4, "tutorial-topology")
@@ -725,6 +759,18 @@ def author(service, key):
     elif key == "coil":
         assign("material", [1], library="Copper")
         assign("mf.coil", [1], N="100", I="5[A]", cross_section="1[cm^2]")
+    elif key == "gapped-core":
+        winding, core, air = sorted(build["entities"]["domain"], key=lambda d: d["measure"])
+        require(abs(winding["measure"] - .000244) < 1e-10, "tutorial-topology")
+        target = [winding["number"]]
+        assign("material", target, library="Copper")
+        assign("material", [air["number"]], library="Air")
+        assign("material", [core["number"]], mur="250", sigma="0")
+        assign("mf.coil", target, N="turns", cross_section="244[mm^2]")
+        assign("cir.resistor", [], R="ballast")
+        assign("cir.vsource", target, V0="1[V]")
+        edit("configure-frequency", study=study,
+             frequencies=[f"{f}[Hz]" for f in (10, 25, 50, 100, 200, 400, 800)])
     elif key == "circuit":
         inner, outer = sorted(build["entities"]["domain"], key=lambda domain: domain["measure"])
         target = [inner["number"]]
@@ -755,7 +801,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
