@@ -244,7 +244,7 @@ def trace(sol, model, release, cancel=lambda: False):
     conditions = model.component.child("physics.spf").children
 
     def boundaries(kind):
-        return tuple(sorted(i for bc in conditions if bc.kind == kind and bc.meta.get("assignment")
+        return tuple(sorted(i for bc in conditions if bc.enabled and bc.kind == kind and bc.meta.get("assignment")
                             for i in bc.selection.entities))
 
     mode = release.get("mode", "point")
@@ -260,9 +260,17 @@ def trace(sol, model, release, cancel=lambda: False):
             seed = particles.make_release(field, count=1, start=start, point=tuple(release[k] for k in "xyz"))
     except ValueError as exc:
         raise Error("invalid-injection") from exc
+    inertia = release.get("inertia")
+    # Explicit and default flow walls stop inertial tracks on first contact.
+    # Keep unlabeled faces and symmetry planes separate from collecting walls.
+    exterior = {int(i) for i in field.boundary.cell_data["bnd"] if i > 0}
+    ports = set().union(*(boundaries(kind) for kind in ("spf.inlet", "spf.outlet", "spf.open", "spf.symmetry")))
     settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
                                           max_steps=min(4096, 16384//len(seed.positions)),
-                                          outlets=boundaries("spf.outlet"))
+                                          outlets=boundaries("spf.outlet"),
+                                          walls=tuple(sorted(exterior - ports)) if inertia else (),
+                                          relaxation_s=inertia["relaxation_s"] if inertia else None,
+                                          initial_slip_m_s=tuple(inertia["initial_slip_m_s"]) if inertia else (0., 0., 0.))
     result = particles.trace(field, seed, settings, cancel=cancel)
     if cancel() or any(p.status == "cancelled" for p in result.trajectories):
         raise StudyCancelled()
@@ -275,7 +283,8 @@ def trace(sol, model, release, cancel=lambda: False):
         return row
 
     data = dict(version=1, association="particle", frame="Cartesian", release=release,
-                method="passive RK3(2)", rtd=result.statistics(), hydraulic=result.metadata["hydraulic_residence"])
+                method="linear drag RK3(2)" if inertia else "passive RK3(2)",
+                rtd=result.statistics(), hydraulic=result.metadata["hydraulic_residence"])
     if mode == "point":
         return dict(data, **history(result.trajectories[0]))
     return dict(data, tracks=[history(p) for p in result.trajectories],

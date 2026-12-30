@@ -618,6 +618,12 @@ export type Op40 = "configure-trace";
 export type Release = ParticleRelease | InletRelease | SpatialRelease | null;
 export type Delay = number;
 export type Duration = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type InitialSlipMS = [number | number, number | number, number | number];
+export type RelaxationS = number;
 export type Step = number;
 export type X1 = number;
 export type Y1 = number;
@@ -1725,16 +1731,22 @@ export interface ConfigureTrace {
 export interface ParticleRelease {
   delay?: Delay;
   duration: Duration;
+  inertia?: ParticleInertia | null;
   step: Step;
   x: X1;
   y: Y1;
   z: Z;
+}
+export interface ParticleInertia {
+  initial_slip_m_s: InitialSlipMS;
+  relaxation_s: RelaxationS;
 }
 export interface InletRelease {
   count: Count;
   delay?: Delay1;
   distribution: Distribution;
   duration: Duration1;
+  inertia?: ParticleInertia | null;
   integrate_pressure?: IntegratePressure;
   mode: Mode1;
   period: Period;
@@ -1748,6 +1760,7 @@ export interface SpatialRelease {
   distribution: Distribution1;
   duration: Duration2;
   first: First;
+  inertia?: ParticleInertia | null;
   integrate_pressure?: IntegratePressure1;
   last: Last;
   mode: Mode2;

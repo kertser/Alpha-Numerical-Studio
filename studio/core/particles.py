@@ -1,4 +1,4 @@
-"""Massless pathlines on a fixed finite-element mesh. All public coordinates and times are SI.
+"""Passive pathlines and one-way linear drag on a fixed finite-element mesh. All public coordinates and times are SI.
 
 No Qt dependency. A MeshField owns its VTK locators and must only be used by one thread.
 The solution adapter evaluates existing result expressions at nodes, then interpolates with
@@ -535,6 +535,8 @@ class TrackingSettings:
     max_steps: int = 100000
     outlets: tuple[int, ...] = ()
     walls: tuple[int, ...] = ()
+    relaxation_s: float | None = None
+    initial_slip_m_s: tuple[float, float, float] = (0., 0., 0.)
 
     def validate(self):
         for k in ("max_time", "max_step", "min_step", "rtol", "atol"):
@@ -544,6 +546,14 @@ class TrackingSettings:
             raise ValueError("min_step must not exceed max_step; max_steps must be positive.")
         if not np.isfinite(self.stagnation_speed) or self.stagnation_speed < 0:
             raise ValueError("stagnation_speed must be finite and nonnegative.")
+        slip = np.asarray(self.initial_slip_m_s, dtype=float)
+        if slip.shape != (3,) or not np.isfinite(slip).all():
+            raise ValueError("Initial velocity relative to the fluid must be three finite components.")
+        if self.relaxation_s is None:
+            if slip.any():
+                raise ValueError("Initial slip requires inertial tracking.")
+        elif not np.isfinite(self.relaxation_s) or self.relaxation_s < 2 * self.min_step:
+            raise ValueError("Relaxation time must be finite and at least twice the minimum step.")
         if set(self.outlets) & set(self.walls):
             raise ValueError("A boundary cannot be both an outlet and a wall.")
 
@@ -779,13 +789,22 @@ def trace(field: MeshField, release: Release, settings=None, *,
     started = clock.perf_counter()
     n = len(release.positions)
     t = release.times.copy()
-    y = np.zeros((n, 4 + len(field.scalars)))
+    tau = settings.relaxation_s
+    if field.dimension == 2 and settings.initial_slip_m_s[2]:
+        raise ValueError("Planar tracking requires zero out-of-plane slip.")
+    # Position, arclength, scalar integrals, then optional particle velocity.
+    # Resolve relaxation even when slip happens to vanish at the start of a step.
+    ceiling = settings.max_step if tau is None else min(settings.max_step, .5 * tau)
+    y = np.zeros((n, 4 + len(field.scalars) + (0 if tau is None else 3)))
     y[:, :3] = release.positions
     values, cells = field.sample(y[:, :3], t, return_cells=True)
     status = np.full(n, "", dtype=object)
     diagnostic = np.full(n, "", dtype=object)
     boundaries = [None] * n
-    history = [[(t[i], y[i].copy(), values[i, :3].copy())] for i in range(n)]
+    if tau is not None:
+        y[:, -3:] = values[:, :3] + settings.initial_slip_m_s
+    velocity = values[:, :3] if tau is None else y[:, -3:]
+    history = [[(t[i], y[i].copy(), velocity[i].copy())] for i in range(n)]
     invalid = ~np.isfinite(values).all(axis=1)
     status[invalid], diagnostic[invalid] = "numerical_failure", "Invalid release location or undefined nodal field."
     limit = t + settings.max_time
@@ -795,14 +814,17 @@ def trace(field: MeshField, release: Release, settings=None, *,
         limit = np.minimum(limit, field.times[-1])
     status[unresolved] = "numerical_failure"
     diagnostic[unresolved] = "Tracking time limit is below physical-time floating-point resolution."
-    h = np.full(n, settings.max_step, dtype=float)
+    h = np.full(n, ceiling, dtype=float)
     steps = np.zeros(n, int)
     rejected = 0
     last_progress = -1
     progress_stamp = started
 
-    def rhs(v):
-        return np.column_stack((v[:, :3], np.linalg.norm(v[:, :3], axis=1), v[:, 3:]))
+    def rhs(state, fluid):
+        if tau is None:
+            return np.column_stack((fluid[:, :3], np.linalg.norm(fluid[:, :3], axis=1), fluid[:, 3:]))
+        vp = state[:, -3:]
+        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], (fluid[:, :3] - vp) / tau))
 
     while np.any(status == ""):
         active = np.flatnonzero(status == "")
@@ -818,6 +840,8 @@ def trace(field: MeshField, release: Release, settings=None, *,
             break
         if field.times is None:
             slow = np.linalg.norm(values[active, :3], axis=1) <= settings.stagnation_speed
+            if tau is not None:
+                slow &= np.linalg.norm(velocity[active], axis=1) <= settings.stagnation_speed
             status[active[slow]] = "stagnated"
             active = active[~slow]
         if not len(active):
@@ -840,7 +864,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         if not len(active):
             continue
         old, now = y[active], t[active]
-        k1 = rhs(values[active])
+        k1 = rhs(old, values[active])
         bad = np.zeros(len(active), bool)
 
         def stage(candidate, fraction):
@@ -861,7 +885,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
             for j in np.flatnonzero(~bad & ~same):
                 if field.hit(old[j, :3], candidate[j, :3]) is not None:
                     bad[j] = True
-            return rhs(v), v, cid
+            return rhs(candidate, v), v, cid
 
         k2, _, _ = stage(old + dt[:, None] * 0.5 * k1, 0.5)
         k3, _, _ = stage(old + dt[:, None] * 0.75 * k2, 0.75)
@@ -884,16 +908,16 @@ def trace(field: MeshField, release: Release, settings=None, *,
         ia = active[accept]
         y[ia], t[ia], values[ia], cells[ia] = new[accept], now[accept] + dt[accept], vnew[accept], cnew[accept]
         for i in ia:
-            history[i].append((t[i], y[i].copy(), values[i, :3].copy()))
+            history[i].append((t[i], y[i].copy(), velocity[i].copy()))
         with np.errstate(divide="ignore", over="ignore"):
             factor = np.where(error[good] == 0, 4.0, np.clip(0.9 * error[good] ** (-1 / 3), 0.2, 4.0))
-        h[active[good]] = np.maximum(settings.min_step, np.minimum(settings.max_step, dt[good] * factor))
+        h[active[good]] = np.maximum(settings.min_step, np.minimum(ceiling, dt[good] * factor))
         for j in np.flatnonzero(bad):
             i = active[j]
             rejected += 1
-            speed = np.linalg.norm(values[i, :3])
+            speed = np.linalg.norm(velocity[i])
             event_step = max(settings.min_step, settings.atol / max(speed, 1e-300))
-            hit = field.hit(y[i, :3], y[i, :3] + dt[j] * values[i, :3])
+            hit = field.hit(y[i, :3], y[i, :3] + dt[j] * velocity[i])
             if hit is not None and dt[j] <= event_step * 2:
                 frac, point, boundary = hit
                 elapsed = dt[j] * frac
@@ -903,7 +927,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
                 boundaries[i] = boundary
                 status[i] = ("outlet" if boundary in settings.outlets else
                              "wall" if boundary in settings.walls else "open_boundary")
-                row = (t[i], y[i].copy(), values[i, :3].copy())
+                row = (t[i], y[i].copy(), velocity[i].copy())
                 if t[i] > history[i][-1][0]:
                     history[i].append(row)
                 else:

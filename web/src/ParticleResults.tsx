@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { download } from './api'
+import { XYChart } from './ScientificChart'
+import { chartScale } from './fieldCatalogue'
+import type { ParticleInertia } from '../../experiments/p2/contracts'
 import type { ParticlePath } from './scene'
 
 type Track = {
@@ -29,6 +32,7 @@ type Distribution = {
 export type Tracking = (
   Track | { tracks: Track[]; injection: { distribution: string; mode?: string }; step_limit: number }
 ) & {
+  release?: { inertia?: ParticleInertia }
   hydraulic?: { time?: number; outflow?: number; volume?: number } | null
   rtd?: Distribution
   pressure_statistics?: Distribution | null
@@ -46,6 +50,14 @@ export function ParticleResults({ data, run, path, preview }: {
   const track = tracks[particle] || tracks[0]
   const n = Math.min(index, track.time_s.length - 1)
   const stats = data.rtd
+  const inertia = data.release?.inertia
+  const [axis, setAxis] = useState('Speed')
+  const values = track.velocity_m_s?.map(v => axis === 'Speed' ? Math.hypot(...v) : v['XYZ'.indexOf(axis)]) ?? []
+  const [unit, factor] = chartScale('m/s', Math.max(0, ...values.map(Math.abs)))
+  function inspect(sample: number) {
+    select(sample)
+    if (path) preview?.({ ...path, sample })
+  }
   const number = (x: number) => Number(x.toPrecision(7))
   const csv = (name: string, header: string, rows: (string | number)[][]) =>
     download(
@@ -53,7 +65,11 @@ export function ParticleResults({ data, run, path, preview }: {
       run + '-' + name + '.csv',
     )
   return (
-    <section aria-label="Particle analysis">
+    <section className="particle-analysis" aria-label="Particle analysis">
+      {inertia && <>
+        <h4>Inertial particle · linear drag</h4>
+        <p>τ = {number(inertia.relaxation_s)} s · Initial slip (m/s) {inertia.initial_slip_m_s.map(number).join(', ')}</p>
+      </>}
       {stats && (
         <>
           <h4>Residence time distribution</h4>
@@ -158,13 +174,27 @@ export function ParticleResults({ data, run, path, preview }: {
       <h4>
         Particle {particle + 1} · {track.summary.termination_status}
       </h4>
-      <p>Tracked time {track.summary.residence_time.toPrecision(6)} s</p>
+      <p>Tracked time {track.summary.residence_time.toPrecision(6)} s
+        {track.summary.termination_boundary != null && ' · Boundary ' + track.summary.termination_boundary}</p>
       {preview && (
         <button type="button" aria-pressed={!!path}
           onClick={() => preview(path ? undefined : { run, particle, points: track.position_m, sample: n })}>
           {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
         </button>
       )}
+      {values.length > 1 && track.time_s[values.length - 1] > track.time_s[0] && <>
+        <label>Particle velocity
+          <select value={axis} onChange={e => setAxis(e.target.value)}>
+            <option>Speed</option>
+            {['X', 'Y', 'Z'].map(a => <option key={a} value={a}>{a} component</option>)}
+          </select>
+        </label>
+        <XYChart key={particle + axis} argument="Time" argumentUnit="s" unit={unit} active={n}
+          select={inspect} logarithmic={false} markSamples label="Particle velocity history"
+          series={[{ label: axis === 'Speed' ? axis : 'Velocity ' + axis,
+            samples: values.map((v, i) => ({ coordinate: track.time_s[i], value: v * factor })) }]} />
+        <output>{axis} · {number(values[n] * factor)} {unit}</output>
+      </>}
       <label>
         History · {track.time_s[n].toPrecision(6)} s
         <input
@@ -172,11 +202,7 @@ export function ParticleResults({ data, run, path, preview }: {
           min="0"
           max={track.time_s.length - 1}
           value={n}
-          onChange={(e) => {
-            const sample = Number(e.target.value)
-            select(sample)
-            if (path) preview?.({ ...path, sample })
-          }}
+          onChange={e => inspect(Number(e.target.value))}
         />
       </label>
       <p>XYZ (m) · {track.position_m[n].map(number).join(', ')}</p>
@@ -188,8 +214,8 @@ export function ParticleResults({ data, run, path, preview }: {
         onClick={() =>
           csv(
             'particle',
-            'time_s,x_m,y_m,z_m',
-            track.time_s.map((t, i) => [t, ...track.position_m[i]]),
+            'time_s,x_m,y_m,z_m' + (track.velocity_m_s ? ',vx_m_s,vy_m_s,vz_m_s' : ''),
+            track.time_s.map((t, i) => [t, ...track.position_m[i], ...(track.velocity_m_s?.[i] ?? [])]),
           )
         }
       >

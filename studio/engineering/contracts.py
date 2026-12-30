@@ -798,7 +798,13 @@ class SaveMaterials(Request):
     cards: Annotated[list[PersonalCard], Field(max_length=500)]
 
 
+class ParticleInertia(Record):
+    relaxation_s: Number = Field(ge=2e-9, le=1e6)
+    initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]
+
+
 class ParticleRelease(Record):
+    inertia: ParticleInertia | None = None
     x: float | int
     y: float | int
     z: float | int
@@ -808,6 +814,7 @@ class ParticleRelease(Record):
 
 
 class ScheduledRelease(Record):
+    inertia: ParticleInertia | None = None
     count: int = Field(ge=1, le=64)
     pulses: int = Field(ge=1, le=8)
     period: float | int = Field(ge=1e-9, le=1e6)

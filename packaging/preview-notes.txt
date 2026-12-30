@@ -95,3 +95,5 @@ Plot a field directly from Results. Pin a component or return to a recently view
 Inspect acoustic particle velocity, active and reactive intensity in single-fluid frequency solutions with archived constant density. The silencer lesson compares outlet intensity across frequencies. Point response charts open at the selected frame and display small values in engineering units.
 
 Select edges directly on the archived 2D mesh in Integral and mean. Inspect domain and boundary coordinate ranges and compare the two ports of the silencer in µW per metre of depth.
+
+Compare passive tracers and inertial particles with one-way linear drag. Set the response time and initial slip in Study. Inspect first wall contacts, velocity histories and the corresponding trajectory marker. New result surfaces show patch outlines by default.

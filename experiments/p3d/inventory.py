@@ -313,6 +313,23 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_linear_drag(rows):
+    for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["state"] = "Partially qualified"
+        row["ui"] = "Study > Particle > Motion and Results > Particle velocity"
+        row["implementation"] = list(dict.fromkeys(row.get("implementation", []) + [
+            "studio/core/particles.py", "studio/engineering/fields.py", "studio/engineering/science.py",
+            "web/src/Dataset.tsx", "web/src/ParticleResults.tsx"]))
+        row["scientific"] = ((row["scientific"] + " and ") if row["scientific"] else "") + (
+            "tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column")
+        row["interaction"] = ((row["interaction"] + " and ") if row["interaction"] else "") + (
+            "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png")
+        row["limitation"] = (row.get("limitation", "") + (
+            " One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. "
+            "No rebound, gravity, particle interactions or separate wall assignments.")).strip()
+
+
 def record_entity_map(rows):
     for key in ("node:eval.avg", "node:eval.volint", "node:eval.surfint", "register:L9"):
         row = rows[key]
@@ -1026,6 +1043,7 @@ def inventory(main, extended, baseline):
     record_interval_rates(ledger["rows"])
     record_acoustic_vectors(ledger["rows"])
     record_entity_map(ledger["rows"])
+    record_linear_drag(ledger["rows"])
     return ledger
 
 

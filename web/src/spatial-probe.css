@@ -86,3 +86,17 @@
   outline: 2px solid var(--color-focus, #227fba);
   outline-offset: 2px;
 }
+
+.particle-analysis > label,
+.particle-analysis > output {
+  display: block;
+  margin-block: var(--gap);
+}
+.particle-analysis > label > select {
+  margin-top: var(--gap-sm);
+}
+.particle-analysis > output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--heading);
+}

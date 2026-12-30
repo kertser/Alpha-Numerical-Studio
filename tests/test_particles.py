@@ -408,3 +408,36 @@ def test_parquet_without_pyarrow_is_a_clear_error(tmp_path, monkeypatch):
     monkeypatch.setattr(builtins, "__import__", no_pyarrow)
     with pytest.raises(ValueError, match="pyarrow"):
         _small_result().export_parquet(tmp_path / "s.parquet")
+
+
+def test_inertial_relaxation_and_wall():
+    tau = .2
+    f = field2d(scalar=lambda x, t: np.full(len(x), 7.0))
+    settings = TrackingSettings(max_time=2, max_step=.2, relaxation_s=tau, initial_slip_m_s=(-1., 1., 0.),
+                                rtol=1e-7, atol=1e-10, outlets=(2,), walls=(3,))
+    outlet, wall = trace(f, Release([[.1, .25], [.1, .9]]), settings).trajectories
+    assert outlet.status == "outlet" and outlet.boundary == 2
+    assert wall.status == "wall" and wall.boundary == 3
+    assert wall.residence_time == pytest.approx(tau * np.log(2), abs=1e-7)
+    for p in (outlet, wall):
+        t = p.time
+        decay = np.exp(-t / tau)
+        np.testing.assert_allclose(p.velocity[:, 0], 1 - decay, atol=2e-7)
+        np.testing.assert_allclose(p.velocity[:, 1], decay, atol=2e-7)
+        np.testing.assert_allclose(p.position[:, 0], .1 + t - tau * (1 - decay), atol=2e-7)
+        np.testing.assert_allclose(p.position[:, 1], p.position[0, 1] + tau * (1 - decay), atol=2e-7)
+        np.testing.assert_allclose(p.integrals["exposure"], 7 * t, atol=1e-8)
+
+
+def test_inertial_unsteady_and_still_fluid():
+    for acceleration in (0., 1.):
+        field = field2d(velocity=lambda x, t: np.tile([acceleration * t, 0., 0.], (len(x), 1)),
+                        times=[0., .25, .5] if acceleration else None)
+        settings = TrackingSettings(max_time=.5, max_step=.25, relaxation_s=.1,
+                                    initial_slip_m_s=(.4, 0., 0.), rtol=1e-7, atol=1e-10)
+        p, = trace(field, Release([[.1, .2]]), settings).trajectories
+        assert p.status == ("end_of_data" if acceleration else "max_time")
+        t = p.time
+        expected = acceleration * (t - .1) + (.4 + .1 * acceleration) * np.exp(-t / .1)
+        np.testing.assert_allclose(p.velocity[:, 0], expected, atol=2e-7)
+        np.testing.assert_allclose(p.path_length, p.position[:, 0] - .1, atol=1e-9)

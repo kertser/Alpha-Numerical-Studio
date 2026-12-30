@@ -4414,6 +4414,17 @@
           "le": 1000000.0,
           "title": "Duration"
         },
+        "inertia": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticleInertia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "integrate_pressure": {
           "default": false,
           "title": "Integrate Pressure",
@@ -6515,6 +6526,46 @@
       "title": "ParticleDose",
       "type": "object"
     },
+    "ParticleInertia": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_slip_m_s": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Initial Slip M S",
+          "type": "array"
+        },
+        "relaxation_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 2e-09,
+          "le": 1000000.0,
+          "title": "Relaxation S"
+        }
+      },
+      "required": [
+        "relaxation_s",
+        "initial_slip_m_s"
+      ],
+      "title": "ParticleInertia",
+      "type": "object"
+    },
     "ParticleRelease": {
       "additionalProperties": false,
       "properties": {
@@ -6544,6 +6595,17 @@
           "gt": 0,
           "le": 1000000.0,
           "title": "Duration"
+        },
+        "inertia": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticleInertia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "step": {
           "anyOf": [
@@ -8694,6 +8756,17 @@
           "minItems": 3,
           "title": "First",
           "type": "array"
+        },
+        "inertia": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticleInertia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "integrate_pressure": {
           "default": false,

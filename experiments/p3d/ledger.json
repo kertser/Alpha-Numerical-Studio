@@ -27212,9 +27212,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
+   "ui": "Study > Particle > Motion and Results > Particle velocity",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27222,9 +27222,10 @@
     "web/src/ParticleResults.tsx",
     "studio/engineering/dose.py",
     "web/src/ParticleDose.tsx",
-    "web/src/particleDistribution.ts"
+    "web/src/particleDistribution.ts",
+    "studio/engineering/science.py"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. No rebound, gravity, particle interactions or separate wall assignments."
   },
   "node:particle.outlet": {
    "extended": {
@@ -27238,9 +27239,9 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png",
+   "ui": "Study > Particle > Motion and Results > Particle velocity",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27250,9 +27251,10 @@
     "web/src/ParticleDose.tsx",
     "web/src/particleDistribution.ts",
     "web/src/ExposurePairs.tsx",
-    "studio/core/backends/openfoam/convert.py"
+    "studio/core/backends/openfoam/convert.py",
+    "studio/engineering/science.py"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. No rebound, gravity, particle interactions or separate wall assignments."
   },
   "node:particle.wall": {
    "extended": {
@@ -27265,10 +27267,18 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Particle > Motion and Results > Particle velocity",
+   "scientific": "tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column",
+   "interaction": "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png",
+   "implementation": [
+    "studio/core/particles.py",
+    "studio/engineering/fields.py",
+    "studio/engineering/science.py",
+    "web/src/Dataset.tsx",
+    "web/src/ParticleResults.tsx"
+   ],
+   "limitation": "One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. No rebound, gravity, particle interactions or separate wall assignments."
   },
   "node:results.optical": {
    "extended": {
@@ -33106,9 +33116,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Study > Passive particle > All assigned inlets",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png",
+   "ui": "Study > Particle > Motion and Results > Particle velocity",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -33116,9 +33126,10 @@
     "web/src/ParticleResults.tsx",
     "studio/engineering/dose.py",
     "web/src/ParticleDose.tsx",
-    "web/src/particleDistribution.ts"
+    "web/src/particleDistribution.ts",
+    "studio/engineering/science.py"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. No rebound, gravity, particle interactions or separate wall assignments."
   },
   "register:O7": {
    "r0": {

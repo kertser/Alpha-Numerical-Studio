@@ -2601,7 +2601,7 @@ export function Science({
                           : info.flow === 'k_epsilon'
                             ? 'Elmer KESolver · stationary RANS k–ε · wall functions · relaxation 0.75 · up to 2500 iterations · default coupling tolerance 1e−5'
                             : info.flow === 'stokes'
-                              ? 'Stokes · inertia neglected'
+                              ? 'Stokes flow · fluid inertia neglected'
                               : 'Laminar Navier–Stokes'}
                       </p>
                     )}
@@ -3423,9 +3423,9 @@ export function AssetView({
   const [style, setStyle] = useState<Style>({
     ...initialStyle,
     mode: layer.source ? 'Temperature' : 'Mesh',
-    edges: !layer.source,
     ...restore?.style,
   })
+  const surfaceEdges = useRef(style.edges)
   const [ids, choose] = useState<number[]>([])
   const [display, project] = useState(layer)
   const [manifest, report] = useState<Manifest>()
@@ -3489,6 +3489,7 @@ export function AssetView({
             camera.current = wholeMeshPose.current
             wholeMeshPose.current = undefined
           }
+          if (!display.cut && !display.metric) surfaceEdges.current = style.edges
           const next = {
             ...layer,
             cut: undefined,
@@ -3508,7 +3509,9 @@ export function AssetView({
             centerK: style.centerK,
             ...scale,
             mode: layer.source || options.metric ? 'Temperature' : 'Mesh',
-            edges: !!(options.cut?.contours || options.cut?.outline) || (!layer.source && !options.metric),
+            axes: style.axes,
+            edges: options.cut ? !!(options.cut.contours || options.cut.outline)
+              : !options.metric && surfaceEdges.current,
           })
         }}
       />

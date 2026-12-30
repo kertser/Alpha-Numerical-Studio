@@ -36,6 +36,7 @@ export function ParticleSetup({
   const inlet = mode === 'inlet'
   const spatial = mode === 'line' || mode === 'region'
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [inertial, setInertial] = useState(!!release?.inertia)
   function changeValue(key: string, value: string) {
     setDraft((current) => ({ ...current, [key]: value }))
     setError('')
@@ -51,7 +52,7 @@ export function ParticleSetup({
   const estimated = particles * Math.ceil(duration / step)
   return (
     <details open={focus || undefined}>
-      <summary>Passive particle · {release ? 'enabled' : 'off'}</summary>
+      <summary>{release?.inertia ? 'Inertial' : 'Passive'} particle · {release ? 'enabled' : 'off'}</summary>
       <p>
         Recheck injection locations after geometry changes.{' '}
         {start === undefined
@@ -77,7 +78,13 @@ export function ParticleSetup({
               'Use up to 64 particles and 8192 nominal steps in total. Reduce the release count or tracking duration.',
             )
           setError('')
-          const tracking = { duration: value('duration'), step: value('step'), delay: value('delay') }
+          if (inertial && value('step') > value('tau') / 2)
+            return setError('Reduce the maximum step to at most ' + value('tau') / 2 + ' s to resolve relaxation.')
+          const initialSlip: [number, number, number] = [value('slipX'), value('slipY'), value('slipZ')]
+          const tracking = {
+            duration: value('duration'), step: value('step'), delay: value('delay'),
+            ...(inertial ? { inertia: { relaxation_s: value('tau'), initial_slip_m_s: initialSlip } } : {}),
+          }
           const schedule = {
             ...tracking,
             count: value('count'),
@@ -125,6 +132,32 @@ export function ParticleSetup({
         }}
       >
         <fieldset className="engineering-form" disabled={locked}>
+          <EngineeringField label="Motion">
+            <select value={inertial ? 'linear' : 'passive'} onChange={e => {
+              setInertial(e.target.value === 'linear')
+              setError('')
+            }}>
+              <option value="passive">Passive tracer</option>
+              <option value="linear">Inertial · linear drag</option>
+            </select>
+          </EngineeringField>
+          {inertial && <>
+            <small>One-way point particles, dv/dt = (u − v)/τ. Use at low relative Reynolds number.
+              No gravity or collisions between particles. Tracking stops at first wall contact.</small>
+            <EngineeringField label="Relaxation time τ (s)">
+              <input type="number" name="tau" required min={2e-9} max={1e6} step="any"
+                value={draft.tau ?? release?.inertia?.relaxation_s ?? ''}
+                onChange={e => changeValue('tau', e.target.value)} />
+            </EngineeringField>
+            <small>Initial slip v − u is added to the local fluid velocity at each release.</small>
+            {['X', 'Y', 'Z'].map((axis, i) => (
+              <EngineeringField key={axis} label={'Initial slip ' + axis + ' (m/s)'}>
+                <input type="number" name={'slip' + axis} required step="any"
+                  value={draft['slip' + axis] ?? release?.inertia?.initial_slip_m_s[i] ?? 0}
+                  onChange={e => changeValue('slip' + axis, e.target.value)} />
+              </EngineeringField>
+            ))}
+          </>}
           <EngineeringField label="Release from">
             <select
               value={mode}

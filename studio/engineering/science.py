@@ -1470,7 +1470,9 @@ def apply(state, model, change, lookup):
         require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
-            release = change.release.model_dump()
+            release = change.release.model_dump(exclude_none=True)
+            if inertia := release.get("inertia"):
+                require(release["step"] <= .5 * inertia["relaxation_s"], "particle-relaxation-step")
             require(release["duration"]/release["step"] <= 2000, "step-limit")
             if "mode" in release:
                 total = release["count"] * release["pulses"]
@@ -2332,7 +2334,7 @@ DEFAULTS = {
 
 INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
-    ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive particle releases in the study."),
+    ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive or inertial particle releases in the study."),
     ("Fluid Flow", "OpenFOAM turbulence", "Study settings", "Create a 2D Single-Phase Flow study. Under Stationary choose OpenFOAM k-epsilon or k-omega SST."),
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
