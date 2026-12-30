@@ -183,6 +183,10 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   const dataset = panel.getByRole('region', { name: 'Source', exact: true }).getByLabel('Dataset')
   await dataset.waitFor({ timeout: 600000 })
   assert.match(await dataset.locator('option:checked').innerText(), /Solution.*(?:Completed|converged)/i)
+  // The completed attempt and the mesh legend can precede the verified run
+  // response. Wait for both the values and the new field before inspecting them.
+  await panel.getByRole('region', { name: 'Derived values', exact: true }).waitFor({ timeout: 90000 })
+  await page.locator('.viewport-source').filter({ hasText: 'Temperature' }).waitFor({ timeout: 90000 })
   if (workflow) {
     if (
       !(await panel
