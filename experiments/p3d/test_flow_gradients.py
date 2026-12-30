@@ -37,3 +37,39 @@ def test_quadratic_shear_and_volume_weighting():
     velocity = np.array([[0.,0],[0,0],[3,0],[-12,0]])
     gradient = recovered_gradient(nodes, np.array([[0,1,2],[1,0,3]]), velocity)
     np.testing.assert_allclose(gradient[:,0,1], [5,5,3,6])
+
+
+def test_cell_gradients_with_second_neighbours():
+    from studio.engineering.flow_gradients import cell_gradient
+    xyz = np.array([[0.,0,0], [1,.1,0], [.3,1,.2], [.4,.2,1], [1,1,1]])*.001
+    velocity = np.cross([2.,-1.,3.], xyz) + .7
+    # Exterior cells see just the centre across one face.
+    owner, neighbour = np.zeros(4, dtype=int), np.arange(1,5)
+    gradient = cell_gradient(xyz, velocity, owner, neighbour, 3)
+    curl = invariants(gradient)["vorticity"]
+    np.testing.assert_allclose(curl, np.tile([4.,-2.,6.], (5,1)), atol=1e-10)
+    # No information across the disconnected gap.
+    assert cell_gradient(xyz, velocity, owner[:3], neighbour[:3], 3) is None
+
+
+def test_cell_sections():
+    from studio.engineering.cell_results import cell_section
+    from studio.engineering.contracts import CellView
+    view = CellView(index=0, normal=2, percent=50, edges=True, palette="Viridis")
+    xyz = np.array([[0.,0,0],[1.,0,0],[0,1.,0],[0,0,1.],[0,0,-1.]])
+    cells = np.array([[0,1,2,3],[2,1,0,4]])
+    values = np.array([3.,-8.])
+    shared = cell_section(xyz, cells, False, view, values)
+    assert shared["polygons"] == [[0,3, 0,0, 1,0, 0,1]]
+    view.percent = 25
+    inner = cell_section(xyz, cells, False, view, values)
+    assert inner["polygons"] == [[1,-8, 0,0, .5,0, 0,.5]]
+    wedge = np.array([[0.,0,0],[1,0,0],[0,1,1],[0,0,1]])
+    view.percent = 50
+    assert cell_section(wedge, cells[:1], False, view, values[:1])["polygons"] == [
+        [0,3, 0,0, .5,0, .5,.5, 0,.5]]
+    view.through_cell = 1
+    view.percent = 65
+    located = cell_section(xyz, cells, False, view, values)
+    assert located["offset"] == pytest.approx(-.25)
+    assert located["polygons"] == [[1,-8, 0,0, .75,0, 0,.75]]

@@ -77,6 +77,23 @@ def test_foam_channel(tmp_path, version):
         assert momentum["weighted_mean"] == pytest.approx(998.2*ux["weighted_mean"])
         assert "units" in mismatch["error"]
         assert "error" in undefined
+        spec = dict(kind="cells", source=dict(run=job["run"], revision=job["revision"], artifact=source["artifact"]),
+                    expressions=["curl_z", "shear_rate", "div_u", "rotation_q", "0.5*curl_z^2"],
+                    view=dict(index=0, normal=2, percent=50, palette="Blue–red", edges=False))
+        report = a.call("evaluate-analysis", spec=spec)["cells"]
+        rectangles = np.array(report["section"]["rectangles"])
+        assert rectangles.shape == (4000, 5)
+        assert all(not row.get("error") for row in report["rows"])
+        assert report["rows"][0]["unit"] == "1/s" and report["rows"][3]["unit"] == "1/s^2"
+        # Fully developed channel curl, away from inlet and one-sided wall stencils.
+        curl, x0, y0, x1, y1 = rectangles.T
+        y = (y0+y1)*.5
+        interior = (x0 > .08) & (x1 < .099) & (y > .0005) & (y < .0095)
+        assert interior.sum() > 500
+        expected = -6*.001/.01*(1-2*y[interior]/.01)
+        relative = np.linalg.norm(curl[interior]-expected)/np.linalg.norm(expected)
+        print("Interior curl relative L2", relative, flush=True)
+        assert relative < .02
         with solution_archive(blob, source) as sol:
             outlet = np.isclose(sol.topo.nodes[:,0], .1, atol=1e-9)
             peak = sol.arrays(0)["velocity"][outlet,0].max()

@@ -1,1 +1,3 @@
 In Results, switch between pressure, vorticity, shear rate, divergence and Q while keeping the same section and camera. Inspect gradients on saved stationary Cartesian Elmer solutions with one fluid region and up to 150000 triangles or tetrahedra. Check sensitivity near walls and corners before interpreting peaks.
+
+In OpenFOAM results, select Cell calculations to evaluate velocity derivatives and map expressions directly on native cells. Pick a cell, locate extrema, export section polygons or save the analysis. Locate worst edge ratio opens a section through that cell.

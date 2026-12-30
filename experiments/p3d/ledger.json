@@ -32153,17 +32153,19 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Mesh > Show mesh > Elements / Quality",
-   "scientific": "tests/test_mesh_quality_inspector.py and tests/test_openfoam_complete.py",
-   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png",
+   "ui": "Mesh > Show mesh > Elements / Quality and OpenFOAM > Cell calculations > Map in Analysis",
+   "scientific": "tests/test_mesh_quality_inspector.py and tests/test_openfoam_complete.py and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py",
+   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png and experiments/p3d/design-review/cell-quality.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
     "web/src/PlotControls.tsx",
     "studio/engineering/cell_results.py",
-    "web/src/CellEvaluation.tsx"
+    "web/src/CellEvaluation.tsx",
+    "studio/engineering/flow_gradients.py",
+    "web/src/CellMap.tsx"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM spatial isolation and synchronized before/after comparison are open. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Spatial isolation remains open. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
   },
   "register:M4": {
    "r0": {
@@ -33003,9 +33005,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Native fields > Locate extrema and Results > Cell calculations",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_electrical.py::test_coaxial and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history and experiments/p3d/test_node_distribution.py and experiments/p3d/test_boundary_map.py and web/src/faceMap.test.mjs",
-   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png and experiments/p3d/design-review/boundary-integral.png and experiments/p3d/design-review/edge-map.png and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/archived-faces.png",
+   "ui": "Results > Native fields > Locate extrema and Results > Cell calculations and OpenFOAM > Cell calculations > Map in Analysis",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_electrical.py::test_coaxial and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history and experiments/p3d/test_node_distribution.py and experiments/p3d/test_boundary_map.py and web/src/faceMap.test.mjs and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png and experiments/p3d/design-review/boundary-integral.png and experiments/p3d/design-review/edge-map.png and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/archived-faces.png and experiments/p3d/design-review/cell-vorticity.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -33021,9 +33023,11 @@
     "web/src/IntegralForm.tsx",
     "web/src/NodeDistribution.tsx",
     "web/src/FacePicker.tsx",
-    "web/src/faceMap.ts"
+    "web/src/faceMap.ts",
+    "studio/engineering/flow_gradients.py",
+    "web/src/CellMap.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
   },
   "register:L10": {
    "r0": {

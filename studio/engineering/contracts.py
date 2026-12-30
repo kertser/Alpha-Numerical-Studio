@@ -790,8 +790,18 @@ class DistributionAnalysis(Record):
     threshold: Number | None = None
 
 
+class CellView(Record):
+    through_cell: Annotated[int, Field(ge=0, lt=100000)] | None = None
+    index: Annotated[int, Field(ge=0, lt=8)]
+    normal: Literal[0, 1, 2]
+    percent: Annotated[int, Field(ge=1, le=99)]
+    edges: bool
+    palette: Literal["Viridis", "Cividis", "Blue–red"]
+
+
 class CellAnalysis(Record):
     kind: Literal["cells"]
+    view: CellView | None = None
     source: AnalysisRun
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
 

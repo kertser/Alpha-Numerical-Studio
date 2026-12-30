@@ -2938,8 +2938,7 @@ export function Science({
                           Pa
                         </p>
                         <p>
-                          Plots and node probes use reconstructed values. The archive includes original cell
-                          velocities and kinematic pressures.
+                          Surface plots and node probes use reconstructed values. Use Cell calculations to map the original cell data.
                         </p>
                         {result.source && (
                           <CellEvaluation key={`cells-${result.source.run}`} client={client} source={result.source}

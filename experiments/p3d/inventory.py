@@ -377,6 +377,21 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_cell_sections(rows):
+    for key, image in (("register:L9", "cell-vorticity"), ("register:M3", "cell-quality")):
+        row = rows[key]
+        row["ui"] += " and OpenFOAM > Cell calculations > Map in Analysis"
+        row["implementation"] = [*row["implementation"], "studio/engineering/flow_gradients.py", "web/src/CellMap.tsx"]
+        row["scientific"] += " and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py"
+        row["interaction"] += f" and experiments/p3d/design-review/{image}.png"
+        row["limitation"] = row["limitation"].replace(
+            "Named regions, field derivatives, native cell rendering and multi-case reports are open.",
+            "Named regions, general field derivatives and multi-case reports are open.")
+        row["limitation"] += (" Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. "
+                              "Velocity derivatives require full-rank shared-face stencils. Single-cell location only. "
+                              "Face and threshold isolation remain open.")
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -1364,6 +1379,7 @@ def inventory(main, extended, baseline):
     record_scattering_sphere(ledger["rows"])
     record_section_flow(ledger["rows"])
     record_velocity_gradients(ledger["rows"])
+    record_cell_sections(ledger["rows"])
     return ledger
 
 

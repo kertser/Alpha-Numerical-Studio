@@ -1,3 +1,4 @@
+import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
 import { transportReadings } from './transport'
@@ -301,6 +302,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setBusy(false)
     setIssue('')
     setNotice('')
+    if (!draft?.saved && !draft?.report && draft?.spec.kind === 'cells' && draft.spec.view) {
+      const spec = validated(draft.spec)
+      if (spec) evaluate(draft, spec)
+    }
   }
 
   function bookmark(saved: SavedAnalysis, evaluated: boolean, section?: SectionView, film?: FilmView): AnalysisBookmark {
@@ -540,7 +545,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 ) : (
                   <EngineeringField label="Expressions" hint="One expression per line.">
                     <textarea name="expressions" rows={3} required defaultValue={expressions.join('\n')}
-                      spellCheck={false} onChange={(event) => change({ ...input.spec, kind: 'cells',
+                      spellCheck={false} onChange={(event) => change({ ...input.spec, kind: 'cells', view: undefined,
                         expressions: event.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
                   </EngineeringField>
                 )}
@@ -566,6 +571,20 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame}
+                  cells={report.kind === 'cells' && exportable.kind === 'cells' &&
+                    <CellMap report={report.cells} busy={busy} view={exportable.view} update={view => {
+                      if (busy) return
+                      const spec = { ...exportable, view }
+                      const previous = exportable.view
+                      if (view && (!previous || previous.index !== view.index ||
+                        previous.normal !== view.normal || previous.percent !== view.percent || previous.through_cell !== view.through_cell)) {
+                        evaluate({ ...input, spec }, spec)
+                      } else {
+                        setInput({ ...input, spec, report: view ? report :
+                          { kind: 'cells', cells: { ...report.cells, section: undefined } } })
+                        setNotice('')
+                      }
+                    }} />}
                   film={input.film} selectFilm={film => {
                     setInput({ ...input, film })
                     if (input.saved && !changed) remember(bookmark(input.saved, true, undefined, film))
@@ -634,7 +653,8 @@ function integralReading(value: number, unit: string) {
   return reading(value, displayUnit(unit))
 }
 
-function ReportView({ report, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm }: {
+function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm }: {
+  cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
@@ -755,6 +775,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
       {first && !graphable && !comparison && factor !== 1 && first.samples[0]?.value != null && (
         <output className="analysis-single">{reading(first.samples[0].value * factor, graphUnit)}</output>
       )}
+      {cells}
       <p>{method}</p>
       {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
       {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (

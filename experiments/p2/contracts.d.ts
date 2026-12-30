@@ -1148,6 +1148,12 @@ export type StartM1 = [number | number, number | number, number | number];
  */
 export type Expressions2 = [string, ...string[]];
 export type Kind8 = "cells";
+export type Edges = boolean;
+export type Index = number;
+export type Normal1 = 0 | 1 | 2;
+export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
+export type Percent = number;
+export type ThroughCell = number | null;
 /**
  * @maxItems 512
  */
@@ -1325,7 +1331,7 @@ export type Previous5 = number;
 export type Status1 = "lost-selection" | "ambiguous-selection" | "unchanged" | "remapped";
 export type Messages1 = string[];
 export type Centroid = number[];
-export type Normal1 = number[];
+export type Normal2 = number[];
 export type Radius = number | null;
 export type Level6 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
@@ -1386,7 +1392,7 @@ export type TransferFrom = string | null;
 export type Unit8 = string;
 export type Version59 = 1;
 export type Component7 = string;
-export type Edges = string | null;
+export type Edges1 = string | null;
 export type Elements = number;
 export type Faces = string | null;
 export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "polyhedron";
@@ -2423,6 +2429,15 @@ export interface CellAnalysis {
   expressions: Expressions2;
   kind: Kind8;
   source: AnalysisRun;
+  view?: CellView | null;
+}
+export interface CellView {
+  edges: Edges;
+  index: Index;
+  normal: Normal1;
+  palette: Palette1;
+  percent: Percent;
+  through_cell?: ThroughCell;
 }
 export interface IntegralAnalysis {
   entities: Entities;
@@ -2736,7 +2751,7 @@ export interface Metrics {
 }
 export interface CadMetric {
   centroid: Centroid;
-  normal: Normal1;
+  normal: Normal2;
   radius: Radius;
 }
 export interface Named1 {
@@ -2835,7 +2850,7 @@ export interface Axes1 {
  */
 export interface MeshTopology {
   component: Component7;
-  edges?: Edges;
+  edges?: Edges1;
   elements: Elements;
   faces?: Faces;
   family: Family;

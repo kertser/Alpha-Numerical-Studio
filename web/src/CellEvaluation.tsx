@@ -1,3 +1,4 @@
+import { displayUnit } from './fieldCatalogue'
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
@@ -40,6 +41,7 @@ type Report = Omit<CellReport, 'rows'> & {
   measure: number
   measure_unit: string
   quantities: { symbol: string; label: string; unit: string; formula?: string | null }[]
+  gradient_method?: string
   quantile_method?: string
   mesh_quality?: {
     measure_range: [number, number]
@@ -270,6 +272,8 @@ export function CellEvaluation({
   const [draft, edit] = useState('speed\np')
   const [submitted, submit] = useState<[] | [string, ...string[]]>([])
   const [firstExpression, ...otherExpressions] = submitted
+  const expressions = draft.split('\n').map(line => line.trim()).filter(Boolean)
+  const stale = expressions.join('\n') !== submitted.join('\n')
   const [report, deliver] = useState<Report>()
   const [error, fail] = useState('')
   const [busy, loading] = useState(false)
@@ -309,15 +313,10 @@ export function CellEvaluation({
           className="engineering-form"
           onSubmit={(event) => {
             event.preventDefault()
-            const expressions = draft
-              .split('\n')
-              .map((line) => line.trim())
-              .filter(Boolean)
-          const [first, ...rest] = expressions
-          if (!first || rest.length >= 8)
-              return fail('Enter one to eight expressions.')
+            const [first, ...rest] = expressions
+            if (!first || rest.length >= 8) return fail('Enter one to eight expressions.')
             deliver(undefined)
-          submit([first, ...rest])
+            submit([first, ...rest])
           }}
         >
           <p>
@@ -337,7 +336,7 @@ export function CellEvaluation({
                 <option value="">Select a cell field…</option>
                 {report.quantities.map(({ symbol, label, unit, formula }) => (
                   <option key={symbol} value={symbol}>
-                    {label} · {symbol} ({unit}){formula && ` · ${formula}`}
+                    {label} · {symbol} ({displayUnit(unit)}){formula && ` · ${formula}`}
                   </option>
                 ))}
               </select>
@@ -352,6 +351,8 @@ export function CellEvaluation({
               autoComplete="off"
             />
           </EngineeringField>
+          {report?.gradient_method && <details><summary>Velocity gradient method</summary>
+            <p>{report.gradient_method}</p></details>}
           <button type="submit" disabled={busy}>
             Evaluate cells
           </button>
@@ -359,6 +360,14 @@ export function CellEvaluation({
       )}
       {busy && <p role="status">Reading native cells…</p>}
       {error && <p role="alert">{error}</p>}
+      {report?.mesh_quality?.edge_ratio.worst_cell != null && onAnalyze &&
+        <button type="button" onClick={() => onAnalyze({
+          title: 'Mesh quality · edge ratio',
+          spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+            expressions: ['edge_ratio', 'cell_measure'],
+            view: { normal: 2, percent: 50, palette: 'Viridis', index: 0, edges: true,
+              through_cell: report.mesh_quality!.edge_ratio.worst_cell } },
+        })}>Locate worst edge ratio</button>}
       {report?.mesh_quality &&
         (qualityOnly ? (
           <CellMeshQuality report={report} />
@@ -368,7 +377,8 @@ export function CellEvaluation({
             <CellMeshQuality report={report} />
           </details>
         ))}
-      {!!report && (qualityOnly || !!report.rows.length) && (
+      {!qualityOnly && stale && !!report?.rows.length && <p>Evaluate to update these results.</p>}
+      {!!report && (qualityOnly || !stale && !!report.rows.length) && (
         <>
           {!qualityOnly && (
             <p>
@@ -376,6 +386,13 @@ export function CellEvaluation({
               {report.measure_unit}
             </p>
           )}
+          {!qualityOnly && onAnalyze && firstExpression && report.rows.some(r => !r.error) &&
+            <button type="button" onClick={() => onAnalyze({
+              title: 'OpenFOAM cell map',
+              spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+                expressions: [firstExpression, ...otherExpressions],
+                view: { normal: 2, percent: 50, palette: 'Viridis', index: report.rows.findIndex(r => !r.error), edges: false } },
+            })}>Map in Analysis</button>}
           {report.rows.map((row, i) => (
             <details key={i} open>
               <summary>{row.expression}</summary>

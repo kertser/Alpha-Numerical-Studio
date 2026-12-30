@@ -2023,6 +2023,17 @@
           },
           "source": {
             "$ref": "#/components/schemas/AnalysisRun"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -2086,6 +2097,68 @@
           "artifact"
         ],
         "title": "CellEvaluation",
+        "type": "object"
+      },
+      "CellView": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "title": "Edges",
+            "type": "boolean"
+          },
+          "index": {
+            "exclusiveMaximum": 8,
+            "minimum": 0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "normal": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Normal",
+            "type": "integer"
+          },
+          "palette": {
+            "enum": [
+              "Viridis",
+              "Cividis",
+              "Blue\u2013red"
+            ],
+            "title": "Palette",
+            "type": "string"
+          },
+          "percent": {
+            "maximum": 99,
+            "minimum": 1,
+            "title": "Percent",
+            "type": "integer"
+          },
+          "through_cell": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Through Cell"
+          }
+        },
+        "required": [
+          "index",
+          "normal",
+          "percent",
+          "edges",
+          "palette"
+        ],
+        "title": "CellView",
         "type": "object"
       },
       "Chart": {

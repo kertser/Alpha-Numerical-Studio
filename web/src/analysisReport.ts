@@ -56,6 +56,16 @@ export type CellRow = {
   maximum?: { value: number; cell: number; xyz_m: number[] }
 }
 export type CellReport = {
+  planar?: boolean
+  section?: {
+    axes: [number, number]
+    planar: boolean
+    index: number
+    bounds: [number[], number[]]
+    offset: number | null
+    polygons: number[][]
+    rectangles?: number[][]
+  }
   source: FieldSource
   method: string
   association: string

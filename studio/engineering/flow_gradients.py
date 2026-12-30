@@ -100,3 +100,65 @@ def recover(sol, velocity):
             return {}
         result = invariants(gradient)
     return result if all(np.isfinite(v).all() for v in result.values()) else {}
+
+
+def cell_gradient(centres, velocity, owner, neighbour, dimension):
+    """Local inverse-distance-squared least squares across internal faces.
+
+    Use a second ring only for cells without a well-conditioned first-ring
+    system. Never bridge a solid gap by choosing neighbours in Euclidean space.
+    """
+    count = len(centres)
+    if not len(owner) or (dimension == 2 and np.any(velocity[:, 2] != 0)):
+        return None
+    gram = np.zeros((count, dimension, dimension))
+    rhs = np.zeros_like(gram)
+
+    def accumulate(i, j, both):
+        for start in range(0, len(i), 32768):
+            a, b = i[start:start+32768], j[start:start+32768]
+            dx = centres[b, :dimension] - centres[a, :dimension]
+            du = velocity[b, :dimension] - velocity[a, :dimension]
+            distance = np.linalg.norm(dx, axis=1)
+            if not (distance > 0).all():
+                return False
+            unit = dx / distance[:, None]
+            matrix = unit[:, :, None]*unit[:, None, :]
+            product = (du/distance[:, None])[:, :, None]*unit[:, None, :]
+            for index in ((a, b) if both else (a,)):
+                np.add.at(gram, index, matrix)
+                np.add.at(rhs, index, product)
+        return True
+
+    def deficient():
+        eigen = np.linalg.eigvalsh(gram)
+        return np.flatnonzero(eigen[:, 0] <= 1e-8*eigen[:, -1])
+
+    if not accumulate(owner, neighbour, True):
+        return None
+    weak = deficient()
+    if len(weak):
+        # Both planar quads and tetrahedra have at most four adjacent cells.
+        origin = np.r_[owner, neighbour]
+        order = np.argsort(origin, kind="stable")
+        degrees = np.bincount(origin, minlength=count)
+        if degrees.max() > 4:
+            return None
+        slot = np.arange(len(origin)) - np.repeat(degrees.cumsum()-degrees, degrees)
+        adjacent = np.full((count+1, 4), count, dtype=int)
+        adjacent[origin[order], slot] = np.r_[neighbour, owner][order]
+        for start in range(0, len(weak), 4096):
+            ids = weak[start:start+4096]
+            first = adjacent[ids]
+            second = np.sort(adjacent[first].reshape(len(ids), 16), axis=1)
+            keep = (second != count) & (second != ids[:, None])
+            keep[:, 1:] &= second[:, 1:] != second[:, :-1]
+            for direct in first.T:
+                keep &= second != direct[:, None]
+            row, col = np.nonzero(keep)
+            if not accumulate(ids[row], second[row, col], False):
+                return None
+        if len(deficient()):
+            return None
+    gradient = rhs @ np.linalg.inv(gram)
+    return gradient if np.isfinite(gradient).all() else None

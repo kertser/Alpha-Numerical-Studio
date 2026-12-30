@@ -837,3 +837,29 @@ from curl to Q, then drew Q = 2 s⁻² over 3.99468e-4 m². See design-review/be
 and bend-Q.png. Comparison carries the camera, section and flow settings
 within a single undeformed all-domain frame. Isovalues and scalar limits
 are excluded. Project, mesh, frame and run changes reset comparison.
+
+### Native cell maps and diagnostics
+
+Cell calculations on the final saved OpenFOAM Foundation fields now
+include cell measure, corner edge ratio and recovered velocity derivatives.
+The least squares fit uses inverse squared distances between centres across
+shared faces. A second ring is added where the local Gram matrix has a
+minimum to maximum eigenvalue ratio ≤ 1e-8. If any cell still fails, the
+whole derivative group is omitted. These are one-sided at walls, independent
+of solver gradient schemes. They do not evaluate wall shear stress.
+On both 13 and 14, the 4000-cell water channel gives relative L² error
+0.00497513 against the derivative of the developed parabolic profile
+over 80–99 mm excluding the first and last cell rows.
+
+Map in Analysis draws the selected expression with piecewise-constant
+values on planar cells or exact coordinate-plane cuts through tetrahedra.
+On an exactly coincident face, the positive side owns the polygon.
+The legend uses the full field. Save analysis retains quantity, plane,
+station or cell locator, edges and palette with the source and query.
+Cell map CSV gives original cell IDs and ordered section vertices.
+In Chromium, reload restored XZ at Y = 6.1 mm and the shear-rate field.
+The polygons summed to 350 mm² for 465 intersections and 1000 mm²
+for 4000 planar cells. Locating maximum shear moved to cell 2066.
+Worst corner edge ratio selected cell 2323 at 2.4291241.
+See design-review/cell-vorticity.png, cell-shear.png and cell-quality.png.
+Face isolation, oblique cell planes and cell comparisons remain open.

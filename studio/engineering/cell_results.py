@@ -1,6 +1,7 @@
 """Calculations on sealed OpenFOAM cell fields in original cell order."""
 import io
 import math
+import re
 import zipfile
 
 import numpy as np
@@ -8,6 +9,7 @@ import numpy as np
 from studio.core import units
 
 from .contracts import digest, require
+from .flow_gradients import cell_gradient, invariants
 
 
 SCALARS = {
@@ -75,7 +77,7 @@ def _distribution(values):
                 undefined=len(values)-len(valid)), largest
 
 
-def _face_quality(data, centers):
+def _face_quality(data, centers, *, adjacency=None):
     """Recover internal and exterior faces from the sealed native cell connectivity."""
     linear = "tetrahedra" in data
     cells = data["tetrahedra" if linear else "hexahedra"]
@@ -96,6 +98,8 @@ def _face_quality(data, centers):
     if not linear:
         # Planar Foundation cases have two empty extrusion caps per cell.
         singles = singles[singles % len(face_slots) >= 2]
+    if adjacency is not None:
+        adjacency.extend([order[pairs] // len(face_slots), order[pairs+1] // len(face_slots)])
     internal = _face_metrics(xyz, centers, faces, order[pairs], len(face_slots), linear, order[pairs+1])
     boundary = _face_metrics(xyz, centers, faces, singles, len(face_slots), linear)
     return internal, boundary
@@ -153,7 +157,55 @@ def _face_metrics(xyz, centers, faces, first, per_cell, linear, second=None):
     return metrics
 
 
-def evaluate(result, blob, expressions):
+def cell_section(xyz, cells, planar, view, values):
+    """Exact Cartesian polygons of piecewise constant native cells, in metres."""
+    normal = 2 if planar else view.normal
+    axes = [axis for axis in range(3) if axis != normal]
+    low, high = xyz.min(axis=0), xyz.max(axis=0)
+    offset = low[normal] + (high[normal]-low[normal]) * (view.percent/100)
+    if view.through_cell is not None:
+        require(view.through_cell < len(cells), "invalid-cell-selection")
+        offset = float(xyz[cells[view.through_cell], normal].mean())
+    section = dict(index=view.index, planar=planar, axes=axes, offset=None if planar else float(offset),
+                   bounds=[low[axes].tolist(), high[axes].tolist()], polygons=[])
+    polygons = section["polygons"]
+    if planar:
+        # _geometry already proved that every extrusion is an axis-aligned box.
+        xy = xyz[cells, :2]
+        bounds = np.column_stack((xy.min(axis=1), xy.max(axis=1)))
+        # Store two opposite corners instead of repeating all four.
+        section["rectangles"] = np.column_stack((values, bounds)).tolist()
+        return section
+
+    heights = xyz[cells, normal]
+    # A face lying exactly on the plane belongs to the positive half-space.
+    ids = np.flatnonzero((heights.min(axis=1) <= offset) & (heights.max(axis=1) > offset))
+    # Group by the signs of the four vertex distances. Vertices on the plane are
+    # emitted once, including when the section coincides with a whole face.
+    side = np.sign(heights[ids] - offset).astype(int)
+    codes = (side+1) @ np.array([1,3,9,27])
+    for code in np.unique(codes):
+        indices = np.flatnonzero(codes == code)
+        group = ids[indices]
+        sign = side[indices[0]]
+        pts = [xyz[cells[group, i]][:, axes] for i in np.flatnonzero(sign == 0)]
+        for i in np.flatnonzero(sign < 0):
+            a = xyz[cells[group, i]]
+            for j in np.flatnonzero(sign > 0):
+                b = xyz[cells[group, j]]
+                fraction = (offset-a[:, normal]) / (b[:, normal]-a[:, normal])
+                pts.append(a[:, axes]+fraction[:, None]*(b[:, axes]-a[:, axes]))
+        if len(pts) < 3:
+            continue
+        xy = np.stack(pts, axis=1)
+        delta = xy - xy.mean(axis=1, keepdims=True)
+        order = np.argsort(np.arctan2(delta[:, :, 1], delta[:, :, 0]), axis=1)
+        xy = np.take_along_axis(xy, order[:, :, None], axis=1)
+        polygons.extend(np.column_stack((group, values[group], xy.reshape(len(group), -1))).tolist())
+    return section
+
+
+def evaluate(result, blob, expressions, view=None):
     """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
     foam = result.get("foam", {})
     require("cell_hash" in foam, "native-cell-data-unavailable")
@@ -169,13 +221,41 @@ def evaluate(result, blob, expressions):
                 and np.isfinite(centers).all(), "invalid-cell-geometry")
         measures, measure_unit, method, lengths = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
-        internal_faces, boundary_faces = _face_quality(data, centers)
+        planar = measure_unit == "m^2"
+        if view is not None:
+            geometry = data["points_m"], data["hexahedra" if planar else "tetrahedra"]
+        links = []
+        internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
         velocity = data["velocity_m_s"]
         require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
         for axis, column in zip("xyz", velocity.T, strict=True):
             available["u"+axis] = (column, "m/s", f"Velocity ({axis})")
+        ratios = lengths.max(axis=1) / lengths.min(axis=1)
+        if np.isfinite(ratios).all():
+            available["edge_ratio"] = (ratios, "1", "Longest / shortest edge")
+        available["cell_measure"] = (measures, measure_unit, "In-plane area" if planar else "Cell volume")
         available["speed"] = (np.hypot.reduce(velocity, axis=1), "m/s", "Speed")
+        derivatives = {}
+        if links:
+            with np.errstate(all="ignore"):
+                try:
+                    gradient = cell_gradient(centers, velocity, *links, 3 if measure_unit == "m^3" else 2)
+                    if gradient is not None:
+                        derivatives = invariants(gradient)
+                except np.linalg.LinAlgError:
+                    pass
+        if derivatives and all(np.isfinite(v).all() for v in derivatives.values()):
+            if "vorticity" in derivatives:
+                curl = derivatives["vorticity"]
+                for axis, component in zip("xyz", curl.T, strict=True):
+                    available["curl_"+axis] = (component, "1/s", f"Vorticity ({axis})")
+                available["vorticity"] = (np.hypot.reduce(curl, axis=1), "1/s", "Vorticity magnitude")
+            else:
+                available["curl_z"] = (derivatives["vorticity_z"], "1/s", "Vorticity (z)")
+            available["shear_rate"] = (derivatives["strain_rate"], "1/s", "Shear rate")
+            available["div_u"] = (derivatives["velocity_divergence"], "1/s", "Velocity divergence")
+            available["rotation_q"] = (derivatives["rotation_q"], "1/s^2", "Q criterion")
         available["rho"] = (foam["rho"], "kg/m^3", "Density")
     names = {key: value for key, (value, _, _) in available.items()}
     require(all(np.ndim(v) == 0 or np.shape(v) == (count,) for v in names.values())
@@ -201,7 +281,7 @@ def evaluate(result, blob, expressions):
     require(np.isfinite(measure) and measure > 0, "invalid-cell-geometry")
     weights = measures / measure
     report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
-                  selection="all cells", measure=measure, measure_unit=measure_unit,
+                  planar=planar, selection="all cells", measure=measure, measure_unit=measure_unit,
                   method=method, count=count, time_directory=foam["time_directory"],
                   mesh_quality=dict(check_mesh=foam.get("mesh_check"),
                                     edge_ratio=_edge_ratio(lengths, centers),
@@ -212,6 +292,13 @@ def evaluate(result, blob, expressions):
                               for k, (_, u, label) in available.items()],
                   quantile_method="Inverse empirical cumulative distribution weighted by native cell measure",
                   rows=[])
+    if "shear_rate" in available:
+        report["gradient_method"] = (
+            "Cell-centre velocity gradients use inverse-distance-squared least squares across shared faces. "
+            "A second ring supplements poorly conditioned stencils. Wall values are excluded. "
+            "These estimates can be one-sided near boundaries. Check mesh sensitivity.")
+        if any(re.search(r"\b(curl_[xyz]|vorticity|shear_rate|div_u|rotation_q)\b", e) for e in expressions):
+            report["method"] += ". " + report["gradient_method"]
     for expression in expressions:
         row = dict(expression=expression)
         report["rows"].append(row)
@@ -245,7 +332,10 @@ def evaluate(result, blob, expressions):
         ordered = np.argsort(data, kind="stable")
         cumulative = np.cumsum(weights[ordered])
         ranks = np.searchsorted(cumulative, np.asarray(QUANTILES) * cumulative[-1], side="left")
-        row.update(unit=units.fmt_dim(dim), integral_unit=units.fmt_dim(dim * units.unit_dims(measure_unit)),
+        if view is not None and len(report["rows"])-1 == view.index:
+            report["section"] = cell_section(*geometry, planar, view, data)
+        unit = available[expression][1] if expression in available else units.fmt_dim(dim)
+        row.update(unit=unit, integral_unit=units.fmt_dim(dim * units.unit_dims(measure_unit)),
                    weighted_mean=average, weighted_rms=rms, weighted_standard_deviation=spread,
                    weighted_quantiles=[dict(fraction=q, value=float(data[ordered[i]]))
                                        for q, i in zip(QUANTILES, ranks, strict=True)], integral=integral,
