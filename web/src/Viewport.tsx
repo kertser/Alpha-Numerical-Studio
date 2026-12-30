@@ -855,13 +855,13 @@ export function Viewport(props: Props) {
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
             {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
             {layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
-            {mode && frame?.flow === null && ' · Flow overlay unavailable on this mesh'}
-            {mode && frame?.flow && style.flow && (
-              style.flow.mode === 'arrows'
-                ? (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak) + ' m/s · below 3% hidden'
-                : (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' streamlines · seed ' + (layer.cut ? 'UV' : 'XY')[style.flow.axis] +
+            {mode && frame?.flow === null && ' · Vector overlay unavailable on this mesh'}
+            {mode && frame?.flow && (
+              frame.flow.mode === 'arrows'
+                ? (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak * (scene.fluxHash ? multiplier : 1)) + (' ' + (scene.fluxHash ? legendUnit : 'm/s') + ' · below 3% hidden')
+                : (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + (scene.fluxHash ? ' field lines · seed ' : ' streamlines · seed ') + (layer.cut ? 'UV' : 'XY')[frame.flow.axis] +
                   ' = ' + displayUnits.number(frame.flow.plane) + ' m' +
-                  (frame.flow.count ? '' : ' · move the seed line into the flow')
+                  (frame.flow.count ? '' : ' · move the seed line inside the domain')
             )}
             {mode && frame?.contourLevels === null && ' · Too many segments. Choose fewer levels.'}
             {mode && frame?.contourLevels?.length === 0 && ' · No contour crossings'}

@@ -12,14 +12,14 @@ export function ProjectPlot({
   evaluation,
   layer,
   style,
-  velocityHash,
+  vectorHash,
   ready,
   open,
 }: {
   client: Client
   evaluation: Evaluation
   layer: Layer
-  velocityHash?: string
+  vectorHash?: string
   style: Scale & { divisions?: number; flow?: FlowStyle }
   ready: boolean
   open: (plane: Cut | undefined, scale: Scale & { divisions?: number; flow?: FlowStyle }, deformation?: Deformation) => void
@@ -69,8 +69,8 @@ export function ProjectPlot({
     const { divisions, flow } = style
     const display: PlotDisplay = {
       divisions: validIntervals(divisions) ? divisions : undefined,
-      flow: velocityHash && flow && (flow.density === 6 || flow.density === 12 || flow.density === 24)
-        ? { ...flow, density: flow.density, checksum: velocityHash }
+      flow: vectorHash && flow && (flow.density === 6 || flow.density === 12 || flow.density === 24)
+        ? { ...flow, density: flow.density, checksum: vectorHash }
         : undefined,
       palette: style.palette,
       limits: style.limits,
@@ -110,8 +110,8 @@ export function ProjectPlot({
   }
   function restore(i: number) {
     const { plane, deformation, palette, center, limits, divisions, flow } = history[i].display
-    if (flow && flow.checksum !== velocityHash) {
-      notify('The saved velocity field is unavailable for this view.')
+    if (flow && flow.checksum !== vectorHash) {
+      notify('The saved vector field is unavailable for this view.')
       return
     }
     open(

@@ -2,6 +2,9 @@ import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
+export const planarFlux = (name: string) =>
+  ['electrolyte_current', 'heat_flux', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
+
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
@@ -195,6 +198,7 @@ export type Manifest = Geometry &
   Layer & {
     volumeRange?: [number, number]
     velocityHash?: string
+    fluxHash?: string
     sectionVelocity?: { checksum: string; axis: number }
     meridian?: boolean
     mirrorAvailable?: boolean
@@ -297,7 +301,7 @@ export type Gesture = {
   restore?: Camera
 }
 export type Frame = {
-  flow?: { count: number; peak: number; plane: number } | null
+  flow?: { count: number; peak: number; plane: number; mode: "arrows" | "streamlines"; axis: 0 | 1 } | null
   contourLevels?: number[] | null
   scalar?: {
     dataMin: number
@@ -567,14 +571,19 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         !velocityBackground(s.evaluation?.field ?? s.quantity.field, true)
         : m.surface !== 'domain' || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
     throw Error('Invalid velocity projection')
-  const vectorBytes = m.velocityHash ? (m.cut ? 24 : 16) * n : 0
+  if (m.fluxHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.fluxHash) || m.velocityHash !== undefined ||
+      m.cut || m.mirrored || m.deformation || m.sectionVelocity || m.surface !== 'domain' ||
+      s?.quantity.study !== 'stationary' || s.quantity.selection !== 'all domains' ||
+      !s.evaluation || !planarFlux(s.evaluation.field) || m.fluxHash !== s.evaluation.checksum))
+    throw Error('Invalid flux projection')
+  const vectorBytes = m.velocityHash || m.fluxHash ? (m.cut ? 24 : 16) * n : 0
   const scalar = s || m.metric || m.optical
   if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + vectorBytes + 32 * count + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = scalar ? new Float64Array(data, 24 * n, n) : null
-  const velocity = m.velocityHash ? new Float64Array(data, 32*n, vectorBytes / 8) : undefined
-  if (velocity && !velocity.every(Number.isFinite)) throw Error('Non-finite velocity')
+  const velocity = m.velocityHash || m.fluxHash ? new Float64Array(data, 32*n, vectorBytes / 8) : undefined
+  if (velocity && !velocity.every(Number.isFinite)) throw Error('Non-finite vector')
   const offset = (scalar ? 32 : 24) * n + vectorBytes + 32 * count
   if (count) {
     const samples = new Float64Array(data, 32 * n, 4 * count)

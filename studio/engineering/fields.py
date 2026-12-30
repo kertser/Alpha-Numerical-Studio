@@ -810,6 +810,17 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
+PLANAR_FLUX = frozenset((*TRANSPORT, *ion_flux.QUANTITIES))
+
+
+def planar_flux(frame, component, name):
+    if name not in PLANAR_FLUX:
+        return
+    return next((r for r in frame.get("fields", []) if r["name"] == name and r["dimension"] == 2
+                 and r["components"] == XYZ and r["component"] == component and r["unit"] == POINT[name][1]
+                 and r["association"] == "point" and selection(r) == "all domains"), None)
+
+
 def velocity_background(name, dimension):
     return name in flow_gradients.QUANTITIES or name in ("velocity", "pressure") or (
         dimension in (2, 3) and name in ("temperature", "T", "concentration"))
@@ -821,7 +832,7 @@ def planar_velocity(frame, component, dimension=2):
                  and r["unit"] == "m/s" and r["component"] == component), None)
 
 
-def velocity_overlay(query, result, blob, xyz):
+def vector_overlay(query, result, blob, xyz):
     with verified_array(query, result, blob) as (sol, _, uvw, _):
         require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
         if not sol.moving:

@@ -8,7 +8,7 @@ import type {
   Chart,
   Table1 as Table,
 } from '../../experiments/p2/contracts'
-import { velocityBackground } from './scene.ts'
+import { planarFlux, velocityBackground } from './scene.ts'
 import type { Layer, Camera, Style } from './scene'
 export type { Changes, Evidence, Source }
 export type TreeNode = {
@@ -133,6 +133,7 @@ type Extra =
       cut?: Layer['cut']
       mirrored?: boolean
       planar_velocity?: boolean
+      planar_flux?: boolean
       deformation?: Layer['deformation']
       metric?: Layer['metric']
       optical?: Layer['optical']
@@ -278,6 +279,7 @@ export async function connect(credential: string) {
             optical,
             mirrored,
             deformation,
+            planar_flux: source?.quantity.study === 'stationary' && source.evaluation && planarFlux(source.evaluation.field) || undefined,
             planar_velocity: source?.quantity.study === 'stationary' &&
               (velocityBackground(source.evaluation?.field ?? source.quantity.field, true) ||
                velocityBackground(source.evaluation?.field ?? source.quantity.field)) || undefined,

@@ -345,7 +345,7 @@ function displayFlow(surface: Surface, next: Style, field: boolean) {
       const result = surface.m.cut
         ? sectionFlow(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp, surface.m.cut.normal)
         : flowLines(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp)
-      flow = result ? {count: result.count, plane: result.plane, peak: result.peak} : null
+      flow = result ? { count: result.count, plane: result.plane, peak: result.peak, mode: next.flow.mode, axis: next.flow.axis } : null
       if (result?.coordinates.length) setSegments(flowOverlay, result.coordinates, result.samples)
     }
   }

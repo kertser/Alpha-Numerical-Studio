@@ -2,8 +2,9 @@ import { sectionBasis, initialFlow, type FlowStyle } from './flowLines'
 
 export function FlowControls({
   flow,
-  setFlow, normal, meridian,
+  setFlow, normal, meridian, flux,
 }: {
+  flux?: boolean
   normal?: number[]
   meridian?: boolean
   flow?: FlowStyle
@@ -16,9 +17,9 @@ export function FlowControls({
   return (
     <>
       <label>
-        {normal ? 'In-plane velocity' : 'Velocity'}
+        {flux ? 'Flux' : normal ? 'In-plane velocity' : 'Velocity'}
         <select
-          aria-label="Velocity overlay"
+          aria-label={flux ? 'Flux overlay' : 'Velocity overlay'}
           value={flow?.mode ?? ''}
           onChange={(event) =>
             setFlow(
@@ -29,7 +30,7 @@ export function FlowControls({
           }
         >
           <option value="">Off</option>
-          <option value="streamlines">Streamlines</option>
+          <option value="streamlines">{flux ? 'Field lines' : 'Streamlines'}</option>
           <option value="arrows">Arrows</option>
         </select>
       </label>
@@ -50,7 +51,7 @@ export function FlowControls({
         </label>
       )}
       {flow?.mode === 'streamlines' && (
-        <label title="Distribute seeds over the fluid at this fraction of the model span">
+        <label title="Distribute seeds over the domain at this fraction of the model span">
           Seed at
           <select
             aria-label="Seed axis"

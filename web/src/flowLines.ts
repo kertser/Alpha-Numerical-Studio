@@ -1,4 +1,4 @@
-// Display on a linear triangulation of a verified planar velocity field.
+// Display on a linear triangulation of a verified planar vector field.
 // Streamline distance is arc length, never elapsed time.
 export type FlowStyle = { mode: 'arrows' | 'streamlines'; axis: 0 | 1; station: number; density: number }
 export const initialFlow: FlowStyle = { mode: 'streamlines', axis: 0, station: 10, density: 6 }

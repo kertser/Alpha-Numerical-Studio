@@ -10,7 +10,7 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import velocity_background
+from studio.engineering.fields import PLANAR_FLUX, planar_flux, velocity_background
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -49,6 +49,7 @@ class Scene(Scope):
     deformation: Deformation | None = None
     mirrored: bool = False
     planar_velocity: bool = False
+    planar_flux: bool = False
     version: Literal[1]
     op: Literal["scene"]
     build: Hash | None = None
@@ -369,11 +370,11 @@ def render_data(service: Service, request: Scene) -> bytes:
                 skeleton = outline(xyz, tri, face) if c.outline else None
                 vectors = None
                 if vector and c.level is None:
-                    from studio.engineering.fields import velocity_overlay
+                    from studio.engineering.fields import vector_overlay
                     query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                             artifact=request.artifact, mesh=source["mesh_hash"],
                                             field="velocity", checksum=vector["hash"])
-                    vectors = velocity_overlay(query, job["result"], blob, topo.nodes * topo.scale)
+                    vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
                 xyz, tri, face, temp, info["section"], *overlay = cut(
                     topo, temp, c.normal, c.position, level=c.level, vectors=vectors)
                 if overlay:
@@ -436,7 +437,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     evaluation = request.evaluation
     even = (evaluation.field in {"temperature", "concentration", "pressure", "vorticity_theta", "rotation_q", "velocity_divergence", "strain_rate"}
             or evaluation.field == "stress" and evaluation.name != "Radial–axial shear"
-            or evaluation.field in ("velocity", "displacement") and evaluation.name in ("Magnitude", "y")) if evaluation else (
+            or evaluation.field in ("velocity", "displacement", *PLANAR_FLUX) and evaluation.name in ("Magnitude", "y")) if evaluation else (
         source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",
                                                    "potential", "terminal_potential", "displacement_norm"})
     if (source and scope and info.get("surface") == "domain" and even
@@ -461,20 +462,23 @@ def render_data(service: Service, request: Scene) -> bytes:
             velocity = np.pad(section_velocity, ((0, len(xyz)-len(section_velocity)), (0, 0)))
         else:
             del info["velocityHash"]
-    if (request.planar_velocity and source and info.get("surface") == "domain"
+    flux = request.planar_flux and evaluation and evaluation.field in PLANAR_FLUX
+    if ((flux or request.planar_velocity and source and velocity_background(
+            evaluation.field if evaluation else source["quantity"]["field"], 2))
+            and source and info.get("surface") == "domain"
             and source["quantity"]["study"] == "stationary"
-            and velocity_background(request.evaluation.field if request.evaluation else source["quantity"]["field"], 2)
             and not request.mirrored and not projected and source["quantity"]["selection"] == "all domains"):
-        from studio.engineering.fields import planar_velocity, velocity_overlay
-        vector = planar_velocity(frame, info["component"])
+        from studio.engineering.fields import planar_velocity, vector_overlay
+        vector = (planar_flux(frame, info["component"], evaluation.field) if flux
+                  else planar_velocity(frame, info["component"]))
         # Preserve the scalar view if the optional vector array cannot fit.
         if vector and 48*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
             query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                     artifact=request.artifact, mesh=source["mesh_hash"],
-                                    field="velocity", checksum=vector["hash"])
-            velocity = velocity_overlay(query, job["result"], blob, xyz)
+                                    field=vector["name"], checksum=vector["hash"])
+            velocity = vector_overlay(query, job["result"], blob, xyz)
             if velocity is not None:
-                info["velocityHash"] = vector["hash"]
+                info["fluxHash" if flux else "velocityHash"] = vector["hash"]
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))

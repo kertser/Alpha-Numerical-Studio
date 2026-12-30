@@ -1283,3 +1283,29 @@ def jacket_balance(editor, full, ohmic):
     assert rate(full, "electrolyte_current", "A") == pytest.approx(current, rel=1e-3)
     assert rate(full, "heat_flux", "W") == pytest.approx(.7*current, rel=1e-3)
     assert rate(ohmic, "heat_flux", "W") == pytest.approx(.3258, abs=.001)
+    verify_flux_overlay(editor.s, full)
+
+
+def verify_flux_overlay(service, job):
+    import json
+    from web.scene import Scene, render_data
+    from studio.engineering.fields import solution_archive
+
+    source = job["result"]["source"]
+    args = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+    with solution_archive(service.artifact(args), source) as sol:
+        for name, array in [("heat_flux", "temperature flux"), ("electrolyte_current", "phil flux")]:
+            field = next(f for f in job["result"]["fields"] if f["name"] == name)
+            request = Scene(**args, op="scene", revision=job["revision"], planar_flux=True,
+                            evaluation=dict(field=name, checksum=field["hash"], name="Magnitude", derived=True))
+            data = render_data(service, request)
+            offset = 4 + int.from_bytes(data[:4], "little")
+            meta = json.loads(data[4:offset])
+            assert meta["fluxHash"] == field["hash"] and "velocityHash" not in meta
+            n = meta["points"]
+            xy = np.frombuffer(data, "<f8", 2*n, offset+32*n).reshape(n, 2)
+            np.testing.assert_array_equal(xy, sol.arrays(0)[array][:, :2])
+            mirrored = render_data(service, request.model_copy(update={"mirrored": True}))
+            header = 4 + int.from_bytes(mirrored[:4], "little")
+            meta = json.loads(mirrored[4:header])
+            assert meta["mirrored"] and "fluxHash" not in meta

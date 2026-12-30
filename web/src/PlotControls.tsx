@@ -212,7 +212,7 @@ export function PlotControls({
                 )}
               </>
             )}
-            {manifest?.velocityHash && <FlowControls flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
+            {(manifest?.velocityHash || manifest?.fluxHash) && <FlowControls flux={!!manifest.fluxHash} flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
             {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
               <ToolOptions label="Plot options">
                 {manifest && !planar && (
@@ -366,8 +366,8 @@ export function PlotControls({
                     evaluation={plotField}
                     client={client}
                     layer={layer}
-                    style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash ? flow : undefined }}
-                    velocityHash={manifest?.velocityHash ?? manifest?.sectionVelocity?.checksum}
+                    style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
+                    vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? manifest?.sectionVelocity?.checksum}
                     ready={!!manifest && (!layer.cut || !!s)}
                     open={(plane, scale, deformation) => {
                       if (plane) apply(plane, scale)

@@ -58,14 +58,16 @@ def execute(db, cmd):
                 (dimension == 3 and section and section.level is None and not cmd.display.divisions),
                 "invalid-projection")
         if flow := cmd.display.flow:
-            vector = fields.planar_velocity(frame, record["component"], dimension)
-            require(vector and flow.checksum == vector["hash"] and fields.velocity_background(cmd.field, dimension)
+            vector = (fields.planar_velocity(frame, record["component"], dimension)
+                      if fields.velocity_background(cmd.field, dimension) else
+                      fields.planar_flux(frame, record["component"], cmd.field))
+            require(vector and flow.checksum == vector["hash"]
                     and source["quantity"]["study"] == "stationary"
                     and source["quantity"]["selection"] == "all domains", "field-mismatch")
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                     - {"op", "field", "checksum"}),
-                                    op="nodal-statistics", field="velocity", checksum=flow.checksum)
-            require(fields.velocity_overlay(query, result, row["artifact"], topo.nodes * topo.scale) is not None,
+                                    op="nodal-statistics", field=vector["name"], checksum=flow.checksum)
+            require(fields.vector_overlay(query, result, row["artifact"], topo.nodes * topo.scale) is not None,
                     "invalid-projection")
     if deformation := cmd.display.deformation:
         frame = fields.frame_result(result, cmd.frame)
