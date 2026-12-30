@@ -28,6 +28,10 @@ def test_duct(tmp_path, termination):
         assert not a.science()["required"]
         a.interface("acpr")
         assert set(a.science()["required"]) == {"rho", "c"}
+        view = a.science()
+        initial, = [r for r in view["rows"] if r["kind"] == "acpr.init"]
+        assert "complex pressure" in view["defaults"][initial["node"]]["description"]
+        assert "acpr.init" not in {spec["kind"] for spec in view["assignments"]}
         if planar:
             with pytest.raises(Error, match="unsupported-planar-interface"):
                 a.interface("spf")

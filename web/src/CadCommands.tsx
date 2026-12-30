@@ -112,6 +112,10 @@ const art: Record<string, LucideIcon> = {
   'plate.clamped': Shield,
   'plate.load': ArrowRightToLine,
   'plate.disp': SlidersHorizontal,
+  'acpr.pam': Waves,
+  'acpr.init': Clock3,
+  'mf.init': Clock3,
+  'plate.free': Move3d,
   'acpr.pressure': Gauge,
   'acpr.hard': Shield,
   'acpr.nacc': ArrowRightToLine,
@@ -567,6 +571,35 @@ export function CommandMenu({
   )
 }
 
+// Group the presentation only. Native feature order and the CAD sequence
+// remain unchanged. A filtered tree shows the original paths.
+const physicsSections = new Map<string, string>()
+for (const [title, kinds] of Object.entries({
+  'Constitutive law · domains': 'solid.lemm plate.lemm ec.cc es.ccm mf.al',
+  'Fluid properties · domains': 'spf.fp',
+  'Conduction · domains': 'ht.solid',
+  'Domain equations': 'ht.fluid pde.cfeq acpr.pam tds.tp cd.elyte cd.electrode',
+  'Initial conditions': 'solid.init spf.init es.init ec.init ht.init mf.init cd.init pde.init tds.init',
+  'Frequency domain': 'acpr.init',
+  'Domain sources': 'ht.source es.scharge spf.gravity spf.vf solid.bodyload solid.gravity solid.rotframe plate.load cd.source tds.reac mf.ecd mf.coil',
+  'Damping': 'solid.damp',
+  'Boundary conditions': [
+    'solid.free solid.fixed solid.disp solid.roller solid.symmetry solid.spring solid.bload',
+    'plate.free plate.clamped plate.simple plate.disp ht.temperature ht.heatflux ht.insulation ht.symmetry ht.radiation',
+    'ec.ins ec.ground ec.pot ec.ncd es.zc es.pot es.ground es.terminal es.scd es.infinity mf.mi mf.pot mf.pmc',
+    'spf.wall spf.symmetry spf.open spf.inlet spf.outlet acpr.hard acpr.pressure acpr.soft acpr.nacc acpr.imp acpr.pwr acpr.swr',
+    'cd.ins cd.pot cd.ncd cd.sym cd.es cd.epot cd.egnd cd.encd pde.dir pde.flux pde.zf tds.nf tds.conc tds.flux tds.outflow tds.sym tds.esc',
+  ].join(' '),
+  'Internal interfaces': 'cd.ies',
+  'Exterior evaluation': 'acpr.efc',
+  'Circuit elements': 'cir.vsource cir.isource cir.resistor',
+  'Optical medium': 'optics.medium',
+  'Light sources': 'optics.regsrc optics.raysrc optics.surfsrc',
+  'Surface properties': 'optics.finish',
+  'Detectors': 'optics.detector',
+})) for (const kind of kinds.split(' ')) physicsSections.set(kind, title)
+const section = (kind: string) => physicsSections.get(kind)
+
 export function ModelTree({
   logical,
   chosen,
@@ -661,55 +694,6 @@ export function ModelTree({
     choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
   }
   function branch(parent: string | null, level: number): React.ReactNode {
-    const section = (kind: string) =>
-      (
-        ({
-          'solid.lemm': 'Constitutive law · domains',
-          'spf.fp': 'Fluid properties · domains',
-          'solid.init': 'Initial conditions',
-          'spf.init': 'Initial conditions',
-          'solid.free': 'Boundary conditions',
-          'spf.wall': 'Boundary conditions',
-          'ht.solid': 'Conduction · domains',
-          'ec.cc': 'Constitutive law · domains',
-          'es.ccm': 'Constitutive law · domains',
-          'es.zc': 'Boundary conditions',
-          'es.init': 'Initial conditions',
-          'es.pot': 'Boundary conditions',
-          'es.ground': 'Boundary conditions',
-          'es.terminal': 'Boundary conditions',
-          'es.scd': 'Boundary conditions',
-          'es.scharge': 'Domain sources',
-          'ec.ncd': 'Boundary conditions',
-          'ec.init': 'Initial conditions',
-          'ht.init': 'Initial conditions',
-          'ec.ins': 'Boundary conditions',
-          'ec.ground': 'Boundary conditions',
-          'ec.pot': 'Boundary conditions',
-          'ht.insulation': 'Boundary conditions',
-          'spf.gravity': 'Domain sources',
-          'spf.vf': 'Domain sources',
-          'spf.symmetry': 'Boundary conditions',
-          'spf.open': 'Boundary conditions',
-          'spf.inlet': 'Boundary conditions',
-          'spf.outlet': 'Boundary conditions',
-          'solid.disp': 'Boundary conditions',
-          'solid.roller': 'Boundary conditions',
-          'solid.symmetry': 'Boundary conditions',
-          'solid.spring': 'Boundary conditions',
-          'solid.bodyload': 'Domain sources',
-          'solid.gravity': 'Domain sources',
-          'solid.rotframe': 'Domain sources',
-          'ht.fluid': 'Domain equations',
-          'ht.source': 'Domain sources',
-          'ht.symmetry': 'Boundary conditions',
-          'ht.radiation': 'Boundary conditions',
-          'solid.fixed': 'Boundary conditions',
-          'solid.bload': 'Boundary conditions',
-          'ht.temperature': 'Boundary conditions',
-          'ht.heatflux': 'Boundary conditions',
-        }) as Record<string, string>
-      )[kind]
     const list = children(parent)
     if (!filter && list.some((n) => section(n.kind))) {
       const order = [...new Set(list.map((n) => section(n.kind)))]

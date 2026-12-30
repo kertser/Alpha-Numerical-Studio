@@ -345,7 +345,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         fields.append(dict(key=k, label=label, unit=unit, initial=default, units=DISPLAY.get(unit, []),
                            dimension=units.fmt_dim(units.unit_dims(unit))))
     title = {"mesh.size": "Free tetrahedra · quadratic",
-             "local.size": "Local size", "ec.init": "Initial potential", "ht.init": "Initial temperature"}
+             "local.size": "Local size", "ec.init": "Initial potential", "es.init": "Initial potential", "ht.init": "Initial temperature"}
     group = None
     if kind == "dg.pnmv":
         group = "Transport of Diluted Species · moving mesh"
@@ -2279,7 +2279,7 @@ NATURAL = {
     "spf.wall": "Stationary no-slip wall outside inlet and outlet faces.",
     "ht.insulation": "Zero normal heat flux outside prescribed temperature and cooling faces.",
     "es.zc": "Zero normal electric displacement on other exterior faces.",
-    "ec.ins": "Zero normal current outside potential and ground faces.",
+    "ec.ins": "Zero normal current on exterior boundaries without an imposed potential, ground or normal current density.",
 }
 CONSTITUTIVE = {
     "acpr.pam": "Helmholtz pressure waves use sound speed and density from the assigned fluid.",
@@ -2291,6 +2291,7 @@ CONSTITUTIVE = {
     "ec.cc": "Current conservation uses the electrical conductivity of each domain material.",
 }
 DEFAULTS = {
+    "acpr.init": "Each frequency solves for complex pressure directly. No time-domain initial pressure is applied.",
     "mf.al": "Linear isotropic media use relative permeability and conductivity from each domain material.",
     "mf.init": "Transient circuits start with zero vector potential. Stationary and frequency-domain solves impose no initial condition.",
     "mf.mi": "Unassigned exterior edges have zero out-of-plane magnetic vector potential.",

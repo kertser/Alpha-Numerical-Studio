@@ -303,6 +303,23 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_initial_conditions(rows):
+    for kind in ("es.zc", "es.init", "ec.ins", "ec.init", "acpr.init"):
+        family, feature = kind.split(".")
+        acoustic = family == "acpr"
+        image = family + ("-initial" if feature == "init" else "-natural")
+        for prefix in ("node:", "feature:"):
+            rows[prefix+kind].update(
+                state="Partially qualified", ui="Physics > "+dict(es="Electrostatics", ec="Electric Currents",
+                    acpr="Pressure Acoustics")[family]+" > "+("Initial Values" if feature == "init" else "Boundary conditions"),
+                implementation=["studio/engineering/science.py", "studio/core/physics.py", "web/src/CadCommands.tsx", "web/src/Science.tsx"],
+                scientific="experiments/p3d/test_acoustics.py::test_duct" if acoustic else "experiments/p3d/test_electrical.py::test_prescribed_source",
+                interaction="experiments/p3d/design-review/"+image+".png",
+                limitation="Frequency-domain acoustics has no transient initial pressure. The default describes this constraint."
+                    if acoustic else "Stationary planar controls with a uniform solver starting potential. "
+                    "Ground and imposed boundary conditions override the natural electrical boundary.")
+
+
 def record_cup_magnet(rows):
     for key in ("node:physics.mf", "node:mf.ecd", "feature:mf.ecd"):
         row = rows[key]
@@ -824,6 +841,7 @@ def inventory(main, extended, baseline):
     record_revolved_cell(ledger["rows"])
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
+    record_initial_conditions(ledger["rows"])
     return ledger
 
 

@@ -15976,10 +15976,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics > Initial Values",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/es-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "node:es.zc": {
    "main": {
@@ -15997,10 +16004,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics > Boundary conditions",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/es-natural.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "node:es.terminal": {
    "main": {
@@ -16431,10 +16445,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents > Initial Values",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/ec-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "node:ec.ins": {
    "main": {
@@ -16452,10 +16473,17 @@
     "selection": "boundary",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents > Boundary conditions",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/ec-natural.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "node:ec.ground": {
    "main": {
@@ -19050,10 +19078,17 @@
     "selection": "domain",
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > Initial Values",
+   "scientific": "experiments/p3d/test_acoustics.py::test_duct",
+   "interaction": "experiments/p3d/design-review/acpr-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Frequency-domain acoustics has no transient initial pressure. The default describes this constraint."
   },
   "node:acpr.hard": {
    "main": {
@@ -21638,10 +21673,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:557"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics > Initial Values",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/es-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "feature:es.zc": {
    "main": {
@@ -21659,10 +21701,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:559"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electrostatics > Boundary conditions",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/es-natural.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "feature:es.terminal": {
    "main": {
@@ -21876,10 +21925,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:645"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents > Initial Values",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/ec-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "feature:ec.ins": {
    "main": {
@@ -21897,10 +21953,17 @@
     "section": "bc",
     "source": "studio/core/physics.py:647"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Electric Currents > Boundary conditions",
+   "scientific": "experiments/p3d/test_electrical.py::test_prescribed_source",
+   "interaction": "experiments/p3d/design-review/ec-natural.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Stationary planar controls with a uniform solver starting potential. Ground and imposed boundary conditions override the natural electrical boundary."
   },
   "feature:ec.ground": {
    "main": {
@@ -22829,10 +22892,17 @@
     "section": "ic",
     "source": "studio/core/physics.py:1597"
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Physics > Pressure Acoustics > Initial Values",
+   "scientific": "experiments/p3d/test_acoustics.py::test_duct",
+   "interaction": "experiments/p3d/design-review/acpr-initial.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "studio/core/physics.py",
+    "web/src/CadCommands.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Frequency-domain acoustics has no transient initial pressure. The default describes this constraint."
   },
   "feature:acpr.hard": {
    "main": {

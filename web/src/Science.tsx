@@ -800,6 +800,13 @@ export function Science({
   const [retarget, armSelection] = useState(!!context.retarget || !!saved?.review)
   const [materialPick, setMaterialPick] = useState<{ level: Props['level']; ids: number[] }>()
   const lastPick = useRef(picked)
+  // Highlight the effective natural boundary only after the displayed CAD
+  // has passed the same revision and topology checks as explicit assignments.
+  // An empty effective set must clear a previous feature's highlights.
+  useEffect(() => {
+    if (reviewed && condition && condition.boundary && saved?.effective)
+      pick('boundary', saved.effective)
+  }, [reviewed, scene?.build, saved?.node, saved?.effective?.join(',')])
   const previousBuild = useRef(scene?.build)
   useEffect(() => {
     if (!reviewed || !form?.spec.level || previousBuild.current === scene?.build) return
@@ -1230,15 +1237,17 @@ export function Science({
             <p>{condition.description}</p>
             {info.ready &&
               (condition.boundary ? (
-                <p>Effective exterior faces · {saved?.effective?.join(', ') || 'All overridden'}</p>
+                <p>Effective exterior {planar ? 'edges' : 'faces'} · {saved?.effective?.join(', ') || 'All overridden'}</p>
               ) : (
                 <p>Domains · {info.domains.join(', ')}</p>
               ))}
-            {reviewed && !!saved?.effective?.length && (
+            {!!saved?.effective?.length && (!reviewed ? (
+              <button disabled={locked} onClick={build}>Build and highlight {planar ? 'edges' : 'faces'}</button>
+            ) : (
               <button disabled={locked} onClick={() => pick('boundary', saved.effective!)}>
-                Select effective faces
+                Select effective {planar ? 'edges' : 'faces'}
               </button>
-            )}
+            ))}
             {condition.material && info.ready && (
               <>
                 {info.rows
@@ -1571,7 +1580,9 @@ export function Science({
                   </p>
                 )}
                 {spec?.kind.endsWith('.init') && (
-                  <p>All domains · {info.time ? 'initial state' : 'stationary initial guess'}</p>
+                  <p>All domains · {['ec.init', 'es.init'].includes(spec.kind)
+                    ? 'Starting potential for the solver. Set prescribed potentials on boundaries.'
+                    : info.time ? 'initial state' : 'stationary initial guess'}</p>
                 )}
                 {spec && (
                   <>

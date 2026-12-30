@@ -252,13 +252,20 @@ def test_prescribed_source(tmp_path, feature):
         fields = {"es.pot": dict(V0="1[V]"), "es.scd": dict(rs="8.8541878128e-10[C/m^2]"),
                   "es.scharge": dict(rv="4.4270939064e-8[C/m^3]"), "ec.ncd": dict(Jn="50[A/m^2]")}
         a.assign(feature, [1 if feature == "es.scharge" else 4], **fields[feature])
+        a.assign(kind+".init", V0="375[mV]")
         view = a.science()
+        initial, = [r for r in view["rows"] if r["kind"] == kind+".init"]
+        assert initial["fields"]["V0"] == "375[mV]"
+        natural, = [r for r in view["rows"] if r["kind"] in ("ec.ins", "es.zc")]
+        assert natural["effective"] == ([2, 3, 4] if feature == "es.scharge" else [2, 3])
+        assert view["defaults"][natural["node"]]["boundary"]
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(path) as service:
         result = Author(service).call("run", run=job["run"])["result"]
         source = result["source"]
+        assert "Potential = Real 0.375" in result["deck"].split("Initial Condition 1")[-1].split("End")[0]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         with solution_archive(service.artifact(addr), source) as sol:
             x = sol.topo.nodes[:, 0]*sol.scale/.04
