@@ -1,26 +1,27 @@
 import { useState, useEffect, useMemo } from 'react'
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import { type Client, explain } from './api'
-import type { Cut, Deformation, Layer } from './scene'
+import type { Cut, Deformation, Evaluation, Layer } from './scene'
 import type { Scale } from './cutView'
 
 type Entry = { version: number; display: PlotDisplay }
 export function ProjectPlot({
   client,
+  evaluation,
   layer,
   style,
   ready,
   open,
 }: {
   client: Client
+  evaluation: Evaluation
   layer: Layer
   style: Scale
   ready: boolean
   open: (plane: Cut | undefined, scale: Scale, deformation?: Deformation) => void
 }) {
   const { run, revision, artifact, source } = layer
-  const mesh = source!.mesh_hash,
-    evaluation = source!.evaluation!
+  const mesh = source!.mesh_hash
   const frame = source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined
   const address = useMemo(
     () => ({ run: run!, revision, artifact: artifact!, mesh, frame, ...evaluation }),

@@ -451,3 +451,31 @@ def test_flow_cell(tmp_path):
         a.refresh()
         assert a.science()["study"] == study["study"]
         assert {item["run"] for item in a.call("dose-inputs")} == set(inputs.values())
+
+
+def test_vent_panel(tmp_path):
+    with Service.blank(tmp_path/"vent-panel") as service:
+        author(service, "vent-panel")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        check_vent_panel(a, job)
+
+
+def check_vent_panel(a, job):
+    from experiments.p3d.test_plate import check_shape
+
+    result = job["result"]
+    field = next(f for f in result["fields"] if f["name"] == "deflection")
+    peak = result["statistics"]["deflection"]["deflection"]["maximum"]
+    assert peak == pytest.approx(8.70e-6, rel=.015)
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field="deflection", name="deflection", derived=False, mesh=field["mesh"], checksum=field["hash"])
+    spec = dict(kind="profile", source=source, start_m=[.12, 0, 0], end_m=[.12, .16, 0], count=81)
+    samples = a.call("evaluate-analysis", spec=spec)["primary"]["samples"]
+    w = np.array([sample["value"] for sample in samples])
+    assert abs(w[0])+abs(w[-1]) < 1e-12
+    assert w[40] == pytest.approx(8.65e-6, rel=.015)
+    np.testing.assert_allclose(w, w[::-1], atol=.001*peak)
+    check_shape(a.s, job)

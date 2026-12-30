@@ -614,12 +614,24 @@ def spatial_samples(cmd, result, blob, *, arc=None, exterior=None):
         return profile
 
 
+def shape_field(frame):
+    """The displacement source is independent of the scalar used for coloring."""
+    for item in frame.get("fields", ()):
+        if ((item["dimension"] == 3 and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
+                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode"))):
+            return item
+
+
 def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
     """Project only display coordinates, using the sealed vector on the same mesh."""
     with verified_array(cmd, result, blob) as (sol, record, values, _):
-        require(not sol.moving and sol.sdim == 3 and len(xyz) == len(values),
+        plate = record["name"] in ("deflection", "plate_mode")
+        require(not sol.moving and sol.sdim == (2 if plate else 3) and len(xyz) == len(values),
                 "deformation-unavailable")
-        if record["name"] == "displacement_phasor":
+        if plate:
+            require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
+            values = np.column_stack((np.zeros((len(values), 2)), values))
+        elif record["name"] == "displacement_phasor":
             # Re(U exp(i omega t)); the selected phase is a visualization parameter.
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)

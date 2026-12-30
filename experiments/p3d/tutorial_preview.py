@@ -58,6 +58,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "vent-panel": ("deflection", 1, "Deflection · µm"),
         "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
@@ -74,6 +75,8 @@ def render(key, solution, destination):
     data = reader.GetOutput()
     x, y, _ = vtk_to_numpy(data.GetPoints().GetData()).T
     values = vtk_to_numpy(data.GetPointData().GetArray(field))
+    if key == "vent-panel":
+        values = values[:, 0] * 1e6
     if key == "comb-cell":
         values = values * 1e3
     if key == "pot-magnet":

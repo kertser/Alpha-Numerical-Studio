@@ -561,7 +561,7 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
-    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' ? 'XY' : 'Iso') : g.orient
+    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && !scene.m.deformation ? 'XY' : 'Iso') : g.orient
     if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
         orient

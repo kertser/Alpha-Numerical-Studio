@@ -1,5 +1,5 @@
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
-import { displayUnit, fieldLabel } from './fieldCatalogue'
+import { chartScale, displayUnit, fieldLabel } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
@@ -549,7 +549,7 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
   const first = report.kind === 'profile' ? report.primary : undefined
   const comparison = report.kind === 'profile' ? report.comparison : undefined
   const method = report.kind === 'profile' ? report.comparison_method || report.primary.method : report.cells.method
-  const graphUnit = view === 'relative' ? '%' : displayUnit(first?.source.quantity.unit || '')
+  const sourceUnit = comparison && view === 'relative' ? '%' : first?.source.quantity.unit || ''
   const curves = !first ? [] : view !== 'values' && comparison ? [{
     label: view === 'difference' ? 'Difference' : 'Relative change',
     samples: comparison.map((row) => ({ ...row, value: view === 'difference' ? row.difference : row.relative_percent })),
@@ -566,6 +566,13 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
   const arc = first?.arc
   const polarAllowed = !comparison && !!values.length && values.every(value => value >= 0)
   const chart = !arc ? 'distance' : arc.plot === 'polar' && !polarAllowed ? 'angle' : arc.plot
+  const [graphUnit, factor] = chartScale(sourceUnit, chart === 'polar' ? 0 :
+    values.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0))
+  const series = factor === 1 ? curves : curves.map(curve => ({
+    ...curve, samples: curve.samples.map(row => ({
+      ...row, value: row.value === null ? null : row.value * factor,
+    })),
+  }))
   const selectedAngle = first?.samples[current]?.angle_deg
   return (
     <>
@@ -605,17 +612,17 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
           </div>
           {chart === 'polar' ? <PolarProfile profile={first} active={current} select={select} /> :
             chart === 'angle' ? <XYChart label="Angular field profile" argument="Angle" argumentUnit="°"
-              series={curves.map(curve => ({label:curve.label, samples:curve.samples.map((row,i) =>
+              series={series.map(curve => ({label:curve.label, samples:curve.samples.map((row,i) =>
                 ({coordinate:first.samples[i].angle_deg!,value:row.value}))}))}
               active={current} select={select} unit={graphUnit} logarithmic={log && canLog} markSamples /> :
-            <ProfileChart series={curves} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
+            <ProfileChart series={series} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
           <label className="analysis-cursor">Sample
             <input type="range" min={0} max={first.samples.length - 1} value={current}
               aria-valuetext={selectedAngle === undefined ? `${describe(first.samples[current].distance_m)} m` : describe(selectedAngle) + "°"}
               onChange={(event) => select(event.target.valueAsNumber)} />
           </label>
           <output aria-live="polite">
-            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{describe(first.samples[current].distance_m)} m · {curves.map((curve) => {
+            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{describe(first.samples[current].distance_m)} m · {series.map((curve) => {
               const value = curve.samples[current].value
               return `${curve.label} ${value === null ? 'no value' : `${describe(value)} ${graphUnit}`}`
             }).join(' · ')}

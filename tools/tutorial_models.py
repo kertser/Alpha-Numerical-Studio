@@ -18,6 +18,22 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "vent-panel": Tutorial(
+        "Vented enclosure panel", "Plate bending", "Stationary", 15,
+        "Estimate the transverse deflection of a 240 × 160 mm aluminium panel under a sustained 3g acceleration. "
+        "The 1.5 mm sheet has eight punched slots, a central web and corner reliefs. The perimeter is bonded "
+        "to a rigid frame. Air slots remain free. The load is the sheet mass per area times acceleration.",
+        "The original sheet carries 119.19 Pa over the remaining metal. The central web deflects about "
+        "8.65 µm at midspan. The peak is about 8.70 µm. Refining the mesh from 3 to 2 mm changes the central "
+        "value by less than 1%. This linear plate model excludes local fastener loads and dynamic resonance.",
+        ("Inspect the slot chamfers and sheet gauge. Check that the outer eight edges are clamped and slot edges are free.",
+         "Check the load expression. Build the mesh and solve the stationary study.",
+         "In Results open Plot options. Set Shape to Auto, enable Reference outline and apply the shape. "
+         "Compare with Physical at 1×. Only the displayed height is magnified.",
+         "Evaluate the Central web deflection tutorial plot. Compare 40 and 120 mm along the line to check symmetry.",
+         "Set the maximum mesh size to 2 mm. Rebuild and solve. Compare the two central deflections at 80 mm."),
+        "vent-panel", "Intermediate", "Engineering tutorials",
+    ),
     "flow-cell": Tutorial(
         "UV flow cell", "Flow, particles and ray optics", "OpenFOAM 14 and spectral tracing", 25,
         "Estimate radiant exposure in a water-filled flow cell. A central support splits the flow under a UV "
@@ -350,6 +366,7 @@ def author(service, key):
         "current": ("ec", .04, .01, .01),
         "column": ("spf", .04, .01, .01),
         "duct": ("acpr", 1., .05, None),
+        "vent-panel": ("plate", .24, .16, None),
         "plate": ("plate", 1., 1., None),
         "scalar": ("pde", .04, .01, .01),
         "electrolyte": ("cd", .001, .00004, .00004),
@@ -373,7 +390,20 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "flow-cell":
+    if key == "vent-panel":
+        edit("parameters", rows=[dict(name="gauge", expr="1.5[mm]"), dict(name="cut", expr="4[mm]"),
+                                 dict(name="sheetDensity", expr="2700[kg/m^3]")])
+        panel = outline([(0, 12), (12, 0), (228, 0), (240, 12), (240, 148),
+                         (228, 160), (12, 160), (0, 148)], title="Corner reliefs")
+        slots = []
+        for i, (x, y) in enumerate((x, y) for x in (25, 139) for y in (31, 59, 87, 115)):
+            points = [(x, f"{y}[mm]+cut"), (f"{x}[mm]+cut", y), (f"{x+76}[mm]-cut", y),
+                      (x+76, f"{y}[mm]+cut"), (x+76, f"{y+14}[mm]-cut"),
+                      (f"{x+76}[mm]-cut", y+14), (f"{x}[mm]+cut", y+14), (x, f"{y+14}[mm]-cut")]
+            slots.append(outline(points, title=f"Air slot {i+1}"))
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[panel], tools=slots)),
+              "Perforated sheet")
+    elif key == "flow-cell":
         edit("parameters", rows=[dict(name="depth", expr="6[mm]"), dict(name="rib", expr="3[mm]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Flow cell plan")
         cell = outline([(0, -4), (5, -4), (13, -10), (27, -10), (35, -4), (40, -4),
@@ -629,6 +659,15 @@ def author(service, key):
         assign("acpr.pressure", left, p0="1[Pa]")
         assign("acpr.soft", right)
         edit("configure-frequency", study=study, frequencies=["100[Hz]"])
+    elif key == "vent-panel":
+        edges = [e["number"] for e in build["entities"]["boundary"]
+                 if e["bounds"][0] < .02 or e["bounds"][1] < .02
+                 or e["bounds"][3] > .22 or e["bounds"][4] > .14]
+        require(len(edges) == 8 and len(build["entities"]["boundary"]) == 72, "tutorial-topology")
+        assign("material", [1], E="70[GPa]", nu="0.3", rho="sheetDensity")
+        assign("plate.lemm", [], h="gauge")
+        assign("plate.clamped", edges)
+        assign("plate.load", [1], q="sheetDensity*gauge*29.43[m/s^2]")
     elif key == "plate":
         assign("material", [1], E="70[GPa]", nu="0.3", rho="2700")
         assign("plate.lemm", [], h="10[mm]")
@@ -675,7 +714,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

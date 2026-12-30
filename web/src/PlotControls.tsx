@@ -62,6 +62,7 @@ export function PlotControls({
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain'
+  const plotField = layer.mirrored ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
   const anchor = useRef<number | null>(null)
@@ -176,7 +177,7 @@ export function PlotControls({
                 </button>
               </>
             )}
-            {((manifest && !planar) || manifest?.deformationField || layer.deformation || layer.source.evaluation) && (
+            {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
               <ToolOptions label="Plot options">
                 {manifest && !planar && (
                   <div className="row wrap">
@@ -310,6 +311,7 @@ export function PlotControls({
                       Reference outline
                     </label>
                     <button type="submit">Apply shape</button>
+                    {planar && <small>Plate midsurface · only transverse displacement is shown.</small>}
                     {manifest && (
                       <output>
                         {short(manifest.deformationFactor ?? 0)}×{' '}
@@ -321,8 +323,9 @@ export function PlotControls({
                     )}
                   </form>
                 )}
-                {layer.source.evaluation && (
+                {plotField && (
                   <ProjectPlot
+                    evaluation={plotField}
                     client={client}
                     layer={layer}
                     style={style}

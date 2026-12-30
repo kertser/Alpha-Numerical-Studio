@@ -256,13 +256,11 @@ def render_data(service: Service, request: Scene) -> bytes:
         require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
         blob = service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
-            from studio.engineering.fields import frame_result
+            from studio.engineering.fields import frame_result, shape_field
             frame = frame_result(job["result"], request.frame)
             source = frame["source"]
             if source["quantity"].get("configuration") != "moving":
-                deformation_field = next((item for item in frame.get("fields", [])
-                                          if item["dimension"] == 3 and item["name"] in
-                                          ("displacement", "mode_shape", "displacement_phasor")), None)
+                deformation_field = shape_field(frame)
                 if deformation_field:
                     info["deformationField"] = deformation_field["name"]
             require(source["artifact"] == request.artifact and source["run"] == request.run
@@ -283,8 +281,16 @@ def render_data(service: Service, request: Scene) -> bytes:
                     source = evaluated
                 else:
                     require(evaluated["field_hash"] == source["field_hash"], "field-mismatch")
+                    info["plotEvaluation"] = selected.model_dump()
             else:
                 topo, temp = solution(blob, source)
+                # Link a default stationary scalar only to its own sealed field.
+                for record in frame.get("fields", ()):
+                    if (not record["components"] and record["name"] == source["quantity"]["field"]
+                            and record["hash"] == source["field_hash"] and record["mesh"] == source["mesh_hash"]):
+                        info["plotEvaluation"] = dict(field=record["name"], checksum=record["hash"],
+                                                      name=record["name"], derived=False)
+                        break
         else:
             require(not request.evaluation and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))

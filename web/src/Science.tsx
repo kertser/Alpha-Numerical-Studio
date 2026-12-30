@@ -3469,6 +3469,16 @@ export function AssetView({
             epoch.current++
             return
           }
+          if ('deformation' in options && manifest?.surface === 'domain' && !!options.deformation !== !!display.deformation) {
+            if (options.deformation) {
+              wholeMeshPose.current = camera.current
+              camera.current = undefined
+            } else {
+              camera.current = wholeMeshPose.current
+              wholeMeshPose.current = undefined
+            }
+            setPose(camera.current)
+          }
           if (options.qualityBins && !display.qualityBins) {
             wholeMeshPose.current = camera.current
             camera.current = undefined

@@ -69,3 +69,13 @@ export function matchesField(
 // Keep archive expressions and machine-readable exports in their native syntax.
 export const displayUnit = (unit: string) =>
   unit.replace(/\^([23])(?![\d.])/g, (_, power) => power === '2' ? '²' : '³')
+
+// One shared scale per chart. Stored limits, samples and exports stay in SI.
+export function chartScale(unit: string, peak: number): [string, number] {
+  if (unit === 'm' && peak > 0) {
+    if (peak < 1e-6) return ['nm', 1e9]
+    if (peak < .001) return ['µm', 1e6]
+    if (peak < 1) return ['mm', 1000]
+  }
+  return [displayUnit(unit), 1]
+}

@@ -15549,17 +15549,19 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/scene.py"
+    "web/scene.py",
+    "studio/engineering/fields.py",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
   },
   "node:plate.load": {
    "main": {
@@ -15594,17 +15596,19 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/scene.py"
+    "web/scene.py",
+    "studio/engineering/fields.py",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
   },
   "node:plate.free": {
    "main": {
@@ -15918,17 +15922,19 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/scene.py"
+    "web/scene.py",
+    "studio/engineering/fields.py",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
   },
   "node:es.ccm": {
    "main": {
@@ -31133,8 +31139,8 @@
    },
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
-   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png",
+   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/vent-shape.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -31145,9 +31151,11 @@
     "web/src/tutorialAnalysis.ts",
     "tools/review_updates.py",
     "web/src/ExposurePairs.tsx",
-    "studio/core/backends/openfoam/convert.py"
+    "studio/core/backends/openfoam/convert.py",
+    "studio/engineering/fields.py",
+    "web/src/Viewport.tsx"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
   },
   "file:tools/development.py": {
    "baseline": {

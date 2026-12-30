@@ -1,4 +1,4 @@
-import { displayUnit } from './fieldCatalogue'
+import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
 import { metricNames, sameMap } from './scene'
@@ -269,7 +269,6 @@ export function Viewport(props: Props) {
   const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux' }[layer.optical.quantity]
     : fieldTitle(layer.source)
   const unit = thermal ? displayUnits.unit : field?.unit ?? 'W/m²'
-  const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const [instance, restart] = useState(0),
     [ready, setReady] = useState(false),
     [failure, setFailure] = useState(''),
@@ -501,6 +500,12 @@ export function Viewport(props: Props) {
   )
   const mode = style.mode === 'Temperature' && record
   const values = loaded ? frame?.scalar : undefined
+  // Keep one legend unit over a playback sequence. Only stationary length
+  // plots adapt their tick labels. Queries and saved limits stay in SI.
+  const length = values && unit === 'm' && field?.study === 'stationary'
+    ? Math.max(Math.abs(values.minimum), Math.abs(values.maximum)) : 0
+  const [legendUnit, multiplier] = chartScale(unit, length)
+  const tick = thermal ? displayUnits.temperature : (x: number) => String(Number((x * multiplier).toPrecision(6)))
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
   const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
@@ -783,6 +788,12 @@ export function Viewport(props: Props) {
                   mode ? 'result' : layer.run ? 'mesh' : 'geometry',
                 )}{' '}
             · {scene.representation}
+            {scene.deformation && scene.deformationFactor !== undefined && (
+              <strong> · {field?.study === 'eigen' ? 'Mode scale' : 'Displacement scale'}{' '}
+                {Number(scene.deformationFactor.toPrecision(6))}×
+                {field?.study === 'freq' && ` · Phase ${scene.deformation.phase_deg}°`}
+              </strong>
+            )}
             {scene.meridian && (scene.mirrored ? ' · Mirrored section · display only' : ' · Radius ≥ 0')}
             {field?.study === 'eigen' && ' · ' + modeLabel(field)}
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
@@ -1107,7 +1118,7 @@ export function Viewport(props: Props) {
             )}
             {mode && values && palette && layer.metric !== 'quality' && (
               <div className="legend">
-                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : displayUnit(unit)}</b>
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : legendUnit}</b>
                 <div
                   className="scale"
                   style={{
@@ -1118,7 +1129,7 @@ export function Viewport(props: Props) {
                   }}
                 >
                   {frame?.contourLevels?.map(value => (
-                    <i key={value} title={temperature(value)} style={{
+                    <i key={value} title={tick(value)} style={{
                       position: 'absolute', width: '100%', borderTop: '1px solid white',
                       bottom: 100 * (value - values.minimum) / (values.maximum - values.minimum) + '%',
                     }} />
@@ -1130,7 +1141,7 @@ export function Viewport(props: Props) {
                       ? Number(
                           (values.maximum - ((values.maximum - values.minimum) * i) / 4).toPrecision(4),
                         )
-                      : temperature(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
+                      : tick(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
                   </span>
                 ))}
               </div>

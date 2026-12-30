@@ -119,6 +119,7 @@ def test_plate_modes(tmp_path, edge):
             result = Author(service).call("run", run=job["run"])["result"]
             series = result["series"]
             assert len(series) == 4
+            check_shape(service, job, 0)
             frequencies.append([row["source"]["quantity"]["frequency_Hz"] for row in series])
             print(edge, frequencies[-1], flush=True)
             for i,row in enumerate(series):
@@ -132,3 +133,33 @@ def test_plate_modes(tmp_path, edge):
             assert frequencies[1][0]/frequencies[0][0] == pytest.approx(2., rel=.01)
         else:
             assert frequencies[0][0] == pytest.approx(35.99/(2*math.pi)*f0, rel=.015)
+
+
+def check_shape(service, job, frame=None):
+    import json
+    import struct
+    import numpy as np
+    from studio.engineering.contracts import Error
+    from web.scene import Scene, render_data
+
+    result = job["result"]
+    source = (result["series"][frame] if frame is not None else result)["source"]
+    def project(shape):
+        request = Scene(version=1, project=service.project, op="scene", revision=job["revision"],
+                        run=job["run"], artifact=source["artifact"], frame=frame, deformation=shape)
+        packet = render_data(service, request)
+        size, = struct.unpack("<I", packet[:4])
+        info = json.loads(packet[4:4+size])
+        assert info["source"] == source
+        points = np.frombuffer(packet, "<f8", offset=4+size, count=3*info["points"]).reshape(-1, 3)
+        return info, points
+
+    _, flat = project(None)
+    info, bent = project(dict(scale="auto", outline=True))
+    assert info["deformationField"] == ("plate_mode" if frame is not None else "deflection")
+    assert info["referenceLines"] > 0 and len(bent) > len(flat)
+    np.testing.assert_array_equal(bent[:len(flat), :2], flat[:, :2])
+    assert np.abs(bent[:, 2]).max() == pytest.approx(.1*np.ptp(flat, axis=0).max())
+    assert not bent[len(flat):, 2].any()
+    with pytest.raises(Error, match="deformation-unavailable"):
+        project(dict(scale=1, phase_deg=90))

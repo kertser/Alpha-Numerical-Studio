@@ -185,7 +185,8 @@ export type Manifest = Geometry &
     cad?: boolean
     elementOrder?: 1 | 2
     elementFamily?: 'quad9'
-    deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor'
+    plotEvaluation?: Evaluation
+    deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'

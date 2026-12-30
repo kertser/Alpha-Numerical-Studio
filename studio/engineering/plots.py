@@ -44,8 +44,7 @@ def execute(db, cmd):
     topo, _, source = fields.projection(cmd, result, row["artifact"], cmd)
     if deformation := cmd.display.deformation:
         frame = fields.frame_result(result, cmd.frame)
-        vector = next((f for f in frame["fields"] if f["dimension"] == 3 and
-                       f["name"] in ("displacement", "mode_shape", "displacement_phasor")), None)
+        vector = fields.shape_field(frame)
         require(vector and source["quantity"]["selection"] == "all domains", "deformation-unavailable")
         query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                 - {"op", "field", "checksum"}),

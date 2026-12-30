@@ -313,6 +313,15 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_panel(rows):
+    for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/fields.py", "web/src/Viewport.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/vent-shape.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_vent_panel"
+        row["limitation"] += " Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
+
+
 def record_flow_cell(rows):
     for key in ("node:results.dose", "node:particle.outlet", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -921,6 +930,7 @@ def inventory(main, extended, baseline):
     record_comparison_profiles(ledger["rows"])
     record_flow_cell(ledger["rows"])
     record_exterior_pressure(ledger["rows"])
+    record_panel(ledger["rows"])
     return ledger
 
 

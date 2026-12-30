@@ -71,3 +71,5 @@ The UV flow cell tutorial combines OpenFOAM Foundation 14, particle tracking, sp
 OpenFOAM tetrahedral fields use a more stable reconstruction near oblique walls. Older archives with extreme nodal pressure display a warning. Use Cell calculations to inspect their native pressures.
 
 Engineering Analysis plots finite-distance acoustic pressure patterns from archived 3D spherical radiation studies with a saved exterior receiver. Switch receiver, plane or radius, save the analysis and export the plot without solving again.
+
+Explore bending in the vented enclosure panel lesson. Display the deflected plate or a bending mode over its reference outline, save the plot directly from Results and inspect small deflections in micrometres on the profile chart.
