@@ -8,6 +8,8 @@ from .storage import event
 
 def validate(display):
     require(not (display.plane and display.deformation), "invalid-deformation")
+    require(not (display.plane and (display.flow or display.divisions)), "invalid-plane")
+    require(not (display.deformation and display.flow), "invalid-deformation")
     try:
         if display.plane:
             length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
@@ -42,6 +44,20 @@ def execute(db, cmd):
     require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
     result = decode(row["result"])
     topo, _, source = fields.projection(cmd, result, row["artifact"], cmd)
+    if cmd.display.divisions or cmd.display.flow:
+        frame = fields.frame_result(result, cmd.frame)
+        record = next(item for item in frame["fields"] if item["name"] == cmd.field)
+        require(record["dimension"] == 2, "invalid-projection")
+        if flow := cmd.display.flow:
+            vector = fields.planar_velocity(frame, record["component"])
+            require(vector and flow.checksum == vector["hash"] and cmd.field in ("velocity", "pressure")
+                    and source["quantity"]["study"] == "stationary"
+                    and source["quantity"]["selection"] == "all domains", "field-mismatch")
+            query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
+                                                    - {"op", "field", "checksum"}),
+                                    op="nodal-statistics", field="velocity", checksum=flow.checksum)
+            require(fields.velocity_overlay(query, result, row["artifact"], topo.nodes * topo.scale) is not None,
+                    "invalid-projection")
     if deformation := cmd.display.deformation:
         frame = fields.frame_result(result, cmd.frame)
         vector = fields.shape_field(frame)

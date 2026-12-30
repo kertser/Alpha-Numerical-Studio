@@ -313,6 +313,13 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_overlay_history(rows):
+    for node in ("arrow", "streamline", "contour"):
+        row = rows["node:plot." + node]
+        row["implementation"] += ["studio/engineering/plots.py", "web/src/ProjectPlot.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/overlay-restore.png"
+
+
 def record_panel(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -931,6 +938,7 @@ def inventory(main, extended, baseline):
     record_flow_cell(ledger["rows"])
     record_exterior_pressure(ledger["rows"])
     record_panel(ledger["rows"])
+    record_overlay_history(ledger["rows"])
     return ledger
 
 

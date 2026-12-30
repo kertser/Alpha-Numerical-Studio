@@ -7576,11 +7576,13 @@
    "state": "Partially qualified",
    "ui": "Results > Contours",
    "scientific": "web/src/isolines.test.mjs",
-   "interaction": "experiments/p3d/design-review/labyrinth-field.png",
+   "interaction": "experiments/p3d/design-review/labyrinth-field.png and experiments/p3d/design-review/overlay-restore.png",
    "implementation": [
     "web/src/isolines.ts",
     "web/src/render.worker.ts",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx"
    ],
    "limitation": "Equispaced interior levels on displayed planar triangles. No high-order reconstruction, arbitrary levels or contour integration. The renderer omits an over-budget overlay in full."
   },
@@ -7738,12 +7740,14 @@
    "state": "Partially qualified",
    "ui": "Results > Velocity",
    "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
-   "interaction": "experiments/p3d/design-review/velocity-arrows.png",
+   "interaction": "experiments/p3d/design-review/velocity-arrows.png and experiments/p3d/design-review/overlay-restore.png",
    "implementation": [
     "web/scene.py",
     "web/src/flowLines.ts",
     "web/src/render.worker.ts",
-    "web/src/FlowControls.tsx"
+    "web/src/FlowControls.tsx",
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx"
    ],
    "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
   },
@@ -7865,12 +7869,14 @@
    "state": "Partially qualified",
    "ui": "Results > Velocity",
    "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity",
-   "interaction": "experiments/p3d/design-review/streamlines.png",
+   "interaction": "experiments/p3d/design-review/streamlines.png and experiments/p3d/design-review/overlay-restore.png",
    "implementation": [
     "web/scene.py",
     "web/src/flowLines.ts",
     "web/src/render.worker.ts",
-    "web/src/FlowControls.tsx"
+    "web/src/FlowControls.tsx",
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx"
    ],
    "limitation": "Native stationary Cartesian planar velocity with pressure or velocity plots. Linearized triangles, bounded steps and seeding. No transient, 3D or cell-field streamlines."
   },

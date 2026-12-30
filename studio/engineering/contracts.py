@@ -616,7 +616,17 @@ class Deformation(Record):
     outline: bool = False
 
 
+class PlotFlow(Record):
+    mode: Literal["arrows", "streamlines"]
+    axis: Literal[0, 1]
+    station: int = Field(gt=0, lt=100)
+    density: Literal[6, 12, 24]
+    checksum: Hash
+
+
 class PlotDisplay(Record):
+    divisions: Literal[4, 8, 12, 20] | None = None
+    flow: PlotFlow | None = None
     plane: PlotPlane | None = None
     deformation: Deformation | None = None
     palette: Literal["Viridis", "Cividis", "Classic Studio", "Blue–red"] = "Viridis"

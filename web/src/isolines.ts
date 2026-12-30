@@ -1,7 +1,7 @@
 // The displayed surface is linear on each rendered triangle. Never bridge
 // holes, weld disconnected domains, or feed display vertices back into probes.
 export const intervals = [4, 8, 12, 20] as const
-export function validIntervals(value: unknown): value is number {
+export function validIntervals(value: unknown): value is (typeof intervals)[number] {
   return intervals.some((n) => value === n)
 }
 

@@ -1014,6 +1014,12 @@ export type Center = number | null;
 export type Outline = boolean;
 export type PhaseDeg = number;
 export type Scale = "auto" | number;
+export type Divisions = (4 | 8 | 12 | 20) | null;
+export type Axis = 0 | 1;
+export type Checksum6 = string;
+export type Density = 6 | 12 | 24;
+export type Mode4 = "arrows" | "streamlines";
+export type Station = number;
 export type Limits = "symmetric" | [number | number, number | number] | null;
 export type Palette = "Viridis" | "Cividis" | "Classic Studio" | "Blue–red";
 export type Contours = 0 | 8;
@@ -1041,7 +1047,7 @@ export type Version50 = 1;
 export type Op85 = "analysis-references";
 export type Project51 = string;
 export type Artifact10 = string;
-export type Checksum6 = string;
+export type Checksum7 = string;
 export type Derived3 = boolean;
 export type Field7 = string;
 export type Frame6 = number | null;
@@ -1280,7 +1286,7 @@ export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
 export type FrequencyHz = number | null;
 export type LoadFactor = number | null;
-export type Mode4 = number | null;
+export type Mode5 = number | null;
 export type Phase = string | null;
 export type Species1 = string | null;
 export type TimeS1 = number | null;
@@ -2200,6 +2206,8 @@ export interface SavePlot {
 export interface PlotDisplay {
   center?: Center;
   deformation?: Deformation | null;
+  divisions?: Divisions;
+  flow?: PlotFlow | null;
   limits?: Limits;
   palette?: Palette;
   plane?: PlotPlane | null;
@@ -2208,6 +2216,13 @@ export interface Deformation {
   outline?: Outline;
   phase_deg?: PhaseDeg;
   scale?: Scale;
+}
+export interface PlotFlow {
+  axis: Axis;
+  checksum: Checksum6;
+  density: Density;
+  mode: Mode4;
+  station: Station;
 }
 export interface PlotPlane {
   contours: Contours;
@@ -2228,7 +2243,7 @@ export interface AnalysisReferences {
 }
 export interface AnalysisField {
   artifact: Artifact10;
-  checksum: Checksum6;
+  checksum: Checksum7;
   derived: Derived3;
   field: Field7;
   frame?: Frame6;
@@ -2651,7 +2666,7 @@ export interface NativeField {
 export interface Axes1 {
   frequency_Hz?: FrequencyHz;
   load_factor?: LoadFactor;
-  mode?: Mode4;
+  mode?: Mode5;
   phase?: Phase;
   species?: Species1;
   time_s?: TimeS1;

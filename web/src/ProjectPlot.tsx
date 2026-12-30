@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import { type Client, explain } from './api'
 import type { Cut, Deformation, Evaluation, Layer } from './scene'
+import { validIntervals } from './isolines'
+import type { FlowStyle } from './flowLines'
 import type { Scale } from './cutView'
 
 type Entry = { version: number; display: PlotDisplay }
@@ -10,15 +12,17 @@ export function ProjectPlot({
   evaluation,
   layer,
   style,
+  velocityHash,
   ready,
   open,
 }: {
   client: Client
   evaluation: Evaluation
   layer: Layer
-  style: Scale
+  velocityHash?: string
+  style: Scale & { divisions?: number; flow?: FlowStyle }
   ready: boolean
-  open: (plane: Cut | undefined, scale: Scale, deformation?: Deformation) => void
+  open: (plane: Cut | undefined, scale: Scale & { divisions?: number; flow?: FlowStyle }, deformation?: Deformation) => void
 }) {
   const { run, revision, artifact, source } = layer
   const mesh = source!.mesh_hash
@@ -62,7 +66,12 @@ export function ProjectPlot({
   async function save() {
     wait(true)
     const cut = layer.cut
+    const { divisions, flow } = style
     const display: PlotDisplay = {
+      divisions: validIntervals(divisions) ? divisions : undefined,
+      flow: velocityHash && flow && (flow.density === 6 || flow.density === 12 || flow.density === 24)
+        ? { ...flow, density: flow.density, checksum: velocityHash }
+        : undefined,
       palette: style.palette,
       limits: style.limits,
       center: style.centerK,
@@ -99,10 +108,18 @@ export function ProjectPlot({
     }
   }
   function restore(i: number) {
-    const { plane, deformation, palette, center, limits } = history[i].display
+    const { plane, deformation, palette, center, limits, divisions, flow } = history[i].display
+    if (flow && flow.checksum !== velocityHash) {
+      notify('The saved velocity field is unavailable for this view.')
+      return
+    }
     open(
       plane ?? undefined,
-      { palette, centerK: center ?? undefined, limits: limits ?? undefined },
+      {
+        palette, centerK: center ?? undefined, limits: limits ?? undefined,
+        divisions: divisions ?? undefined,
+        flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,
+      },
       deformation
         ? {
             scale: deformation.scale ?? 'auto',
@@ -141,6 +158,8 @@ export function ProjectPlot({
               <option key={version} value={i}>
                 v{version} ·{' '}
                 {display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
+                {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
+                {display.flow && ' · ' + display.flow.mode}
               </option>
             ))}
           </select>

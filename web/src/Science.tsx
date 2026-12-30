@@ -49,7 +49,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { fieldTitle, modeLabel, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
+import { fieldTitle, modeLabel, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -3486,16 +3486,20 @@ export function AssetView({
             camera.current = wholeMeshPose.current
             wholeMeshPose.current = undefined
           }
-          project({
+          const next = {
             ...layer,
+            cut: undefined,
             deformation: options.cut ? undefined : display.deformation,
             ...options,
-          })
-          report(undefined)
+          }
+          project(next)
+          if (sceneKey(display) !== sceneKey(next)) report(undefined)
           choose([])
           epoch.current++
           setStyle({
             ...initialStyle,
+            divisions: style.divisions,
+            flow: style.flow,
             limits: style.limits,
             palette: style.palette,
             centerK: style.centerK,

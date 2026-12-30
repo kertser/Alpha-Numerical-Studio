@@ -383,6 +383,19 @@ def verified_array(cmd, result, blob):
         yield sol, record, array, source
 
 
+def planar_velocity(frame, component):
+    return next((r for r in frame.get("fields", []) if r["name"] == "velocity" and
+                 r["layout"] == "native" and r["dimension"] == 2 and r["components"] == ["x", "y", "z"]
+                 and r["unit"] == "m/s" and r["component"] == component), None)
+
+
+def velocity_overlay(query, result, blob, xyz):
+    with verified_array(query, result, blob) as (sol, _, uvw, _):
+        require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
+        if not sol.meta.get("axi") and not sol.moving and np.all(uvw[:, 2] == 0):
+            return uvw[:, :2]
+
+
 def selected_column(record, values, nodes, selection):
     for name, column, derived in nodal_columns(record, values, nodes):
         if name == selection.name and derived == selection.derived:

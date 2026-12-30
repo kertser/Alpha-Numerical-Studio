@@ -6800,6 +6800,35 @@
           ],
           "default": null
         },
+        "divisions": {
+          "anyOf": [
+            {
+              "enum": [
+                4,
+                8,
+                12,
+                20
+              ],
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Divisions"
+        },
+        "flow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlotFlow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "limits": {
           "anyOf": [
             {
@@ -6852,6 +6881,56 @@
         }
       },
       "title": "PlotDisplay",
+      "type": "object"
+    },
+    "PlotFlow": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "enum": [
+            0,
+            1
+          ],
+          "title": "Axis",
+          "type": "integer"
+        },
+        "checksum": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Checksum",
+          "type": "string"
+        },
+        "density": {
+          "enum": [
+            6,
+            12,
+            24
+          ],
+          "title": "Density",
+          "type": "integer"
+        },
+        "mode": {
+          "enum": [
+            "arrows",
+            "streamlines"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "station": {
+          "exclusiveMaximum": 100,
+          "exclusiveMinimum": 0,
+          "title": "Station",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "axis",
+        "station",
+        "density",
+        "checksum"
+      ],
+      "title": "PlotFlow",
       "type": "object"
     },
     "PlotHistory": {

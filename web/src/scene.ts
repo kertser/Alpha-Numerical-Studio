@@ -545,3 +545,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
 }
 
 export type FrameRequest = { id: string; index: number; accept: (frame: Frame) => void }
+
+// A palette or overlay edit only repaints an existing scene. Its verified
+// metadata remains current until a new scene transfer is actually requested.
+export function sceneKey(layer: Layer) {
+  return JSON.stringify([
+    layer.source?.quantity.frame, layer.source?.field_hash, layer.cut, layer.metric,
+    layer.optical, layer.mirrored, layer.qualityBins, layer.deformation, layer.source?.evaluation,
+  ]) + (layer.build || layer.run || 'cad' + layer.revision)
+}

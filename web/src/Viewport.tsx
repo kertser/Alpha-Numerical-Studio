@@ -1,7 +1,7 @@
 import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, ToolOptions } from './EngineeringForm'
 import { fieldTitle, modeLabel } from './scene'
-import { metricNames, sameMap } from './scene'
+import { metricNames, sameMap, sceneKey } from './scene'
 import { Guide } from './Inspection'
 import { cadCursor } from './cursors'
 import { useDisplay } from './Display'
@@ -408,19 +408,7 @@ export function Viewport(props: Props) {
     }
     return () => view.current?.dispose()
   }, [instance])
-  const key =
-    JSON.stringify([
-      layer.source?.quantity.frame,
-      layer.source?.field_hash,
-      layer.cut,
-      layer.metric,
-      layer.optical,
-      layer.mirrored,
-      layer.qualityBins,
-      layer.deformation,
-      layer.source?.evaluation,
-    ]) +
-    (layer.build || layer.run || 'cad' + layer.revision) +
+  const key = sceneKey(layer) +
     '/' +
     (props.cad?.context.map((l) => l.build).join() || '')
   useEffect(() => {

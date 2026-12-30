@@ -328,7 +328,8 @@ export function PlotControls({
                     evaluation={plotField}
                     client={client}
                     layer={layer}
-                    style={style}
+                    style={{ ...style, divisions: planar ? divisions : undefined, flow }}
+                    velocityHash={manifest?.velocityHash}
                     ready={!!manifest && (!layer.cut || !!s)}
                     open={(plane, scale, deformation) => {
                       if (plane) apply(plane, scale)

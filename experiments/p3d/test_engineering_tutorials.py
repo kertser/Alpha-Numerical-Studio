@@ -278,6 +278,20 @@ def verify_velocity(service, job):
     header = 4 + int.from_bytes(plain[:4], "little")
     assert plain[header:] == packet[start:start+32*n] + packet[start+48*n:]
 
+    from studio.engineering.contracts import Error, uid
+    a = Author(service)
+    address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                   mesh=source["mesh_hash"], **meta["plotEvaluation"])
+    previous = a.call("plot-history", **address)["revisions"]
+    version = previous[0]["version"] if previous else 0
+    flow = dict(mode="streamlines", density=12, station=83, axis=0, checksum=velocity["hash"])
+    display = dict(divisions=12, flow=flow, palette="Viridis")
+    with pytest.raises(Error, match="field-mismatch"):
+        a.call("save-plot", **address, key=uid(), previous=version,
+               display=dict(display, flow=dict(flow, checksum="0"*64)))
+    a.call("save-plot", **address, key=uid(), previous=version, display=display)
+    assert a.call("plot-history", **address)["revisions"][0] == dict(version=version+1, display=display)
+
 
 def verify_meridian(service, job, axial=True):
     import json

@@ -417,20 +417,16 @@ def render_data(service: Service, request: Scene) -> bytes:
             and source["quantity"]["study"] == "stationary"
             and (request.evaluation.field if request.evaluation else source["quantity"]["field"]) in ("pressure", "velocity")
             and not request.mirrored and not projected and source["quantity"]["selection"] == "all domains"):
-        from studio.engineering.fields import verified_array
-        vector = next((r for r in frame.get("fields", []) if r["name"] == "velocity" and
-                       r["layout"] == "native" and r["dimension"] == 2 and r["components"] == ["x", "y", "z"]
-                       and r["unit"] == "m/s" and r["component"] == info["component"]), None)
+        from studio.engineering.fields import planar_velocity, velocity_overlay
+        vector = planar_velocity(frame, info["component"])
         # Preserve the scalar view if the optional vector array cannot fit.
         if vector and 48*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
             query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                     artifact=request.artifact, mesh=source["mesh_hash"],
                                     field="velocity", checksum=vector["hash"])
-            with verified_array(query, job["result"], blob) as (sol, _, uvw, _):
-                require(np.array_equal(xyz, sol.topo.nodes*sol.scale), "mesh-mismatch")
-                if not sol.meta.get("axi") and not sol.moving and np.all(uvw[:, 2] == 0):
-                    info["velocityHash"] = vector["hash"]
-                    velocity = uvw[:, :2]
+            velocity = velocity_overlay(query, job["result"], blob, xyz)
+            if velocity is not None:
+                info["velocityHash"] = vector["hash"]
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))
