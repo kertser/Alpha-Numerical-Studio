@@ -80,6 +80,15 @@ export function PlotControls({
     update({ metric: 'quality', qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
+  const iso = layer.cut?.level
+  const bounds = manifest?.volumeRange
+  const [levelText, editLevel] = useState<string>()
+  const nativeUnit = field?.unit || 'K'
+  function drawLevel(level: number) {
+    if (!Number.isFinite(level) || (bounds && !(bounds[0] < level && level < bounds[1])))
+      return notify('Enter a level strictly inside the nodal range.')
+    apply({ ...draft, level, contours: 0, outline: iso == null || !!layer.cut?.outline })
+  }
   const [offsetText, enterOffset] = useState<string>()
   const span = layer.cut?.normal.join() === draft.normal.join() ? s?.span_m : undefined
   const distance = span ? span[0] + draft.position * (span[1]-span[0]) : undefined
@@ -99,7 +108,8 @@ export function PlotControls({
     if (
       !c ||
       typeof c.position !== 'number' ||
-      Object.keys(c).some((k) => !['normal', 'position', 'contours', 'outline'].includes(k)) ||
+      Object.keys(c).some((k) => !['normal', 'position', 'contours', 'outline', 'level'].includes(k)) ||
+      (c.level !== undefined && (!Number.isFinite(c.level) || c.contours !== 0)) ||
       !Array.isArray(c.normal) ||
       c.normal.length !== 3 ||
       !c.normal.every(Number.isFinite) ||
@@ -113,6 +123,7 @@ export function PlotControls({
     }
     notify('')
     enterOffset(undefined)
+    editLevel(undefined)
     change(c)
     update({ cut: c, scale })
   }
@@ -137,7 +148,7 @@ export function PlotControls({
         new Blob([rows.join('\n')], { type: 'text/csv' }),
         (thermal ? 'temperature' : title.replaceAll(' ', '_')) +
           (field && field.study !== 'stationary' ? '-frame-' + field.frame : '') +
-          '-cut-r' +
+          (iso != null ? '-isosurface-r' : '-cut-r') +
           layer.revision +
           '-' +
           layer.run +
@@ -183,9 +194,16 @@ export function PlotControls({
                 >
                   Surface
                 </button>
-                <button aria-pressed={!!layer.cut} onClick={() => apply(draft)}>
+                <button aria-pressed={!!layer.cut && iso == null} onClick={() => apply({ ...draft, level: undefined })}>
                   Cut plane
                 </button>
+                {bounds && (
+                  <button aria-pressed={iso != null} disabled={bounds[0] === bounds[1]}
+                    title={bounds[0] === bounds[1] ? 'The field is constant' : 'Show an equal-value surface inside this volume'}
+                    onClick={() => drawLevel(iso ?? bounds[0] / 2 + bounds[1] / 2)}>
+                    Isosurface
+                  </button>
+                )}
               </>
             )}
             {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
@@ -241,7 +259,7 @@ export function PlotControls({
                       )
                     }
                   >
-                    Export cut
+                      {iso != null ? "Export isosurface" : "Export cut"}
                   </button>
                 )}
                 {!!(manifest?.deformationField || layer.deformation) && !layer.cut && (
@@ -354,7 +372,35 @@ export function PlotControls({
               </ToolOptions>
             )}
           </div>
-          {layer.cut && (
+          {layer.cut && iso != null && (
+            <>
+              <form className="row wrap" onSubmit={event => {
+                event.preventDefault()
+                drawLevel(levelText === undefined ? iso : levelText.trim() ? Number(levelText) : NaN)
+              }}>
+                <label>
+                  Level ({nativeUnit})
+                  <input type="number" step="any" required className="iso-value"
+                    value={levelText ?? iso} onChange={e => { editLevel(e.target.value); notify('') }} />
+                </label>
+                <button type="submit">Apply level</button>
+                <label>
+                  <input type="checkbox" checked={layer.cut.outline}
+                    onChange={e => update({ cut: { ...layer.cut!, outline: e.target.checked } })} />
+                  Original outline
+                </label>
+                <button type="button" disabled={!s} onClick={csv}>Isosurface CSV</button>
+              </form>
+              {s && bounds && (
+                <output>
+                  {title} · {temperature(iso)} {unit}　Area {displayUnits.number(s.area)} m²　· Nodal range{' '}
+                  {bounds.map(displayUnits.number).join(' to ')} {nativeUnit} ·{' '}
+                  {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'} · Shaded
+                </output>
+              )}
+            </>
+          )}
+          {layer.cut && iso == null && (
             <>
               <div className="row wrap">
                 {Object.entries(planes).map(([name, normal]) => (

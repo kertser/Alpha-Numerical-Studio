@@ -9,3 +9,5 @@ The twin-driver tutorial opens facing the two pistons. Show or hide the radiatio
 Try Twin-fin liquid cold plate in Engineering tutorials. Inspect the heated wakes in a temperature cut and compare outlet flow with the power supplied through the fin walls. Boundary temperature integrals now include flow and mixed temperature for matching 3D velocity fields on straight triangular end faces. Use the coordinate selector to choose an inlet or outlet.
 
 In Ray Tracing, paste a separate absorption or extinction table under Medium absorption. Check its graph and wavelength coverage before solving. The report lists the data source and absorption at each wavelength. Extinction affects bulk loss only.
+
+In Results, choose Isosurface on a 3D tetrahedral solution. Enter a value in field units, inspect its area and export triangles to CSV. Save the view from Plot options. Try 293.6 K in the cold plate tutorial. Quadratic elements use linear subdivisions through the midside nodes.

@@ -7443,6 +7443,21 @@
             "title": "Contours",
             "type": "integer"
           },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
           "normal": {
             "items": {
               "anyOf": [

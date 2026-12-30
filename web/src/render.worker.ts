@@ -219,7 +219,8 @@ function load(data: Surface) {
   if (data.temp) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
-    const range = t.getRange(0)
+    // The level itself is constant. Use the whole nodal range for its colour.
+    const range = data.m.cut?.level != null && data.m.volumeRange ? data.m.volumeRange : t.getRange(0)
     scalar = { dataMin: range[0], dataMax: range[1], ...colorLimits(range[0], range[1]) }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
@@ -440,9 +441,12 @@ function display(next: Style, selected: number[]) {
     )
   }
   main.actor.setVisibility(+(next.visible && !!opaqueCount))
-  main.prop.setLighting(!field)
-  main.prop.setAmbient(0.28)
-  main.prop.setDiffuse(0.73)
+  // A single level has uniform colour. Light only this constant-value
+  // surface to reveal its depth without shading quantitative field maps.
+  const isosurface = field && scene.m.cut?.level != null
+  main.prop.setLighting(!field || isosurface)
+  main.prop.setAmbient(isosurface ? 0.52 : 0.28)
+  main.prop.setDiffuse(isosurface ? 0.48 : 0.73)
   main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.64, 0.76, 0.82]))
   main.mapper.setScalarVisibility(+field)
   main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)

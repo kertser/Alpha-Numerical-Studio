@@ -10,6 +10,7 @@ from studio.engineering.service import Service
 
 
 @pytest.mark.parametrize("options,reason", [
+    (dict(plane=dict(normal=[1,0,0], position=.5, contours=8, outline=True, level=300)), "invalid-isosurface"),
     (dict(limits=[1, 1]), "invalid-range"),
     (dict(limits=[2**54, 2**54+1]), "invalid-range"),
     (dict(limits=[-1e308, 1e308]), "invalid-range"),

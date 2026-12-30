@@ -377,6 +377,18 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
 
 
+def record_isosurfaces(rows):
+    for key in ("node:plot.isosurface", "register:L6"):
+        rows[key].update(
+            state="Partially qualified", ui="Results > Isosurface > Apply level",
+            implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx",
+                            "web/src/ProjectPlot.tsx", "studio/engineering/plots.py"],
+            scientific="experiments/p3b2/test_projection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate",
+            interaction="experiments/p3d/design-review/cold-plate-isotherm.png",
+            limitation="One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells "
+                       "per tet10, no higher-order reconstruction. Area refers to the displayed triangles.")
+
+
 def record_bulk_loss(rows):
     for key in ("node:optics.medium", "register:O2"):
         row = rows[key]
@@ -1165,6 +1177,7 @@ def inventory(main, extended, baseline):
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])
     record_bulk_loss(ledger["rows"])
+    record_isosurfaces(ledger["rows"])
     return ledger
 
 

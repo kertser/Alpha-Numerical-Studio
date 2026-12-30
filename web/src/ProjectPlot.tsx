@@ -80,6 +80,7 @@ export function ProjectPlot({
         ? {
             normal: [cut.normal[0], cut.normal[1], cut.normal[2]],
             position: cut.position,
+            level: cut.level,
             contours: cut.contours === 8 ? 8 : 0,
             outline: cut.outline,
           }
@@ -157,7 +158,7 @@ export function ProjectPlot({
             {history.map(({ version, display }, i) => (
               <option key={version} value={i}>
                 v{version} ·{' '}
-                {display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
+                {display.plane?.level != null ? 'Isosurface · ' + display.plane.level : display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
                 {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
                 {display.flow && ' · ' + display.flow.mode}
               </option>

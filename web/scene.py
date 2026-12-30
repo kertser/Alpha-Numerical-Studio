@@ -21,6 +21,7 @@ from studio.engineering.contracts import Record, Deformation, Key, NodalStatisti
 
 
 class Cut(Record):
+    level: float | None = None
     normal: list[float] = Field(min_length=3, max_length=3)
     position: float = Field(gt=0, lt=1)
     contours: int = Field(default=0, ge=0, le=12)
@@ -285,8 +286,11 @@ def render_data(service: Service, request: Scene) -> bytes:
             else:
                 topo, temp = solution(blob, source)
                 # Link a default stationary scalar only to its own sealed field.
+                field = source["quantity"]["field"]
+                primary = "temperature" if field == "T" else field
                 for record in frame.get("fields", ()):
-                    if (not record["components"] and record["name"] == source["quantity"]["field"]
+                    if (not record["components"] and record["name"] == primary
+                            and record["unit"] == source["quantity"]["unit"]
                             and record["hash"] == source["field_hash"] and record["mesh"] == source["mesh_hash"]):
                         info["plotEvaluation"] = dict(field=record["name"], checksum=record["hash"],
                                                       name=record["name"], derived=False)
@@ -298,8 +302,10 @@ def render_data(service: Service, request: Scene) -> bytes:
         if topo.sdim == 2:
             if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
                 info["elementFamily"] = "quad9"
+        if source and topo.sdim == 3:
+            info["volumeRange"] = [float(temp.min()), float(temp.max())]
         if request.cut and not source:
-            require(not request.cut.contours and not request.cut.outline and topo.sdim == 3,
+            require(request.cut.level is None and not request.cut.contours and not request.cut.outline and topo.sdim == 3,
                     "invalid-mesh-section")
             mesh_section = request.cut
         if request.worst is None:
@@ -338,9 +344,10 @@ def render_data(service: Service, request: Scene) -> bytes:
                 require(topo.sdim == 3, "volume-required")
                 require(source, "missing-solution")
                 c = request.cut
+                require(c.level is None or not c.contours, "invalid-isosurface")
                 skeleton = outline(xyz, tri, face) if c.outline else None
-                xyz, tri, face, temp, info["section"] = cut(topo, temp, c.normal, c.position)
-                info["cut"] = c.model_dump()
+                xyz, tri, face, temp, info["section"] = cut(topo, temp, c.normal, c.position, level=c.level)
+                info["cut"] = c.model_dump(exclude_none=True)
                 owners = {str(int(i)): None for i in np.unique(face)}
                 signatures = {k: digest([source["mesh_hash"], k, info["cut"]]) for k in owners}
                 lines = np.empty((0,2), dtype=int)
@@ -363,7 +370,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     if request.qualityBins is not None:
                         info["qualityBins"] = request.qualityBins
                     if mesh_section:
-                        info["cut"] = mesh_section.model_dump()
+                        info["cut"] = mesh_section.model_dump(exclude_none=True)
                     tri = np.arange(len(xyz)).reshape(-1, 3)
                     owners = {str(int(i)): None for i in np.unique(face)}
                     signatures = {k: digest([request.artifact, k, request.qualityBins, info.get("cut")]) for k in owners}
@@ -441,6 +448,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
                     world="m", representation=("Exterior optical triangles" if request.optical else
                                                   ("Native minSICN section" if request.metric else "Mesh section") if mesh_section else
+                                                  ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
+                                                  if request.cut and request.cut.level is not None else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else

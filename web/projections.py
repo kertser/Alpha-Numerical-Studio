@@ -7,7 +7,7 @@ SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
                 [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
 
 
-def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
+def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None):
     grid = topo.bulk_grid()
     order = topo.order
     require((order == 1 and set(grid.celltypes) == {10}) or
@@ -20,7 +20,15 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     d = xyz @ normal
     span = [float(d.min()), float(d.max())]
     offset = span[0] + fraction * (span[1] - span[0])
+    if level is not None:
+        require(cell_values is None and keep is None and np.isfinite(level) and
+                values.min() < level < values.max(), "invalid-isosurface")
+        # Linear scalar within each display subcell. The original nodal field
+        # remains intact for measurements. Equality belongs to the low side.
+        d = np.asarray(values, dtype=float).copy()
+        offset = float(level)
     d -= offset
+    require(np.isfinite(d).all(), "invalid-projection")
     data = np.column_stack((xyz, values))
     cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
     # Split each element independently. No welding across interfaces or holes.
@@ -31,6 +39,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     cells = cells[hit]
     domains = np.asarray(grid.cell_data["dom"])[hit]
     pieces, ids, parents, count = [], [], [], 0
+    coincident = set()
     for sub in ([[0,1,2,3]] if order == 1 else SUB):
         tet = cells[:, sub]
         positive = d[tet] > 0
@@ -39,8 +48,18 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
             rows = positive.sum(1) == n
             if not rows.any():
                 continue
+            if level is not None and n == 1:
+                # A local minimum may lie exactly on a shared face. Count it
+                # once by topology, never by coordinates across disjoint parts.
+                on_face = rows & (d[ordered[:, :3]] == 0).all(axis=1)
+                for i in np.flatnonzero(on_face):
+                    face = tuple(sorted(ordered[i, :3]))
+                    if face in coincident:
+                        rows[i] = False
+                    coincident.add(face)
             a, b, c, e = ordered[rows].T
             def cross(i, j):
+                require(np.isfinite(d[i] - d[j]).all(), "invalid-projection")
                 t = d[i] / (d[i] - d[j])
                 return data[i] + (data[j] - data[i]) * t[:, None]
             if n == 2:
@@ -65,11 +84,15 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None):
     require(good.any(), "empty-section")
     facets, area = facets[good], area[good]
     temp = facets[:, :, 3]
+    if level is not None:
+        temp.fill(level)
     if cell_values is not None:
         native = np.concatenate(parents)[good]
         temp = np.repeat(cell_values[native, None], 3, axis=1)
     stats = dict(area=float(area.sum()), mean=float(np.average(temp.mean(1), weights=area)),
                  span_m=span, offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
+    if level is not None:
+        stats = dict(area=float(area.sum()), level=float(level), minimum=float(level), maximum=float(level))
     if cell_values is not None:
         stats["nativeElements"] = len(np.unique(native))
     return (facets[:, :, :3].reshape(-1, 3), np.arange(len(facets)*3).reshape(-1,3),

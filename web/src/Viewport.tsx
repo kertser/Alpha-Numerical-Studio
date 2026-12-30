@@ -437,7 +437,7 @@ export function Viewport(props: Props) {
         v.pending = []
         // An overhead view exposes both flow passages and the window support.
         const plan = latest.current.cad?.local || document.documentElement.dataset.tutorial === 'flow-cell'
-        const normal = layer.source && layer.cut?.normal
+        const normal = layer.source && layer.cut?.level == null && layer.cut?.normal
         if (!c && latest.current.cad && !latest.current.cad.local &&
             document.documentElement.dataset.tutorial === 'twin-driver') {
           // Look towards the baffle from +Z, retaining the depth of the projecting pistons.
@@ -811,7 +811,7 @@ export function Viewport(props: Props) {
               ? layer.metric
                 ? metricNames[layer.metric]
                 : layer.cut
-                  ? 'Cut plane · ' + (thermal ? 'Temperature' : title)
+                  ? (layer.cut.level != null ? 'Isosurface · ' : 'Cut plane · ') + (thermal ? 'Temperature' : title)
                   : thermal
                     ? 'Temperature · T'
                     : title

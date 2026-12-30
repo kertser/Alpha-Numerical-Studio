@@ -771,3 +771,30 @@ def test_cold_plate(tmp_path):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         verify_cold_plate(editor, job)
+        assert verify_isotherm(editor, job) > 0
+
+
+def verify_isotherm(editor, job):
+    import json
+    from web.scene import Scene, render_data
+    result = job["result"]
+    temperature = next(row for row in result["fields"] if row["name"] == "temperature")
+    surface = dict(normal=[1,0,0], position=.5, level=293.6, outline=True, contours=0)
+    request = Scene(op="scene", version=1, project=editor.s.project, run=job["run"], revision=job["revision"],
+                    artifact=result["source"]["artifact"], cut=surface)
+    packet = render_data(editor.s, request)
+    start = 4 + int.from_bytes(packet[:4], "little")
+    meta = json.loads(packet[4:start])
+    assert meta["source"]["quantity"]["field"] == "T"
+    assert meta["plotEvaluation"] == dict(field="temperature", checksum=temperature["hash"],
+                                           name="temperature", derived=False)
+    assert meta["cut"] == surface and meta["section"]["level"] == 293.6
+    n = meta["points"]
+    triangles = np.frombuffer(packet, "<i4", 3*meta["triangles"], start+32*n).reshape(-1, 3)
+    values = np.frombuffer(packet, "<f8", n, start+24*n)
+    np.testing.assert_equal(values[triangles], 293.6)
+    xyz = np.frombuffer(packet, "<f8", 3*n, start).reshape(-1, 3)
+    a, b, c = xyz[triangles].transpose(1,0,2)
+    area = np.linalg.norm(np.cross(b-a, c-a), axis=1).sum()/2
+    assert area == pytest.approx(meta["section"]["area"], rel=1e-12)
+    return area

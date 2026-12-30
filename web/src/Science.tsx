@@ -3544,7 +3544,8 @@ export function AssetView({
             wholeMeshPose.current = undefined
           }
           if (!display.cut && !display.metric) surfaceEdges.current = style.edges
-          if (display.source && options.cut?.normal.join() !== display.cut?.normal.join()) {
+          if (display.source && (options.cut?.normal.join() !== display.cut?.normal.join() ||
+              (options.cut?.level != null) !== (display.cut?.level != null))) {
             if (!display.cut) surfacePose.current = camera.current
             camera.current = options.cut ? undefined : surfacePose.current
             setPose(camera.current)

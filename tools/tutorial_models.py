@@ -31,11 +31,15 @@ TUTORIALS = {
          "In Physics check the inlet at 293.15 K, waterSpeed and Nonisothermal Flow. Build the mesh and solve.",
          "In Results inspect the mid-depth temperature cut. Follow the two warm wakes as the streams merge. "
          "Evaluate Tutorial plot · Outlet temperature profile across the 6 mm return port.",
+         "Select Isosurface. Set Level (K) to 293.6 and apply. Rotate the view to see how the warm regions "
+         "join behind the fins. Record the area before changing the mesh.",
          "Open Tutorial analysis · Mixed outlet temperature. Choose X max under Select coplanar end faces and evaluate. "
          "Compare the area mean and flow-weighted temperature. Use X min to check the opposite flow rate.",
          "Multiply the outlet flow in m³/s by 998.2 kg/m³, 4182 J/(kg K) and the mixed temperature rise. "
          "Compare with finFlux times the heated area in m². Repeat with 1.2 mm maximum and 0.6 mm minimum "
-         "mesh sizes. Expect a rise near 0.63 K and a smaller inlet undershoot."),
+         "mesh sizes. Expect a rise near 0.63 K and a smaller inlet undershoot.",
+         "Recreate the 293.6 K isosurface. Its displayed area changed from 316 to 321 mm² on the two reference "
+         "meshes. Consider how both the solution and the linear subdivision affect its shape."),
         "cold-plate", "Intermediate", "Engineering tutorials",
     ),
     "twin-driver": Tutorial(

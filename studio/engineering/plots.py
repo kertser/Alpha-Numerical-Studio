@@ -12,6 +12,8 @@ def validate(display):
     require(not (display.deformation and display.flow), "invalid-deformation")
     try:
         if display.plane:
+            if display.plane.level is not None:
+                require(not display.plane.contours and math.isfinite(display.plane.level), "invalid-isosurface")
             length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
             require(math.isfinite(length) and length > 1e-12, "invalid-plane")
         limits = display.limits
@@ -43,7 +45,10 @@ def execute(db, cmd):
     require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
     require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
     result = jobs.display_result(row)
-    topo, _, source = fields.projection(cmd, result, row["artifact"], cmd)
+    topo, values, source = fields.projection(cmd, result, row["artifact"], cmd)
+    if cmd.display.plane and cmd.display.plane.level is not None:
+        require(topo.sdim == 3 and source["quantity"]["selection"] == "all domains" and
+                values.min() < cmd.display.plane.level < values.max(), "invalid-isosurface")
     if cmd.display.divisions or cmd.display.flow:
         frame = fields.frame_result(result, cmd.frame)
         record = next(item for item in frame["fields"] if item["name"] == cmd.field)

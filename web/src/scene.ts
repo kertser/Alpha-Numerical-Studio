@@ -11,7 +11,7 @@ export type Geometry = {
   boundaries: number
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
-export type Cut = { normal: number[]; position: number; contours: number; outline: boolean }
+export type Cut = { level?: number | null; normal: number[]; position: number; contours: number; outline: boolean }
 export type Metric = 'quality' | 'size' | 'domain' | 'boundary'
 export const metricNames = {
   quality: 'minSICN',
@@ -167,6 +167,7 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    volumeRange?: [number, number]
     velocityHash?: string
     meridian?: boolean
     mirrorAvailable?: boolean
@@ -188,7 +189,7 @@ export type Manifest = Geometry &
       nodes: number
       elements: number
     }
-    section?: { span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
+    section?: { level?: number; span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
     cad?: boolean
     elementOrder?: 1 | 2
     elementFamily?: 'quad9'
@@ -353,10 +354,16 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         m.referenceLines < 1 ||
         m.referenceLines > l)) ||
     String(m.qualityBins) !== String(expected.qualityBins) ||
+    (m.volumeRange && (!s || m.volumeRange.length !== 2 || !m.volumeRange.every(Number.isFinite) ||
+      m.volumeRange[0] > m.volumeRange[1])) ||
     !!m.cut !== !!expected.cut ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
       ((!s && m.metric && m.metric !== 'quality') ||
+        m.cut.level !== expected.cut?.level ||
+        (m.cut.level != null && (!s || !m.volumeRange || !Number.isFinite(m.cut.level) ||
+          !m.section || m.section.level !== m.cut.level || !(m.section.area > 0) || !Number.isFinite(m.section.area) ||
+          !(m.volumeRange[0] < m.cut.level && m.cut.level < m.volumeRange[1]))) ||
         m.cut.position !== expected.cut?.position ||
         m.cut.normal.join() !== expected.cut?.normal.join() ||
         m.cut.contours !== expected.cut?.contours ||

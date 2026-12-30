@@ -1050,6 +1050,7 @@ export type Station = number;
 export type Limits = "symmetric" | [number | number, number | number] | null;
 export type Palette = "Viridis" | "Cividis" | "Classic Studio" | "Blue–red";
 export type Contours = 0 | 8;
+export type Level2 = number | null;
 /**
  * @minItems 3
  * @maxItems 3
@@ -1122,7 +1123,7 @@ export type Run17 = string;
  */
 export type Entities = number[];
 export type Kind8 = "integral";
-export type Level2 = "domain" | "boundary";
+export type Level3 = "domain" | "boundary";
 export type Revolved = boolean;
 export type Conditions2 = string;
 export type DurationS1 = number;
@@ -1248,7 +1249,7 @@ export type Owners = string[];
 export type Signature1 = (number | string)[];
 export type Up = number[];
 export type Entities1 = CadEntity[];
-export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
 export type Build7 = string;
 export type Component4 = string;
@@ -1271,7 +1272,7 @@ export type Parameters1 = CadParameter[];
 export type Project62 = string;
 export type Revision18 = number;
 export type Entities2 = CadEntity[];
-export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build8 = string;
 export type Component5 = string;
 export type Dimension3 = 2 | 3;
@@ -1294,7 +1295,7 @@ export type Messages1 = string[];
 export type Centroid = number[];
 export type Normal1 = number[];
 export type Radius = number | null;
-export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Level6 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
 export type Prefix1 = string;
@@ -2294,6 +2295,7 @@ export interface PlotFlow {
 }
 export interface PlotPlane {
   contours: Contours;
+  level?: Level2;
   normal: Normal;
   outline: Outline1;
   position: Position;
@@ -2367,7 +2369,7 @@ export interface AnalysisRun {
 export interface IntegralAnalysis {
   entities: Entities;
   kind: Kind8;
-  level: Level2;
+  level: Level3;
   revolved: Revolved;
   source: AnalysisField;
 }
@@ -2585,7 +2587,7 @@ export interface Operands {
 }
 export interface CadSupport {
   entities: Entities1;
-  level: Level3;
+  level: Level4;
   prefix: Prefix;
   source: CadSource;
 }
@@ -2619,7 +2621,7 @@ export interface Selections1 {
 }
 export interface CadSet {
   entities: Entities2;
-  level: Level4;
+  level: Level5;
   source: CadSource;
 }
 export interface CadBuild {
@@ -2682,7 +2684,7 @@ export interface Named1 {
   [k: string]: CadGroup;
 }
 export interface CadGroup {
-  level: Level5;
+  level: Level6;
   numbers: Numbers2;
 }
 export interface Smooth {

@@ -43,3 +43,37 @@ def test_signed_section_offset_on_scaled_mesh():
         xyz, _, _, values, _ = cut(topo, nodes[:, 1], normal, (.001*sign-low)/(high-low))
         np.testing.assert_allclose(xyz[:,1], .001)
         np.testing.assert_allclose(values, 1.)
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_isosurface_on_separate_domains(order):
+    corners = np.array([[0.,0,0],[1,0,0],[0,1,0],[0,0,1]])
+    mid = np.mean(corners[[[0,1],[1,2],[2,0],[0,3],[1,3],[2,3]]], axis=1)
+    nodes = corners if order == 1 else np.vstack((corners, mid))
+    nodes = np.vstack((nodes, nodes+[0,4,0]))
+    grid = SimpleNamespace(celltypes=[10 if order == 1 else 24]*2, cell_connectivity=np.arange(len(nodes)),
+                           cell_data={"dom":[1,2]})
+    topo = SimpleNamespace(bulk_grid=lambda:grid, nodes=nodes, scale=.001, order=order)
+    field = 25 - nodes[:,0] * 40
+    original = field.copy()
+    for level in [5, 0, -5]:
+        xyz, tri, ids, values, stats = cut(topo, field, [1,1,0], .5, level=level)
+        x = (25-level)/40
+        np.testing.assert_allclose(xyz[:,0], x*.001)
+        np.testing.assert_equal(values, level)
+        assert stats["area"] == pytest.approx(1e-6*(1-x)**2)
+        assert set(ids) == {1,2}
+        assert not np.any((xyz[:,1]>.001)&(xyz[:,1]<.004))
+    np.testing.assert_equal(field, original)
+    for level in [-15,25,26,np.inf]:
+        with pytest.raises(Error, match="invalid-isosurface"):
+            cut(topo, field, [1,0,0], .5, level=level)
+
+
+def test_isosurface_counts_a_coincident_face_once():
+    nodes = np.array([[0.,0,0],[1,0,0],[0,1,0],[0,0,1],[0,0,-1],[0,0,2]])
+    grid = SimpleNamespace(celltypes=[10]*3, cell_connectivity=np.array([0,1,2,3,0,1,2,4,1,2,3,5]),
+                           cell_data={"dom":[1,1,1]})
+    topo = SimpleNamespace(bulk_grid=lambda:grid, nodes=nodes, scale=1, order=1)
+    xyz, tri, *_ = cut(topo, np.array([0.,0,0,1,1,-1]), [0,1,0], .5, level=0)
+    assert np.count_nonzero((xyz[tri,2] == 0).all(axis=1)) == 1

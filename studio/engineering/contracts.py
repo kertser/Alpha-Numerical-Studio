@@ -632,6 +632,7 @@ Number = int | float
 
 
 class PlotPlane(Record):
+    level: Number | None = None
     normal: list[Number] = Field(min_length=3, max_length=3)
     position: Annotated[Number, Field(gt=0, lt=1)]
     contours: Literal[0, 8]

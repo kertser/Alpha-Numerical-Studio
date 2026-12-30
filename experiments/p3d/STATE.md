@@ -708,3 +708,9 @@ The [loss editor](design-review/optical-loss.png) accepts 2–4096 positive incr
 A 100 mm slab with a flat source from 390 to 610 nm and a 400–600 nm window matched the analytic transmitted power at 450 and 550 nm to 5 × 10⁻⁹ relative tolerance for both inputs. Chromium verified repair of an incomplete table without losing the draft, the discrete two-line result of 0.62072767 W and per-band coefficients. Reopening at 1440 × 900 and 1100 × 720 restored the table. Film and spectrum editors share grouping and narrow-panel layout.
 
 Opening Study while the saved geometry is being restored now keeps the pending CAD view. Opening Results still takes precedence. The archived 1000 Hz twin-driver result survived Physics → Results navigation at r27. Properties widths 326 and 249 CSS px showed no horizontal overflow on the optical loss form.
+
+### Volume isosurfaces
+
+Results extracts a single shaded level of a verified nodal scalar on tetrahedra. Choose the level in native field units. The colour scale uses the volume extrema and the outline provides spatial context. The extractor keeps disconnected domains separate, counts coincident shared faces once and excludes constant fields and levels outside the open nodal range. Quadratic elements use eight linear subcells through the midside nodes. The displayed area is approximate. It excludes zero-area contacts and constant plateaus.
+
+The [cold-plate isotherm](design-review/cold-plate-isotherm.png) at 293.6 K covered 315.960 and 320.863 mm² on the two archived meshes. Chromium rejected an out-of-range edit, exported 5,714 triangles on the first mesh, saved the plot to project history, switched to the exterior and restored the saved level. CSV integration reproduced the area. A stationary temperature plot now resolves the primary T field to the native temperature record with matching units, mesh and field digest. The tutorial explains how to compare both isotherms.
