@@ -116,6 +116,7 @@ type Input = {
 export type Info = {
   material_fields: Property[]
   output_schedule?: Schedule | null
+  study_alternative?: { kind: 'stationary' | 'time'; blocked?: string }
   physics_lifecycle?: Record<string, { enabled: boolean; effects: string[] }>
   guided?: GuidedDimension[]
   sweep?: Sweep
@@ -2572,6 +2573,15 @@ export function Science({
                               ? 'Time dependent · Elmer'
                               : 'Stationary · Elmer'}
                 </h3>
+                {area === 'Study' && info.study && info.study_alternative && (
+                  info.study_alternative.blocked ? <p>{info.study_alternative.blocked}</p> : (
+                    <button type="button" disabled={locked || !!running}
+                      title="Keep the model and archived runs. Restore step settings when switching back."
+                      onClick={() => void commit({ op: 'change-study', study: info.study!, kind: info.study_alternative!.kind })}>
+                      Switch to {info.study_alternative.kind === 'time' ? 'Time Dependent' : 'Stationary'}
+                    </button>
+                  )
+                )}
                 {!axial &&
                   info.flow &&
                   info.study &&

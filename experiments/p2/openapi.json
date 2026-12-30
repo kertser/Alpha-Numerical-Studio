@@ -2174,6 +2174,36 @@
         "title": "CellView",
         "type": "object"
       },
+      "ChangeStudy": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "stationary",
+              "time"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "op": {
+            "const": "change-study",
+            "title": "Op",
+            "type": "string"
+          },
+          "study": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Study",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "study",
+          "kind"
+        ],
+        "title": "ChangeStudy",
+        "type": "object"
+      },
       "Chart": {
         "additionalProperties": false,
         "properties": {
@@ -5546,6 +5576,7 @@
               "mapping": {
                 "add-ray-analysis": "#/components/schemas/RayAnalysis",
                 "assign": "#/components/schemas/Assignment",
+                "change-study": "#/components/schemas/ChangeStudy",
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
@@ -5660,6 +5691,9 @@
               },
               {
                 "$ref": "#/components/schemas/FlowBackend"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeStudy"
               },
               {
                 "$ref": "#/components/schemas/TimeSettings"
@@ -5799,6 +5833,7 @@
               "mapping": {
                 "add-ray-analysis": "#/components/schemas/RayAnalysis",
                 "assign": "#/components/schemas/Assignment",
+                "change-study": "#/components/schemas/ChangeStudy",
                 "clear-mesh": "#/components/schemas/Sequence",
                 "component": "#/components/schemas/Component",
                 "configure": "#/components/schemas/Configure",
@@ -5913,6 +5948,9 @@
               },
               {
                 "$ref": "#/components/schemas/FlowBackend"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeStudy"
               },
               {
                 "$ref": "#/components/schemas/TimeSettings"

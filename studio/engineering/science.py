@@ -1428,7 +1428,61 @@ def configure_flow(model, change):
     return ph
 
 
+_STEP_INPUTS = {
+    "stationary": (("coupling", "coupling_tol", "coupling_relax"), ("coupling_set",)),
+    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency")),
+}
+
+
+def study_alternative(model):
+    """A reversible Elmer step change must not change backend or drop a sweep."""
+    if len(model.studies()) != 1 or foam_study(model):
+        return None
+    study, comp = model.studies()[0], model.component
+    if not (study.child("study.stationary") or study.child("study.time")):
+        return None
+    dimension = comp.get("sdim")
+    active = {ph.kind[8:] for ph in builder.physics_nodes(model)}
+    finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
+    if "time" not in study_options(active, dimension, finite):
+        return None
+    if ("cd" in active or "cir" in active or comp.child("definitions").child("dg.pnmv")
+            or "spf" in active and (dimension != "3D" or turbulent(comp))):
+        return None
+    target = "stationary" if study.child("study.time") else "time"
+    option = dict(kind=target)
+    if study.meta.get("sweep", {}).get("axes"):
+        option["blocked"] = "Clear the parameter sweep to switch to Time Dependent."
+    return option
+
+
+def change_study(state, model, change):
+    require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
+    option = study_alternative(model)
+    require(option and option["kind"] == change.kind and "blocked" not in option, "incompatible-study")
+    study = model.studies()[0]
+    previous = "stationary" if change.kind == "time" else "time"
+    old = study.child("study."+previous)
+    # Keep only authored controls. Recompute solver times and the active physics
+    # table from current parameters and interfaces, including after model edits.
+    saved = study.meta.get("inactive_step", {})
+    signature = sorted(p.tag for p in builder.physics_nodes(model))
+    props, meta = _STEP_INPUTS[previous]
+    study.meta["inactive_step"] = dict(kind=previous, interfaces=signature,
+        props={k: old.props[k] for k in props if k in old.props},
+        meta={k: old.meta[k] for k in meta if k in old.meta})
+    study.remove(old)
+    step = builder.add_step(model, study, change.kind)
+    if saved.get("kind") == change.kind and saved.get("interfaces") == signature:
+        props, meta = _STEP_INPUTS[change.kind]
+        step.props.update({k: v for k, v in saved["props"].items() if k in props})
+        step.meta.update({k: v for k, v in saved["meta"].items() if k in meta})
+    return study
+
+
 def apply(state, model, change, lookup):
+    if change.op == "change-study":
+        return change_study(state, model, change)
     if change.op == "configure-sweep":
         from . import sweeps
         return sweeps.configure(state, model, change)
@@ -2768,6 +2822,8 @@ def inspect(state, model, db):
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]
         view["output_schedule"] = output_schedule(model)
+        if alternative := study_alternative(model):
+            view["study_alternative"] = alternative
     if "spf" in interfaces:
         from . import foam
         ph = comp.child("physics.spf")

@@ -2173,6 +2173,36 @@
       "title": "CellView",
       "type": "object"
     },
+    "ChangeStudy": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "stationary",
+            "time"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "op": {
+          "const": "change-study",
+          "title": "Op",
+          "type": "string"
+        },
+        "study": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Study",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "study",
+        "kind"
+      ],
+      "title": "ChangeStudy",
+      "type": "object"
+    },
     "Chart": {
       "additionalProperties": false,
       "properties": {
@@ -5545,6 +5575,7 @@
             "mapping": {
               "add-ray-analysis": "#/$defs/RayAnalysis",
               "assign": "#/$defs/Assignment",
+              "change-study": "#/$defs/ChangeStudy",
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
@@ -5659,6 +5690,9 @@
             },
             {
               "$ref": "#/$defs/FlowBackend"
+            },
+            {
+              "$ref": "#/$defs/ChangeStudy"
             },
             {
               "$ref": "#/$defs/TimeSettings"
@@ -5798,6 +5832,7 @@
             "mapping": {
               "add-ray-analysis": "#/$defs/RayAnalysis",
               "assign": "#/$defs/Assignment",
+              "change-study": "#/$defs/ChangeStudy",
               "clear-mesh": "#/$defs/Sequence",
               "component": "#/$defs/Component",
               "configure": "#/$defs/Configure",
@@ -5912,6 +5947,9 @@
             },
             {
               "$ref": "#/$defs/FlowBackend"
+            },
+            {
+              "$ref": "#/$defs/ChangeStudy"
             },
             {
               "$ref": "#/$defs/TimeSettings"

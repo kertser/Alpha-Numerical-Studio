@@ -410,6 +410,12 @@ class OutputGrid(Record):
     substeps: int = Field(ge=1, le=32)
 
 
+class ChangeStudy(Record):
+    op: Literal["change-study"]
+    study: Id
+    kind: Literal["stationary", "time"]
+
+
 class TimeSettings(OutputGrid):
     op: Literal["configure-time"]
     bdf: Literal["1", "2"]
@@ -1045,7 +1051,7 @@ class ControlSweep(Write):
 
 
 CadChange = Annotated[Union[Parameters, Component, Rename, Sequence, DeleteFeatures, Reorder, Transfer, Insert, Configure,
-                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, GuidedModel, RayAnalysis, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
+                            NamedSelection, ForgetSelection, Prepare, Interface, Assignment, RemoveInput, Definition, Wizard, GuidedModel, RayAnalysis, ConfigureCoupling, ConfigureSolver, ConfigureTrace, ConfigureSolid, ConfigureFlow, FlowBackend, ChangeStudy, TimeSettings, MotionSettings, DynamicsSettings, EigenSettings, FrequencySettings, OpticalSettings, ConfigureSweep], Field(discriminator="op")]
 
 
 class ModelPreview(Base):

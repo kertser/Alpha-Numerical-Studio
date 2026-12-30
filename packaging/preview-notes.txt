@@ -1,3 +1,5 @@
 Combine Heat Transfer with transient laminar or Stokes flow in 3D Elmer studies. Separate the local temperature rate, advection and the total rate experienced by a moving parcel. Temporal derivatives use saved outputs, so check sensitivity to the output interval.
 
 Inspect instantaneous streamlines on a time-dependent section, save the plot and reopen the same frame. New vector plots choose an initial seed line across the dominant projected field. Manual seed settings remain available.
+
+Switch between Stationary and Time Dependent directly in compatible Elmer studies. Keep the model, solver settings and archived solutions. Returning restores the previous schedule or coupling controls for unchanged physics.

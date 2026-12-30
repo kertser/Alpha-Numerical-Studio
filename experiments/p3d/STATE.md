@@ -1260,3 +1260,9 @@ Reopened the serpentine foil and expansion silencer archives with test_engineeri
 The Elmer time study accepts computed laminar or Stokes heat convection in 3D, including Boussinesq buoyancy. A coupled time step survives removal of either interface with the remaining settings. Fixed single-domain thermal series expose local rates by differentiation of saved outputs. The material rate adds the contemporaneous advective contribution. A two-frame series gives a secant only. Instantaneous overlays bind to the selected native frame. New overlays use the dominant projected component weighted by area to avoid collinear seeds.
 
 In test_transient_convection.py six volume means in a 40 mm heated channel were within 0.00234 K of the independent eigenfunction solution at Péclet number 4. The mean local and advective contributions at 30 s were 0.01847 and 0.05820 K/s. A separate vertical plug warmed at 0.1 K/s and gave a 0.1176798 Pa pressure change after 30 s with Boussinesq buoyancy. Both checks use slip walls. In Chromium a saved XZ section at 30 s reopened with 12 distinct instantaneous streamlines. See design-review/transient-convection.png and transient-velocity.png.
+
+### Changing the study step
+
+A [Study action](design-review/switch-study.png) changes an eligible Elmer step with one undoable revision. Model and solver identities stay in place. Step-specific settings follow the same interface set and authored time expressions resolve against current parameters. Active sweep axes block the change. Independent preflight still checks for missing stationary constraints or dynamic material data. Moving meshes, nonlinear solids, turbulence, magnetic circuits and changes requiring a different backend are excluded.
+
+In Chromium the foil returned from Stationary to the original sampling parameter. test_study_change.py verifies re-open, undo, retained coupling controls and sweep protection.

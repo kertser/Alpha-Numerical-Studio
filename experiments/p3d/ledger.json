@@ -3346,8 +3346,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Configure solver > Stationary coupling or individual physics",
-   "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack",
+   "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py and experiments/p3d/test_study_change.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack and experiments/p3d/design-review/switch-study.png",
    "implementation": [
     "studio/engineering/contracts.py",
     "studio/engineering/science.py",
@@ -3355,7 +3355,7 @@
     "web/src/SolverPanel.tsx",
     "web/src/Science.tsx"
    ],
-   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing."
+   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces."
   },
   "node:study.time": {
    "main": {
@@ -3462,8 +3462,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
@@ -3476,7 +3476,7 @@
     "studio/engineering/thermal.py",
     "web/src/flowLines.ts"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces."
   },
   "node:study.eigen": {
    "main": {

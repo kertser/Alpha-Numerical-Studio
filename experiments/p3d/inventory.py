@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_study_change(rows):
+    for key in ("node:study.time", "node:study.stationary"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/switch-study.png"
+        row["scientific"] += " and experiments/p3d/test_study_change.py"
+        row["limitation"] += (" Change between stationary and transient steps within compatible Elmer "
+                              "formulations with no active sweep. Restore controls for the same interfaces.")
+
+
 def record_transient_flow_heat(rows):
     for key in ("node:physics.ht", "node:physics.spf", "node:mp.nitf", "node:study.time"):
         row = rows[key]
@@ -1674,6 +1683,7 @@ def inventory(main, extended, baseline):
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])
+    record_study_change(ledger["rows"])
     return ledger
 
 
