@@ -678,6 +678,14 @@ class AnalysisField(AnalysisRun):
     derived: bool
 
 
+class ProfileArc(Record):
+    plane: Literal["xy", "yz", "zx"]
+    radius_m: Annotated[Number, Field(gt=0, le=1e9)]
+    start_deg: Annotated[Number, Field(ge=-360, le=360)]
+    stop_deg: Annotated[Number, Field(ge=-360, le=720)]
+    plot: Literal["polar", "angle", "distance"] = "polar"
+
+
 class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
@@ -686,6 +694,7 @@ class ProfileAnalysis(Record):
     phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
     phasor_axis: Literal["x", "y", "z"] | None = None
     phasor_view: Literal["polar"] | None = None
+    arc: ProfileArc | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65

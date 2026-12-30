@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { SeriesReport } from './analysisReport'
+import type { Profile, SeriesReport } from './analysisReport'
 import { describe } from './ScientificChart'
 import { pickPhasor, polarPoints } from './phasorPlot'
+
+type Cursor = {active: number; select: (index: number) => void}
 
 export function PolarResponse({ report, active, select }: {
   report: SeriesReport; active: number; select: (index: number) => void
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const points = useRef<ReturnType<typeof polarPoints>['points']>([])
   const unit = report.source.quantity.unit
   const sample = report.samples[active]
   const value = sample.complex
@@ -16,6 +16,28 @@ export function PolarResponse({ report, active, select }: {
   const detail = value ? describe(value.amplitude) + ' ' + unit + '   ∠ ' +
     (value.phase == null ? 'undefined' : describe(value.phase) + '°') : sample.issue
 
+  return <PolarCanvas samples={report.samples} label="Polar frequency response" title={title}
+    current={current} detail={detail} active={active} select={select} />
+}
+
+export function PolarProfile({ profile, active, select }: Cursor & {profile: Profile}) {
+  const unit = profile.source.quantity.unit
+  const { value, angle_deg } = profile.samples[active]
+  const samples = profile.samples.map(({ value, angle_deg }) => {
+    if (value === null || angle_deg === undefined) return {}
+    const angle = angle_deg * Math.PI / 180
+    return { complex: { real: value * Math.cos(angle), imaginary: value * Math.sin(angle) } }
+  })
+  return <PolarCanvas samples={samples} label="Polar field profile" title={profile.arc!.plane.toUpperCase() + ' · Value (' + unit + ')'}
+    current={describe(angle_deg!) + '°'} detail={value === null ? 'Outside the field' : describe(value) + ' ' + unit}
+    active={active} select={select} connect />
+}
+
+function PolarCanvas({ samples, label, title, current, detail, active, select, connect }: Cursor & {
+  samples: Parameters<typeof polarPoints>[0]; label: string; title: string; current: string; detail: string | null; connect?: boolean
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const points = useRef<ReturnType<typeof polarPoints>['points']>([])
   useLayoutEffect(() => {
     const el = canvas.current!
     const draw = () => {
@@ -30,7 +52,7 @@ export function PolarResponse({ report, active, select }: {
       ctx.fillRect(0, 0, width, height)
       const cx = width / 2, cy = height / 2 + 1
       const radius = Math.max(1, Math.min(cx - 40, cy - 50))
-      const plot = polarPoints(report.samples, cx, cy, radius)
+      const plot = polarPoints(samples, cx, cy, radius)
       points.current = plot.points
       function line(x: number, y: number) {
         ctx.beginPath()
@@ -67,6 +89,17 @@ export function PolarResponse({ report, active, select }: {
           ctx.fillText(label, cx - 5, y)
         }
       }
+      if (connect) {
+        ctx.beginPath()
+        ctx.strokeStyle = '#007871'
+        ctx.lineWidth = 1.6
+        plot.points.forEach((p, i) => {
+          if (!p) return
+          if (plot.points[i-1]) ctx.lineTo(p.x, p.y)
+          else ctx.moveTo(p.x, p.y)
+        })
+        ctx.stroke()
+      }
       const focus = plot.points[active]
       if (focus) {
         ctx.strokeStyle = '#b65012'
@@ -76,11 +109,11 @@ export function PolarResponse({ report, active, select }: {
       ctx.lineWidth = 1.5
       for (const point of plot.points) {
         if (!point) continue
-        circle(point.x, point.y, 4.3)
+        circle(point.x, point.y, connect ? 2.2 : 4.3)
         ctx.fillStyle = '#007871'
         ctx.fill()
         ctx.strokeStyle = 'white'
-        ctx.stroke()
+        if (!connect) ctx.stroke()
       }
       if (focus) {
         circle(focus.x, focus.y, 6)
@@ -106,10 +139,10 @@ export function PolarResponse({ report, active, select }: {
     const observer = new ResizeObserver(draw)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [report, active, title, current, detail])
+  }, [samples, active, title, current, detail, connect])
 
   return <canvas className="polar-response" ref={canvas} role="img"
-    aria-label={`Polar frequency response · ${title} · ${current} · ${detail}`}
+    aria-label={`${label} · ${title} · ${current} · ${detail}`}
     onClick={event => {
       const box = event.currentTarget.getBoundingClientRect()
       const index = pickPhasor(points.current, event.clientX - box.left, event.clientY - box.top, active)

@@ -121,7 +121,7 @@
 .compact-panes > select {
   min-block-size: 28px;
   margin: 3px var(--gap-sm);
-  max-inline-size: min(10rem, 95%);
+  max-inline-size: min(19rem, 95%);
 }
 .compact-panes button {
   cursor: pointer;

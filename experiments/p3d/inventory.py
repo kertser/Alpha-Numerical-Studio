@@ -276,6 +276,24 @@ def record_optical_surfaces(rows):
                           ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
 
 
+def record_polar_profiles(rows):
+    for key in ("node:pgpolar", "node:plot.polar"):
+        rows[key].update(
+            state="Partially qualified", ui="Results > Engineering Analysis > Circle or arc",
+            implementation=["studio/engineering/analyses.py", "studio/engineering/fields.py",
+                            "web/src/AnalysisWorkbench.tsx", "web/src/PolarResponse.tsx", "web/src/phasorPlot.ts"],
+            scientific="experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
+            interaction="experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+            limitation="Cartesian circular profiles support angular and arc length graphs. Polar radius represents one "
+                       "nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns.")
+    source = rows["node:plot.polar"]
+    row = rows["register:L10"]
+    row["implementation"].extend(path for path in source["implementation"] if path not in row["implementation"])
+    for field in ("interaction", "scientific"):
+        row[field] += " and " + source[field]
+    row["limitation"] += " " + source["limitation"]
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -755,6 +773,7 @@ def inventory(main, extended, baseline):
     record_playback(ledger["rows"])
     record_conforming_electrical(ledger["rows"])
     record_optical_surfaces(ledger["rows"])
+    record_polar_profiles(ledger["rows"])
     return ledger
 
 

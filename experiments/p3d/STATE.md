@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-286 partial and 496 pending entries include discovery leads. Function-level
+288 partial and 494 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -572,3 +572,5 @@ In the final light guide exercise, applying wall reflectance of 0.85 marked the 
 The default Chromium CAD scenario exercised Undo and Redo, through-hole volume, section drag, inversion, context recovery, multi-component isolation and saved camera restoration. An intermittent rejected pick exposed a layout change when the hover hint disappeared. The hint now overlays the scene. A separate replay of the two-component project verified an invariant canvas rectangle over hover and the first click on the second block.
 
 The [polar frequency response](design-review/pressure-phasor.png) uses the complex pressure or displacement component interpolated at a fixed point. The seven silencer frequencies were reopened as a saved analysis in Chromium. At 200 Hz the response was 0.8466804 Pa at 176.0026°. The table and cursor select the actual frame. CSV retains both components and HTML includes the plot. Zero amplitude has no assigned phase. The damped bar benchmark checked the real and imaginary tip response against its analytical solution.
+
+The [circular profile](design-review/circular-profile.png) evaluates archived nodal fields along XY, YZ or ZX arcs. The layer benchmark checks 73 samples in the linear part of the potential against 0.75 − 0.2 cos θ V in XY, 0.75 V in YZ and 0.75 − 0.2 sin θ V in ZX. Chromium reported 0.749999812 V around a 4 mm radius and an integral of 0.018849551 V·m. The polar chart, angle and arc length share a cursor and export coordinates, angles and values. A [partial arc outside the mesh](design-review/arc-gap.png) leaves gaps and excludes the incomplete curve from integration. The spatial polar radius is available for one nonnegative quantity. Angle and distance plots also support signed values and compatible comparisons.

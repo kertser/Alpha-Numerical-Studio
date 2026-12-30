@@ -348,6 +348,34 @@ def test_layered_electrical(tmp_path, kind, dimension):
                 area = 2*np.pi*.01 if radial else .01 if planar else .0001
                 key = "capacitance_F_per_m" if dimension == "2D" else "capacitance_F"
                 assert result[key] == pytest.approx(8.8541878128e-12 * area / resistance, rel=2e-4, abs=0)
+        if not radial:
+            check_angular_profile(a, job, planar)
+
+
+def check_angular_profile(a, job, planar):
+    """In the first layer the exact potential is 1 - 50 x with x in metres."""
+    result = job["result"]
+    field = next(f for f in result["fields"] if f["name"] in ("terminal_potential", "potential"))
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field=field["name"], name=field["name"], derived=False, mesh=field["mesh"], checksum=field["hash"])
+    spec = dict(kind="profile", source=source, start_m=[.005, .005, 0. if planar else .005], count=73)
+    for plane in (["xy"] if planar else ["xy", "yz", "zx"]):
+        arc = dict(plane=plane, radius_m=.004, start_deg=-90, stop_deg=270)
+        curve = a.call("evaluate-analysis", spec=dict(spec, arc=arc))["primary"]
+        rows = curve["samples"]
+        assert rows[0]["xyz_m"] == rows[-1]["xyz_m"]
+        assert rows[0]["angle_deg"] == -90 and rows[-1]["angle_deg"] == 270
+        theta = np.deg2rad(np.arange(-90, 271, 5))
+        factor = {"xy": np.cos(theta), "yz": np.zeros_like(theta), "zx": np.sin(theta)}[plane]
+        np.testing.assert_allclose([row["value"] for row in rows], .75 - .2 * factor, atol=4e-6, rtol=0)
+        assert curve["line_statistics"]["integral"] == pytest.approx(.75 * .008 * np.pi, rel=2e-6)
+    arc = dict(plane="xy", radius_m=.006, start_deg=0, stop_deg=180)
+    partial = a.call("evaluate-analysis", spec=dict(spec, arc=arc))["primary"]
+    assert partial["samples"][0]["value"] is not None and partial["samples"][36]["value"] is None
+    assert "line_statistics" not in partial
+    for stop in (0, -30, 361):
+        with pytest.raises(Error, match="analysis-arc"):
+            a.call("evaluate-analysis", spec=dict(spec, arc=dict(arc, stop_deg=stop)))
 
 
 @pytest.mark.parametrize("kind", ["es", "ec"])

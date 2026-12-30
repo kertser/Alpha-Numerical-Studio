@@ -11,7 +11,7 @@ import { describe, ProfileChart, XYChart } from './ScientificChart'
 import { exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import type { FieldSource } from './scene'
-import { PolarResponse } from './PolarResponse'
+import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
 
 type ResponseView = {
@@ -32,6 +32,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
+  if (spec.arc) return 'Circular profile'
   return spec.end_m ? 'Line profile' : 'Coordinate probe'
 }
 
@@ -55,6 +56,7 @@ function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
   if (code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
+    'analysis-arc': 'Enter at least three samples and an increasing angular range of at most 360°.',
     'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
@@ -122,23 +124,44 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
     </>
   }
   const line = !!spec.end_m
+  const arc = spec.arc
   return (
     <>
       <EngineeringField label="Location">
-        <select value={line ? 'line' : 'point'} onChange={(event) => {
-          const next = event.target.value === 'line'
-          change({ ...spec, end_m: next ? [...spec.start_m] : undefined })
+        <select value={arc ? 'arc' : line ? 'line' : 'point'} onChange={(event) => {
+          const next = event.target.value
+          change({ ...spec, end_m: next === 'line' ? [...spec.start_m] : undefined,
+            arc: next === 'arc' ? { plane: 'xy', radius_m: .01, start_deg: 0, stop_deg: 360, plot: 'polar' } : undefined,
+            count: next === 'arc' ? Math.max(3, spec.count ?? 181) : spec.count })
         }}>
           <option value="point">Point</option>
           <option value="line">Straight line</option>
+          <option value="arc">Circle or arc</option>
         </select>
       </EngineeringField>
-      <Position name={line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
-      {line && spec.end_m && (
+      <Position name={arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
+      {arc && <>
+        <EngineeringField label="Plane" hint={`From +${arc.plane[0]} toward +${arc.plane[1]}. Include both endpoints.`}>
+          <select value={arc.plane} onChange={e => change({...spec, arc:{...arc, plane:e.target.value as typeof arc.plane}})}>
+            <option value="xy">XY</option><option value="yz">YZ</option><option value="zx">ZX</option>
+          </select>
+        </EngineeringField>
+        <EngineeringField label="Radius (m)">
+          <input type="number" required min="0" max="1000000000" step="any" defaultValue={arc.radius_m}
+            onChange={e => change({...spec, arc:{...arc, radius_m:e.target.valueAsNumber}})} />
+        </EngineeringField>
+        {(['start_deg', 'stop_deg'] as const).map(key => (
+          <EngineeringField key={key} label={key === 'start_deg' ? 'Start (°)' : 'End (°)'}>
+            <input type="number" required min="-360" max={key === 'start_deg' ? 360 : 720} step="any" defaultValue={arc[key]}
+              onChange={e => change({...spec, arc:{...arc, [key]:e.target.valueAsNumber}})} />
+          </EngineeringField>
+        ))}
+      </>}
+      {(line || arc) && (
         <>
-          <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />
+          {spec.end_m && <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />}
           <EngineeringField label="Samples">
-            <input type="number" required min={2} max={256} step={1} name="samples" defaultValue={spec.count ?? 65}
+            <input type="number" required min={arc ? 3 : 2} max={256} step={1} name="samples" defaultValue={spec.count ?? 65}
               onChange={(event) => change({ ...spec, count: event.target.valueAsNumber })} />
           </EngineeringField>
         </>
@@ -215,7 +238,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
     const abort = new AbortController()
     client.query<{ references: Reference[] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
       .then((response) => { if (!abort.signal.aborted) setReferences(response.references) })
-      .catch((error) => { if (!abort.signal.aborted) setReferenceIssue(failureText(error)) })
+      .catch((error) => {
+        if (abort.signal.aborted) return
+        if (error?.error === 'analysis-comparison-basis') setReferences([])
+        else setReferenceIssue(failureText(error))
+      })
     return () => abort.abort()
   }, [client, fieldKey])
 
@@ -232,6 +259,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
     if (!input || busy) return
     const spec = validated(input.spec)
     if (!spec) return setIssue('Enter one to eight expressions.')
+    if (spec.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -251,6 +279,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
     if (!input || busy) return
     const spec = validated(input.spec)
     if (!remove && !spec) return setIssue('Enter one to eight expressions.')
+    if (!remove && spec?.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
     const previous = input.saved?.version ?? 0
     const signature = JSON.stringify([remove, input.saved?.analysis, previous, input.title, spec])
     if (retry.current?.signature !== signature) {
@@ -305,6 +334,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
               else open({ title: entry.title, spec: entry.spec, saved: entry })
             }}>
             <span>{entry.title}</span><small>{analysisName(entry.spec)} · r{entry.spec.source.revision}</small>
+            {index.some(other => other !== entry && other.title === entry.title) && <small>{date.format(new Date(entry.modified * 1000))}</small>}
           </button>
         )) : <p>{index ? 'Saved queries appear here.' : 'Reading analyses…'}</p>}
         <button type="button" disabled={busy} onClick={() => reload((value) => value + 1)}>Refresh</button>
@@ -317,7 +347,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
           <button disabled={busy} onClick={() => { open(queued); queue(undefined) }}>Open new analysis</button>
         </div>}
         {input ? (
-          <>
+          <div className="analysis-body">
             <form key={epoch} id="analysis-workbench-form" onSubmit={run} autoComplete="off">
               <fieldset className="engineering-form" disabled={busy}>
                 <legend>{analysisName(input.spec)}</legend>
@@ -355,6 +385,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                         expressions: event.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
                   </EngineeringField>
                 )}
+              </fieldset>
+              <fieldset className="analysis-submit" disabled={busy}>
                 <div className="engineering-actions">
                   <button className="primary" type="submit" disabled={emptySelection}>{busy ? 'Working…' : 'Evaluate'}</button>
                   <button type="button" disabled={emptySelection || !input.title.trim() || !changed && !!input.saved}
@@ -368,7 +400,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
             </form>
             {report && exportable && (
               <div ref={answer} className="analysis-report">
-                <ReportView key={epoch} report={report} showFrame={showFrame} responseView={{
+                <ReportView key={epoch} report={report} showFrame={showFrame} changePlot={plot => {
+                  if (busy || !lines?.arc || report.kind !== 'profile') return
+                  const arc = { ...lines.arc, plot }
+                  setInput({ ...input, spec: { ...lines, arc },
+                    report: { ...report, primary: { ...report.primary, arc } } })
+                  setNotice('')
+                }} responseView={{
                   polar: lines?.phasor_view === 'polar', disabled: busy,
                   toggle: (polar) => {
                     if (!lines?.phasor || busy) return
@@ -387,7 +425,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                 )} />
               </div>
             )}
-          </>
+          </div>
         ) : <p>Open a coordinate probe, line profile, photochemistry or cell calculation from Results to start an analysis.</p>}
       </div>
       {confirm && input?.saved && (
@@ -402,7 +440,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
   )
 }
 
-function ReportView({ report, exports, showFrame, responseView }: {
+function ReportView({ report, exports, showFrame, responseView, changePlot }: {
+  changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
@@ -450,6 +489,10 @@ function ReportView({ report, exports, showFrame, responseView }: {
   const values = curves.flatMap((curve) => curve.samples.flatMap((sample) => sample.value ?? []))
   const canLog = !!values.length && values.every((value) => value > 0)
   const current = Math.min(active, table.rows.length - 1)
+  const arc = first?.arc
+  const polarAllowed = !comparison && !!values.length && values.every(value => value >= 0)
+  const chart = !arc ? 'distance' : arc.plot === 'polar' && !polarAllowed ? 'angle' : arc.plot
+  const selectedAngle = first?.samples[current]?.angle_deg
   return (
     <>
       <div className="analysis-report-header">
@@ -461,6 +504,15 @@ function ReportView({ report, exports, showFrame, responseView }: {
       {graphable && first && (
         <>
           <div className="analysis-chart-tools">
+            {arc && <label>Plot
+              <select value={chart} disabled={responseView.disabled}
+                onChange={e => changePlot(e.target.value as 'polar' | 'angle' | 'distance')}>
+                <option value="polar" disabled={!polarAllowed}>Polar field profile</option>
+                <option value="angle">Value vs angle</option>
+                <option value="distance">Value vs arc length</option>
+              </select>
+            </label>}
+            {arc && !polarAllowed && <small>Polar radius requires one nonnegative field with valid samples.</small>}
             {comparison && <label>Chart
               <select value={view} onChange={(event) => selectView(event.target.value as ChartView)}>
                 <option value="values">A and B</option>
@@ -468,17 +520,22 @@ function ReportView({ report, exports, showFrame, responseView }: {
                 <option value="relative">Relative change</option>
               </select>
             </label>}
-            <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
-              onChange={(event) => scale(event.target.checked)} /> Logarithmic scale</label>
+            {chart !== 'polar' && <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
+              onChange={(event) => scale(event.target.checked)} /> Logarithmic scale</label>}
           </div>
-          <ProfileChart series={curves} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />
+          {chart === 'polar' ? <PolarProfile profile={first} active={current} select={select} /> :
+            chart === 'angle' ? <XYChart label="Angular field profile" argument="Angle" argumentUnit="°"
+              series={curves.map(curve => ({label:curve.label, samples:curve.samples.map((row,i) =>
+                ({coordinate:first.samples[i].angle_deg!,value:row.value}))}))}
+              active={current} select={select} unit={graphUnit} logarithmic={log && canLog} markSamples /> :
+            <ProfileChart series={curves} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
           <label className="analysis-cursor">Sample
             <input type="range" min={0} max={first.samples.length - 1} value={current}
-              aria-valuetext={`${describe(first.samples[current].distance_m)} m`}
+              aria-valuetext={selectedAngle === undefined ? `${describe(first.samples[current].distance_m)} m` : describe(selectedAngle) + "°"}
               onChange={(event) => select(event.target.valueAsNumber)} />
           </label>
           <output aria-live="polite">
-            {describe(first.samples[current].distance_m)} m · {curves.map((curve) => {
+            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{describe(first.samples[current].distance_m)} m · {curves.map((curve) => {
               const value = curve.samples[current].value
               return `${curve.label} ${value === null ? 'no value' : `${describe(value)} ${graphUnit}`}`
             }).join(' · ')}

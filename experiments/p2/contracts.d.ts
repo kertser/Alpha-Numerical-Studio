@@ -1026,6 +1026,11 @@ export type Version50 = 1;
 export type Op85 = "evaluate-analysis";
 export type Project51 = string;
 export type Spec = ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis;
+export type Plane = "xy" | "yz" | "zx";
+export type Plot = "polar" | "angle" | "distance";
+export type RadiusM = number;
+export type StartDeg = number;
+export type StopDeg = number;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type HistoryAxis = ("time" | "frequency") | null;
@@ -2183,6 +2188,7 @@ export interface EvaluateAnalysis {
   version: Version51;
 }
 export interface ProfileAnalysis {
+  arc?: ProfileArc | null;
   count?: Count5;
   end_m?: EndM1;
   history_axis?: HistoryAxis;
@@ -2193,6 +2199,13 @@ export interface ProfileAnalysis {
   reference?: AnalysisField | null;
   source: AnalysisField;
   start_m: StartM1;
+}
+export interface ProfileArc {
+  plane: Plane;
+  plot?: Plot;
+  radius_m: RadiusM;
+  start_deg: StartDeg;
+  stop_deg: StopDeg;
 }
 export interface CellAnalysis {
   expressions: Expressions2;

@@ -7081,6 +7081,17 @@
     "ProfileAnalysis": {
       "additionalProperties": false,
       "properties": {
+        "arc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileArc"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "count": {
           "default": 65,
           "maximum": 256,
@@ -7223,6 +7234,77 @@
         "start_m"
       ],
       "title": "ProfileAnalysis",
+      "type": "object"
+    },
+    "ProfileArc": {
+      "additionalProperties": false,
+      "properties": {
+        "plane": {
+          "enum": [
+            "xy",
+            "yz",
+            "zx"
+          ],
+          "title": "Plane",
+          "type": "string"
+        },
+        "plot": {
+          "default": "polar",
+          "enum": [
+            "polar",
+            "angle",
+            "distance"
+          ],
+          "title": "Plot",
+          "type": "string"
+        },
+        "radius_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000000.0,
+          "title": "Radius M"
+        },
+        "start_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": -360,
+          "le": 360,
+          "title": "Start Deg"
+        },
+        "stop_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": -360,
+          "le": 720,
+          "title": "Stop Deg"
+        }
+      },
+      "required": [
+        "plane",
+        "radius_m",
+        "start_deg",
+        "stop_deg"
+      ],
+      "title": "ProfileArc",
       "type": "object"
     },
     "Quantity": {

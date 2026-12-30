@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './spatial-probe.css'
 
-export type ProfileSample = { distance_m: number; xyz_m: number[]; value: number | null }
+export type ProfileSample = { angle_deg?: number; distance_m: number; xyz_m: number[]; value: number | null }
 export const describe = (n: number) => Number(n.toPrecision(7)).toString()
 const inset = { x: 76, y: 16, right: 12, bottom: 28 }
 const identity = (value: number) => value

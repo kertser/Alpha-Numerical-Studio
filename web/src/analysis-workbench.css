@@ -4,7 +4,7 @@
   min-inline-size: 0;
   height: 100%;
   background: var(--paper);
-  container-type: inline-size;
+  container: analysis / size;
 }
 .analysis-index,
 .analysis-detail {
@@ -57,21 +57,41 @@
 .analysis-report-header .engineering-actions {
   margin: 0;
 }
-@container (min-width: 65rem) {
+.analysis-submit {
+  margin: 0;
+  border: 0;
+  padding: var(--gap) 0 0;
+  min-inline-size: 0;
+}
+@container analysis (min-width: 65rem) and (min-height: 25rem) {
   .analysis-detail[data-report='true'] {
+    display: flex;
+    flex-direction: column;
+  }
+  .analysis-detail[data-report='true'] > .analysis-body {
+    flex: 1 0 16rem;
+    min-block-size: 16rem;
     display: grid;
-    align-content: start;
-    align-items: start;
     grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.5fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--space-3);
   }
-  .analysis-detail[data-report='true'] > :not(form, .analysis-report) {
-    grid-column: 1 / -1;
+  .analysis-detail[data-report='true'] form {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    min-width: 0;
   }
-  .analysis-detail[data-report='true'] > form {
-    grid-column: 1;
+  .analysis-detail[data-report='true'] .engineering-form {
+    overflow: auto;
+    min-height: 0;
+    padding-inline-end: var(--gap);
+  }
+  .analysis-submit {
+    border-block-start: 1px solid var(--line);
   }
   .analysis-report {
+    overflow: auto;
     border-block-start: 0;
     border-inline-start: 1px solid var(--line);
     margin-block: 0;
@@ -186,7 +206,7 @@
 .polar-response {
   display: block;
   width: 100%;
-  height: clamp(18rem, 43cqi, 26rem);
+  height: clamp(17rem, min(43cqi, 72cqb), 26rem);
   outline: 1px solid var(--line);
   cursor: crosshair;
 }

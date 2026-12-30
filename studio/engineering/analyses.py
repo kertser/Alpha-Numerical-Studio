@@ -118,6 +118,9 @@ def inputs(db, spec, project):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
         return primary[:2], None
+    if spec.arc:
+        require(not spec.history_axis and spec.end_m is None and spec.count >= 3 and
+                0 < spec.arc.stop_deg - spec.arc.start_deg <= 360, "analysis-arc")
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
                 ((spec.source.field == "acoustic_phasor" and spec.phasor_axis is None)
@@ -151,7 +154,7 @@ def evaluate(spec, project, primary, reference):
     def sample(address, archive):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
                                start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
-        return fields.spatial_samples(query, *archive)
+        return fields.spatial_samples(query, *archive, arc=spec.arc)
 
     profile = sample(spec.source, primary)
     report = dict(kind="profile", primary=profile)

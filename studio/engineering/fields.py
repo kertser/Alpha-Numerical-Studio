@@ -532,10 +532,21 @@ def point_history(spec, result, blob):
     return report
 
 
-def spatial_samples(cmd, result, blob):
+def spatial_samples(cmd, result, blob, *, arc=None):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
-    if cmd.end_m is None:
+    if arc:
+        angles = np.linspace(arc.start_deg, arc.stop_deg, cmd.count)
+        theta = np.deg2rad(angles)
+        distance = arc.radius_m * np.deg2rad(angles - arc.start_deg)
+        points = np.repeat(start[None, :], cmd.count, axis=0)
+        u, v = (XYZ.index(axis) for axis in arc.plane)
+        points[:, u] += arc.radius_m * np.cos(theta)
+        points[:, v] += arc.radius_m * np.sin(theta)
+        if arc.stop_deg - arc.start_deg == 360:
+            points[-1] = points[0]
+        require(np.max(np.abs(points)) <= 1e9 and np.all(np.diff(distance) > 0), "analysis-arc")
+    elif cmd.end_m is None:
         points = start[None, :]
         distance = np.zeros(1)
     else:
@@ -553,6 +564,12 @@ def spatial_samples(cmd, result, blob):
                 for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)]
         profile = dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived), samples=rows,
                        descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres")
+        if arc:
+            for row, angle in zip(rows, angles, strict=True):
+                row["angle_deg"] = float(angle)
+            profile["arc"] = arc.model_dump()
+            profile["method"] += (f". {arc.plane.upper()} arc, centre {start.tolist()} m, radius {arc.radius_m} m. "
+                                  f"Angle from +{arc.plane[0]} toward +{arc.plane[1]}. Distance along arc.")
         if stats := line_statistics(rows, cmd.field):
             profile["line_statistics"] = stats
         return profile

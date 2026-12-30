@@ -5,7 +5,7 @@ import type { ProfileSample } from './ScientificChart'
 
 export type AnalysisSpec = IntegralAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
-export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+export type Profile = { arc?: ProfileAnalysis['arc']; source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
 type LineStatistics = {
   length_m: number
   integral: number
@@ -129,14 +129,17 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     }
   }
   const unit = report.primary.source.quantity.unit
-  const coordinates = ['Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
+  const arc = report.primary.arc
+  const coordinates = [...(arc ? ['Angle (°)'] : []), 'Distance (m)', 'X (m)', 'Y (m)', 'Z (m)']
+  const location = (r: { distance_m: number; xyz_m: number[] }, i: number) =>
+    [...(arc ? [report.primary.samples[i].angle_deg] : []), r.distance_m, ...r.xyz_m]
   if (report.comparison) return {
     headings: [...coordinates, `A (${unit})`, `B (${unit})`, `B − A (${unit})`, 'Relative change (%)'],
-    rows: report.comparison.map((r) => [r.distance_m, ...r.xyz_m, r.a, r.b, r.difference, r.relative_percent]),
+    rows: report.comparison.map((r, i) => [...location(r, i), r.a, r.b, r.difference, r.relative_percent]),
   }
   return {
     headings: [...coordinates, `Value (${unit})`],
-    rows: report.primary.samples.map((r) => [r.distance_m, ...r.xyz_m, r.value]),
+    rows: report.primary.samples.map((r, i) => [...location(r, i), r.value]),
   }
 }
 

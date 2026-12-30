@@ -220,6 +220,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [symbolsThrough, setSymbolsThrough] = useState(false)
   const [physicsPicker, pickPhysics] = useState<'interfaces' | 'couplings'>()
   const [physicsError, setPhysicsError] = useState('')
+  const [settingsFailure, setSettingsFailure] = useState<{base: number; message: string}>()
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restoredReport || restored?.layer.run || '')
   const [reportJob, displayReport] = useState<Job>()
@@ -415,6 +416,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       try {
         const info = await client.query<Info>({ op: 'science', base, final_build })
         if (!current) return
+        setSettingsFailure(undefined)
         publish({ base, info })
         const active = info.runs.find((r) =>
           ['running', 'queued', 'stopping', 'unknown'].includes(r.status),
@@ -424,7 +426,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           timer = window.setTimeout(read, 1500)
         } else if (info.runs.length) selectRun((id) => id || info.runs[0].run)
       } catch (e) {
-        if (current) issue(e)
+        if (current) {
+          setSettingsFailure({ base, message: feedback(e) })
+          issue(e)
+        }
       }
     }
     void read()
@@ -4842,6 +4847,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 previewBoundary={setBoundaryDraft}
                 problem={inputError}
               />
+            ) : settingsFailure?.base === base ? (
+              <div className="pad">
+                <p role="alert">Unable to load settings. {settingsFailure.message}</p>
+                <button onClick={() => {
+                  setSettingsFailure(undefined)
+                  reload(value => value + 1)
+                }}>Retry settings</button>
+              </div>
             ) : (
               <p className="pad">Loading settings…</p>
             )

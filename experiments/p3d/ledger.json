@@ -6237,10 +6237,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Engineering Analysis > Circle or arc",
+   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
+   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/PolarResponse.tsx",
+    "web/src/phasorPlot.ts"
+   ],
+   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
   },
   "node:plot.surface": {
    "main": {
@@ -9489,10 +9497,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Engineering Analysis > Circle or arc",
+   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
+   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/PolarResponse.tsx",
+    "web/src/phasorPlot.ts"
+   ],
+   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
   },
   "node:export.image": {
    "main": {
@@ -32643,16 +32659,18 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Locate extrema > Engineering Analysis",
-   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py",
-   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png",
+   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/ScientificChart.tsx",
-    "web/src/analysisReport.ts"
+    "web/src/analysisReport.ts",
+    "web/src/PolarResponse.tsx",
+    "web/src/phasorPlot.ts"
    ],
-   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open."
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
   },
   "register:L11": {
    "r0": {
