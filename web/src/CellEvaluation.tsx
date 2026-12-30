@@ -12,9 +12,15 @@ type FaceMetric = {
   mean?: number
   maximum?: number
   p95?: number
-  cells?: [number, number]
+  cells?: [number] | [number, number]
   xyz_m?: number[]
   histogram?: Distribution
+}
+type FaceQuality = {
+  unavailable?: string
+  count?: number
+  angle?: FaceMetric
+  skewness?: FaceMetric
 }
 type Row = {
   expression: string
@@ -54,12 +60,8 @@ type Report = Omit<CellReport, 'rows'> & {
       histogram?: Distribution
       undefined: number
     }
-    internal_faces?: {
-      unavailable?: string
-      count?: number
-      angle?: FaceMetric
-      skewness?: FaceMetric
-    }
+    internal_faces?: FaceQuality
+    boundary_faces?: FaceQuality
   }
   rows: Row[]
 }
@@ -99,7 +101,7 @@ function evaluationFacts(row: Row): [string, string][] {
 
 function CellMeshQuality({ report }: { report: Report }) {
   if (!report.mesh_quality) return null
-  const { measure_range, measure_basis, edge_ratio, check_mesh, internal_faces } = report.mesh_quality
+  const { measure_range, measure_basis, edge_ratio, check_mesh, internal_faces, boundary_faces } = report.mesh_quality
   const angle = check_mesh?.nonorthogonality
   const skewness = check_mesh?.maximum_skewness
   return (
@@ -141,23 +143,37 @@ function CellMeshQuality({ report }: { report: Report }) {
         ]} />
       ) : <small>OpenFOAM checkMesh diagnostics are unavailable for this archive.</small>}
       {edge_ratio.histogram && <MeshDistribution histogram={edge_ratio.histogram} name="Edge ratio" entity="cell" />}
-      {internal_faces && <section aria-label="Internal face quality">
-        <h4>Internal face quality</h4>
-        {internal_faces.unavailable ? <small>{internal_faces.unavailable}</small> : (
-          <>
-            <p>{format(internal_faces.count!)} shared faces from the archived cell connectivity.</p>
-            {internal_faces.angle && <InternalFaceMetric metric={internal_faces.angle} name="Non-orthogonality" unit="°"
-              description="Angle between the face normal and the line joining the two cell centres." />}
-            {internal_faces.skewness && <InternalFaceMetric metric={internal_faces.skewness} name="Skewness" unit=""
-              description="Distance from the face centre to the cell centreline intersection, normalized by the local face scale." />}
-          </>
-        )}
-      </section>}
+      {internal_faces && <FaceSection faces={internal_faces} />}
+      {boundary_faces && <FaceSection faces={boundary_faces} boundary />}
     </>
   )
 }
 
-function InternalFaceMetric({ metric, name, unit, description }: {
+function FaceSection({ faces, boundary = false }: { faces: FaceQuality; boundary?: boolean }) {
+  const title = boundary ? 'Boundary face quality' : 'Internal face quality'
+  return (
+    <section aria-label={title}>
+      <h4>{title}</h4>
+      {faces.unavailable ? <small>{faces.unavailable}</small> : (
+        <>
+          <p>{format(faces.count!)} {boundary ? 'exterior faces, excluding empty extrusion caps' : 'shared faces'} from the archived cell connectivity.</p>
+          {faces.angle && <FaceMeasure metric={faces.angle} unit="°"
+            name={boundary ? 'Boundary alignment angle' : 'Non-orthogonality'}
+            description={boundary
+              ? 'Angle between the outward normal and the line from the cell centre to the face centre.'
+              : 'Angle between the face normal and the line joining the two cell centres.'} />}
+          {faces.skewness && <FaceMeasure metric={faces.skewness} unit=""
+            name={boundary ? 'Boundary skewness' : 'Skewness'}
+            description={boundary
+              ? 'Tangential offset of the projected cell centre from the face centre, normalized by the local face scale.'
+              : 'Distance from the face centre to the cell centreline intersection, normalized by the local face scale.'} />}
+        </>
+      )}
+    </section>
+  )
+}
+
+function FaceMeasure({ metric, name, unit, description }: {
   metric: FaceMetric; name: string; unit: string; description: string
 }) {
   return (
@@ -168,7 +184,7 @@ function InternalFaceMetric({ metric, name, unit, description }: {
         ['Mean / P95 / max', metric.maximum == null ? '' :
           [metric.mean!, metric.p95!, metric.maximum].map((value) => measure(value) + unit).join(' / ')],
         ['Worst face', metric.cells && metric.xyz_m ?
-          `Cells ${metric.cells.join(' and ')} · (${metric.xyz_m.map(format).join(', ')}) m` : ''],
+          `${metric.cells.length === 1 ? 'Cell' : 'Cells'} ${metric.cells.join(' and ')} · (${metric.xyz_m.map(format).join(', ')}) m` : ''],
         ['Undefined', String(metric.undefined)],
       ]} />
       {metric.histogram && <MeshDistribution histogram={metric.histogram} name={name} entity="face" unit={unit} />}

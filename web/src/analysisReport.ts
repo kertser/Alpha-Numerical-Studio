@@ -41,7 +41,7 @@ export type SeriesReport = {
   xyz_m: number[]
   method: string
   samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource }[]
-  time_statistics?: { integral: number; mean: number; method: string }
+  time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
 export type AnalysisReport =
   | { kind: 'cells'; cells: CellReport }
@@ -58,10 +58,11 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     return {
       headings: [`${axis} (${report.axis_unit})`, 'Frame', `Value (${unit})`,
         'X (m)', 'Y (m)', 'Z (m)', 'Issue', 'Frame field hash',
-        ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, 'Time reduction method'] : [])],
+        ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, `Time RMS (${unit})`,
+          `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: report.samples.map((sample) => [sample.coordinate, sample.frame, sample.value,
         ...report.xyz_m, sample.issue, sample.source?.field_hash,
-        ...(stats ? [stats.integral, stats.mean, stats.method] : [])]),
+        ...(stats ? [stats.integral, stats.mean, stats.rms, stats.standard_deviation, stats.start_s, stats.end_s, stats.method] : [])]),
     }
   }
   if (report.kind === 'cells') {

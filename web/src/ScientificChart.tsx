@@ -66,6 +66,15 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   const xMin = scaleX(start)
   const xMax = scaleX(end)
 
+  function moveTo(index: number) {
+    const next = Math.max(0, Math.min(samples.length - 1, index))
+    if (limited && (next < from || next > to)) {
+      const first = next < from ? next : next - span
+      setZoom({ from: first, to: first + span })
+    }
+    select(next)
+  }
+
   function zoomIn() {
     const nextSpan = Math.ceil(span / 2)
     const first = Math.min(to - nextSpan, Math.max(from, active - Math.floor(nextSpan / 2)))
@@ -109,9 +118,22 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
       ctx.stroke()
       ctx.fillStyle = color('--muted')
       ctx.font = '12px system-ui'
-      ctx.fillText(describe(start), left, bottom + 16)
+      const leftLabel = describe(start)
+      const rightLabel = describe(end) + ' ' + argumentUnit
+      const maxLabel = (right - left - 8) / 2
+      ctx.fillText(leftLabel, left, bottom + 16, maxLabel)
       ctx.textAlign = 'right'
-      ctx.fillText(describe(end) + ' ' + argumentUnit, right, bottom + 16)
+      ctx.fillText(rightLabel, right, bottom + 16, maxLabel)
+      let occupied = left + Math.min(maxLabel, ctx.measureText(leftLabel).width) + 8
+      const endLimit = right - Math.min(maxLabel, ctx.measureText(rightLabel).width) - 8
+      const xLabel = (value: number) => {
+        const text = describe(value)
+        const half = ctx.measureText(text).width / 2
+        const position = x(value)
+        if (position - half < occupied || position + half > endLimit) return
+        ctx.fillText(text, position, bottom + 16)
+        occupied = position + half + 8
+      }
       if (!values.length) return
       if (hi === lo) {
         ctx.fillText(lo.toPrecision(4), left - 4, y(lo) + 4, left - 8)
@@ -139,13 +161,13 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
           for (let power = Math.ceil(xMin); power < xMax; power += step) {
             if (power > xMin) {
               const value = 10 ** power
-              ctx.fillText(describe(value), x(value), bottom + 16)
+              xLabel(value)
             }
           }
         } else {
           for (let tick = 1; tick < 4; tick++) {
             const value = xMin + (xMax - xMin) * tick / 4
-            ctx.fillText(describe(value), x(value), bottom + 16)
+            xLabel(value)
           }
         }
       }
@@ -221,7 +243,17 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. The samples are available in the table.`}
+        tabIndex={0}
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+        onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          const target = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: samples.length - 1 }
+          if (!Object.hasOwn(target, event.key)) return
+          event.preventDefault()
+          event.stopPropagation()
+          moveTo(target[event.key as keyof typeof target])
+        }}
+        aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. Use left and right arrows to select samples. The samples are available in the table.`}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect()
           const relative = event.clientX - rect.left

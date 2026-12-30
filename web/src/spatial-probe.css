@@ -82,3 +82,7 @@
 .profile-legend li:nth-child(2)::before {
   border-top: 2px dashed var(--color-info);
 }
+.profile-chart canvas:focus-visible {
+  outline: 2px solid var(--color-focus, #227fba);
+  outline-offset: 2px;
+}

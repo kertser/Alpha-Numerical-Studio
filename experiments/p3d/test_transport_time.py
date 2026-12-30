@@ -85,3 +85,17 @@ def run_transport(tmp_path, kind, dimension):
             assert trajectory["time_s"][-1] == pytest.approx(.5)
             assert trajectory["position_m"][-1][0] == pytest.approx(.0104, abs=1e-8)
             assert trajectory["summary"]["termination_status"] == "end_of_data"
+
+
+def test_archived_time_statistics_nonuniform_and_offset():
+    from studio.engineering.fields import time_statistics
+
+    def ramp(offset):
+        return time_statistics([dict(coordinate=t, value=t - 2 + offset) for t in (1., 1.25, 3.)])
+
+    stats = ramp(0.)
+    assert stats["mean"] == pytest.approx(0)
+    assert stats["integral"] == pytest.approx(0)
+    assert stats["rms"] == pytest.approx(1 / math.sqrt(3))
+    assert ramp(1e6)["standard_deviation"] == pytest.approx(1 / math.sqrt(3))
+    assert ramp(2.)["integral"] == pytest.approx(4.)

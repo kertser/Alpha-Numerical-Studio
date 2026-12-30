@@ -94,7 +94,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
         <>
           <Position name="End" point={spec.end_m} change={(end_m) => change({ ...spec, end_m })} />
           <EngineeringField label="Samples">
-            <input type="number" required min={2} max={256} step={1} name="samples" defaultValue={spec.count}
+            <input type="number" required min={2} max={256} step={1} name="samples" defaultValue={spec.count ?? 65}
               onChange={(event) => change({ ...spec, count: event.target.valueAsNumber })} />
           </EngineeringField>
         </>
@@ -438,6 +438,9 @@ function HistoryReport({ report, exports, showFrame }: {
         ['Position (m)', report.xyz_m.map(describe).join(', ')],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
+        ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
+        ['Time RMS', statistics ? `${describe(statistics.rms)} ${unit}` : ''],
+        ['Time standard deviation', statistics ? `${describe(statistics.standard_deviation)} ${unit}` : ''],
         ['Time mean', statistics ? `${describe(statistics.mean)} ${unit}` : ''],
         ['Time integral', statistics ? `${describe(statistics.integral)} ${unit}·s` : ''],
         ['Time reduction', statistics?.method ?? ''],

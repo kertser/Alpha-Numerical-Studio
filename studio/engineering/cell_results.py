@@ -75,8 +75,8 @@ def _distribution(values):
                 undefined=len(values)-len(valid)), largest
 
 
-def _internal_face_quality(data, centers):
-    """Recover shared internal faces from the sealed native cell connectivity."""
+def _face_quality(data, centers):
+    """Recover internal and exterior faces from the sealed native cell connectivity."""
     linear = "tetrahedra" in data
     cells = data["tetrahedra" if linear else "hexahedra"]
     face_slots = ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)) if linear else (
@@ -88,42 +88,66 @@ def _internal_face_quality(data, centers):
     starts = np.r_[0, np.flatnonzero(np.any(keys[1:] != keys[:-1], axis=1))+1]
     counts = np.diff(np.r_[starts, len(keys)])
     if np.any(counts > 2):
-        # Keep the cell review available when faces are not manifold.
-        return dict(unavailable="More than two cells use a face.")
+        issue = dict(unavailable="More than two cells use a face.")
+        return issue, issue
+    xyz = data["points_m"]
     pairs = starts[counts == 2]
-    if not len(pairs):
-        return dict(unavailable="This mesh has no shared internal faces.")
-    first, second = order[pairs], order[pairs+1]
-    owner, neighbour = first // len(face_slots), second // len(face_slots)
-    nodes = data["points_m"][faces[first]]
+    singles = order[starts[counts == 1]]
+    if not linear:
+        # Planar Foundation cases have two empty extrusion caps per cell.
+        singles = singles[singles % len(face_slots) >= 2]
+    internal = _face_metrics(xyz, centers, faces, order[pairs], len(face_slots), linear, order[pairs+1])
+    boundary = _face_metrics(xyz, centers, faces, singles, len(face_slots), linear)
+    return internal, boundary
+
+
+def _face_metrics(xyz, centers, faces, first, per_cell, linear, second=None):
+    boundary = second is None
+    if not len(first):
+        return dict(unavailable="No physical boundary faces." if boundary else "This mesh has no shared internal faces.")
+    owner = first // per_cell
+    nodes = xyz[faces[first]]
     face_centres = nodes.mean(axis=1)
     local = nodes - nodes[:, :1]
     normals = np.cross(local, np.roll(local, -1, axis=1)).sum(axis=1)
-    outward = np.einsum("ij,ij->i", normals, face_centres - centers[owner])
+    delta = face_centres - centers[owner]
+    outward = np.einsum("ij,ij->i", normals, delta)
     normals[outward < 0] *= -1
-    between = centers[neighbour] - centers[owner]
+    # The boundary angle measures geometric alignment with the owner centre.
+    # It is distinct from the checkMesh internal non-orthogonality statistic.
+    if boundary:
+        between = delta
+    else:
+        neighbour = second // per_cell
+        between = centers[neighbour] - centers[owner]
     sine = np.linalg.norm(np.cross(normals, between), axis=1)
     cosine = np.einsum("ij,ij->i", normals, between)
-    valid = (outward != 0) & (owner != neighbour) & ((sine != 0) | (cosine != 0))
+    valid = (outward != 0) & ((sine != 0) | (cosine != 0))
     angles = np.where(valid, np.degrees(np.arctan2(sine, cosine)), np.nan)
-    # Normalize the centreline offset using the OpenFOAM internal-face definition.
+    # Foundation primitiveMeshCheck.C uses the furthest node in the offset
+    # direction and different lower bounds for shared and boundary faces.
     # https://cpp.openfoam.org/v13/primitiveMeshCheck_8C_source.html
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        ratio = np.divide(np.abs(outward), cosine, where=valid & (cosine != 0), out=np.full(len(cosine), np.nan))
-        offset = face_centres - centers[owner] - ratio[:, None] * between
+        direction = normals if boundary else between
+        divisor = np.einsum("ij,ij->i", normals, direction)
+        ratio = np.divide(np.abs(outward), divisor, where=valid & (divisor != 0), out=np.full(len(first), np.nan))
+        intersection = ratio[:, None] * direction
+        offset = delta - intersection
         magnitude = np.linalg.norm(offset, axis=1)
-        direction = np.divide(offset, magnitude[:, None], where=magnitude[:, None] != 0, out=np.zeros_like(offset))
-        projected = np.einsum("ijk,ik->ij", nodes - face_centres[:, None], direction)
-        distance = np.maximum(.2 * np.linalg.norm(between, axis=1), np.abs(projected).max(axis=1))
-        skew = magnitude / distance
+        unit = np.divide(offset, magnitude[:, None], where=magnitude[:, None] != 0, out=np.zeros_like(offset))
+        projected = np.einsum("ijk,ik->ij", nodes - face_centres[:, None], unit)
+        minimum = .4 * np.linalg.norm(intersection, axis=1) if boundary else .2 * np.linalg.norm(between, axis=1)
+        skew = magnitude / np.maximum(minimum, np.abs(projected).max(axis=1))
 
-    metrics = dict(count=len(pairs))
+    metrics = dict(count=len(first))
     for key, values in (("angle", angles), ("skewness", skew)):
         result, largest = _distribution(values)
         if largest is not None:
             centre = face_centres[largest]
-            result.update(mean=float(values[np.isfinite(values)].mean()),
-                          cells=[int(owner[largest]), int(neighbour[largest])],
+            adjacent = [int(owner[largest])]
+            if not boundary:
+                adjacent.append(int(neighbour[largest]))
+            result.update(mean=float(values[np.isfinite(values)].mean()), cells=adjacent,
                           xyz_m=centre.tolist() if linear else [float(centre[0]), float(centre[1]), 0.])
         metrics[key] = result
     return metrics
@@ -145,7 +169,7 @@ def evaluate(result, blob, expressions):
                 and np.isfinite(centers).all(), "invalid-cell-geometry")
         measures, measure_unit, method, lengths = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
-        internal_faces = _internal_face_quality(data, centers)
+        internal_faces, boundary_faces = _face_quality(data, centers)
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
         velocity = data["velocity_m_s"]
         require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
@@ -181,7 +205,7 @@ def evaluate(result, blob, expressions):
                   method=method, count=count, time_directory=foam["time_directory"],
                   mesh_quality=dict(check_mesh=foam.get("mesh_check"),
                                     edge_ratio=_edge_ratio(lengths, centers),
-                                    internal_faces=internal_faces,
+                                    internal_faces=internal_faces, boundary_faces=boundary_faces,
                                     measure_range=[float(measures.min()), float(measures.max())],
                                     measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area"),
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))

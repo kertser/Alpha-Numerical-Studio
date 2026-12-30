@@ -273,11 +273,12 @@ def test_ras_groups_coplanar_patches_from_one_inlet():
 
 
 def test_internal_face_quality_uses_the_cell_centres():
-    from studio.engineering.cell_results import _internal_face_quality
+    from studio.engineering.cell_results import _face_quality
 
     points = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [1, 1, 0]])
     cells = np.array([[0, 1, 2, 3], [0, 2, 1, 4]])
-    measures = _internal_face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    measures, boundary = _face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    assert boundary["count"] == 6
     assert measures["count"] == 1
     assert measures["angle"]["cells"] == [0, 1] and measures["angle"]["undefined"] == 0
     assert measures["angle"]["maximum"] == pytest.approx(np.degrees(np.arctan(.5)))
@@ -479,3 +480,22 @@ def test_parallel_transient_returns_every_output_time(openfoam):
     ser, par = frames(1), frames(2)
     assert len(par.frames) == len(ser.frames) > 1
     assert np.allclose(par.names(len(par.frames) - 1)["u"], ser.names(len(ser.frames) - 1)["u"], atol=1e-6)
+
+
+def test_boundary_face_quality_and_planar_caps():
+    from studio.engineering.cell_results import _face_quality
+
+    points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+    cells = np.arange(4)[None, :]
+    internal, exterior = _face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    assert "unavailable" in internal
+    assert exterior["count"] == 4
+    # On each coordinate plane offset=(1/12,1/12), largest absolute projection=2/(3 sqrt(2)).
+    assert exterior["skewness"]["maximum"] == pytest.approx(.25)
+    assert exterior["angle"]["maximum"] == pytest.approx(np.degrees(np.arctan(np.sqrt(2)/3)))
+    assert exterior["skewness"]["cells"] == [0]
+    square = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], dtype=float)
+    points = np.vstack([square, square+[0, 0, 1]])
+    _, exterior = _face_quality(dict(points_m=points, hexahedra=np.arange(8)[None, :]), points.mean(axis=0)[None, :])
+    assert exterior["count"] == 4
+    assert exterior["skewness"]["maximum"] == exterior["angle"]["maximum"] == 0

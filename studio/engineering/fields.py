@@ -428,6 +428,28 @@ def series_axis(result, series):
     return axes, unit
 
 
+def time_statistics(rows):
+    """Integrate the linear interpolant, including its exact second moment."""
+    times = np.array([row["coordinate"] for row in rows], dtype=float)
+    values = np.array([row["value"] for row in rows], dtype=float)
+    duration = times[-1] - times[0]
+    # Scale before squaring. Centre each segment separately for the variance
+    # so small oscillations are retained even on a large DC background.
+    scale = float(np.abs(values).max()) or 1.
+    y = values / scale
+    weights = np.diff(times) / duration
+    middle = (y[:-1] + y[1:]) / 2
+    spread = np.diff(y)**2 / 12
+    average = float(np.dot(weights, middle))
+    variance = np.dot(weights, (middle - average)**2 + spread)
+    rms = np.sqrt(np.dot(weights, middle**2 + spread))
+    stats = dict(integral=float(average * scale * duration), mean=average * scale,
+                 rms=float(rms * scale), standard_deviation=float(np.sqrt(variance) * scale),
+                 start_s=float(times[0]), end_s=float(times[-1]))
+    if all(np.isfinite(v) for v in stats.values()):
+        return dict(**stats, method="Piecewise linear between saved times")
+
+
 def point_history(spec, result, blob):
     """Evaluate one physical location over the archived frames, preserving missing samples."""
     axes, axis_unit = series_axis(result, spec.history_axis)
@@ -461,11 +483,8 @@ def point_history(spec, result, blob):
     report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit, xyz_m=spec.start_m,
                   method=nodal_method(spec.source.derived), samples=rows)
     if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
-        integral = sum((a["value"] / 2 + b["value"] / 2) * (b["coordinate"] - a["coordinate"])
-                       for a, b in zip(rows, rows[1:]))
-        mean = integral / (axes[-1] - axes[0])
-        if np.isfinite(integral) and np.isfinite(mean):
-            report["time_statistics"] = dict(integral=integral, mean=mean, method="Trapezoidal over saved times")
+        if statistics := time_statistics(rows):
+            report["time_statistics"] = statistics
     return report
 
 
