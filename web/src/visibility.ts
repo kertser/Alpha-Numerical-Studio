@@ -123,3 +123,23 @@ export function projection(build: CadBuild, mask: Mask, appearance: Appearance, 
     .map((p) => p.number)
   return { ...result, hidden: [...excluded], invisibleCurves: [...curves], invisiblePoints }
 }
+
+// Use only resolved external faces on the reviewed topology. In a pure
+// radiation-domain benchmark, hiding the sphere would hide the entire model.
+export function radiationFaces(build: CadBuild, rows: {
+  kind: string
+  review?: unknown
+  selection?: { level: string; entities: number[] }
+}[]) {
+  if (!build.final || build.dimension !== 3) return []
+  const ids = new Set<number>()
+  for (const row of rows) {
+    if (row.kind !== 'acpr.swr') continue
+    if (row.review || row.selection?.level !== 'boundary') return []
+    for (const id of row.selection.entities) ids.add(id)
+  }
+  const exterior = build.entities.boundary.filter(face => face.up.length === 1)
+  const radiation = exterior.filter(face => ids.has(face.number))
+  return radiation.length === ids.size && radiation.length < exterior.length
+    ? radiation.map(face => face.number) : []
+}

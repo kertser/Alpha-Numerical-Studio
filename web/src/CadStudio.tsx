@@ -105,6 +105,7 @@ import type { CadActivity, ControlSweep } from '../../experiments/p2/contracts'
 import { sweepChanged, type SweepDraft } from './SweepPanel'
 import {
   projection,
+  radiationFaces,
   visibilityOf,
   solid,
   clearMask,
@@ -1239,6 +1240,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 : undefined))
             : undefined)
         const view = reapply(result, saved)
+        if (!saved && document.documentElement.dataset.tutorial === 'twin-driver' &&
+            info?.ready && !info.pending_build && result.project === client.project &&
+            result.component === info.component && result.topology === info.topology) {
+          view.mask.boundary = radiationFaces(result, info.rows)
+        }
         problems.push(...view.unresolved.map((item) => label(result.component) + ' · ' + item))
         return view
       }
@@ -2783,6 +2789,18 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )
     },
   })
+  const radiation = scene && assigning && info ? radiationFaces(scene, info.rows) : []
+  if (scene && radiation.length) {
+    const concealed = radiation.every(face => currentMask.boundary.includes(face))
+    actions.push({
+      id: 'radiation-visibility',
+      title: concealed ? 'Show radiation boundary' : 'Hide radiation boundary',
+      Icon: Eye,
+      group: 'View',
+      hint: 'Toggle the outer acoustic boundary in the CAD view. The air domain stays in the calculation.',
+      run: () => applyMask(changeMask(scene, currentMask, 'boundary', radiation, concealed ? 'show' : 'hide')),
+    })
+  }
   if (inspectable && highlight === 'face' && visual.length && !role) {
     for (const only of [false, true])
       actions.push({
@@ -4380,7 +4398,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const help = (
     <div className="pad">
       {guide && lesson && <TutorialGuide guide={guide} progress={lesson} save={saveLesson}>
-        {['params', 'physics', ...(info?.route === 'optics' ? [] : ['library','mesh']), 'preflight', 'results'].map(id =>
+        {[...(radiation.length ? ['radiation-visibility'] : []), 'params', 'physics', ...(info?.route === 'optics' ? [] : ['library','mesh']), 'preflight', 'results'].map(id =>
           <ActionButton key={id} action={actions.find(a => a.id === id)!} />)}
       </TutorialGuide>}
       {scientific && (

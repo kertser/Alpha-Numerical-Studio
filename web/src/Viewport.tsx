@@ -438,7 +438,11 @@ export function Viewport(props: Props) {
         // An overhead view exposes both flow passages and the window support.
         const plan = latest.current.cad?.local || document.documentElement.dataset.tutorial === 'flow-cell'
         const normal = layer.source && layer.cut?.normal
-        if (!c && normal && Math.hypot(...normal) > 1e-12) {
+        if (!c && latest.current.cad && !latest.current.cad.local &&
+            document.documentElement.dataset.tutorial === 'twin-driver') {
+          // Look towards the baffle from +Z, retaining the depth of the projecting pistons.
+          v.gesture({ direction: [0, -0.5, Math.sqrt(0.75)], orient: 'Fit', project: true })
+        } else if (!c && normal && Math.hypot(...normal) > 1e-12) {
           const distance = Math.hypot(...normal)
           // Keep +X to the right in an XZ section, as in the ZX camera preset.
           const sign = !normal[0] && !normal[2] && normal[1] > 0 ? -1 : 1

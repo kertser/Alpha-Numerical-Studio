@@ -26,7 +26,7 @@ TUTORIALS = {
         "At +90° the level relative to the forward axis is about −3.1 dB at 400 Hz, −8.9 dB at 700 Hz "
         "and −17.6 dB at 1 kHz. The two sides should match within 0.05 dB. These are finite-distance "
         "pressure ratios for this model, not a sound power rating.",
-        ("In Geometry inspect the cabinet and both pistons before the final difference. "
+        ("In Geometry toggle the radiation boundary to see the air sphere and then the cabinet. The hidden sphere remains in the calculation. Use XY to look at the baffle from +Z. "
          "Check the 144 mm pitch and the common acceleration on the two front faces.",
          "Generate the mesh and solve the three frequencies. In Results open Beam map and select Evaluate. "
          "The ZX plane starts at +Z, facing the listener. +90° points along +X.",

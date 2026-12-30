@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { visibilityOf, changeMask, solid, clearMask } from './visibility.ts'
+import { radiationFaces, visibilityOf, changeMask, solid, clearMask } from './visibility.ts'
 // Native through-cylinder fixture. The common volume is 3.
 const build = {
   dimension: 3,
@@ -86,4 +86,17 @@ test('hidden contributors cannot tint shared material or erase other visibility 
   assert.deepEqual(visibilityOf(build, off, { ...solid(), object: { 2: 20 } }).opacity, {})
   assert.deepEqual(changeMask(build, off, 'object', [2], 'show'), mask)
   assert.equal(visibilityOf(build, off, { ...solid(), object: { 1: 40 } }).opacity[8], 40)
+})
+
+test('radiation visibility excludes stale assignments, internal faces and a fully masked exterior', () => {
+  const final = { ...build, final: true }
+  const row = { kind: 'acpr.swr', selection: { level: 'boundary', entities: [2, 3] } }
+  assert.deepEqual(radiationFaces(final, [row]), [2, 3])
+  assert.deepEqual(radiationFaces(build, [row]), [])
+  assert.deepEqual(radiationFaces(final, [{ ...row, review: {} }]), [])
+  for (const entities of [[8], [777], [1,2,3,4,5,6,7,11,12,13]])
+    assert.deepEqual(radiationFaces(final, [{ ...row, selection: { level: 'boundary', entities } }]), [])
+  const prior = { ...clearMask(), boundary: [12] }
+  const hidden = changeMask(final, prior, 'boundary', radiationFaces(final, [row]), 'hide')
+  assert.deepEqual(changeMask(final, hidden, 'boundary', [2, 3], 'show'), prior)
 })
