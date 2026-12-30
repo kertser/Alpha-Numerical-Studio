@@ -365,6 +365,18 @@ def record_bend(rows):
         row["limitation"] += " The offset duct compares nine midplane samples with passive trajectories at the same injection points."
 
 
+def record_cold_plate(rows):
+    row = rows["node:mp.nitf"]
+    row["implementation"] = [*row["implementation"], "studio/engineering/fields.py",
+                             "web/src/IntegralForm.tsx", "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]
+    row["scientific"] += (" and experiments/p3d/test_engineering_tutorials.py::test_cold_plate"
+                          " and experiments/p3d/test_port_temperature.py")
+    row["interaction"] += " and experiments/p3d/design-review/cold-plate-port.png"
+    row["limitation"] = ("Stationary 3D flow in one fluid domain including forced cooling around heated fins. "
+                         "Optional Boussinesq with −Z gravity. No conjugate heat transfer. "
+                         "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
+
+
 def record_volume_phase(rows):
     for key in ("node:optics.medium", "register:O2"):
         row = rows[key]
@@ -1142,6 +1154,7 @@ def inventory(main, extended, baseline):
     record_particle_motion(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
+    record_cold_plate(ledger["rows"])
     return ledger
 
 

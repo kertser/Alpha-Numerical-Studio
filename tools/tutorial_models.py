@@ -18,6 +18,26 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "cold-plate": Tutorial(
+        "Twin-fin liquid cold plate", "Nonisothermal Flow", "Stationary", 25,
+        "Trace water through three parallel passages around two heated fins. The inlet and outlet plenums "
+        "connect 6 mm ports to a 4 mm deep cavity. The fin walls supply a uniform heat flux. "
+        "Only the water volume is modelled. Solid conduction, contact resistance and buoyancy are excluded.",
+        "Expect a mixed outlet temperature near 293.79 K and a flow of 4.52 × 10⁻⁸ m³/s. "
+        "The water gains about 0.120 W. Use the integrated flow for this check. The inlet speed meets no-slip "
+        "walls at the port edges. Small local reversals and undershoots near 0.012 K can occur there.",
+        ("Inspect the coolant volume. The two fin openings have a perimeter of 30 mm each. "
+         "Verify the heat flux on all twelve side faces. The heated area is 2 × 30 × 4 mm².",
+         "In Physics check the inlet at 293.15 K, waterSpeed and Nonisothermal Flow. Build the mesh and solve.",
+         "In Results inspect the mid-depth temperature cut. Follow the two warm wakes as the streams merge. "
+         "Evaluate Tutorial plot · Outlet temperature profile across the 6 mm return port.",
+         "Open Tutorial analysis · Mixed outlet temperature. Choose X max under Select coplanar end faces and evaluate. "
+         "Compare the area mean and flow-weighted temperature. Use X min to check the opposite flow rate.",
+         "Multiply the outlet flow in m³/s by 998.2 kg/m³, 4182 J/(kg K) and the mixed temperature rise. "
+         "Compare with finFlux times the heated area in m². Repeat with 1.2 mm maximum and 0.6 mm minimum "
+         "mesh sizes. Expect a rise near 0.63 K and a smaller inlet undershoot."),
+        "cold-plate", "Intermediate", "Engineering tutorials",
+    ),
     "twin-driver": Tutorial(
         "Twin-driver loudspeaker", "Pressure Acoustics and Exterior Radiation", "Frequency domain", 20,
         "Explore beam narrowing in a compact loudspeaker. Two 72 mm pistons accelerate in phase at 1 m/s² "
@@ -430,6 +450,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "cold-plate": ("spf", .036, .018, .004),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "gapped-core": ("mf", .1, .1, None),
@@ -476,7 +497,21 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "twin-driver":
+    if key == "cold-plate":
+        edit("parameters", rows=[dict(name="depth", expr="4[mm]"), dict(name="halfPitch", expr="3.5[mm]"),
+                                 dict(name="waterSpeed", expr="2[mm/s]"), dict(name="finFlux", expr="500[W/m^2]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Manifold plan")
+        plenum = outline([(0,-3),(5,-3),(10,-9),(26,-9),(31,-3),(36,-3),
+                          (36,3),(31,3),(26,9),(10,9),(5,3),(0,3)], plane, "Supply and return")
+        fins = []
+        for sign, title in (("-", "Lower fin"), ("", "Upper fin")):
+            centre = sign + "halfPitch"
+            fins.append(outline([(11, centre), (13, centre+"-1.5[mm]"), (23, centre+"-1.5[mm]"),
+                                 (25, centre), (23, centre+"+1.5[mm]"), (13, centre+"+1.5[mm]")], plane, title))
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[plenum], tools=fins)),
+              "Three passages")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")), "Coolant")
+    elif key == "twin-driver":
         edit("parameters", rows=[dict(name="pitch", expr="144[mm]"), dict(name="driverR", expr="36[mm]"),
                                  dict(name="accel", expr="1[m/s^2]")])
         air = named(edit("insert", parent=geom, kind="geom.sphere", fields=dict(r="240[mm]")), "Radiation surface")
@@ -659,6 +694,9 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "cold-plate":
+        edit("interface", kind="ht")
+        edit("interface", kind="mp.nitf")
     if key == "copper-link":
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
@@ -694,7 +732,16 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "twin-driver":
+    if key == "cold-plate":
+        heated = [f["number"] for f in build["entities"]["boundary"]
+                  if f["bounds"][0] > .0105 and f["bounds"][3] < .0255]
+        require(len(heated) == 12, "tutorial-topology")
+        assign("material", [1], library="Water, liquid")
+        assign("spf.inlet", left, U0="waterSpeed")
+        assign("spf.outlet", right, p0="0[Pa]")
+        assign("ht.temperature", left, T0="293.15[K]")
+        assign("ht.heatflux", heated, variant="general", q0="finFlux")
+    elif key == "twin-driver":
         assign("material", [1], library="Air")
         assign("acpr.nacc", pistons, an="accel")
         assign("acpr.swr", sphere, x0="0", y0="0", z0="0")
@@ -886,7 +933,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

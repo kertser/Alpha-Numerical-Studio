@@ -119,6 +119,16 @@ export function IntegralForm({
       }
     })
   }
+  const faces = scope.bounds_m?.boundary
+  const ends = level === 'boundary' && scope.dimension === 3 && faces && available.length &&
+    available.every(id => faces[id]) ? ['X', 'Y', 'Z'].flatMap((axis, i) => {
+      const min = Math.min(...available.map(id => faces[id][0][i]))
+      const max = Math.max(...available.map(id => faces[id][1][i]))
+      return [min, max].flatMap((x, end) => {
+        const ids = available.filter(id => faces[id].every(point => Math.abs(point[i] - x) <= (max-min)*1e-10))
+        return ids.length && ids.length <= 512 ? [{ ids, label: axis + (end ? ' max' : ' min'), x }] : []
+      })
+    }) : []
   const allDomains = level === 'domain' && !entities.length
   return (
     <>
@@ -139,6 +149,22 @@ export function IntegralForm({
           {scope.boundary.length > 0 && <option value="boundary">Boundaries</option>}
         </select>
       </EngineeringField>
+      {!!ends.length && (
+        <EngineeringField label="Select coplanar end faces" stacked>
+          <select value="" aria-label="Select coplanar end faces" onChange={event => {
+            const match = ends.find(entry => entry.label === event.target.value)
+            if (match) {
+              search('')
+              change({ ...spec, entities: match.ids })
+            }
+          }}>
+            <option value="">Choose a coordinate limit</option>
+            {ends.map(({ label, x, ids }) => (
+              <option key={label} value={label}>{label} · {describe(x)} m · {ids.length} faces</option>
+            ))}
+          </select>
+        </EngineeringField>
+      )}
       {scope.axisymmetric && (
         <label>
           <input

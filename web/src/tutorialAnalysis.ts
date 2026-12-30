@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['cold-plate', { title: 'Outlet temperature profile', field: 'temperature', count: 81,
+    start_m: [.036, -.003, .002], end_m: [.036, .003, .002] }],
   ['gapped-core', { title: 'Winding centre potential', field: 'az_phasor', quantity: 'Magnitude',
     history_axis: 'frequency', phasor: 'amplitude', start_m: [0, 0, 0] }],
   ['scalar', { title: 'Scalar potential', field: 'u', start_m: [0, .005, .005], end_m: [.04, .005, .005] }],
@@ -98,6 +100,13 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'cold-plate' && spec.kind === 'profile' &&
+      args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {
+    return [main, {
+      title: 'Mixed outlet temperature',
+      spec: { kind: 'integral', level: 'boundary', entities: [], revolved: false, source: spec.source },
+    }]
+  }
   if (args[0] === 'twin-driver' && spec.kind === 'profile' && args[5] === 'frequency') {
     return [{
       title: 'Beam map',

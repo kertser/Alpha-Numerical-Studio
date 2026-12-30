@@ -1053,6 +1053,74 @@ def integration_scope(sol, record, xyz=None):
     return scope
 
 
+def port_temperature(xyz, groups, temperature, velocity):
+    """Signed outward flux at one Cartesian extremum on a fixed 3D mesh.
+
+    A tensor 3x3 Gauss rule after the square-to-triangle map integrates
+    products of two P2 fields exactly on straight-sided triangles.
+    """
+    if not groups or any(kind not in (2, 9) or not conn.size for kind, conn in groups):
+        return
+    span = np.ptp(xyz, axis=0)
+    tol = span * 1e-10
+    lo, hi = xyz.min(axis=0), xyz.max(axis=0)
+    selected = np.unique(np.concatenate([conn.ravel() for _, conn in groups]))
+    planes = [(axis, sign) for axis in range(3) for sign, bound in ((-1, lo), (1, hi))
+              if np.all(np.abs(xyz[selected, axis] - bound[axis]) <= tol[axis])]
+    if len(planes) != 1:
+        return
+    axis, sign = planes[0]
+    x, w = np.polynomial.legendre.leggauss(3)
+    r, s = np.meshgrid((x+1)/2, (x+1)/2)
+    weights = (np.outer(w, w)*(1-r)/4).ravel()
+    a, b, c = linear = np.array([(1-r)*(1-s), r, (1-r)*s]).reshape(3, -1)
+    quadratic = np.vstack([linear*(2*linear-1), 4*a*b, 4*b*c, 4*c*a])
+    total = moment = magnitude = 0.
+    reference = float(temperature[selected[0]])
+    for kind, cells in groups:
+        shape = linear if kind == 2 else quadratic
+        for start in range(0, len(cells), 4096):
+            indices = cells[start:start+4096]
+            p = xyz[indices]
+            if kind == 9:
+                edges = p[:, [1, 2, 0]] - p[:, :3]
+                if np.any(np.linalg.norm(p[:, 3:]-p[:, :3]-.5*edges, axis=2) >
+                          1e-9*np.linalg.norm(edges, axis=2)):
+                    return
+            jac = np.abs(np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0])[:, axis])
+            if np.any(jac <= 0):
+                return
+            rates = sign*(velocity[indices, axis] @ shape)*weights*jac[:, None]
+            magnitude += np.abs(rates).sum()
+            total += rates.sum()
+            moment += (rates*((temperature[indices]-reference) @ shape)).sum()
+    if not np.isfinite([total, moment, magnitude]).all():
+        return
+    mean = reference + moment/total if abs(total) > 1e-10*magnitude else None
+    return dict(normal=("-" if sign < 0 else "+")+"XYZ"[axis], outward_m3_s=float(total),
+                mixed_K=float(mean) if mean is not None and np.isfinite(mean) else None,
+                bidirectional=bool(magnitude > abs(total)*(1+1e-8)))
+
+
+def temperature_flux(sol, record, column, spec, result):
+    if (record["name"] != "temperature" or record["unit"] != "K" or spec.source.derived
+            or spec.level != "boundary" or not spec.entities or sol.sdim != 3 or sol.moving):
+        return
+    velocity = next((item for item in frame_result(result, spec.source.frame)["fields"]
+                     if item["name"] == "velocity" and item["unit"] == "m/s"
+                     and item["layout"] == "native" and item["components"] == ["x", "y", "z"]
+                     and item["component"] == record["component"] and item["mesh"] == record["mesh"]
+                     and item["native"] == record["native"] and selection(item) == "all domains"), None)
+    if velocity is None:
+        return
+    actual, values = field_record(sol, "velocity", record["component"], frame=spec.source.frame or 0, with_array=True)
+    require(velocity == actual, "field-mismatch")
+    blocks = [block for entity in sorted(set(spec.entities)) for block in sol.topo.bnd.get(entity, ())]
+    port = port_temperature(sol.topo.nodes * sol.scale, blocks, column, values)
+    if port is not None:
+        return dict(port, velocity_hash=actual["hash"])
+
+
 def integrate(spec, project, result, blob):
     """Integrate the archived nodal representation on the selected physical mesh."""
     address = PlotAddress(version=1, project=project, **spec.source.model_dump())
@@ -1085,7 +1153,13 @@ def integrate(spec, project, result, blob):
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
+        port = temperature_flux(sol, record, column, spec, result)
+        if port:
+            method += (" Outward flow and signed flux-weighted temperature integrate the native velocity and "
+                       "temperature on straight-sided triangular end faces. Equivalent to a mixed temperature "
+                       "for one-way flow with constant density and heat capacity.")
         return dict(kind="integral", method=method, level=spec.level, entities=ids,
+                    **({"port": port} if port else {}),
                     source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
                     measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
                     integral_unit=integral_unit)

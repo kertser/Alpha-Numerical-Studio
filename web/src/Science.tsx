@@ -3461,6 +3461,10 @@ export function AssetView({
         document.documentElement.dataset.tutorial === 'twin-driver' &&
         layer.source?.quantity.field === 'pressure_amplitude')
       return { ...layer, cut: { normal: [0,1,0], position: .5, contours: 0, outline: false } }
+    if (!restore && !nodeLocation && !layer.cut && !layer.deformation &&
+        document.documentElement.dataset.tutorial === 'cold-plate' &&
+        layer.source?.quantity.field === 'T')
+      return { ...layer, cut: { normal: [0,0,1], position: .5, contours: 0, outline: false } }
     return layer
   })
   const surfacePose = useRef<Camera | undefined>(undefined)

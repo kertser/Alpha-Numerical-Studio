@@ -112,7 +112,8 @@ export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
-      integral_unit: string; measure: number; measure_unit: string; mean: number }
+      integral_unit: string; measure: number; measure_unit: string; mean: number
+      port?: { normal: string; outward_m3_s: number; mixed_K: number | null; bidirectional: boolean; velocity_hash: string } }
   | { kind: 'photochemistry'; volume: import('./opticalGrid').ChemicalVolume; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
       evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
       share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
@@ -157,9 +158,12 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
-      `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`],
+      `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`,
+      ...(report.port ? ['Outward normal', 'Net outward flow (m³/s)', 'Flow-weighted temperature (K)',
+        'Bidirectional flow detected', 'Velocity SHA-256'] : [])],
     rows: [[report.source.evaluation?.field, report.source.evaluation?.name, report.level, report.entities.join(' '),
-      report.measure, report.integral, report.mean]],
+      report.measure, report.integral, report.mean, ...(report.port ? [report.port.normal, report.port.outward_m3_s,
+        report.port.mixed_K, report.port.bidirectional ? 'yes' : 'no', report.port.velocity_hash] : [])]],
   }
   if (report.kind === 'photochemistry') return {
     headings: ['Wavelength (nm)', 'Yield (mol/mol photons)', 'Share', 'Amount (mol)'],

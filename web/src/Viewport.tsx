@@ -811,7 +811,7 @@ export function Viewport(props: Props) {
               ? layer.metric
                 ? metricNames[layer.metric]
                 : layer.cut
-                  ? 'Cut plane · ' + (thermal ? 'T' : title)
+                  ? 'Cut plane · ' + (thermal ? 'Temperature' : title)
                   : thermal
                     ? 'Temperature · T'
                     : title

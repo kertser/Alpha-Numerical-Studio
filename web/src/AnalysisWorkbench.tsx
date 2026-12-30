@@ -626,10 +626,19 @@ function ReportView({ report, exports, showFrame, responseView, changePlot, sect
       ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
       ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
       ['Integral', integralReading(report.integral, report.integral_unit)],
-      ['Weighted mean', integralReading(report.mean, report.source.quantity.unit)],
+      [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
+    {report.port && <>
+      <h3>Flow through opening</h3>
+      <PropertyFacts rows={[
+        ['Outward normal', report.port.normal],
+        ['Net outward flow', reading(report.port.outward_m3_s, 'm³/s')],
+        ['Flow-weighted temperature', report.port.mixed_K === null ? 'No net flow' : reading(report.port.mixed_K, 'K')],
+      ]} />
+      {report.port.bidirectional && <p className="warning">The flow changes direction. The signed mean can lie outside the temperature range.</p>}
+    </>}
     <p>{report.method}</p>
   </>
   if (report.kind === 'photochemistry') return <>

@@ -726,3 +726,48 @@ def test_twin_driver(tmp_path):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         verify_twin_driver(editor, job)
+
+
+def verify_cold_plate(editor, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    labels = {node["kind"]: node["label"] for node in editor.call("snapshot")["nodes"]}
+    assert labels["physics.ht"] == "Heat Transfer in Fluids" and labels["ht.solid"] == "Fluid heat transport"
+    fields = {row["name"]: row for row in result["fields"]}
+    source = dict(run=job["run"], artifact=result["source"]["artifact"], revision=job["revision"],
+                  field="temperature", mesh=fields["temperature"]["mesh"],
+                  checksum=fields["temperature"]["hash"], name="temperature", derived=False)
+    selection = {r["kind"]: r["selection"]["entities"] for r in editor.science()["rows"]
+                 if r["kind"] in ("spf.inlet", "spf.outlet", "ht.heatflux") and r["selection"]}
+
+    def read(kind):
+        return editor.call("evaluate-analysis", spec=dict(kind="integral", source=source, level="boundary",
+                                                          entities=selection[kind], revolved=False))
+
+    fins = read("ht.heatflux")
+    assert fins["measure"] == pytest.approx(.004*.03*2)
+    assert not fins.get("port")
+    inlet = read("spf.inlet")["port"]
+    outlet = read("spf.outlet")
+    port = outlet["port"]
+    assert port["normal"] == "+X" and not port["bidirectional"]
+    assert port["velocity_hash"] == fields["velocity"]["hash"]
+    assert port["outward_m3_s"] == pytest.approx(-inlet["outward_m3_s"], rel=1e-6)
+    assert inlet["mixed_K"] == pytest.approx(293.15)
+    assert port["mixed_K"] == pytest.approx(293.79, abs=.025)
+    assert outlet["mean"] < port["mixed_K"]
+    power = port["outward_m3_s"]*998.2*4182*(port["mixed_K"]-inlet["mixed_K"])
+    assert power == pytest.approx(500*fins["measure"], rel=.005)
+    profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                          start_m=[.036, -.003, .002], end_m=[.036, .003, .002], count=81))
+    assert profile["primary"]["line_statistics"]["max_absolute"] == pytest.approx(293.85, abs=.025)
+
+
+def test_cold_plate(tmp_path):
+    with Service.blank(tmp_path/"cold-plate") as service:
+        author(service, "cold-plate")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_cold_plate(editor, job)

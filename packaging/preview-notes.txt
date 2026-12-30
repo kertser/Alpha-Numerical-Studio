@@ -5,3 +5,5 @@ In Optical Medium choose isotropic, Henyey–Greenstein, Rayleigh or tabulated s
 Opening a prepared model restores its geometry while retaining manual build settings. Returning from an archived result restores CAD picking. Compact viewports group camera and display controls under Graphics options.
 
 The twin-driver tutorial opens facing the two pistons. Show or hide the radiation boundary from the tutorial guide or View menu while retaining the full acoustic domain.
+
+Try Twin-fin liquid cold plate in Engineering tutorials. Inspect the heated wakes in a temperature cut and compare outlet flow with the power supplied through the fin walls. Boundary temperature integrals now include flow and mixed temperature for matching 3D velocity fields on straight triangular end faces. Use the coordinate selector to choose an inlet or outlet.

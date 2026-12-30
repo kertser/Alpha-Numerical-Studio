@@ -463,6 +463,16 @@ def apply(state, model, change, lookup):
 
 
 def displayed_label(node):
+    if node.kind in ("physics.ht", "ht.solid"):
+        component = node.ancestor("component")
+        flow = component.child("physics.spf") if component else None
+        heat = node if node.kind == "physics.ht" else node.parent
+        if flow or heat.child("ht.fluid"):
+            if node.kind == "physics.ht" and node.label == "Heat Transfer in Solids":
+                return "Heat Transfer in Fluids" if flow else "Heat Transfer"
+            if node.kind == "ht.solid" and node.label == "Solid 1" and flow:
+                return "Fluid heat transport"
+
     # Earlier unspecified materials were titled "Custom solid" even for
     # electrolytes or gases. Preserve names supplied by the material catalogue.
     if (node.kind == "material" and node.label == "Custom solid" and node.meta.get("assignment")

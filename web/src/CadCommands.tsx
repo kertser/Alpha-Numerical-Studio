@@ -577,7 +577,7 @@ const physicsSections = new Map<string, string>()
 for (const [title, kinds] of Object.entries({
   'Constitutive law · domains': 'solid.lemm plate.lemm ec.cc es.ccm mf.al',
   'Fluid properties · domains': 'spf.fp',
-  'Conduction · domains': 'ht.solid',
+  'Heat transport · domains': 'ht.solid',
   'Domain equations': 'ht.fluid pde.cfeq acpr.pam tds.tp cd.elyte cd.electrode',
   'Initial conditions': 'solid.init spf.init es.init ec.init ht.init mf.init cd.init pde.init tds.init',
   'Frequency domain': 'acpr.init',

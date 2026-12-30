@@ -45,7 +45,7 @@ def render(key, solution, destination):
         plot = axes.tripcolor(tri, pressure, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, pressure, levels=6, colors="white", linewidths=.35, alpha=.6)
         return save(fig, plot, 0, pressure.max(), "|p| · mPa", destination / f"{key}.png")
-    if key == "offset-bend":
+    if key in ("offset-bend", "cold-plate"):
         import pyvista as pv
         from matplotlib.tri import Triangulation
         grid = pv.read(solution / "case_t0001.vtu")
@@ -61,6 +61,12 @@ def render(key, solution, destination):
         axes.set_aspect("equal")
         axes.set_axis_off()
         tri = Triangulation(x, y, triangles)
+        if key == "cold-plate":
+            temperature = section.point_data["temperature"].ravel() - 293.15
+            plot = axes.tripcolor(tri, temperature, cmap="inferno", shading="gouraud", vmin=0)
+            axes.tricontour(tri, temperature, levels=[.25, .5, 1], colors="white", linewidths=.35, alpha=.55)
+            axes.margins(.015)
+            return save(fig, plot, 0, temperature.max(), "Rise · K", destination / f"{key}.png")
         plot = axes.tripcolor(tri, speed, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, speed, levels=[5, 10, 15], colors="white", linewidths=.42, alpha=.55)
         axes.margins(.02)
