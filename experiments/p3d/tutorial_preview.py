@@ -11,6 +11,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "bushing": ("potential", 1, "Potential · kV"),
         "copper-link": ("temperature", 1, "Temperature · K"),
         "heat-sink": ("temperature", 1, "Temperature · K"),
         "bracket": ("displacement", 1, "Displacement · µm"),
@@ -33,6 +34,12 @@ def render(key, solution, destination):
             cell = data.GetCell(i)
             a, b, c, d, e, f = (cell.GetPointId(j) for j in range(6))
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
+    if key == "bushing":
+        # Mirror the two radial halves of the meridional plane along the bore.
+        n = len(x)
+        x, y = np.r_[y, y], np.r_[x, -x]
+        triangles = np.vstack((triangles, np.array(triangles)[:, ::-1] + n))
+        values = np.tile(values, 2) / 1e3
     grid = Triangulation(x, y, triangles)
     fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
     axes = fig.add_axes([.02, .26, .96, .72])

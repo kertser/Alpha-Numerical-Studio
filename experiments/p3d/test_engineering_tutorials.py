@@ -59,6 +59,20 @@ def check_link(project):
     np.testing.assert_allclose(temp - 300, rise, rtol=0, atol=1e-3)
 
 
+def check_bushing(project):
+    _, xyz, voltage = field(project, "potential")
+    r, z, _ = xyz.T
+    assert voltage[np.isclose(r, .010)] == pytest.approx(10000.)
+    assert voltage[np.isclose(r, .054)] == pytest.approx(0.)
+    # Compare the nearly cylindrical centre to the long-coax limit.
+    centre = np.abs(z) < .005
+    assert centre.sum() > 100
+    limit = 10000 * np.log(.040 / r[centre]) / np.log(4)
+    np.testing.assert_allclose(voltage[centre], limit, rtol=0, atol=3)
+    end = (np.abs(z) > .080) & (np.abs(r - .02) < .0005)
+    assert end.sum() > 5 and voltage[end].mean() > 5300
+
+
 def check_silencer(project):
     for frame, freq in enumerate((100, 200, 286, 350, 450, 572, 650), 1):
         _, xyz, p = field(project, "pressure wave", frame)
@@ -77,7 +91,8 @@ def check_silencer(project):
 
 
 @pytest.mark.parametrize("key,check", [("heat-sink", check_sink), ("bracket", check_bracket),
-                                       ("silencer", check_silencer), ("copper-link", check_link)])
+                                       ("silencer", check_silencer), ("copper-link", check_link),
+                                       ("bushing", check_bushing)])
 def test_engineering_lesson(tmp_path, key, check):
     project = tmp_path / key
     assert TUTORIALS[key].category == "Engineering tutorials"

@@ -2,13 +2,15 @@ import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { Dataset } from './Dataset'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
-type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor'> & {
+type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor' | 'count'> & {
   title: string
   field: string
   quantity?: string
 }
 
 const templates = new Map<string, Template>([
+  ['bushing', { title: 'Radial potential', field: 'potential', count: 61,
+    start_m: [.01, 0, 0], end_m: [.04, 0, 0] }],
   ['copper-link', { title: 'Link temperature', field: 'temperature',
     start_m: [.025, .02, 0], end_m: [.115, .02, 0] }],
   ['heat-sink', { title: 'Fin temperature', field: 'temperature',
@@ -28,7 +30,7 @@ const templates = new Map<string, Template>([
   ['axial', { title: 'Axial displacement', field: 'displacement', quantity: 'x',
     start_m: [0, .005, .005], end_m: [.03, .005, .005] }],
   ...(['current', 'diffusion', 'column', 'capacitor'] as const).map((id): [string, Template] => {
-    const field = { current: 'potential', diffusion: 'concentration', column: 'pressure', capacitor: 'potential' }[id]
+    const field = { current: 'potential', diffusion: 'concentration', column: 'pressure', capacitor: 'terminal_potential' }[id]
     return [id, { title: 'Centreline ' + field, field, start_m: [0, .005, .005], end_m: [.04, .005, .005] }]
   }),
 ])

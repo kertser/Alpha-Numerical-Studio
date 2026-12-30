@@ -13,3 +13,13 @@ test('a tutorial plot takes its source only from a compatible selected solution'
   assert.equal(lesson({}, 'time'), undefined)
   assert.equal(tutorialAnalysis('__proto__', {}, 'run', 'archive', 42), undefined)
 })
+
+test('electrostatics lessons distinguish a unit terminal mode from the imposed field', () => {
+  const lesson = (id, name) => tutorialAnalysis(id, {fields: [{association:'point', name, components:[]}]}, 'run', 'archive', 1)
+  assert.equal(lesson('capacitor', 'terminal_potential').spec.source.field, 'terminal_potential')
+  assert.equal(lesson('bushing', 'terminal_potential'), undefined)
+  const spec = lesson('bushing', 'potential').spec
+  assert.equal(spec.count, 61)
+  assert.deepEqual(spec.start_m, [.01, 0, 0])
+  assert.deepEqual(spec.end_m, [.04, 0, 0])
+})

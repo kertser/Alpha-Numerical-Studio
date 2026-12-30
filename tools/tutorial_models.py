@@ -70,6 +70,19 @@ TUTORIALS = {
          "Reduce neckHalfWidth from 6 mm to 4 mm. Rebuild, check selections and compare the profiles."),
         "copper-link", "Intermediate", "Engineering tutorials",
     ),
+    "bushing": Tutorial(
+        "Shielded high-voltage bushing", "Electrostatics", "Stationary", 15,
+        "Study a solid dielectric sleeve around a 10 kV conductor. The grounded shield flares out at both "
+        "ends. The axisymmetric section assumes a homogeneous insulator and zero normal flux on the end planes. "
+        "This simplified model excludes external air, leakage and breakdown.",
+        "At midspan, the 10 mm conductor and 40 mm shield approximate a long coaxial capacitor. "
+        "The potential at radius 20 mm should be close to 5 kV. At the same radius 85 mm along the axis, the default model gives about 5.53 kV.",
+        ("Inspect shieldRadius and the 10 kV inner boundary. The horizontal axis measures radius.",
+         "Mesh and solve. Plot electric potential and inspect the contours at each flare.",
+         "Evaluate Tutorial plot · Radial potential. At distance 10 mm from the conductor compare with 5000 V.",
+         "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
+        "bushing", "Intermediate", "Engineering tutorials",
+    ),
     "busbar": Tutorial(
         "Busbar heating", "Electric Currents and Heat Transfer", "Stationary", 15,
         "Inspect an electrical conductor with convective cooling and Joule heating.",
@@ -215,6 +228,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "bushing": ("es", .04, .18, None),
         "copper-link": ("ht", .14, .04, None),
         "heat-sink": ("ht", .08, .032, None),
         "bracket": ("solid", .12, .08, None),
@@ -236,7 +250,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key == "bushing" else "3D" if depth else "2D")
 
     def outline(points):
         def coordinates(axis):
@@ -244,7 +258,12 @@ def author(service, key):
         return edit("insert", parent=geom, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "copper-link":
+    if key == "bushing":
+        edit("parameters", rows=[dict(name="shieldRadius", expr="40[mm]"),
+                                 dict(name="flareRadius", expr="shieldRadius+14[mm]")])
+        outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
+                 ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)])
+    elif key == "copper-link":
         edit("parameters", rows=[dict(name="neckHalfWidth", expr="6[mm]"),
                                  dict(name="bottom", expr="20[mm]-neckHalfWidth"),
                                  dict(name="top", expr="20[mm]+neckHalfWidth")])
@@ -296,14 +315,23 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    left, right = ends(0), ends(length)
-    require(len(left) == len(right) == 1, "tutorial-topology")
+    if key == "bushing":
+        left = ends(.01)
+        right = [edge["number"] for edge in build["entities"]["boundary"] if edge["bounds"][0] > .0399]
+        require(len(left) == 1 and len(right) == 5, "tutorial-topology")
+    else:
+        left, right = ends(0), ends(length)
+        require(len(left) == len(right) == 1, "tutorial-topology")
 
     def assign(kind, numbers, variant=None, library=None, **fields):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "copper-link":
+    if key == "bushing":
+        assign("material", [1], epsr="4")
+        assign("es.pot", left, V0="10000[V]")
+        assign("es.ground", right)
+    elif key == "copper-link":
         assign("material", [1], k="400[W/(m*K)]", rho="8960", Cp="385", sigma="58e6[S/m]")
         assign("ec.ground", left)
         assign("ec.pot", right, V0="0.02[V]")
@@ -403,7 +431,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if key != "spectrum":
-        mesh = {"duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

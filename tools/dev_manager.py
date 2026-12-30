@@ -232,6 +232,8 @@ class ProjectGallery(ttk.Frame):
         super().__init__(parent)
         self.choose, self.activate, self.context = choose, activate, context
         self.cards = {}
+        self.selected_card = None
+        self.content_size = None
         self.canvas = tk.Canvas(self, width=1, height=1, background=PANEL, borderwidth=0, highlightthickness=0)
         self.scroll = ttk.Scrollbar(self, command=self.canvas.yview)
         self.columnconfigure(0, weight=1)
@@ -242,9 +244,18 @@ class ProjectGallery(ttk.Frame):
         self.content = ttk.Frame(self.canvas)
         self.window = self.canvas.create_window(0, 0, anchor="nw", window=self.content)
         self.canvas.bind("<Configure>", self.reflow)
-        self.content.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox(self.window)))
+        self.content.bind("<Configure>", self.resize_content)
         for widget in (self.canvas, self.content):
             self.bind_scroll(widget)
+
+    def resize_content(self, event):
+        # A canvas scroll also sends Configure for the embedded window.
+        size = event.width, event.height
+        if size == self.content_size:
+            return
+        self.content_size = size
+        self.canvas.configure(scrollregion=self.canvas.bbox(self.window))
+        self.after_idle(self.reveal_selection)
 
     def update_scroll(self, first, last):
         self.scroll.set(first, last)
@@ -306,6 +317,12 @@ class ProjectGallery(ttk.Frame):
             wrap = max(column_width - 42, 150)
             button.configure(wraplength=wrap)
             caption.configure(wraplength=wrap)
+        if self.selected_card in self.cards:
+            self.after_idle(self.reveal_selection)
+
+    def reveal_selection(self):
+        if self.selected_card in self.cards:
+            self.reveal(self.cards[self.selected_card][0])
 
     def reveal(self, card):
         y, height = card.winfo_y(), self.canvas.winfo_height()
@@ -314,6 +331,7 @@ class ProjectGallery(ttk.Frame):
             self.canvas.yview_moveto(y / max(self.content.winfo_height(), 1))
 
     def select(self, selection):
+        self.selected_card = next((key for key in selection if key in self.cards), None)
         for project, (_, button, _) in self.cards.items():
             chosen = project in selection
             button.configure(bg=SELECTED if chosen else PAPER, highlightbackground=ACCENT if chosen else LINE)
