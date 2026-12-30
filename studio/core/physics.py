@@ -843,6 +843,11 @@ def _cd_elyte(n, ctx, d):
     if d in _cd_electrode_domains(ph, ctx):
         return {}
     out = {_cd_cond_key(ph): ctx.matval(n, "sigma", d)}
+    if _cd_backend(ph) == "modelpde" and ctx.axi:
+        # ModelPDE integrates the section without a radial weight. Keep a
+        # separate physical conductivity for projection of current density.
+        out["Electric Conductivity"] = out["Diffusion Coefficient"]
+        out["Diffusion Coefficient"] = _pde_weighted(ctx, ctx.matnum(n, "sigma", d))
     if _cd_backend(ph) == "heat":
         out.update({"Density": 1.0, "Heat Capacity": 1.0})
     return out
@@ -887,7 +892,8 @@ feature("cd.init", "Initial Values", "init", "initial_values", "domain", "ic",
 
 def _cd_source(n, ctx, d):
     key = {"statcurrent": "Current Source", "heat": "Heat Source", "modelpde": "Field Source"}[_cd_backend(n.parent)]
-    return {key: ctx.value(n.get("Ql", "0"))}      # HeatSolve scales the source by Density = 1
+    value = n.get("Ql", "0")
+    return {key: _pde_weighted(ctx, value) if key == "Field Source" else ctx.value(value)}      # HeatSolve scales the source by Density = 1
 
 
 feature("cd.source", "Current Source", "src", "feature_domain", "domain", "bodyforce", _cd_source,
@@ -905,7 +911,8 @@ feature("cd.pot", "Electrolyte Potential", "pot", "feature_boundary", "boundary"
 
 def _cd_ncd(n, ctx, d=None):
     key = {"statcurrent": "Current Density", "heat": "Heat Flux", "modelpde": "Field Flux"}[_cd_backend(n.parent)]
-    out = {key: ctx.value(n.get("in", "0"))}
+    value = n.get("in", "0")
+    out = {key: _pde_weighted(ctx, value) if key == "Field Flux" else ctx.value(value)}
     if key == "Current Density":
         out["Current Density BC"] = True
     return out
@@ -930,15 +937,20 @@ def _cd_es(n, ctx, d=None):
         from .sif import SifError
         raise SifError(f"{n.label}: electrode kinetics or film resistance need the HeatSolve or ModelPDE back end")
     keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
+
+    def robin(h, ext):
+        coefficient = _pde_weighted(ctx, h) if back == "modelpde" else ctx.value(h)
+        return {keys[0]: coefficient, keys[1]: ctx.value(ext)}
+
     if kin == "primary" and film_on:
-        return {keys[0]: ctx.value(f"1/({rfilm})"), keys[1]: ctx.value(f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")}
+        return robin(f"1/({rfilm})", f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")
     i, di = cd_es_total_kinetics(n)
     eta = cd_eta(n)
     if kin == "linear" and not cd_er_children(n):
         h0 = sub_eta(di, eta)
         h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
         ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
-        return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
+        return robin(h, ext)
     if film_on:
         fn_name = f"_rfilm_{n.tag}"
         g_expr = ctx._inline_funcs(ctx._expand(i))
@@ -975,10 +987,10 @@ def _cd_es(n, ctx, d=None):
         h = f"(({gp})/(1+({rfilm})*({gp})))"
         i_tot = f"((({eta})-({u_eff}))/({rfilm}))"
         ext = f"phil+({i_tot})/({h})"
-        return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
+        return robin(h, ext)
     h = sub_eta(di, eta)
     ext = f"phil+({sub_eta(i, eta)})/({h})"
-    return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
+    return robin(h, ext)
 
 
 feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es, children=["cd.er"],
@@ -1270,7 +1282,7 @@ def _cd_solvers(ph, ctx):
     else:
         s = {"Equation": "Current Distribution", "Procedure": ("ModelPDE", "AdvDiffSolver"), "Variable": "phil",
              "Calculate Loads": True}
-        cond = "Diffusion Coefficient"
+        cond = "Electric Conductivity" if ctx.axi else "Diffusion Coefficient"
     s.update(ctx.solver_settings(ph, nl))
     if elyte_doms is not None:
         s["__domains__"] = elyte_doms

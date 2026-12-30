@@ -28179,7 +28179,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open. Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
+   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar and revolved Butler–Volmer cells with optional activation heat. Radial conduction verified for concentric electrodes. No competing volumetric source. Temperature-dependent feedback remains open. Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
   },
   "node:optics.medium": {
    "extended": {

@@ -809,6 +809,18 @@ def section_migration(comp):
 AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 
+# One set of stationary pairs for planar and meridional sections.
+# Only the indicated couplings are meaningful for each pair.
+SECTION_PAIRS = {
+    frozenset(("cd", "tds")): None,
+    frozenset(("spf", "tds")): None,
+    frozenset(("spf", "ht")): "mp.nitf",
+    frozenset(("solid", "ht")): "mp.te",
+    frozenset(("ec", "ht")): "mp.jh",
+    frozenset(("cd", "ht")): "mp.ech",
+}
+
+
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
@@ -816,22 +828,16 @@ def add_interface(model, kind):
     if migration and model.component.get("sdim") != "3D":
         require(not any(n.kind in MIGRATION_EXCLUDED and n.meta.get("assignment")
                         for n in model.component.walk()), "migration-boundaries-required")
-    expansion = (len(active) == 1 and set(active + [kind]) == {"solid", "ht"}
-                 or set(active) == {"solid", "ht"} and kind in ("mp.te", "stationary"))
-    transport = (len(active) == 1 and set(active + [kind]) in ({"spf", "tds"}, {"spf", "ht"})
-                 or set(active) == {"spf", "ht"} and kind in ("mp.nitf", "stationary"))
+    pair = frozenset(active)
+    coupled = (len(active) == 1 and pair.union([kind]) in SECTION_PAIRS or
+               pair in SECTION_PAIRS and kind in ("stationary", SECTION_PAIRS[pair]))
     if model.component.get("sdim") == "2Daxi":
-        require(migration or expansion or transport or (len(active) == 1 and set(active + [kind]) == {"ec", "ht"})
-                or (set(active) == {"ec", "ht"} and kind == "mp.jh")
+        require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require(migration or expansion or transport or (set(active) == {"spf", "tds"} and kind == "stationary")
-                or (set(active + [kind]) in ({"ht", "cd"}, {"ht", "ec"}) and kind not in active)
-                or (set(active) == {"ht", "ec"} and kind in ("mp.jh", "stationary"))
-                or (active in (["ec"], ["es"]) and kind == "stationary")
-                or (set(active) == {"ht", "cd"} and kind in ("mp.ech", "stationary"))
+        require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
@@ -2639,7 +2645,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key in ("mp.jh", "mp.nitf", "mp.te") else ["2D", "3D"] if key == "mp.ech" else ["3D"],
+                   backend="Elmer", studies=["stationary"], dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
                    description="Computed convection by a stationary laminar or Stokes velocity." if planar and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
@@ -2776,7 +2782,7 @@ def inspect(state, model, db):
             if interfaces != ["ht"]:
                 available += ("ht",)
             elif not comp.child("physics.ht").child("ht.fluid"):
-                available += ("ec", "spf", "solid") if axial else ("ec", "cd", "spf", "solid")
+                available += ("ec", "cd", "spf", "solid")
         if not (planar or finite or harmonic or timed or modal or comp.child("physics.ht") and comp.child("physics.ht").child("ht.fluid")):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     if view.get("flow") == "rans" or foam_study(model):

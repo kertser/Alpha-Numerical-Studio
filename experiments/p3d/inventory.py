@@ -1212,7 +1212,7 @@ def inventory(main, extended, baseline):
         implementation=["studio/core/physics.py", "studio/core/sif.py", "studio/core/results.py",
                         "studio/engineering/science.py", "studio/engineering/fields.py", "web/src/Dataset.tsx"],
         scientific="experiments/p3d/test_ech.py", interaction="web/qualify-authoring.mjs PROJECT ech",
-        limitation="Stationary single electrolyte with constant conductivity and potential control. Planar Butler–Volmer slab with optional activation heat. No competing volumetric source. Temperature-dependent feedback remains open.")
+        limitation="Stationary single electrolyte with constant conductivity and potential control. Planar and revolved Butler–Volmer cells with optional activation heat. Radial conduction verified for concentric electrodes. No competing volumetric source. Temperature-dependent feedback remains open.")
     ledger["rows"]["node:materials"].update(
         state="Partially qualified", ui="Materials > Material Library",
         implementation=["web/src/MaterialLibrary.tsx", "web/src/OpticalSamples.tsx", "web/src/optical.ts"],
