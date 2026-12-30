@@ -1,3 +1,5 @@
 Inspect curvature, bending moments per width, stresses on both faces and bending energy on saved stationary isotropic Smitc plates. Try the new profiles and energy integral in Vented enclosure panel. Bending recovery excludes transverse shear.
 
 Find quantities by their derived names in the Results field catalogue. Profile charts now identify the plotted quantity and component. Tutorial shortcuts use shorter labels.
+
+Mesh display adds scaled Jacobian, edge ratio, simplex aspect ratio and planar equiangular skewness from corner nodes. Inspect a range in a section and switch metrics without rebuilding. Charts and percentiles count each intersected parent element once.

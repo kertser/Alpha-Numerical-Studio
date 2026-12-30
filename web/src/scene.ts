@@ -1,3 +1,4 @@
+import { isQuality, qualityNames, type QualityMetric } from './meshQuality.ts'
 import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
@@ -21,9 +22,9 @@ export type Geometry = {
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
 export type Cut = { level?: number | null; normal: number[]; position: number; contours: number; outline: boolean }
-export type Metric = 'quality' | 'size' | 'domain' | 'boundary'
+export type Metric = QualityMetric | 'size' | 'domain' | 'boundary'
 export const metricNames = {
-  quality: 'minSICN',
+  ...qualityNames,
   size: 'Longest edge (m)',
   domain: 'Domain',
   boundary: 'Boundary',
@@ -221,6 +222,7 @@ export type Manifest = Geometry &
       edgeRatio?: [number, number, number, number] | null
       unavailableEdgeRatio?: number
       zeroQuality?: number
+      sectionElements?: number
       selectedElements: number
       smallest: number
       largest: number
@@ -399,7 +401,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     !!m.cut !== !!expected.cut ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
-      ((!s && m.metric && m.metric !== 'quality') ||
+      ((!s && m.metric && !isQuality(m.metric)) ||
         m.cut.level !== expected.cut?.level ||
         (m.cut.level != null && (!s || !m.volumeRange || !Number.isFinite(m.cut.level) ||
           !m.section || m.section.level !== m.cut.level || !(m.section.area > 0) || !Number.isFinite(m.section.area) ||

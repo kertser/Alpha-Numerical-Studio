@@ -129,3 +129,13 @@ test('same numeric array in another field cannot validate a stale viewport frame
   assert.equal(plotQuantity(selected), plotQuantity(next))
   assert.equal(sameQuantity(selected, next), false)
 })
+
+test('corner quality bins label descending ratios and skew, signed Jacobian and missing samples', async () => {
+  const { qualityBin, isQuality } = await import('./meshQuality.ts')
+  assert(isQuality('angleSkew') && !isQuality('size') && !isQuality('toString'))
+  assert.deepEqual(qualityBin('aspectRatio', 0), ['10', '≥ 10'])
+  assert.deepEqual(qualityBin('edgeRatio', 8), ['1.5', '[1.5, 2)'])
+  assert.deepEqual(qualityBin('angleSkew', 1), ['0.9', '[0.9, 1)'])
+  assert.deepEqual(qualityBin('scaledJacobian', 10), ['0.9', '[0.9, 1]'])
+  assert.deepEqual(qualityBin('quality', 12), ['?', 'Missing'])
+})

@@ -1,3 +1,4 @@
+import { isQuality } from './meshQuality'
 import { ProfileOverlay } from './ProfileLocator'
 import { EmitterOverlay, type Emission } from './RegionGeometry'
 import { chartScale } from './fieldCatalogue'
@@ -440,7 +441,7 @@ export function Viewport(props: Props) {
         // Keep the branch paths, wall openings and offset bends visible from the first frame.
         const plan = latest.current.cad?.local ||
           ['flow-cell', 'thermal-flexure', 'cold-plate', 'offset-bend', 'gas-mixer', 'light-guide', 'solar-trough'].includes(document.documentElement.dataset.tutorial ?? '')
-        const normal = layer.source && layer.cut?.level == null && layer.cut?.normal
+        const normal = layer.cut?.level == null && layer.cut?.normal
         if (!c && latest.current.cad && !latest.current.cad.local &&
             document.documentElement.dataset.tutorial === 'twin-driver') {
           // Look towards the baffle from +Z, retaining the depth of the projecting pistons.
@@ -733,7 +734,7 @@ export function Viewport(props: Props) {
             <option value="Temperature">{layer.metric ? metricNames[layer.metric] : layer.source ? 'Field' : title}</option>
           )}
         </select>
-        {mode && values && palette && layer.metric !== 'quality' && (
+        {mode && values && palette && !isQuality(layer.metric) && (
           <>
             <select
               aria-label="Color map"
@@ -865,7 +866,7 @@ export function Viewport(props: Props) {
             )}
             {mode && frame?.contourLevels === null && ' · Too many segments. Choose fewer levels.'}
             {mode && frame?.contourLevels?.length === 0 && ' · No contour crossings'}
-            {mode && values?.padded && ' · Nearly uniform · padded scale'}
+            {mode && !isQuality(layer.metric) && values?.padded && ' · Nearly uniform · padded scale'}
             {mode &&
               style.limits &&
               (style.limits === 'symmetric' ? ' · Symmetric scale' : ' · Fixed scale')}
@@ -1282,7 +1283,7 @@ export function Viewport(props: Props) {
           </>
         )}
       </div>
-      {mode && style.visible && layer.metric !== 'quality' && (
+      {mode && style.visible && !isQuality(layer.metric) && (
         <div className="scale-column">
             {loaded && values && palette && (
               <div className="legend">

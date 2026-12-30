@@ -1,3 +1,4 @@
+import { isQuality } from './meshQuality'
 import { XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, recordChoice } from './fieldCatalogue'
@@ -3822,7 +3823,7 @@ export function AssetView({
         setDivisions={divisions => setStyle(current => ({ ...current, divisions }))}
         geometry={close}
         highlightQuality={(qualityFocus) => {
-          if (display.metric === 'quality') setStyle((current) => ({ ...current, qualityFocus }))
+          if (isQuality(display.metric)) setStyle((current) => ({ ...current, qualityFocus }))
         }}
         update={({ scale, ...options }) => {
           if (options.mirrored !== undefined) {
@@ -3844,7 +3845,12 @@ export function AssetView({
             }
             setPose(camera.current)
           }
-          if (options.qualityBins && !display.qualityBins) {
+          if (!display.source && options.cut?.normal.join() !== display.cut?.normal.join()) {
+            // Keep the camera for the uncut mesh separately from the isolated cell view.
+            if (!display.cut) surfacePose.current = display.qualityBins ? wholeMeshPose.current : camera.current
+            camera.current = options.cut || options.qualityBins ? undefined : surfacePose.current
+            wholeMeshPose.current = options.cut ? undefined : surfacePose.current
+          } else if (options.qualityBins && !display.qualityBins) {
             wholeMeshPose.current = camera.current
             camera.current = undefined
           } else if (!options.qualityBins && display.qualityBins) {

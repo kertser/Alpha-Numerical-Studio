@@ -36,14 +36,14 @@
   padding-block: var(--gap-sm);
 }
 .qualityInspector {
-  padding-block: 6px;
+  padding-block: 2px;
 }
 .plotControls:has(.qualityInspector) {
   max-height: min(52%, 335px);
   scrollbar-gutter: stable;
 }
 .qualityChart {
-  --chart-height: clamp(100px, 18vh, 190px);
+  --chart-height: clamp(80px, 12vh, 155px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px;
@@ -150,4 +150,12 @@
   .viewport-source {
     padding-block: 1px;
   }
+}
+.qualityReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  font-variant-numeric: tabular-nums;
 }

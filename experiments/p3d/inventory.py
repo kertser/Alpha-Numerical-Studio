@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_mesh_metrics(rows):
+    row = rows["register:M3"]
+    row["implementation"].append("web/src/meshQuality.ts")
+    row["interaction"] += " and experiments/p3d/design-review/quality-section.png"
+    row["scientific"] += " and web/src/scene.test.mjs"
+    row["limitation"] += (" Corner scaled Jacobian and edge ratio for Tri3/6, Quad9, Tet10, normalized simplex "
+                          "aspect and planar angular skew. Section statistics count intersected parents. "
+                          "These geometric scores exclude midside nodes and do not replace archived minSICN.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -1582,6 +1592,7 @@ def inventory(main, extended, baseline):
     record_comparison_fields(ledger["rows"])
     record_pressure_head(ledger["rows"])
     record_plate_bending(ledger["rows"])
+    record_mesh_metrics(ledger["rows"])
     return ledger
 
 

@@ -43,7 +43,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
     cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
     # Split each element independently. No welding across interfaces or holes.
     hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
-    if keep is not None:
+    if keep is not None and cell_values is None:
         hit &= keep
     incident = np.flatnonzero(hit)
     cells = cells[hit]
@@ -98,12 +98,18 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
     area = np.linalg.norm(np.cross(v-u, w-u), axis=1) * .5
     good = area > 0
     require(good.any(), "empty-section")
+    if cell_values is not None:
+        parent = np.concatenate(parents)
+        section_cells = np.unique(parent[good])
+        if keep is not None:
+            good &= keep[parent]
+            require(good.any(), "empty-section")
     facets, area = facets[good], area[good]
     temp = facets[:, :, 3]
     if level is not None:
         temp.fill(level)
     if cell_values is not None:
-        native = np.concatenate(parents)[good]
+        native = parent[good]
         temp = np.repeat(cell_values[native, None], 3, axis=1)
     stats = dict(area=float(area.sum()), mean=float(np.average(temp.mean(1), weights=area)),
                  span_m=span, offset=float(offset), normal=normal.tolist(), minimum=float(temp.min()), maximum=float(temp.max()))
@@ -111,6 +117,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
         stats = dict(area=float(area.sum()), level=float(level), minimum=float(level), maximum=float(level))
     if cell_values is not None:
         stats["nativeElements"] = len(np.unique(native))
+        stats["sectionCells"] = section_cells
     if vectors is not None:
         points = facets.reshape(-1, 9)
         _, index, inverse = np.unique(points[:, -2:], axis=0, return_index=True, return_inverse=True)
@@ -137,6 +144,66 @@ def isolines(xyz, temp, tri, count):
 
 
 QUALITY_EDGES = np.r_[-1., np.linspace(0., 1., 11)]
+
+
+QUALITY_MODES = ("quality", "scaledJacobian", "edgeRatio", "aspectRatio", "angleSkew")
+RATIO_EDGES = np.array([1.2, 1.5, 2., 2.5, 3., 4., 5., 6., 8., 10.])
+
+
+def corner_metric(mode, xyz, planar):
+    """Only native corner nodes, independent of rendering tessellation and midsides."""
+    a, b, c = xyz[:, 0], xyz[:, 1], xyz[:, 2]
+    width = xyz.shape[1]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if mode == "angleSkew" or (planar and mode == "scaledJacobian"):
+            require(planar, "unsupported-mesh")
+            u, v = np.roll(xyz, -1, axis=1)-xyz, np.roll(xyz, 1, axis=1)-xyz
+            u /= np.linalg.norm(u, axis=2, keepdims=True)
+            v /= np.linalg.norm(v, axis=2, keepdims=True)
+            cross = u[:, :, 0]*v[:, :, 1]-u[:, :, 1]*v[:, :, 0]
+            if mode == "scaledJacobian":
+                return np.clip(cross.min(axis=1)*(2/np.sqrt(3) if width == 3 else 1.), -1, 1)
+            angle = np.arctan2(abs(cross), np.sum(u*v, axis=2))
+            ideal = np.pi/3 if width == 3 else np.pi/2
+            skew = np.maximum((angle-ideal)/(np.pi-ideal), (ideal-angle)/ideal).max(axis=1)
+            # At a reflex quad corner the unsigned angle does not describe the interior.
+            if width == 4:
+                skew[cross.min(axis=1)*cross.max(axis=1) < 0] = np.nan
+            return np.clip(skew, 0, 1)
+        require(not planar or width == 3, "unsupported-mesh")
+        ab, ac = b-a, c-a
+        normal = np.cross(ab, ac)
+        if planar:
+            twice_area = np.linalg.norm(normal, axis=1)
+            longest = np.maximum.reduce([np.linalg.norm(edge, axis=1) for edge in (ab, ac, c-b)])
+            return np.sqrt(3)/2*longest**2/twice_area
+        d = xyz[:, 3]
+        ad, bc, bd, cd = d-a, c-b, d-b, d-c
+        volume6 = np.sum(normal*ad, axis=1)
+        edges = [np.linalg.norm(x, axis=1) for x in (ab, ac, ad, bc, bd, cd)]
+        if mode == "scaledJacobian":
+            x, y, z, p, q, r = edges
+            denom = np.maximum.reduce((x*y*z, x*p*q, y*p*r, z*q*r))
+            return np.clip(np.sqrt(2)*volume6/denom, -1, 1)
+        twice_area = np.maximum.reduce([np.linalg.norm(face, axis=1) for face in
+                                         (normal, np.cross(ab, ad), np.cross(ac, ad), np.cross(bc, bd))])
+        return np.sqrt(2/3)*np.maximum.reduce(edges)*twice_area/abs(volume6)
+
+
+def corner_classes(mode, xyz, planar, sizes, shortest):
+    if mode == "edgeRatio":
+        q = np.divide(sizes, shortest, out=np.full(len(sizes), np.nan), where=shortest > 0)
+    else:
+        q = corner_metric(mode, xyz, planar)
+    q = np.where(np.isfinite(q) & (shortest > 0), q, np.nan)
+    if mode == "scaledJacobian":
+        indices = np.minimum(10, np.searchsorted(QUALITY_EDGES, q, side="right")-1)
+    elif mode == "angleSkew":
+        indices = 10-np.searchsorted(np.arange(1, 11)/10, q, side="right")
+    else:
+        q = np.maximum(1., q)
+        indices = 10-np.searchsorted(RATIO_EDGES, q, side="right")
+    return q, np.where(np.isfinite(q), indices, 11)
 
 
 def quality_classes(topo):
@@ -183,26 +250,16 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
              [(i, j) for i in range(corners) for j in range(i)])
     lengths = [np.linalg.norm(p[cell[:, i]]-p[cell[:, j]], axis=1) for i, j in edges]
     sizes = np.maximum.reduce(lengths)
-    q, classes = quality_classes(topo)
-    valid = q[np.isfinite(q)]
-    stats = dict(histogram=np.bincount(classes, minlength=13).tolist(), smallest=float(sizes.min()),
-                 largest=float(sizes.max()), minimumQuality=float(valid.min()) if valid.size else None,
-                 maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
-                 selectedElements=len(q))
-    if mode == "quality":
-        shortest = np.minimum.reduce(lengths)
-        good = (shortest > 0) & np.isfinite(sizes)
-        ratio = sizes[good] / shortest[good]
-        ratio = ratio[np.isfinite(ratio)]
-        stats.update(
-            meanQuality=float(valid.mean()) if valid.size else None,
-            qualityPercentiles=(np.percentile(valid, [1, 5, 50, 95, 99]).tolist()
-                                if valid.size else None),
-            zeroQuality=int(np.count_nonzero(valid == 0)),
-            edgeRatio=(np.r_[ratio.min(), np.percentile(ratio, [50, 95]), ratio.max()].tolist()
-                       if len(ratio) else None),
-            unavailableEdgeRatio=len(cell)-len(ratio),
-        )
+    if mode in QUALITY_MODES and mode != "quality":
+        q, classes = corner_classes(mode, p[cell], planar, sizes, np.minimum.reduce(lengths))
+    else:
+        q, classes = quality_classes(topo)
+    # Lower categories are worse for every metric. Break ties numerically on shared facets.
+    rank = -q if mode in ("edgeRatio", "aspectRatio", "angleSkew") else q
+    if mode in QUALITY_MODES:
+        mode = "quality"
+    section_data = None
+    sample = np.arange(len(cell))
     if quality_section is not None:
         keep = None
         if quality_bins is not None:
@@ -212,8 +269,32 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
             topo, np.zeros(len(p)), quality_section.normal, quality_section.position,
             cell_values=classes if mode == "quality" else np.zeros(len(cell)), keep=keep,
         )
-        stats["selectedElements"] = section["nativeElements"]
-        return (xyz, regions, values.reshape(-1, 3)[:, 0] if mode == "quality" else None), stats
+        sample = section["sectionCells"]
+        section_data = (xyz, regions, values.reshape(-1, 3)[:, 0] if mode == "quality" else None)
+    valid = q[sample]
+    valid = valid[np.isfinite(valid)]
+    stats = dict(histogram=np.bincount(classes[sample], minlength=13).tolist(), smallest=float(sizes.min()),
+                 largest=float(sizes.max()), minimumQuality=float(valid.min()) if valid.size else None,
+                 maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
+                 selectedElements=len(q))
+    if mode == "quality":
+        shortest = np.minimum.reduce(lengths)
+        good = (shortest > 0) & np.isfinite(sizes)
+        usable = sample[good[sample]]
+        ratio = sizes[usable] / shortest[usable]
+        ratio = ratio[np.isfinite(ratio)]
+        stats.update(
+            meanQuality=float(valid.mean()) if valid.size else None,
+            qualityPercentiles=(np.percentile(valid, [1, 5, 50, 95, 99]).tolist()
+                                if valid.size else None),
+            zeroQuality=int(np.count_nonzero(valid == 0)),
+            edgeRatio=(np.r_[ratio.min(), np.percentile(ratio, [50, 95]), ratio.max()].tolist()
+                       if len(ratio) else None),
+            unavailableEdgeRatio=len(sample)-len(ratio),
+        )
+    if section_data is not None:
+        stats.update(selectedElements=section["nativeElements"], sectionElements=len(sample))
+        return section_data, stats
     if quality_bins is not None:
         first, last = quality_bins
         keep = (classes >= first) & (classes <= last)
@@ -235,14 +316,14 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
         return face.astype(float), stats
     boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]
     # Index only requested facets. At internal interfaces choose the incident
-    # tetrahedron with lowest minSICN. Keep each face's color discontinuous.
+    # tetrahedron with worse quality. Keep each face's color discontinuous.
     wanted = {tuple(k): i for i,k in enumerate(np.sort(boundary,axis=1).tolist())}
     require(len(wanted) == len(boundary), "duplicate-boundary")
     owners = np.full(len(wanted), -1)
     for omit in range(4):
         for i,key in enumerate(np.sort(np.delete(cell,omit,axis=1),axis=1).tolist()):
             j = wanted.get(tuple(key))
-            if j is not None and (owners[j] == -1 or (not np.isfinite(q[i]) or q[i] < q[owners[j]])):
+            if j is not None and (owners[j] == -1 or (not np.isfinite(q[i]) or rank[i] < rank[owners[j]])):
                 owners[j] = i
     require((owners >= 0).all(), "missing-owner")
     values = {"quality":classes, "size":sizes, "domain":np.asarray(grid.cell_data["dom"])}[mode]

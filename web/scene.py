@@ -16,7 +16,7 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
-from .projections import cut, isolines, metrics
+from .projections import QUALITY_MODES, cut, isolines, metrics
 from pydantic import Field
 from studio.engineering.contracts import Record, Deformation, Key, NodalStatistics
 
@@ -58,7 +58,7 @@ class Scene(Scope):
     artifact: Hash | None = None
     worst: int | None = None
     cut: Cut | None = None
-    metric: Literal["quality", "size", "domain", "boundary"] | None = None
+    metric: Literal["quality", "scaledJacobian", "angleSkew", "aspectRatio", "edgeRatio", "size", "domain", "boundary"] | None = None
     qualityBins: list[int] | None = Field(default=None, min_length=2, max_length=2)
 
 
@@ -205,13 +205,13 @@ def render_data(service: Service, request: Scene) -> bytes:
         require(request.run and not request.build, "unexpected-frame")
     if request.qualityBins is not None:
         low, high = request.qualityBins
-        require(request.metric == "quality" and 0 <= low <= high <= 12, "invalid-quality-range")
+        require(request.metric in QUALITY_MODES and 0 <= low <= high <= 12, "invalid-quality-range")
 
     require(not (request.cut and request.deformation), "invalid-deformation")
     projected = request.cut or request.metric or request.deformation
     section_velocity = None
     require(not projected or (request.run and not request.build and request.worst is None
-                               and not (request.metric and request.cut and request.metric != "quality")), "invalid-projection")
+                               and not (request.metric and request.cut and request.metric not in QUALITY_MODES)), "invalid-projection")
     with service.tx(False) as db:
         _, state = load(db, request.revision)
         if request.sweep_review:
@@ -406,7 +406,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                         info["cut"] = mesh_section.model_dump(exclude_none=True)
                     tri = np.arange(len(xyz)).reshape(-1, 3)
                     owners = {str(int(i)): None for i in np.unique(face)}
-                    signatures = {k: digest([request.artifact, k, request.qualityBins, info.get("cut")]) for k in owners}
+                    signatures = {k: digest([request.artifact, k, request.metric, request.qualityBins, info.get("cut")]) for k in owners}
                     info["terminals"] = []
                 if field is not None:
                     info["metric"] = request.metric
@@ -492,7 +492,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
                     world="m", representation=("Exterior optical triangles" if request.optical else
-                                                  ("Native minSICN section" if request.metric else "Mesh section") if mesh_section else
+                                                  ("Native quality section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
                                                   if request.cut and request.cut.level is not None else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else

@@ -1,3 +1,4 @@
+import { isQuality } from './meshQuality'
 import { flowLines, sectionFlow } from './flowLines'
 import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
@@ -429,13 +430,13 @@ function display(next: Style, selected: number[]) {
       palette: next.palette,
       center: next.centerK,
     }
-    const { minimum, maximum } = scene.m.metric === 'quality' ? { minimum: 0, maximum: 12 } : scalar
+    const { minimum, maximum } = isQuality(scene.m.metric) ? { minimum: 0, maximum: 12 } : scalar
     main.mapper.setScalarRange(minimum, maximum)
     main.lut.setTableRange([minimum, maximum])
     const range = next.qualityFocus
     setTable(
       main.lut,
-      scene.m.metric === 'quality'
+      isQuality(scene.m.metric)
         ? qualityStops.map((stop, category) =>
             range && (category < range[0] || category > range[1]) ? { ...stop, color: '#c8d1d9' } : stop,
           )

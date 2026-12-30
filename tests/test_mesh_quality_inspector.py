@@ -61,6 +61,7 @@ def test_quality_section_counts_parent_cells_and_retains_discrete_classes():
     np.testing.assert_array_equal(classes, np.where(regions == 1, 0, 9))
     (_, selected, classes), stats = metrics(topo, tri, face, "quality", (0, 0), section)
     assert stats["selectedElements"] == 1
+    assert stats["sectionElements"] == 2 and sum(stats["histogram"]) == 2
     np.testing.assert_array_equal(selected, np.ones(len(selected)))
     np.testing.assert_array_equal(classes, np.zeros(len(selected)))
 
@@ -69,3 +70,56 @@ def test_quality_section_counts_parent_cells_and_retains_discrete_classes():
     np.testing.assert_allclose(xyz[:, 0], .25)
     assert stats["selectedElements"] == 2
     np.testing.assert_array_equal(np.unique(regions), [1, 2])
+
+
+    # The Y section excludes the second tetrahedron. Percentiles, count and bars use one parent.
+    cross = SimpleNamespace(normal=[0., 1., 0.], position=.1)
+    for name in ("quality", "scaledJacobian", "aspectRatio", "edgeRatio"):
+        (_, selected, classes), stats = metrics(topo, tri, face, name, quality_section=cross)
+        assert stats["elements"] == 2 and stats["sectionElements"] == 1
+        assert sum(stats["histogram"]) == stats["histogram"][int(classes[0])] == 1
+        assert stats["minimumQuality"] == stats["maximumQuality"]
+        np.testing.assert_array_equal(selected, np.ones(len(selected)))
+
+
+def test_corner_quality_normalization_and_orientation():
+    from web.projections import corner_metric
+
+    v = np.array([[0., 0., 0.], [1., 0., 0.], [.5, np.sqrt(3)/2, 0.],
+                  [.5, np.sqrt(3)/6, np.sqrt(2/3)]])
+    for planar, corners in [(True, v[:3]), (False, v)]:
+        xyz = np.stack((corners, corners*1e-5, corners[[1, 0, *range(2, len(corners))]]))
+        np.testing.assert_allclose(corner_metric("scaledJacobian", xyz, planar), [1., 1., -1.])
+        np.testing.assert_allclose(corner_metric("aspectRatio", xyz, planar), 1.)
+    quad = np.array([[[0., 0., 0.], [2., 0., 0.], [2., 1., 0.], [0., 1., 0.]]])
+    np.testing.assert_allclose(corner_metric("angleSkew", quad, True), [0.])
+    np.testing.assert_allclose(corner_metric("scaledJacobian", quad, True), [1.])
+    right = quad[:, [0, 1, 3]]
+    np.testing.assert_allclose(corner_metric("angleSkew", right, True), [1-np.arctan(.5)/(np.pi/3)])
+    np.testing.assert_allclose(corner_metric("aspectRatio", right, True), [np.sqrt(3)*5/4])
+    quad[0, 2] = [.25, .25, 0.]
+    assert np.isnan(corner_metric("angleSkew", quad, True)).all()
+    assert corner_metric("scaledJacobian", quad, True)[0] < 0
+
+
+def test_edge_ratios_and_collapsed_elements_use_native_counts():
+    cells = np.arange(12).reshape(4, 3)
+    points = np.array([[0., 0., 0.], [3., 0., 0.], [0., 4., 0.],
+                       [0., 0., 0.], [10., 0., 0.], [0., 1., 0.],
+                       [0., 0., 0.], [1., 0., 0.], [2., 0., 0.],
+                       [0., 0., 0.], [0., 0., 0.], [0., 1., 0.]])
+    domains = np.ones(4, dtype=int)
+    topo = SimpleNamespace(
+        nodes=points, scale=1., sdim=2, order=1,
+        bulk_grid=lambda: SimpleNamespace(
+            celltypes=np.full(4, 5), cell_connectivity=cells.ravel(), cell_data={"dom": domains},
+        ),
+    )
+    q, stats = metrics(topo, cells, domains, "edgeRatio")
+    np.testing.assert_array_equal(q, [8, 0, 7, 11])
+    np.testing.assert_allclose(stats["maximumQuality"], np.sqrt(101))
+    (_, selected, classes), stats = metrics(topo, cells, domains, "aspectRatio", (0, 1))
+    assert stats["selectedElements"] == 1 and stats["histogram"][11] == 2
+    assert len(selected) == 1 and classes[0] == 1
+    q, stats = metrics(topo, cells, domains, "scaledJacobian")
+    assert q[2] == 1 and q[3] == 11 and stats["zeroQuality"] == 1

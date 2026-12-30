@@ -1,3 +1,4 @@
+import { isQuality, qualityBin, qualityDescription, type QualityMetric } from './meshQuality'
 import { displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import type { FlowStyle } from './flowLines'
@@ -67,18 +68,25 @@ export function PlotControls({
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
   const anchor = useRef<number | null>(null)
-  const rememberedBins = useRef<Layer['qualityBins']>(undefined)
+  const rememberedBins = useRef<Partial<Record<QualityMetric, Layer['qualityBins']>>>({})
+  const measure = isQuality(layer.metric) ? layer.metric : undefined
+  const signed = measure === 'quality' || measure === 'scaledJacobian'
+  const population = m?.sectionElements ?? m?.elements ?? 0
+  const selection = range || layer.qualityBins
+  const selected = selection && m ? m.histogram.slice(Math.min(...selection), Math.max(...selection)+1)
+    .reduce((sum, count) => sum+count, 0) : undefined
   const skipClick = useRef(false)
+  const [histogram, showHistogram] = useState(true)
   const [logCounts, setLogCounts] = useState(false)
   const [share, setShare] = useState(false)
   const top = Math.max(1, ...(m?.histogram || []))
   const axisValue = (count: number) =>
-    share && m ? `${short((100 * count) / m.elements)}%` : short(count).toLocaleString()
+    share && m ? `${short((100 * count) / population)}%` : Math.round(count).toLocaleString()
   const barHeight = (count: number) => 100 * (logCounts ? Math.log1p(count) / Math.log1p(top) : count / top)
   function isolate(first: number, last: number) {
     const bins: [number, number] = [Math.min(first, last), Math.max(first, last)]
     if (!m?.histogram.slice(bins[0], bins[1] + 1).some(Boolean)) return
-    update({ metric: 'quality', qualityBins: bins, cut: layer.cut })
+    update({ metric: measure, qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
   const defaultCut = draft === initial && manifest?.sectionVelocity
@@ -517,31 +525,37 @@ export function PlotControls({
           <div className="row wrap">
             <ChartColumn size={16} />
             <b>Mesh display</b>
-            <button type="button" onClick={geometry}>
+            {!measure && <button type="button" onClick={geometry}>
               Geometry
-            </button>
+            </button>}
             <select
               aria-label="Mesh display"
               value={layer.metric || ''}
               onChange={(e) => {
                 const metric = (e.target.value || undefined) as Metric | undefined
-                if (layer.metric === 'quality') rememberedBins.current = layer.qualityBins
+                if (measure) rememberedBins.current[measure] = layer.qualityBins
+                highlightQuality()
+                setRange(undefined)
                 update({
                   metric,
-                  cut: !metric || metric === 'quality' ? layer.cut : undefined,
-                  qualityBins: metric === 'quality' ? rememberedBins.current : undefined,
+                  cut: !metric || isQuality(metric) ? layer.cut : undefined,
+                  qualityBins: isQuality(metric) ? rememberedBins.current[metric] : undefined,
                 })
               }}
             >
               <option value="">Elements</option>
               {Object.entries(metricNames)
-                .filter(([key]) => !planar || key !== 'boundary')
+                .filter(([key]) => (!planar || key !== 'boundary') && (planar || key !== 'angleSkew') &&
+                  (manifest?.elementFamily !== 'quad9' || key !== 'aspectRatio'))
                 .map(([id, name]) => (
                   <option key={id} value={id}>
-                    {id === 'quality' ? 'Quality · minSICN' : name}
+                    {isQuality(id) ? 'Quality · ' + name : name}
                   </option>
                 ))}
             </select>
+            {measure && <button type="button" aria-pressed={histogram}
+              onClick={() => { highlightQuality(); setRange(undefined); showHistogram(!histogram) }}>Histogram</button>}
+            {measure && layer.qualityBins && <button onClick={() => update({ metric: measure, cut: layer.cut })}>Reset range</button>}
             {m && (
               <span>
                 {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
@@ -552,11 +566,13 @@ export function PlotControls({
                       ? 'Tri3'
                       : 'Tri6'
                     : 'Tet10'}{' '}
-                · Longest corner edge {short(m.smallest)} – {short(m.largest)} m
+                {!measure && <> · Longest corner edge {short(m.smallest)} – {short(m.largest)} m</>}
+                {measure && layer.cut && <> · {population.toLocaleString()} intersected</>}
+                {measure && layer.qualityBins && <> · {m.selectedElements.toLocaleString()} isolated</>}
               </span>
             )}
           </div>
-          {m && layer.metric === 'quality' && (
+          {m && measure && histogram && (
             <section className="qualityInspector" aria-label="Mesh quality">
               <div className="row wrap">
                 <label>
@@ -566,7 +582,7 @@ export function PlotControls({
                     onChange={(e) => setShare(e.target.value === 'share')}
                   >
                     <option value="count">Element count</option>
-                    <option value="share">Share of all elements</option>
+                    <option value="share">{layer.cut ? 'Share of section' : 'Share of all elements'}</option>
                   </select>
                 </label>
                 <label>
@@ -594,16 +610,8 @@ export function PlotControls({
                   }}
                 >
                   {m.histogram.map((count, i) => {
-                    const label =
-                      i === 0
-                        ? 'Inverted · [−1, 0)'
-                        : i === 11
-                          ? 'Invalid'
-                          : i === 12
-                            ? 'Missing'
-                            : `[${(i - 1) / 10}, ${i / 10}${i === 10 ? ']' : ')'}`
-                    const selection = range || layer.qualityBins
-                    const description = `${label} · ${count.toLocaleString()} elements · ${short((100 * count) / m.elements)}%`
+                    const [tick, label] = qualityBin(measure, i)
+                    const description = `${label} · ${count.toLocaleString()} elements · ${short((100 * count) / population)}%`
                     return (
                       <button
                         key={i}
@@ -619,15 +627,15 @@ export function PlotControls({
                           setRange([i, i])
                         }}
                         onPointerEnter={() => {
-                          if (anchor.current !== null) setRange([anchor.current, i])
+                          setRange([anchor.current ?? i, i])
                           highlightQuality(
                             anchor.current === null
                               ? [i, i]
                               : [Math.min(anchor.current, i), Math.max(anchor.current, i)],
                           )
                         }}
-                        onFocus={() => highlightQuality([i, i])}
-                        onBlur={() => highlightQuality()}
+                        onFocus={() => { setRange([i, i]); highlightQuality([i, i]) }}
+                        onBlur={() => { setRange(undefined); highlightQuality() }}
                         onPointerUp={() => {
                           const start = anchor.current
                           anchor.current = null
@@ -651,35 +659,32 @@ export function PlotControls({
                           }}
                         />
                         <span aria-hidden="true" style={{ borderTopColor: qualityColors[i] }}>
-                          {i === 0 ? '−' : i === 11 ? '×' : i === 12 ? '?' : (i - 1) / 10}
+                          {tick}
                         </span>
                       </button>
                     )
                   })}
                 </div>
               </div>
+              <div className="qualityReadout">
+                <span>{metricNames[measure]} · {signed ? 'Higher' : 'Lower'} is better</span>
+                <span>{selection && selected !== undefined
+                  ? [qualityBin(measure, Math.min(...selection))[1],
+                      ...(selection[0] === selection[1] ? [] : [qualityBin(measure, Math.max(...selection))[1]])].join(' … ') +
+                    ' · ' + selected.toLocaleString() + ' / ' + population.toLocaleString() + ' (' + short(100*selected/population) + '%)'
+                  : m.minimumQuality === null ? 'No valid values' : short(m.minimumQuality) + ' to ' + short(m.maximumQuality!) +
+                    ' · ' + population.toLocaleString() + (layer.cut ? ' intersected' : ' elements')}</span>
+              </div>
               <small>
-                minSICN lower bound → · Higher is better · − Inverted · × Invalid · ? Missing {logCounts && ' · Vertical spacing uses log(1 + count)'}
+                Lower bin limits · {signed && '− Negative · '}× Invalid · ? Missing
+                {logCounts && ' · Vertical spacing uses log(1 + count)'}
+                {measure !== 'quality' && ' · Corner nodes only'}
+                {layer.cut && ' · Section only'}
               </small>
               <details className="qualitySection">
                 <summary>Quality statistics</summary>
-                <span>minSICN · signed inverse condition number · dimensionless · higher is better</span>
-                <div className="row wrap">
-                  <span>
-                    {m.elements.toLocaleString()} native elements
-                    {m.minimumQuality === null
-                      ? ' · No valid minSICN'
-                      : ' · ' + short(m.minimumQuality) + ' to ' + short(m.maximumQuality!)}
-                  </span>
-                  {!layer.cut && layer.qualityBins && (
-                    <span>{m.selectedElements.toLocaleString()} isolated</span>
-                  )}
-                  {layer.qualityBins && (
-                    <button onClick={() => update({ metric: 'quality', cut: layer.cut })}>
-                      Reset range
-                    </button>
-                  )}
-                </div>
+                <p>{qualityDescription(measure, planar, manifest?.elementFamily === 'quad9')} Dimensionless.
+                  {measure !== 'quality' && ' Check minSICN for inversion and curved elements.'}</p>
                 {m.qualityPercentiles && m.meanQuality != null && (
                   <p>
                     Mean {short(m.meanQuality)} · Median {short(m.qualityPercentiles[2])} · P1 / P5 / P95 /
@@ -691,11 +696,12 @@ export function PlotControls({
                   </p>
                 )}
                 <p>
-                  Below 0.1: {(m.histogram[0] + m.histogram[1]).toLocaleString()} · Inverted{' '}
-                  {m.histogram[0]} · Zero {m.zeroQuality ?? '—'} · Invalid {m.histogram[11]} · Missing{' '}
+                  {signed ? <>Below 0.1 · {(m.histogram[0] + m.histogram[1]).toLocaleString()} · Negative {m.histogram[0]}</>
+                    : <>{measure === 'angleSkew' ? '≥ 0.9' : '≥ 8'} · {(m.histogram[0]+m.histogram[1]).toLocaleString()}</>}
+                  {' '}· Zero {m.zeroQuality ?? '—'} · Invalid {m.histogram[11]} · Missing{' '}
                   {m.histogram[12]}
                 </p>
-                {m.edgeRatio && (
+                {measure !== 'edgeRatio' && m.edgeRatio && (
                   <dl className="property-facts" title="Longest corner edge divided by the shortest corner edge">
                     <div><dt>Corner edge ratio</dt><dd>{short(m.edgeRatio[0])} – {short(m.edgeRatio[3])}</dd></div>
                     <div><dt>Median / P95</dt><dd>{short(m.edgeRatio[1])} / {short(m.edgeRatio[2])}</dd></div>
@@ -703,7 +709,8 @@ export function PlotControls({
                   </dl>
                 )}
                 <small>
-                  Negative values indicate inverted cells. Below 0.1 warrants inspection.
+                  {layer.cut ? 'Counts and statistics cover intersected elements before isolation.' : 'Counts cover the full mesh.'}
+                  {' '}Longest corner edge across the mesh {short(m.smallest)} – {short(m.largest)} m.
                   {layer.cut
                     ? ' Each section facet uses its parent cell’s quality.'
                     : layer.qualityBins
@@ -713,9 +720,9 @@ export function PlotControls({
               </details>
             </section>
           )}
-          {!planar && (!layer.metric || layer.metric === 'quality') && (
+          {!planar && (!layer.metric || measure) && (
             <details className="qualitySection">
-              <summary>Section native cells</summary>
+              <summary>Section native cells{layer.cut ? " · " + (Object.keys(planes).find(key => planes[key].join() === layer.cut?.normal.join()) || "Plane") + " at " + short(100*layer.cut.position) + "%" : ""}</summary>
               <div className="row wrap">
                 <label>
                   Plane{' '}
@@ -744,7 +751,8 @@ export function PlotControls({
                   onClick={() =>
                     update({
                       metric: layer.metric,
-                      qualityBins: layer.qualityBins,
+                      qualityBins: layer.cut && layer.cut.normal.join() === draft.normal.join() && layer.cut.position === draft.position
+                        ? layer.qualityBins : undefined,
                       cut: { ...draft, outline: false, contours: 0 },
                     })
                   }
@@ -756,7 +764,7 @@ export function PlotControls({
                     Show full mesh
                   </button>
                 )}
-                {!!layer.cut && !!m && <output>{m.selectedElements.toLocaleString()} intersected</output>}
+                {!!layer.cut && !!m && !measure && <output>{m.selectedElements.toLocaleString()} intersected</output>}
               </div>
             </details>
           )}
