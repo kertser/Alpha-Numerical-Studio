@@ -27,7 +27,7 @@ TUTORIALS = {
         "At 1.2 A/mm² the 166 mm² winding carries 199.2 ampere-turns. The stored energy is about 5 mJ. "
         "Halving the current density halves the field and gives about 1.25 mJ.",
         ("Locate gap, windingJ, the chamfered winding and both pole faces in the meridional section.",
-         "Mesh and solve. Display magnetic flux density and identify the two paths across the gap.",
+         "Mesh and solve. In Results select Mirror about axis. Trace the flux through both pole faces. Use positive radii for probes.",
          "Evaluate Tutorial plot · Air gap flux density. Compare the centre pole, winding and outer rim.",
          "Change windingJ to 0.6[A/mm^2] and Build all (F8). Check the winding selection, mesh, solve and compare energy in joules. "
          "The fixed geometry does not predict armature motion or pull force."),
@@ -96,7 +96,7 @@ TUTORIALS = {
         "At midspan, the 10 mm conductor and 40 mm shield approximate a long coaxial capacitor. "
         "The potential at radius 20 mm should be close to 5 kV. At the same radius 85 mm along the axis, the default model gives about 5.53 kV.",
         ("Inspect shieldRadius and the 10 kV inner boundary. The horizontal axis measures radius.",
-         "Mesh and solve. Plot electric potential and inspect the contours at each flare.",
+         "Mesh and solve. In Results select Mirror about axis. Inspect the potential contours near both flares.",
          "Evaluate Tutorial plot · Radial potential. At distance 10 mm from the conductor compare with 5000 V.",
          "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
         "bushing", "Intermediate", "Engineering tutorials",

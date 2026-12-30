@@ -5066,10 +5066,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Mirror about axis",
+   "scientific": "experiments/p3d/test_engineering_tutorials.py::test_pot_magnet",
+   "interaction": "experiments/p3d/design-review/mirrored-magnet.png",
+   "implementation": [
+    "web/scene.py",
+    "web/src/PlotControls.tsx",
+    "web/src/Viewport.tsx"
+   ],
+   "limitation": "Display of selected stationary native scalar fields on an axisymmetric meridian only. No new dataset, integration region, vector transform or arbitrary mirror plane."
   },
   "node:eval.volint": {
    "main": {

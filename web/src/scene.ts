@@ -140,6 +140,7 @@ export function sameMap(x?: OpticalMap, y?: OpticalMap) {
   return x?.quantity === y?.quantity && x?.band === y?.band && x?.history === y?.history
 }
 export type Layer = {
+  mirrored?: boolean
   optical?: OpticalMap
   deformation?: Deformation
   cut?: Cut
@@ -159,6 +160,8 @@ export type Layer = {
 }
 export type Manifest = Geometry &
   Layer & {
+    meridian?: boolean
+    mirrorAvailable?: boolean
     opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number }
     ray?: number[][]
     radiantBoundaries?: import('./opticalGrid').BoundaryPower[]
@@ -311,6 +314,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.artifact !== expected.artifact ||
     !!s !== !!expected.source ||
     m.metric !== expected.metric ||
+    !!m.mirrored !== !!expected.mirrored ||
+    (m.mirrored && (!m.meridian || !m.mirrorAvailable || !s || m.surface !== 'domain' || m.cut || m.metric || m.deformation)) ||
     !sameMap(m.optical, expected.optical) || !!m.optical !== !!m.opticalTotal || m.ray !== undefined || m.radiantBoundaries !== undefined ||
     (m.optical && (s || m.metric || !m.run || m.cad || m.cut || m.deformation)) ||
     !!m.deformation !== !!expected.deformation ||

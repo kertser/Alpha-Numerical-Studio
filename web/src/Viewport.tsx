@@ -254,7 +254,7 @@ type Props = {
 }
 export const initialStyle: Style = { visible: true, edges: true, mode: 'Surface', axes: true }
 function sameFrame(m: Manifest, layer: Layer) {
-  return sameMap(m.optical, layer.optical) && m.source?.quantity.frame === layer.source?.quantity.frame &&
+  return !!m.mirrored === !!layer.mirrored && sameMap(m.optical, layer.optical) && m.source?.quantity.frame === layer.source?.quantity.frame &&
     m.source?.field_hash === layer.source?.field_hash
 }
 
@@ -413,6 +413,7 @@ export function Viewport(props: Props) {
       layer.cut,
       layer.metric,
       layer.optical,
+      layer.mirrored,
       layer.qualityBins,
       layer.deformation,
       layer.source?.evaluation,
@@ -777,6 +778,7 @@ export function Viewport(props: Props) {
                   mode ? 'result' : layer.run ? 'mesh' : 'geometry',
                 )}{' '}
             · {scene.representation}
+            {scene.meridian && (scene.mirrored ? ' · Mirrored section · display only' : ' · Radius ≥ 0')}
             {field?.study === 'eigen' && ' · ' + modeLabel(field)}
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
             {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}

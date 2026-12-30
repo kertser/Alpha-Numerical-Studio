@@ -45,6 +45,7 @@ class Scene(Scope):
     frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
     deformation: Deformation | None = None
+    mirrored: bool = False
     version: Literal[1]
     op: Literal["scene"]
     build: Hash | None = None
@@ -175,6 +176,10 @@ def optical_surface(blob, report, spec, info):
 
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    if request.mirrored:
+        require(request.run and request.artifact and not request.build and not request.optical and
+                request.worst is None and not request.metric and not request.deformation and not request.cut,
+                "invalid-projection")
     if request.optical:
         require(request.run and request.artifact and not request.build and not request.sweep_review and
                 request.worst is None and request.frame is None and not request.evaluation and
@@ -380,6 +385,26 @@ def render_data(service: Service, request: Scene) -> bytes:
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
     if lines is None:
         lines = outline(xyz, tri, face)
+    # A meridional reflection is a display operation on scalar magnitudes.
+    # Quantities, probes and integrations keep the native positive-radius mesh.
+    if (source and scope and info.get("surface") == "domain" and not request.evaluation
+            and source["quantity"]["study"] == "stationary"
+            and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "concentration",
+                                                 "potential", "terminal_potential", "displacement_norm"}
+            and domain.model_at(state).component.get("sdim") == "2Daxi"):
+        require(xyz[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")
+        info["meridian"] = True
+        size = 32 * len(xyz) + 16 * len(tri) + 8 * len(lines)
+        info["mirrorAvailable"] = max(len(xyz), len(tri)) <= 125000 and size <= 8 << 20
+    if request.mirrored:
+        require(info.get("mirrorAvailable"), "invalid-projection")
+        info["mirrored"] = True
+        count = len(xyz)
+        xyz = np.vstack((xyz, xyz * [-1., 1., 1.]))
+        tri = np.vstack((tri, tri[:, ::-1] + count))
+        lines = np.vstack((lines, lines + count))
+        face = np.tile(face, 2)
+        temp = np.tile(temp, 2)
     arrays = [xyz.astype("<f8")]
     if temp is not None:
         arrays.append(temp.astype("<f8"))

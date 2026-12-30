@@ -130,6 +130,7 @@ type Extra =
       build?: string
       worst?: number
       cut?: Layer['cut']
+      mirrored?: boolean
       deformation?: Layer['deformation']
       metric?: Layer['metric']
       optical?: Layer['optical']
@@ -243,6 +244,7 @@ export async function connect(credential: string) {
         metric,
         qualityBins,
         optical,
+        mirrored,
         deformation,
         source,
       }: Layer,
@@ -262,6 +264,7 @@ export async function connect(credential: string) {
             metric,
             qualityBins,
             optical,
+            mirrored,
             deformation,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,

@@ -303,6 +303,16 @@ def record_comb_cell(rows):
     rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
+def record_mirrored_meridian(rows):
+    rows["node:dset.mirror"].update(
+        state="Partially qualified", ui="Results > Mirror about axis",
+        implementation=["web/scene.py", "web/src/PlotControls.tsx", "web/src/Viewport.tsx"],
+        scientific="experiments/p3d/test_engineering_tutorials.py::test_pot_magnet",
+        interaction="experiments/p3d/design-review/mirrored-magnet.png",
+        limitation="Display of selected stationary native scalar fields on an axisymmetric meridian only. "
+                   "No new dataset, integration region, vector transform or arbitrary mirror plane.")
+
+
 def record_comparison_profiles(rows):
     for key in ("node:dset.cutline", "node:plot.linegraph"):
         rows[key].update(
@@ -855,6 +865,7 @@ def inventory(main, extended, baseline):
     record_sweep_response(ledger["rows"])
     record_cup_magnet(ledger["rows"])
     record_initial_conditions(ledger["rows"])
+    record_mirrored_meridian(ledger["rows"])
     record_comparison_profiles(ledger["rows"])
     return ledger
 

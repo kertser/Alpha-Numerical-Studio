@@ -36,6 +36,7 @@ export function PlotControls({
     cut?: Cut
     metric?: Metric
     qualityBins?: Layer['qualityBins']
+    mirrored?: boolean
     deformation?: Layer['deformation']
     scale?: Scale
   }) => void
@@ -130,6 +131,13 @@ export function PlotControls({
       {layer.source ? (
         <>
           <div className="row wrap">
+            {(manifest?.meridian || layer.mirrored) && (
+              <button aria-pressed={!!layer.mirrored}
+                disabled={!layer.mirrored && !manifest?.mirrorAvailable}
+                title={manifest?.meridian && !manifest.mirrorAvailable ? 'Mirrored section exceeds the scene budget' :
+                  'Reflect the scalar field across the axis. Probes and integrals use the original meridian.'}
+                onClick={() => update({ mirrored: !layer.mirrored })}>Mirror about axis</button>
+            )}
             {manifest && !planar && (
               <>
                 <button

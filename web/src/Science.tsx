@@ -3505,6 +3505,15 @@ export function AssetView({
           if (display.metric === 'quality') setStyle((current) => ({ ...current, qualityFocus }))
         }}
         update={({ scale, ...options }) => {
+          if (options.mirrored !== undefined) {
+            camera.current = undefined
+            setPose(undefined)
+            project({ ...display, mirrored: options.mirrored })
+            report(undefined)
+            choose([])
+            epoch.current++
+            return
+          }
           if (options.qualityBins && !display.qualityBins) {
             wholeMeshPose.current = camera.current
             camera.current = undefined

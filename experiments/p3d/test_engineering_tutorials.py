@@ -120,7 +120,9 @@ def test_engineering_lesson(tmp_path, key, check):
         editor = Author(service)
         view = editor.science()
         mesh = run_job(editor, "generate-mesh", component=view["component"])
-        run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        if key == "heat-sink":
+            verify_meridian(service, job, axial=False)
         check(project)
 
 
@@ -252,6 +254,42 @@ def test_link_bias_response(tmp_path):
             assert metrics["Potential · Nodal maximum"] == pytest.approx(voltage)
 
 
+def verify_meridian(service, job, axial=True):
+    import json
+    from studio.engineering.contracts import Error
+    from web.scene import Scene, render_data
+
+    def packet(mirrored):
+        request = Scene(version=1, op="scene", project=service.project, revision=job["revision"],
+                        run=job["run"], artifact=job["result"]["source"]["artifact"], mirrored=mirrored)
+        return render_data(service, request)
+
+    def decode(data):
+        start = 4 + int.from_bytes(data[:4], "little")
+        meta = json.loads(data[4:start])
+        n, cells = meta["points"], meta["triangles"]
+        return (meta, np.frombuffer(data, "<f8", 3*n, start).reshape(-1, 3),
+                np.frombuffer(data, "<f8", n, start+24*n),
+                np.frombuffer(data, "<i4", 3*cells, start+32*n).reshape(-1, 3),
+                np.frombuffer(data, "<i4", cells, start+32*n+12*cells),
+                np.frombuffer(data, "<i4", offset=start+32*n+16*cells).reshape(-1, 2))
+
+    if not axial:
+        with pytest.raises(Error, match="invalid-projection"):
+            packet(True)
+        return
+    native = packet(False)
+    half, xyz, values, triangles, domains, edges = decode(native)
+    full, points, scalars, cells, ids, lines = decode(packet(True))
+    assert half["mirrorAvailable"] and full["mirrored"] and half["source"] == full["source"]
+    np.testing.assert_array_equal(points, np.vstack([xyz, xyz*[-1, 1, 1]]))
+    np.testing.assert_array_equal(scalars, np.tile(values, 2))
+    np.testing.assert_array_equal(cells, np.vstack([triangles, triangles[:, ::-1]+len(xyz)]))
+    np.testing.assert_array_equal(ids, np.tile(domains, 2))
+    np.testing.assert_array_equal(lines, np.vstack([edges, edges+len(xyz)]))
+    assert packet(False) == native
+
+
 def test_pot_magnet(tmp_path):
     from studio.engineering.fields import solution_archive
 
@@ -266,6 +304,8 @@ def test_pot_magnet(tmp_path):
             mesh = run_job(editor, "generate-mesh", component=info["component"])
             job = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])
             result = job["result"]
+            if current == 1.2e6:
+                verify_meridian(service, job)
             energy = result["energy_J"]
             source = result["source"]
             address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
