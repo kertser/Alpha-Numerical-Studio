@@ -17,9 +17,9 @@ from studio.core.update_repository import PREVIEW_CHANNEL as CHANNEL, PREVIEW_PR
 from studio.core.update_repository import preview_package_names as package_names
 
 if __package__:
-    from .verify_manager_slot import file_digest, matches, redirected
+    from .verify_manager_slot import file_digest, installed_files, inventory, inventory_digest, matches_files, redirected
 else:
-    from verify_manager_slot import file_digest, matches, redirected
+    from verify_manager_slot import file_digest, installed_files, inventory, inventory_digest, matches_files, redirected
 
 MAX_SLOT = 1024**3
 
@@ -32,7 +32,7 @@ def installed_root(dev):
 
 def update_root(dev):
     folder = installed_root(dev)/"updates"
-    if folder.is_symlink():
+    if redirected(folder):
         raise tuf.UpdateError("The Preview update directory was redirected.")
     folder.mkdir(mode=0o700, exist_ok=True)
     return folder
@@ -98,7 +98,7 @@ def check(dev, *, source=tuf.GITHUB_SOURCE):
 
 def verified_download(repo, target, entry, cache, scratch, progress=None):
     path = cache/entry["name"]
-    if path.is_symlink():
+    if redirected(path):
         raise tuf.UpdateError("The Preview download cache was redirected.")
     if path.is_file() and path.stat().st_size == entry["bytes"]:
         with path.open("rb") as stream:
@@ -127,6 +127,7 @@ def stage_client(dev, archive, entry, revision, scratch):
     if ((payload/"manager.revision").read_text(encoding="ascii").strip() != revision
             or (payload/".review-ready.json").exists()):
         raise tuf.UpdateError("The Manager package revision does not match the signed release.")
+    expected = inventory(payload)
     command = manager_command(payload, "--verify-update-slot")
     checked = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=35,
                              creationflags=dev.HIDDEN)
@@ -136,14 +137,16 @@ def stage_client(dev, archive, entry, revision, scratch):
         # A manual install has no updater marker. A previous stage can have
         # a matching marker but damaged files. Neither is proof of identity.
         try:
-            if matches(payload, slot):
-                return
+            existing = installed_files(slot)
+            if matches_files(expected, existing):
+                return inventory_digest(existing)
         except (OSError, ValueError) as exc:
             raise tuf.UpdateError("Could not verify the existing Manager slot. Its files were preserved.") from exc
         raise tuf.UpdateError("The installed Manager differs from this signed package. "
                               "Its files were preserved. Repair or reinstall this version.")
     atomic_json(payload/".review-ready.json", record)
     payload.replace(slot)
+    return inventory_digest(expected)
 
 
 def manager_command(slot, *args):
@@ -158,11 +161,27 @@ def pending_path(dev, key):
 def pending(dev, key):
     try:
         path = pending_path(dev, key)
-        if path.is_symlink():
+        if redirected(path):
             raise tuf.UpdateError("The pending Preview update was redirected.")
-        return json.loads(path.read_text(encoding="utf-8"))
+        pair = json.loads(path.read_text(encoding="utf-8"))
+        candidate = pair["candidate"]
+        if (not isinstance(pair["before"], dict) or not isinstance(candidate, dict)
+                or dev.pin(candidate["pin"]) != candidate["review_client"]
+                or not candidate.get("review_service")):
+            raise ValueError
+        return pair
     except FileNotFoundError:
         return None
+    except (ValueError, TypeError, KeyError) as exc:
+        raise tuf.UpdateError("Unreadable staged update. Check for updates and prepare Preview again.") from exc
+
+
+def discard(dev, key, expected):
+    """Forget a particular activation request without removing any installation."""
+    with FileLock(update_root(dev)/".deploy.lock", wait=2):
+        if expected is None or pending(dev, key) != expected:
+            raise tuf.UpdateError("The staged update changed. Reopen Updates.")
+        pending_path(dev, key).unlink()
 
 
 def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=None):
@@ -184,7 +203,7 @@ def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=Non
             if revision == dev.client_version() and revision == profile.get("pin"):
                 raise tuf.UpdateError("This workstation already uses the current Preview.")
             cache = root/"downloads"/revision
-            if cache.parent.is_symlink() or cache.is_symlink():
+            if redirected(cache.parent) or redirected(cache):
                 raise tuf.UpdateError("The Preview download cache was redirected.")
             cache.mkdir(mode=0o700, parents=True, exist_ok=True)
             manager_info, manager_target = packages[platform_key()]
@@ -200,9 +219,11 @@ def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=Non
             tell("Checking Linux service download cache")
             server = verified_download(repo, service_target, service_info, cache, scratch,
                                        lambda done, total: tell("Downloading Linux service", done, total))
-        if not same_client:
+        if same_client:
+            fingerprint = inventory_digest(installed_files(dev.ROOT))
+        else:
             tell("Verifying and preparing Manager")
-            stage_client(dev, client, manager_info, revision, scratch)
+            fingerprint = stage_client(dev, client, manager_info, revision, scratch)
         kwargs = {"progress": progress} if progress else {}
         candidate = dev.stage_review_service(profile, server, revision, service_info, **kwargs)
         tell("Checking the matching Workbench")
@@ -211,7 +232,8 @@ def stage(dev, key, profile, approval, *, source=tuf.GITHUB_SOURCE, progress=Non
         except RuntimeError:
             tell("Preparing the Workbench browser")
             dev.prepare_browser(candidate)
-        atomic_json(pending_path(dev, key), {"before": profile, "candidate": candidate})
+        atomic_json(pending_path(dev, key), {"before": profile, "candidate": candidate,
+                                             "manager_files": fingerprint})
         return plan
 
 
@@ -223,6 +245,14 @@ def activate(dev, key, *, repair=False):
             raise tuf.UpdateError("Prepare a signed Preview before activation.")
         profile = dev.read_profile(key)
         candidate = pair["candidate"]
+        slot = dev.client_root(candidate)
+        try:
+            if (redirected(slot.parent) or not pair.get("manager_files")
+                    or inventory_digest(installed_files(slot)) != pair["manager_files"]):
+                raise ValueError
+        except (ValueError, OSError) as exc:
+            raise tuf.UpdateError("Could not confirm the staged Manager files. Open Installation and recovery, "
+                                  "discard the staged update and prepare Preview again.") from exc
         keys = ("server", "pin", "checkout", "review_client")
         # The connection record is the commit point. Recover if the process
         # exited after saving it and before cleaning up the staging record.
@@ -231,7 +261,7 @@ def activate(dev, key, *, repair=False):
                 raise tuf.UpdateError("The connection changed while the Preview was staged.")
             dev.activate_review_pair(key, profile, candidate, repair=repair)
         pending_path(dev, key).unlink()
-        return dev.client_root(candidate)
+        return slot
 
 
 def restart(dev, slot=None):

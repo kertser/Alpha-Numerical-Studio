@@ -1,5 +1,6 @@
 """Compare installed Manager files to a freshly verified distribution."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -46,15 +47,28 @@ def raise_error(error):
     raise error
 
 
-def matches(staged, installed):
-    existing = inventory(installed)
-    existing.pop(Path("Uninstall.exe"), None)
-    existing.pop(Path(".review-ready.json"), None)
-    expected = inventory(staged)
+def installed_files(root):
+    files = inventory(root)
+    files.pop(Path("Uninstall.exe"), None)
+    files.pop(Path(".review-ready.json"), None)
+    return files
+
+
+def inventory_digest(files):
+    """Detect local changes between verification and deferred activation."""
+    rows = sorted((path.as_posix(), digest.hex(), mode) for path, (digest, mode) in files.items())
+    return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode("ascii")).hexdigest()
+
+
+def matches_files(expected, existing):
     # The XDG installer does not copy the standalone launcher into slots.
     if os.name == "posix" and Path("install-manager.sh") not in existing:
-        expected.pop(Path("install-manager.sh"), None)
+        expected = {p: value for p, value in expected.items() if p != Path("install-manager.sh")}
     return expected == existing
+
+
+def matches(staged, installed):
+    return matches_files(inventory(staged), installed_files(installed))
 
 
 if __name__ == "__main__":

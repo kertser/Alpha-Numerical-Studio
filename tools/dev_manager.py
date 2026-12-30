@@ -212,7 +212,10 @@ def bar(parent, **kw):
 def reflow_label(widget, parent, reserve=0):
     """Keep prose readable as the Manager window and font scale change."""
     def resize(event):
-        widget.configure(wraplength=max(140, event.width - reserve))
+        if event.widget is parent:
+            widget.configure(wraplength=max(140, event.width - reserve))
+    if parent.winfo_width() > 1:
+        widget.configure(wraplength=max(140, parent.winfo_width() - reserve))
     binding = parent.bind("<Configure>", resize, add="+")
 
     def release(event):
@@ -346,6 +349,7 @@ class Manager:
         tk.Label(top, text="Studio Manager", bg=HEADER, fg="#cbdce9").pack(side="left", padx=2*SPACE)
         self.status = label(win, "", "Muted.TLabel", padding=(20, 8), wraplength=880)
         self.status.pack(side="bottom", fill="x")
+        reflow_label(self.status, win, 46)
         self.progress = ttk.Progressbar(win, mode="indeterminate")
         self.main = ttk.Frame(win)
         self.main.pack(fill="both", expand=True)
@@ -756,6 +760,8 @@ class Manager:
         self.address.pack(anchor="w")
         self.diagnostics = label(card, self.connection_text(), "Card.TLabel", wraplength=670, justify="left")
         self.diagnostics.pack(anchor="w", pady=(7, 0))
+        reflow_label(self.address, card, 36)
+        reflow_label(self.diagnostics, card, 36)
         self.states()
 
     def connection_text(self):
@@ -834,6 +840,12 @@ class Manager:
             trusted = False
             self.preview_failure = str(exc)
         self.reset("Updates")
+
+        def notice(text):
+            message = label(self.body, text, wraplength=600, justify="left")
+            message.pack(anchor="w", pady=(0, 8))
+            reflow_label(message, self.body, 4*SPACE + 4)
+
         profile = self.profile or {}
         label(self.body, f"Preview channel  ·  {self.workstation()}", "Muted.TLabel").pack(anchor="w")
         deployment = table(self.body, {"Component": 160, "Active connection": 234, "Proposed": 180},
@@ -845,15 +857,18 @@ class Manager:
         deployment.insert("", "end", values=("Manager", current[:12], proposed))
         deployment.insert("", "end", values=("Linux service", service[:12] or "No workstation selected", proposed))
         already_installed = preview and preview["revision"] == current == service
-        staged = updates.pending(self.dev, self.key) if updates and self.key else None
+        try:
+            staged = updates.pending(self.dev, self.key) if updates and self.key else None
+        except (OSError, RuntimeError) as exc:
+            staged = None
+            notice(str(exc))
         if staged and profile not in (staged["before"], staged["candidate"]) and any(
                 profile.get(k) != staged["candidate"].get(k) for k in ("pin", "review_client", "server", "checkout")):
             staged = None  # A repaired or edited profile needs a fresh plan.
         if staged:
             target = staged["candidate"]["pin"][:12]
-            label(self.body, f"Preview {target} is staged. Active jobs defer activation. "
-                  "For a missing service folder, open Installation and recovery.",
-                  wraplength=760).pack(anchor="w", pady=(0, 8))
+            notice(f"Preview {target} is staged. Active jobs defer activation. "
+                   "For a missing service folder, open Installation and recovery.")
         if preview:
             def notes():
                 from tkinter.scrolledtext import ScrolledText
@@ -876,7 +891,7 @@ class Manager:
             if preview["notes"]:
                 self.button(summary, "Release notes…", notes, right=True)
         if self.preview_failure:
-            label(self.body, self.preview_failure[:300], wraplength=760).pack(anchor="w", pady=(0, 8))
+            notice(self.preview_failure[:300])
         if updates:
             update_row = bar(self.body, pady=(4, 10))
             self.button(update_row, "Check for updates", lambda: self.check_preview(updates), lambda: trusted)
@@ -903,9 +918,16 @@ class Manager:
         ttk.Checkbutton(maintenance, text="Installation and recovery", variable=recovery,
                         command=reveal).pack(side="left")
         row = bar(recovery_panel)
-        if staged and staged["before"] == profile:
-            self.button(bar(recovery_panel, pady=(SPACE, 0)), "Repair connection with staged update",
-                        lambda: self.activate_preview(updates, repair=True))
+        if staged:
+            key = self.key
+            def discard():
+                self.work("Clearing the activation request…", lambda: updates.discard(self.dev, key, staged),
+                          lambda _: self.review_updates())
+            staged_row = bar(recovery_panel, pady=(SPACE, 0))
+            if staged["before"] == profile:
+                self.button(staged_row, "Repair connection with staged update",
+                            lambda: self.activate_preview(updates, repair=True))
+            self.button(staged_row, "Discard staged update", discard)
         self.button(row, "Install matching service…", lambda: self.review_pair(self.key, profile),
                     lambda: bool(profile))
         self.button(row, "Choose offline package…", lambda: self.review_pair(self.key, profile, offline=True),
@@ -992,7 +1014,7 @@ class Manager:
         def deferred(exc):
             self.review_updates()
             self.error(exc)
-        self.work("Checking workstation health and active jobs…", lambda: updates.activate(self.dev, key, repair=repair),
+        self.work("Checking Manager files, workstation health and active jobs…", lambda: updates.activate(self.dev, key, repair=repair),
                   done, failed=deferred)
 
     def repair_connection(self):

@@ -84,6 +84,21 @@ def test_signed_preview_staging_deferred_activation_recovery_and_rollback(tmp_pa
     assert dev.read_profile("Lab") == old
     assert updates.pending(dev, "Lab")["candidate"] == candidate
 
+    staged = updates.pending(dev, "Lab")
+    script = product/"slots"/after/"tools/start_manager.py"
+    original = script.read_bytes()
+    script.write_bytes(original + b"# modified")
+    with pytest.raises(updates.tuf.UpdateError, match="staged Manager files"):
+        updates.activate(dev, "Lab", repair=True)
+    assert dev.read_profile("Lab") == old and updates.pending(dev, "Lab") == staged
+    with pytest.raises(updates.tuf.UpdateError, match="changed"):
+        updates.discard(dev, "Lab", dict(staged, manager_files="outdated"))
+    updates.discard(dev, "Lab", staged)
+    assert updates.pending(dev, "Lab") is None and script.read_bytes() == original + b"# modified"
+    assert dev.read_profile("Lab") == old
+    script.write_bytes(original)
+    updates.stage(dev, "Lab", old, plan["token"])
+
     def busy(*args):
         raise RuntimeError("active-job")
 
