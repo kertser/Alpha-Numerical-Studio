@@ -337,7 +337,7 @@ def display_result(row):
     frames = frames if isinstance(frames, list) else []
     primary = result.get("source", {}).get("quantity", {}).get("field") if frames else None
     if (row["op"] == "solve" and (primary in ("az_amplitude", "pressure_amplitude")
-            or primary == "T" and any(f["name"] == "potential" for f in frames[0].get("fields", ())))):
+            or primary == "T" and any(f["name"] == "temperature" for f in frames[0].get("fields", ())))):
         from .fields import series_catalogue
         extras = series_catalogue(result, row["artifact"], row["seal"])
         for entry, records in zip(result["series"], extras):

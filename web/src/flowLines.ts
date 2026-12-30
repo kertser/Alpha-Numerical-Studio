@@ -232,6 +232,36 @@ export function sectionBasis(normal: number[]) {
   return { n, u, v }
 }
 
+// A constant-coordinate seed line should cross the dominant flow. Integrate
+// absolute projected components by triangle area so local refinement and
+// opposite return passages do not skew or cancel the direction estimate.
+export function seedAxis(xyz: Float64Array, tri: Int32Array, velocity: Float64Array, normal?: number[]): 0 | 1 | undefined {
+  const basis = normal && sectionBasis(normal)
+  const weight = new Float64Array(xyz.length / 3)
+  for (let i = 0; i < tri.length; i += 3) {
+    const a = 3 * tri[i], b = 3 * tri[i+1], c = 3 * tri[i+2]
+    const ux = xyz[b]-xyz[a], uy = xyz[b+1]-xyz[a+1], uz = xyz[b+2]-xyz[a+2]
+    const vx = xyz[c]-xyz[a], vy = xyz[c+1]-xyz[a+1], vz = xyz[c+2]-xyz[a+2]
+    const area = Math.hypot(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx)
+    for (let k = 0; k < 3; k++) weight[tri[i+k]] += area
+  }
+  let x = 0, y = 0
+  for (let i = 0; i < weight.length; i++) {
+    if (!weight[i]) continue
+    if (basis) {
+      const j = i*3
+      const a = velocity[j], b = velocity[j+1], c = velocity[j+2]
+      const { u, v } = basis
+      x += weight[i] * Math.abs(a*u[0] + b*u[1] + c*u[2])
+      y += weight[i] * Math.abs(a*v[0] + b*v[1] + c*v[2])
+    } else {
+      x += weight[i] * Math.abs(velocity[i*2])
+      y += weight[i] * Math.abs(velocity[i*2+1])
+    }
+  }
+  return x > 1.05*y ? 0 : y > 1.05*x ? 1 : undefined
+}
+
 export function sectionFlow(xyz: Float64Array, tri: Int32Array, velocity: Float64Array, options: FlowStyle,
   background: Float64Array, normal: number[]) {
   const { n, u, v } = sectionBasis(normal)

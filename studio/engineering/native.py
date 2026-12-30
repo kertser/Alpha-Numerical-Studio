@@ -276,8 +276,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
-        if timed and "ec" in physics:
-            names = ["temperature", "potential"]
+        if timed and "ht" in physics:
+            if "ec" in physics:
+                names.append("potential")
+            if "spf" in physics:
+                names.extend(("pressure", "velocity"))
         if route == "spf" and science.turbulent(model.component):
             names = (*names, "kinetic_energy", "dissipation_rate")
         if route == "cd" and "tds" in physics:

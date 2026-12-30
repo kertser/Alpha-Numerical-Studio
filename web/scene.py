@@ -10,7 +10,7 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import PLANAR_FLUX, planar_flux, velocity_background
+from studio.engineering.fields import PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -319,7 +319,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad9"
         vector = None
         if source and topo.sdim == 3:
-            if (request.planar_velocity and source["quantity"]["study"] == "stationary"
+            if (request.planar_velocity and fixed_snapshot(source)
                     and source["quantity"]["selection"] == "all domains"
                     and velocity_background(request.evaluation.field if request.evaluation else source["quantity"]["field"], 3)):
                 from studio.engineering.fields import planar_velocity
@@ -375,7 +375,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     from studio.engineering.fields import vector_overlay
                     query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                             artifact=request.artifact, mesh=source["mesh_hash"],
-                                            field="velocity", checksum=vector["hash"])
+                                            field="velocity", checksum=vector["hash"], frame=request.frame)
                     vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
                 xyz, tri, face, temp, info["section"], *overlay = cut(
                     topo, temp, c.normal, c.position, level=c.level, vectors=vectors)
@@ -437,13 +437,13 @@ def render_data(service: Service, request: Scene) -> bytes:
     # Reflect only scalars invariant across the axis. A radial velocity
     # component cannot be copied onto the opposite half of the section.
     evaluation = request.evaluation
-    even = (evaluation.field in {"electric_energy", "ohmic_loss", "temperature", "concentration", "pressure", "total_pressure", "dynamic_pressure", "vorticity_theta", "rotation_q", "velocity_divergence", "strain_rate"}
+    even = (evaluation.field in {"electric_energy", "ohmic_loss", "local_temperature_rate", "temperature", "concentration", "pressure", "total_pressure", "dynamic_pressure", "vorticity_theta", "rotation_q", "velocity_divergence", "strain_rate"}
             or evaluation.field in ("stress", "small_strain", "green_strain") and evaluation.name != "Radial–axial shear"
             or evaluation.field in ("velocity", "displacement", *PLANAR_FLUX) and evaluation.name in ("Magnitude", "y")) if evaluation else (
         source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",
                                                    "potential", "terminal_potential", "displacement_norm"})
     if (source and scope and info.get("surface") == "domain" and even
-            and source["quantity"]["study"] == "stationary"
+            and fixed_snapshot(source)
             and domain.model_at(state).component.get("sdim") == "2Daxi"):
         require(xyz[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")
         info["meridian"] = True
@@ -468,7 +468,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     if ((flux or request.planar_velocity and source and velocity_background(
             evaluation.field if evaluation else source["quantity"]["field"], 2))
             and source and info.get("surface") == "domain"
-            and source["quantity"]["study"] == "stationary"
+            and fixed_snapshot(source)
             and not request.mirrored and not projected and source["quantity"]["selection"] == "all domains"):
         from studio.engineering.fields import planar_velocity, vector_overlay
         vector = (planar_flux(frame, info["component"], evaluation.field) if flux
@@ -477,7 +477,7 @@ def render_data(service: Service, request: Scene) -> bytes:
         if vector and 48*len(xyz) + 16*len(tri) + 8*len(lines) <= 16 << 20:
             query = NodalStatistics(**address, op="nodal-statistics", revision=request.revision,
                                     artifact=request.artifact, mesh=source["mesh_hash"],
-                                    field=vector["name"], checksum=vector["hash"])
+                                    field=vector["name"], checksum=vector["hash"], frame=request.frame)
             velocity = vector_overlay(query, job["result"], blob, xyz)
             if velocity is not None:
                 info["fluxHash" if flux else "velocityHash"] = vector["hash"]

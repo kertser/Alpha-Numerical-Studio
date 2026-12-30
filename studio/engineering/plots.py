@@ -62,7 +62,7 @@ def execute(db, cmd):
                       if fields.velocity_background(cmd.field, dimension) else
                       fields.planar_flux(frame, record["component"], cmd.field))
             require(vector and flow.checksum == vector["hash"]
-                    and source["quantity"]["study"] == "stationary"
+                    and fields.fixed_snapshot(source)
                     and source["quantity"]["selection"] == "all domains", "field-mismatch")
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                     - {"op", "field", "checksum"}),

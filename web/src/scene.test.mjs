@@ -152,10 +152,11 @@ test('mesh references match the physical section, geometry and interpolation ord
   assert.equal(qualityAxis(5,20,false), 5)
 })
 
-test('transient Joule recovery requires the matching frame, derived field and units', async () => {
+test('transient electrothermal and convection recovery requires the matching frame, derived field and units', async () => {
   for (const [field,unit] of [['electric_field','V/m'], ['conduction_current','A/m^2'],
-    ['temperature_gradient','K/m'], ['ohmic_loss','W/m^3']]) {
-    const evaluation = { field, checksum: 'archived', name: field === 'ohmic_loss' ? field : 'x', derived: true }
+    ['temperature_gradient','K/m'], ['ohmic_loss','W/m^3'], ['heat_advection','W/m^3'],
+    ['local_temperature_rate','K/s'], ['material_temperature_rate','K/s'], ['advective_rate','K/s']]) {
+    const evaluation = { field, checksum: 'archived', name: ['W/m^3','K/s'].includes(unit) ? field : 'x', derived: true }
     const quantity = { ...source.quantity, study: 'time', frame: 2, time_s: 0.6, field: 'nodal', unit }
     const layer = { ...ref, source: { ...source, evaluation, quantity } }
     await readScene(packet(layer), layer)
@@ -163,7 +164,7 @@ test('transient Joule recovery requires the matching frame, derived field and un
         { evaluation: { ...evaluation, checksum: 'different' } }]) {
       await assert.rejects(readScene(packet({ source: { ...layer.source, ...changed } }), layer), /Field source mismatch/)
     }
-    for (const change of [{derived: false}, {field: 'heat_advection'}]) {
+    for (const change of [{derived: false}, {field: 'electric_energy'}]) {
       const invalid = { ...ref, source: { ...layer.source, evaluation: { ...evaluation, ...change } } }
       await assert.rejects(readScene(packet(invalid), invalid), /Field source mismatch/)
     }

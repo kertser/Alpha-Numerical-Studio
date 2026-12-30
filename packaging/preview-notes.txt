@@ -1,5 +1,3 @@
-Run DC Joule heating with a Time Dependent study in 2D, axisymmetric and 3D Elmer models. Inspect saved potential, electric field, current density, loss and temperature gradient by frame. The point history and frequency response views can mark the probe on the displayed mesh.
+Combine Heat Transfer with transient laminar or Stokes flow in 3D Elmer studies. Separate the local temperature rate, advection and the total rate experienced by a moving parcel. Temporal derivatives use saved outputs, so check sensitivity to the output interval.
 
-Try Serpentine foil heater in Engineering tutorials. Compare straight and curved tracks, inspect the loss profile across a circular return and estimate total power for a given foil thickness.
-
-Compare up to four point histories or frequency responses on one chart. Inspect a probe, plot its temperature or other time-dependent difference from A, and save the comparison. The foil heater includes a three-point example.
+Inspect instantaneous streamlines on a time-dependent section, save the plot and reopen the same frame. New vector plots choose an initial seed line across the dominant projected field. Manual seed settings remain available.

@@ -738,6 +738,11 @@ def sync_modes(model):
     step.meta.update(shift=shift, frequency_Hz=hz)
 
 
+def transient_heat_pair(interfaces, dimension):
+    pair = set(interfaces)
+    return pair == {"ec", "ht"} or dimension == "3D" and pair == {"spf", "ht"}
+
+
 def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
@@ -747,7 +752,7 @@ def sync_times(model):
     if not motion:
         step.meta.pop("motion", None)
     require(not motion or model.component.get("sdim") == "2D", "planar-component-required")
-    require(dynamic or motion or set(interfaces) == {"physics.ht", "physics.ec"}
+    require(dynamic or motion or transient_heat_pair((k[8:] for k in interfaces), model.component.get("sdim"))
             or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if dynamic:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
@@ -866,7 +871,7 @@ def add_interface(model, kind):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary"
-                or kind == "time" and pair == {"ec", "ht"}, "stationary-required")
+                or kind == "time" and transient_heat_pair(pair, model.component.get("sdim")), "stationary-required")
         study = builder.add_study(model, kind)
         if active == ["spf"]:
             from . import foam
@@ -898,7 +903,8 @@ def add_interface(model, kind):
                     "openfoam-single-phase-required")
         require(compatible(active + [kind]), "unsupported-combination")
         require(not model.studies() or model.studies()[0].child("study.stationary")
-                or pair == {"ht"} and kind == "ec" and model.studies()[0].child("study.time"), "stationary-required")
+                or model.studies()[0].child("study.time")
+                and transient_heat_pair([*active, kind], model.component.get("sdim")), "stationary-required")
         require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
                 "small-strain-required")
     if kind == "cir":
@@ -1298,7 +1304,7 @@ def physics_lifecycle(model, node):
     mp = model.component.child("multiphysics")
     coupling = coupling_for([n.kind[8:] for n in interfaces])
     if len(interfaces) > 1 and (not coupling or study and not saved_step
-                                and not (coupling == "mp.jh" and study.child("study.time"))):
+                                and not (coupling in ("mp.jh", "mp.nitf") and study.child("study.time"))):
         return None
     if mp and (not coupling or [n.kind for n in mp.children] != [coupling]):
         return None
@@ -1317,8 +1323,10 @@ def physics_lifecycle(model, node):
     survivors = [n.label for n in interfaces if n is not node]
     if survivors:
         effects.append(f"Retain {survivors[0]} and its assignments.")
-    if study and study.child("study.time") and coupling == "mp.jh" and node.kind == "physics.ec":
-        effects.append("Keep the time schedule and heat solver settings.")
+    if study and study.child("study.time") and (coupling == "mp.nitf" or coupling == "mp.jh" and node.kind == "physics.ec"):
+        effects.append("Keep the time schedule and solver settings for the remaining physics.")
+        if node.kind == "physics.spf" and study.meta.get("particle"):
+            effects.append("Clear particle release settings.")
     elif study and not saved_step:
         effects.append(f"Remove {study.label} and its physics-specific study settings.")
     elif saved_step:
@@ -1352,7 +1360,7 @@ def remove_physics(model, node):
     if model.studies():
         study = model.studies()[0]
         step = study.child("study.stationary")
-        if paired and node.kind == "physics.ec" and study.child("study.time"):
+        if paired and study.child("study.time") and (node.kind == "physics.ec" or component.child("physics.spf")):
             step = study.child("study.time")
         if step is None:
             study.parent.remove(study)
@@ -2590,7 +2598,7 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"acpr"}:
         return ["freq"]
     options = ["stationary"]
-    if (active in ({"ht"}, {"ec", "ht"}, {"pde"}, {"tds"}, {"mf", "cir"})
+    if (transient_heat_pair(active, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"})
             or active == {"spf"} and dimension != "2Daxi"
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and dimension == "3D" and not finite):
@@ -2660,7 +2668,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=study_options(needs, "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
+                   backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
                    description="Computed convection by a stationary laminar or Stokes velocity." if planar and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
@@ -2794,7 +2802,9 @@ def inspect(state, model, db):
         if planar and interfaces in (["spf"], ["tds"]) and not timed and not turbulent(comp):
             available += ("tds", "ht") if interfaces == ["spf"] else ("spf",)
         if timed and interfaces == ["ht"] and not comp.child("physics.ht").child("ht.fluid"):
-            available += ("ec",)
+            available += ("ec",) if planar else ("ec", "spf")
+        if timed and interfaces == ["spf"] and not planar and not turbulent(comp):
+            available += ("ht",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
             if interfaces != ["ht"]:
                 available += ("ht",)
@@ -2865,6 +2875,12 @@ def inspect(state, model, db):
         for entry in view["physics"]:
             if entry["kind"] in ("spf", "tds"):
                 entry.update(backend="Elmer", studies=["stationary"], description=rule)
+    if not planar and set(interfaces) == {"spf", "ht"}:
+        for entry in view["physics"]:
+            if entry["kind"] in ("spf", "ht", "mp.nitf"):
+                entry.update(backend="Elmer", studies=["stationary", "time"])
+                if entry["kind"] == "spf":
+                    entry.update(description="Computed heat convection with laminar or Stokes flow.")
     if set(interfaces) == {"ec", "ht"}:
         for entry in view["physics"]:
             if entry["kind"] in ("ec", "ht", "mp.jh"):

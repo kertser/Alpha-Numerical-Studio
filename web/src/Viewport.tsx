@@ -860,7 +860,7 @@ export function Viewport(props: Props) {
             {mode && frame?.flow && (
               frame.flow.mode === 'arrows'
                 ? (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak * (scene.fluxHash ? multiplier : 1)) + (' ' + (scene.fluxHash ? legendUnit : 'm/s') + ' · below 3% hidden')
-                : (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + (scene.fluxHash ? ' field lines · seed ' : ' streamlines · seed ') + (layer.cut ? 'UV' : 'XY')[frame.flow.axis] +
+                : (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + (scene.fluxHash ? ' field lines · seed ' : field?.study === 'time' ? ' instantaneous streamlines · seed ' : ' streamlines · seed ') + (layer.cut ? 'UV' : 'XY')[frame.flow.axis] +
                   ' = ' + displayUnits.number(frame.flow.plane) + ' m' +
                   (frame.flow.count ? '' : ' · move the seed line inside the domain')
             )}

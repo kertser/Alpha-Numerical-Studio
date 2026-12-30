@@ -232,7 +232,7 @@ export function PlotControls({
                 )}
               </>
             )}
-            {(manifest?.velocityHash || manifest?.fluxHash) && <FlowControls flux={!!manifest.fluxHash} flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
+            {(manifest?.velocityHash || manifest?.fluxHash) && <FlowControls seedAxis={manifest.seedAxis} flux={!!manifest.fluxHash} flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
             {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
               <ToolOptions label="Plot options">
                 {manifest && !planar && (

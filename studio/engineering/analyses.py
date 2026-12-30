@@ -46,7 +46,7 @@ def descriptor(result, address):
 
 
 # Only sealed primary fields are persisted in the job table. Resolve additional
-# stationary fields from that same archive when selecting a comparison source.
+# fields from that same archive when selecting a comparison source.
 RECOVERED = {
     **dict.fromkeys(thermal.QUANTITIES, ("temperature",)),
     **dict.fromkeys(plate.QUANTITIES, ("deflection",)),
@@ -112,7 +112,7 @@ def references(db, cmd):
             break
         previous = row["run"]
         other_result, other_intent = decode(row["result"]), decode(row["intent"])
-        if cmd.source.field in RECOVERED and not other_result.get("series"):
+        if cmd.source.field in RECOVERED:
             native = {f["name"] for f in other_result.get("fields", ())}
             if cmd.source.field not in native:
                 if not native.intersection(RECOVERED[cmd.source.field]):

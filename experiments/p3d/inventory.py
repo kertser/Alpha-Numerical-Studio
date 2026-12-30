@@ -377,6 +377,19 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_transient_flow_heat(rows):
+    for key in ("node:physics.ht", "node:physics.spf", "node:mp.nitf", "node:study.time"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/transient-convection.png, transient-velocity.png"
+        row["scientific"] += " and experiments/p3d/test_transient_convection.py"
+        row["limitation"] += (" Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. "
+                              "Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show "
+                              "instantaneous direction, not trajectories.")
+        for item in ("studio/engineering/thermal.py", "web/src/flowLines.ts"):
+            if item not in row["implementation"]:
+                row["implementation"].append(item)
+
+
 def record_probe_histories(rows):
     for key in ("node:probe.point", "node:results.datasets"):
         row = rows[key]
@@ -1660,6 +1673,7 @@ def inventory(main, extended, baseline):
     record_heat_advection(ledger["rows"])
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])
+    record_transient_flow_heat(ledger["rows"])
     return ledger
 
 

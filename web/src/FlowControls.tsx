@@ -2,8 +2,9 @@ import { sectionBasis, initialFlow, type FlowStyle } from './flowLines'
 
 export function FlowControls({
   flow,
-  setFlow, normal, meridian, flux,
+  setFlow, normal, meridian, flux, seedAxis,
 }: {
+  seedAxis?: 0 | 1
   flux?: boolean
   normal?: number[]
   meridian?: boolean
@@ -11,7 +12,9 @@ export function FlowControls({
   setFlow: (options?: FlowStyle) => void
 }) {
   // Most meridional passages run along Y. Seed across the radius at midspan.
-  const seeds: FlowStyle = meridian ? { ...initialFlow, axis: 1, station: 50 } : initialFlow
+  const seeds: FlowStyle = {
+    ...initialFlow, axis: seedAxis ?? (meridian ? 1 : 0), station: meridian ? 50 : initialFlow.station,
+  }
   const axes = normal && sectionBasis(normal)
   const describe = (a: number[]) => '(' + a.map(x => Number(x.toFixed(3))).join(', ') + ')'
   return (

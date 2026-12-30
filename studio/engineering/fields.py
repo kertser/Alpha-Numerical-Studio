@@ -70,7 +70,9 @@ def validate(record, array, count):
     if record.get("layout") == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
-    if record["name"] in thermal.QUANTITIES:
+    if record["name"] in thermal.TEMPORAL:
+        require(record["study"] == "study.time" and record["layout"].startswith("Temporal derivative · "), "field-mismatch")
+    elif record["name"] in thermal.QUANTITIES:
         require(record["layout"].startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
         require(record["layout"] == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
@@ -485,7 +487,7 @@ def solution_archive(blob, source):
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             sol.plate_material = plate.material(
                 archive.read(sif).decode("utf-8", errors="replace"), material_constant)
-        if (sol.kind == "study.stationary" and "spf" in sol.meta.get("physics", ())
+        if (sol.kind in ("study.stationary", "study.time") and "spf" in sol.meta.get("physics", ())
                 and sol.meta.get("backend") != "openfoam" and len(sol.topo.bulk) == 1
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
@@ -765,12 +767,13 @@ def series_catalogue(result, blob, seal):
     extras = []
     with solution_archive(blob, result["source"]) as sol:
         joule = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"ec", "ht"}
-        require(len(sol.frames) == len(frames) and (joule or sol.kind == "study.freq"), "field-mismatch")
+        heat = sol.kind == "study.time" and "ht" in sol.meta.get("physics", ())
+        require(len(sol.frames) == len(frames) and (heat or sol.kind == "study.freq"), "field-mismatch")
         acoustic = sol.meta.get("physics") == ["acpr"]
-        if not joule and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+        if not heat and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
-            origin = "potential" if joule else "acoustic_phasor" if acoustic else "az_phasor"
+            origin = "temperature" if heat else "acoustic_phasor" if acoustic else "az_phasor"
             base = next((f for f in entry["fields"] if f["name"] == origin), None)
             if not base:
                 return []
@@ -780,10 +783,11 @@ def series_catalogue(result, blob, seal):
                     "field-mismatch")
             grid = pv.read(path)
             require_native_order(grid.points, sol.topo.nodes, sol.scale)
-            if joule:
+            if heat:
                 require(base["axes"]["time_s"] == sol.frames[index].value, "field-mismatch")
-                validate(base, sol.arrays(index)["potential"], len(sol.topo.nodes))
-                vectors = {key: (values, module.layout(sol, key)) for module in (electric, thermal)
+                validate(base, sol.arrays(index)[origin], len(sol.topo.nodes))
+                modules = (electric, thermal) if joule else (thermal,)
+                vectors = {key: (values, module.layout(sol, key)) for module in modules
                            for key, values in module.recover(sol, index).items()}
             elif acoustic:
                 vectors = acoustic_vectors(sol, index)
@@ -949,9 +953,14 @@ def planar_flux(frame, component, name):
                  and r["association"] == "point" and selection(r) == "all domains"), None)
 
 
+def fixed_snapshot(source):
+    quantity = source["quantity"]
+    return quantity["study"] in ("stationary", "time") and quantity["configuration"] == "undeformed"
+
+
 def velocity_background(name, dimension):
     return name in flow_gradients.QUANTITIES or name in flow_gradients.PRESSURES or name in ("velocity", "pressure") or (
-        dimension in (2, 3) and name in ("temperature", "T", "concentration", "advective_rate", "heat_advection"))
+        dimension in (2, 3) and name in ("temperature", "T", "concentration", "advective_rate", "heat_advection", *thermal.TEMPORAL))
 
 
 def planar_velocity(frame, component, dimension=2):
@@ -1085,6 +1094,10 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in thermal.TEMPORAL:
+        return (thermal.TEMPORAL[field] + ". Fixed mesh. Quadratic derivative through three adjacent saved "
+                "outputs or a secant for two outputs. Check temporal resolution." +
+                (" Advection uses the recovered nodal gradient." if field == "material_temperature_rate" else ""))
     if field in thermal.QUANTITIES:
         return ("Temperature gradient recovered at nodes with local Jacobian weighting. " +
                 ("Points towards increasing temperature." if field == "temperature_gradient" else

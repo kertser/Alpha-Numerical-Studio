@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sectionFlow, sectionBasis, flowLines, initialFlow as base } from './flowLines.ts'
+import { seedAxis, sectionFlow, sectionBasis, flowLines, initialFlow as base } from './flowLines.ts'
 import { restoreAppearance } from './resultView.ts'
 
 const initialFlow = { ...base, density: 12 }
@@ -87,4 +87,22 @@ test('tilted streamlines stay on the cut, ignore outline vertices and suppress p
   }
   for (let i = 0; i < 4; i++) uvw.set(normal, i*3)
   assert.equal(sectionFlow(xyz, cells, uvw, initialFlow, amplitude, normal).count, 0)
+})
+
+test('seed line crosses the field even on a rotated cut with opposing streams', () => {
+  assert.equal(seedAxis(xy, cells, u), 0)
+  assert.equal(seedAxis(xy, cells, new Float64Array([0,1,0,-1,0,1,0,-1])), 1)
+  assert.equal(seedAxis(xy, cells, new Float64Array(8)), undefined)
+  const xz = new Float64Array([0,0,0, 1,0,0, 0,0,1, 1,0,1, 0,0,2])
+  const velocity = new Float64Array([1,0,0, 1,0,0, 1,0,0, 1,0,0, 0,0,999])
+  const normal = [0,1,0]
+  const axis = seedAxis(xz, cells, velocity, normal)
+  assert.equal(axis, 1)
+  const lines = sectionFlow(xz, cells, velocity, {...initialFlow, axis}, new Float64Array(5), normal)
+  const exits = new Set()
+  for (let i = 0; i < lines.coordinates.length; i += 6) {
+    const [,,z,x,,zz] = lines.coordinates.slice(i,i+6)
+    if (x > .998 && z === zz) exits.add(Math.round(24*z))
+  }
+  assert.equal(exits.size, 12)
 })

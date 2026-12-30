@@ -1,7 +1,12 @@
+import { seedAxis } from './flowLines.ts'
 import { isQuality, qualityNames, type QualityMetric } from './meshQuality.ts'
 import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
+
+export const fixedSnapshot = (source?: FieldSource | null): source is FieldSource =>
+  !!source && source.quantity.configuration === 'undeformed' &&
+    (source.quantity.study === 'stationary' || source.quantity.study === 'time')
 
 export const planarFlux = (name: string) =>
   ['electric_field', 'electric_displacement', 'conduction_current', 'electrolyte_current', 'heat_flux', 'temperature_gradient', 'ion_flux', 'migration_flux', 'diffusive_flux'].includes(name)
@@ -9,7 +14,7 @@ export const planarFlux = (name: string) =>
 export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'total_pressure', 'dynamic_pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
-  ['temperature', 'T', 'concentration', 'advective_rate', 'heat_advection'].includes(name)
+  ['temperature', 'T', 'concentration', 'advective_rate', 'heat_advection', 'local_temperature_rate', 'material_temperature_rate'].includes(name)
 
 export type Geometry = {
   project: string
@@ -96,7 +101,7 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
   configuration: 'undeformed' | 'moving'
 } & (
     | { field: 'flux_density' | 'nodal'; unit: 'T' }
-    | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' | 'V/m' | 'W/m^3' | 'K/m' }
+    | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' | 'V/m' | 'W/m^3' | 'K/m' | 'K/s' }
     | { field: 'phil' | 'nodal'; unit: 'V' }
     | { field: 'u' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
@@ -206,6 +211,7 @@ export type Layer = {
 export type Manifest = Geometry &
   Layer & {
     volumeRange?: [number, number]
+    seedAxis?: 0 | 1
     velocityHash?: string
     fluxHash?: string
     sectionVelocity?: { checksum: string; axis: number }
@@ -456,12 +462,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
           ((s.quantity.unit === 'K/m') !== (s.evaluation.field === 'temperature_gradient')) ||
-          ((s.quantity.unit === 'K/s') !== (s.evaluation.field === 'advective_rate')) ||
+          ((s.quantity.unit === 'K/s') !== ['advective_rate', 'local_temperature_rate', 'material_temperature_rate'].includes(s.evaluation.field)) ||
           (s.evaluation.field === 'heat_advection' && s.quantity.unit !== 'W/m^3') ||
-          (s.evaluation.field === 'temperature_gradient' &&
+          (['temperature_gradient', 'advective_rate', 'heat_advection'].includes(s.evaluation.field) &&
             (!s.evaluation.derived || !['stationary', 'time'].includes(s.quantity.study))) ||
-          (['advective_rate', 'heat_advection'].includes(s.evaluation.field) &&
-            (!s.evaluation.derived || s.quantity.study !== 'stationary')) ||
+          (['local_temperature_rate', 'material_temperature_rate'].includes(s.evaluation.field) &&
+            (!s.evaluation.derived || s.quantity.study !== 'time')) ||
           ((s.quantity.unit === '1/m') !== (s.evaluation.field === 'plate_curvature')) ||
           ((s.quantity.unit === 'N') !== (s.evaluation.field === 'plate_moment')) ||
           ((s.quantity.unit === 'J/m^2') !== (s.evaluation.field === 'plate_bending_energy')) ||
@@ -566,9 +572,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              (['K/m', 'V/m', 'W/m^3'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
+              (['K/m', 'K/s', 'V/m', 'W/m^3'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
                 ? !s.evaluation?.derived || !['K/m:temperature_gradient', 'V/m:electric_field',
-                    'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
+                    'K/s:advective_rate', 'K/s:local_temperature_rate', 'K/s:material_temperature_rate',
+                    'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
                 : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
@@ -601,17 +608,17 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         !Number.isSafeInteger(m.opticalTotal.histories) || m.opticalTotal.histories < 0)))
     throw Error('Invalid optical surface data')
   if (m.sectionVelocity && (!/^[a-f0-9]{64}$/.test(m.sectionVelocity.checksum) ||
-      ![0, 1, 2].includes(m.sectionVelocity.axis) || !m.volumeRange || s?.quantity.study !== 'stationary'))
+      ![0, 1, 2].includes(m.sectionVelocity.axis) || !m.volumeRange || !fixedSnapshot(s)))
     throw Error('Invalid section velocity')
   if (m.velocityHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.velocityHash) ||
-      s?.quantity.study !== 'stationary' || m.mirrored || m.deformation || s.quantity.selection !== 'all domains' ||
+      !fixedSnapshot(s) || m.mirrored || m.deformation || s.quantity.selection !== 'all domains' ||
       (m.cut ? m.velocityHash !== m.sectionVelocity?.checksum || m.cut.level != null || !m.section || m.surface === 'domain' ||
         !velocityBackground(s.evaluation?.field ?? s.quantity.field, true)
         : m.surface !== 'domain' || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
     throw Error('Invalid velocity projection')
   if (m.fluxHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.fluxHash) || m.velocityHash !== undefined ||
       m.cut || m.mirrored || m.deformation || m.sectionVelocity || m.surface !== 'domain' ||
-      s?.quantity.study !== 'stationary' || s.quantity.selection !== 'all domains' ||
+      !fixedSnapshot(s) || s.quantity.selection !== 'all domains' ||
       !s.evaluation || !planarFlux(s.evaluation.field) || m.fluxHash !== s.evaluation.checksum))
     throw Error('Invalid flux projection')
   const vectorBytes = m.velocityHash || m.fluxHash ? (m.cut ? 24 : 16) * n : 0
@@ -659,6 +666,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   if (m.optical && temp) {
     m.radiantBoundaries = boundaryPower(xyz, temp, tri, faces)
   }
+  if (velocity) m.seedAxis = seedAxis(xyz, tri, velocity, m.cut?.normal)
   return { m, xyz, temp, tri, faces, lines, curves, velocity }
 }
 

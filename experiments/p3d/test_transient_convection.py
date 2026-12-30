@@ -1,0 +1,144 @@
+"""Transient forced convection and buoyancy with independent thermal and pressure checks."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering import science, thermal
+from studio.engineering.service import Service
+
+
+def heating_reference(t):
+    """1D plug flow with 300 K inlet, insulated outlet and 0.1 K/s heating.
+
+    Divide distance by L and put T - 300 = exp(b x/L) v with b = u L/(2D).
+    The transformed problem has exponentially weighted forcing and the
+    outlet Robin condition v' + b v = 0. Project the source onto the sine
+    eigenfunctions and average the solution back in physical coordinates.
+    """
+    length, speed, diffusion = .04, .001, 1e-5
+    b = speed * length / (2 * diffusion)
+    hi = np.arange(1, 513)*np.pi
+    lo = hi - np.pi/2
+    for _ in range(50):
+        k = (lo + hi)/2
+        side = k/np.tan(k) > -b
+        lo, hi = np.where(side, k, lo), np.where(side, hi, k)
+    norm = .5 - np.sin(2*k)/(4*k)
+    decay = diffusion*(k**2+b**2)/length**2
+    source = .1*k/((k**2+b**2)*norm)
+    mean = (k + 2*b*np.exp(b)*np.sin(k))/(k**2+b**2)
+    rise = -source*np.expm1(-decay*t)/decay
+    outlet_rise = np.exp(b)*np.sum(rise*np.sin(k))
+    return 300 + mean@rise, outlet_rise, mean@(source*np.exp(-decay*t))
+
+
+def test_derivative():
+    def sample(times):
+        return SimpleNamespace(frames=[SimpleNamespace(value=t) for t in times],
+                               topo=SimpleNamespace(nodes=[0]),
+                               arrays=lambda i: {"temperature": np.array([300+3*times[i]+times[i]**2])})
+
+    times = [.2, .4, .7, 1.5]
+    for i, t in enumerate(times):
+        assert thermal.local_rate(sample(times), i)[0] == pytest.approx(3+2*t)
+    for i in range(2):
+        assert thermal.local_rate(sample([1, 2]), i)[0] == 6
+    assert thermal.local_rate(sample([1]), 0) is None
+    assert thermal.local_rate(sample([1, 1, 2]), 0) is None
+    for dimension in ("2D", "2Daxi", "3D"):
+        assert ("time" in science.study_options(["spf", "ht"], dimension)) == (dimension == "3D")
+
+
+@pytest.mark.parametrize("buoyant", [False, True])
+def test_startup(tmp_path, buoyant):
+    path = tmp_path/"channel"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("spf")
+        if buoyant:
+            a.edit("configure-flow", formulation="stokes")
+        a.interface("ht")
+        a.interface("mp.nitf")
+        a.insert("block", w="10[mm]" if buoyant else "40[mm]", d="10[mm]", h="40[mm]" if buoyant else "10[mm]")
+        a.prepare()
+        a.interface("time")
+        if buoyant:
+            a.edit("assign", kind="mp.nitf", build=a.shape["build"], variant="boussinesq", fields={"Tref": "300[K]"})
+        a.assign("material", [1], rho="1000", mu="0.01", Cp="1000", k="10",
+                 **({"alpha": "1e-4[1/K]"} if buoyant else {}))
+        faces = a.shape["entities"]["boundary"]
+        axis = 2 if buoyant else 0
+        inlet, = [i["number"] for i in faces if abs(i["bounds"][axis+3]) < 1e-9]
+        outlet, = [i["number"] for i in faces if abs(i["bounds"][axis]-.04) < 1e-9]
+        sides = [i["number"] for i in faces if i["number"] not in (inlet, outlet)]
+        a.assign("spf.init", ux="0" if buoyant else ".001", uy="0", uz=".001" if buoyant else "0", p0="1")
+        a.assign("spf.inlet", [inlet], U0=".001")
+        a.assign("spf.outlet", [outlet], p0="1[Pa]")
+        a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=sides, variant="slip")
+        a.assign("ht.init", T0="300[K]")
+        if not buoyant:
+            a.assign("ht.temperature", [inlet], T0="300[K]")
+        a.assign("ht.source", [1], Q0="1e5[W/m^3]")
+        a.size("5[mm]")
+        a.edit("configure-time", study=a.science()["study"], interval="5[s]", outputs=6, substeps=5, bdf="2")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        a = Author(service)
+        verify_startup(a, a.call("run", run=job["run"]), buoyant)
+
+
+def verify_startup(a, job, buoyant):
+    rows = job["result"]["series"]
+    assert len(rows) == 6
+    for index, row in enumerate(rows):
+        t = (index+1)*5
+        assert row["source"]["quantity"]["time_s"] == t
+        stats = row["statistics"]
+        velocity = stats["velocity"]["z" if buoyant else "x"]
+        for key in ("minimum", "maximum"):
+            assert velocity[key] == pytest.approx(.001, abs=1e-9)
+        if buoyant:
+            assert stats["pressure"]["pressure"]["minimum"] == pytest.approx(1-1000*1e-4*.1*t*9.80665*.04)
+            for key in ("minimum", "maximum"):
+                assert row["values"][key] == pytest.approx(300+.1*t, abs=1e-7)
+                for field in thermal.TEMPORAL:
+                    assert stats[field][field][key] == pytest.approx(.1, abs=1e-7)
+            continue
+        mean, outlet_rise, derivative = heating_reference(t)
+        assert row["values"]["volume_mean"] == pytest.approx(mean, abs=.003)
+        if index not in (0, 2, 5):
+            continue
+        rates = {}
+        for name in (*thermal.TEMPORAL, "advective_rate"):
+            f = next(f for f in row["fields"] if f["name"] == name)
+            src = dict(run=job["run"], revision=job["revision"], artifact=row["source"]["artifact"],
+                       name=name, field=name, checksum=f["hash"], mesh=f["mesh"], frame=index, derived=True)
+            rates[name] = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain",
+                                                               entities=[], revolved=False))["mean"]
+        assert rates["local_temperature_rate"] == pytest.approx(derivative, abs=.001)
+        assert rates["advective_rate"] == pytest.approx(outlet_rise/40, abs=.0001)
+        assert rates["material_temperature_rate"] == pytest.approx(rates["local_temperature_rate"] + rates["advective_rate"])
+
+
+@pytest.mark.parametrize("first,second", [("spf", "ht"), ("ht", "spf")])
+def test_switch_transient_pair(tmp_path, first, second):
+    with Service.blank(tmp_path/"switch") as service:
+        a = Author(service)
+        a.interface(first)
+        a.interface("time")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="2[s]", outputs=7, substeps=2, bdf="2")
+        assert second in [entry["kind"] for entry in a.science()["interfaces"]]
+        a.interface(second)
+        a.interface("mp.nitf")
+        node = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics."+second)
+        a.edit("remove-input", node=node)
+        view = a.science()
+        assert view["study"] == study
+        assert view["time"]["outputs"] == 7 and view["time"]["seconds"] == 2
+        assert second in [entry["kind"] for entry in view["interfaces"]]

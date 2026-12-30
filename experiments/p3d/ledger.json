@@ -3462,8 +3462,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
@@ -3472,9 +3472,11 @@
     "studio/engineering/science.py",
     "web/src/OutputSchedule.tsx",
     "web/src/ProfileLocator.tsx",
-    "tools/tutorial_models.py"
+    "tools/tutorial_models.py",
+    "studio/engineering/thermal.py",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
   },
   "node:study.eigen": {
    "main": {
@@ -14534,8 +14536,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -14545,9 +14547,10 @@
     "studio/engineering/thermal.py",
     "studio/engineering/fields.py",
     "web/src/ProfileLocator.tsx",
-    "tools/tutorial_models.py"
+    "tools/tutorial_models.py",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
   },
   "node:solid.lemm": {
    "main": {
@@ -19214,8 +19217,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion and Axisymmetric flow > Results > Boundary flow and pressure and Results > Azimuthal vorticity > Velocity overlay",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve and experiments/p3d/test_transient_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -19232,9 +19235,11 @@
     "web/src/resultView.ts",
     "studio/engineering/meridian.py",
     "web/src/FlowBackend.tsx",
-    "studio/engineering/meridian.py"
+    "studio/engineering/meridian.py",
+    "studio/engineering/thermal.py",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
   },
   "node:acpr.pam": {
    "main": {
@@ -21098,8 +21103,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Nonisothermal Flow",
-   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py and experiments/p3d/test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater",
-   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png and experiments/p3d/design-review/parcel-heating.png",
+   "scientific": "experiments/p3d/test_convection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate and experiments/p3d/test_port_temperature.py and experiments/p3d/test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_transient_convection.py",
+   "interaction": "web/qualify-authoring.mjs PROJECT convection or buoyancy and experiments/p3d/design-review/cold-plate-port.png and experiments/p3d/design-review/thermal-ports.png and experiments/p3d/design-review/cartridge-film.png and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21110,9 +21115,10 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts",
     "studio/engineering/meridian.py",
-    "studio/engineering/thermal.py"
+    "studio/engineering/thermal.py",
+    "web/src/flowLines.ts"
    ],
-   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane. Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity."
+   "limitation": "Stationary 3D flow in one fluid domain including forced cooling around heated fins. Optional Boussinesq with −Z gravity. No conjugate heat transfer. Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane. Forced convection on planar and axisymmetric linear triangles. Volume-flow weighting assumes constant density and heat capacity for mixing. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories."
   },
   "feature:ht.solid": {
    "main": {

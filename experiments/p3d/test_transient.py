@@ -49,7 +49,11 @@ def test_adiabatic(tmp_path, dimension):
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
         for i, row in enumerate(series):
             t = (i+1)*.05
-            field, = row["fields"]
+            field = row["fields"][0]
+            assert field["name"] == "temperature"
+            rates = row["statistics"]["local_temperature_rate"]["local_temperature_rate"]
+            for bound in ("minimum", "maximum"):
+                assert rates[bound] == pytest.approx(2., abs=1e-7)
             assert row["source"]["quantity"]["time_s"] == pytest.approx(t)
             assert field["axes"]["time_s"] == pytest.approx(t)
             for value in row["values"].values():
