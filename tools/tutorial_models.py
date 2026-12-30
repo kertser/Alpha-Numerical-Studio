@@ -152,6 +152,9 @@ TUTORIALS = {
          "magnifies displacement by 60×. Compare the original outline and the tip position.",
          "Evaluate Tutorial plot · Hot rail deflection along the upper rail. Switch the Y coordinates of "
          "both endpoints to −0.003 m and evaluate again for the lower rail.",
+         "Open Tutorial plot · Rail expansion and evaluate. The path starts on the hot rail, crosses "
+         "the bridge and returns along the cold rail. Use Jump to vertex to compare Via 1 and Via 3 at X = 27 mm. "
+         "Compare axial displacement, about 23 and 2.6 µm respectively. Why does the tip move toward the cold rail?",
          "Evaluate Tutorial plot · Nose drift at (34, 0, 1) mm. The probe returns physical Y displacement "
          "on the reference mesh. Choose X in the editor to check axial expansion.",
          "Reduce maximum mesh size to 0.95 mm and minimum to 0.475 mm. Compare nose drift. The two "

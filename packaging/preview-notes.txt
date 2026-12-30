@@ -1,1 +1,3 @@
 Combine Heat Transfer and Solid Mechanics in a 2D or axisymmetric stationary model with Thermal Expansion. For plane strain, Studio includes constrained through-thickness thermal stress in the displayed tensor, profiles and equivalent stress. The original solver VTU contains reduced components.
+
+In Differential thermal flexure, use Rail expansion to compare the hot and cold sides of the slot without crossing the gap. Profile and response charts now come before the method and statistics.

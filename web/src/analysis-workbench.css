@@ -201,18 +201,8 @@
 .analysis-workbench [role='alert'] {
   color: var(--danger-ink);
 }
-@media (max-width: 840px) {
-  .analysis-workbench {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .analysis-index {
-    max-block-size: 8rem;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--line);
-  }
-}
 .analysis-panel {
+  container: analysis-dock / size;
   height: 100%;
 }
 .analysis-workbench .engineering-form > label:has(input[type="checkbox"]) {
@@ -332,4 +322,65 @@
 }
 .integration-map .engineering-actions small {
   flex: 1 1 9rem;
+}
+
+@container analysis-dock (max-width: 42rem) {
+  .analysis-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .analysis-index {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+    padding: var(--gap-sm);
+  }
+  .analysis-index > * {
+    flex: none;
+    margin: 0;
+  }
+  .analysis-index > button {
+    display: flex;
+    width: auto;
+    align-items: center;
+    margin: 0;
+  }
+  .analysis-index p {
+    display: none;
+  }
+}
+.analysis-location {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  margin-block: var(--gap);
+}
+.analysis-location .analysis-cursor {
+  flex: 1 1 13rem;
+  margin: 0;
+}
+.analysis-chart-tools label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.analysis-chart-tools select {
+  max-width: 100%;
+}
+@container analysis (max-height: 26rem) {
+  .analysis-report .profile-chart {
+    margin: 0;
+  }
+  .analysis-report .profile-plot canvas {
+    height: clamp(142px, 100cqh - 146px, 250px);
+  }
+  .analysis-report .analysis-chart-tools {
+    margin-block: var(--gap-sm);
+  }
+  .analysis-report {
+    padding-block-start: 0;
+  }
 }

@@ -183,7 +183,9 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
       } else {
         const ticks = Array.from({ length: 5 }, (_, tick) => {
           const at = (1 - tick / 4) * project(lo) + (tick / 4) * project(hi)
-          return logarithmic ? 10 ** at : at
+          // Round only the tick label when the endpoint differs from
+          // zero by machine roundoff. Sample values retain their sign.
+          return logarithmic ? 10 ** at : Math.abs(at) <= Number.EPSILON*(hi - lo) ? 0 : at
         })
         tickLabels(ticks).forEach((tickLabel, tick) => {
           const pos = bottom - (bottom - top) * tick / 4

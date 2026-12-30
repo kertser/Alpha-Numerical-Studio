@@ -163,10 +163,13 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     }]
   }
   if (args[0] === 'thermal-flexure' && spec.kind === 'profile') {
+    const nose = { title: 'Nose drift', spec: { kind: 'profile' as const, source: spec.source, start_m: [.034, 0, .001] as [number, number, number] } }
+    if (!args[1].fields?.some(f => f.name === spec.source.field && f.hash === spec.source.checksum && f.components.includes('x'))) return [main, nose]
     return [main, {
-      title: 'Nose drift',
-      spec: { kind: 'profile', source: spec.source, start_m: [.034, 0, .001] },
-    }]
+      title: 'Rail expansion',
+      spec: { ...spec, source: { ...spec.source, name: 'x' }, count: 157,
+        via_m: [[.027, .003, .001], [.030, 0, .001], [.027, -.003, .001]], end_m: [0, -.003, .001] },
+    }, nose]
   }
   if (args[0] === 'gas-mixer' && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {

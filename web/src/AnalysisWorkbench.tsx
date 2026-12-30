@@ -849,15 +849,6 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       {first && !graphable && !comparison && factor !== 1 && first.samples[0]?.value != null && (
         <output className="analysis-single">{reading(first.samples[0].value * factor, graphUnit)}</output>
       )}
-      {cells}
-      <p>{method}</p>
-      {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
-      {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (
-        <button type="button" onClick={() => {
-          responseView.compare('difference')
-          select(difference.max_absolute_index!)
-        }}>Largest |B − A| · {reading(difference.max_absolute * differenceScale, differenceUnit)} at {distance(difference.max_absolute_m!)}</button>
-      )}
       {graphable && first && (
         <>
           <div className="analysis-chart-tools">
@@ -877,6 +868,14 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
                 <option value="relative">Relative change</option>
               </select>
             </label>}
+            {first.vertices && <label>Jump to vertex
+              <select value={first.vertices.includes(current) ? current : ''} onChange={e => select(Number(e.target.value))}>
+                <option value="" disabled>Between vertices</option>
+                {first.vertices.map((sample, i, all) => <option key={sample} value={sample}>
+                  {i === 0 ? 'Start' : i === all.length-1 ? 'End' : 'Via ' + i} · {distance(first.samples[sample].distance_m)}
+                </option>)}
+              </select>
+            </label>}
             {chart !== 'polar' && <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
               onChange={(event) => scale(event.target.checked)} /> Logarithmic scale</label>}
           </div>
@@ -886,28 +885,29 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
                 ({coordinate:first.samples[i].angle_deg!,value:row.value}))}))}
               active={current} select={select} unit={graphUnit} logarithmic={log && canLog} markSamples /> :
             <ProfileChart series={series} vertices={first.vertices} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
-          {first.vertices && <div className="analysis-chart-tools">
-            <label>Jump to vertex
-              <select value={first.vertices.includes(current) ? current : ''} onChange={e => select(Number(e.target.value))}>
-                <option value="" disabled>Between vertices</option>
-                {first.vertices.map((sample, i, all) => <option key={sample} value={sample}>
-                  {i === 0 ? 'Start' : i === all.length-1 ? 'End' : 'Via ' + i} · {distance(first.samples[sample].distance_m)}
-                </option>)}
-              </select>
+          <div className="analysis-location">
+            <label className="analysis-cursor">Sample
+              <input type="range" min={0} max={first.samples.length - 1} value={current}
+                aria-valuetext={selectedAngle === undefined ? distance(first.samples[current].distance_m) : describe(selectedAngle) + "°"}
+                onChange={(event) => select(event.target.valueAsNumber)} />
             </label>
-          </div>}
-          <label className="analysis-cursor">Sample
-            <input type="range" min={0} max={first.samples.length - 1} value={current}
-              aria-valuetext={selectedAngle === undefined ? distance(first.samples[current].distance_m) : describe(selectedAngle) + "°"}
-              onChange={(event) => select(event.target.valueAsNumber)} />
-          </label>
-          <output aria-live="polite">
-            {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{first.curve && 's = ' + describe(first.samples[current].parameter!) + ' · '}{distance(first.samples[current].distance_m)} · {series.map((curve) => {
-              const value = curve.samples[current].value
-              return `${curve.label} ${value === null ? 'no value' : reading(value, graphUnit)}`
-            }).join(' · ')}
-          </output>
+            <output aria-live="polite">
+              {selectedAngle !== undefined && describe(selectedAngle) + "° · "}{first.curve && 's = ' + describe(first.samples[current].parameter!) + ' · '}{distance(first.samples[current].distance_m)} · {series.map((curve) => {
+                const value = curve.samples[current].value
+                return `${curve.label} ${value === null ? 'no value' : reading(value, graphUnit)}`
+              }).join(' · ')}
+            </output>
+          </div>
         </>
+      )}
+      {cells}
+      <p>{method}</p>
+      {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}
+      {difference?.max_absolute_index !== undefined && difference.max_absolute !== undefined && first && (
+        <button type="button" onClick={() => {
+          responseView.compare('difference')
+          select(difference.max_absolute_index!)
+        }}>Largest |B − A| · {reading(difference.max_absolute * differenceScale, differenceUnit)} at {distance(difference.max_absolute_m!)}</button>
       )}
       {lines && (
         <section aria-label="Line statistics">
@@ -972,17 +972,6 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         <h3>Response</h3>
         {exports}
       </div>
-      <PropertyFacts rows={[
-        ['Position (m)', report.xyz_m.map(describe).join(', ')],
-        ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
-        ['Method', report.method],
-        ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
-        ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
-        ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
-        ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
-        ['Time reduction', statistics?.method ?? ''],
-      ]} />
       <div className="analysis-chart-tools">
         {report.phasor && <label>Plot
           <select value={polar ? 'polar' : 'frequency'} disabled={responseView.disabled}
@@ -1015,6 +1004,17 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
           {report.phasor ? 'Show source frame' : 'Show selected frame'}
         </button>
       </div>
+      <PropertyFacts rows={[
+        ['Position (m)', report.xyz_m.map(describe).join(', ')],
+        ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
+        ['Method', report.method],
+        ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
+        ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
+        ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
+        ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time reduction', statistics?.method ?? ''],
+      ]} />
       <NumericalTable table={table} active={index} choose={select} />
     </>
   )

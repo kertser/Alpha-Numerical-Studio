@@ -95,3 +95,15 @@ test('preheater profiles use the same saved temperature along the cartridge and 
   assert.deepEqual(outlet.spec.start_m, [.005, .048, 0])
   assert.deepEqual(outlet.spec.end_m, [.0085, .048, 0])
 })
+
+test('rail comparison follows the solid bridge with a verified x displacement', () => {
+  const load = components => tutorialAnalyses('thermal-flexure', {fields: [
+    {name:'displacement', association:'point', components, mesh:'grid', hash:'seal'},
+  ]}, 'run', 'archive', 1)
+  const [hot, rails, tip] = load(['x', 'y'])
+  assert.equal(rails.spec.source.name, 'x')
+  assert.equal(rails.spec.source.checksum, 'seal')
+  assert.equal(hot.spec.source.name, 'y')
+  assert.deepEqual(rails.spec.via_m, [[.027,.003,.001],[.030,0,.001],[.027,-.003,.001]])
+  assert.deepEqual(load(['y']), [hot, tip])
+})

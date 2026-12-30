@@ -847,6 +847,10 @@ def verify_thermal_flexure(editor, job):
         report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, **points))
         return [r["value"] for r in report["primary"]["samples"]]
 
+    path = sample("displacement", "x", start_m=[0,.003,.001], end_m=[0,-.003,.001],
+                  via_m=[[.027,.003,.001],[.030,0,.001],[.027,-.003,.001]], count=157)
+    assert all(v is not None for v in path)
+    np.testing.assert_allclose(np.array(path)[[0,67,78,89,156]]*1e6, [0,23,14.17,2.65,0], atol=.12)
     nose = [.034, 0, .001]
     # By Y reflection the temperature and its reflection sum to the two rail temperatures.
     assert sample("temperature", "temperature", start_m=nose)[0] == pytest.approx(313.15, abs=.04)
