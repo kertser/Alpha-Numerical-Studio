@@ -1,3 +1,4 @@
+import { DesignReport } from './OpticalDesign'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
@@ -97,6 +98,7 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
     {report.optical && optical.surface && <OpticalSurface client={client} current={current} job={job} artifact={report.artifact}
       report={report.optical} view={optical} update={update} />}
     {report.optical && !optical.surface && <>
+      {report.optical.search && <DesignReport key={job.run} search={report.optical.search} run={job.run} artifact={report.artifact} />}
       {!!report.optical.detectors.length &&
         <DetectorSpectrum index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
           calibrate={() => analyze({ title: 'Detector ' + ((optical.detector ?? 0) + 1) + ' signal', spec: {

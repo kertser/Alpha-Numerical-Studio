@@ -234,7 +234,7 @@ def perform(root, run, fds):
                     progress["equation"] = str(payload[1])[:80]
 
             if tracing:
-                optical.bind(model, intent["inputs"], folder)
+                optical.bind(model, intent["inputs"], folder, state["ids"])
                 if science.has_import(model):
                     from studio.core.ray_optics import optical_mesh_model
                     from .cad import tetrahedral_mesh
@@ -259,17 +259,17 @@ def perform(root, run, fds):
                 paths = runner.run()
                 require(len(paths) == 1, "missing-output")
                 solution = paths[0]
-            except NoCompleteBatch as exc:
+            except StudyNotConverged as exc:
+                solution = exc.folder
+            except (NoCompleteBatch, RuntimeError) as exc:
                 if tracing and runner._stop.is_set():
                     raise StudyCancelled() from exc
                 raise
-            except StudyNotConverged as exc:
-                solution = exc.folder
             progress["phase"] = phase = "evaluating"
             if tracing:
                 if runner._stop.is_set():
                     raise StudyCancelled()
-                result, blob = optical.measure(model, intent, folder, solution, runner._stop)
+                result, blob = optical.measure(model, intent, folder, solution, runner._stop, state["ids"])
             elif foam_run:
                 result, blob = foam.measure(model, intent, folder, solution, cells, mesh,
                                             cancel=lambda: lost.is_set() or runner._stop.is_set())

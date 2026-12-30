@@ -870,3 +870,43 @@ def test_gas_mixer(tmp_path):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         verify_gas_mixer(editor, job)
+
+
+def test_guide_design(tmp_path):
+    from studio.engineering.contracts import Error
+
+    with Service.blank(tmp_path/"guide") as service:
+        author(service, "light-guide")
+        editor = Author(service)
+        info = editor.science()
+        design = info["optical_design"]
+        assert [p["name"] for p in design["parameters"]] == ["wallReflectance"]
+        detector, = design["detectors"]
+        settings = dict(info["optical"], study=info["study"])
+        bound = dict(name="wallReflectance", lower=.8, upper=.98)
+        search = dict(bounds=[bound], detector=detector["id"], goal="target", target_W=.5,
+                      evaluations=18, packets=4000, tolerance=.005)
+        for change, code in [(dict(bounds=[dict(bound, name="rise")]), "optical-design-parameter"),
+                             (dict(bounds=[dict(bound, upper=1.01)]), "optical-design-bounds"),
+                             (dict(bounds=[dict(bound, upper=.92)]), "optical-design-bounds"),
+                             (dict(packets=52000), "optical-design-budget")]:
+            with pytest.raises(Error, match=code):
+                editor.edit("configure-optics", **dict(settings, search=dict(search, **change)))
+        editor.edit("configure-optics", **dict(settings, search=search))
+        job = run_job(editor, "trace-rays", study=info["study"])
+        report = job["result"]["optical"]
+        result = report["search"]
+        assert result["units"] == {"wallReflectance": "1"}
+        assert result["converged"] and 4 < result["evaluations"] <= 18
+        assert result["history"][0]["parameters"]["wallReflectance"] == pytest.approx(.94)
+        assert result["history"][0]["power_W"] == pytest.approx(.622, abs=.015)
+        assert .89 < result["optimum"]["parameters"]["wallReflectance"] < .93
+        assert result["optimum"]["power_W"] == pytest.approx(.5, abs=.01)
+        assert result["optimum"]["power_W"] == report["detectors"][0]["power"]
+        assert result["optimum"]["packets"] == 96000
+        assert abs(report["balance"]["closure_W"]) < 1e-10
+    with Service(tmp_path/"guide") as service:
+        editor = Author(service)
+        assert editor.science()["optical_design"]["parameters"][0]["value"] == .94
+        assert editor.science()["optical"]["search"] == search
+        assert editor.call("run", run=job["run"])["result"]["optical"] == report

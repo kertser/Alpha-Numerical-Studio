@@ -127,6 +127,7 @@ export type Info = {
     sine_frequency?: string | null
     seconds: number
   }
+  optical_design?: import('./OpticalDesign').DesignOptions
   optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
@@ -2435,6 +2436,7 @@ export function Science({
                     <OpticalStudy
                       key={base}
                       settings={info.optical}
+                      design={info.optical_design}
                       study={info.study}
                       locked={locked || !!running}
                       dirty={dirty}

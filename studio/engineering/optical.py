@@ -11,7 +11,8 @@ import numpy as np
 from studio.core.optics import EvaluationGrid, OpticalResult
 from studio.core import optical_native, project, ray_optics
 from studio.core.study_runner import StudyCancelled
-from .contracts import Error, OpticalParameters, digest, require
+from . import optical_search
+from .contracts import Error, OpticalParameters, OpticalSearch, digest, require
 
 
 def archived_trace(blob, *, load_mesh=True):
@@ -292,7 +293,7 @@ def set_index(node, name, card=None):
                                        wavelength=record["range_nm"], digest=digest(record["n"]))
 
 
-def issues(model, study, scope):
+def issues(model, study, scope, ids):
     comp = model.component
     ph = comp.child("physics.optics")
     if len(scope["entities"]["domain"]) != 1:
@@ -313,7 +314,13 @@ def issues(model, study, scope):
         except ValueError as exc:
             yield str(exc)
     if study:
-        exposure = ray_optics.raytrace_step(study).meta["optical"].get("exposure")
+        settings = ray_optics.raytrace_step(study).meta["optical"]
+        if settings.get("search"):
+            try:
+                optical_search.validate_search(model, ids, OpticalSearch.model_validate(settings["search"]))
+            except Error:
+                yield "Check the optimization bounds, start values and detector under Ray Tracing."
+        exposure = settings.get("exposure")
         if exposure and exposure["scoring"] == "detectors":
             count = sum(n.kind == "optics.detector" and bool(n.meta.get("assignment")) for n in ph.children)
             if not 1 <= count <= 16:
@@ -349,8 +356,10 @@ def issues(model, study, scope):
             yield "Use exterior faces for optical sources and detectors."
 
 
-def bind(model, inputs, work):
+def bind(model, inputs, work, ids):
     step = ray_optics.raytrace_step(model.studies()[0])
+    search = step.meta["optical"].get("search")
+    varying = optical_search.bind_search(model, ids, search) if search else set()
     lines = step.meta["optical"]["lines"]
     interval = step.meta["optical"].get("interval")
     ph = model.component.child("physics.optics")
@@ -386,7 +395,8 @@ def bind(model, inputs, work):
             node.props["power"] = format(facts["power"]["si"], ".17g")
             continue
         for key, fact in inputs.get(node.tag, {}).items():
-            node.props[key] = format(fact["si"], ".17g")
+            if str(node.get(key)).strip() not in varying:
+                node.props[key] = format(fact["si"], ".17g")
 
 
 def exposures(model, result, folder, cancel):
@@ -420,7 +430,7 @@ def exposures(model, result, folder, cancel):
     return reports
 
 
-def measure(model, intent, work, folder, cancel):
+def measure(model, intent, work, folder, cancel, ids):
     meta = json.loads((Path(folder)/"meta.json").read_text())
     if meta.get("cancelled"):
         raise StudyCancelled()
@@ -449,7 +459,12 @@ def measure(model, intent, work, folder, cancel):
                                      max_standard_error=float(error.max())),
                    kernel=digest(optical_native.library_path().read_bytes()),
                    mesh_hash=digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()))
-    loss = ray_optics.raytrace_step(model.studies()[0]).meta["optical"].get("loss")
+    settings = ray_optics.raytrace_step(model.studies()[0]).meta["optical"]
+    if settings.get("search"):
+        tags = [d["tag"] for d in result.metadata["case"]["metadata"]["detectors"]]
+        optical["search"] = optical_search.measurement(folder, settings["search"], detectors, tags, ids)
+        optical["search"]["units"] = model.studies()[0].child("study.opticopt").meta["design_units"]
+    loss = settings.get("loss")
     if loss:
         optical["loss"] = dict(quantity=loss["quantity"], citation=loss["citation"],
                                absorption_per_m=absorption_samples(loss, result.wavelengths_nm).tolist())

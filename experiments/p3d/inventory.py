@@ -377,6 +377,20 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_optical_search(rows):
+    for key in ("node:study.opticopt", "register:O3"):
+        rows[key].update(
+            state="Partially qualified",
+            ui="Study > Configure solver > Optical optimization and Results > Optical report",
+            implementation=["studio/core/bounded_search.py", "studio/core/ray_optics.py",
+                            "studio/engineering/optical_search.py", "web/src/OpticalDesign.tsx"],
+            scientific="experiments/p3d/test_engineering_tutorials.py::test_guide_design and "
+                       "experiments/p3d/test_optical.py::test_detector_simplex_limit",
+            interaction="experiments/p3d/design-review/optical-search.png and experiments/p3d/design-review/optical-trials.png",
+            limitation="Fixed native geometry. Up to four direct global parameters for reflectance, source power or cone "
+                       "half-angle. No geometry optimization, imported CAD or arbitrary objectives.")
+
+
 def record_calibration(rows):
     for key in ("node:optics.detector", "register:O4"):
         row = rows[key]
@@ -1263,6 +1277,7 @@ def inventory(main, extended, baseline):
     record_result_navigator(ledger["rows"])
     record_oblique_emitter(ledger["rows"])
     record_calibration(ledger["rows"])
+    record_optical_search(ledger["rows"])
     return ledger
 
 

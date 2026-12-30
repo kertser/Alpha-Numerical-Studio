@@ -6289,6 +6289,36 @@
         "title": "NodalStatistics",
         "type": "object"
       },
+      "OpticalBound": {
+        "additionalProperties": false,
+        "properties": {
+          "lower": {
+            "maximum": 1000000000000.0,
+            "minimum": 0,
+            "title": "Lower",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "upper": {
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000000.0,
+            "title": "Upper",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "lower",
+          "upper"
+        ],
+        "title": "OpticalBound",
+        "type": "object"
+      },
       "OpticalCoating": {
         "additionalProperties": false,
         "properties": {
@@ -6481,6 +6511,70 @@
         "title": "OpticalLoss",
         "type": "object"
       },
+      "OpticalSearch": {
+        "additionalProperties": false,
+        "properties": {
+          "bounds": {
+            "items": {
+              "$ref": "#/components/schemas/OpticalBound"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Bounds",
+            "type": "array"
+          },
+          "detector": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Detector",
+            "type": "string"
+          },
+          "evaluations": {
+            "maximum": 64,
+            "minimum": 3,
+            "title": "Evaluations",
+            "type": "integer"
+          },
+          "goal": {
+            "enum": [
+              "maximize",
+              "minimize",
+              "target"
+            ],
+            "title": "Goal",
+            "type": "string"
+          },
+          "packets": {
+            "maximum": 100000,
+            "minimum": 100,
+            "multipleOf": 4,
+            "title": "Packets",
+            "type": "integer"
+          },
+          "target_W": {
+            "maximum": 1000000000000.0,
+            "minimum": -1000000000000.0,
+            "title": "Target W",
+            "type": "number"
+          },
+          "tolerance": {
+            "maximum": 0.25,
+            "minimum": 1e-05,
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "bounds",
+          "detector",
+          "goal",
+          "target_W",
+          "evaluations",
+          "packets",
+          "tolerance"
+        ],
+        "title": "OpticalSearch",
+        "type": "object"
+      },
       "OpticalSettings": {
         "additionalProperties": false,
         "properties": {
@@ -6559,6 +6653,17 @@
             "minimum": 100,
             "title": "Packets",
             "type": "integer"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpticalSearch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "seed": {
             "maximum": 2147483647,

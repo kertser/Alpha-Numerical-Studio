@@ -367,7 +367,24 @@ class RayAnalysis(Record):
     window: WindowIllumination | None = None
 
 
+class OpticalBound(Record):
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    lower: Annotated[float, Field(ge=0, le=1e12)]
+    upper: Annotated[float, Field(gt=0, le=1e12)]
+
+
+class OpticalSearch(Record):
+    bounds: Annotated[list[OpticalBound], Field(min_length=1, max_length=4)]
+    detector: Id
+    goal: Literal["maximize", "minimize", "target"]
+    target_W: Annotated[float, Field(ge=-1e12, le=1e12)]
+    evaluations: Annotated[int, Field(ge=3, le=64)]
+    packets: Annotated[int, Field(ge=100, le=100000, multiple_of=4)]
+    tolerance: Annotated[float, Field(ge=1e-5, le=.25)]
+
+
 class OpticalSettings(OpticalParameters):
+    search: OpticalSearch | None = None
     op: Literal["configure-optics"]
     study: Id
 

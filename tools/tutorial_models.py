@@ -321,7 +321,7 @@ TUTORIALS = {
         "comb-cell", "Intermediate", "Engineering tutorials",
     ),
     "light-guide": Tutorial(
-        "Offset LED light guide", "Ray Optics", "Ray tracing", 12,
+        "Offset LED light guide", "Ray Optics", "Ray tracing", 20,
         "Route a two-colour LED around an obstruction with an air-filled reflective duct. "
         "A 6 × 8 mm aperture emits 1 W into a 45° Lambertian cone. The folded section uses a 20 mm offset parameter "
         "and expands to a 12 × 8 mm output. Each wall reflection loses 6% of the incident power.",
@@ -335,7 +335,13 @@ TUTORIALS = {
          "Choose Ray 1 and XY. From the start, click Next turn. Check that the packet retains 94% of its power.",
          "Predict the effect of reducing wallReflectance to 0.85. Apply in Parameters, use Build all (F8) "
          "and trace again. Compare the new detector reading with the original 0.622 W. "
-         "Repeated reflections reduce the output to about 0.311 W."),
+         "Repeated reflections reduce the output to about 0.311 W.",
+         "Can the same duct deliver 0.50 W? In Study → Configure solver, enable Optimize detector power. "
+         "Select Reach target, enter 0.50 W and vary wallReflectance between 0.80 and 0.98. "
+         "Apply ray settings and solve.",
+         "In Results inspect the trial history and final trace. Expect a reflectance near 0.912. "
+         "The search keeps your starting value in Parameters. Turn optimization off, apply the best value "
+         "in Parameters and check the detector again with a different random seed."),
         "light-guide", "Intermediate", "Engineering tutorials",
     ),
     "splitter": Tutorial(

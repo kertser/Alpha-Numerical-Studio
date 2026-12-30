@@ -1,3 +1,4 @@
+import { DesignForm, readDesign, type DesignOptions, type DesignResult } from './OpticalDesign'
 import { useState, useMemo } from 'react'
 import { SpectrumChart } from './OpticalSamples'
 import { parseLossRows } from './materials'
@@ -5,6 +6,7 @@ import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contract
 
 export type TraceSettings = Omit<OpticalSettings, 'op' | 'study'>
 export type TraceReport = {
+  search?: DesignResult
   loss?: Pick<OpticalLoss, 'quantity' | 'citation'> & { absorption_per_m: number[] }
   exposure?: {
     label: string
@@ -45,11 +47,13 @@ export type TraceReport = {
 
 export function OpticalStudy({
   settings,
+  design,
   study,
   locked,
   dirty,
   commit,
 }: {
+  design?: DesignOptions
   settings: TraceSettings
   study: string
   locked: boolean
@@ -128,8 +132,11 @@ export function OpticalStudy({
         }
         const grid: TraceSettings['grid'] = [read('x'), read('y'), read('z')]
         if (grid[0] * grid[1] * grid[2] > 65536) return setIssue('Use at most 65,536 fluence cells.')
+        const search = readDesign(data, design)
+        if (typeof search === 'string') return setIssue(search)
         setIssue('')
         void commit({
+          search,
           op: 'configure-optics',
           study,
           loss,
@@ -395,6 +402,7 @@ export function OpticalStudy({
             </>
           )}
         </fieldset>
+        {design && <DesignForm options={design} saved={settings.search} />}
         <h4>Sampling and optical mesh</h4>
         {controls.map(([key, label, min, max]) => (
           <label key={key}>

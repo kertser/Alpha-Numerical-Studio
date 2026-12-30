@@ -747,10 +747,24 @@ export type Lines1 = [OpticalLine, ...OpticalLine[]];
 export type MeshSize1 = number;
 export type Op48 = "configure-optics";
 export type Packets1 = number;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type Bounds = [OpticalBound, ...OpticalBound[]];
+export type Lower = number;
+export type Name6 = string;
+export type Upper = number;
+export type Detector = string;
+export type Evaluations = number;
+export type Goal = "maximize" | "minimize" | "target";
+export type Packets2 = number;
+export type TargetW = number;
+export type Tolerance2 = number;
 export type Seed3 = number;
 export type Study10 = string;
 export type Threads1 = 1 | 2;
-export type Name6 = string;
+export type Name7 = string;
 /**
  * @minItems 1
  * @maxItems 16
@@ -910,7 +924,7 @@ export type Quantity2 = "fluence_rate" | "absorbed_power_density";
 export type Run6 = string;
 export type Version33 = 1;
 export type Artifact3 = string;
-export type Detector = number;
+export type Detector1 = number;
 export type Op68 = "optical-spectrum";
 export type Project34 = string;
 export type Run7 = string;
@@ -1001,7 +1015,7 @@ export type EndM = [number | number, number | number, number | number] | null;
 export type Field4 = string;
 export type Frame3 = number | null;
 export type Mesh3 = string;
-export type Name7 = string;
+export type Name8 = string;
 export type Op80 = "spatial-samples";
 export type Project46 = string;
 export type Revision6 = number;
@@ -1029,7 +1043,7 @@ export type Derived1 = boolean;
 export type Field5 = string;
 export type Frame4 = number | null;
 export type Mesh4 = string;
-export type Name8 = string;
+export type Name9 = string;
 export type Op82 = "plot-history";
 export type Project48 = string;
 export type Revision8 = number;
@@ -1063,7 +1077,7 @@ export type Field6 = string;
 export type Frame5 = number | null;
 export type Key17 = string;
 export type Mesh5 = string;
-export type Name9 = string;
+export type Name10 = string;
 export type Op83 = "save-plot";
 export type Previous2 = number;
 export type Project49 = string;
@@ -1081,7 +1095,7 @@ export type Derived3 = boolean;
 export type Field7 = string;
 export type Frame6 = number | null;
 export type Mesh6 = string;
-export type Name10 = string;
+export type Name11 = string;
 export type Revision10 = number;
 export type Run16 = string;
 export type Version51 = 1;
@@ -1089,7 +1103,7 @@ export type Op86 = "evaluate-analysis";
 export type Project52 = string;
 export type Spec =
   DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
-export type Detector1 = number;
+export type Detector2 = number;
 export type Kind6 = "detector";
 export type ProfileSource = string;
 export type Response = "transmission" | "responsivity" | "quantum_efficiency";
@@ -1250,7 +1264,7 @@ export type Kind13 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
-export type Bounds = number[];
+export type Bounds1 = number[];
 export type Down = number[];
 export type Measure = number | null;
 export type Number1 = number;
@@ -1273,7 +1287,7 @@ export type Uses = string[];
 export type Nodes1 = CadNode[];
 export type Descr1 = string;
 export type Expr1 = string;
-export type Name11 = string;
+export type Name12 = string;
 export type Si = number;
 export type Symbols = string[];
 export type Unit3 = string;
@@ -1292,7 +1306,7 @@ export type Heal = boolean;
 export type Measure1 = number;
 export type Messages = string[];
 export type Node16 = string;
-export type Tolerance2 = number;
+export type Tolerance3 = number;
 export type Unit4 = string;
 export type Imports = CadImport[];
 export type Kernel = string;
@@ -1355,7 +1369,7 @@ export type Frame8 = number;
 export type Hash1 = string;
 export type Layout = string;
 export type Mesh8 = string;
-export type Name12 = string;
+export type Name13 = string;
 export type Native = string;
 export type Regions = number[];
 export type Study20 = string;
@@ -1924,9 +1938,24 @@ export interface OpticalSettings {
   mesh_size: MeshSize1;
   op: Op48;
   packets: Packets1;
+  search?: OpticalSearch | null;
   seed: Seed3;
   study: Study10;
   threads: Threads1;
+}
+export interface OpticalSearch {
+  bounds: Bounds;
+  detector: Detector;
+  evaluations: Evaluations;
+  goal: Goal;
+  packets: Packets2;
+  target_W: TargetW;
+  tolerance: Tolerance2;
+}
+export interface OpticalBound {
+  lower: Lower;
+  name: Name6;
+  upper: Upper;
 }
 export interface ConfigureSweep {
   axes: Axes;
@@ -1935,7 +1964,7 @@ export interface ConfigureSweep {
   study: Study11;
 }
 export interface SweepAxis {
-  name: Name6;
+  name: Name7;
   values: Values;
 }
 export interface ModelCommit {
@@ -2110,7 +2139,7 @@ export interface OpticalVolume {
 }
 export interface OpticalSpectrum {
   artifact: Artifact3;
-  detector: Detector;
+  detector: Detector1;
   op: Op68;
   project: Project34;
   run: Run7;
@@ -2233,7 +2262,7 @@ export interface SpatialSamples {
   field: Field4;
   frame?: Frame3;
   mesh: Mesh3;
-  name: Name7;
+  name: Name8;
   op: Op80;
   project: Project46;
   revision: Revision6;
@@ -2258,7 +2287,7 @@ export interface PlotHistory {
   field: Field5;
   frame?: Frame4;
   mesh: Mesh4;
-  name: Name8;
+  name: Name9;
   op: Op82;
   project: Project48;
   revision: Revision8;
@@ -2274,7 +2303,7 @@ export interface SavePlot {
   frame?: Frame5;
   key: Key17;
   mesh: Mesh5;
-  name: Name9;
+  name: Name10;
   op: Op83;
   previous: Previous2;
   project: Project49;
@@ -2328,7 +2357,7 @@ export interface AnalysisField {
   field: Field7;
   frame?: Frame6;
   mesh: Mesh6;
-  name: Name10;
+  name: Name11;
   revision: Revision10;
   run: Run16;
 }
@@ -2339,7 +2368,7 @@ export interface EvaluateAnalysis {
   version: Version52;
 }
 export interface DetectorAnalysis {
-  detector: Detector1;
+  detector: Detector2;
   kind: Kind6;
   profile_source: ProfileSource;
   response: Response;
@@ -2611,7 +2640,7 @@ export interface CadSupport {
   source: CadSource;
 }
 export interface CadEntity {
-  bounds: Bounds;
+  bounds: Bounds1;
   down: Down;
   measure: Measure;
   number: Number1;
@@ -2630,7 +2659,7 @@ export interface CadSource {
 export interface CadParameter {
   descr?: Descr1;
   expr: Expr1;
-  name: Name11;
+  name: Name12;
   si: Si;
   symbols: Symbols;
   unit: Unit3;
@@ -2680,7 +2709,7 @@ export interface CadImport {
   measure: Measure1;
   messages: Messages;
   node: Node16;
-  tolerance: Tolerance2;
+  tolerance: Tolerance3;
   unit: Unit4;
 }
 export interface Mappings {
@@ -2771,7 +2800,7 @@ export interface NativeField {
   hash: Hash1;
   layout: Layout;
   mesh: Mesh8;
-  name: Name12;
+  name: Name13;
   native: Native;
   regions: Regions;
   study: Study20;

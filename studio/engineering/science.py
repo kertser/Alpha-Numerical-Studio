@@ -1362,6 +1362,9 @@ def apply(state, model, change, lookup):
         step = model.studies()[0].child("study.raytrace")
         require(step is not None, "ray-optics-required")
         optical.configure(step, change)
+        if change.search:
+            from .optical_search import validate_search
+            validate_search(model, state["ids"], change.search)
         return step
     if change.op == "configure-frequency":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -1851,7 +1854,7 @@ def issues(state, model, refs=None):
                 sel = n.selection
                 items = scope["entities"][sel.level]
                 require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]), "stale-selection")
-        return problems + list(optical.issues(model, next(iter(model.studies()), None), scope))
+        return problems + list(optical.issues(model, next(iter(model.studies()), None), scope, state["ids"]))
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
     heating = h and comp.child("physics.cd")
@@ -2531,7 +2534,9 @@ def inspect(state, model, db):
     if interfaces == ["optics"]:
         route = "optics"
         if model.studies():
+            from .optical_search import design_options
             view["optical"] = model.studies()[0].child("study.raytrace").meta["optical"]
+            view["optical_design"] = design_options(model, ids)
     axial = comp and comp.get("sdim") == "2Daxi"
     planar = comp and comp.get("sdim") in ("2D", "2Daxi")
     available = AXISYMMETRIC if axial else PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))

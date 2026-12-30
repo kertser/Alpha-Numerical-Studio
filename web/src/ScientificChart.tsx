@@ -43,7 +43,7 @@ export function ProfileChart({
 }
 
 export function XYChart({ series, active, select, unit, logarithmic, logArgument = false,
-  argument, argumentUnit, label, markSamples = false, separateMarkers = false, stems = false }: {
+  argument, argumentUnit, label, markSamples = false, separateMarkers = false, stems = false, integerTicks = false }: {
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
   select: (i: number) => void
@@ -56,6 +56,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   markSamples?: boolean
   separateMarkers?: boolean
   stems?: boolean
+  integerTicks?: boolean
 }) {
   const samples = series[0].samples
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -172,7 +173,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
         } else {
           for (let tick = 1; tick < 4; tick++) {
             const value = xMin + (xMax - xMin) * tick / 4
-            xLabel(value)
+            xLabel(integerTicks ? Math.round(value) : value)
           }
         }
       }
@@ -240,7 +241,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
     const observer = new ResizeObserver(render)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples, separateMarkers, stems])
+  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples, separateMarkers, stems, integerTicks])
   return (
     <figure className="profile-chart">
       <figcaption>

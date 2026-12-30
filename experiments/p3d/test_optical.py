@@ -733,3 +733,34 @@ def test_detector_band_covariance(monkeypatch):
     answer = optical.detector_signal(spec, dict(optical=data), b"")
     assert answer["contributions"] == [.5, .5]
     assert answer["total"] == 1 and answer["standard_error"] == 0
+
+
+def test_detector_simplex_limit(tmp_path):
+    with Service.blank(tmp_path/"source") as service:
+        a = Author(service)
+        a.interface("optics")
+        a.edit("parameters", rows=[dict(name="lamp", expr="1[W]"), dict(name="spread", expr="10")])
+        a.insert("block", w="10[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.edit("assign", build=a.shape["build"], kind="optics.surfsrc", variant="Lambertian",
+               numbers=[1], fields=dict(power="lamp", cone_deg="spread"))
+        a.assign("optics.detector", [6])
+        info = a.science()
+        design = info["optical_design"]
+        assert {p["name"] for p in design["parameters"]} == {"lamp", "spread"}
+        search = dict(bounds=[dict(name="lamp", lower=.5, upper=2.), dict(name="spread", lower=5., upper=45.)],
+                      detector=design["detectors"][0]["id"], goal="maximize", target_W=0.,
+                      evaluations=3, packets=2000, tolerance=.01)
+        a.edit("configure-optics", study=info["study"], search=search, packets=8000, batches=8, seed=1,
+               threads=2, mesh_size=5, grid=[4, 4, 4], lines=[dict(wavelength_nm=550, weight=1., absorption_per_m=0)])
+        report = run_job(a, "trace-rays", study=info["study"])["result"]["optical"]
+        result = report["search"]
+        assert result["units"] == {"lamp": "W", "spread": "°"}
+        assert not result["converged"] and result["evaluations"] == 3
+        original, bright, wide = result["history"]
+        assert bright["power_W"] == pytest.approx(1.375 * original["power_W"])
+        assert wide["power_W"] < original["power_W"]
+        assert result["optimum"]["parameters"] == bright["parameters"]
+        assert report["balance"]["emitted_W"] == pytest.approx(1.375)
