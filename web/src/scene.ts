@@ -96,7 +96,7 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
   configuration: 'undeformed' | 'moving'
 } & (
     | { field: 'flux_density' | 'nodal'; unit: 'T' }
-    | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' }
+    | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' | 'V/m' | 'W/m^3' | 'K/m' }
     | { field: 'phil' | 'nodal'; unit: 'V' }
     | { field: 'u' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
@@ -458,7 +458,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           ((s.quantity.unit === 'K/m') !== (s.evaluation.field === 'temperature_gradient')) ||
           ((s.quantity.unit === 'K/s') !== (s.evaluation.field === 'advective_rate')) ||
           (s.evaluation.field === 'heat_advection' && s.quantity.unit !== 'W/m^3') ||
-          (['temperature_gradient', 'advective_rate', 'heat_advection'].includes(s.evaluation.field) &&
+          (s.evaluation.field === 'temperature_gradient' &&
+            (!s.evaluation.derived || !['stationary', 'time'].includes(s.quantity.study))) ||
+          (['advective_rate', 'heat_advection'].includes(s.evaluation.field) &&
             (!s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           ((s.quantity.unit === '1/m') !== (s.evaluation.field === 'plate_curvature')) ||
           ((s.quantity.unit === 'N') !== (s.evaluation.field === 'plate_moment')) ||
@@ -564,7 +566,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit)
+              (['K/m', 'V/m', 'W/m^3'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
+                ? !s.evaluation?.derived || !['K/m:temperature_gradient', 'V/m:electric_field',
+                    'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
+                : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== expected.source.quantity.selection ||

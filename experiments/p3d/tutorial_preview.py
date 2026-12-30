@@ -162,6 +162,7 @@ def render(key, solution, destination):
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
+        "foil-heater": ("temperature", 10, "2 s · K"),
         "copper-link": ("temperature", 1, "Temperature · K"),
         "heat-sink": ("temperature", 1, "Temperature · K"),
         "bracket": ("displacement", 1, "Displacement · µm"),

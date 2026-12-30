@@ -1,5 +1,5 @@
 import { copyTitle } from './analysisTitle'
-import { LocateSample, ShowField } from './ProfileLocator'
+import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
@@ -1049,12 +1049,12 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
       <XYChart separateMarkers={phase} series={[{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />}
-      <label className="analysis-cursor">Frame
-        <input type="range" min={0} max={report.samples.length - 1} value={index}
-          aria-valuetext={`${describe(current.coordinate)} ${report.axis_unit}`}
-          onChange={(event) => select(event.target.valueAsNumber)} />
-      </label>
-      <div className="engineering-actions">
+      <div className="analysis-location history-location">
+        <label className="analysis-cursor">Frame
+          <input type="range" min={0} max={report.samples.length - 1} value={index}
+            aria-valuetext={`${describe(current.coordinate)} ${report.axis_unit}`}
+            onChange={(event) => select(event.target.valueAsNumber)} />
+        </label>
         <output aria-live="polite">
           {describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
             ? `Re ${describe(current.complex.real)} · Im ${describe(current.complex.imaginary)} ${amplitudeUnit}`
@@ -1063,6 +1063,7 @@ function HistoryReport({ report, exports, showFrame, responseView }: {
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
           {report.phasor ? 'Show source frame' : 'Show selected frame'}
         </button>
+        <LocateHistoryPoint report={report} />
       </div>
       <PropertyFacts rows={[
         ['Position (m)', report.xyz_m.map(describe).join(', ')],

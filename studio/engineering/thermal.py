@@ -1,4 +1,4 @@
-"""Stationary temperature gradients and the signed advective term in the heat equation."""
+"""Temperature gradients and the signed advective term in the heat equation."""
 
 import numpy as np
 
@@ -18,13 +18,13 @@ def layout(sol, name):
     return f"Temperature gradient · {basis} · {expression[name]}"
 
 
-def recover(sol):
+def recover(sol, frame=0):
     physics = set(sol.meta.get("physics", ()))
-    if ("ht" not in physics or sol.kind != "study.stationary" or sol.moving or sol.sdim not in (2, 3)
+    if ("ht" not in physics or sol.kind not in ("study.stationary", "study.time") or sol.moving or sol.sdim not in (2, 3)
             or sol.meta.get("backend") == "openfoam" or len(sol.topo.bulk) != 1
             or "temperature" in sol.meta.get("var_domains", {})):
         return {}
-    arrays = sol.arrays(0)
+    arrays = sol.arrays(frame)
     t = arrays.get("temperature")
     n = len(sol.topo.nodes)
     if t is None or t.shape not in ((n,), (n, 1)) or not np.isfinite(t).all():

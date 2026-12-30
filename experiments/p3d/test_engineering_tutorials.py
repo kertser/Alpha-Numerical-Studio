@@ -1371,3 +1371,44 @@ def test_link_conductivity_lesson(tmp_path):
         rise = -np.expm1(-.004*58e6*voltage*(.02-voltage)/(2*400))/.004
         np.testing.assert_allclose(temp-300, rise, rtol=0, atol=.003)
         assert temp.max() == pytest.approx(307.146, abs=.003)
+
+
+def foil_readings(editor, job):
+    result = job["result"]
+    frames = result["series"]
+    assert len(frames) == 10
+    fields = {f["name"]: f for f in frames[-1]["fields"]}
+
+    def evaluate(field, **settings):
+        f = fields[field]
+        src = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                   field=field, name=field, frame=9, mesh=f["mesh"], checksum=f["hash"], derived=field != "temperature")
+        return editor.call("evaluate-analysis", spec=dict(source=src, **settings))
+
+    for x, y, initial, final in ((27, 13, 302.57, 325.66), (46, 5.5, 302.86, 325.32), (3, 3, 300.29, 302.71)):
+        trace = evaluate("temperature", kind="profile", start_m=[x/1000, y/1000, 0], history_axis="time")
+        samples = trace["samples"]
+        np.testing.assert_allclose([s["coordinate"] for s in samples], np.arange(1, 11)/5)
+        np.testing.assert_allclose([samples[0]["value"], samples[-1]["value"]], [initial, final], atol=.03)
+    loss = evaluate("ohmic_loss", kind="profile", start_m=[.0458, .0055, 0], end_m=[.0472, .0055, 0], count=65)
+    q = np.array([s["value"] for s in loss["primary"]["samples"]])
+    np.testing.assert_allclose(q[[0, -1]]/1e6, [92, 29], rtol=.04)
+    power = evaluate("ohmic_loss", kind="integral", level="domain", entities=[], revolved=False)
+    assert power["integral_unit"] == "W/m"
+    assert power["integral"] * 50e-6 == pytest.approx(.86, rel=.005)
+    # Stored energy must be positive and smaller than the work supplied, with cold ends.
+    stored = (frames[-1]["values"]["volume_mean"]-300)*8000*500*power["measure"]
+    assert .98 < stored/(power["integral"]*2) < 1
+
+
+def test_foil_heater(tmp_path):
+    project = tmp_path/"foil-heater"
+    with Service.blank(project) as service:
+        author(service, "foil-heater")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        foil_readings(a, a.call("run", run=job["run"]))

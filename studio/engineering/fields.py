@@ -147,8 +147,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             "field-mismatch")
     layout = "native"
     if name in thermal.QUANTITIES:
-        recovered = thermal.recover(sol)
-        require(name in recovered and frame == 0, "field-mismatch")
+        recovered = thermal.recover(sol, frame)
+        require(name in recovered, "field-mismatch")
         array = recovered[name]
         layout = thermal.layout(sol, name)
     elif name in plate.QUANTITIES:
@@ -163,7 +163,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         components = strain.components(sol)
         layout = strain.LAYOUT
     elif name in electric.QUANTITIES:
-        recovered = electric.recover(sol)
+        recovered = electric.recover(sol, frame)
         require(name in recovered, "field-mismatch")
         array = recovered[name]
         layout = electric.layout(sol, name)
@@ -499,7 +499,7 @@ def solution_archive(blob, source):
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
-        if (sol.kind == "study.stationary" and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
+        if (sol.kind in ("study.stationary", "study.time") and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             sol.electric_coefficient = electric.coefficient(
                 archive.read(sif).decode("utf-8", errors="replace"), sol.meta["physics"], material_constant)
@@ -753,7 +753,7 @@ def flow_catalogue(result, blob, seal):
     return records, balance
 
 
-def harmonic_catalogue(result, blob, seal):
+def series_catalogue(result, blob, seal):
     import pyvista as pv
     from .contracts import decode, encode
 
@@ -764,12 +764,13 @@ def harmonic_catalogue(result, blob, seal):
     frames = result["series"]
     extras = []
     with solution_archive(blob, result["source"]) as sol:
-        require(len(sol.frames) == len(frames) and sol.kind == "study.freq", "field-mismatch")
+        joule = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"ec", "ht"}
+        require(len(sol.frames) == len(frames) and (joule or sol.kind == "study.freq"), "field-mismatch")
         acoustic = sol.meta.get("physics") == ["acpr"]
-        if not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+        if not joule and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
-            origin = "acoustic_phasor" if acoustic else "az_phasor"
+            origin = "potential" if joule else "acoustic_phasor" if acoustic else "az_phasor"
             base = next((f for f in entry["fields"] if f["name"] == origin), None)
             if not base:
                 return []
@@ -779,7 +780,12 @@ def harmonic_catalogue(result, blob, seal):
                     "field-mismatch")
             grid = pv.read(path)
             require_native_order(grid.points, sol.topo.nodes, sol.scale)
-            if acoustic:
+            if joule:
+                require(base["axes"]["time_s"] == sol.frames[index].value, "field-mismatch")
+                validate(base, sol.arrays(index)["potential"], len(sol.topo.nodes))
+                vectors = {key: (values, module.layout(sol, key)) for module in (electric, thermal)
+                           for key, values in module.recover(sol, index).items()}
+            elif acoustic:
                 vectors = acoustic_vectors(sol, index)
                 if vectors:
                     pressure = sol.arrays(index)["pressure wave"][:, :2]
@@ -1080,7 +1086,7 @@ def interpolate(sol, record, column, points):
 
 def nodal_method(derived, field):
     if field in thermal.QUANTITIES:
-        return ("Stationary temperature gradient recovered at nodes with local Jacobian weighting. " +
+        return ("Temperature gradient recovered at nodes with local Jacobian weighting. " +
                 ("Points towards increasing temperature." if field == "temperature_gradient" else
                  "Positive along warming flow. This term excludes conduction and external sources."))
     if field in plate.QUANTITIES:

@@ -1,7 +1,3 @@
-Compare mesh quality against another archived mesh. Matching geometry, coordinate frame, element type and section are checked. Compare counts or percentages, inspect the tail percentile and read the change in a selected range.
+Run DC Joule heating with a Time Dependent study in 2D, axisymmetric and 3D Elmer models. Inspect saved potential, electric field, current density, loss and temperature gradient by frame. The point history and frequency response views can mark the probe on the displayed mesh.
 
-Explore weighted cumulative exposure and residence time for selected outlets in Particle radiant exposure. Set a threshold, inspect individual arrivals, switch wavelength bands and export the curve to CSV. The UV flow cell lesson includes a worked example.
-
-Find lessons by physics, difficulty and duration in Manager. Open a related verification example and return to the original engineering tutorial with filters restored. Use arrow keys, Home and End in the gallery.
-
-Plot the temperature gradient on a stationary single-domain Elmer solution. For computed nonisothermal flow, inspect parcel heating and integrate the signed heat advection term with constant density and heat capacity. Try the mid-gap profiles in Ribbed oil preheater.
+Try Serpentine foil heater in Engineering tutorials. Compare straight and curved tracks, inspect the loss profile across a circular return and estimate total power for a given foil thickness.

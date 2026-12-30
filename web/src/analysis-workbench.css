@@ -359,6 +359,11 @@
   font-variant-numeric: tabular-nums;
   margin-block: var(--gap);
 }
+.history-location > label:not(.analysis-cursor) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
 .analysis-location .analysis-cursor {
   flex: 1 1 13rem;
   margin: 0;
@@ -374,8 +379,8 @@
   .analysis-report .profile-chart {
     margin: 0;
   }
-  .analysis-report .profile-plot canvas {
-    height: clamp(142px, 100cqh - 146px, 250px);
+  .analysis-workbench .analysis-report .profile-plot canvas {
+    height: clamp(120px, 100cqh - 176px, 250px);
   }
   .analysis-report .analysis-chart-tools {
     margin-block: var(--gap-sm);

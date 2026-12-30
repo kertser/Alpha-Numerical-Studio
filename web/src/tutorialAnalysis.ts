@@ -38,6 +38,7 @@ const templates = new Map<string, Template>([
     start_m: [.15, .027, 0], end_m: [.15, .033, 0] }],
   ['bushing', { title: 'Radial potential', field: 'potential', count: 61,
     start_m: [.01, 0, 0], end_m: [.04, 0, 0] }],
+  ['foil-heater', { title: 'Straight run', field: 'temperature', history_axis: 'time', start_m: [.027, .013, 0] }],
   ['copper-link', { title: 'Link temperature', field: 'temperature',
     start_m: [.025, .02, 0], end_m: [.115, .02, 0] }],
   ['heat-sink', { title: 'Fin temperature', field: 'temperature',
@@ -129,6 +130,7 @@ export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_has
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
+  if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
   return {
     title,
@@ -144,6 +146,20 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'foil-heater' && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main, { title: 'Inner bend', spec: { ...spec, start_m: [.046, .0055, 0] } },
+      { title: 'Return pad', spec: { ...spec, start_m: [.003, .003, 0] } }]
+    const loss = args[1].fields?.find(f => f.name === 'ohmic_loss' && f.unit === 'W/m^3' &&
+      f.dimension === 2 && f.association === 'point' && f.mesh === spec.source.mesh &&
+      f.frame === spec.source.frame && f.axes?.time_s != null)
+    if (loss) {
+      const source = { ...spec.source, field: loss.name, name: loss.name, derived: true, checksum: loss.hash }
+      list.push({ title: 'Loss across bend', spec: { kind: 'profile', source, count: 65,
+        start_m: [.0458, .0055, 0], end_m: [.0472, .0055, 0] } },
+        { title: 'Foil power', spec: { kind: 'integral', source, level: 'domain', entities: [], revolved: false } })
+    }
+    return list
+  }
   if (args[0] === 'vent-panel' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]
     for (const [field, unit, title, name] of [

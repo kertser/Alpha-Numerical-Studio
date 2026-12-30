@@ -335,10 +335,11 @@ def display_result(row):
     # lists contain datasets and may receive field display metadata.
     frames = result.get("series")
     frames = frames if isinstance(frames, list) else []
-    if (row["op"] == "solve" and frames
-            and result.get("source", {}).get("quantity", {}).get("field") in ("az_amplitude", "pressure_amplitude")):
-        from .fields import harmonic_catalogue
-        extras = harmonic_catalogue(result, row["artifact"], row["seal"])
+    primary = result.get("source", {}).get("quantity", {}).get("field") if frames else None
+    if (row["op"] == "solve" and (primary in ("az_amplitude", "pressure_amplitude")
+            or primary == "T" and any(f["name"] == "potential" for f in frames[0].get("fields", ())))):
+        from .fields import series_catalogue
+        extras = series_catalogue(result, row["artifact"], row["seal"])
         for entry, records in zip(result["series"], extras):
             for field, statistics, projections in records:
                 if field["name"] not in entry["statistics"]:

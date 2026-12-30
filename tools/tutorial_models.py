@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "foil-heater": Tutorial(
+        "Serpentine foil heater", "Joule heating", "Time Dependent", 20,
+        "Trace the first two seconds after switching on a patterned resistive foil. Five parallel runs "
+        "form one series path. Tapered pads connect to cooled clamps. Use constant alloy properties and "
+        "an insulated foil surface to isolate current crowding and in-plane heat spreading.",
+        "At 0.2 s the inside of the first turn is warmer than the middle run. At 2 s the order reverses. "
+        "The broad pad remains close to the clamp temperature. Integrated heating is about 0.86 W for 50 µm foil.",
+        ("Follow the current from the upper right supply to the lower left return. Each 1.6 mm strip "
+         "is tangent to two circular edges. Inspect halfTrack and the two 300 K end constraints.",
+         "Generate the mesh and compute ten outputs at 0.2 s intervals. The voltage is held at 1.5 V "
+         "throughout. Select Temperature in Results.",
+         "Open Inner bend. Move the frame slider to 0.2 s and choose Show selected frame. Locate point "
+         "marks the probe. Compare 302.86 K with 302.57 K on Straight run. Repeat at 2 s. "
+         "Expect 325.32 K and 325.66 K respectively. Return pad reaches only 302.71 K.",
+         "Open Loss across bend and choose Show field. From inner to outer radius the loss density drops "
+         "from about 92 to 29 MW/m³. Heat spreads across the bend even while the electrical load is steady.",
+         "Evaluate Foil power. Multiply 17.19 kW/m by the thickness in metres. Compare with the straight "
+         "run estimate σ E² divided by ρ Cp, about 12.83 K/s for a field of 7.16 V/m.",
+         "Change bias to 0.75 V and solve again. Check that both the power and the temperature rise above "
+         "300 K fall by a factor of four. What assumptions make this scaling possible?"),
+        "foil-heater", "Intermediate", "Engineering tutorials",
+    ),
     "sleeve-cell": Tutorial(
         "Twin-land electrode jacket", "Electrochemical Heating", "Stationary", 20,
         "Does the region with the highest Joule heating also have the hottest anode surface? "
@@ -695,25 +717,25 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "oil-heater": "column",
+    "oil-heater": "column", "foil-heater": "busbar",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
-                      "sleeve-cell", "copper-link"),
+                      "sleeve-cell", "copper-link", "foil-heater"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell"),
     "Particles": ("offset-bend", "flow-cell"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "bushing"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell"),
     "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
-    "Coupled physics": ("busbar", "circuit", "copper-link", "thermal-flexure", "gas-mixer", "cold-plate",
+    "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend"),
 }
 
@@ -750,6 +772,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "foil-heater": ("ht", .054, .026, None),
         "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
@@ -1030,6 +1053,27 @@ def author(service, key):
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
                  ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)], title="Insulator section")
+    elif key == "foil-heater":
+        edit("parameters", rows=[dict(name="bias", expr="1.5[V]"), dict(name="halfTrack", expr="0.8[mm]"),
+                                 dict(name="clampT", expr="300[K]"), dict(name="sampling", expr="0.2[s]")])
+        pieces = []
+        for i in range(5):
+            y = 3 + 5*i
+            pieces.append(edit("insert", parent=geom, kind="geom.rectangle",
+                               fields=dict(x="10[mm]", y=f"{y}[mm]-halfTrack", w="34[mm]", h="2*halfTrack")))
+            if i == 4:
+                break
+            centre = dict(x="10[mm]" if i%2 else "44[mm]", y=f"{y+2.5}[mm]")
+            outer = edit("insert", parent=geom, kind="geom.circle",
+                         fields=dict(**centre, sector="180", rot="90" if i%2 else "-90", r="2.5[mm]+halfTrack"))
+            inner = edit("insert", parent=geom, kind="geom.circle", fields=dict(**centre, r="2.5[mm]-halfTrack"))
+            pieces.append(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[outer], tools=[inner])))
+        pieces.append(outline([(0,.6), (5,.6), (10,"3[mm]-halfTrack"), (10,"3[mm]+halfTrack"), (5,5.4), (0,5.4)],
+                              title="Tapered return pad"))
+        pieces.append(outline([(54,20.6), (54,25.4), (49,25.4), (44,"23[mm]+halfTrack"),
+                               (44,"23[mm]-halfTrack"), (49,20.6)], title="Tapered supply pad"))
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=pieces, interior=False)),
+              "Five-pass foil with circular returns")
     elif key == "copper-link":
         edit("parameters", rows=[dict(name="contactBias", expr="20[mV]"),
                                  dict(name="neckHalfWidth", expr="6[mm]"),
@@ -1086,12 +1130,12 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key == "copper-link":
+    if key in ("copper-link", "foil-heater"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -1270,6 +1314,14 @@ def author(service, key):
         assign("material", [1], epsr="4")
         assign("es.pot", left, V0="10000[V]")
         assign("es.ground", right)
+    elif key == "foil-heater":
+        named(assign("material", [1], k="16[W/(m*K)]", rho="8000", Cp="500", sigma="1e6[S/m]"),
+              "Resistive alloy · constant properties")
+        named(assign("ec.ground", left), "Return contact")
+        named(assign("ec.pot", right, V0="bias"), "DC supply")
+        assign("ht.init", [], T0="clampT")
+        named(assign("ht.temperature", left + right, T0="clampT"), "Isothermal clamps")
+        edit("configure-time", study=study, interval="sampling", outputs=10, substeps=2, bdf="2")
     elif key == "copper-link":
         edit("define", kind="func.interp", name="linkSigma", argument="temperature", argument_unit="K",
              output_unit="S/m", table=[dict(x=f"{t}[K]", y=f"{58000000-232000*(t-300)}[S/m]")
@@ -1415,7 +1467,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

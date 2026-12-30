@@ -2386,16 +2386,19 @@
    },
    "state": "Partially qualified",
    "ui": "Materials > Assign material > Browse material library",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
-   "interaction": "web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split and experiments/p3d/design-review/link-table.png",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_conductivity.py::test_conductivity_feedback and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
+   "interaction": "web/qualify-materials.mjs and web/qualify-reassign.mjs PROJECT OUT split and experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/foil-time.png, foil-power.png",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx",
     "web/src/MaterialLibrary.tsx",
-    "tools/import_nist_cryogenic.py"
+    "tools/import_nist_cryogenic.py",
+    "studio/engineering/fields.py",
+    "web/src/ProfileLocator.tsx",
+    "tools/tutorial_models.py"
    ],
-   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations. Constants can be compared on shared property rows with both sources retained. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
+   "limitation": "Hierarchical catalogue with optical and cryogenic reference fits, comparison, CSV and project snapshot assignment. Material requirements remain bounded by the implemented solver formulations. Constants can be compared on shared property rows with both sources retained. Electrical conductivity can follow a positive piecewise linear function of temperature in the electric currents and Joule heating pair. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
   },
   "node:root": {
    "main": {
@@ -3459,17 +3462,19 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "studio/engineering/science.py",
-    "web/src/OutputSchedule.tsx"
+    "web/src/OutputSchedule.tsx",
+    "web/src/ProfileLocator.tsx",
+    "tools/tutorial_models.py"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
   },
   "node:study.eigen": {
    "main": {
@@ -14525,17 +14530,20 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "web/src/Science.tsx",
     "web/src/PhysicsPicker.tsx",
-    "studio/engineering/thermal.py"
+    "studio/engineering/thermal.py",
+    "studio/engineering/fields.py",
+    "web/src/ProfileLocator.tsx",
+    "tools/tutorial_models.py"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
   },
   "node:solid.lemm": {
    "main": {
@@ -16881,8 +16889,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electric Currents",
-   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
-   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png",
+   "scientific": "experiments/p3d/test_electrical.py and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT ec or annular-current or radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/foil-time.png, foil-power.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16890,9 +16898,12 @@
     "web/src/Science.tsx",
     "studio/engineering/electric.py",
     "studio/engineering/gradients.py",
-    "web/src/fieldCatalogue.ts"
+    "web/src/fieldCatalogue.ts",
+    "studio/engineering/fields.py",
+    "web/src/ProfileLocator.tsx",
+    "tools/tutorial_models.py"
    ],
-   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
+   "limitation": "Stationary planar (capacitance per depth), 3D parallel plates and axisymmetric annulus. Single domain. ES has one unit terminal with ground or a 3D spherical infinity boundary. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the electric currents and Joule heating pair. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
   },
   "node:cd.elyte": {
    "main": {
@@ -20927,8 +20938,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Joule heating",
-   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback",
-   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png",
+   "scientific": "experiments/p3d/test_electrical.py::test_joule_profile and experiments/p3d/test_electric_recovery.py and experiments/p3d/test_conductivity.py::test_conductivity_feedback and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater",
+   "interaction": "web/qualify-authoring.mjs PROJECT radial-joule and experiments/p3d/design-review/electrical-energy.png and experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/foil-time.png, foil-power.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20936,9 +20947,12 @@
     "web/src/Science.tsx",
     "studio/engineering/electric.py",
     "studio/engineering/gradients.py",
-    "web/src/fieldCatalogue.ts"
+    "web/src/fieldCatalogue.ts",
+    "studio/engineering/fields.py",
+    "web/src/ProfileLocator.tsx",
+    "tools/tutorial_models.py"
    ],
-   "limitation": "Stationary, single domain. Planar, axisymmetric and 3D. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the stationary electric currents and Joule heating pair."
+   "limitation": "Stationary, single domain. Planar, axisymmetric and 3D. Stationary single-domain potential gradient recovery on up to 150000 linear or quadratic simplices. Energy, displacement, current and loss require the archived homogeneous scalar material. No cross-interface smoothing. Electrical conductivity can follow a positive piecewise linear function of temperature in the electric currents and Joule heating pair. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform."
   },
   "node:mp.te": {
    "main": {

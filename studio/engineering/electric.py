@@ -18,7 +18,7 @@ LAYOUT = "Recovered from potential · local Jacobian weighting"
 
 
 def conductivity_table(deck):
-    """Accept only the literal single-material table emitted by the stationary solver."""
+    """Accept only the literal single-material table emitted by the Elmer solver."""
     lines = deck.splitlines()
     materials = [i for i, line in enumerate(lines) if re.fullmatch(r"Material [0-9]+", line.strip(), re.I)]
     entries = [i for i, line in enumerate(lines) if re.match(r"\s*Electric Conductivity\b", line, re.I)]
@@ -69,13 +69,14 @@ def coefficient(deck, physics, material_constant):
                 return absolute
 
 
-def recover(sol):
+def recover(sol, frame=0):
     physics = set(sol.meta.get("physics", ()))
-    if (physics not in ({"ec"}, {"ec", "ht"}, {"es"}) or sol.kind != "study.stationary"
+    if (physics not in ({"ec"}, {"ec", "ht"}, {"es"})
+            or not (sol.kind == "study.stationary" or sol.kind == "study.time" and physics == {"ec", "ht"})
             or sol.sdim not in (2, 3) or sol.moving or len(sol.topo.bulk) != 1
             or sol.meta.get("var_domains") or sol.meta.get("backend") == "openfoam"):
         return {}
-    arrays = sol.arrays(0)
+    arrays = sol.arrays(frame)
     keys = [name for name in arrays if name == "potential" or name.startswith("potential constraintmode")]
     if len(keys) != 1 or keys[0] not in ("potential", "potential constraintmode1"):
         return {}

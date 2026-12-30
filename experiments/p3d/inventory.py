@@ -377,6 +377,20 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_transient_joule(rows):
+    for key in ("node:study.time", "node:physics.ht", "node:physics.ec", "node:mp.jh", "node:material"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/foil-time.png, foil-power.png"
+        row["scientific"] += " and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater"
+        row["limitation"] = row["limitation"].replace("in the stationary electric currents", "in the electric currents")
+        row["limitation"] += (" DC Joule heating also supports transient temperature in planar, axisymmetric "
+                              "and 3D models. Frame-local gradients require a single domain of eligible simplices. "
+                              "No capacitive current or drive waveform.")
+        for path in ("studio/engineering/fields.py", "web/src/ProfileLocator.tsx", "tools/tutorial_models.py"):
+            if path not in row["implementation"]:
+                row["implementation"].append(path)
+
+
 def record_heat_advection(rows):
     for key in ("node:physics.ht", "node:mp.nitf"):
         row = rows[key]
@@ -1634,6 +1648,7 @@ def inventory(main, extended, baseline):
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
+    record_transient_joule(ledger["rows"])
     return ledger
 
 

@@ -1,0 +1,71 @@
+"""DC potential coupled to transient heat, insulated except for volumetric Joule power."""
+import math
+
+import pytest
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.service import Service
+
+
+@pytest.mark.parametrize("dimension,feedback", [("2D", True), ("2D", False), ("2Daxi", False), ("3D", False)])
+def test_joule_time(tmp_path, dimension, feedback):
+    path = tmp_path/"heater"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "3D":
+            a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+            ends = (1, 6)
+        else:
+            a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+            ends = (2, 3)
+        a.prepare()
+        for kind in (("ht", "time", "ec") if dimension == "2D" else ("ec", "ht", "time")):
+            a.interface(kind)
+        a.interface("mp.jh")
+        a.size("3[mm]")
+        if feedback:
+            a.edit("define", kind="func.interp", name="testSigma", argument="temperature", argument_unit="K",
+                   output_unit="S/m", table=[dict(x="295[K]", y="88[S/m]"), dict(x="310[K]", y="64[S/m]")])
+        a.assign("material", [1], k="1", Cp="1000", rho="1000", sigma="testSigma(T)" if feedback else "80[S/m]")
+        a.assign("ec.ground", [ends[0]])
+        a.assign("ec.pot", [ends[1]], V0="1[V]")
+        a.assign("ht.init", T0="300[K]")
+        a.edit("configure-time", study=a.science()["study"], interval="0.5[s]", outputs=4, substeps=8 if feedback else 2, bdf="2")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert len(result["series"]) == 4
+        for frame, row in enumerate(result["series"]):
+            t = row["source"]["quantity"]["time_s"]
+            fields = {f["name"]: f for f in row["fields"]}
+            assert {"temperature", "potential", "conduction_current", "ohmic_loss", "electric_field",
+                    "temperature_gradient"} <= fields.keys()
+            assert all(f["frame"] == frame and f["axes"]["time_s"] == t for f in fields.values())
+            # dT/dt = 0.8 - 0.016 (T-300) when conductivity falls linearly with temperature.
+            expected = 300 - 50*math.expm1(-.016*t) if feedback else 300+.8*t
+            loss = 8e5*math.exp(-.016*t) if feedback else 8e5
+            for statistic in ("minimum", "maximum"):
+                assert row["statistics"]["ohmic_loss"]["ohmic_loss"][statistic] == pytest.approx(loss, rel=1e-5)
+            for value in row["values"].values():
+                assert value == pytest.approx(expected, abs=.0002)
+
+        f = fields["ohmic_loss"]
+        src = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                   frame=frame, mesh=f["mesh"], field="ohmic_loss", name="ohmic_loss", checksum=f["hash"], derived=True)
+        report = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain",
+                                                      entities=[], revolved=dimension == "2Daxi"))
+        volume = {"2D": .01**2, "3D": .01**3, "2Daxi": math.pi*(.02**2-.01**2)*.01}[dimension]
+        assert report["integral"] == pytest.approx(volume*loss, rel=1e-5)
+        if feedback:
+            assert result["thermal_laws"][0]["property"] == "sigma"
+            return
+        currents = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ec")
+        a.edit("remove-input", node=currents)
+        assert a.science()["time"]["outputs"] == 4
+        assert not a.science()["diagnostics"]

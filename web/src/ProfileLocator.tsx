@@ -1,9 +1,10 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { Profile } from './analysisReport'
+import type { Profile, SeriesReport } from './analysisReport'
 import { sameQuantity, fieldTitle, type FieldSource, type Frame } from './scene'
 import { projectPoints } from './selection'
 
-type Reading = { profile: Profile; index: number }
+type Trace = { source: Profile['source']; samples: Pick<Profile['samples'][number], 'xyz_m' | 'value'>[] }
+type Reading = { profile: Trace; index: number }
 
 // Only the overlay subscribes to cursor movement. The VTK scene and the
 // workbench layout stay mounted and do not receive a new render request.
@@ -32,7 +33,7 @@ export function ProfileLink({ children, source }: { children: ReactNode; source?
   return <Link.Provider value={link}><Target.Provider value={source}>{children}</Target.Provider></Link.Provider>
 }
 
-function matches(profile: Profile, target?: FieldSource) {
+function matches(profile: Trace, target?: FieldSource) {
   const s = profile.source
   return target && "study" in s.quantity && s.project === target.project && s.run === target.run && s.revision === target.revision &&
     s.artifact === target.artifact && s.mesh_hash === target.mesh_hash && s.quantity.frame === target.quantity.frame &&
@@ -66,6 +67,16 @@ export function LocateSample({ profile: primary, reference, index }: Reading & {
   return <label title="Project the sampled path through the model on the reference mesh. Hidden portions remain visible.">
     <input type="checkbox" checked={shown} onChange={e => show(e.target.checked)} /> {profile.samples.length === 1 ? 'Locate point' : 'Project path'}{reference && (profile === reference ? ' B' : ' A')}
   </label>
+}
+
+export function LocateHistoryPoint({ report }: { report: SeriesReport }) {
+  const target = useContext(Target)
+  const point = useMemo(() => {
+    const sample = report.samples.find(row => row.frame === target?.quantity.frame)
+    if (!sample?.source || sample.value === null) return
+    return { source: sample.source, samples: [{ xyz_m: report.xyz_m, value: sample.value }] }
+  }, [report, target])
+  return point ? <LocateSample profile={point} index={0} /> : null
 }
 
 const subscribeNone = () => () => {}

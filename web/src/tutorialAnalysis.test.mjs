@@ -162,3 +162,18 @@ test('vent panel bending follows the archived mid-surface and excludes modes and
   assert.equal(e.spec.kind, 'integral')
   assert.equal(e.spec.revolved, false)
 })
+
+test('foil heater readings retain the selected thermal frame and its own loss field', () => {
+  const heat = { name: 'temperature', association: 'point', unit: 'K', dimension: 2, frame: 5,
+    mesh: 'foil', hash: 'T5', axes: { time_s: 1.2 } }
+  const loss = { ...heat, name: 'ohmic_loss', unit: 'W/m^3', hash: 'loss5' }
+  const plots = (...fields) => tutorialAnalyses('foil-heater', {fields}, 'r', 'a', 5, 'time')
+  const all = plots(heat, loss)
+  assert.equal(all.length, 5)
+  assert.ok(all.every(({spec}) => spec.source.frame === 5))
+  assert.equal(all[1].spec.history_axis, 'time')
+  assert.equal(all[3].spec.history_axis, undefined)
+  assert.equal(all[4].spec.source.checksum, 'loss5')
+  assert.equal(plots(heat, { ...loss, frame: 4 }).length, 3)
+  assert.deepEqual(plots({ ...heat, axes: undefined }), [])
+})

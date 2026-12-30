@@ -24,13 +24,12 @@ def test_adiabatic(tmp_path, dimension):
         a.assign("ht.source", [1], Q0="2e6[W/m^3]")
         a.size("4[mm]")
         a.interface("time")
-        # Electric Currents is admitted alongside Heat Transfer in these
-        # dimensions. The stationary-only coupling rule rejects this study.
+        # Thermal expansion still requires a stationary study.
         revision = a.base
         with pytest.raises(Error, match="stationary-required"):
-            a.interface("ec")
+            a.interface("solid")
         assert a.call("snapshot")["revision"] == revision
-        assert not any(node["kind"] == "physics.ec" for node in a.snap["nodes"])
+        assert not any(node["kind"] == "physics.solid" for node in a.snap["nodes"])
         study = a.science()["study"]
         settings = dict(study=study, outputs=10, substeps=2, bdf="2")
         with pytest.raises(Error, match="dimension"):
