@@ -52,12 +52,19 @@ def _geometry(data, centers):
 def _edge_ratio(lengths, centers):
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         ratios = lengths.max(axis=1) / lengths.min(axis=1)
-    indices = np.flatnonzero(np.isfinite(ratios))
+    result, largest = _distribution(ratios)
+    if largest is not None:
+        result.update(worst_cell=largest, xyz_m=centers[largest].tolist())
+    return result
+
+
+def _distribution(values):
+    indices = np.flatnonzero(np.isfinite(values))
     if not indices.size:
-        return dict(undefined=len(ratios))
-    valid = ratios[indices]
+        return dict(undefined=len(values)), None
+    valid = values[indices]
     largest = int(indices[valid.argmax()])
-    minimum, maximum = float(valid.min()), float(ratios[largest])
+    minimum, maximum = float(valid.min()), float(values[largest])
     if math.isclose(minimum, maximum, rel_tol=1e-12):
         counts, edges = [len(valid)], [minimum, maximum]
     else:
@@ -65,7 +72,61 @@ def _edge_ratio(lengths, centers):
         counts, edges = bins.tolist(), limits.tolist()
     return dict(minimum=minimum, median=float(np.median(valid)),
                 p95=float(np.percentile(valid, 95)), maximum=maximum, histogram=dict(edges=edges, counts=counts),
-                worst_cell=largest, xyz_m=centers[largest].tolist(), undefined=len(ratios)-len(valid))
+                undefined=len(values)-len(valid)), largest
+
+
+def _internal_face_quality(data, centers):
+    """Recover shared internal faces from the sealed native cell connectivity."""
+    linear = "tetrahedra" in data
+    cells = data["tetrahedra" if linear else "hexahedra"]
+    face_slots = ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)) if linear else (
+        (0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))
+    faces = cells[:, face_slots].reshape(-1, len(face_slots[0]))
+    signatures = np.sort(faces, axis=1)
+    order = np.lexsort(signatures.T[::-1])
+    keys = signatures[order]
+    starts = np.r_[0, np.flatnonzero(np.any(keys[1:] != keys[:-1], axis=1))+1]
+    counts = np.diff(np.r_[starts, len(keys)])
+    if np.any(counts > 2):
+        # Keep the cell review available when faces are not manifold.
+        return dict(unavailable="More than two cells use a face.")
+    pairs = starts[counts == 2]
+    if not len(pairs):
+        return dict(unavailable="This mesh has no shared internal faces.")
+    first, second = order[pairs], order[pairs+1]
+    owner, neighbour = first // len(face_slots), second // len(face_slots)
+    nodes = data["points_m"][faces[first]]
+    face_centres = nodes.mean(axis=1)
+    local = nodes - nodes[:, :1]
+    normals = np.cross(local, np.roll(local, -1, axis=1)).sum(axis=1)
+    outward = np.einsum("ij,ij->i", normals, face_centres - centers[owner])
+    normals[outward < 0] *= -1
+    between = centers[neighbour] - centers[owner]
+    sine = np.linalg.norm(np.cross(normals, between), axis=1)
+    cosine = np.einsum("ij,ij->i", normals, between)
+    valid = (outward != 0) & (owner != neighbour) & ((sine != 0) | (cosine != 0))
+    angles = np.where(valid, np.degrees(np.arctan2(sine, cosine)), np.nan)
+    # Normalize the centreline offset using the OpenFOAM internal-face definition.
+    # https://cpp.openfoam.org/v13/primitiveMeshCheck_8C_source.html
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        ratio = np.divide(np.abs(outward), cosine, where=valid & (cosine != 0), out=np.full(len(cosine), np.nan))
+        offset = face_centres - centers[owner] - ratio[:, None] * between
+        magnitude = np.linalg.norm(offset, axis=1)
+        direction = np.divide(offset, magnitude[:, None], where=magnitude[:, None] != 0, out=np.zeros_like(offset))
+        projected = np.einsum("ijk,ik->ij", nodes - face_centres[:, None], direction)
+        distance = np.maximum(.2 * np.linalg.norm(between, axis=1), np.abs(projected).max(axis=1))
+        skew = magnitude / distance
+
+    metrics = dict(count=len(pairs))
+    for key, values in (("angle", angles), ("skewness", skew)):
+        result, largest = _distribution(values)
+        if largest is not None:
+            centre = face_centres[largest]
+            result.update(mean=float(values[np.isfinite(values)].mean()),
+                          cells=[int(owner[largest]), int(neighbour[largest])],
+                          xyz_m=centre.tolist() if linear else [float(centre[0]), float(centre[1]), 0.])
+        metrics[key] = result
+    return metrics
 
 
 def evaluate(result, blob, expressions):
@@ -84,6 +145,7 @@ def evaluate(result, blob, expressions):
                 and np.isfinite(centers).all(), "invalid-cell-geometry")
         measures, measure_unit, method, lengths = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
+        internal_faces = _internal_face_quality(data, centers)
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
         velocity = data["velocity_m_s"]
         require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
@@ -119,6 +181,7 @@ def evaluate(result, blob, expressions):
                   method=method, count=count, time_directory=foam["time_directory"],
                   mesh_quality=dict(check_mesh=foam.get("mesh_check"),
                                     edge_ratio=_edge_ratio(lengths, centers),
+                                    internal_faces=internal_faces,
                                     measure_range=[float(measures.min()), float(measures.max())],
                                     measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area"),
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))

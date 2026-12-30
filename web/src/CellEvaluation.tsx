@@ -7,6 +7,15 @@ import type { CellReport } from './analysisReport'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
 type Distribution = { edges: number[]; counts: number[] }
+type FaceMetric = {
+  undefined: number
+  mean?: number
+  maximum?: number
+  p95?: number
+  cells?: [number, number]
+  xyz_m?: number[]
+  histogram?: Distribution
+}
 type Row = {
   expression: string
   unit: string
@@ -45,6 +54,12 @@ type Report = Omit<CellReport, 'rows'> & {
       histogram?: Distribution
       undefined: number
     }
+    internal_faces?: {
+      unavailable?: string
+      count?: number
+      angle?: FaceMetric
+      skewness?: FaceMetric
+    }
   }
   rows: Row[]
 }
@@ -55,6 +70,7 @@ const smallMeasure = new Intl.NumberFormat(undefined, {
   notation: 'scientific',
   maximumSignificantDigits: 6,
 })
+const measure = (value: number) => value > 0 && value < 1e-4 ? smallMeasure.format(value) : format(value)
 
 function evaluationFacts(row: Row): [string, string][] {
   const quantity = (value: number) => `${format(value)} ${row.unit}`
@@ -83,7 +99,7 @@ function evaluationFacts(row: Row): [string, string][] {
 
 function CellMeshQuality({ report }: { report: Report }) {
   if (!report.mesh_quality) return null
-  const { measure_range, measure_basis, edge_ratio, check_mesh } = report.mesh_quality
+  const { measure_range, measure_basis, edge_ratio, check_mesh, internal_faces } = report.mesh_quality
   const angle = check_mesh?.nonorthogonality
   const skewness = check_mesh?.maximum_skewness
   return (
@@ -124,33 +140,69 @@ function CellMeshQuality({ report }: { report: Report }) {
             ? smallMeasure.format(skewness) : format(skewness)],
         ]} />
       ) : <small>OpenFOAM checkMesh diagnostics are unavailable for this archive.</small>}
-      {edge_ratio.histogram && <EdgeRatioDistribution histogram={edge_ratio.histogram} />}
+      {edge_ratio.histogram && <MeshDistribution histogram={edge_ratio.histogram} name="Edge ratio" entity="cell" />}
+      {internal_faces && <section aria-label="Internal face quality">
+        <h4>Internal face quality</h4>
+        {internal_faces.unavailable ? <small>{internal_faces.unavailable}</small> : (
+          <>
+            <p>{format(internal_faces.count!)} shared faces from the archived cell connectivity.</p>
+            {internal_faces.angle && <InternalFaceMetric metric={internal_faces.angle} name="Non-orthogonality" unit="°"
+              description="Angle between the face normal and the line joining the two cell centres." />}
+            {internal_faces.skewness && <InternalFaceMetric metric={internal_faces.skewness} name="Skewness" unit=""
+              description="Distance from the face centre to the cell centreline intersection, normalized by the local face scale." />}
+          </>
+        )}
+      </section>}
     </>
   )
 }
 
-function EdgeRatioDistribution({ histogram }: { histogram: Distribution }) {
+function InternalFaceMetric({ metric, name, unit, description }: {
+  metric: FaceMetric; name: string; unit: string; description: string
+}) {
+  return (
+    <details>
+      <summary>{name}</summary>
+      <p>{description}</p>
+      <PropertyFacts rows={[
+        ['Mean / P95 / max', metric.maximum == null ? '' :
+          [metric.mean!, metric.p95!, metric.maximum].map((value) => measure(value) + unit).join(' / ')],
+        ['Worst face', metric.cells && metric.xyz_m ?
+          `Cells ${metric.cells.join(' and ')} · (${metric.xyz_m.map(format).join(', ')}) m` : ''],
+        ['Undefined', String(metric.undefined)],
+      ]} />
+      {metric.histogram && <MeshDistribution histogram={metric.histogram} name={name} entity="face" unit={unit} />}
+    </details>
+  )
+}
+
+function MeshDistribution({ histogram, name, entity, unit = '' }: {
+  histogram: Distribution; name: string; entity: 'cell' | 'face'; unit?: string
+}) {
   const [share, setShare] = useState(false)
   const { edges, counts } = histogram
   const maximum = Math.max(...counts)
   const total = counts.reduce((sum, count) => sum + count, 0)
   const width = 204 / counts.length
-  const axis = share ? 'Share of valid cells' : 'Cell count'
+  const countLabel = entity === 'cell' ? 'Cell count' : 'Face count'
+  const shareLabel = `Share of valid ${entity}s`
+  const axis = share ? shareLabel : countLabel
+  const histogramLabel = entity === 'cell' ? 'Cell edge ratio' : name
   const amount = (count: number) => share ? format(100 * count / total) + '%' : format(count)
-  const edge = (index: number) => Number(edges[index].toPrecision(11)).toString()
+  const edge = (index: number) => measure(edges[index]) + unit
   const uniform = counts.length === 1
   return (
     <details>
-      <summary>Edge ratio distribution</summary>
+      <summary>{name} distribution</summary>
       <EngineeringField label="Vertical scale">
         <select value={share ? 'share' : 'count'} onChange={(event) => setShare(event.target.value === 'share')}>
-          <option value="count">Cell count</option>
-          <option value="share">Share of valid cells</option>
+          <option value="count">{countLabel}</option>
+          <option value="share">{shareLabel}</option>
         </select>
       </EngineeringField>
       <figure className="profile-chart">
-        <figcaption>{axis} · {format(total)} valid cells</figcaption>
-        <svg viewBox="0 0 270 124" role="img" aria-label={`Cell edge ratio histogram. ${axis} by edge ratio.`}>
+        <figcaption>{axis} · {format(total)} valid {entity}s</figcaption>
+        <svg viewBox="0 0 270 124" role="img" aria-label={`${histogramLabel} histogram. ${axis} by ${name.toLowerCase()}.`}>
           <path d="M54 17 V98 H258" fill="none" stroke="var(--stroke)" />
           <text textAnchor="end" x="50" y="21" fill="var(--muted)" fontSize="11">{amount(maximum)}</text>
           <text textAnchor="end" x="50" y="102" fill="var(--muted)" fontSize="11">0</text>
@@ -178,7 +230,7 @@ function EdgeRatioDistribution({ histogram }: { histogram: Distribution }) {
           <table>
             <thead><tr><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">{axis}</th></tr></thead>
             <tbody>{counts.map((count, index) => <tr key={index}>
-              <td>{edges[index]}</td><td>{edges[index + 1]}</td><td>{amount(count)}</td>
+              <td>{edges[index]}{unit}</td><td>{edges[index + 1]}{unit}</td><td>{amount(count)}</td>
             </tr>)}</tbody>
           </table>
         </div>

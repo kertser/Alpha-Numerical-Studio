@@ -159,7 +159,9 @@ def record_workbench_backlog(rows):
         row["limitation"] += " Study shows the committed schedule and a submitted run retains its schedule."
     rows["register:M3"]["limitation"] += (" Corner edge ratio adds range, median, P95 and undefined count. "
         "OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and "
-        "global checkMesh diagnostics. Planar cell measures omit the extrusion thickness. Per-face distributions remain open.")
+        "global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness "
+        "distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. "
+        "Boundary-face skewness and spatial isolation remain open.")
     rows["file:tools/dev_manager.py"].update(
         ui="Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",

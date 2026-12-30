@@ -272,6 +272,19 @@ def test_ras_groups_coplanar_patches_from_one_inlet():
     assert all(separate[b]["hydraulic_diameter"] is None for b in (1, 2))
 
 
+def test_internal_face_quality_uses_the_cell_centres():
+    from studio.engineering.cell_results import _internal_face_quality
+
+    points = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [1, 1, 0]])
+    cells = np.array([[0, 1, 2, 3], [0, 2, 1, 4]])
+    measures = _internal_face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    assert measures["count"] == 1
+    assert measures["angle"]["cells"] == [0, 1] and measures["angle"]["undefined"] == 0
+    assert measures["angle"]["maximum"] == pytest.approx(np.degrees(np.arctan(.5)))
+    assert measures["skewness"]["maximum"] == pytest.approx(.125)
+    np.testing.assert_allclose(measures["angle"]["xyz_m"], [0, 1/3, 1/3])
+
+
 # --------------------------------------------------------------------- geometry / mesh
 def test_axisymmetric_component_is_refused():
     """The wedge mesh is not implemented: blockMesh emitted flat z-faces, which OpenFOAM v2606 rejects
