@@ -274,6 +274,7 @@ export type Job = {
       eta_eff_V?: number[]
       solved_V?: number
       target_A?: number
+      target_A_per_m?: number
       target_A_m2?: number
       average_A_m2?: number
     }[]
@@ -2964,12 +2965,16 @@ export function Science({
                             {result.physical_validation}
                           </p>
                         )}
-                        {result.electrodes?.map((electrode) => (
-                          <p key={electrode.tag}>
+                        {result.electrodes?.map((electrode) => {
+                          // Older planar archives used current_A for a per-depth reaction sum.
+                          // Use the sealed field dimension even when a different model is open.
+                          const perDepth = electrode.current_A_per_m !== undefined ||
+                            result.fields?.some(field => field.name === 'phil' && field.dimension === 2)
+                          const unit = perDepth ? 'A/m' : 'A'
+                          const target = electrode.target_A_per_m ?? electrode.target_A
+                          return <p key={electrode.tag}>
                             {electrode.label} · current into electrolyte{' '}
-                            {electrode.current_A_per_m !== undefined
-                              ? electrode.current_A_per_m.toExponential(6) + ' A/m'
-                              : electrode.current_A!.toExponential(6) + ' A'}
+                            {(electrode.current_A_per_m ?? electrode.current_A!).toExponential(6)} {unit}
                             {electrode.kinetic_A_m2 && (
                               <>
                                 {' '}
@@ -3015,15 +3020,15 @@ export function Science({
                                 {electrode.solved_V.toPrecision(7)} V
                               </>
                             )}
-                            {electrode.solved_V !== undefined && electrode.target_A !== undefined && (
+                            {electrode.solved_V !== undefined && target !== undefined && (
                               <>
                                 {' '}
-                                · target {electrode.target_A.toExponential(6)} A · solved potential{' '}
+                                · target {target.toExponential(6)} {unit} · solved potential{' '}
                                 {electrode.solved_V.toPrecision(7)} V
                               </>
                             )}
                           </p>
-                        ))}
+                        })}
                         {result.circuit && (
                           <section aria-label="Series circuit results">
                             <h4>Series loop · 1 m depth</h4>

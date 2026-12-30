@@ -145,7 +145,7 @@ def test_film(tmp_path, kin):
         mesh = run_job(a, "generate-mesh", component=view["component"])
         result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
         expected = exact_current(KINETICS[kin], .25, .0002+20*2e-5, 20)
-        measured = result["electrodes"][0]["current_A"]/1e-4
+        measured = result["electrodes"][0]["current_A_per_m"]/1e-4
         print(kin, expected, measured, flush=True)
         assert measured == pytest.approx(expected, rel=1e-7)
         entry = result["electrodes"][0]
@@ -194,7 +194,7 @@ def test_competing(tmp_path):
         main = KINETICS["bv"](eta)
         entry = result["electrodes"][0]
         print(total, entry)
-        assert entry["current_A"] == pytest.approx(total*1e-4, rel=1e-8)
+        assert entry["current_A_per_m"] == pytest.approx(total*1e-4, rel=1e-8)
         assert entry["main_A_m2"] == pytest.approx([main]*2, rel=1e-7)
         assert entry["reactions"][0]["current_A_m2"] == pytest.approx([side_current(eta)]*2, rel=1e-7)
         assert entry["efficiency"] == pytest.approx([main/total]*2, rel=1e-7)
@@ -237,6 +237,6 @@ def test_polarization(tmp_path, law):
         def density(eta):
             return float(np.interp(eta, *zip(*pts))) if law == "pol(eta)" else 100*math.sinh(eta/.05)
         expected = exact_current(density, .3, .0002, 20)
-        measured = result["electrodes"][0]["current_A"]/1e-4
+        measured = result["electrodes"][0]["current_A_per_m"]/1e-4
         print(law, expected, measured)
         assert measured == pytest.approx(expected, rel=1e-6)

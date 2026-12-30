@@ -326,6 +326,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         else:
             prop = nt.prop(k)
             label, unit, default = prop.label, prop.unit, prop.default
+            if planar and kind == "cd.es" and k == "Iset":
+                label = "Current for 1 m depth:"
             if kind == "cd.es" and k == "iexpr":
                 label, unit = "Current density i(eta)", "A/m^2"
             if kind == "cd.es" and selected.startswith(("current_", "avg_", "moving_avg_", "moving_pulse_")) and k == "phis":

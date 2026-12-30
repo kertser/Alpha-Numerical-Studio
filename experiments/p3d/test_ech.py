@@ -49,7 +49,7 @@ def test_slab(tmp_path, voltage, activation):
             error = np.max(abs(T-293.15-rise))/max(rise)
             print(voltage, activation, max(T), max(rise)+293.15, error, result["electrodes"])
             assert error < (1e-3 if cooled else 2e-3)
-            assert result["electrodes"][0]["current_A"] == pytest.approx(current*.005, rel=1e-3)
+            assert result["electrodes"][0]["current_A_per_m"] == pytest.approx(current*.005, rel=1e-3)
             assert np.allclose(sol.evaluate("cd.Qjh", 0), q, rtol=1e-3)
 
 

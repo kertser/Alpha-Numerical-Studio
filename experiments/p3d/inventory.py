@@ -173,7 +173,7 @@ def record_workbench_backlog(rows):
                    "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
                    "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
                    "Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. "
-                   "Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor and folded LED guide. "
+                   "Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide and interdigitated cell. "
                    "Physical Windows/SSH and MPI acceptance remain open.")
 
 
@@ -292,6 +292,15 @@ def record_polar_profiles(rows):
     for field in ("interaction", "scientific"):
         row[field] += " and " + source[field]
     row["limitation"] += " " + source["limitation"]
+
+
+def record_comb_cell(rows):
+    for key in ("node:cd.es", "feature:cd.es"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_interdigitated_cell"
+        row["interaction"] += " and experiments/p3d/design-review/cell-profile.png"
+        row["limitation"] += " Planar currents are per metre of depth. The total current input assumes one metre."
+    rows["file:tools/dev_manager.py"]["interaction"] += " and experiments/p3d/design-review/cell-gallery.png"
 
 
 def inventory(main, extended, baseline):
@@ -774,6 +783,7 @@ def inventory(main, extended, baseline):
     record_conforming_electrical(ledger["rows"])
     record_optical_surfaces(ledger["rows"])
     record_polar_profiles(ledger["rows"])
+    record_comb_cell(ledger["rows"])
     return ledger
 
 

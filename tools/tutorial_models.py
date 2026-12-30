@@ -83,6 +83,21 @@ TUTORIALS = {
          "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
         "bushing", "Intermediate", "Engineering tutorials",
     ),
+    "comb-cell": Tutorial(
+        "Interdigitated electrode cell", "Current Distribution", "Stationary", 15,
+        "Inspect ionic conduction between two opposing comb electrodes. Six tapered tips interleave in a "
+        "14 × 6 mm planar electrolyte cross-section. The metal surfaces are equipotential at 0.10 V and 0 V. "
+        "Each uses symmetric Butler–Volmer kinetics at 298.15 K. Conductivity is constant. "
+        "This secondary current distribution model omits species depletion and end effects.",
+        "The electrolyte potential at the centre should be 50 mV by rotational symmetry. "
+        "Opposite points on a circle centred there should sum to 100 mV. The electrodes carry about "
+        "±1.514 A per metre of depth. The model does not specify a physical cell depth.",
+        ("Inspect the two electrode surfaces and the insulated ends of the electrolyte. The finger cutouts represent metal.",
+         "Mesh and solve. Check equal and opposite currents. Inspect the potential between the fingers.",
+         "Open Tutorial plot · Central gap potential and evaluate the 0.4 mm circle in the central gap.",
+         "Compare 0° and 180° (about 28.8 and 71.2 mV). Switch to Value vs angle to check the other pairs."),
+        "comb-cell", "Intermediate", "Engineering tutorials",
+    ),
     "light-guide": Tutorial(
         "Offset LED light guide", "Ray Optics", "Ray tracing", 12,
         "Route a two-colour LED around an obstruction with an air-filled reflective duct. "
@@ -279,6 +294,7 @@ def author(service, key):
         "electrolyte": ("cd", .001, .00004, .00004),
         "coil": ("mf", .1, .05, None),
         "circuit": ("mf", .2, .2, None),
+        "comb-cell": ("cd", .014, .006, None),
         "light-guide": ("optics", .08, .033, .008),
         "spectrum": ("optics", .1, .02, .02),
     }
@@ -291,7 +307,21 @@ def author(service, key):
         return edit("insert", parent=parent, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "light-guide":
+    if key == "comb-cell":
+        edit("parameters", rows=[dict(name="bias", expr="0.1[V]"), dict(name="fingerHeight", expr="4.7[mm]")])
+        chamber = edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="14[mm]", h="6[mm]"))
+        fingers = []
+        for x in (2, 6, 10):
+            lower, upper = [], []
+            for dx, y, reflected in ((-.55, -1, 7), (-.55, "fingerHeight-0.2[mm]", "6.2[mm]-fingerHeight"),
+                                     (-.35, "fingerHeight", "6[mm]-fingerHeight"),
+                                     (.35, "fingerHeight", "6[mm]-fingerHeight"),
+                                     (.55, "fingerHeight-0.2[mm]", "6.2[mm]-fingerHeight"), (.55, -1, 7)):
+                lower.append((round(x + dx, 2), y))
+                upper.append((round(14 - x - dx, 2), reflected))
+            fingers.extend([outline(lower), outline(upper)])
+        edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[chamber], tools=fingers))
+    elif key == "light-guide":
         edit("parameters", rows=[dict(name="rise", expr="20[mm]"),
                                  dict(name="wallReflectance", expr="0.94")])
         plane = edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy"))
@@ -378,7 +408,18 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "splitter":
+    if key == "comb-cell":
+        edges = [e for e in build["entities"]["boundary"] if e["number"] not in left + right]
+        electrodes = [[], []]
+        for edge in edges:
+            x0, y0, _, x1, y1, _ = edge["bounds"]
+            lower = y1 < 1e-9 or y0 < .005999 and any(abs((x0+x1)/2 - centre) < .0006 for centre in (.002, .006, .010))
+            electrodes[0 if lower else 1].append(edge["number"])
+        require(all(len(group) == 19 for group in electrodes), "tutorial-topology")
+        assign("material", [1], sigma="1[S/m]")
+        for group, voltage in zip(electrodes, ("bias", "0[V]"), strict=True):
+            assign("cd.es", group, "bv", phis=voltage, Eeq="0", i0="50[A/m^2]", aa=".5", ac=".5", T="298.15[K]")
+    elif key == "splitter":
         assign("material", [1], rho="1000", mu="0.04[Pa*s]")
         assign("spf.inlet", left, "pressure", p0="31[Pa]")
         assign("spf.outlet", right, "traction", p0="1[Pa]")
@@ -498,7 +539,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics":
-        mesh = {"splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

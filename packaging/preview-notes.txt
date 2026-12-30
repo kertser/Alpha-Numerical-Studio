@@ -39,3 +39,5 @@ In the optical report, Surface & rays shows exterior incident, absorbed and esca
 In a harmonic point response, select Polar amplitude and phase to inspect the complex pressure or a displacement component. Save the view with the analysis and include it in a report.
 
 Engineering Analysis samples a circle or arc in XY, YZ or ZX. Inspect a positive quantity in polar coordinates, plot against angle or arc length, and export the sampled positions with the measurements.
+
+Explore an interdigitated electrochemical cell with Butler–Volmer kinetics. The tutorial compares opposite points on a circular profile. Planar electrode results now show current per metre of depth, including earlier archives with a stored field dimension.

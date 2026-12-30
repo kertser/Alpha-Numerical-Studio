@@ -197,6 +197,7 @@ type Range = { minimum: number; maximum: number; min_node: number; max_node: num
 export type Dataset = {
   exterior?: { tag: string; label: string; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
+    dimension?: number
     regions?: number[]
     layout?: string
     hash: string

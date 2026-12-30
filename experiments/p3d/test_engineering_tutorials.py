@@ -204,3 +204,31 @@ def check_optical_surface(service, job, reading, spectrum):
     assert project("absorbed", band=1)["power"] == pytest.approx(.4 - spectrum["band_W"][1])
     with pytest.raises(Error, match="missing-optical-history"):
         project("incident", band=1, history=0)
+
+
+def test_interdigitated_cell(tmp_path):
+    """Equal kinetics, opposed combs and an insulating outer pair of walls."""
+    with Service.blank(tmp_path/"comb-cell") as service:
+        author(service, "comb-cell")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        anode, cathode = result["electrodes"]
+        current = anode["current_A_per_m"]
+        assert current == pytest.approx(1.514, rel=.01)
+        assert cathode["current_A_per_m"] == pytest.approx(-current, rel=1e-7)
+        assert "current_A" not in anode and "current_A" not in cathode
+        field, = result["fields"]
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      field="phil", name="phil", derived=False, mesh=field["mesh"], checksum=field["hash"])
+        spec = dict(kind="profile", source=source, start_m=[.007, .003, 0], count=73,
+                    arc=dict(plane="xy", radius_m=.0004, start_deg=0, stop_deg=360))
+        curve = editor.call("evaluate-analysis", spec=spec)["primary"]
+        values = np.array([row["value"] for row in curve["samples"]])
+        assert 0 < values.min() and values.max() < .1
+        assert values[0] == pytest.approx(.02878, abs=.0002)
+        np.testing.assert_allclose(values[:37] + values[36:], .1, rtol=0, atol=5e-6)
+        assert curve["line_statistics"]["mean"] == pytest.approx(.05, abs=1e-6)

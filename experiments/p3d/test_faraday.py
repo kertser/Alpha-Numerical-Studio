@@ -122,7 +122,7 @@ def test_concentration_bv(tmp_path, coupled):
         exact = exact_current(law, V, L, 20)
         entry = result["electrodes"][0]
         print(coupled, exact, entry)
-        assert entry["current_A"] == pytest.approx(exact*(4e-12 if coupled else 1e-4), rel=1e-8, abs=0)
+        assert entry["current_A" if coupled else "current_A_per_m"] == pytest.approx(exact*(4e-12 if coupled else 1e-4), rel=1e-8, abs=0)
         assert entry["kinetic_A_m2"] == pytest.approx([exact]*2, rel=1e-7)
         if coupled:
             peak = next(iter(result["statistics"]["concentration"].values()))["maximum"]

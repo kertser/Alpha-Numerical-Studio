@@ -25,6 +25,7 @@ def render(key, solution, destination):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     field, frame, label = {
+        "comb-cell": ("phil", 1, "Potential · mV"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
         "copper-link": ("temperature", 1, "Temperature · K"),
@@ -38,6 +39,8 @@ def render(key, solution, destination):
     data = reader.GetOutput()
     x, y, _ = vtk_to_numpy(data.GetPoints().GetData()).T
     values = vtk_to_numpy(data.GetPointData().GetArray(field))
+    if key == "comb-cell":
+        values = values * 1e3
     if key == "splitter":
         values = np.linalg.norm(values, axis=1) * 1e3
     if key == "bracket":

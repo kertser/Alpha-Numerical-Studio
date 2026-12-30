@@ -484,10 +484,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if surface.kind in ("cd.es", "cd.ies") and surface.meta.get("assignment"):
                 current = float(sol.evaluate(f"cd.{surface.tag}.Itot", 0)[0])
                 require(np.isfinite(current), "field-mismatch")
+                planar = model.component.get("sdim") == "2D"
+                entry = dict(tag=surface.tag, label=surface.label)
+                entry["current_A_per_m" if planar else "current_A"] = current
                 if surface.kind == "cd.ies":
-                    extra["electrodes"].append(dict(tag=surface.tag, label=surface.label, current_A_per_m=current))
+                    extra["electrodes"].append(entry)
                     continue
-                entry = dict(tag=surface.tag, label=surface.label, current_A=current)
                 if surface.get("control") in ("current", "avg_current"):
                     from studio.core.study_runner import CurrentControl
                     control = CurrentControl(model, model.component, model.studies()[0].child("study.stationary"), {})
@@ -497,7 +499,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     if control.average:
                         entry.update(target_A_m2=control.target, average_A_m2=measured)
                     else:
-                        entry["target_A"] = control.target
+                        entry["target_A_per_m" if planar else "target_A"] = control.target
                 if surface.child("cd.er") or surface.get("kin") == "bv_conc" or surface.get("film_on"):
                     mask = sol.boundary_lumped(surface.selection.entities) > 0
                     require(mask.any(), "field-mismatch")

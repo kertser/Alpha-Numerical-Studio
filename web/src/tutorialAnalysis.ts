@@ -2,13 +2,15 @@ import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { Dataset } from './Dataset'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
-type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor' | 'count'> & {
+type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor' | 'count' | 'arc'> & {
   title: string
   field: string
   quantity?: string
 }
 
 const templates = new Map<string, Template>([
+  ['comb-cell', { title: 'Central gap potential', field: 'phil', count: 73,
+    start_m: [.007, .003, 0], arc: { plane: 'xy', radius_m: .0004, start_deg: 0, stop_deg: 360, plot: 'polar' } }],
   ['splitter', { title: 'Upper outlet velocity', field: 'velocity', quantity: 'x', count: 121,
     start_m: [.15, .027, 0], end_m: [.15, .033, 0] }],
   ['bushing', { title: 'Radial potential', field: 'potential', count: 61,
