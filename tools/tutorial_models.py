@@ -38,8 +38,11 @@ TUTORIALS = {
          "at Y = 8 mm. These values exclude surface heat.",
          "Open Across land and Across waist. Compare the first samples at the anode and the last "
          "samples on the cooled sleeve. Why do the two surface temperatures differ so little?",
+         "Open Tutorial analysis · Sleeve power. Select Radius max, leave revolution enabled and evaluate. "
+         "Compare the net outward rate (446 mW) with 0.70 V times the electrode current. Repeat with Sleeve current.",
          "Save Across land. In Electrochemical Heating choose Electrolyte only and solve on the same mesh. "
-         "Compare with the saved profile. Explain the unchanged current, then restore electrode activation."),
+         "Compare with the saved profile. Check that sleeve power falls to 326 mW. Explain the unchanged current, "
+         "then restore electrode activation."),
         "sleeve-cell", "Intermediate", "Engineering tutorials",
     ),
     "ion-throat": Tutorial(

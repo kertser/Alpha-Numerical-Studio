@@ -94,3 +94,63 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
     if rows:
         return dict(revolved=revolved, unit="m^3/s" if revolved else "m^2/s", boundaries=rows,
                     net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
+
+
+def outward_flux(xyz, bulk, edges, vectors, revolved):
+    """Integrate v·n on selected linear or quadratic exterior edges.
+
+    For an isoparametric P2 edge the rotated tangent includes the line
+    Jacobian. The optional revolution adds another quadratic factor, so
+    three Gauss points integrate the degree-five polynomial exactly.
+    """
+    if (not edges or not bulk or any(kind not in (2, 9) for kind, _ in bulk)
+            or sum(len(cells) for _, cells in bulk) > 150000):
+        return
+    incident = {}
+    for kind, cells in edges:
+        if kind not in (1, 8):
+            return
+        for a, b in cells[:, :2]:
+            pair = (min(a, b), max(a, b))
+            if pair in incident:
+                return
+            incident[pair] = []
+    for kind, cells in bulk:
+        for tri in cells:
+            for i in range(3):
+                a, b = tri[i], tri[(i+1) % 3]
+                adjacent = incident.get((min(a, b), max(a, b)))
+                if adjacent is not None:
+                    adjacent.append((tri[(i+2) % 3], tri[3+i] if kind == 9 else None))
+    if not incident or any(len(group) != 1 for group in incident.values()):
+        return
+    t, w = np.polynomial.legendre.leggauss(3)
+    t, w = (t+1)/2, w/2
+    total = 0.
+    for kind, cells in edges:
+        support = [incident[min(a, b), max(a, b)][0] for a, b in cells[:, :2]]
+        if kind == 8:
+            if any(mid != row[2] for (_, mid), row in zip(support, cells)):
+                return
+            shape = np.column_stack(((1-t)*(1-2*t), t*(2*t-1), 4*t*(1-t)))
+            deriv = np.column_stack((4*t-3, 4*t-1, 4-8*t))
+        else:
+            if any(mid is not None for _, mid in support):
+                return
+            shape = np.column_stack((1-t, t))
+            deriv = np.tile([-1., 1.], (3, 1))
+        points = xyz[cells, :2]
+        at = shape @ points
+        tangent = deriv @ (points-points[:, :1])
+        normal = tangent[:, :, ::-1]*[1., -1.]
+        inside = xyz[[i for i, _ in support], None, :2] - at
+        side = np.sign((normal*inside).sum(axis=2))
+        if not side.all() or np.any(side != side[:, :1]):
+            return
+        rate = -side*(normal*(shape @ vectors[cells, :2])).sum(axis=2)
+        if revolved:
+            if np.any(at[:, :, 0] < 0):
+                return
+            rate *= 2*math.pi*at[:, :, 0]
+        total += (rate @ w).sum()
+    return float(total) if np.isfinite(total) else None

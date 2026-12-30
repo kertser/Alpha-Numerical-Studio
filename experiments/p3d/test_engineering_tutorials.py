@@ -1259,3 +1259,27 @@ def test_sleeve_cell(tmp_path):
             for radius, y, expected in [(.0038, .004, land), (.0024, .008, waist)]:
                 gap = profile(job, start=(radius, y), end=(.005, y), count=81)
                 np.testing.assert_allclose(gap[[0, -1]], [expected, 298.15], atol=.002)
+        jacket_balance(a, full, ohmic)
+
+
+def jacket_balance(editor, full, ohmic):
+    def rate(job, name, unit):
+        result = job["result"]
+        f = next(item for item in result["fields"] if item["name"] == name)
+        address = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                       field=name, checksum=f["hash"], mesh=f["mesh"])
+        scope = editor.call("nodal-statistics", **address)["integration"]
+        sleeve, = [int(i) for i, bounds in scope["bounds_m"]["boundary"].items()
+                   if all(abs(p[0]-.005) < 1e-10 for p in bounds)]
+        # Pick the transverse component deliberately. Only the vector
+        # projection should recover the rate through the cylindrical wall.
+        report = editor.call("evaluate-analysis", spec=dict(kind="integral", level="boundary",
+                             source=dict(address, name="y", derived=False), entities=[sleeve], revolved=True))
+        assert abs(report["integral"]) < 1.e-3
+        assert report["outward"]["unit"] == unit
+        return report["outward"]["value"]
+
+    current = full["result"]["electrodes"][0]["current_A"]
+    assert rate(full, "electrolyte_current", "A") == pytest.approx(current, rel=1e-3)
+    assert rate(full, "heat_flux", "W") == pytest.approx(.7*current, rel=1e-3)
+    assert rate(ohmic, "heat_flux", "W") == pytest.approx(.3258, abs=.001)

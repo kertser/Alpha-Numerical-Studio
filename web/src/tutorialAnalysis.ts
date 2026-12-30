@@ -152,6 +152,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       f.unit === 'W/m^3' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)
     if (q) list.push({ title: 'Ohmic losses', spec: { ...spec,
       source: { ...spec.source, field: q.name, name: q.name, derived: true, checksum: q.hash } } })
+    for (const [field, unit, title] of [['heat_flux', 'W/m^2', 'Sleeve power'], ['electrolyte_current', 'A/m^2', 'Sleeve current']]) {
+      const f = args[1].fields?.find(item => item.name === field && item.unit === unit && item.association === 'point' &&
+        item.dimension === 2 && item.mesh === spec.source.mesh && !item.axes && item.components.includes('x'))
+      if (f) list.push({ title, spec: { kind: 'integral', level: 'boundary', entities: [], revolved: true,
+        source: { ...spec.source, field, name: 'x', derived: false, checksum: f.hash } } })
+    }
     return list
   }
   if (args[0] === 'ion-throat' && spec.kind === 'profile') {

@@ -19,6 +19,13 @@ from .contracts import Error, NativeField, PlotAddress, digest, require
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
+# Native FluxSolver vectors, already scaled in physical SI units. A scalar
+# potential alone does not establish that the corresponding vector was saved.
+TRANSPORT = {
+    "electrolyte_current": ("phil", "cd", "phil flux", "cd.Il", "A/m^2"),
+    "heat_flux": ("temperature", "ht", "temperature flux", "ht.tflux", "W/m^2"),
+}
+ARRAY_NAMES.update({name: entry[2] for name, entry in TRANSPORT.items()})
 PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
 MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az", "Wb/m", []),
             "current_density": ("mf.normJ", "A/m^2", [])}
@@ -39,7 +46,8 @@ SCATTERING = {
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
-POINT = {**ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
+         **ion_flux.QUANTITIES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -119,7 +127,13 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name == "electrolyte_heat":
+    if name in TRANSPORT:
+        primary, physics, layout, _, _ = TRANSPORT[name]
+        require(sol.kind == "study.stationary" and physics in sol.meta.get("physics", ())
+                and len(sol.topo.bulk) == 1 and primary not in sol.meta.get("var_domains", {})
+                and layout in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data[layout])
+    elif name == "electrolyte_heat":
         require(set(sol.meta["physics"]) == {"cd", "ht"} and sol.kind == "study.stationary"
                 and {"phil grad", "phil flux"} <= set(grid.point_data), "field-mismatch")
         array = sol.evaluate(alias, frame)
@@ -531,18 +545,36 @@ def flow_labels(blob, balance):
             row["label"] = next(iter(labels))
 
 
-def ion_catalogue(result, blob, seal):
-    """Expose only data reproducible from the sealed model and both native fields."""
+def transport_records(sol, result):
+    for name, (primary, physics, layout, alias, unit) in TRANSPORT.items():
+        base = next((f for f in result["fields"] if f["name"] == primary and f["layout"] == "native"
+                     and len(f["regions"]) == 1 and f["association"] == "point"), None)
+        if (not base or len(sol.topo.bulk) != 1 or physics not in sol.meta.get("physics", ())
+                or primary in sol.meta.get("var_domains", {}) or layout not in sol.arrays(0)):
+            continue
+        values = sol.arrays(0)[layout]
+        if values.shape != (len(sol.topo.nodes), 3) or not np.isfinite(values).all():
+            continue
+        record = dict(base, name=name, alias=alias, components=XYZ, unit=unit, layout=layout,
+                      hash=digest(values.astype("<f8").tobytes()))
+        validate(record, values, len(sol.topo.nodes))
+        yield record, summary(values, record)
+
+
+def transport_catalogue(result, blob, seal):
+    """Expose archived fluxes and eligible Nernst–Planck reconstructions."""
     from .contracts import decode, encode
 
-    key = ("ions", seal)
+    key = ("transport", seal)
     with _vector_lock:
         if key in _vector_catalogues:
             _vector_catalogues.move_to_end(key)
             return decode(_vector_catalogues[key]), None
     records = []
     with solution_archive(blob, result["source"]) as sol:
-        for name, values in ion_flux.vectors(sol).items():
+        records.extend(transport_records(sol, result))
+        ions = ion_flux.vectors(sol) if {"phil", "concentration"} <= {f["name"] for f in result["fields"]} else {}
+        for name, values in ions.items():
             base = next(f for f in result["fields"] if f["name"] == "concentration")
             alias, unit, components = POINT[name]
             record = dict(base, name=name, alias=alias, components=components, unit=unit,
@@ -563,11 +595,12 @@ def flow_catalogue(result, blob, seal):
     source = result.get("source", {})
     if source.get("quantity", {}).get("study") != "stationary":
         return [], None
-    if {"phil", "concentration"} <= {f["name"] for f in result.get("fields", ())}:
-        return ion_catalogue(result, blob, seal)
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
+        if any(f["name"] in ("temperature", "phil") and f["layout"] == "native" and len(f["regions"]) == 1
+               for f in result.get("fields", ())):
+            return transport_catalogue(result, blob, seal)
         return [], None
     with _vector_lock:
         if seal in _vector_catalogues:
@@ -592,6 +625,7 @@ def flow_catalogue(result, blob, seal):
                 balance = meridian.balance(sol, velocity, pressure, **transported)
                 if balance:
                     flow_labels(blob, balance)
+        records.extend(transport_records(sol, result))
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
             record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,
@@ -912,6 +946,9 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in TRANSPORT:
+        return ("Interpolated Elmer nodal flux projection. Signed components use the model axes. "
+                "Local values are not conservative boundary reactions.")
     if field in ion_flux.QUANTITIES:
         return ion_flux.LAYOUT + ". Interpolation of nodal flux values. Not conservative face reactions."
     if field == "vorticity_theta":
@@ -1554,6 +1591,28 @@ def boundary_transport(sol, record, column, spec, result):
         return dict(port, velocity_hash=actual["hash"], mixed_K=mixed)
 
 
+def normal_rate(sol, record, array, ids, revolved):
+    units = {"electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
+             **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
+    if (record["name"] not in units or sol.kind != "study.stationary" or sol.moving
+            or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
+        return
+    xyz = sol.topo.nodes*sol.scale
+    edges = [group for entity in ids for group in sol.topo.bnd[entity]]
+    unit = units[record["name"]]
+    if sol.sdim == 2:
+        if sol.meta.get("axi") and not revolved:
+            return  # a meridional slice alone does not define a physical rate
+        rate = meridian.outward_flux(xyz, next(iter(sol.topo.bulk.values())), edges, array, revolved)
+        if not revolved:
+            unit = {"m³/s": "m²/s", "mol/s": "mol/(m·s)"}.get(unit, unit+"/m")
+    else:
+        port = port_flux(xyz, edges, np.ones(len(array)), array)
+        rate = port["flux"] if port else None
+    if rate is not None:
+        return dict(value=rate, unit=unit)
+
+
 def integrate(spec, project, result, blob):
     """Integrate the archived nodal representation on the selected physical mesh."""
     address = PlotAddress(version=1, project=project, **spec.source.model_dump())
@@ -1598,6 +1657,22 @@ def integrate(spec, project, result, blob):
             method += " Nodal weights include 2πr."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
+        if record["name"] in TRANSPORT:
+            method += " Nodal flux projection. Magnitudes discard direction." if spec.source.name == "Magnitude" else (
+                " Signed component along the selected axis. No projection onto outward normals.")
+            if spec.level == "boundary":
+                integral_unit = "W" if record["name"] == "heat_flux" else "A"
+                if dimension == 1:
+                    integral_unit += "/m"
+                    method += " Per metre of out-of-plane depth."
+        normal = normal_rate(sol, record, array, ids, spec.revolved) if spec.level == "boundary" else None
+        if normal:
+            method += (" The separate outward rate integrates the complete nodal vector dotted with the "
+                       "exterior normal. Positive leaves the domain. This estimate can differ from a solver reaction.")
+            if spec.revolved:
+                method += " Includes the full 2πr measure."
+            elif sol.sdim == 2:
+                method += " Rates are per metre of depth."
         port = boundary_transport(sol, record, column, spec, result)
         if port and "advective_mol_s" in port:
             method += (" Signed outward advective molar flow integrates c times normal velocity on straight-sided "
@@ -1608,6 +1683,7 @@ def integrate(spec, project, result, blob):
                        "for one-way flow with constant density and heat capacity.")
         return dict(kind="integral", method=method, level=spec.level, entities=ids,
                     **({"port": port} if port else {}),
+                    **({"outward": normal} if normal else {}),
                     source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
                     measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
                     integral_unit=integral_unit)

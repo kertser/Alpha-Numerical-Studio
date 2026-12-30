@@ -152,8 +152,10 @@ export function IntegralForm({
     revealEntity(id)
   }
   const faces = scope.bounds_m?.boundary
-  const ends = level === 'boundary' && scope.dimension === 3 && faces && available.length &&
-    available.every(id => faces[id]) ? ['X', 'Y', 'Z'].flatMap((axis, i) => {
+  const pickLabel = scope.dimension === 3 ? 'Select coplanar end faces' : 'Select edges at coordinate limit'
+  const axes = scope.axisymmetric ? ['Radius', 'Axial'] : ['X', 'Y', 'Z'].slice(0, scope.dimension)
+  const ends = level === 'boundary' && faces && available.length &&
+    available.every(id => faces[id]) ? axes.flatMap((axis, i) => {
       const min = Math.min(...available.map(id => faces[id][0][i]))
       const max = Math.max(...available.map(id => faces[id][1][i]))
       return [min, max].flatMap((x, end) => {
@@ -187,10 +189,13 @@ export function IntegralForm({
       {level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
+      {level === 'boundary' && ['heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'velocity'].includes(field) &&
+        <small>{scope.axisymmetric && !spec.revolved ? 'Enable revolution for a net outward rate.' :
+          'The outward rate uses the full vector on supported exterior edges or coplanar faces. Positive leaves the domain.'}</small>}
       {!!ends.length && (
-        <EngineeringField label="Select coplanar end faces" stacked>
+        <EngineeringField label={pickLabel} stacked>
           <select value={ends.find(entry => entry.ids.length === entities.length &&
-            entry.ids.every(id => entities.includes(id)))?.label ?? ''} aria-label="Select coplanar end faces" onChange={event => {
+            entry.ids.every(id => entities.includes(id)))?.label ?? ''} aria-label={pickLabel} onChange={event => {
             const match = ends.find(entry => entry.label === event.target.value)
             if (match) {
               search('')
@@ -200,7 +205,7 @@ export function IntegralForm({
           }}>
             <option value="">Choose a coordinate limit</option>
             {ends.map(({ label, x, ids }) => (
-              <option key={label} value={label}>{label} · {describe(x)} m · {ids.length} {ids.length === 1 ? 'face' : 'faces'}</option>
+              <option key={label} value={label}>{label} · {describe(x)} m · {ids.length} {scope.dimension === 2 ? 'edge' : 'face'}{ids.length !== 1 && 's'}</option>
             ))}
           </select>
         </EngineeringField>

@@ -35,6 +35,8 @@ const catalogue = new Map<string, Description>([
   ['magnetic_field_phasor', ['Magnetic field strength phasor', 'mf.H', 'complex harmonic Hx Hy Hz']],
   ['current_density_phasor', ['Current density phasor', 'mf.J', 'complex harmonic Jx Jy Jz']],
   ['az_phasor', ['Magnetic vector potential phasor', 'mf.Az', 'complex harmonic magnitude']],
+  ['electrolyte_current', ['Electrolyte current density', 'cd.Il', 'ionic current vector phil flux']],
+  ['heat_flux', ['Conductive heat flux', 'ht.tflux', 'thermal flux density temperature flux']],
   ['electrolyte_heat', ['Electrolyte Joule heating', 'cd.Qjh']],
   ['eddy_loss', ['Cycle-averaged eddy loss density', 'mf.Q_loss', 'Joule heating']],
   [

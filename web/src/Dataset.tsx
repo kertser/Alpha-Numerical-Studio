@@ -951,6 +951,10 @@ export function DatasetView({
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}
+          {['electrolyte_current', 'heat_flux'].includes(field.name) && <p>
+            {field.name === 'heat_flux' ? 'Conductive heat flux excludes advection.' : 'For total current use electrode reactions when available.'}
+            {' '}Elmer projects the vector onto mesh nodes.
+          </p>}
           {field.layout?.startsWith('Nernst–Planck') && <p>
             {field.name === 'diffusive_flux' ? 'Diffusion −D∇c from the archived solution.'
               : field.name === 'migration_flux' ? 'Electrical drift −zDFc∇φ/(RT) from the archived potential gradient.'

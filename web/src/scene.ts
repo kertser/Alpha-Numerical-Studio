@@ -45,6 +45,8 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'rad'
     | 'T'
     | 'A/m^2'
+    | 'W/m^2'
+    | 'W/m^3'
     | 'Wb/m'
     | 'Pa'
     | 'm/s'
@@ -116,6 +118,9 @@ export function fieldTitle(source?: FieldSource | null) {
   if (e?.field === 'vorticity_theta') return 'Azimuthal vorticity · θ about +Y'
   if (e?.field === 'vorticity_z') return 'Vorticity · z'
   if (e?.field === 'strain_rate') return 'Shear rate'
+  if (e?.field === 'heat_flux') return 'Conductive heat flux · ' + e.name
+  if (e?.field === 'electrolyte_current') return 'Electrolyte current density · ' + e.name
+  if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
   if (e?.field === 'ion_flux') return 'Total ion flux · ' + e.name
   if (e?.field === 'migration_flux') return 'Migration flux · ' + e.name
   if (e?.field === 'diffusive_flux') return 'Diffusive flux · ' + e.name
@@ -431,6 +436,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           s.evaluation.derived !== expected.source.evaluation.derived ||
           s.evaluation.checksum !== expected.source.evaluation.checksum ||
           ((s.quantity.unit === 'mol/(m^2*s)') !== ['ion_flux', 'migration_flux', 'diffusive_flux'].includes(s.evaluation.field)) ||
+          (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
+          (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
           (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
           ![
