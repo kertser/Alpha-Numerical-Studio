@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
@@ -230,11 +231,54 @@ def validate(model, db):
             require(n.get("level") in geometry.levels_for(space_dim(model.component_of(n))), "level")
 
 
+def construction_rows(model, nodes):
+    """Keep legacy build identities when only non-construction values change.
+
+    The original ordered rows are an identity input only. Every evaluation
+    still uses the live model. Recompute the closure from both row sets on
+    every check, including after a geometry or mesh edit introduces a name.
+    """
+    rows = model.parameter_rows()
+    param = model.by_tag("param")
+    baseline = param.meta.get("construction_rows") if param else None
+    if baseline is None:
+        return rows
+    previous = dict(baseline)
+    current = dict(rows)
+    if len(previous) != len(baseline) or len(current) != len(rows):
+        return rows
+    # CAD includes lists, nested sketches and expressions with units.
+    # Conservatively include identifiers in all properties, enabled or not.
+    def names(value):
+        return set(re.findall(r"[A-Za-z][A-Za-z0-9_]*", unicodedata.normalize("NFKC", str(value))))
+
+    pending = set()
+    for node in nodes:
+        pending.update(names(node.props))
+        pending.update(names(node.meta))
+    used = set()
+    while pending:
+        name = pending.pop()
+        if name in used:
+            continue
+        used.add(name)
+        if name in current:
+            pending.update(names(current[name]) - used)
+    # Project the live dependency values onto the original row order.
+    # Thus changing element size and later changing just a load still
+    # reuses the mesh made at that new size.
+    active = [(name, current[name] if name in used else expr)
+              for name, expr in baseline if name not in used or name in current]
+    active.extend((name, expr) for name, expr in rows if name in used and name not in previous)
+    return active
+
+
 def prefix(model, ids, parent, stop):
     """Identity of the ordered live inputs in one local or global coordinate frame."""
     seq = parent.children[:stop]
     geom = model.component_of(parent).child("geometry")
-    return digest([ids[parent.tag], geom.props, model.parameter_rows(),
+    rows = construction_rows(model, [geom, *(f for n in seq for f in n.walk())])
+    return digest([ids[parent.tag], geom.props, rows,
                    [[ids[f.tag], f.kind, f.enabled, f.props] for n in seq for f in n.walk()]])
 
 
@@ -345,7 +389,16 @@ def apply(state, model, change, lookup):
         return builder.add_component(model, change.dimension).child("geometry")
     if op == "parameters":
         n = model.by_tag("param")
+        # Keep one stable basis for both construction and sizing. A CAD-only
+        # projection here would drop independent mesh parameters on edit.
+        baseline = n.meta.get("construction_rows")
+        if baseline is None and model.components():
+            baseline = [list(row) for row in model.parameter_rows()]
         n.props["table"] = [r.model_dump() for r in change.rows]
+        if baseline is not None and baseline != [list(row) for row in model.parameter_rows()]:
+            n.meta["construction_rows"] = baseline
+        else:
+            n.meta.pop("construction_rows", None)
         return n
     if op in ("selection", "forget"):
         sets = state["selections"]

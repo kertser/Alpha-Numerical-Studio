@@ -1894,7 +1894,13 @@ def mesh_key(state, model):
         require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
     require(mesh.get("order") == ("1" if linear_mesh(model.component) else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
-    return digest([scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()])
+    parts = [scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()]
+    # A parameter used only in sizing may leave the CAD prefix unchanged.
+    geom_rows = modeling.construction_rows(model, model.component.child("geometry").walk())
+    mesh_rows = modeling.construction_rows(model, mesh.walk())
+    if mesh_rows != geom_rows:
+        parts.append(mesh_rows)
+    return digest(parts)
 
 
 def connected_domains(scope):

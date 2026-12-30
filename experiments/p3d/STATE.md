@@ -1114,3 +1114,7 @@ On a 1 mm, 50 mV axial gradient at 298.15 K the analytical concentration is 1 + 
 For one stationary migrating species in a supporting electrolyte, Studio combines the native concentration flux with −zDFc∇φ/(RT) at the nodes. The sealed model supplies coefficients, the sealed solution supplies concentration and gradient. Fixed single-domain meshes only. Nodal interpolation does not establish a conservative integrated rate. Missing metadata hides this analysis. See design-review/ion-flux.png.
 
 All nine tests in test_ions.py pass. Six axial traverses at 65 points verify both signed contributions and their sum for z = +1 and −2 on tetrahedra, planar triangles and meridional triangles. Worst relative deviation from the exact constant through-flux was 0.034%. The browser also plotted an older archived solution in µmol/(m²·s) without solving again.
+
+### Parameter edits and mesh reuse
+
+Construction identity now tracks direct and transitive global parameter references in geometry and mesh properties separately. The initial ordered parameter rows preserve existing component and support identities. Evaluations use the live table. A change to sizing disqualifies the previous mesh. A geometry change requires a new build. The native topology, component, kernel, order, mesh settings, revision and archive checks still apply. The regression in test_parameter_reuse.py covers an indirect width, an indirect mesh size, the original and refined meshes, a reopened project and a new temperature result after editing only a load.
