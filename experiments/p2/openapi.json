@@ -6871,6 +6871,22 @@
             "default": null,
             "title": "End M"
           },
+          "history_axis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "time",
+                  "frequency"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History Axis"
+          },
           "kind": {
             "const": "profile",
             "title": "Kind",

@@ -33,13 +33,37 @@ export type CellReport = {
   time_directory: string
   rows: CellRow[]
 }
+export type SeriesReport = {
+  kind: 'series'
+  source: FieldSource
+  axis: 'time' | 'frequency'
+  axis_unit: 's' | 'Hz'
+  xyz_m: number[]
+  method: string
+  samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource }[]
+  time_statistics?: { integral: number; mean: number; method: string }
+}
 export type AnalysisReport =
   | { kind: 'cells'; cells: CellReport }
+  | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
       coverage?: number; comparison_method?: string }
 
 type Value = string | number | null | undefined
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'series') {
+    const axis = report.axis === 'time' ? 'Time' : 'Frequency'
+    const unit = report.source.quantity.unit
+    const stats = report.time_statistics
+    return {
+      headings: [`${axis} (${report.axis_unit})`, 'Frame', `Value (${unit})`,
+        'X (m)', 'Y (m)', 'Z (m)', 'Issue', 'Frame field hash',
+        ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, 'Time reduction method'] : [])],
+      rows: report.samples.map((sample) => [sample.coordinate, sample.frame, sample.value,
+        ...report.xyz_m, sample.issue, sample.source?.field_hash,
+        ...(stats ? [stats.integral, stats.mean, stats.method] : [])]),
+    }
+  }
   if (report.kind === 'cells') {
     return {
       headings: ['Expression', 'Unit', 'Weighted mean', 'Weighted RMS', 'Standard deviation', 'Integral',
@@ -66,10 +90,12 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 }
 
 function sources(report: AnalysisReport) {
+  if (report.kind === 'series') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
 function method(report: AnalysisReport) {
+  if (report.kind === 'series') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -104,7 +130,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
       `Field <code>${escape(s.field_hash)}</code></li>`).join('')
     const figure = chart?.startsWith('data:image/png;base64,')
-      ? `<figure><img src="${escape(chart)}" alt="Profile plot in the chosen chart mode"></figure>` : ''
+      ? `<figure><img src="${escape(chart)}" alt="Scientific plot of the reported samples"></figure>` : ''
     const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
       rows.map((r) => `<tr>${r.map((value) => `<td>${escape(value)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
     content = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title><style>

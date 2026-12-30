@@ -3,7 +3,18 @@ import './spatial-probe.css'
 
 export type ProfileSample = { distance_m: number; xyz_m: number[]; value: number | null }
 export const describe = (n: number) => Number(n.toPrecision(7)).toString()
-const inset = { x: 58, y: 16, right: 12, bottom: 28 }
+const inset = { x: 76, y: 16, right: 12, bottom: 28 }
+const identity = (value: number) => value
+
+function tickLabels(ticks: number[]) {
+  let precision = 4
+  let labels = ticks.map((value) => value.toPrecision(precision))
+  while (new Set(labels).size < ticks.length && precision < 10) {
+    precision++
+    labels = ticks.map((value) => value.toPrecision(precision))
+  }
+  return labels
+}
 
 export function ProfileChart({
   series,
@@ -18,15 +29,42 @@ export function ProfileChart({
   unit: string
   logarithmic?: boolean
 }) {
+  return (
+    <XYChart
+      series={series.map(({ label, samples }) => ({
+        label, samples: samples.map(({ distance_m, value }) => ({ coordinate: distance_m, value })),
+      }))}
+      active={active} select={select} unit={unit} logarithmic={logarithmic}
+      argument="Distance" argumentUnit="m" label="Line profile"
+    />
+  )
+}
+
+export function XYChart({ series, active, select, unit, logarithmic, logArgument = false,
+  argument, argumentUnit, label, markSamples = false }: {
+  series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
+  active: number
+  select: (i: number) => void
+  unit: string
+  logarithmic: boolean
+  logArgument?: boolean
+  argument: string
+  argumentUnit: string
+  label: string
+  markSamples?: boolean
+}) {
   const samples = series[0].samples
   const canvas = useRef<HTMLCanvasElement>(null)
   const [zoom, setZoom] = useState<{ from: number; to: number }>()
   const limited = zoom && zoom.to < samples.length && active >= zoom.from && active <= zoom.to
   const from = limited ? zoom.from : 0
   const to = limited ? zoom.to : samples.length - 1
-  const start = samples[from].distance_m
-  const end = samples[to].distance_m
+  const start = samples[from].coordinate
+  const end = samples[to].coordinate
   const span = to - from
+  const scaleX = logArgument ? Math.log10 : identity
+  const xMin = scaleX(start)
+  const xMax = scaleX(end)
 
   function zoomIn() {
     const nextSpan = Math.ceil(span / 2)
@@ -44,7 +82,7 @@ export function ProfileChart({
     if (!element || !ctx) return
     const visible = series.map(({ samples }) => samples.slice(from, to + 1))
     const values = visible.flatMap((samples) => samples.flatMap(({ value }) => value === null ? [] : [value]))
-    const project = logarithmic ? Math.log10 : (value: number) => value
+    const project = logarithmic ? Math.log10 : identity
     const lo = Math.min(...values)
     const hi = Math.max(...values)
     const render = () => {
@@ -60,7 +98,7 @@ export function ProfileChart({
       const right = width - inset.right
       const bottom = height - inset.bottom
       const top = inset.y
-      const x = (d: number) => left + ((right - left) * (d - start)) / (end - start)
+      const x = (d: number) => left + ((right - left) * (scaleX(d) - xMin)) / (xMax - xMin)
       const y = (v: number) =>
         hi === lo ? (top + bottom) / 2 : bottom - ((bottom - top) * (project(v) - project(lo))) / (project(hi) - project(lo))
       ctx.strokeStyle = color('--stroke')
@@ -73,17 +111,18 @@ export function ProfileChart({
       ctx.font = '12px system-ui'
       ctx.fillText(describe(start), left, bottom + 16)
       ctx.textAlign = 'right'
-      ctx.fillText(describe(end) + ' m', right, bottom + 16)
+      ctx.fillText(describe(end) + ' ' + argumentUnit, right, bottom + 16)
       if (!values.length) return
       if (hi === lo) {
         ctx.fillText(lo.toPrecision(4), left - 4, y(lo) + 4, left - 8)
       } else {
-        for (let tick = 0; tick <= 4; tick++) {
-          const fraction = tick / 4
-          const pos = bottom - (bottom - top) * fraction
-          const at = (1 - fraction) * project(lo) + fraction * project(hi)
-          const value = logarithmic ? 10 ** at : at
-          ctx.fillText(value.toPrecision(4), left - 4, pos + 4, left - 8)
+        const ticks = Array.from({ length: 5 }, (_, tick) => {
+          const at = (1 - tick / 4) * project(lo) + (tick / 4) * project(hi)
+          return logarithmic ? 10 ** at : at
+        })
+        tickLabels(ticks).forEach((tickLabel, tick) => {
+          const pos = bottom - (bottom - top) * tick / 4
+          ctx.fillText(tickLabel, left - 4, pos + 4, left - 8)
           if (tick > 0) {
             ctx.strokeStyle = color('--line')
             ctx.beginPath()
@@ -91,13 +130,23 @@ export function ProfileChart({
             ctx.lineTo(right, pos)
             ctx.stroke()
           }
-        }
+        })
       }
       if (right - left > 320) {
         ctx.textAlign = 'center'
-        for (let tick = 1; tick < 4; tick++) {
-          const value = start + (end - start) * tick / 4
-          ctx.fillText(describe(value), x(value), bottom + 16)
+        if (logArgument) {
+          const step = Math.max(1, Math.ceil((xMax - xMin) / 4))
+          for (let power = Math.ceil(xMin); power < xMax; power += step) {
+            if (power > xMin) {
+              const value = 10 ** power
+              ctx.fillText(describe(value), x(value), bottom + 16)
+            }
+          }
+        } else {
+          for (let tick = 1; tick < 4; tick++) {
+            const value = xMin + (xMax - xMin) * tick / 4
+            ctx.fillText(describe(value), x(value), bottom + 16)
+          }
         }
       }
       const inks = [color('--chart-ink'), color('--color-info')]
@@ -112,7 +161,7 @@ export function ProfileChart({
             connected = false
             continue
           }
-          const px = x(sample.distance_m)
+          const px = x(sample.coordinate)
           const py = y(sample.value)
           if (connected) ctx.lineTo(px, py)
           else {
@@ -122,10 +171,19 @@ export function ProfileChart({
           connected = true
         }
         ctx.stroke()
+        if (markSamples) {
+          ctx.fillStyle = inks[curveIndex % inks.length]
+          for (const sample of curve) {
+            if (sample.value === null) continue
+            ctx.beginPath()
+            ctx.arc(x(sample.coordinate), y(sample.value), 2.5, 0, 2 * Math.PI)
+            ctx.fill()
+          }
+        }
       })
       ctx.setLineDash([])
       const item = samples[active]
-      const px = x(item.distance_m)
+      const px = x(item.coordinate)
       ctx.strokeStyle = color('--muted')
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -145,11 +203,11 @@ export function ProfileChart({
     const observer = new ResizeObserver(render)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [active, start, end, from, to, samples, series, logarithmic])
+  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, markSamples])
   return (
     <figure className="profile-chart">
       <figcaption>
-        <span>Value ({unit}) along the line{logarithmic && ' · Logarithmic scale'}</span>
+        <span>Value ({unit}){logarithmic && ' · Log scale'} · {argument}{logArgument && ' · Log scale'}</span>
         <span className="profile-zoom">
           <button type="button" disabled={span <= 2} onClick={zoomIn}>Zoom in</button>
           {limited && <button type="button" onClick={() => setZoom(undefined)}>Reset zoom</button>}
@@ -163,14 +221,16 @@ export function ProfileChart({
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`Line profile in ${unit} over distance in metres. The samples are available in the table.`}
+        aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. The samples are available in the table.`}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect()
           const relative = event.clientX - rect.left
-          const index = Math.round(
-            ((relative - inset.x) / (rect.width - inset.x - inset.right)) * span,
-          )
-          select(from + Math.max(0, Math.min(span, index)))
+          const at = xMin + (xMax - xMin) * (relative - inset.x) / (rect.width - inset.x - inset.right)
+          let nearest = from
+          for (let index = from + 1; index <= to; index++) {
+            if (Math.abs(scaleX(samples[index].coordinate) - at) < Math.abs(scaleX(samples[nearest].coordinate) - at)) nearest = index
+          }
+          select(nearest)
         }}
       />
     </figure>

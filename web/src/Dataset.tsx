@@ -213,9 +213,10 @@ type Address = { client: Client; run: string; artifact: string; revision: number
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
 type Plot = { plot: (source: FieldSource) => void }
-function Locations({ field, client, run, artifact, revision, plot, onAnalyze }: Address & Plot & {
+function Locations({ field, client, run, artifact, revision, plot, onAnalyze, historyAxis }: Address & Plot & {
   field: Field
   onAnalyze?: (draft: AnalysisDraft) => void
+  historyAxis?: 'time' | 'frequency'
 }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [selected, select] = useState('')
@@ -327,6 +328,17 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze }: 
             </p>
           ))}
           <button onClick={() => plot(metric.source)}>Plot quantity</button>
+          {historyAxis && onAnalyze && (
+            <button onClick={() => onAnalyze({
+              title: `${fieldLabel(field.name)} · ${historyAxis === 'time' ? 'time history' : 'frequency response'}`,
+              spec: { kind: 'profile', history_axis: historyAxis,
+                source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+                  frame: field.frame, name: selected, derived: metric.derived },
+                start_m: metric.maximum.xyz_m as [number, number, number] },
+            })}>
+              {historyAxis === 'time' ? 'Plot point history' : 'Plot frequency response'}
+            </button>
+          )}
           <SpatialProbe key={selected} client={client} unit={field.unit} initial={metric.maximum.xyz_m} onAnalyze={onAnalyze}
             address={{
               run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
@@ -445,8 +457,9 @@ export function DatasetView({
   previewPath,
   workbench = false,
   onAnalyze,
+  historyAxis,
 }: Address & Plot & { data: Dataset; particlePath?: ParticlePath; previewPath?: (path?: ParticlePath) => void;
-  workbench?: boolean; onAnalyze?: (draft: AnalysisDraft) => void }) {
+  workbench?: boolean; onAnalyze?: (draft: AnalysisDraft) => void; historyAxis?: 'time' | 'frequency' }) {
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
   const [selected, choose] = useState('')
@@ -527,7 +540,7 @@ export function DatasetView({
             </div>
           ))}
           <Probe {...{ client, run, artifact, revision, field }} />
-          <Locations {...{ client, run, artifact, revision, field, plot, onAnalyze }} />
+          <Locations {...{ client, run, artifact, revision, field, plot, onAnalyze, historyAxis }} />
         </details>
       ))}
       {data.exterior?.map(({ tag, label, point_m, pressure_Pa: [re, im] }) => (

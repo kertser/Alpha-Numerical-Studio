@@ -1024,8 +1024,9 @@ export function Science({
   const [sample, selectFrame] = useState<{ run: string; frame: number }>()
   const raw = job?.run === run ? job.result : undefined
   const series = raw?.series
+  const displayedFrame = displayedRun === run ? displayedSource?.quantity.frame : undefined
   const frame = series
-    ? sample?.run === run
+    ? displayedFrame !== undefined && series[displayedFrame] ? displayedFrame : sample?.run === run
       ? sample.frame
       : raw?.source?.quantity.study !== 'time'
         ? 0
@@ -3045,6 +3046,9 @@ export function Science({
                           <DatasetView
                             workbench={inResults}
                             onAnalyze={onAnalyze}
+                            historyAxis={(series?.length ?? 0) > 1 ?
+                              result.source?.quantity.study === 'time' ? 'time' :
+                                result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
                             key={run + '/' + frame}
                             plot={(source) =>
                               show({

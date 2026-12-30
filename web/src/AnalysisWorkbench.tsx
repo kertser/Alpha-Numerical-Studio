@@ -4,8 +4,10 @@ import type { AnalysisField, CellAnalysis, ProfileAnalysis } from '../../experim
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
-import { describe, ProfileChart } from './ScientificChart'
-import { exportAnalysis, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis } from './analysisReport'
+import { describe, ProfileChart, XYChart } from './ScientificChart'
+import { exportAnalysis, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+  type SeriesReport } from './analysisReport'
+import type { FieldSource } from './scene'
 import './analysis-workbench.css'
 
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport }
@@ -16,7 +18,9 @@ type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
-  return spec.kind === 'cells' ? 'Cell calculations' : spec.end_m ? 'Line profile' : 'Coordinate probe'
+  if (spec.kind === 'cells') return 'Cell calculations'
+  if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
+  return spec.end_m ? 'Line profile' : 'Coordinate probe'
 }
 
 function validated(spec: DraftSpec): AnalysisSpec | undefined {
@@ -42,6 +46,9 @@ function failureText(reason: unknown) {
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
+    'analysis-series-unavailable': 'The selected solution has fewer than two saved frames.',
+    'analysis-series-axis': 'The saved frame times or frequencies are missing or out of order.',
+    'analysis-series-location': 'Frame history uses one fixed location from one archived run.',
     'stale-analysis': 'This analysis changed in another window. Reload the saved list.',
     'coincident-profile-endpoints': 'Choose different endpoints for the profile.',
   } as Record<string, string>)[code || ''] || explain(reason)
@@ -69,6 +76,7 @@ function Position({ name, point, change }: {
 }
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
+  if (spec.history_axis) return <Position name="Position" point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
   const line = !!spec.end_m
   return (
     <>
@@ -95,7 +103,9 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   )
 }
 
-export function AnalysisWorkbench({ client, incoming }: { client: Client; incoming?: AnalysisDraft }) {
+export function AnalysisWorkbench({ client, incoming, showFrame }: {
+  client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
+}) {
   const [index, list] = useState<SavedAnalysis[]>()
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
@@ -115,7 +125,7 @@ export function AnalysisWorkbench({ client, incoming }: { client: Client; incomi
   current.current = input
   const changed = !!input && (input.title !== original.current?.title ||
     JSON.stringify(input.spec) !== JSON.stringify(original.current?.spec))
-  const field = input?.spec.kind === 'profile' ? input.spec.source : undefined
+  const field = input?.spec.kind === 'profile' && !input.spec.history_axis ? input.spec.source : undefined
   const fieldKey = field && JSON.stringify(field)
 
   function open(draft?: Input) {
@@ -272,7 +282,7 @@ export function AnalysisWorkbench({ client, incoming }: { client: Client; incomi
                 {lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
-                    {(available.length > 0 || !references && !referenceIssue) && (
+                    {!lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
                       <EngineeringField label="Compare with" hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>
@@ -308,7 +318,7 @@ export function AnalysisWorkbench({ client, incoming }: { client: Client; incomi
             </form>
             {report && exportable && (
               <div ref={answer} className="analysis-report">
-                <ReportView key={epoch} report={report} exports={(
+                <ReportView key={epoch} report={report} showFrame={showFrame} exports={(
                   <div className="engineering-actions">
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
@@ -335,12 +345,15 @@ export function AnalysisWorkbench({ client, incoming }: { client: Client; incomi
   )
 }
 
-function ReportView({ report, exports }: { report: AnalysisReport; exports: ReactNode }) {
+function ReportView({ report, exports, showFrame }: {
+  report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
+}) {
   const [view, selectView] = useState<ChartView>('values')
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const [log, scale] = useState(false)
+  if (report.kind === 'series') return <HistoryReport report={report} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined
   const comparison = report.kind === 'profile' ? report.comparison : undefined
@@ -357,8 +370,6 @@ function ReportView({ report, exports }: { report: AnalysisReport; exports: Reac
   const values = curves.flatMap((curve) => curve.samples.flatMap((sample) => sample.value ?? []))
   const canLog = !!values.length && values.every((value) => value > 0)
   const current = Math.min(active, table.rows.length - 1)
-  const show = (value: typeof table.rows[number][number]) =>
-    typeof value === 'number' ? describe(value) : value ?? '—'
   return (
     <>
       <div className="analysis-report-header">
@@ -394,19 +405,88 @@ function ReportView({ report, exports }: { report: AnalysisReport; exports: Reac
           </output>
         </>
       )}
-      <div className="analysis-table" tabIndex={0} aria-label="Numerical result table">
-        <table>
-          <thead><tr>{table.headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
-          <tbody>
-            {table.rows.map((row, index) => (
-              <tr key={index} aria-current={graphable && index === current ? 'true' : undefined}>
-                <th scope="row">{graphable ? <button type="button" onClick={() => select(index)}>{show(row[0])}</button> : show(row[0])}</th>
-                {row.slice(1).map((value, column) => <td key={column}>{show(value)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <NumericalTable table={table} active={graphable ? current : undefined} choose={select} />
     </>
+  )
+}
+
+function HistoryReport({ report, exports, showFrame }: {
+  report: SeriesReport; exports: ReactNode; showFrame: (source: FieldSource) => void
+}) {
+  const [active, select] = useState(() => Math.max(0, report.samples.findIndex((sample) => sample.value !== null)))
+  const [log, scale] = useState(false)
+  const [logFrequency, scaleFrequency] = useState(false)
+  const argument = report.axis === 'time' ? 'Time' : 'Frequency'
+  const unit = report.source.quantity.unit
+  const index = Math.min(active, report.samples.length - 1)
+  const current = report.samples[index]
+  const values = report.samples.filter((sample) => sample.value !== null)
+  const canLog = values.length > 0 && values.every((sample) => (sample.value ?? 0) > 0)
+  const canLogFrequency = report.axis === 'frequency' && report.samples.every((sample) => sample.coordinate > 0)
+  const statistics = report.time_statistics
+  const table = {
+    headings: [`${argument} (${report.axis_unit})`, 'Frame', `Value (${unit})`, 'Issue'],
+    rows: report.samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
+  }
+  return (
+    <>
+      <div className="analysis-report-header">
+        <h3>Response</h3>
+        {exports}
+      </div>
+      <PropertyFacts rows={[
+        ['Position (m)', report.xyz_m.map(describe).join(', ')],
+        ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
+        ['Method', report.method],
+        ['Time mean', statistics ? `${describe(statistics.mean)} ${unit}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral)} ${unit}·s` : ''],
+        ['Time reduction', statistics?.method ?? ''],
+      ]} />
+      <div className="analysis-chart-tools">
+        <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
+          onChange={(event) => scale(event.target.checked)} /> Logarithmic values</label>
+        {canLogFrequency && <label><input type="checkbox" checked={logFrequency}
+          onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
+      </div>
+      <XYChart series={[{ label: 'Value', samples: report.samples }]} active={index} select={select} unit={unit}
+        logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
+        argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />
+      <label className="analysis-cursor">Frame
+        <input type="range" min={0} max={report.samples.length - 1} value={index}
+          aria-valuetext={`${describe(current.coordinate)} ${report.axis_unit}`}
+          onChange={(event) => select(event.target.valueAsNumber)} />
+      </label>
+      <div className="engineering-actions">
+        <output aria-live="polite">
+          {describe(current.coordinate)} {report.axis_unit} · {current.value === null ? current.issue : `${describe(current.value)} ${unit}`}
+        </output>
+        <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
+          Show selected frame
+        </button>
+      </div>
+      <NumericalTable table={table} active={index} choose={select} />
+    </>
+  )
+}
+
+function NumericalTable({ table, active, choose }: {
+  table: ReturnType<typeof resultTable>; active?: number; choose: (index: number) => void
+}) {
+  const show = (value: typeof table.rows[number][number]) =>
+    typeof value === 'number' ? describe(value) : value ?? '—'
+  return (
+    <div className="analysis-table" role="region" tabIndex={0} aria-label="Numerical result table">
+      <table>
+        <thead><tr>{table.headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
+        <tbody>
+          {table.rows.map((row, index) => (
+            <tr key={index} aria-current={index === active ? 'true' : undefined}>
+              <th scope="row">{active !== undefined ? <button type="button" onClick={() => choose(index)}>{show(row[0])}</button> : show(row[0])}</th>
+              {row.slice(1).map((value, column) => <td key={column}>{show(value)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

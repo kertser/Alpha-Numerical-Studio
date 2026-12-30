@@ -396,10 +396,81 @@ def projection(cmd, result, blob, selection):
         return sol.topo, column, evaluated_source(source, record, selection.name, column, selection.derived)
 
 
-def spatial_samples(cmd, result, blob):
-    """Interpolate a sealed nodal quantity in its original finite elements."""
+def interpolate(sol, record, column, points):
     import pyvista as pv
 
+    grid = sol.bulk_grid().copy()
+    grid.point_data["quantity"] = column
+    if selection(record) != "all domains":
+        grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], record["regions"])))
+    samples = pv.PolyData(points / sol.scale).sample(grid)
+    mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
+    values = np.asarray(samples.point_data["quantity"])
+    return values, mask & np.isfinite(values)
+
+
+def nodal_method(derived):
+    return ("Nodal invariant interpolated on original elements" if derived else
+            "Nodal interpolation on original elements")
+
+
+def series_axis(result, series):
+    key, study, unit = ("time_s", "time", "s") if series == "time" else ("frequency_Hz", "freq", "Hz")
+    rows = result.get("series", ())
+    require(1 < len(rows) <= 64, "analysis-series-unavailable")
+    axes = []
+    for frame, result_frame in enumerate(rows):
+        quantity = result_frame["source"]["quantity"]
+        value = quantity.get(key)
+        require(quantity["study"] == study and quantity["frame"] == frame and value is not None
+                and np.isfinite(value) and (not axes or value > axes[-1]), "analysis-series-axis")
+        axes.append(value)
+    return axes, unit
+
+
+def point_history(spec, result, blob):
+    """Evaluate one physical location over the archived frames, preserving missing samples."""
+    axes, axis_unit = series_axis(result, spec.history_axis)
+    anchor = frame_result(result, spec.source.frame)
+    origin = anchor["source"]
+    descriptor = next(record for record in anchor["fields"] if record["name"] == spec.source.field)
+    keys = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
+    rows = []
+    anchor_source = None
+    with solution_archive(blob, origin) as sol:
+        for frame, (coordinate, entry) in enumerate(zip(axes, result["series"], strict=True)):
+            source = entry["source"]
+            for key in ("project", "revision", "run", "artifact", "mesh_hash"):
+                require(source[key] == origin[key], "field-mismatch")
+            require(source["quantity"]["configuration"] == origin["quantity"]["configuration"], "field-mismatch")
+            record = next((record for record in entry.get("fields", ()) if record["name"] == spec.source.field), None)
+            row = dict(frame=frame, coordinate=coordinate, value=None, issue="Field not archived")
+            if record:
+                require(all(record.get(key) == descriptor.get(key) for key in keys), "field-mismatch")
+                actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
+                require(actual == record, "field-mismatch")
+                column = selected_column(record, array, sol.topo.nodes, spec.source)
+                values, valid = interpolate(sol, record, column, np.asarray([spec.start_m]))
+                evaluated = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
+                if frame == spec.source.frame:
+                    anchor_source = evaluated
+                row.update(value=float(values[0]) if valid[0] else None, source=evaluated,
+                           issue=None if valid[0] else "Outside the field")
+            rows.append(row)
+    require(anchor_source is not None, "field-mismatch")
+    report = dict(kind="series", source=anchor_source, axis=spec.history_axis, axis_unit=axis_unit, xyz_m=spec.start_m,
+                  method=nodal_method(spec.source.derived), samples=rows)
+    if spec.history_axis == "time" and all(row["value"] is not None for row in rows):
+        integral = sum((a["value"] / 2 + b["value"] / 2) * (b["coordinate"] - a["coordinate"])
+                       for a, b in zip(rows, rows[1:]))
+        mean = integral / (axes[-1] - axes[0])
+        if np.isfinite(integral) and np.isfinite(mean):
+            report["time_statistics"] = dict(integral=integral, mean=mean, method="Trapezoidal over saved times")
+    return report
+
+
+def spatial_samples(cmd, result, blob):
+    """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if cmd.end_m is None:
         points = start[None, :]
@@ -414,18 +485,9 @@ def spatial_samples(cmd, result, blob):
 
     with verified_array(cmd, result, blob) as (sol, record, values, source):
         col = selected_column(record, values, sol.topo.nodes, cmd)
-        grid = sol.bulk_grid().copy()
-        grid.point_data["quantity"] = col
-        if selection(record) != "all domains":
-            grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], record["regions"])))
-        samples = pv.PolyData(points / sol.scale).sample(grid)
-        mask = np.asarray(samples.point_data["vtkValidPointMask"], dtype=bool)
-        numeric = np.asarray(samples.point_data["quantity"])
-        valid = mask & np.isfinite(numeric)
-        method = ("Nodal invariant interpolated on original elements" if cmd.derived else
-                  "Nodal interpolation on original elements")
+        numeric, valid = interpolate(sol, record, col, points)
         return dict(source=evaluated_source(source, record, cmd.name, col, cmd.derived),
-                    descriptor=record, method=method, coordinates="Cartesian metres",
+                    descriptor=record, method=nodal_method(cmd.derived), coordinates="Cartesian metres",
                     samples=[dict(distance_m=float(d), xyz_m=p.tolist(), value=float(v) if ok else None)
                              for d, p, v, ok in zip(distance, points, numeric, valid, strict=True)])
 

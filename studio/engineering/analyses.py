@@ -102,6 +102,10 @@ def inputs(db, spec, project):
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
         return primary[:2], None
     descriptor(primary[0], spec.source)
+    if spec.history_axis:
+        require(spec.end_m is None and spec.reference is None, "analysis-series-location")
+        fields.series_axis(primary[0], spec.history_axis)
+        return primary[:2], None
     require(spec.start_m != spec.end_m, "coincident-profile-endpoints")
     if spec.reference is None:
         return primary[:2], None
@@ -115,6 +119,8 @@ def inputs(db, spec, project):
 def evaluate(spec, project, primary, reference):
     if isinstance(spec, CellAnalysis):
         return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions))
+    if spec.history_axis:
+        return fields.point_history(spec, *primary)
 
     def sample(address, archive):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),

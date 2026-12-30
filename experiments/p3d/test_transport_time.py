@@ -69,6 +69,16 @@ def run_transport(tmp_path, kind, dimension):
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i,
                                  revision=job["revision"], run=job["run"], artifact=result["source"]["artifact"]))
             assert row["source"]["field_hash"].encode() in packet
+        if kind == "tds" and dimension == "3D":
+            first = result["series"][0]["fields"][0]
+            reading = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time", start_m=[.02, .005, .005],
+                source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                            mesh=first["mesh"], checksum=first["hash"], frame=0, field="concentration",
+                            name="concentration", derived=False)))
+            assert [row["coordinate"] for row in reading["samples"]] == pytest.approx([.1, .2, .3, .4, .5])
+            assert [row["value"] for row in reading["samples"]] == pytest.approx(
+                [math.exp(-i / 10) for i in range(1, 6)], rel=.003)
+            assert reading["time_statistics"]["integral"] == pytest.approx(math.exp(-.1) - math.exp(-.5), rel=.003)
         if kind == "spf":
             trajectory = result["trajectory"]
             assert trajectory["time_s"][0] == pytest.approx(.1)

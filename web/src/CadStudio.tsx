@@ -4227,9 +4227,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               ? 'Set global size before domain refinement. A geometry or sizing change requires a matching mesh.'
               : scientific.area === 'Study'
                 ? 'Review the constraints on every connected region. Preflight does not remesh or start a solver.'
-                : 'Choose a domain for a material or exterior faces for a boundary condition. Ctrl toggles membership. Apply saves one revision.'}
+                : scientific.area === 'Results'
+                  ? 'Choose an archived dataset, locate extrema for a quantity, then open a coordinate probe or plot its history. The history uses the saved times or frequencies at one fixed position.'
+                  : 'Choose a domain for a material or exterior faces for a boundary condition. Ctrl toggles membership. Apply saves one revision.'}
           </p>
           <button onClick={() => activate('inspect')}>Show settings</button>
+          {scientific.area === 'Results' && <p>
+            Studio Manager includes an editable Species decay over time lesson for verification against the
+            first-order decay law. Open the lesson from Tutorials to create a separate project.
+          </p>}
         </>
       )}
       <h3>Feature history</h3>
@@ -4722,7 +4728,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <>
               <div hidden={!!analysisDock?.visible}>{measurements}</div>
               {analysisDock && <div className="analysis-panel" hidden={!analysisDock.visible}>
-                <AnalysisWorkbench client={client} incoming={analysisDock.incoming} />
+                <AnalysisWorkbench client={client} incoming={analysisDock.incoming} showFrame={(source) => {
+                  if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
+                  inspectRun(source.run)
+                  showAsset({ project: client.project, revision: source.revision, run: source.run,
+                    artifact: source.artifact, source })
+                  activate('view')
+                }} />
               </div>}
             </>
           ),

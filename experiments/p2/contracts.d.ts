@@ -1013,6 +1013,7 @@ export type Project49 = string;
 export type Spec = ProfileAnalysis | CellAnalysis;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
+export type HistoryAxis = ("time" | "frequency") | null;
 export type Kind6 = "profile";
 /**
  * @minItems 3
@@ -2133,6 +2134,7 @@ export interface EvaluateAnalysis {
 export interface ProfileAnalysis {
   count?: Count5;
   end_m?: EndM1;
+  history_axis?: HistoryAxis;
   kind: Kind6;
   reference?: AnalysisField | null;
   source: AnalysisField;

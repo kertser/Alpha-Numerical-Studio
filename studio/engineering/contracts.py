@@ -682,6 +682,7 @@ class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
     reference: AnalysisField | None = None
+    history_axis: Literal["time", "frequency"] | None = None
     start_m: Point3
     end_m: Point3 | None = None
     count: Annotated[int, Field(ge=2, le=256)] = 65
