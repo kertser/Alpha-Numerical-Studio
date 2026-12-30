@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['metering-sleeve', { title: 'Land clearance', field: 'velocity', quantity: 'y', count: 109,
+    start_m: [.004, .018, 0], end_m: [.005, .018, 0] }],
   ['gas-mixer', { title: 'After the divider', field: 'concentration', count: 81,
     start_m: [.018, -.005, .002], end_m: [.018, .005, .002] }],
   ['thermal-flexure', { title: 'Hot rail deflection', field: 'displacement', quantity: 'y', count: 57,
@@ -124,6 +126,15 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'metering-sleeve' && spec.kind === 'profile') {
+    const pressure = args[1].fields?.find(f => f.name === 'pressure' && f.association === 'point' &&
+      f.unit === 'Pa' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)
+    if (pressure) return [main, {
+      title: 'Pressure along sleeve',
+      spec: { ...spec, start_m: [.0045, 0, 0], end_m: [.0045, .036, 0],
+        source: { ...spec.source, field: pressure.name, name: pressure.name, checksum: pressure.hash } },
+    }]
+  }
   if (args[0] === 'offset-bend' && spec.kind === 'profile') {
     const curl = args[1].fields?.find(f => f.name === 'vorticity' && f.unit === '1/s' && f.dimension === 3 &&
       f.mesh === spec.source.mesh && f.association === 'point' && !f.axes && f.components.includes('z'))

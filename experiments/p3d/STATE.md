@@ -895,3 +895,15 @@ Experimental axisymmetric k–ε pipe trials at 5 and 8 m/s oscillated
 above the steady tolerance through 800 iterations. Reducing relaxation
 in the first case also failed to settle. Stopped these diagnostic runs.
 Axisymmetric turbulence and transient flow remain unavailable.
+
+### Metering sleeve lesson
+
+The 21st engineering tutorial models oil in both relief grooves and the
+concentric clearance along a tapered spool. At 12 Pa the 5654 and 12258
+triangle runs gave 1.817 and 1.823 mL/min. The 12 mm land accounts for
+about 9.30 Pa. Using the pressure gradient over the central 6 mm, the
+109-point axial speed profile differs from fully developed annular Stokes
+flow by 2.16 and 1.02% in relative L². Replayed both archived mesh sizes
+with test_engineering_tutorials.verify_sleeve. Checked the Manager gallery
+at two sizes, then the mirrored field and both preset profiles in Chromium.
+See design-review/sleeve-mirror.png and sleeve-pressure.png.

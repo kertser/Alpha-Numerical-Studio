@@ -155,6 +155,7 @@ def render(key, solution, destination):
         "labyrinth": ("concentration", 1, "mol/m³"),
         "pot-magnet": ("magnetic flux density", 1, "|B| · mT"),
         "comb-cell": ("phil", 1, "Potential · mV"),
+        "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
         "bushing": ("potential", 1, "Potential · kV"),
         "copper-link": ("temperature", 1, "Temperature · K"),
@@ -176,7 +177,7 @@ def render(key, solution, destination):
         values = values * 1e3
     if key == "pot-magnet":
         values = np.linalg.norm(values, axis=1) * 1e3
-    if key == "splitter":
+    if key in ("splitter", "metering-sleeve"):
         values = np.linalg.norm(values, axis=1) * 1e3
     if key == "bracket":
         values = np.linalg.norm(values, axis=1) * 1e6
@@ -192,12 +193,12 @@ def render(key, solution, destination):
             cell = data.GetCell(i)
             a, b, c, d, e, f = (cell.GetPointId(j) for j in range(6))
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
-    if key == "bushing":
+    if key in ("bushing", "metering-sleeve"):
         # Mirror the two radial halves of the meridional plane along the bore.
         n = len(x)
         x, y = np.r_[y, y], np.r_[x, -x]
         triangles = np.vstack((triangles, np.array(triangles)[:, ::-1] + n))
-        values = np.tile(values, 2) / 1e3
+        values = np.tile(values, 2) / (1e3 if key == "bushing" else 1)
     grid = Triangulation(x, y, triangles)
     fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
     axes = fig.add_axes([.02, .26, .96, .72])

@@ -57,3 +57,17 @@ test('flow lessons select native cells and signed recovered curl only on a compa
   assert.equal(signed.spec.source.name, 'z')
   assert.equal(signed.spec.source.derived, true)
 })
+
+test('metering sleeve pairs the axial component with pressure on the selected mesh', () => {
+  const fields = [{name: 'velocity', mesh: 'grid', hash: 'v', dimension: 2, association: 'point',
+    components: ['x', 'y'], unit: 'm/s'}]
+  const load = () => tutorialAnalyses('metering-sleeve', {fields}, 'run', 'archive', 42)
+  fields.push({...fields[0], name: 'pressure', components: [], unit: 'Pa', mesh: 'other', hash: 'p'})
+  assert.equal(load().length, 1)
+  fields[1].mesh = 'grid'
+  const [gap, land] = load()
+  assert.equal(gap.spec.source.name, 'y')
+  assert.equal(land.spec.source.checksum, 'p')
+  assert.deepEqual(land.spec.end_m, [.0045,.036,0])
+  assert.equal(land.spec.count, 109)
+})

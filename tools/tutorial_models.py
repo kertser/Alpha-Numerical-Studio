@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "metering-sleeve": Tutorial(
+        "Annular metering sleeve", "Creeping Flow", "Axisymmetric Stokes", 18,
+        "Estimate leakage through the clearance between a tapered spool and a sleeve. The two relief grooves "
+        "and both shoulders are included. Only the oil passage is modelled. The spool is fixed and concentric.",
+        "At 12 Pa expect about 3.03 × 10⁻⁸ m³/s (1.82 mL/min). Peak axial speed across the land is "
+        "about 1.6 mm/s. The wall-to-wall gap is 1 mm. A fully developed annulus using the whole 12 Pa "
+        "over the 12 mm land alone predicts 2.36 mL/min. Only about 9.3 Pa is spent along the land. "
+        "The remaining pressure drop occurs in the shoulders and the wider passages.",
+        ("Inspect Oil passage with relief grooves. X is radius and Y is axial position. The region begins "
+         "at a positive radius, so there is no boundary on the axis.",
+         "Check the supply pressure drive, the zero-pressure return and the 0.06 Pa·s viscosity. "
+         "Mesh and solve. In Results open Boundary flow and pressure. Choose mL/min and compare inlet and outlet.",
+         "Select Velocity, plot the field and choose Mirror about axis. View both sides of the oil film. "
+         "The flow totals already include the full revolution.",
+         "Under Fields & probes choose Tutorial plot · Land clearance and Evaluate. Check the no-slip "
+         "ends and the peak at about 0.5 mm across the gap.",
+         "Evaluate Pressure along sleeve. Read the pressure at 12 and 24 mm along the profile. "
+         "Explain why treating the central land as the entire resistance overestimates leakage.",
+         "Refine the maximum and minimum mesh sizes to 0.12 and 0.06 mm. Repeat the flow check. "
+         "For a separate sensitivity test halve drive and check the linear response of the Stokes model."),
+        "metering-sleeve", "Intermediate", "Engineering tutorials",
+    ),
     "solar-trough": Tutorial(
         "Faceted light concentrator", "Ray Optics and Surface Photochemistry", "Ray tracing", 25,
         "Concentrate a parallel two-colour beam onto a coated strip. Sixteen mirror facets trace a parabola "
@@ -541,6 +563,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "metering-sleeve": ("spf", .036, .006, None),
         "solar-trough": ("optics", .08, .032, .020),
         "gas-mixer": ("spf", .04, .016, .004),
         "thermal-flexure": ("ht", .036, .012, .002),
@@ -578,7 +601,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -591,7 +614,13 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "solar-trough":
+    if key == "metering-sleeve":
+        edit("parameters", rows=[dict(name="gap", expr="1[mm]"), dict(name="landR", expr="5[mm]-gap"),
+                                 dict(name="drive", expr="12[Pa]")])
+        outline([(2.5,0),(5,0),(5,2),(6,3),(6,6),(5,7),(5,29),(6,30),(6,33),(5,34),
+                 (5,36),(2.5,36),(2.5,28),("landR",24),("landR",12),(2.5,8)],
+                title="Oil passage with relief grooves")
+    elif key == "solar-trough":
         edit("parameters", rows=[dict(name="receiverHeight", expr="22[mm]"),
                                  dict(name="halfStrip", expr="5[mm]"), dict(name="mirrorR", expr="0.94"), dict(name="sag", expr="25[mm]/88")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Trough profile")
@@ -844,7 +873,14 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "solar-trough":
+    if key == "metering-sleeve":
+        edit("configure-flow", formulation="stokes")
+        def ports(y):
+            return [e["number"] for e in build["entities"]["boundary"]
+                    if max(abs(e["bounds"][i]-y) for i in (1,4)) < 1e-9]
+        feed, drain = ports(0), ports(.036)
+        require(len(feed) == len(drain) == 1 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "solar-trough":
         walls = [f for f in build["entities"]["boundary"] if f["bounds"][5] - f["bounds"][2] > .01999]
         facets = [f["number"] for f in walls if f["bounds"][4] < .019]
         aperture = [f["number"] for f in walls if f["bounds"][1] > .03199]
@@ -880,7 +916,11 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "solar-trough":
+    if key == "metering-sleeve":
+        assign("material", [1], rho="870[kg/m^3]", mu="0.06[Pa*s]")
+        named(assign("spf.inlet", feed, "pressure", p0="drive"), "Supply")
+        named(assign("spf.outlet", drain, "normal", p0="0[Pa]"), "Return")
+    elif key == "solar-trough":
         assign("optics.medium", [], n="1", scattering="0[1/m]", g="0")
         named(assign("optics.surfsrc", aperture, power="1.6[W]"), "Parallel illumination")
         named(assign("optics.finish", facets, "mirror", R="mirrorR"), "Faceted mirror")
@@ -1111,7 +1151,7 @@ def author(service, key):
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
     if interface != "optics" and key != "flow-cell":
-        mesh = {"gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
+        mesh = {"metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

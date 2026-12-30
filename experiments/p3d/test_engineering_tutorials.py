@@ -1008,3 +1008,51 @@ def test_solar_trough(tmp_path):
         assert not a.science()["diagnostics"]
         check_receiver(a, run_job(a, "trace-rays", study=study), 25)
         check_receiver(a, initial, 22)
+
+
+def verify_sleeve(a, job):
+    result = job["result"]
+    flow = result["elmer_balance"]
+    assert result["convergence"] == "converged" and flow["revolved"]
+    assert abs(flow["net_outward"]) < 1e-12
+    rate = sum(max(0., edge["outward"]) for edge in flow["boundaries"])
+    assert rate * 60e6 == pytest.approx(1.82, rel=.01)  # mL/min
+
+    def profile(field, quantity, start, end):
+        descriptor = next(f for f in result["fields"] if f["name"] == field)
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      name=quantity, field=field, checksum=descriptor["hash"], mesh=descriptor["mesh"],
+                      derived=False)
+        spec = dict(kind="profile", source=source, count=109, start_m=start, end_m=end)
+        report = a.call("evaluate-analysis", spec=spec)["primary"]
+        return np.array([sample["value"] for sample in report["samples"]])
+
+    speed = profile("velocity", "y", [.004,.018,0], [.005,.018,0])
+    pressure = profile("pressure", "pressure", [.0045,0,0], [.0045,.036,0])
+    assert pressure[36] - pressure[72] == pytest.approx(9.30, abs=.1)
+    # Local annular Poiseuille solution away from both shoulders. Measure the
+    # pressure gradient in the central 6 mm to exclude expansion/entry losses.
+    grad = np.polyfit(np.arange(45,64)/3000, pressure[45:64], 1)[0]
+    inner, outer = .004, .005
+    r = np.linspace(inner, outer, len(speed))
+    expected = -grad/(4*.06)*(outer**2-r**2-(outer**2-inner**2)*np.log(outer/r)/np.log(outer/inner))
+    return rate, np.linalg.norm(expected-speed)/np.linalg.norm(expected)
+
+
+def test_metering_sleeve(tmp_path):
+    with Service.blank(tmp_path/"sleeve") as service:
+        author(service, "metering-sleeve")
+        a = Author(service)
+        a.shape = info = a.science()
+        size = next(row["node"] for row in info["rows"] if row["kind"] == "mesh.size")
+
+        def solve():
+            mesh = run_job(a, "generate-mesh", component=info["component"])
+            return run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+
+        coarse = solve()
+        a.assign("mesh.size", node=size, hmax=".12[mm]", hmin=".06[mm]", hcurve=".2")
+        fine_rate, fine_error = verify_sleeve(a, solve())
+        rate, error = verify_sleeve(a, a.call("run", run=coarse["run"]))
+        assert fine_rate == pytest.approx(rate, rel=.005, abs=0)
+        assert fine_error < .015 and fine_error < error < .03
