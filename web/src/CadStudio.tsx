@@ -786,7 +786,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (openedModel.current || !info) return
     openedModel.current = true
     if (base !== initial.revision || asset || scene || restoredReport ||
-        scientific?.area === 'Results' || scientific?.area === 'Study') return
+        scientific?.area === 'Results') return
     restorePreparedGeometry()
   }, [info])
   function go(id: string, fresh?: CadNode, field?: string) {
@@ -805,7 +805,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
       if (area !== 'Results' && area !== 'Study') returnToGeometry()
-      else geometryIntent.current++
+      else if (area === 'Results') geometryIntent.current++
       if (area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
         showAsset(lastResult.layer)
     }
@@ -1715,7 +1715,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     disarm()
     insert('')
     if (context.area !== 'Results' && context.area !== 'Study') returnToGeometry()
-    else geometryIntent.current++
+    else if (context.area === 'Results') geometryIntent.current++
     if (context.area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
       showAsset(lastResult.layer)
     openScience(context)

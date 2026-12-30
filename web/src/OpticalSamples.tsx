@@ -62,7 +62,7 @@ export function SpectrumChart({
   const [width, resize] = useState(400)
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width) resize(Math.max(280, Math.floor(entry.contentRect.width)))
+      if (entry.contentRect.width) resize(Math.max(220, Math.floor(entry.contentRect.width)))
     })
     observer.observe(container.current!)
     return () => observer.disconnect()

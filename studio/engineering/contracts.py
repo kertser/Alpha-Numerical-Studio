@@ -335,7 +335,16 @@ class StaticExposure(Record):
     quantity: Literal["fluence", "absorbed_volume", "incident", "absorbed_surface"]
 
 
+class OpticalLoss(Record):
+    quantity: Literal["absorption_per_m", "kappa"]
+    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
+    samples_nm: Annotated[list[Annotated[list[Annotated[int | float, Field(ge=0, le=1e9)]],
+                                         Field(min_length=2, max_length=2)]],
+                          Field(min_length=2, max_length=4096)]
+
+
 class OpticalParameters(Record):
+    loss: OpticalLoss | None = None
     exposure: StaticExposure | None = None
     interval: SpectralInterval | None = None
     lines: Annotated[list[OpticalLine], Field(min_length=1, max_length=16)]

@@ -14,6 +14,7 @@ import {
   overrides,
   parseDraft,
   parseIndexRows,
+  parseLossRows,
   schema,
 } from './materials.ts'
 
@@ -165,4 +166,10 @@ test('personal index tables retain SI properties and are checked again at import
     assert.throws(() => parseIndexRows(text))
   for (const rows of [[[1, 1], [1, 2]], [[0, 1], [2, 1]], [[1, '2'], [2, 1]], Array(4097).fill([1, 1])])
     assert.throws(() => parseDraft({ ...specimen, index_nm: rows }, inputs))
+})
+
+test('independent spectral attenuation accepts zero, rejects missing or ambiguous values', () => {
+  assert.deepEqual(parseLossRows('400,0\r\n500\t1.2e-7'), [[400,0],[500,1.2e-7]])
+  for (const row of ['400,2','0,1','500,','500,0x20','500,-1','500,1,2','500,1e999','500,1e10'])
+    assert.throws(() => parseLossRows('400,1\n'+row))
 })

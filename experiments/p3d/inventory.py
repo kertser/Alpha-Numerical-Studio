@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular Cartesian end faces.")
 
 
+def record_bulk_loss(rows):
+    for key in ("node:optics.medium", "register:O2"):
+        row = rows[key]
+        row["implementation"] = [*row["implementation"], "web/src/OpticalStudy.tsx"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_independent_spectral_loss"
+        row["interaction"] += " and web/qualify-optics.mjs PROJECT loss"
+        row["limitation"] += " Independent spectral absorption or extinction applies to bulk loss only."
+
+
 def record_volume_phase(rows):
     for key in ("node:optics.medium", "register:O2"):
         row = rows[key]
@@ -1155,6 +1164,7 @@ def inventory(main, extended, baseline):
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])
+    record_bulk_loss(ledger["rows"])
     return ledger
 
 

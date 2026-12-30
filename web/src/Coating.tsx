@@ -31,11 +31,11 @@ export function coatingInput(draft: FinishDraft): OpticalCoating {
 export function Coating({ value, change }: { value: FinishDraft; change: (draft: FinishDraft) => void }) {
   const { layers } = value
   return (
-    <fieldset>
+    <fieldset className="engineering-form property-series">
       <legend>Thin films and angular scattering</legend>
       <p>List layers from the exterior toward the substrate. Indices are constant across spectral lines.</p>
       {layers.map((row, i) => (
-        <fieldset key={i}>
+        <fieldset key={i} className="series-entry">
           <legend>Layer {i + 1}</legend>
           {(['n', 'k', 'thickness_nm'] as const).map((key) => (
             <label key={key}>

@@ -613,3 +613,42 @@ def test_volume_phase(tmp_path):
         assert abs(report["balance"]["closure_W"]) < 1e-10
         a.assign("optics.medium", n="1", scattering="10[1/m]", g=".35")
         assert phase() is None
+
+
+def test_independent_spectral_loss(tmp_path):
+    path = tmp_path/"attenuation"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.assign("optics.surfsrc", [1], power="1[W]")
+        a.assign("optics.detector", [6])
+        study = a.science()["study"]
+        interval = dict(minimum_nm=400, maximum_nm=600, width_nm=100, interpretation="density", reference="full")
+        loss = dict(quantity="kappa", samples_nm=[[400,1e-7],[500,3e-7],[600,5e-7]], citation="Synthetic test")
+
+        def configure(table, absorption=0):
+            a.edit("configure-optics", study=study, loss=table, interval=interval, packets=8000,
+                   batches=8, seed=1, threads=2, mesh_size=5, grid=[10,1,1],
+                   lines=[dict(wavelength_nm=w, weight=1, absorption_per_m=absorption) for w in [390,610]])
+
+        for samples in ([[400,0],[400,1]], [[420,0],[600,1]], [[0,0],[600,1]]):
+            with pytest.raises(Error, match="invalid-optical-loss"):
+                configure(loss | dict(samples_nm=samples))
+        with pytest.raises(Error, match="conflicting-optical-loss"):
+            configure(loss, 1)
+        for table, expected in [
+            (loss | dict(quantity="absorption_per_m", samples_nm=[[400,0],[500,4],[600,12]]), np.array([2.,8.])),
+            (loss, 4*np.pi*np.array([2e-7,4e-7])/np.array([450e-9,550e-9])),
+        ]:
+            configure(table)
+            report = run_job(a, "trace-rays", study=study)["result"]["optical"]
+            assert report["loss"]["citation"] == loss["citation"]
+            np.testing.assert_allclose(report["loss"]["absorption_per_m"], expected, rtol=1e-12)
+            transmission = np.mean(np.exp(-.1*expected))*200/220
+            assert report["detectors"][0]["power"] == pytest.approx(transmission, rel=5e-9)
+    with Service(path) as service:
+        assert Author(service).science()["optical"]["loss"] == loss

@@ -6,6 +6,7 @@ import { start, localPage } from './launch.mjs'
 
 const root = process.argv[2]
 const dose = process.argv[3] === 'dose'
+const loss = process.argv[3] === 'loss'
 const bands = process.argv[3] === 'bands'
 const tabulated = process.argv[3] === 'table'
 const glass = tabulated || process.argv[3] === 'glass'
@@ -247,6 +248,21 @@ try {
             },
   ))
     await panel.locator('input[name="' + key + '"]').fill(String(value))
+  if (loss) {
+    const mode = panel.getByLabel('Medium absorption')
+    await mode.selectOption('absorption_per_m')
+    await panel.getByLabel('Data source').fill('Synthetic slab test')
+    const table = panel.getByLabel('Wavelength (nm), μₐ')
+    await table.fill('400,15\n500,5\n600,0')
+    await button('Apply ray settings').click()
+    await panel.getByText(/must cover 450–650 nm/).waitFor()
+    await mode.selectOption('kappa')
+    await mode.selectOption('absorption_per_m')
+    assert.equal(await table.inputValue(), '400,15\n500,5\n600,0')
+    await table.fill('400,15\n500,5\n600,0\n700,0')
+    await panel.getByLabel('Bulk loss spectrum').scrollIntoViewIfNeeded()
+    if (process.env.P3D_LOSS) await page.screenshot({ path: process.env.P3D_LOSS })
+  }
   await button('Apply ray settings').click()
   await saved()
   await panel.getByText('Solve', { exact: true }).click()
@@ -279,6 +295,10 @@ try {
             : /Absorbed in medium · 0.37927233 W/,
     )
     .waitFor()
+  if (loss) {
+    await report.getByText(/Bulk loss from μₐ · Synthetic slab test/).waitFor()
+    await report.getByText(/450 nm .*μₐ 10.0000/).waitFor()
+  }
   if (bands) await report.getByText(/610–650 nm · centre 630 nm · 0.1333333 W emitted/).waitFor()
   if (dose) {
     await report.getByText(/Mean 3103.638 J\/m\^2/).waitFor()

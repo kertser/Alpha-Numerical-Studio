@@ -84,6 +84,18 @@ def profile():
                 compiler=None if packaged else digest(optical_native.compiler_path().read_bytes()))
 
 
+def absorption_samples(loss, wavelengths):
+    # Interpolate the supplied quantity, then convert kappa at the actual
+    # wavelength. Interpolating already converted coefficients changes the law.
+    from studio.core.optics import Material
+    key = "kappa" if loss["quantity"] == "kappa" else "absorption"
+    try:
+        material = Material(**{key: loss["samples_nm"]})
+        return material.coefficients(wavelengths)[:, 1]
+    except ValueError as exc:
+        raise Error("invalid-optical-loss", reason=str(exc)) from exc
+
+
 def configure(step, settings: OpticalParameters):
     wavelengths = [line.wavelength_nm for line in settings.lines]
     require(wavelengths == sorted(set(wavelengths)), "increasing-wavelengths-required")
@@ -112,6 +124,12 @@ def configure(step, settings: OpticalParameters):
     else:
         require(all(r.weight > 0 for r in settings.lines), "empty-optical-line")
         step.props["spectral_mode"] = "legacy"
+    if settings.loss:
+        loss = settings.loss
+        require(loss.citation.strip() and not any(line.absorption_per_m for line in settings.lines),
+                "conflicting-optical-loss")
+        targets = [lo, *centres, hi] if interval else wavelengths
+        absorption_samples(loss.model_dump(), targets)
     step.meta["optical"] = settings.model_dump(exclude={"study", "op"})
     step.props.update(wavelengths=" ".join(map(str, wavelengths)), packets=settings.packets,
                       batches=settings.batches, seed=settings.seed, threads=settings.threads,
@@ -273,8 +291,14 @@ def bind(model, inputs, work):
                 output.write(data)
             node.props["file"] = str(path)
         if node.kind == "optics.medium":
-            node.props.update(src="user", absorption=json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
-                              for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
+            loss = step.meta["optical"].get("loss")
+            node.props.update(src="user", kappa="", absorption="0")
+            if loss:
+                key = "kappa" if loss["quantity"] == "kappa" else "absorption"
+                node.props[key] = json.dumps(loss["samples_nm"])
+            else:
+                node.props["absorption"] = (json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
+                                            for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
         if node.kind in ("optics.surfsrc", "optics.regsrc"):
             if interval:
                 node.props.update(spectrum_mode=interval["interpretation"], power_reference=interval["reference"])
@@ -352,6 +376,10 @@ def measure(model, intent, work, folder, cancel):
                                      max_standard_error=float(error.max())),
                    kernel=digest(optical_native.library_path().read_bytes()),
                    mesh_hash=digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()))
+    loss = ray_optics.raytrace_step(model.studies()[0]).meta["optical"].get("loss")
+    if loss:
+        optical["loss"] = dict(quantity=loss["quantity"], citation=loss["citation"],
+                               absorption_per_m=absorption_samples(loss, result.wavelengths_nm).tolist())
     return dict(artifact=digest(blob), optical=optical,
                 mesh=dict(nodes=len(mesh.points), elements=len(mesh.tetrahedra), order=1)), blob
 

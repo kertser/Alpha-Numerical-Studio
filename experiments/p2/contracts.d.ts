@@ -607,6 +607,17 @@ export type Lines = [OpticalLine, ...OpticalLine[]];
 export type AbsorptionPerM = number | number;
 export type WavelengthNm = number | number;
 export type Weight = number | number;
+export type Citation2 = string;
+export type Quantity1 = "absorption_per_m" | "kappa";
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesNm = [
+  [number | number, number | number],
+  [number | number, number | number],
+  ...[number | number, number | number][]
+];
 export type MeshSize = number;
 export type Packets = number;
 export type Power = string;
@@ -895,7 +906,7 @@ export type Artifact2 = string;
 export type Band1 = number | null;
 export type Op67 = "optical-volume";
 export type Project33 = string;
-export type Quantity1 = "fluence_rate" | "absorbed_power_density";
+export type Quantity2 = "fluence_rate" | "absorbed_power_density";
 export type Run6 = string;
 export type Version33 = 1;
 export type Artifact3 = string;
@@ -1732,6 +1743,7 @@ export interface WindowIllumination {
   grid: Grid;
   interval?: SpectralInterval | null;
   lines: Lines;
+  loss?: OpticalLoss | null;
   mesh_size: MeshSize;
   packets: Packets;
   power: Power;
@@ -1755,6 +1767,11 @@ export interface OpticalLine {
   absorption_per_m: AbsorptionPerM;
   wavelength_nm: WavelengthNm;
   weight: Weight;
+}
+export interface OpticalLoss {
+  citation: Citation2;
+  quantity: Quantity1;
+  samples_nm: SamplesNm;
 }
 export interface ConfigureCoupling {
   iterations: Iterations;
@@ -1893,6 +1910,7 @@ export interface OpticalSettings {
   grid: Grid1;
   interval?: SpectralInterval | null;
   lines: Lines1;
+  loss?: OpticalLoss | null;
   mesh_size: MeshSize1;
   op: Op48;
   packets: Packets1;
@@ -2076,7 +2094,7 @@ export interface OpticalVolume {
   band?: Band1;
   op: Op67;
   project: Project33;
-  quantity: Quantity1;
+  quantity: Quantity2;
   run: Run6;
   version: Version33;
 }
@@ -2479,12 +2497,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project59;
-  quantity: Quantity2;
+  quantity: Quantity3;
   revision: Revision15;
   run: Run21;
   study: Study19;
 }
-export interface Quantity2 {
+export interface Quantity3 {
   association: Association1;
   components: Components;
   configuration: Configuration;

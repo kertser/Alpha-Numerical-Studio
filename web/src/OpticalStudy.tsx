@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import type { OpticalSettings } from '../../experiments/p2/contracts'
+import { useState, useMemo } from 'react'
+import { SpectrumChart } from './OpticalSamples'
+import { parseLossRows } from './materials'
+import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contracts'
 
 export type TraceSettings = Omit<OpticalSettings, 'op' | 'study'>
 export type TraceReport = {
+  loss?: Pick<OpticalLoss, 'quantity' | 'citation'> & { absorption_per_m: number[] }
   exposure?: {
     label: string
     duration_s: number
@@ -56,6 +59,30 @@ export function OpticalStudy({
   const [scoring, setScoring] = useState(settings.exposure?.scoring || '')
   const [automatic, setAutomatic] = useState(!!settings.interval)
   const [rows, setRows] = useState(settings.lines.map((line) => ({ ...line })))
+  const [mode, setMode] = useState<OpticalLoss['quantity'] | 'lines'>(settings.loss?.quantity ?? 'lines')
+  const [drafts, setDrafts] = useState(() => {
+    const saved = settings.loss
+    const blank = { citation: '', text: '' }
+    return {
+      absorption_per_m: blank,
+      kappa: blank,
+      ...(saved && {
+        [saved.quantity]: {
+          citation: saved.citation,
+          text: saved.samples_nm.map((row) => row.join('\t')).join('\n'),
+        },
+      }),
+    }
+  })
+  const draft = mode === 'lines' ? undefined : drafts[mode]
+  const table = useMemo(() => {
+    if (!draft?.text.trim()) return {}
+    try {
+      return { rows: parseLossRows(draft.text) }
+    } catch (e) {
+      return { error: (e as Error).message }
+    }
+  }, [draft?.text])
   const [issue, setIssue] = useState('')
   const controls = [
     ['packets', 'Packets', 100, 1000000],
@@ -67,7 +94,12 @@ export function OpticalStudy({
   return (
     <form
       className="scienceFields"
-      onChange={() => dirty(true)}
+      onChange={(e) => {
+        if (!(e.target as HTMLElement).closest('.mlSpectrum')) {
+          dirty(true)
+          setIssue('')
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
@@ -75,18 +107,32 @@ export function OpticalStudy({
         const lines = rows.map((_, i) => ({
           wavelength_nm: read('wave' + i),
           weight: read('weight' + i),
-          absorption_per_m: read('abs' + i),
+          absorption_per_m: mode === 'lines' ? read('abs' + i) : 0,
         }))
         if (lines.some((line, i) => i > 0 && line.wavelength_nm <= lines[i - 1].wavelength_nm))
           return setIssue('Enter increasing wavelengths without duplicates.')
         if (read('packets') % read('batches'))
           return setIssue('Choose a packet count divisible by the number of batches.')
+        let loss: OpticalLoss | null = null
+        if (mode !== 'lines') {
+          const citation = drafts[mode].citation.trim()
+          if (!citation) return setIssue('Add a source for the loss data.')
+          if (!table.rows) return setIssue(table.error || 'Paste the loss table.')
+          const lo = automatic ? read('minimum_nm') : lines[0].wavelength_nm
+          const hi = automatic ? read('maximum_nm') : lines.at(-1)!.wavelength_nm
+          if (lo < table.rows[0][0] || hi > table.rows.at(-1)![0])
+            return setIssue(
+              'The loss table must cover ' + lo + '–' + hi + ' nm. Extend it or adjust the spectrum.',
+            )
+          loss = { quantity: mode, citation, samples_nm: table.rows }
+        }
         const grid: TraceSettings['grid'] = [read('x'), read('y'), read('z')]
         if (grid[0] * grid[1] * grid[2] > 65536) return setIssue('Use at most 65,536 fluence cells.')
         setIssue('')
         void commit({
           op: 'configure-optics',
           study,
+          loss,
           exposure: scoring
             ? {
                 duration_s: read('duration_s'),
@@ -120,7 +166,7 @@ export function OpticalStudy({
         })
       }}
     >
-      <fieldset disabled={locked}>
+      <fieldset className="engineering-form property-series" disabled={locked}>
         <legend>Source spectrum</legend>
         <label>
           <input type="checkbox" checked={automatic} onChange={(e) => setAutomatic(e.target.checked)} />
@@ -164,14 +210,22 @@ export function OpticalStudy({
               </label>
             ))}
             <p>
-              Use up to 16 bands within the sample range. Absorption is interpolated at each band centre.
-              Measured ray tables require discrete wavelengths.
+              Use up to 16 bands within the sample range. Material properties are evaluated at each band
+              centre. Measured ray tables require discrete wavelengths.
             </p>
           </fieldset>
         )}
         <p>Surface and region sources share the spectrum. Absorption applies throughout the medium.</p>
+        <label>
+          Medium absorption
+          <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <option value="lines">Absorption per source sample</option>
+            <option value="absorption_per_m">Absorption μₐ (1/m) from table</option>
+            <option value="kappa">Extinction κ (1) from table</option>
+          </select>
+        </label>
         {rows.map((row, i) => (
-          <fieldset key={i}>
+          <fieldset key={i} className="series-entry">
             <legend>
               {automatic ? 'Sample' : 'Line'} {i + 1}
             </legend>
@@ -199,9 +253,10 @@ export function OpticalStudy({
                 defaultValue={row.weight}
               />
             </label>
-            <label>
+            <label style={mode === 'lines' ? undefined : { display: 'none' }}>
               Absorption (1/m)
               <input
+                disabled={mode !== 'lines'}
                 name={'abs' + i}
                 type="number"
                 required
@@ -216,11 +271,14 @@ export function OpticalStudy({
         {rows.length < 16 && (
           <button
             type="button"
-            onClick={() => {
+            onClick={event => {
+              const last = event.currentTarget.form?.elements.namedItem('wave' + (rows.length - 1))
+              const wavelength = last instanceof HTMLInputElement && last.valueAsNumber > 0
+                ? last.valueAsNumber : rows[rows.length - 1].wavelength_nm
               setRows([
                 ...rows,
                 {
-                  wavelength_nm: rows[rows.length - 1].wavelength_nm + 100,
+                  wavelength_nm: wavelength + 100,
                   weight: 1,
                   absorption_per_m: 0,
                 },
@@ -241,6 +299,50 @@ export function OpticalStudy({
           >
             {automatic ? 'Remove last sample' : 'Remove last line'}
           </button>
+        )}
+        {mode !== 'lines' && draft && (
+          <fieldset>
+            <legend>Bulk optical loss</legend>
+            <label>
+              Data source
+              <input
+                required
+                maxLength={480}
+                value={draft.citation}
+                onChange={(e) => setDrafts({ ...drafts, [mode]: { ...draft, citation: e.target.value } })}
+              />
+            </label>
+            <label>
+              {mode === 'kappa' ? 'Wavelength (nm), κ (1)' : 'Wavelength (nm), μₐ (1/m)'}
+              <textarea
+                required
+                rows={4}
+                spellCheck={false}
+                value={draft.text}
+                onChange={(e) => setDrafts({ ...drafts, [mode]: { ...draft, text: e.target.value } })}
+              />
+            </label>
+            <small>
+              Paste two columns without headers in increasing wavelength order. Linear interpolation only.
+              {mode === 'kappa' && ' μₐ = 4πκ/λ with λ in metres. Interfaces still use real n.'}
+            </small>
+            {table.error && <p role="alert">{table.error}</p>}
+            {table.rows && (
+              <SpectrumChart
+                key={mode}
+                samples={{ columns: [mode], rows: table.rows }}
+                unit="nm"
+                property={
+                  mode === 'kappa'
+                    ? { label: 'Extinction κ', unit: '1' }
+                    : { label: 'Absorption μₐ', unit: '1/m' }
+                }
+                ariaLabel="Bulk loss spectrum"
+                fileName={mode}
+                sampleLabel="Input samples"
+              />
+            )}
+          </fieldset>
         )}
         <fieldset>
           <legend>Static optical dose</legend>
@@ -308,7 +410,7 @@ export function OpticalStudy({
           </label>
         ))}
         {issue && <p role="alert">{issue}</p>}
-        <button type="submit">Apply ray settings</button>
+        <button type="submit" className="primary">Apply ray settings</button>
       </fieldset>
     </form>
   )
@@ -381,6 +483,11 @@ export function OpticalReport({ report }: { report: TraceReport }) {
         </section>
       ))}
       <h4>Ray power balance</h4>
+      {report.loss && (
+        <p>
+          Bulk loss from {report.loss.quantity === 'kappa' ? 'κ' : 'μₐ'} · {report.loss.citation}
+        </p>
+      )}
       {report.wavelengths_nm.map((w, i) => (
         <p key={i}>
           {report.edges_nm && (
@@ -389,6 +496,7 @@ export function OpticalReport({ report }: { report: TraceReport }) {
             </>
           )}
           {w} nm · {report.emitted_W[i].toPrecision(7)} W emitted
+          {report.loss && <> · μₐ {report.loss.absorption_per_m[i].toPrecision(6)} 1/m</>}
         </p>
       ))}
       <p>Emitted · {b.emitted_W.toPrecision(8)} W</p>

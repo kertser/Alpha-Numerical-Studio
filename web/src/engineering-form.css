@@ -229,3 +229,54 @@ fieldset.engineering-form > legend {
     max-inline-size: 9ch;
   }
 }
+
+/* Repeated optical inputs use the property pane width, independent of the window. */
+.property-series fieldset {
+  min-inline-size: 0;
+  border: 0;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+.property-series fieldset > legend {
+  box-sizing: border-box;
+  padding-inline: 0;
+  padding: var(--gap) 0 0;
+  border-block-start: 1px solid var(--line);
+  inline-size: 100%;
+  color: var(--heading);
+  font-weight: 600;
+}
+.property-series fieldset > label,
+.property-series > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  margin-block: var(--gap);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.property-series label:has(> input[type='checkbox']) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.property-series label > :is(textarea, select, input[type='number']) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.property-series textarea {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  resize: vertical;
+}
+.property-series .mlSpectrum {
+  margin-block-start: var(--gap);
+}
+.property-series :is(h4, p) {
+  margin-block: var(--gap);
+}
+@container engineering-form (min-width: 260px) {
+  .property-series .series-entry > label,
+  .property-series > label:has(> input[type='number']) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(6rem, 1fr);
+    gap: var(--gap);
+  }
+}
