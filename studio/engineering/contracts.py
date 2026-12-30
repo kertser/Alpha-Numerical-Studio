@@ -511,6 +511,16 @@ class InletTurbulence(Record):
     dissipation: Annotated[int | float, Field(gt=0, le=1e18)] | None = None
 
 
+class PersonalCard(Record):
+    name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
+    grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
+    conditions: Annotated[str, Field(max_length=200, pattern=r"^[^\x00-\x1f]*$")]
+    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
+    properties: dict[Key, Annotated[str, Field(max_length=60)]]
+    index_nm: Annotated[list[Annotated[list[Annotated[int | float, Field(gt=0, le=1e12)]], Field(min_length=2, max_length=2)]],
+                        Field(min_length=2, max_length=4096)] | None = None
+
+
 class Assignment(Record):
     inlet_turbulence: InletTurbulence | None = None
     electrode: Id | None = None
@@ -547,6 +557,7 @@ class Assignment(Record):
     algorithm: Literal["1", "4", "10"] | None = None
     library: Label | None = None
     custom: MaterialOrigin | None = None
+    index_card: PersonalCard | None = None
     fields: dict[Key, Expression] = {}
 
 
@@ -792,14 +803,6 @@ class RemoveAnalysis(Request):
     key: Id
     analysis: Id
     previous: Revision
-
-
-class PersonalCard(Record):
-    name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^/\\\x00-\x1f]+$")]
-    grade: Annotated[str, Field(max_length=120, pattern=r"^[^\x00-\x1f]*$")]
-    conditions: Annotated[str, Field(max_length=200, pattern=r"^[^\x00-\x1f]*$")]
-    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
-    properties: dict[Key, Annotated[str, Field(max_length=60)]]
 
 
 class PersonalLibrary(Request):

@@ -33,7 +33,7 @@ import { selectedFrames, type SavedFrame } from './seriesPlayback'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
-import { editable, overrides, type Choice, type NativeCard } from './materials'
+import { editable, overrides, type Choice, type NativeCard, type Property } from './materials'
 import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
@@ -78,7 +78,7 @@ type Spec = {
     dimension: string
   }[]
 }
-type OpticalIndex = { provenance: string; wavelength: number[] | null }
+type OpticalIndex = { index_card?: Choice['indexCard']; provenance: string; wavelength: number[] | null }
 type Input = {
   inlet_turbulence?: Assignment['inlet_turbulence']
   electrode?: string
@@ -103,6 +103,7 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 export type Info = {
+  material_fields: Property[]
   output_schedule?: Schedule | null
   physics_lifecycle?: Record<string, { enabled: boolean; effects: string[] }>
   guided?: GuidedDimension[]
@@ -616,6 +617,7 @@ export function Science({
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
   const [lib, source] = useState('')
+  const [indexCard, setIndexCard] = useState<Choice['indexCard']>()
   const [custom, origin] = useState<Choice['custom']>()
   const baseline = (key: string) =>
     key && key === saved?.source?.library
@@ -751,6 +753,7 @@ export function Science({
           : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
     )
     source(library)
+    setIndexCard(row?.dispersion?.index_card)
     origin(row?.source?.custom)
     setRepair(false)
     const bound = row?.assignment?.named
@@ -861,7 +864,9 @@ export function Science({
       clearTimeout(timer)
     }
   }, [client, run, running?.run])
-  function save() {
+  function save(opticalChoice?: Choice) {
+    const selectedLibrary = opticalChoice ? opticalChoice.library : lib
+    const selectedIndex = opticalChoice ? opticalChoice.indexCard : indexCard
     if (!info) return
     fail('')
     try {
@@ -870,7 +875,7 @@ export function Science({
         const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
         const fields = Object.fromEntries(
           Object.entries(inputs)
-            .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && lib && key === 'n'))
+            .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && selectedLibrary && key === 'n'))
             .map(([k, v]) => [
               k,
               written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
@@ -895,7 +900,8 @@ export function Science({
           node,
           fields: spec.kind === 'material' ? overrides(fields, baseline(lib)) : fields,
           custom,
-          library: lib || null,
+          library: selectedIndex ? null : selectedLibrary || null,
+          index_card: selectedIndex,
           named: named || null,
           repair_named: !named && repair ? row?.review?.named : undefined,
           numbers: ids,
@@ -1006,7 +1012,10 @@ export function Science({
     })
     if (vector.every(Number.isFinite)) return { area, vector }
   })()
-  const indexData = row?.dispersion?.name === lib ? row.dispersion : info?.indices?.[lib]
+  const indexData = indexCard?.index_nm
+    ? { wavelength: [indexCard.index_nm[0][0], indexCard.index_nm.at(-1)![0]],
+        provenance: [indexCard.citation, indexCard.conditions, 'Personal table · linear interpolation'].filter(Boolean).join(' · ') }
+    : !row?.dispersion?.index_card && row?.dispersion?.name === lib ? row.dispersion : info?.indices?.[lib]
   function materialIssue() {
     if (spec?.kind !== 'material') return ''
     if (!named && !numbers.trim()) return 'Choose a domain in the model or enter domain numbers to apply.'
@@ -1932,16 +1941,19 @@ export function Science({
                           <MaterialLibrary
                             client={client}
                             info={info}
-                            fields={[]}
-                            current={lib ? 'studio:' + lib : ''}
+                            fields={info.material_fields}
+                            current={indexCard ? 'project:index' : lib ? 'studio:' + lib : ''}
+                            indexSnapshot={indexCard}
                             savedSource={lib}
                             opticalAssignment
                             disabled={locked || converting}
                             domains={info.domains.join(', ')}
                             scopeIssue=""
-                            choose={(choice) => {
+                            choose={(choice, apply) => {
+                              setIndexCard(choice.indexCard)
                               source(choice.library)
                               dirty(true)
+                              if (apply) save(choice)
                               return true
                             }}
                           />
@@ -1949,6 +1961,7 @@ export function Science({
                             <button
                               type="button"
                               onClick={() => {
+                                setIndexCard(undefined)
                                 source('')
                                 dirty(true)
                               }}
@@ -2218,7 +2231,7 @@ export function Science({
                     disabled={locked || converting || incompatiblePick || !!scopeIssue}
                     className="primary"
                     data-apply-input=""
-                    onClick={save}
+                    onClick={() => save()}
                   >
                     Apply input
                   </button>

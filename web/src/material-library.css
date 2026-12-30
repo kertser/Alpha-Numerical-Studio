@@ -542,3 +542,11 @@ dialog.materialLibrary[open] {
   margin-top: var(--gap-sm);
   color: var(--muted);
 }
+.mlEdit textarea {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  resize: vertical;
+  min-width: 0;
+  min-height: 4em;
+  tab-size: 12;
+}

@@ -36,6 +36,7 @@ import {
   nativeCards,
   opticalCard,
   parseDraft,
+  parseIndexRows,
   schema,
   searchText,
   type Card,
@@ -63,6 +64,7 @@ type Props = {
   current: string
   savedSource?: string | null
   snapshot?: Record<string, string>
+  indexSnapshot?: Draft
   addCustom?: boolean
   autoOpen?: boolean
   opticalAssignment?: boolean
@@ -117,9 +119,16 @@ function Results({
   const visible = list.slice(first, first + Math.ceil(window.innerHeight / height) + 10)
   useEffect(() => {
     if (!panel.current) return
-    panel.current.scrollTop = 0
-    scroll(0)
-  }, [list])
+    if (item && panel.current.querySelector('[aria-pressed=true]')) {
+      const row = list.indexOf(item) * height
+      if (row >= panel.current.scrollTop && row + height <= panel.current.scrollTop + panel.current.clientHeight)
+        return
+    }
+    const index = item ? list.indexOf(item) : -1
+    const top = Math.max(0, index * height - Math.floor(panel.current.clientHeight / 2))
+    panel.current.scrollTop = top
+    scroll(panel.current.scrollTop)
+  }, [list, item])
   function navigate(i: number) {
     if (!panel.current || !list[i]) return
     select(list[i])
@@ -165,7 +174,7 @@ function Results({
             <b>{c.name}</b>
             <small>
               {c.category} ·{' '}
-              {c.kind === 'preset' ? 'Preset' : c.kind === 'reference' ? 'Reference' : 'Custom use'}
+              {c.id === 'project:index' ? 'Snapshot' : c.kind === 'preset' ? 'Preset' : c.kind === 'reference' ? 'Reference' : 'Custom use'}
             </small>
           </span>
           {stars.includes(c.id) && <Star className="mlStar" />}
@@ -324,7 +333,7 @@ function Details({
             seriesName={card.name}
             samples={{ columns: [fit.key], rows: tempRows }}
             unit="K"
-            modeled
+            modeled={!card.index_nm}
             property={{ label: fit.label, unit: fit.unit }}
           />
           <p>
@@ -343,7 +352,7 @@ function Details({
           <SpectrumChart
             samples={{ columns: ['n'], rows: card.indexCurve }}
             unit="nm"
-            modeled
+            modeled={!card.index_nm}
             comparison={comparison}
             seriesName={card.name}
           />
@@ -429,6 +438,7 @@ function Library({
   current,
   savedSource,
   snapshot,
+  indexSnapshot,
   domains,
   scopeIssue,
   eligible,
@@ -461,6 +471,7 @@ function Library({
       current = false
     }
   }, [client])
+  const [table, setTable] = useState('')
   const [editing, edit] = useState<Draft>()
   const [original, remember] = useState('')
   const [failure, report] = useState('')
@@ -503,6 +514,14 @@ function Library({
           }))
       : []
     const all = [...native, ...indexOnly, ...drafts.map(customCard), ...extras, ...optics]
+    if (indexSnapshot) all.unshift({
+      ...customCard(indexSnapshot),
+      kind: 'reference',
+      id: 'project:index',
+      name: indexSnapshot.name + ' · Project',
+      category: 'Project materials',
+      note: 'Snapshot of the selected table. Compare with a current personal record.',
+    })
     return all.map((c) => ({
       c,
       text: searchText(c, [...fields, ...extra.filter((e) => !fields.some((f) => e.key === f.key))]),
@@ -515,6 +534,7 @@ function Library({
     optics,
     savedSource,
     snapshot,
+    indexSnapshot,
     opticalAssignment,
     info.indices,
   ])
@@ -525,7 +545,7 @@ function Library({
   const groups = useMemo(() => {
     const counts = new Map<string, Map<string, number>>()
     for (const { c } of cards) {
-      if (hidden.includes(c.id) || ['My materials', 'User materials'].includes(c.category)) continue
+      if (hidden.includes(c.id) || ['My materials', 'User materials', 'Project materials'].includes(c.category)) continue
       const [family, branch] = materialCategory(c.category)
       const branches = counts.get(family) || new Map<string, number>()
       branches.set(branch, (branches.get(branch) || 0) + 1)
@@ -533,6 +553,11 @@ function Library({
     }
     return [...counts].sort(([a], [b]) => a.localeCompare(b))
   }, [cards, hidden])
+  const readyIndex = (c: Card) => !!(c.index_nm || (
+    !c.spectrum && !c.refs &&
+    (c.id.startsWith('studio:') || c.id.startsWith('index:')) &&
+    Object.hasOwn(info.indices || {}, c.name)
+  ))
   const list = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/)
     const rows = cards
@@ -555,7 +580,7 @@ function Library({
                 (folder === 'Favorites' && stars.includes(c.id)) ||
                 (folder === 'Recently used' && recent.includes(c.id)))) &&
           (scope === 'All records' ||
-            (scope === 'Ready for route' && match(c, required, magnetic)) ||
+            (scope === 'Ready for route' && (opticalAssignment ? readyIndex(c) : match(c, required, magnetic))) ||
             (scope === 'Reviewed presets' && c.kind === 'preset') ||
             (scope === 'Optical data' && c.optical) ||
             (scope === 'Thermal data' && (c.properties.k || c.temperatureFits?.length)) ||
@@ -568,7 +593,7 @@ function Library({
       return (
         (c.name.toLowerCase() === query.trim().toLowerCase() ? -10 : 0) +
         (c.kind === 'preset' ? 0 : c.kind === 'custom' ? 1 : c.kind === 'sample' ? 2 : 3) +
-        (match(c, required, magnetic) ? 0 : 4)
+        (opticalAssignment ? (readyIndex(c) ? 0 : 4) : match(c, required, magnetic) ? 0 : 4)
       )
     }
     return rows.sort((a, b) => {
@@ -582,7 +607,7 @@ function Library({
             : 0
       return delta || a.name.localeCompare(b.name)
     })
-  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic])
+  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic, opticalAssignment, info.indices])
   const item = list.find((c) => c.id === selected)
   const [evaluation, setEvaluation] = useState('')
   const [evaluated, setEvaluated] = useState<string[]>()
@@ -595,14 +620,7 @@ function Library({
       ? ''
       : 'Choose at least one eligible domain.'
     : scopeIssue
-  const opticalReady = !!(
-    opticalAssignment &&
-    item &&
-    !item.spectrum &&
-    !item.refs &&
-    (item.id.startsWith('studio:') || item.id.startsWith('index:')) &&
-    Object.hasOwn(info.indices || {}, item.name)
-  )
+  const opticalReady = !!(opticalAssignment && item && readyIndex(item))
   const fits = item ? applicableFits(item, fields) : []
   const fitFields = fields.filter((field) => fits.some((fit) => fit.key === field.key))
   const requiredFits = fitFields.filter((field) => required.includes(field.key))
@@ -611,7 +629,7 @@ function Library({
     !!item &&
     (opticalAssignment
       ? opticalReady
-      : item.kind !== 'reference' ||
+      : (!item.index_nm && item.kind !== 'reference') ||
         fits.length > 0 ||
         Object.keys(editable(item.properties, fields)).length > 0)
   const sourceGroup =
@@ -641,7 +659,8 @@ function Library({
   const personal = item?.category === 'User materials'
   const custom = item?.kind === 'custom'
   const used =
-    custom && (current === item.id || info.rows.some((r) => r.source?.custom?.name === item.name))
+    custom && (current === item.id || indexSnapshot?.name === item.name ||
+      info.rows.some((r) => r.source?.custom?.name === item.name || r.dispersion?.index_card?.name === item.name))
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     modal.current?.showModal()
@@ -717,7 +736,6 @@ function Library({
         cards: next,
       })
       setRevision(saved.revision)
-      report('Personal library saved on this server · v' + saved.revision)
     } catch (e) {
       report('Library was not saved. ' + explain(e) + ' · Reopen the library to refresh.')
       return
@@ -731,6 +749,7 @@ function Library({
   }
   function add(from?: Card, modify = false) {
     report('')
+    setTable(from?.index_nm?.map(row => row.join('\t')).join('\n') ?? '')
     remember(modify && from ? from.name : '')
     edit(
       from
@@ -751,13 +770,13 @@ function Library({
   }, [])
   function exportDrafts(entries: Draft[]) {
     download(
-      new Blob([JSON.stringify({ schema, entries }, null, 2)], { type: 'application/json' }),
+      new Blob([JSON.stringify({ schema: entries.some(e => e.index_nm) ? 'studio.materials/2' : schema, entries }, null, 2)], { type: 'application/json' }),
       'studio-materials.json',
     )
   }
   function save(persist = false) {
     try {
-      const next = parseDraft(editing, [...fields, ...extra.filter((p) => p.key === 'mu')])
+      const next = parseDraft({ ...editing, index_nm: parseIndexRows(table) }, [...fields, ...extra.filter((p) => p.key === 'mu')])
       const rest = drafts.filter((d) => d.name !== original)
       if (rest.length >= 500 || rest.some((d) => d.name.toLowerCase() === next.name.toLowerCase()))
         throw Error('Choose a unique name. Limit 500 personal materials.')
@@ -767,11 +786,16 @@ function Library({
       report((e as Error).message)
     }
   }
+  function opticalChoice(card: Card): Choice {
+    const indexCard = card.id === 'project:index' ? indexSnapshot : drafts.find(d => card.id === 'custom:' + d.name)
+    if (card.index_nm && !indexCard) throw Error('Select the table again.')
+    return { library: indexCard?.name || card.name, properties: {}, indexCard }
+  }
   function use(apply: boolean) {
     if (!item || !selectable || writing || disabled) return
     try {
       const choice = opticalAssignment
-        ? { library: item.name, properties: {} }
+        ? opticalChoice(item)
         : asChoice(item, fields, evaluation.trim() ? Number(evaluation) : undefined, toEvaluate)
       if (!choose(choice, apply, selectedDomains, apply ? undefined : missingKeys[0])) return
       record([item.id, ...recent.filter((k) => k !== item.id)].slice(0, 20))
@@ -864,10 +888,10 @@ function Library({
               disabled={!browse || writing || revision === undefined}
               onClick={() => file.current?.click()}
             >
-              Engineering material library
+              Studio material library
             </button>
             <button disabled={!browse} onClick={() => optical.current?.click()}>
-              Optical material library
+              Legacy optical references
             </button>
           </div>
         </details>
@@ -995,10 +1019,7 @@ function Library({
           {editing ? (
             <div className="mlEdit">
               <h2>{original ? 'Edit' : 'Add custom material'}</h2>
-              <p>
-                Enter constant values in the indicated units. Export to reuse your drafts after closing this
-                workbench.
-              </p>
+              <p>Identify your data source. Enter only the properties it supplies.</p>
               {(['name', 'grade', 'citation', 'conditions'] as const).map((k) => (
                 <label key={k}>
                   {{ name: 'Name', grade: 'Grade', citation: 'Source', conditions: 'Conditions' }[k]}
@@ -1009,6 +1030,14 @@ function Library({
                   />
                 </label>
               ))}
+              <label>
+                Refractive index n
+                <textarea aria-label="Refractive index table" rows={5} spellCheck={false}
+                  aria-describedby="indexHelp" value={table} maxLength={262144}
+                  placeholder={'Wavelength (nm)    n'} onChange={e => setTable(e.target.value)} />
+              </label>
+              <p id="indexHelp">Paste two columns from a spreadsheet or CSV without headings. Use increasing
+                wavelengths in nm and a decimal point. Linear interpolation only, with no extrapolation.</p>
               {fields.map((p) => (
                 <label key={p.key}>
                   {p.label} · {p.unit}
@@ -1025,7 +1054,7 @@ function Library({
           ) : item ? (
             <>
               <div className="mlActions">
-                {!personal && (
+                {!personal && item.id !== 'project:index' && (
                   <button
                     aria-label={stars.includes(item.id) ? 'Remove favorite' : 'Add favorite'}
                     aria-pressed={stars.includes(item.id)}
@@ -1064,7 +1093,7 @@ function Library({
                     </button>
                   </>
                 ) : (
-                  !personal && (
+                  !personal && item.id !== 'project:index' && (
                     <button onClick={() => hide(toggle(hidden, item.id))}>
                       {folder === 'Hidden' ? (
                         <>
@@ -1272,16 +1301,14 @@ function Library({
             >
               Use in Properties
             </button>
-            {!opticalAssignment && (
-              <button
-                className="primary"
-                disabled={!selectable || writing || disabled || !!selectionError || !!evaluationError}
-                onClick={() => use(true)}
-              >
-                <Check />
-                Assign
-              </button>
-            )}
+            <button
+              className="primary"
+              disabled={!selectable || writing || disabled || !!selectionError || !!evaluationError}
+              onClick={() => use(true)}
+            >
+              <Check />
+              Assign
+            </button>
           </>
         )}
       </div>

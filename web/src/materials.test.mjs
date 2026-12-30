@@ -13,6 +13,7 @@ import {
   nativeCards,
   overrides,
   parseDraft,
+  parseIndexRows,
   schema,
 } from './materials.ts'
 
@@ -146,4 +147,22 @@ test('optical tables retain every wavelength sample and reject unknown formats',
   assert.equal(tables, 130)
   assert.equal(samples, 104993)
   assert.equal(opticalSamples('1 · λ (µm), k', '0.1 3\n0.2 NaN'), undefined)
+})
+
+test('personal index tables retain SI properties and are checked again at import', async () => {
+  const index_nm = parseIndexRows('450\t1.62\r\n550, 1.52\n650 1.5')
+  const specimen = { name: 'Test', grade: 'A', citation: 'Fixture', conditions: '25 C',
+    properties: { rho: '2700' }, index_nm }
+  const file = new File([JSON.stringify({ schema: 'studio.materials/2', entries: [specimen] })], 'library.json')
+  const [draft] = await importDrafts(file, inputs, [])
+  assert.deepEqual(draft, specimen)
+  const card = customCard(draft)
+  assert.deepEqual(card.wavelength, [450, 650])
+  assert.deepEqual(card.indexCurve, [[450, 1.62], [550, 1.52], [650, 1.5]])
+  assert.deepEqual(asChoice(card, inputs).properties, { rho: '2700' })
+  for (const text of ['400 1', '500 1\n450 2', '400 1\n400 2', '400 1 3\n450 2', '400 1\n500 NaN',
+    '400,,1\n500,2', '400 -1\n500 2', '400 1\n500 0x2', '400 1\n500 1e500'])
+    assert.throws(() => parseIndexRows(text))
+  for (const rows of [[[1, 1], [1, 2]], [[0, 1], [2, 1]], [[1, '2'], [2, 1]], Array(4097).fill([1, 1])])
+    assert.throws(() => parseDraft({ ...specimen, index_nm: rows }, inputs))
 })

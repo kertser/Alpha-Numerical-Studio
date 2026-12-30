@@ -164,13 +164,21 @@ def check_coating(node, total):
         raise Error("invalid-optical-scatter", reason=str(exc)) from exc
 
 
-def set_index(node, name):
+def set_index(node, name, card=None):
     from studio.core.optical_library import OPTICAL_LIBRARY
     saved = node.meta.get("dispersion")
-    if name is None:
+    if card is not None:
+        from .personal import validate
+        validate([card])
+        table = json.dumps(card.index_nm, separators=(",", ":"))
+        node.props.update(n=table, provenance=card.citation)
+        node.meta["dispersion"] = dict(name=card.name, provenance=card.citation,
+                                       wavelength=[card.index_nm[0][0], card.index_nm[-1][0]],
+                                       digest=digest(table), index_card=card.model_dump())
+    elif name is None:
         node.meta.pop("dispersion", None)
         node.props["provenance"] = ""
-    elif not saved or saved["name"] != name:
+    elif not saved or saved.get("index_card") or saved["name"] != name:
         require(name in OPTICAL_LIBRARY, "unsupported-library")
         record = OPTICAL_LIBRARY[name]
         node.props.update(n=record["n"], provenance=record["provenance"])

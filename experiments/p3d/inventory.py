@@ -365,6 +365,25 @@ def record_bend(rows):
         row["limitation"] += " The offset duct compares nine midplane samples with passive trajectories at the same injection points."
 
 
+def record_personal_indices(rows):
+    for key in ("node:optics.medium", "node:materials", "register:O1", "register:O2"):
+        row = rows[key]
+        row["state"] = "Partially qualified"
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/personal.py", "studio/engineering/optical.py",
+            "web/src/materials.ts", "web/src/MaterialLibrary.tsx", "web/src/Science.tsx"]))
+        row["ui"] = row["ui"] or "Ray Optics > Optical Medium > Material Library"
+        row["scientific"] = ((row["scientific"] + " and ") if row["scientific"] else "") + (
+            "experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs")
+        row["interaction"] = ((row["interaction"] + " and ") if row["interaction"] else "") + (
+            "web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png")
+        row["limitation"] = (row.get("limitation") or "").replace(
+            ", personal optical import pending", " and personal n tables").replace(" No ray overlay yet.", "")
+        row["limitation"] = (row["limitation"] + (
+            " Personal optical assignment covers positive real n in a single homogeneous medium."
+            " Absorption remains a study input. Legacy multi-property imports remain reference data.")).strip()
+
+
 def record_particle_motion(rows):
     for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -1112,6 +1131,7 @@ def inventory(main, extended, baseline):
     record_surface_probe(ledger["rows"])
     record_directivity(ledger["rows"])
     record_particle_motion(ledger["rows"])
+    record_personal_indices(ledger["rows"])
     return ledger
 
 

@@ -1,11 +1,11 @@
-import type { MaterialOrigin } from '../../experiments/p2/contracts'
+import type { MaterialOrigin, PersonalCard } from '../../experiments/p2/contracts'
 import type { Reference } from './optical'
 
 export type Property = { key: string; label: string; unit: string }
 export type Values = Record<string, string>
 export type Origin = Omit<MaterialOrigin, 'acknowledged'>
-export type Draft = Origin & { properties: Values }
-export type Choice = { library: string; properties: Values; custom?: MaterialOrigin }
+export type Draft = PersonalCard
+export type Choice = { library: string; properties: Values; custom?: MaterialOrigin; indexCard?: Draft }
 export type NativeCard = {
   citation?: string
   grade?: string
@@ -217,11 +217,17 @@ export function temperatureSamples(fit: TemperatureFit) {
 export function customCard(draft: Draft): Card {
   return {
     ...draft,
+    ...(draft.index_nm && {
+      optical: 'Personal table · linear interpolation only',
+      dispersion: 'Tabulated refractive index',
+      indexCurve: draft.index_nm,
+      wavelength: [draft.index_nm[0][0], draft.index_nm.at(-1)![0]],
+    }),
     id: 'custom:' + draft.name,
     category: 'My materials',
     status: 'Custom · unverified',
     kind: 'custom',
-    note: 'Personal SI constants. Project assignments keep their own snapshot.',
+    note: 'Project assignments keep their own snapshot.',
   }
 }
 
@@ -324,15 +330,37 @@ export function searchText(c: Card, fields: Property[]) {
 const validString = (value: unknown, limit: number): value is string =>
   typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f]/.test(value)
 
-// Files contain scalar SI constants only. Never load expressions, trust flags,
+function indexTable(input: unknown): NonNullable<Draft['index_nm']> {
+  if (!Array.isArray(input) || input.length < 2 || input.length > 4096)
+    throw Error('Enter 2–4096 rows of wavelength (nm) and refractive index.')
+  let previous = 0
+  for (const [i, row] of input.entries()) {
+    if (!Array.isArray(row) || row.length !== 2 ||
+        row.some(v => !Number.isFinite(v) || v <= 0 || v > 1e12))
+      throw Error('Row ' + (i + 1) + ' needs two positive numbers, wavelength (nm) and n.')
+    if (row[0] <= previous)
+      throw Error('Row ' + (i + 1) + ' must have a longer wavelength than the preceding row.')
+    previous = row[0]
+  }
+  return input as NonNullable<Draft['index_nm']>
+}
+
+export function parseIndexRows(text: string) {
+  if (!text.trim()) return undefined
+  return indexTable(text.trim().split(/\r?\n/).map(line =>
+    line.trim().split(line.includes(',') ? /\s*,\s*/ : /\s+/).map(field =>
+      /^[+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(field) ? Number(field) : NaN)))
+}
+
+// Only SI constants and measured wavelength pairs. Never load expressions, trust flags,
 // material IDs, or a claimed preset status from a personal file.
 export function parseDraft(input: unknown, fields: Property[]): Draft {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw Error('Expected a material record.')
-  const { name, grade, conditions, citation, properties } = input as Record<string, unknown>
+  const { name, grade, conditions, citation, properties, index_nm } = input as Record<string, unknown>
   if (
     Object.keys(input).some(
-      (k) => !['name', 'grade', 'conditions', 'citation', 'properties'].includes(k),
+      (k) => !['name', 'grade', 'conditions', 'citation', 'properties', 'index_nm'].includes(k),
     ) ||
     !validString(name, 80) ||
     !name.trim() ||
@@ -360,7 +388,9 @@ export function parseDraft(input: unknown, fields: Property[]): Draft {
       throw Error('Invalid scalar for ' + field.label + ' (' + field.unit + ').')
     values[k] = v.trim()
   }
-  if (!Object.keys(values).length) throw Error('Enter at least one property.')
+  if (index_nm !== undefined)
+    return { name: name.trim(), grade, conditions, citation, properties: values, index_nm: indexTable(index_nm) }
+  if (!Object.keys(values).length) throw Error('Enter a property or a refractive index table.')
   return { name: name.trim(), grade, conditions, citation, properties: values }
 }
 
@@ -370,7 +400,7 @@ export async function importDrafts(file: File, fields: Property[], existing: Dra
   if (file.size > 2_000_000) throw Error('Choose a file smaller than 2 MB.')
   const parsed = JSON.parse(await file.text())
   if (
-    parsed?.schema !== schema ||
+    (parsed?.schema !== schema && parsed?.schema !== 'studio.materials/2') ||
     !Array.isArray(parsed.entries) ||
     parsed.entries.length < 1 ||
     parsed.entries.length + existing.length > 500

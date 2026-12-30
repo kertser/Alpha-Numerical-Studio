@@ -516,3 +516,52 @@ def test_static_exposure(tmp_path, scoring, quantity, expected):
             field = DoseResult.load(io.BytesIO(archive.read(name)))
             assert field.identity() == report["identity"]
             assert field.statistics()["mean_optical_se"] == report["mean_optical_se"]
+
+
+def test_personal_dispersion(tmp_path, monkeypatch):
+    """A normal incident beam measures Fresnel transmission at an interpolated index."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path/"measured"
+    # Deliberate collision with a catalogue entry to test switching origins.
+    card = dict(name="N-BK7", grade="test fixture", citation="Synthetic calibration",
+                conditions="293 K", properties={}, index_nm=[[500, 1.8], [600, 1.6]])
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.insert("block", w="100[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("raytrace")
+        shape = a.shape
+        medium = dict(kind="optics.medium", build=shape["build"], fields=dict(scattering="0[1/m]", g="0"))
+        for rows in ([[600, 1], [500, 2]], [[500, 1], [500, 2]]):
+            invalid = dict(card, index_nm=rows)
+            with pytest.raises(Error, match="increasing-wavelengths"):
+                a.call("save-materials", previous=0, cards=[invalid])
+            with pytest.raises(Error, match="increasing-wavelengths"):
+                a.edit("assign", index_card=invalid, **medium)
+        a.call("save-materials", previous=0, cards=[card])
+        a.edit("assign", index_card=a.call("personal-materials")["cards"][0], **medium)
+        a.edit("assign", kind="optics.raysrc", build=shape["build"], fields={"scale": "1"},
+               rays=dict(length_unit="mm", exterior="ambient", text="-10,10,10,1,0,0,1"))
+        a.edit("assign", kind="optics.detector", build=shape["build"], numbers=[1],
+               variant="entered", fields={})
+        study = a.science()["study"]
+        for w in [499, 601, 550]:
+            a.edit("configure-optics", study=study, packets=40000, batches=8, seed=1, threads=2,
+                   mesh_size=5, grid=[10, 1, 1], lines=[dict(wavelength_nm=w, weight=1, absorption_per_m=0)])
+            assert ("outside tabulated range" in str(a.science()["diagnostics"])) == (w != 550)
+        a.call("save-materials", previous=1, cards=[])
+    with Service(path) as service:
+        a = Author(service)
+        a.shape = shape
+
+        def dispersion():
+            return next(r for r in a.science()["rows"] if r["kind"] == "optics.medium")["dispersion"]
+
+        assert dispersion()["index_card"] == card
+        report = run_job(a, "trace-rays", study=study)["result"]["optical"]
+        transmission = report["detectors"][0]["power"]
+        print("Personal table, 550 nm", transmission)
+        assert transmission == pytest.approx(1-(.7/2.7)**2, abs=.004)
+        a.assign("optics.medium", library="N-BK7", scattering="0[1/m]", g="0")
+        assert "SCHOTT" in dispersion()["provenance"] and "index_card" not in dispersion()

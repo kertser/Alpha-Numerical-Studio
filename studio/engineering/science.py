@@ -935,11 +935,14 @@ def assign(state, model, scope, change, node):
     selected = members(state, scope, change, spec["level"])
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
+    if change.index_card is not None:
+        require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
+                "invalid-optical-index")
     if change.custom is not None:
         require(kind == "material" and change.library is None
                 and change.custom.name.strip() and change.custom.citation.strip(), "invalid-material-origin")
     keys = {p["key"] for p in spec["fields"]}
-    if kind == "optics.medium" and change.library is not None:
+    if kind == "optics.medium" and (change.library is not None or change.index_card is not None):
         keys.remove("n")
     require(set(fields) <= keys and (kind == "material" or set(fields) == keys),
             "unsupported-field")
@@ -1036,7 +1039,7 @@ def assign(state, model, scope, change, node):
             node.meta["ke_inputs"] = turbulent(comp)
         if kind == "optics.medium":
             from . import optical
-            optical.set_index(node, change.library)
+            optical.set_index(node, change.library, change.index_card)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
@@ -2586,7 +2589,7 @@ def inspect(state, model, db):
     if view.get("flow") == "rans" or foam_study(model):
         available = tuple(k for k in available if k in interfaces)
     presets = material_presets(interfaces)
-    view.update(catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
+    view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:

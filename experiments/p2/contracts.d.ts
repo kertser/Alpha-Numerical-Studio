@@ -338,6 +338,13 @@ export type Conditions = string;
 export type Grade = string;
 export type Name3 = string;
 export type Electrode = string | null;
+export type Citation1 = string;
+export type Conditions1 = string;
+export type Grade1 = string;
+export type IndexNm =
+  | [[number | number, number | number], [number | number, number | number], ...[number | number, number | number][]]
+  | null;
+export type Name4 = string;
 export type Dissipation = number | null;
 export type Intensity1 = number | null;
 export type K1 = number | null;
@@ -548,7 +555,7 @@ export type Argument = string;
 export type ArgumentUnit = string;
 export type Expression1 = string;
 export type Kind3 = "variables" | "func.analytic" | "func.interp";
-export type Name4 = string;
+export type Name5 = string;
 export type Node11 = string | null;
 export type Op34 = "define";
 export type OutputUnit = string;
@@ -728,7 +735,7 @@ export type Packets1 = number;
 export type Seed3 = number;
 export type Study10 = string;
 export type Threads1 = 1 | 2;
-export type Name5 = string;
+export type Name6 = string;
 /**
  * @minItems 1
  * @maxItems 16
@@ -940,10 +947,6 @@ export type Op76 = "personal-materials";
 export type Project42 = string;
 export type Revision3 = number | null;
 export type Version42 = 1;
-export type Citation1 = string;
-export type Conditions1 = string;
-export type Grade1 = string;
-export type Name6 = string;
 /**
  * @maxItems 500
  */
@@ -1602,6 +1605,7 @@ export interface Assignment {
   custom?: MaterialOrigin | null;
   electrode?: Electrode;
   fields?: Fields2;
+  index_card?: PersonalCard | null;
   inlet_turbulence?: InletTurbulence | null;
   kind: Kind2;
   library?: Library;
@@ -1646,6 +1650,21 @@ export interface Fields2 {
    */
   [k: string]: string;
 }
+export interface PersonalCard {
+  citation: Citation1;
+  conditions: Conditions1;
+  grade: Grade1;
+  index_nm?: IndexNm;
+  name: Name4;
+  properties: Properties;
+}
+export interface Properties {
+  /**
+   * This interface was referenced by `Properties`'s JSON-Schema definition
+   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
+   */
+  [k: string]: string;
+}
 export interface InletTurbulence {
   dissipation?: Dissipation;
   intensity?: Intensity1;
@@ -1670,7 +1689,7 @@ export interface Definition {
   argument_unit?: ArgumentUnit;
   expression?: Expression1;
   kind: Kind3;
-  name: Name4;
+  name: Name5;
   node?: Node11;
   op: Op34;
   output_unit?: OutputUnit;
@@ -1879,7 +1898,7 @@ export interface ConfigureSweep {
   study: Study11;
 }
 export interface SweepAxis {
-  name: Name5;
+  name: Name6;
   values: Values;
 }
 export interface ModelCommit {
@@ -2140,20 +2159,6 @@ export interface SaveMaterials {
   previous: Previous1;
   project: Project43;
   version: Version43;
-}
-export interface PersonalCard {
-  citation: Citation1;
-  conditions: Conditions1;
-  grade: Grade1;
-  name: Name6;
-  properties: Properties;
-}
-export interface Properties {
-  /**
-   * This interface was referenced by `Properties`'s JSON-Schema definition
-   * via the `patternProperty` "^[a-zA-Z0-9_.-]{1,64}$".
-   */
-  [k: string]: string;
 }
 export interface NativeSamples {
   artifact: Artifact4;

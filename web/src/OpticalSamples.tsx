@@ -118,7 +118,12 @@ export function SpectrumChart({
   const axis = unit === 'K' ? 'Temperature' : unit === 's' ? timeAxis || 'Elapsed time' : 'Wavelength'
   const title = property ? property.label + ' (' + property.unit + ')' : label(columns[column - 1])
   const headings = [axis + ' (' + unit + ')', ...(property ? [title] : columns.map(label))]
-  const matched = comparison?.rows[index]?.[0] === row[0] ? comparison.rows[index][column] : undefined
+  // A shared wavelength may have a different row number in each source.
+  // Ambiguous duplicate abscissas stay visible on the plot without a spurious cursor value.
+  const matched = useMemo(() => {
+    const same = comparison?.rows.filter(sample => sample[0] === row[0])
+    return same?.length === 1 ? same[0][column] : undefined
+  }, [comparison, row, column])
   const tableRows = compareTable && comparison ? plot.compare : plot.visible
   const tablePage = Math.max(0, Math.min(page, Math.ceil(tableRows.length / 100) - 1))
   const exportData = () => {

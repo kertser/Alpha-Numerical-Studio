@@ -7,7 +7,8 @@ import { start, localPage } from './launch.mjs'
 const root = process.argv[2]
 const dose = process.argv[3] === 'dose'
 const bands = process.argv[3] === 'bands'
-const glass = process.argv[3] === 'glass'
+const tabulated = process.argv[3] === 'table'
+const glass = tabulated || process.argv[3] === 'glass'
 const film = process.argv[3] === 'film'
 const fileSource = process.argv[3] === 'rays'
 const region = process.argv[3] === 'region'
@@ -125,15 +126,46 @@ try {
     if (glass && kind === 'medium') {
       await panel.getByRole('button', { name: 'Browse material library' }).click()
       const library = page.getByRole('dialog', { name: 'Material Library' })
-      await library.getByLabel('Search materials').fill('N-BK7')
-      await library.getByRole('button', { name: 'N-BK7', exact: true }).click()
+      const medium = tabulated ? 'Calibration specimen' : 'N-BK7'
+      if (tabulated) {
+        await library.getByRole('button', { name: 'Add custom material' }).click()
+        await library.getByLabel('Name', { exact: true }).fill(medium)
+        await library.getByLabel('Source', { exact: true }).fill('Synthetic Fresnel test')
+        const rows = library.getByLabel('Refractive index table')
+        await rows.fill('500,1.8\n500,1.6')
+        await library.getByRole('button', { name: 'Save draft' }).click()
+        await library.getByText(/Row 2 must have/).waitFor()
+        assert.equal(await rows.inputValue(), '500,1.8\n500,1.6')
+        await rows.fill('500\t1.8\n550\t1.7\n600\t1.6')
+        await library.getByRole('button', { name: 'Save draft' }).click()
+        await library.getByText(/Source samples connected/).waitFor()
+      } else {
+        await library.getByLabel('Search materials').fill(medium)
+        await library.getByRole('button', { name: medium, exact: true }).click()
+      }
       await library.getByRole('img', { name: /Refractive index/ }).waitFor()
-      if (process.env.P3D_OPTICAL_LIBRARY) await page.screenshot({ path: process.env.P3D_OPTICAL_LIBRARY })
-      await library.getByRole('button', { name: 'Use N-BK7', exact: true }).click()
+      if (!tabulated && process.env.P3D_OPTICAL_LIBRARY) await page.screenshot({ path: process.env.P3D_OPTICAL_LIBRARY })
+      await library.getByRole('button', { name: 'Use ' + medium, exact: true }).click()
       await panel
-        .getByText(/SCHOTT N-BK7/)
+        .getByText(tabulated ? /Synthetic Fresnel test/ : /SCHOTT N-BK7/)
         .first()
         .waitFor()
+      if (tabulated) {
+        await panel.getByRole('button', { name: 'Browse material library' }).click()
+        await library.getByRole('button', { name: 'My materials', exact: true }).click()
+        await library.getByRole('button', { name: medium, exact: true }).click()
+        await library.getByRole('button', { name: 'Edit', exact: true }).click()
+        await library.getByLabel('Refractive index table').fill('500 1.59\n550 1.55\n600 1.50')
+        await library.getByRole('button', { name: 'Save draft' }).click()
+        await library.getByText(/500 nm · n = 1.59/).waitFor()
+        await library.getByRole('button', { name: 'Project materials', exact: true }).click()
+        await library.getByRole('button', { name: medium + ' · Project', exact: true }).click()
+        await library.getByLabel('Compare with').selectOption('custom:' + medium)
+        if (process.env.P3D_OPTICAL_LIBRARY) await page.screenshot({ path: process.env.P3D_OPTICAL_LIBRARY })
+        await library.getByRole('button', { name: 'Assign', exact: true }).click()
+        await saved()
+        continue
+      }
     }
     if (kind === 'raysrc') {
       await panel.getByLabel('Exterior medium').selectOption('ambient')
@@ -200,7 +232,7 @@ try {
           z: 1,
         }
       : glass
-        ? { wave0: 587.6, packets: 40000, y: 1, z: 1 }
+        ? { wave0: tabulated ? 550 : 587.6, packets: 40000, y: 1, z: 1 }
         : film
           ? { wave0: 500, y: 1, z: 1 }
           : {
@@ -221,7 +253,7 @@ try {
   const report = panel.getByLabel('Optical power balance')
   await report
     .getByText(
-      glass
+      tabulated ? /power entering from the ambient · 0.93/ : glass
         ? /power entering from the ambient · 0.95/
         : bands
           ? /escaped power · 0.66666667 W/

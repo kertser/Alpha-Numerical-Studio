@@ -314,6 +314,17 @@
             "title": "Fields",
             "type": "object"
           },
+          "index_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonalCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "inlet_turbulence": {
             "anyOf": [
               {
@@ -6904,6 +6915,37 @@
             "pattern": "^[^\\x00-\\x1f]*$",
             "title": "Grade",
             "type": "string"
+          },
+          "index_nm": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "gt": 0,
+                    "le": 1000000000000.0
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "maxItems": 4096,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Index Nm"
           },
           "name": {
             "maxLength": 80,

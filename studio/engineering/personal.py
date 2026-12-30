@@ -13,8 +13,11 @@ def validate(entries):
     names = set()
     for card in entries:
         name = card.name.strip().casefold()
-        require(name and name not in names and card.citation.strip() and card.properties, "invalid-card")
+        require(name and name not in names and card.citation.strip() and (card.properties or card.index_nm), "invalid-card")
         names.add(name)
+        if card.index_nm:
+            require(all(a[0] < b[0] for a, b in zip(card.index_nm, card.index_nm[1:])),
+                    "increasing-wavelengths")
         for key, text in card.properties.items():
             require(key in PROPS["material"] and
                     re.fullmatch(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", text), "invalid-property")
@@ -35,7 +38,7 @@ def library(cmd):
             validate(cmd.cards)
             db.execute("BEGIN IMMEDIATE")
             current = db.execute("SELECT coalesce(max(revision),0) FROM versions").fetchone()[0]
-            data = encode([c.model_dump() for c in cmd.cards])
+            data = encode([c.model_dump(exclude_none=True) for c in cmd.cards])
             if current == cmd.previous+1 and db.execute(
                     "SELECT cards FROM versions WHERE revision=?", (current,)).fetchone()[0] == data:
                 return dict(revision=current)
