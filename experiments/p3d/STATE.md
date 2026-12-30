@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-273 partial and 509 pending entries include discovery leads. Function-level
+276 partial and 506 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -538,3 +538,5 @@ python -m experiments.p2.schema --check
 ```
 
 [Phase response](design-review/frequency-phase.png) was inspected at all seven silencer frequencies. The optional complex point evaluation interpolates the real and imaginary fields before computing peak amplitude, RMS and phase. Wrapped phase uses individual markers and omits zero-amplitude values. The axial rod comparison in `experiments/p3d/test_harmonic.py` covers six frequencies including the first resonance. Saved queries preserve the component and reduction. A completed job can have unestablished convergence.
+
+[Integral and mean](design-review/boundary-integral.png) reopens the mesh IDs with the sealed dataset. The finned section measured 0.000688 m² and its full perimeter measured 0.38 m, including the 0.08 m heated base. The coaxial voltage checks in `experiments/p3d/test_electrical.py::test_coaxial` cover planar and revolved wall measures, revolved volume, the analytical potential mean, duplicate IDs and missing boundaries. The UI uses VTK integration on the nodal representation. Shared interface nodes retain the solver output.

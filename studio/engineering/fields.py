@@ -11,7 +11,7 @@ import zipfile
 
 import numpy as np
 
-from .contracts import Error, NativeField, digest, require
+from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
@@ -558,6 +558,48 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         return points, factor
 
 
+def integration_scope(sol, record):
+    # Restrict this operator to the displayed, dimensional finite-element
+    # nodal field. Native CFD cell measures use the cell evaluation route.
+    if (record["name"] in {"sound_level", "mode_shape", "plate_mode"}
+            or record.get("layout", "").startswith("OpenFOAM")):
+        return None
+    restricted = selection(record) != "all domains"
+    domains = record["regions"] if restricted else sol.topo.bulk
+    return dict(domain=sorted(int(n) for n in domains if n > 0),
+                boundary=[] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0),
+                axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
+
+
+def integrate(spec, project, result, blob):
+    """Integrate the archived nodal representation on the selected physical mesh."""
+    address = PlotAddress(version=1, project=project, **spec.source.model_dump())
+    with verified_array(address, result, blob) as (sol, record, array, source):
+        scope = integration_scope(sol, record)
+        require(scope and (not spec.revolved or scope["axisymmetric"]), "integration-source")
+        available = scope[spec.level]
+        ids = sorted(spec.entities) if spec.entities else available
+        require(ids and set(ids) <= set(available), "integration-selection")
+        column = selected_column(record, array, sol.topo.nodes, spec.source)
+        total, size = sol._integral(column, spec.level, ids, revolved=spec.revolved)
+        require(np.isfinite(total) and np.isfinite(size) and size > 0 and np.isfinite(total / size),
+                "integration-unavailable")
+        dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
+        measure_unit = {1: "m", 2: "m²", 3: "m³"}[dimension]
+        unit = record["unit"]
+        method = "VTK integration of the archived nodal field in SI geometry."
+        if spec.source.derived:
+            method += " Derived values are evaluated at nodes before integration."
+        if spec.revolved:
+            method += " Nodal weights include 2πr."
+        if len(sol.topo.bulk) > 1:
+            method += " Shared nodes retain the archived interface values."
+        return dict(kind="integral", method=method, level=spec.level, entities=ids,
+                    source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
+                    measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
+                    integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}")
+
+
 def samples(cmd, result, blob):
     """Return exact node rows from native arrays. Never interpolate across cells."""
     with verified_array(cmd, result, blob) as (sol, record, array, source):
@@ -565,7 +607,7 @@ def samples(cmd, result, blob):
         if cmd.op == "nodal-statistics":
             statistics = nodal_statistics(record, array, sol.topo.nodes * sol.scale, source, indices)
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),
-                        quantities=list(statistics), statistics=statistics)
+                        quantities=list(statistics), statistics=statistics, integration=integration_scope(sol, record))
         end = cmd.start + cmd.count
         require(end <= len(array), "sample-range")
         if indices is not None:

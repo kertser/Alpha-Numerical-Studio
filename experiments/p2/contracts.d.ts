@@ -1025,7 +1025,7 @@ export type Run16 = string;
 export type Version50 = 1;
 export type Op85 = "evaluate-analysis";
 export type Project51 = string;
-export type Spec = ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis;
+export type Spec = ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis;
 export type Count5 = number;
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type HistoryAxis = ("time" | "frequency") | null;
@@ -1046,9 +1046,16 @@ export type Kind7 = "cells";
 export type Artifact11 = string;
 export type Revision10 = number;
 export type Run17 = string;
+/**
+ * @maxItems 512
+ */
+export type Entities = number[];
+export type Kind8 = "integral";
+export type Level2 = "domain" | "boundary";
+export type Revolved = boolean;
 export type Conditions2 = string;
 export type DurationS1 = number;
-export type Kind8 = "photochemistry";
+export type Kind9 = "photochemistry";
 export type PhysicalSpectrum = boolean;
 export type ProfileSource = string;
 export type Reaction = string;
@@ -1061,7 +1068,7 @@ export type Key18 = string;
 export type Op86 = "save-analysis";
 export type Previous3 = number;
 export type Project52 = string;
-export type Spec1 = ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis;
+export type Spec1 = ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis;
 export type Title = string;
 export type Version52 = 1;
 export type Analysis2 = string;
@@ -1074,7 +1081,7 @@ export type Artifact13 = string;
 export type Project54 = string;
 export type Run18 = string;
 export type Version54 = 1;
-export type Kind9 = string;
+export type Kind10 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project55 = string;
 export type Seq = number;
@@ -1142,7 +1149,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind10 = string;
+export type Kind11 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1153,8 +1160,8 @@ export type Number1 = number;
 export type Owners = string[];
 export type Signature1 = (number | string)[];
 export type Up = number[];
-export type Entities = CadEntity[];
-export type Level2 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Entities1 = CadEntity[];
+export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
 export type Build6 = string;
 export type Component4 = string;
@@ -1176,8 +1183,8 @@ export type Unit2 = string;
 export type Parameters1 = CadParameter[];
 export type Project59 = string;
 export type Revision15 = number;
-export type Entities1 = CadEntity[];
-export type Level3 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Entities2 = CadEntity[];
+export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build7 = string;
 export type Component5 = string;
 export type Dimension3 = 2 | 3;
@@ -1200,7 +1207,7 @@ export type Messages1 = string[];
 export type Centroid = number[];
 export type Normal1 = number[];
 export type Radius = number | null;
-export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
+export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
 export type Prefix1 = string;
@@ -1222,7 +1229,7 @@ export type Section = string;
 export type Unit5 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind11 = string;
+export type Kind12 = string;
 export type Title1 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2195,10 +2202,17 @@ export interface AnalysisRun {
   revision: Revision10;
   run: Run17;
 }
+export interface IntegralAnalysis {
+  entities: Entities;
+  kind: Kind8;
+  level: Level2;
+  revolved: Revolved;
+  source: AnalysisField;
+}
 export interface PhotochemicalAnalysis {
   conditions: Conditions2;
   duration_s: DurationS1;
-  kind: Kind8;
+  kind: Kind9;
   physical_spectrum: PhysicalSpectrum;
   profile_source: ProfileSource;
   reaction: Reaction;
@@ -2233,7 +2247,7 @@ export interface Artifact12 {
 }
 export interface Event {
   data: Data;
-  kind: Kind9;
+  kind: Kind10;
   producer: Producer;
   project: Project55;
   seq: Seq;
@@ -2369,7 +2383,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind10;
+  kind: Kind11;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -2384,8 +2398,8 @@ export interface Operands {
   [k: string]: string[];
 }
 export interface CadSupport {
-  entities: Entities;
-  level: Level2;
+  entities: Entities1;
+  level: Level3;
   prefix: Prefix;
   source: CadSource;
 }
@@ -2418,15 +2432,15 @@ export interface Selections1 {
   [k: string]: CadSet;
 }
 export interface CadSet {
-  entities: Entities1;
-  level: Level3;
+  entities: Entities2;
+  level: Level4;
   source: CadSource;
 }
 export interface CadBuild {
   build: Build7;
   component: Component5;
   dimension: Dimension3;
-  entities: Entities2;
+  entities: Entities3;
   final: Final1;
   frames: Frames;
   imports: Imports;
@@ -2446,7 +2460,7 @@ export interface CadBuild {
   topology: Topology2;
   unit: Unit4;
 }
-export interface Entities2 {
+export interface Entities3 {
   [k: string]: CadEntity[];
 }
 export interface Frames {
@@ -2482,7 +2496,7 @@ export interface Named1 {
   [k: string]: CadGroup;
 }
 export interface CadGroup {
-  level: Level4;
+  level: Level5;
   numbers: Numbers2;
 }
 export interface Smooth {
@@ -2510,7 +2524,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind11;
+  kind: Kind12;
   title: Title1;
 }
 export interface CadEvaluation {

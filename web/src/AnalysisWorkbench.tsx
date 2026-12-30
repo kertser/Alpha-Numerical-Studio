@@ -1,3 +1,4 @@
+import { IntegralForm, type IntegrationScope } from './IntegralForm'
 import { fieldLabel } from './fieldCatalogue'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -12,7 +13,7 @@ import { exportAnalysis, resultTable, type AnalysisReport, type AnalysisSpec, ty
 import type { FieldSource } from './scene'
 import './analysis-workbench.css'
 
-export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport }
+export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis }
 type Reference = { source: AnalysisField; requested?: number; case?: { index: number } }
@@ -20,6 +21,7 @@ type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'integral') return 'Integral and mean'
   if (spec.kind === 'photochemistry') return 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
@@ -46,6 +48,9 @@ function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
   if (code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
+    'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
+    'integration-source': 'This quantity or geometry does not support the selected integration method.',
+    'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
@@ -274,6 +279,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
+  const emptySelection = input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
   const exportable = input && validated(input.spec)
   const currentReference = lines?.reference
   const available = currentReference && !references?.some((r) => r.source.run === currentReference.run)
@@ -315,7 +321,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                 <PropertyFacts rows={[[
                   lines?.reference ? 'Source A' : 'Dataset', `Revision ${input.spec.source.revision} · Solution ${input.spec.source.run.slice(0, 8)}`,
                 ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
-                {input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
+                {input.spec.kind === 'integral' ? <IntegralForm client={client} initial={input.scope} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
                     {!lines.history_axis && (available.length > 0 || !references && !referenceIssue) && (
@@ -342,8 +349,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
                   </EngineeringField>
                 )}
                 <div className="engineering-actions">
-                  <button className="primary" type="submit">{busy ? 'Working…' : 'Evaluate'}</button>
-                  <button type="button" disabled={!input.title.trim() || !changed && !!input.saved}
+                  <button className="primary" type="submit" disabled={emptySelection}>{busy ? 'Working…' : 'Evaluate'}</button>
+                  <button type="button" disabled={emptySelection || !input.title.trim() || !changed && !!input.saved}
                     onClick={(event) => {
                       if (event.currentTarget.form?.reportValidity()) void write()
                     }}>Save analysis</button>
@@ -389,6 +396,16 @@ function ReportView({ report, exports, showFrame }: {
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const [log, scale] = useState(false)
+  if (report.kind === 'integral') return <>
+    <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
+    <PropertyFacts rows={[
+      ['Integral', describe(report.integral) + ' ' + report.integral_unit],
+      ['Weighted mean', describe(report.mean) + ' ' + report.source.quantity.unit],
+      ['Measure', describe(report.measure) + ' ' + report.measure_unit],
+      [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
+    ]} />
+    <p>{report.method}</p>
+  </>
   if (report.kind === 'photochemistry') return <>
     <div className="analysis-report-header"><h3>Predicted photochemical amount</h3>{exports}</div>
     <PropertyFacts rows={[

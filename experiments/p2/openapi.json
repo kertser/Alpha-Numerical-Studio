@@ -3544,6 +3544,7 @@
             "discriminator": {
               "mapping": {
                 "cells": "#/components/schemas/CellAnalysis",
+                "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis"
               },
@@ -3555,6 +3556,9 @@
               },
               {
                 "$ref": "#/components/schemas/CellAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/IntegralAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"
@@ -4692,6 +4696,49 @@
           "kind"
         ],
         "title": "Insert",
+        "type": "object"
+      },
+      "IntegralAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "entities": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "title": "Entities",
+            "type": "array"
+          },
+          "kind": {
+            "const": "integral",
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "domain",
+              "boundary"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "revolved": {
+            "title": "Revolved",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisField"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "level",
+          "entities",
+          "revolved"
+        ],
+        "title": "IntegralAnalysis",
         "type": "object"
       },
       "Interface": {
@@ -7733,6 +7780,7 @@
             "discriminator": {
               "mapping": {
                 "cells": "#/components/schemas/CellAnalysis",
+                "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis"
               },
@@ -7744,6 +7792,9 @@
               },
               {
                 "$ref": "#/components/schemas/CellAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/IntegralAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"

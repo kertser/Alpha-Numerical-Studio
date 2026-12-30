@@ -1,3 +1,4 @@
+import type { IntegrationScope } from './IntegralForm'
 import { fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { tutorialAnalysis } from './tutorialAnalysis'
@@ -221,6 +222,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
   historyAxis?: 'time' | 'frequency'
 }) {
   const [statistics, report] = useState<Record<string, Measure>>()
+  const [scope, allowIntegration] = useState<IntegrationScope>()
   const [selected, select] = useState('')
   const [busy, wait] = useState(false)
   const [failure, fail] = useState('')
@@ -233,7 +235,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
     wait(true)
     fail('')
     try {
-      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure> }>({
+      const result = await client.query<{ quantities: string[]; statistics: Record<string, Measure>; integration?: IntegrationScope }>({
         op: 'nodal-statistics',
         run,
         artifact,
@@ -246,6 +248,7 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
       if (controller.signal.aborted) return
       report(Object.fromEntries(result.quantities.map((name) => [name, result.statistics[name]])))
       select(result.quantities[0])
+      allowIntegration(result.integration)
     } catch (e) {
       if (!controller.signal.aborted) fail(explain(e))
     } finally {
@@ -330,6 +333,14 @@ function Locations({ field, client, run, artifact, revision, plot, onAnalyze, hi
             </p>
           ))}
           <button onClick={() => plot(metric.source)}>Plot quantity</button>
+          {scope && onAnalyze && (
+            <button onClick={() => onAnalyze({
+              title: fieldLabel(field.name) + ' · Integral and mean', scope,
+              spec: { kind:'integral', level:'domain', entities:[], revolved:scope.axisymmetric,
+                source:{run,artifact,revision,mesh:field.mesh,checksum:field.hash,field:field.name,
+                  frame:field.axes ? field.frame : undefined,name:selected,derived:metric.derived} },
+            })}>Integral and mean…</button>
+          )}
           {historyAxis && onAnalyze && (
             <button onClick={() => onAnalyze({
               title: `${fieldLabel(field.name)} · ${historyAxis === 'time' ? 'time history' : 'frequency response'}`,

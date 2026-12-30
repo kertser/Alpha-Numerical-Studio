@@ -217,6 +217,23 @@ def record_archived_reports(rows):
             limitation="Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open.")
 
 
+
+def record_integration(rows):
+    common = dict(state="Partially qualified", ui="Results > Locate extrema > Integral and mean",
+                  implementation=["studio/engineering/analyses.py", "studio/engineering/fields.py",
+                                  "studio/core/results.py", "web/src/IntegralForm.tsx"],
+                  scientific="experiments/p3d/test_electrical.py::test_coaxial",
+                  interaction="experiments/p3d/design-review/boundary-integral.png",
+                  limitation="Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open.")
+    for key in ("node:eval.avg", "node:eval.volint", "node:eval.surfint"):
+        rows[key].update(common)
+    row = rows["register:L9"]
+    row["implementation"].extend(path for path in common["implementation"] if path not in row["implementation"])
+    row["scientific"] += " and " + common["scientific"]
+    row["interaction"] += " and " + common["interaction"]
+    row["limitation"] += " " + common["limitation"]
+
+
 def inventory(main, extended, baseline):
     ledger = dict(pins=PINS, historical={}, rows={})
     for branch, root in zip(PINS, (main, extended, baseline)):
@@ -692,6 +709,7 @@ def inventory(main, extended, baseline):
     record_completion_work(ledger["rows"])
     record_workbench_backlog(ledger["rows"])
     record_archived_reports(ledger["rows"])
+    record_integration(ledger["rows"])
     return ledger
 
 

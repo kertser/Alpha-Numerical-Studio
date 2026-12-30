@@ -87,6 +87,26 @@ def test_coaxial(tmp_path, kind, mapped):
             expected = 2*np.pi*8.8541878128e-12*4*.01/np.log(2)
             print(kind, err, result.get("capacitance_F"), expected)
             assert sol.meta["axi"] and err < 1e-5
+            field = next(f for f in result["fields"] if f["name"] == (
+                "terminal_potential" if kind == "es" else "potential"))
+            address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                           field=field["name"], name=field["name"], derived=False, mesh=field["mesh"],
+                           checksum=field["hash"])
+            spec = dict(kind="integral", source=address, level="domain", entities=[], revolved=True)
+            a = Author(service)
+            volume = a.call("evaluate-analysis", spec=spec)
+            assert volume["measure_unit"] == "m³"
+            assert volume["measure"] == pytest.approx(np.pi * (.02**2 - .01**2) * .01)
+            assert volume["mean"] == pytest.approx(4/3 - .5/np.log(2), abs=5e-4)
+            edge = dict(spec, level="boundary", entities=[4])
+            wall = a.call("evaluate-analysis", spec=edge)
+            assert wall["measure_unit"] == "m²"
+            assert wall["integral"] == pytest.approx(2*np.pi*.02*.01)
+            segment = a.call("evaluate-analysis", spec=dict(edge, revolved=False))
+            assert segment["measure_unit"] == "m" and segment["integral"] == pytest.approx(.01)
+            for ids in ([], [4, 4], [4, 999]):
+                with pytest.raises(Error, match="integration-selection"):
+                    a.call("evaluate-analysis", spec=dict(edge, entities=ids))
             if kind == "es":
                 assert result["capacitance_F_per_rad"] == sol.capacitance_matrix[0, 0]
                 assert result["capacitance_F"] == pytest.approx(expected, rel=1e-5, abs=0)

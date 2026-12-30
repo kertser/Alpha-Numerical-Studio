@@ -3543,6 +3543,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
             },
@@ -3554,6 +3555,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/IntegralAnalysis"
             },
             {
               "$ref": "#/$defs/PhotochemicalAnalysis"
@@ -4691,6 +4695,49 @@
         "kind"
       ],
       "title": "Insert",
+      "type": "object"
+    },
+    "IntegralAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 512,
+          "title": "Entities",
+          "type": "array"
+        },
+        "kind": {
+          "const": "integral",
+          "title": "Kind",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "domain",
+            "boundary"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "revolved": {
+          "title": "Revolved",
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "level",
+        "entities",
+        "revolved"
+      ],
+      "title": "IntegralAnalysis",
       "type": "object"
     },
     "Interface": {
@@ -7732,6 +7779,7 @@
           "discriminator": {
             "mapping": {
               "cells": "#/$defs/CellAnalysis",
+              "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis"
             },
@@ -7743,6 +7791,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/IntegralAnalysis"
             },
             {
               "$ref": "#/$defs/PhotochemicalAnalysis"

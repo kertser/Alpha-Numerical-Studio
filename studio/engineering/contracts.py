@@ -690,6 +690,14 @@ class ProfileAnalysis(Record):
     count: Annotated[int, Field(ge=2, le=256)] = 65
 
 
+class IntegralAnalysis(Record):
+    kind: Literal["integral"]
+    source: AnalysisField
+    level: Literal["domain", "boundary"]
+    entities: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)]
+    revolved: bool
+
+
 class CellAnalysis(Record):
     kind: Literal["cells"]
     source: AnalysisRun
@@ -709,7 +717,7 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
-AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | PhotochemicalAnalysis, Field(discriminator="kind")]
+AnalysisSpec = Annotated[ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

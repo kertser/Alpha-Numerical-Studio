@@ -167,3 +167,19 @@
   border: 1px solid var(--stroke);
   border-radius: 3px;
 }
+.integration-region {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  max-height: 10rem;
+  overflow: auto;
+  padding: var(--gap);
+  border: 1px solid var(--line);
+  margin-block: var(--gap);
+}
+.integration-region label {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  gap: var(--gap);
+  cursor: pointer;
+}

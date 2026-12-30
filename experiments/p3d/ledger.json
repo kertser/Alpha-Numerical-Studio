@@ -5136,10 +5136,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Locate extrema > Integral and mean",
+   "scientific": "experiments/p3d/test_electrical.py::test_coaxial",
+   "interaction": "experiments/p3d/design-review/boundary-integral.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "studio/core/results.py",
+    "web/src/IntegralForm.tsx"
+   ],
+   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open."
   },
   "node:eval.surfint": {
    "main": {
@@ -5220,10 +5227,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Locate extrema > Integral and mean",
+   "scientific": "experiments/p3d/test_electrical.py::test_coaxial",
+   "interaction": "experiments/p3d/design-review/boundary-integral.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "studio/core/results.py",
+    "web/src/IntegralForm.tsx"
+   ],
+   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open."
   },
   "node:eval.avg": {
    "main": {
@@ -5304,10 +5318,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Locate extrema > Integral and mean",
+   "scientific": "experiments/p3d/test_electrical.py::test_coaxial",
+   "interaction": "experiments/p3d/design-review/boundary-integral.png",
+   "implementation": [
+    "studio/engineering/analyses.py",
+    "studio/engineering/fields.py",
+    "studio/core/results.py",
+    "web/src/IntegralForm.tsx"
+   ],
+   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open."
   },
   "node:eval.max": {
    "main": {
@@ -32481,8 +32502,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Native fields > Locate extrema and Results > Cell calculations",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel",
-   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_electrical.py::test_coaxial",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png and experiments/p3d/design-review/boundary-integral.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -32493,9 +32514,11 @@
     "studio/engineering/cell_results.py",
     "web/src/CellEvaluation.tsx",
     "studio/engineering/analyses.py",
-    "web/src/analysisReport.ts"
+    "web/src/analysisReport.ts",
+    "studio/core/results.py",
+    "web/src/IntegralForm.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, field derivatives, native cell rendering and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open."
   },
   "register:L10": {
    "r0": {

@@ -1,9 +1,9 @@
-import type { AnalysisRun, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, CellAnalysis, ProfileAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import type { FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 
-export type AnalysisSpec = CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
+export type AnalysisSpec = IntegralAnalysis | CellAnalysis | ProfileAnalysis | PhotochemicalAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type Profile = { source: FieldSource; samples: ProfileSample[]; method: string; coordinates: string }
 export type ComparedSample = Pick<ProfileSample, 'distance_m' | 'xyz_m'> & {
@@ -47,6 +47,8 @@ export type SeriesReport = {
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
 export type AnalysisReport =
+  | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
+      integral_unit: string; measure: number; measure_unit: string; mean: number }
   | { kind: 'photochemistry'; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
       evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
       share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
@@ -57,6 +59,12 @@ export type AnalysisReport =
 
 type Value = string | number | null | undefined
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'integral') return {
+    headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
+      `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`],
+    rows: [[report.source.evaluation?.field, report.source.evaluation?.name, report.level, report.entities.join(' '),
+      report.measure, report.integral, report.mean]],
+  }
   if (report.kind === 'photochemistry') return {
     headings: ['Wavelength (nm)', 'Yield (mol/mol photons)', 'Share', 'Amount (mol)'],
     rows: report.wavelengths_nm.map((w,i) => [w, report.yields[i], report.shares[i], report.band_mol[i]]),
@@ -106,7 +114,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 
 function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return []
-  if (report.kind === 'series') return [report.source]
+  if (report.kind === 'series' || report.kind === 'integral') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -114,7 +122,7 @@ function method(report: AnalysisReport) {
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
     ' mol. Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
-  if (report.kind === 'series') return report.method
+  if (report.kind === 'series' || report.kind === 'integral') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
