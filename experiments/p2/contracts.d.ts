@@ -1095,6 +1095,7 @@ export type Version49 = 1;
 export type Op84 = "analyses";
 export type Project50 = string;
 export type Version50 = 1;
+export type BeforeRun = string | null;
 export type Op85 = "analysis-references";
 export type Project51 = string;
 export type Artifact10 = string;
@@ -2371,6 +2372,7 @@ export interface Analyses {
   version: Version50;
 }
 export interface AnalysisReferences {
+  before_run?: BeforeRun;
   op: Op85;
   project: Project51;
   source: AnalysisField;

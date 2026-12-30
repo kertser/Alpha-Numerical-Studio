@@ -112,7 +112,8 @@ TUTORIALS = {
          "Evaluate Barrel hoop strain. At Y = 12 mm compare 78 microstrain at the bore and 39 at the outside. "
          "Multiply the bore value by its 10 mm radius to recover the radial expansion.",
          "Change borePressure to 3 MPa, solve and compare the saved profiles. In linear elasticity the "
-         "stress and displacement halve. Keep the same stations when comparing both solutions."),
+         "stress and displacement halve. Open Barrel hoop strain, Edit inputs and Compare with the 6 MPa "
+         "solution. Evaluate and switch between Show field A and Show field B at the same sample."),
         "pressure-adapter", "Intermediate", "Engineering tutorials",
     ),
     "metering-sleeve": Tutorial(

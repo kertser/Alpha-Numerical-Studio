@@ -3,7 +3,7 @@ from contextlib import suppress
 import math
 import time
 
-from . import cell_results, domain, fields, jobs
+from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, strain
 from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
                         decode, encode, require)
 from .storage import event, load
@@ -45,6 +45,17 @@ def descriptor(result, address):
     return source, field
 
 
+# Only sealed primary fields are persisted in the job table. Resolve additional
+# stationary fields from that same archive when selecting a comparison source.
+RECOVERED = {
+    **dict.fromkeys(strain.QUANTITIES, ("displacement",)),
+    **dict.fromkeys(electric.QUANTITIES, ("potential", "terminal_potential")),
+    **dict.fromkeys(flow_gradients.QUANTITIES, ("velocity",)),
+    **dict.fromkeys(ion_flux.QUANTITIES, ("concentration",)),
+    **{key: (entry[0],) for key, entry in fields.TRANSPORT.items()},
+}
+
+
 DROPS = {"pressure": "Pressure drop", "potential": "Voltage drop"}
 
 
@@ -54,7 +65,7 @@ def comparison_basis(db, result, intent, address):
     # Only quantities with a shared physical reference can be compared here.
     # Pressure can depend on the run's gauge datum. Modal amplitudes are arbitrary.
     allowed = ("temperature", "displacement", "stress", "strain", "velocity", "concentration",
-               "kinetic_energy", "dissipation_rate", "flux_density", "deflection", *DROPS)
+               "kinetic_energy", "dissipation_rate", "flux_density", "deflection", *DROPS, *RECOVERED)
     require(field["name"] in allowed
             and quantity["study"] != "eigen" and quantity["configuration"] == "undeformed"
             and fields.selection(field) == "all domains", "analysis-comparison-basis")
@@ -73,7 +84,7 @@ def comparison_basis(db, result, intent, address):
     # identity may vary, because each field is interpolated on its own elements.
     return (intent["study"], component_id, (intent.get("profile") or {}).get("solver"), component.get("sdim"),
             (solid.get("nlgeom"), solid.get("plane")) if solid else None,
-            field["name"], field["unit"], field["association"], field.get("layout"),
+            field["name"], field["unit"], field["association"], field.get("layout"), tuple(field["components"]),
             quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"))
 
 
@@ -81,11 +92,33 @@ def references(db, cmd):
     result, _, intent = verified_run(db, cmd.source, cmd.project)
     basis = comparison_basis(db, result, intent, cmd.source)
     found = []
-    for row in db.execute("""SELECT run,rev,result,intent FROM jobs
+    # Keep working sets small when comparison metadata requires recovering a
+    # field. Page by stable run identity so new solves do not shift the list.
+    page = 4 if cmd.source.field in RECOVERED else 64
+    more = {}
+    previous = None
+    rows = db.execute("""SELECT run,rev,result,intent FROM jobs
         WHERE status='completed' AND op='solve' AND run<>?
         AND json_extract(intent,'$.study')=?
-        ORDER BY rowid DESC LIMIT 64""", (cmd.source.run, intent["study"])):
+        AND (? IS NULL OR rowid < (SELECT rowid FROM jobs WHERE run=?))
+        ORDER BY rowid DESC LIMIT ?""",
+        (cmd.source.run, intent["study"], cmd.before_run, cmd.before_run, page+1))
+    for index, row in enumerate(rows):
+        if index == page:
+            more = dict(before_run=previous)
+            break
+        previous = row["run"]
         other_result, other_intent = decode(row["result"]), decode(row["intent"])
+        if cmd.source.field in RECOVERED and not other_result.get("series"):
+            native = {f["name"] for f in other_result.get("fields", ())}
+            if cmd.source.field not in native:
+                if not native.intersection(RECOVERED[cmd.source.field]):
+                    continue
+                archive = jobs.get(db, row["run"])
+                if not jobs.valid(archive):
+                    continue
+                other_result = jobs.display_result(archive)
+                del archive
         series = other_result.get("series") or [other_result]
         for entry in series:
             with suppress(Error, KeyError):
@@ -104,7 +137,9 @@ def references(db, cmd):
                     found.append(dict(source=address.model_dump(exclude_none=True),
                                       requested=other_intent.get("requested"), case=other_intent.get("sweep")))
                     break
-    return dict(references=found, primary_case=intent["sweep"]) if intent.get("sweep") else dict(references=found)
+    if intent.get("sweep"):
+        more["primary_case"] = intent["sweep"]
+    return dict(references=found, **more)
 
 
 def inputs(db, spec, project):

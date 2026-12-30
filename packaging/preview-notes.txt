@@ -1,1 +1,3 @@
 Estimate force and moment from a saved stress field on exterior boundaries of a stationary small-strain solid. Shift the moment origin, reopen the analysis or export the values to CSV. Try Edge force and moment in Lightened support bracket. Scalar integrals now retain quadratic interpolation on simplex elements.
+
+Switch directly from an analysis to its source field. Compare profiles of recovered quantities on compatible solutions and display either solution at the selected sample. The pressure adapter lesson includes an example.

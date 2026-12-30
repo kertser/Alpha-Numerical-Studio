@@ -852,6 +852,7 @@ class Analyses(Request):
 class AnalysisReferences(Request):
     op: Literal["analysis-references"]
     source: AnalysisField
+    before_run: Id | None = None
 
 
 class EvaluateAnalysis(Request):

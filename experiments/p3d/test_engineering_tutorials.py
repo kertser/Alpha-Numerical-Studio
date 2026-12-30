@@ -1126,6 +1126,21 @@ def test_pressure_adapter(tmp_path):
     with Service(path) as service:
         a = Author(service)
         check_adapter(*(adapter_profiles(a, a.call("run", run=key)) for key in (full, half)))
+        compare_adapter_strain(a, full, half)
+
+
+def compare_adapter_strain(a, full, half):
+    job = a.call("run", run=full)
+    strain = next(f for f in job["result"]["fields"] if f["name"] == "small_strain")
+    source = dict(run=full, revision=job["revision"], artifact=job["result"]["source"]["artifact"],
+                  name="Hoop", field=strain["name"], checksum=strain["hash"], mesh=strain["mesh"], derived=True)
+    reference, = a.call("analysis-references", source=source)["references"]
+    assert reference["source"]["run"] == half
+    spec = dict(kind="profile", source=source, reference=reference["source"], count=73,
+                start_m=[.01,.012,0], end_m=[.016,.012,0])
+    report = a.call("evaluate-analysis", spec=spec)
+    assert report["coverage"] == 73
+    assert report["relative_l2_percent"] == pytest.approx(50, abs=.001)
 
 
 def heater_readings(editor, job):

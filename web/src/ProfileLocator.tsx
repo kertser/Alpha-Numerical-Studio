@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Profile } from './analysisReport'
-import type { FieldSource, Frame } from './scene'
+import { sameQuantity, fieldTitle, type FieldSource, type Frame } from './scene'
 import { projectPoints } from './selection'
 
 type Reading = { profile: Profile; index: number }
@@ -40,9 +40,22 @@ function matches(profile: Profile, target?: FieldSource) {
     target.quantity.configuration === 'undeformed'
 }
 
-export function LocateSample({ profile, index }: Reading) {
+export function ShowField({ source, show, label = 'Show field' }: {
+  source: Profile['source']; show: (source: FieldSource) => void; label?: string
+}) {
+  const displayed = useContext(Target)
+  if (!('study' in source.quantity) || !source.evaluation || source.quantity.field !== 'nodal') return null
+  const target = source as FieldSource
+  const current = displayed && displayed.run === target.run && displayed.artifact === target.artifact &&
+    displayed.revision === target.revision && sameQuantity(displayed, target)
+  return <button type="button" disabled={!!current} title={fieldTitle(target) + ' · r' + target.revision}
+    onClick={() => show(target)}>{label}</button>
+}
+
+export function LocateSample({ profile: primary, reference, index }: Reading & { reference?: Profile }) {
   const link = useContext(Link)
   const source = useContext(Target)
+  const profile = reference && matches(reference, source) && !matches(primary, source) ? reference : primary
   const [shown, show] = useState(true)
   const available = !!matches(profile, source)
   useLayoutEffect(() => {
@@ -51,7 +64,7 @@ export function LocateSample({ profile, index }: Reading) {
   useLayoutEffect(() => () => link?.set(), [link])
   if (!available || !link) return null
   return <label title="Project the sampled path through the model on the reference mesh. Hidden portions remain visible.">
-    <input type="checkbox" checked={shown} onChange={e => show(e.target.checked)} /> Project path
+    <input type="checkbox" checked={shown} onChange={e => show(e.target.checked)} /> {profile.samples.length === 1 ? 'Locate point' : 'Project path'}{reference && (profile === reference ? ' B' : ' A')}
   </label>
 }
 

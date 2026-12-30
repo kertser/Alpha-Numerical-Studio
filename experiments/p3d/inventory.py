@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_comparison_fields(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph"):
+        row = rows[key]
+        row["implementation"].append("web/src/ProfileLocator.tsx")
+        row["interaction"] += " and experiments/p3d/design-review/strain-comparison.png"
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pressure_adapter"
+        row["limitation"] += (" Recovered stationary field comparisons require matching layouts, units and "
+                              "coordinate systems. The viewport shows individual solutions A and B.")
+
+
 def record_stress_loads(rows):
     row = rows["node:physics.solid"]
     row["implementation"].extend(["studio/engineering/traction.py", "studio/engineering/quadrature.py",
@@ -1551,6 +1561,7 @@ def inventory(main, extended, baseline):
     record_conductivity_feedback(ledger["rows"])
     record_total_strain(ledger["rows"])
     record_stress_loads(ledger["rows"])
+    record_comparison_fields(ledger["rows"])
     return ledger
 
 

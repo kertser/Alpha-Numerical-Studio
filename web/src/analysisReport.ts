@@ -1,7 +1,7 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
 import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
-import type { FieldSource } from './scene'
+import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis
@@ -21,7 +21,7 @@ export function profileLabel({ source, drop }: Profile) {
   const q = source.quantity
   const name = drop?.label ?? (q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
     q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
-    [source.evaluation?.field ?? q.field, source.evaluation?.name].filter((v,i,a) => !!v && a.indexOf(v) === i).join(' · '))
+    fieldTitle(source as FieldSource))
   const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
     'time_s' in q ? q.time_s + ' s' : ''
   return [name.replaceAll('_', ' '), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')

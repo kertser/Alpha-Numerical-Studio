@@ -103,6 +103,19 @@
       "AnalysisReferences": {
         "additionalProperties": false,
         "properties": {
+          "before_run": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before Run"
+          },
           "op": {
             "const": "analysis-references",
             "title": "Op",

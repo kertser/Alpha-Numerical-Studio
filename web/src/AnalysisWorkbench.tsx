@@ -1,5 +1,5 @@
 import { copyTitle } from './analysisTitle'
-import { LocateSample } from './ProfileLocator'
+import { LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
@@ -311,6 +311,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const [generation, reload] = useState(0)
   const [references, setReferences] = useState<Reference[]>()
   const [primaryCase, identifyCase] = useState<Reference["case"]>()
+  const [olderRun, setOlderRun] = useState<string>()
+  const [finding, setFinding] = useState(false)
+  const referenceRequest = useRef<AbortController>(null)
   const [referenceIssue, setReferenceIssue] = useState('')
   const request = useRef<AbortController>(null)
   const detail = useRef<HTMLDivElement>(null)
@@ -429,24 +432,36 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     }
   }, [index, visible, incoming])
 
-  useEffect(() => {
-    setReferences(undefined)
-    identifyCase(undefined)
+  function findReferences(key: string, before_run?: string) {
+    referenceRequest.current?.abort()
+    const controller = new AbortController()
+    referenceRequest.current = controller
+    setFinding(true)
     setReferenceIssue('')
-    if (!fieldKey || !field) return
-    const abort = new AbortController()
-    client.query<{ references: Reference[]; primary_case?: Reference["case"] }>({ op: 'analysis-references', source: JSON.parse(fieldKey) }, abort.signal)
-      .then((response) => {
-        if (abort.signal.aborted) return
-        setReferences(response.references)
+    client.query<{ references: Reference[]; primary_case?: Reference['case']; before_run?: string }>(
+      { op: 'analysis-references', source: JSON.parse(key), ...(before_run && { before_run }) }, controller.signal)
+      .then(response => {
+        if (controller.signal.aborted) return
+        setReferences(old => before_run ? [...(old ?? []), ...response.references] : response.references)
+        setOlderRun(response.before_run)
         identifyCase(response.primary_case)
       })
-      .catch((error) => {
-        if (abort.signal.aborted) return
+      .catch(error => {
+        if (controller.signal.aborted) return
         if (error?.error === 'analysis-comparison-basis') setReferences([])
         else setReferenceIssue(failureText(error))
       })
-    return () => abort.abort()
+      .finally(() => { if (!controller.signal.aborted) setFinding(false) })
+  }
+
+  useEffect(() => {
+    setReferences(undefined)
+    setOlderRun(undefined)
+    identifyCase(undefined)
+    setReferenceIssue('')
+    setFinding(false)
+    if (fieldKey) findReferences(fieldKey)
+    return () => referenceRequest.current?.abort()
   }, [client, fieldKey])
 
   useEffect(() => () => request.current?.abort(), [])
@@ -622,6 +637,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                       {lines.end_m || lines.arc || lines.curve ? 'Comparisons subtract each sample from the first value on its own path.'
                         : 'Choose a path to compare drops between solutions.'}
                     </small>}
+                    {fieldKey && olderRun && <button type="button" disabled={finding}
+                      onClick={() => findReferences(fieldKey, olderRun)}>
+                      {finding ? 'Checking archives…' : 'Find older comparison solutions'}
+                    </button>}
                     {referenceIssue && <small>{referenceIssue}</small>}
                   </>
                 ) : (
@@ -772,12 +791,12 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     </>
   }
   if (report.kind === 'distribution') return <>
-    <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>{exports}</div>
+    <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3><ShowField source={report.source} show={showFrame} />{exports}</div>
     <DistributionChart report={report} active={active} choose={select} />
     <NumericalTable table={resultTable(report)} active={active} choose={select} />
   </>
   if (report.kind === 'integral') return <>
-    <div className="analysis-report-header"><h3>Integral and mean</h3>{exports}</div>
+    <div className="analysis-report-header"><h3>Integral and mean</h3><ShowField source={report.source} show={showFrame} />{exports}</div>
     <PropertyFacts rows={[
       ['Quantity', fieldTitle(report.source)],
       ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
@@ -836,6 +855,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined
+  const reference = report.kind === 'profile' ? report.reference : undefined
   const comparison = report.kind === 'profile' ? report.comparison : undefined
   const method = report.kind === 'profile' ? report.comparison_method || report.primary.method : report.cells.method
   const sourceUnit = comparison && view === 'relative' ? '%' : first?.source.quantity.unit || ''
@@ -866,6 +886,12 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const [lengthUnit, lengthScale] = chartScale('m', first?.samples.at(-1)?.distance_m ?? 0)
   const distance = (value: number) => reading(value * lengthScale, lengthUnit)
   const [differenceUnit, differenceScale] = chartScale(first?.source.quantity.unit ?? '', difference?.max_absolute ?? 0, first?.source.evaluation?.field)
+  const fieldButton = first?.drop ? 'Show source field' : 'Show field'
+  const controls = first && <>
+    <ShowField source={first.source} label={reference ? fieldButton + ' A' : fieldButton} show={showFrame} />
+    {reference && <ShowField source={reference.source} label={fieldButton + ' B'} show={showFrame} />}
+    <LocateSample profile={first} reference={reference} index={current} />
+  </>
   return (
     <>
       <div className="analysis-report-header">
@@ -876,10 +902,11 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       {first && !graphable && !comparison && factor !== 1 && first.samples[0]?.value != null && (
         <output className="analysis-single">{reading(first.samples[0].value * factor, graphUnit)}</output>
       )}
+      {first && !graphable && <div className="analysis-chart-tools">{controls}</div>}
       {graphable && first && (
         <>
           <div className="analysis-chart-tools">
-            {<LocateSample profile={first} index={current} />}
+            {controls}
             {arc && <label>Plot
               <select value={chart} disabled={responseView.disabled}
                 onChange={e => changePlot(e.target.value as 'polar' | 'angle' | 'distance')}>
