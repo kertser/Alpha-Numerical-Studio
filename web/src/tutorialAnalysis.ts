@@ -128,6 +128,7 @@ export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_has
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
+  if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
   return {
     title,
@@ -143,6 +144,23 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'vent-panel' && spec.kind === 'profile') {
+    const list: AnalysisDraft[] = [main]
+    for (const [field, unit, title, name] of [
+      ['plate_moment', 'N', 'Web moment', 'yy'],
+      ['plate_top', 'Pa', 'Top stress', 'yy'],
+      ['plate_bottom', 'Pa', 'Bottom stress', 'yy'],
+      ['plate_bending_energy', 'J/m^2', 'Bending energy', ''],
+    ]) {
+      const f = args[1].fields?.find(item => item.name === field && item.unit === unit && item.association === 'point' &&
+        item.dimension === 2 && item.mesh === spec.source.mesh && !item.axes && (!name || item.components.includes(name)))
+      if (!f) continue
+      const source = { ...spec.source, field, name: name || field, derived: true, checksum: f.hash }
+      list.push({ title, spec: name ? { ...spec, source } :
+        { kind: 'integral', level: 'domain', entities: [], revolved: false, source } })
+    }
+    return list
+  }
   if (['bushing', 'capacitor', 'copper-link', 'current'].includes(args[0]) && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]
     const dielectric = args[0] === 'bushing' || args[0] === 'capacitor'

@@ -49,6 +49,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'T'
     | 'V/m'
     | 'C/m^2'
+    | '1/m' | 'N' | 'J/m^2'
     | 'J/m^3'
     | 'A/m^2'
     | 'W/m^2'
@@ -449,6 +450,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
           ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
+          ((s.quantity.unit === '1/m') !== (s.evaluation.field === 'plate_curvature')) ||
+          ((s.quantity.unit === 'N') !== (s.evaluation.field === 'plate_moment')) ||
+          ((s.quantity.unit === 'J/m^2') !== (s.evaluation.field === 'plate_bending_energy')) ||
+          (['plate_top', 'plate_bottom'].includes(s.evaluation.field) && s.quantity.unit !== 'Pa') ||
+          (['plate_curvature', 'plate_moment', 'plate_bending_energy', 'plate_top', 'plate_bottom'].includes(s.evaluation.field)
+            && (!s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           ((s.quantity.unit === 'J/m^3') !== (s.evaluation.field === 'electric_energy')) ||
           (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
           (['dynamic_pressure', 'total_pressure'].includes(s.evaluation.field) &&
@@ -463,6 +470,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm',
             'rad',
             'T',
+            '1/m', 'N', 'J/m^2',
             'V/m', 'C/m^2', 'J/m^3', 'A/m^2',
             'A/m',
             'Wb/m',

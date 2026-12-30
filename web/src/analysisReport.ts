@@ -17,14 +17,19 @@ export type Profile = {
   drop?: { label: string; initial: number }
   elements?: {cell: number; domain: number; value: number}[]
   curve?: ProfileAnalysis['curve']; vertices?: number[]; case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
-export function profileLabel({ source, drop }: Profile) {
+export function profileQuantity({ source, drop }: Profile) {
   const q = source.quantity
   const name = drop?.label ?? (q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
     q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
     fieldTitle(source as FieldSource))
+  return name.replaceAll('_', ' ')
+}
+export function profileLabel(profile: Profile) {
+  const { source } = profile
+  const q = source.quantity
   const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
     'time_s' in q ? q.time_s + ' s' : ''
-  return [name.replaceAll('_', ' '), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')
+  return [profileQuantity(profile), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')
 }
 type LineStatistics = {
   length_m: number

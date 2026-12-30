@@ -30,7 +30,7 @@ try {
         assert.equal(await panel.locator('input[name=x]').inputValue(), '0.01')
       }
       await panel.getByLabel('Attempt').selectOption({ index: 0 })
-      await panel.getByText('Native fields', { exact: true }).waitFor()
+      await panel.getByText('Solution fields', { exact: true }).waitFor()
       await panel.getByText('Probe node', { exact: true }).first().click()
       await panel.getByText(/Node 0 · x_m/).waitFor()
       if (kind === 'spf') await panel.getByText('Particle 1 · outlet').waitFor()

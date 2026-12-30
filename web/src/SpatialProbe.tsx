@@ -3,7 +3,7 @@ import { EngineeringField } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import type { SpatialSamples } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
-import { resultTable, type Profile } from './analysisReport'
+import { profileQuantity, resultTable, type Profile } from './analysisReport'
 import { describe, ProfileChart } from './ScientificChart'
 import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { AnalysisDraft } from './AnalysisWorkbench'
@@ -146,7 +146,7 @@ export function SpatialProbe({
           </p>
           {output.samples.length > 1 && (
             <>
-              <ProfileChart series={[{ label: address.name, samples: output.samples }]} active={active} select={select} unit={unit} />
+              <ProfileChart ordinate={profileQuantity(output)} series={[{ label: address.name, samples: output.samples }]} active={active} select={select} unit={unit} />
               <label>
                 Sample{' '}
                 <input

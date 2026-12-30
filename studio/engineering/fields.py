@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import electric, flow_gradients, ion_flux, meridian, quadrature, strain, traction
+from . import electric, flow_gradients, ion_flux, meridian, plate, quadrature, strain, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -47,7 +47,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -70,6 +70,8 @@ def validate(record, array, count):
     if record.get("layout") == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
+    if record["name"] in plate.QUANTITIES:
+        require(record["layout"] == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
         require(record["layout"] == strain.LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
         if record["dimension"] == 2:
@@ -110,6 +112,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
+    elif name in plate.QUANTITIES:
+        observed = plate.QUANTITIES[name][1]
     elif name in strain.QUANTITIES:
         observed = strain.QUANTITIES[name][1]
     elif name in electric.QUANTITIES:
@@ -138,7 +142,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in strain.QUANTITIES:
+    if name in plate.QUANTITIES:
+        recovered = plate.recover(sol)
+        require(name in recovered and frame == 0, "field-mismatch")
+        array = recovered[name]
+        layout = plate.LAYOUT
+    elif name in strain.QUANTITIES:
         recovered = strain.recover(sol)
         require(name in recovered and frame == 0, "field-mismatch")
         array = recovered[name]
@@ -463,6 +472,10 @@ def solution_archive(blob, source):
             require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
             sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
+        if (sol.kind == "study.stationary" and sol.meta.get("physics") == ["plate"]
+                and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
+            sol.plate_material = plate.material(
+                archive.read(sif).decode("utf-8", errors="replace"), material_constant)
         if (sol.kind == "study.stationary" and "spf" in sol.meta.get("physics", ())
                 and sol.meta.get("backend") != "openfoam" and len(sol.topo.bulk) == 1
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
@@ -491,7 +504,7 @@ def acoustic_density(deck):
     return material_constant(deck, "Density")
 
 
-def material_constant(deck, name):
+def material_constant(deck, name, *, positive=True):
     if len(re.findall(r"(?im)^[ \t]*Material[ \t]+\d+[ \t]*\r?$", deck)) != 1:
         return None
     blocks = re.findall(r"(?ims)^[ \t]*Material[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
@@ -504,7 +517,7 @@ def material_constant(deck, name):
         value = float(entries[0])
     except ValueError:
         return None
-    return value if np.isfinite(value) and value > 0 else None
+    return value if np.isfinite(value) and (not positive or value > 0) else None
 
 
 def acoustic_vectors(sol, frame):
@@ -616,6 +629,14 @@ def transport_catalogue(result, blob, seal):
     records = []
     with solution_archive(blob, result["source"]) as sol:
         records.extend(transport_records(sol, result))
+        deflection = next((f for f in result["fields"] if f["name"] == "deflection"), None)
+        if deflection:
+            for name, values in plate.recover(sol).items():
+                alias, unit, components = POINT[name]
+                record = dict(deflection, name=name, alias=alias, components=components, unit=unit,
+                              layout=plate.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
+                validate(record, values, len(sol.topo.nodes))
+                records.append((record, summary(values, record)))
         displacement = next((f for f in result["fields"] if f["name"] == "displacement"), None)
         if displacement:
             for name, values in strain.recover(sol).items():
@@ -657,8 +678,10 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if any(f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
-               and f.get("layout") in ("native", "potential ConstraintMode1") and len(f["regions"]) == 1
+        if any(len(f["regions"]) == 1 and (
+                (f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
+                 and f.get("layout") in ("native", "potential ConstraintMode1"))
+                or (f["name"] == "deflection" and f.get("layout") == "Deflection 1"))
                for f in result.get("fields", ())):
             return transport_catalogue(result, blob, seal)
         return [], None
@@ -777,6 +800,8 @@ def quantity_names(record):
     key, components = record["name"], record["components"]
     if key in LEVELS:
         return [LEVELS[key]]
+    if key in plate.QUANTITIES and components:
+        return plate.invariants(key) + components
     if key in strain.QUANTITIES:
         return strain.invariants(components) + components
     if key == "stress":
@@ -798,6 +823,8 @@ def nodal_columns(record, values, xyz):
     derived = {}
     if record["name"] in LEVELS:
         derived[LEVELS[record["name"]]] = columns.pop(record["name"])
+    elif record["name"] in plate.QUANTITIES and names:
+        derived = plate.invariants(record["name"], values)
     elif record["name"] in strain.QUANTITIES:
         derived = strain.invariants(names, values)
     elif record["name"] == "stress":
@@ -832,7 +859,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -1030,6 +1057,10 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in plate.QUANTITIES:
+        return ("Isotropic Smitc bending from nodal rotation gradients. Tensor curvature sym(∇θ). "
+                "Moment per width M = −∫zσ dz. Top at +h/2. Excludes transverse shear. "
+                "Check convergence near clamps and corners.")
     if field in strain.QUANTITIES:
         measure = "Infinitesimal" if field == "small_strain" else "Green–Lagrange"
         return (measure+" total strain from the recovered displacement gradient on the reference mesh. "
@@ -1753,6 +1784,8 @@ def integrate(spec, project, result, blob):
                 method += " Selected velocity quantity, without projection on the outward normal."
         if len(sol.topo.bulk) > 1:
             method += " Shared nodes retain the archived interface values."
+        if spec.level == "domain" and record["name"] == "plate_bending_energy":
+            integral_unit = "J"
         if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss"):
             integral_unit = "J" if record["name"] == "electric_energy" else "W"
             if dimension == 2:

@@ -340,7 +340,10 @@ TUTORIALS = {
          "In Results open Plot options. Set Shape to Auto, enable Reference outline and apply the shape. "
          "Compare with Physical at 1×. Only the displayed height is magnified.",
          "Evaluate the Central web deflection tutorial plot. Compare 40 and 120 mm along the line to check symmetry.",
-         "Set the maximum mesh size to 2 mm. Rebuild and solve. Compare the two central deflections at 80 mm."),
+         "Open Web moment. Find the sign change between a clamp and the centre. Compare Top stress and Bottom stress. "
+         "At 80 mm the top is in tension (about 0.33 MPa) and the bottom in compression.",
+         "Read Bending energy (about 4 µJ, excluding transverse shear). Set the maximum mesh size to 2 mm. "
+         "Rebuild and solve. Compare energy and the central moment (about −0.12 N·m/m). Avoid slot corner peaks."),
         "vent-panel", "Intermediate", "Engineering tutorials",
     ),
     "flow-cell": Tutorial(

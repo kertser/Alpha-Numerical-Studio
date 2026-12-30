@@ -147,3 +147,18 @@ test('only archived electrical fields on the same mesh supply derived tutorial p
   assert.equal(stored.spec.revolved,true)
   assert.equal(plots([v, {...energy,mesh:'other'}]).length,1)
 })
+
+test('vent panel bending follows the archived mid-surface and excludes modes and other meshes', () => {
+  const field = { dimension: 2, name: 'deflection', association: 'point', unit: 'm', components: [], hash: 'w', mesh: 'sheet' }
+  const moment = { ...field, name: 'plate_moment', unit: 'N', components: ['xx', 'yy', 'xy'], hash: 'M' }
+  const energy = { ...field, name: 'plate_bending_energy', unit: 'J/m^2', hash: 'E' }
+  const list = (...fields) => tutorialAnalyses('vent-panel', { fields }, 'run', 'archive', 5)
+  assert.equal(list({...field, axes: { mode: 1 }}, moment).length, 0)
+  assert.equal(list(field, {...moment, mesh: 'other'}).length, 1)
+  const [,m,e] = list(field, moment, energy)
+  assert.equal(m.spec.source.name, 'yy')
+  assert.equal(m.spec.source.checksum, 'M')
+  assert.equal(m.spec.source.derived, true)
+  assert.equal(e.spec.kind, 'integral')
+  assert.equal(e.spec.revolved, false)
+})

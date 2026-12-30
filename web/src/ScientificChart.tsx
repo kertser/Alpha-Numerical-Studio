@@ -21,12 +21,14 @@ function tickLabels(ticks: number[]) {
 
 export function ProfileChart({
   series,
+  ordinate,
   active,
   select,
   unit,
   logarithmic = false,
   vertices,
 }: {
+  ordinate?: string
   series: { label: string; samples: ProfileSample[] }[]
   active: number
   select: (i: number) => void
@@ -41,13 +43,14 @@ export function ProfileChart({
         label, samples: samples.map(({ distance_m, value }) => ({ coordinate: distance_m * multiplier, value })),
       }))}
       active={active} select={select} unit={unit} logarithmic={logarithmic}
-      argument="Distance" argumentUnit={lengthUnit} label={vertices ? "Polyline profile" : "Line profile"} vertices={vertices}
+      ordinate={ordinate} argument="Distance" argumentUnit={lengthUnit} label={vertices ? "Polyline profile" : "Line profile"} vertices={vertices}
     />
   )
 }
 
-export function XYChart({ series, active, select, unit, logarithmic, logArgument = false,
+export function XYChart({ series, ordinate, active, select, unit, logarithmic, logArgument = false,
   argument, argumentUnit, label, vertices, markSamples = false, separateMarkers = false, stems = false, integerTicks = false }: {
+  ordinate?: string
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
   select: (i: number) => void
@@ -299,7 +302,7 @@ export function XYChart({ series, active, select, unit, logarithmic, logArgument
   return (
     <figure className="profile-chart">
       <figcaption>
-        <span>{series.length === 1 && markSamples ? series[0].label : 'Value'} ({unit}){logarithmic && ' · Log scale'} · {argument}{argumentUnit && ' (' + argumentUnit + ')'}{logArgument && ' · Log scale'}</span>
+        <span>{ordinate ?? (series.length === 1 ? series[0].label : 'Value')} ({unit}){logarithmic && ' · Log scale'} · {argument}{argumentUnit && ' (' + argumentUnit + ')'}{logArgument && ' · Log scale'}</span>
         {(span > 2 || limited) && <span className="profile-zoom">
           <button type="button" disabled={span <= 2} onClick={zoomIn}>Zoom in</button>
           {limited && <button type="button" onClick={() => setZoom(undefined)}>Reset zoom</button>}

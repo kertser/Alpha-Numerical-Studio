@@ -377,6 +377,16 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_plate_bending(rows):
+    for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
+        row = rows[key]
+        row["implementation"].append("studio/engineering/plate.py")
+        row["interaction"] += " and experiments/p3d/design-review/plate-moment.png"
+        row["scientific"] += " and experiments/p3d/test_plate.py::test_square, test_bending"
+        row["limitation"] += (" Bending recovery needs one stationary homogeneous isotropic Smitc domain. "
+                              "No transverse shear, laminates or qualification of corner stresses.")
+
+
 def record_pressure_head(rows):
     row = rows["node:physics.spf"]
     row["interaction"] += " and experiments/p3d/design-review/dynamic-pressure.png"
@@ -1571,6 +1581,7 @@ def inventory(main, extended, baseline):
     record_stress_loads(ledger["rows"])
     record_comparison_fields(ledger["rows"])
     record_pressure_head(ledger["rows"])
+    record_plate_bending(ledger["rows"])
     return ledger
 
 

@@ -62,3 +62,9 @@ test('microstrain scaling requires an identified strain field', () => {
   }
   assert.deepEqual(chartScale('1', 2.e-5, 'u'), ['1', 1])
 })
+
+test('search includes quantity names admitted on the selected archive', () => {
+  const plate = { name: 'plate_moment', unit: 'N', components: ['xx', 'yy', 'xy'], association: 'point' }
+  assert(matchesField('moment trace', plate, 'Nodes', ['In-plane trace']))
+  assert(!matchesField('moment trace', plate, 'Nodes'))
+})

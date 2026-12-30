@@ -1,4 +1,5 @@
 """Smitc stationary plate controls, with legacy dimensions and tolerances."""
+import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
@@ -35,7 +36,9 @@ def test_square(tmp_path, edge):
         values = []
         for job in cases:
             result = a.call("run", run=job["run"])["result"]
-            assert [r["unit"] for r in result["fields"]] == ["m", "rad", "rad"]
+            assert [r["unit"] for r in result["fields"]] == ["m", "rad", "rad", "1/m", "N", "Pa", "Pa", "J/m^2"]
+            if edge == "simple":
+                check_moments(a, job, result)
             values.append(result["statistics"]["deflection"]["deflection"]["maximum"])
         exact = (.001265 if edge == "clamped" else .004062)*Q*A**4/stiffness()
         print(edge, values, exact, flush=True)
@@ -163,3 +166,35 @@ def check_shape(service, job, frame=None):
     assert not bent[len(flat):, 2].any()
     with pytest.raises(Error, match="deformation-unavailable"):
         project(dict(scale=1, phase_deg=90))
+
+def check_moments(a, job, result):
+    # Odd terms of the Navier sine series for uniform pressure, evaluated at the centre.
+    m = np.arange(1., 200, 2)
+    n = m[:, None]
+    coeff = np.sin(np.pi*m/2)*np.sin(np.pi*n/2)/(m*n*(m*m+n*n)**2)
+    exact = -16*Q*A*A/np.pi**4*np.sum(coeff*(m*m+.3*n*n))
+    f = next(item for item in result["fields"] if item["name"] == "plate_moment")
+    for axis in ("xx", "yy"):
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      field=f["name"], name=axis, derived=True, mesh=f["mesh"], checksum=f["hash"])
+        spec = dict(kind="profile", source=source, start_m=[A/2, 0, 0], end_m=[A/2, A, 0], count=3)
+        centre = a.call("evaluate-analysis", spec=spec)["primary"]["samples"][1]["value"]
+        print(axis, centre, exact)
+        assert centre == pytest.approx(exact, rel=.02)
+
+
+def test_bending():
+    from studio.engineering import fields, plate
+    deck = ('Procedure = "Smitc" "SmitcSolver"\nMaterial 1\n Youngs Modulus = Real 12\n'
+            ' Poisson Ratio = Real 0\n Thickness = Real 1\nEnd\n')
+    assert plate.material(deck, fields.material_constant) == (12, 0, 1)
+    for bad in (deck*2, deck.replace("Real 0", "Real .5"), deck.replace("Real 1\n", "Real -1\n"),
+                deck.replace("SmitcSolver", "Other")):
+        assert plate.material(bad, fields.material_constant) is None
+    g = np.array([[[1., 2.], [4., 0.]], [[0., 1.], [-1., 0.]]])
+    r = plate.bending(g, 12, 0, 1)
+    np.testing.assert_allclose(r["plate_moment"], [[1., 0., 3.], [0., 0., 0.]])
+    np.testing.assert_allclose(r["plate_top"], -r["plate_bottom"])
+    np.testing.assert_allclose(r["plate_bending_energy"], [9.5, 0.])
+    vm = plate.invariants("plate_top", r["plate_top"])["von Mises stress"]
+    np.testing.assert_allclose(vm, [6*np.sqrt(28), 0])

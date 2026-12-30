@@ -57,6 +57,11 @@ const catalogue = new Map<string, Description>([
   ['dissipation_rate', ['Turbulent dissipation rate', 'spf.ep', 'epsilon ε turbulence']],
   ['phis', ['Electrode potential', 'cd.phis', 'voltage']],
   ['phil', ['Electrolyte potential', 'cd.phil', 'voltage']],
+  ['plate_curvature', ['Plate curvature', 'κ', 'rotation gradient bending twist']],
+  ['plate_moment', ['Bending moment per width', 'M', 'plate twisting bending resultant']],
+  ['plate_top', ['Top surface stress', 'σ⁺', 'plate bending tension compression von mises']],
+  ['plate_bottom', ['Bottom surface stress', 'σ⁻', 'plate bending tension compression von mises']],
+  ['plate_bending_energy', ['Bending energy per area', 'Wᵦ', 'plate strain energy']],
   ['deflection', ['Plate deflection', 'plate.w']],
   ['rotation_x', ['Plate rotation X', 'plate.thx']],
   ['rotation_y', ['Plate rotation Y', 'plate.thy']],
@@ -78,6 +83,7 @@ export function matchesField(
     association: string
   },
   associationName: string,
+  quantities: readonly string[] = [],
 ) {
   const terms = normalize(query).trim().split(/\s+/)
   const text = normalize(
@@ -89,6 +95,7 @@ export function matchesField(
       field.association,
       field.layout,
       ...field.components,
+      ...quantities,
     ].join(' '),
   )
   const words = text.split(/[\s._]+/)
@@ -103,7 +110,7 @@ export const displayUnit = (unit: string) =>
 export function chartScale(unit: string, peak: number, field?: string): [string, number] {
   if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
     return ['µε', 1e6]
-  if (['W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'C/m^2'].includes(unit)) {
+  if (['W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]
     if (peak >= 1e6) return ['M' + label, 1e-6]

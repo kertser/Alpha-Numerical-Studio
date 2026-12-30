@@ -15685,8 +15685,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_plate.py::test_square, test_bending",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/plate-moment.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -15695,9 +15695,10 @@
     "web/src/Science.tsx",
     "web/scene.py",
     "studio/engineering/fields.py",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "studio/engineering/plate.py"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Bending recovery needs one stationary homogeneous isotropic Smitc domain. No transverse shear, laminates or qualification of corner stresses."
   },
   "node:plate.load": {
    "main": {
@@ -15732,8 +15733,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_plate.py::test_square, test_bending",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/plate-moment.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -15742,9 +15743,10 @@
     "web/src/Science.tsx",
     "web/scene.py",
     "studio/engineering/fields.py",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "studio/engineering/plate.py"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Bending recovery needs one stationary homogeneous isotropic Smitc domain. No transverse shear, laminates or qualification of corner stresses."
   },
   "node:plate.free": {
    "main": {
@@ -16058,8 +16060,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Plate",
-   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel",
-   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png",
+   "scientific": "experiments/p3d/test_plate.py and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_plate.py::test_square, test_bending",
+   "interaction": "web/qualify-authoring.mjs PROJECT plate or plate-modes and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/plate-moment.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -16068,9 +16070,10 @@
     "web/src/Science.tsx",
     "web/scene.py",
     "studio/engineering/fields.py",
-    "web/src/Viewport.tsx"
+    "web/src/Viewport.tsx",
+    "studio/engineering/plate.py"
    ],
-   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization."
+   "limitation": "Single 2D domain. Linear triangles. Static clamped or simply supported square, prescribed cantilever tip and unloaded bending modes. Mapped quad authoring pending. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Bending recovery needs one stationary homogeneous isotropic Smitc domain. No transverse shear, laminates or qualification of corner stresses."
   },
   "node:es.ccm": {
    "main": {

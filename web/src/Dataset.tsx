@@ -796,7 +796,7 @@ export function DatasetView({
   const associations = [...new Set(data.fields?.map((field) => field.association))]
   const fields = data.fields?.filter((field) => {
     if (associations.includes(association) && association !== field.association) return false
-    return matchesField(query, field, associationName(field.association))
+    return matchesField(query, field, associationName(field.association), data.quantity_names?.[field.name])
   })
   const lookup = (item: FieldChoice) => data.fields?.find(f => fieldIdentity(f) === item.field)
   const pinned = shortcuts?.fieldPreferences.pinned.filter(lookup) ?? []
@@ -871,20 +871,19 @@ export function DatasetView({
   return (
     <>
       {onAnalyze && lessons.length > 0 && <LessonPlots lessons={lessons} revision={revision} open={onAnalyze} />}
-      {onAnalyze && lessons.length > 0 && <div className="engineering-actions">
-        {lessons.map(lesson => (
-          <button key={lesson.title} type="button" onClick={() => onAnalyze(prepareLesson(lesson))}>
-            {lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot'} · {lesson.title}
-          </button>
-        ))}
-      </div>}
-      <h4>
-        {data.fields?.[0].layout?.startsWith('OpenFOAM')
-          ? 'Reconstructed nodal fields'
-          : data.fields?.some((f) => f.name === 'sound_level')
-            ? 'Pressure fields'
-            : 'Native fields'}
-      </h4>
+      {onAnalyze && lessons.length > 0 && <section aria-label="Tutorial results">
+        <h4>Tutorial results</h4>
+        <div className="engineering-actions">
+          {lessons.map(lesson => {
+            const draft = prepareLesson(lesson)
+            const label = (lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot') + ' · ' + lesson.title
+            return <button key={lesson.title} type="button" aria-label={label}
+              title={draft.evaluateOnOpen ? label : label + ' · Choose boundaries'}
+              onClick={() => onAnalyze(draft)}>{lesson.title}{draft.evaluateOnOpen ? '' : '…'}</button>
+          })}
+        </div>
+      </section>}
+      <h4>{workbench ? 'Field catalogue' : 'Solution fields'}</h4>
       {!!pinned.length && <div className="field-shortcuts" role="group" aria-label="Pinned quantities">
         <strong>Pinned</strong>{pinned.map(shortcut)}
       </div>}
@@ -941,7 +940,7 @@ export function DatasetView({
           {workbench && (
             <PropertyFacts
               rows={[
-                ['Native field', field.name],
+                ['Field ID', field.name],
                 ['Symbol', fieldSymbol(field.name) ?? ''],
                 ['Unit', displayUnit(field.unit) || 'Unspecified'],
                 ['Association', associationName(field.association)],
@@ -950,6 +949,13 @@ export function DatasetView({
               ]}
             />
           )}
+          {field.layout?.startsWith('Smitc rotation gradient') && <p>
+            {field.name === 'plate_moment' ? 'Moment per unit width (N·m/m). M = −∫zσ dz.'
+              : field.name === 'plate_curvature' ? 'κ = sym(∇θ). The xy component is half the twisting curvature.'
+              : field.name === 'plate_bending_energy' ? '½ M:κ per mid-surface area. Integrate the domain for bending energy.'
+              : 'Plane stress at z = ' + (field.name === 'plate_top' ? '+h/2' : '−h/2') + '. Positive normal stress means tension.'}
+            {' '}Recovered from plate rotations. Excludes transverse shear. Refine near clamps and slots.
+          </p>}
           {['small_strain', 'green_strain'].includes(field.name) && <p>
             {field.name === 'small_strain'
               ? 'ε = (H + Hᵀ)/2. Use for small rotations.'

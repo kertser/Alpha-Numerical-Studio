@@ -558,6 +558,18 @@ def check_vent_panel(a, job):
     assert abs(w[0])+abs(w[-1]) < 1e-12
     assert w[40] == pytest.approx(8.65e-6, rel=.015)
     np.testing.assert_allclose(w, w[::-1], atol=.001*peak)
+    archived = a.call("run", run=job["run"])["result"]
+    for key, sign in (("plate_top", 1), ("plate_bottom", -1)):
+        f = next(item for item in archived["fields"] if item["name"] == key)
+        face = dict(source, field=key, name="yy", derived=True, checksum=f["hash"])
+        stress = a.call("evaluate-analysis", spec=dict(spec, source=face))["primary"]["samples"]
+        assert sign*stress[40]["value"] == pytest.approx(327000, rel=.02)
+        assert sign*stress[0]["value"] < 0
+    energy = next(item for item in archived["fields"] if item["name"] == "plate_bending_energy")
+    src = dict(source, field=energy["name"], name=energy["name"], derived=True, checksum=energy["hash"])
+    report = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain", entities=[], revolved=False))
+    assert report["integral_unit"] == "J"
+    assert report["integral"] == pytest.approx(4.03e-6, rel=.02)
     check_shape(a.s, job)
 
 

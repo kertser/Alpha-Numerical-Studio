@@ -19,7 +19,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
-import { profileLabel, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
 import { fieldTitle, type FieldSource } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
@@ -870,6 +870,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     { label: 'A · ' + (first.case ? caseTitle(first.case) : `Revision ${first.source.revision}`), samples: first.samples },
     { label: 'B · ' + (report.reference.case ? caseTitle(report.reference.case) : `Revision ${report.reference.source.revision}`), samples: report.reference.samples },
   ] : [{ label: 'Value', samples: first.samples }]
+  const ordinate = first && (view !== 'values' && comparison ? curves[0].label + ' · ' : '') + profileQuantity(first)
   const lines = lineSummary(report)
   const difference = report.kind === 'profile' ? report.difference_statistics : undefined
   const graphable = !!first && first.samples.length > 1
@@ -939,11 +940,11 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
               onChange={(event) => scale(event.target.checked)} /> Logarithmic scale</label>}
           </div>
           {chart === 'polar' ? <PolarProfile profile={first} active={current} select={select} /> :
-            chart === 'angle' ? <XYChart label="Angular field profile" argument="Angle" argumentUnit="°"
+            chart === 'angle' ? <XYChart ordinate={ordinate} label="Angular field profile" argument="Angle" argumentUnit="°"
               series={series.map(curve => ({label:curve.label, samples:curve.samples.map((row,i) =>
                 ({coordinate:first.samples[i].angle_deg!,value:row.value}))}))}
               active={current} select={select} unit={graphUnit} logarithmic={log && canLog} markSamples /> :
-            <ProfileChart series={series} vertices={first.vertices} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
+            <ProfileChart ordinate={ordinate} series={series} vertices={first.vertices} active={current} select={select} unit={graphUnit} logarithmic={log && canLog} />}
           <div className="analysis-location">
             <label className="analysis-cursor">Sample
               <input type="range" min={0} max={first.samples.length - 1} value={current}
