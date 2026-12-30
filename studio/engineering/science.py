@@ -800,6 +800,8 @@ MIGRATION_EXCLUDED = (*SOLID_ELECTRODE, "cd.es", "cd.er", "cd.ncd", "cd.source",
 
 
 def section_migration(comp):
+    if comp is None:
+        return False
     return (comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.cd") is not None
             and comp.child("physics.tds") is not None)
 
