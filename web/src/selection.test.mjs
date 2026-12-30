@@ -90,7 +90,7 @@ test('orthographic fit recentres offset and oblique parts within the projected c
   const camera = { position: [4, 3, 9], target: [1, 2, 3], up: [0, 1, 0], angle: 30, scale: 10, parallel: true }
   const xyz = Float64Array.from([0,0,0, 0,0.02,0, 1,0,0.1, 1,0.02,0.1])
   for (const aspect of [0.6, 1, 4]) {
-    const fit = fitParallel(xyz, camera, aspect, true)
+    const fit = fitParallel(xyz, camera, aspect)
     const uv = projectPoints(xyz, fit, aspect)
     for (const axis of [0, 1]) {
       const coords = uv.filter((_, i) => i % 2 === axis)
@@ -99,8 +99,8 @@ test('orthographic fit recentres offset and oblique parts within the projected c
     }
     assert.ok(Math.max(...uv) > 0.85)
   }
-  assert.equal(fitParallel(xyz, { ...camera, parallel: false }, 1, false), undefined)
-  assert.equal(fitParallel(Float64Array.of(1, 1, 1), camera, 1, false), undefined)
+  assert.equal(fitParallel(xyz, { ...camera, parallel: false }, 1), undefined)
+  assert.equal(fitParallel(Float64Array.of(1, 1, 1), camera, 1), undefined)
 })
 
 import { sampleSurface } from './selection.ts'

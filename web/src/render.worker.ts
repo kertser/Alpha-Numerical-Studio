@@ -575,7 +575,7 @@ function adjust(g: Gesture) {
     if (surfaces.length === 1 && scene && !style.hidden?.length && !style.invisibleCurves?.length && !style.plane) {
       const view = state()
       const fit = fitParallel(scene.xyz, { ...view, parallel: g.project ?? view.parallel },
-        canvas.width / canvas.height, !!scene.temp && style.mode === 'Temperature')
+        canvas.width / canvas.height)
       if (fit) {
         c.setFocalPoint(...fit.target)
         c.setPosition(...fit.position)

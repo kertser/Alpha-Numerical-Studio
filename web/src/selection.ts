@@ -56,7 +56,7 @@ function cameraBasis(c: Camera) {
 
 // VTK's enclosing sphere reserves the same diameter in both directions.
 // Fit in projected coordinates so long parts also fill a wide graphics panel.
-export function fitParallel(xyz: Float64Array, c: Camera, aspect: number, scalarBar: boolean) {
+export function fitParallel(xyz: Float64Array, c: Camera, aspect: number) {
   if (!c.parallel || !Number.isFinite(aspect) || aspect <= 0 || !xyz.length) return
   const { right, up } = cameraBasis(c)
   let left = Infinity, bottom = Infinity, top = -Infinity, end = -Infinity
@@ -69,7 +69,7 @@ export function fitParallel(xyz: Float64Array, c: Camera, aspect: number, scalar
     bottom = Math.min(bottom, v)
     top = Math.max(top, v)
   }
-  const scale = Math.max((end - left) / (aspect * (scalarBar ? 1.44 : 1.68)), (top - bottom) / 1.64)
+  const scale = Math.max((end - left) / (aspect * 1.64), (top - bottom) / 1.64)
   if (!Number.isFinite(scale) || scale < 1e-12) return
   const offset = right.map((v, i) => (v * (end + left) + up[i] * (bottom + top)) / 2)
   return {

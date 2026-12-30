@@ -590,8 +590,18 @@ summary {
   margin-right: 5px;
   min-width: 89px;
 }
-.stage {
+.viewport-body {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  container: projection / size;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  background: var(--canvas);
+}
+.stage {
+  grid-area: 1 / 1;
+  min-width: 0;
   position: relative;
   min-height: 0;
   background: var(--canvas);
@@ -651,6 +661,13 @@ summary {
   height: var(--axes-size);
   font: bold 12px sans-serif;
 }
+.viewport-body:has(.scale-column) .axes {
+  --axes-size: clamp(48px, min(12cqw, 21cqh), 85px);
+  left: 4px;
+  bottom: 4px;
+  font-size: clamp(12px, 1.8cqw, 16px);
+  overflow: visible;
+}
 @container (max-height: 105px) {
   .axes {
     display: none;
@@ -664,10 +681,18 @@ summary {
   border-radius: var(--radius-sm);
   font-size: var(--small);
 }
-.legend {
+.scale-column {
+  grid-area: 1 / 2;
+  position: relative;
+  width: 10em;
   font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.legend {
+  --scale-direction: to top;
   top: 22%;
-  height: 49%;
+  height: 60%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -684,14 +709,52 @@ summary {
   height: 100%;
   border-radius: 2px;
 }
+.legend .scale i {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid white;
+  bottom: var(--level);
+}
 .legend b {
   position: absolute;
   right: 0;
   width: max-content;
-  max-width: min(16em, 45vw);
+  max-width: 9em;
   overflow-wrap: anywhere;
   bottom: 100%;
   margin-bottom: 4px;
+}
+@container projection (max-height: 205px) {
+  .legend span:nth-of-type(even) { display: none; }
+}
+@container projection (max-width: 600px) or (max-height: 145px) {
+  .scale-column {
+    grid-area: 2 / 1;
+    width: 100%;
+    height: 43px;
+  }
+  .legend {
+    --scale-direction: to right;
+    top: 4px;
+    left: 12px;
+    right: 12px;
+    height: auto;
+    flex-direction: row-reverse;
+    padding: 12px 0 0;
+    align-items: baseline;
+  }
+  .legend .scale { width: 100%; height: 9px; }
+  .legend .scale i {
+    border-top: 0;
+    border-left: 1px solid white;
+    height: 100%;
+    width: auto;
+    bottom: 0;
+    left: var(--level);
+  }
+  .legend b { position: static; order: 1; margin: 0; }
+  .legend span:not(:first-of-type, :last-of-type) { display: none; }
+  .legend span:last-of-type { order: 2; }
 }
 .viewfoot {
   justify-content: space-between;

@@ -860,6 +860,7 @@ export function Viewport(props: Props) {
           {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}
         </div>
       )}
+      <div className="viewport-body">
       <div className={'stage' + (boxMode ? ' boxing' : '')}>
         {hint && <strong className="cadHint">{hint}</strong>}
         {list && (
@@ -1164,36 +1165,6 @@ export function Viewport(props: Props) {
                 change={props.cad.offset}
               />
             )}
-            {mode && values && palette && layer.metric !== 'quality' && (
-              <div className="legend">
-                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : legendUnit}</b>
-                <div
-                  className="scale"
-                  style={{
-                    background:
-                      'linear-gradient(to top,' +
-                      palette.stops.map(({ color, t }) => color + ' ' + t * 100 + '%').join(',') +
-                      ')',
-                  }}
-                >
-                  {frame?.contourLevels?.map(value => (
-                    <i key={value} title={tick(value)} style={{
-                      position: 'absolute', width: '100%', borderTop: '1px solid white',
-                      bottom: 100 * (value - values.minimum) / (values.maximum - values.minimum) + '%',
-                    }} />
-                  ))}
-                </div>
-                {Array.from({ length: 5 }, (_, i) => (
-                  <span key={i}>
-                    {layer.metric
-                      ? Number(
-                          (values.maximum - ((values.maximum - values.minimum) * i) / 4).toPrecision(4),
-                        )
-                      : tick(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
-                  </span>
-                ))}
-              </div>
-            )}
             {anchor?.cursor && <>
               {sample?.cursor && <svg aria-hidden="true" className="probe-line">
                 <line x1={anchor.cursor[0]*100+'%'} y1={anchor.cursor[1]*100+'%'}
@@ -1272,6 +1243,40 @@ export function Viewport(props: Props) {
             )}
           </>
         )}
+      </div>
+      {mode && style.visible && layer.metric !== 'quality' && (
+        <div className="scale-column">
+            {loaded && values && palette && (
+              <div className="legend">
+                <b title={palette.name}>{layer.metric ? metricNames[layer.metric] : legendUnit}</b>
+                <div
+                  className="scale"
+                  style={{
+                    background:
+                      'linear-gradient(var(--scale-direction),' +
+                      palette.stops.map(({ color, t }) => color + ' ' + t * 100 + '%').join(',') +
+                      ')',
+                  }}
+                >
+                  {frame?.contourLevels?.map(value => (
+                    <i key={value} title={tick(value)} style={{
+                      '--level': 100 * (value - values.minimum) / (values.maximum - values.minimum) + '%',
+                    } as React.CSSProperties} />
+                  ))}
+                </div>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <span key={i}>
+                    {layer.metric
+                      ? Number(
+                          (values.maximum - ((values.maximum - values.minimum) * i) / 4).toPrecision(4),
+                        )
+                      : tick(values.maximum - ((values.maximum - values.minimum) * i) / 4)}
+                  </span>
+                ))}
+              </div>
+            )}
+        </div>
+      )}
       </div>
       <div className="viewfoot">
         {props.cad && !props.reviewedPick && layer.revision !== current && (
