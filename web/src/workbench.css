@@ -14,7 +14,12 @@
   inline-size: 32px;
   block-size: 32px;
 }
-.workbench-header .file {
+.studio.cad .top.workbench-header .file {
+  display: flex;
+  max-width: none;
+  min-width: 0;
+  white-space: nowrap;
+  gap: var(--gap);
   justify-content: flex-start;
   align-items: center;
   min-inline-size: 0;

@@ -136,6 +136,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [journal, update] = useState<Journal>(() => ({
     book: (() => {
       const b = restore(client.prefs.layout)
+      // No unsaved analysis form survives a restart. Reopen alongside the source
+      // dataset so that a maximized, empty editor cannot obscure the model.
+      if (b.layouts[b.current].max === 'data') delete b.layouts[b.current].max
       if (!client.prefs.layout)
         b.layouts[b.current].hidden = ['jobs', 'data', 'messages', 'history', 'help']
       return b
@@ -188,6 +191,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         (choices.length === 1 ? choices[0].node : initial.nodes[0].node)
       )
     })
+  const projectTitle = document.documentElement.dataset.projectTitle || snap.nodes[0].label
+  const treeNodes = useMemo(() => snap.nodes.map((entry, i) =>
+    i === 0 && entry.label === 'Untitled' ? { ...entry, label: projectTitle } : entry
+  ), [snap.nodes, projectTitle])
   const [scientific, openScience] = useState<Context | undefined>(restoredReport || (restored && stored?.showResult !== false) ? { area: 'Results' } : undefined)
   const [hiddenSymbols, hideSymbols] = useState<string[]>([])
   const [showSymbols, setShowSymbols] = useState(true)
@@ -699,6 +706,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAnalysisDock((dock) => dock?.visible ? { ...dock, visible: false } : dock)
     activate('data')
   }
+  function returnToGeometry() {
+    showAsset(undefined)
+    if (!asset || !info?.ready || info.pending_build || reviewed) return
+    const target = geometries.find((entry) => entry.component === info.component)
+    if (target) void build(target.node, base, false, snap, false, navigationTick.current)
+  }
+  // A prepared tutorial should open on its editable geometry. Never submit jobs,
+  // switch an archived result, or retry after the user has started navigating.
+  const openedTutorial = useRef(false)
+  useEffect(() => {
+    if (!guide || openedTutorial.current || !info) return
+    openedTutorial.current = true
+    if (navigationTick.current || asset || scene || scientific || locked || !info.ready ||
+      info.pending_build || running || geom?.component !== info.component) return
+    void build(geom?.node, base, false, snap, false, navigationTick.current)
+  }, [guide, info])
   function go(id: string, fresh?: CadNode, field?: string) {
     if (byId(id)?.kind === 'params') {
       openSheet()
@@ -708,19 +731,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (!fresh && !resolveDraft()) return false
     navigationTick.current++
     const target = fresh || byId(id)
-    let restoreGeometry: string | undefined
     if (target) {
       const area = areaOf(target.kind)
       const family = target.kind.match(
         /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
-      if (!area || ['Materials', 'Physics', 'Mesh'].includes(area)) {
-        if (asset?.source && info?.ready && !info.pending_build && (!scene?.final || scene.topology !== info.topology)) {
-          restoreGeometry = geometries.find((entry) => entry.component === info.component)?.node
-        }
-        showAsset(undefined)
-      }
+      if (area !== 'Results' && area !== 'Study') returnToGeometry()
+      if (area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
+        showAsset(lastResult.layer)
     }
     chooseNodes([])
     chooseBase([])
@@ -735,7 +754,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     filter('')
     rename('')
     activate('inspect')
-    if (restoreGeometry) void build(restoreGeometry, base, false, snap, false, navigationTick.current)
     return true
   }
   function edit(k: string, value: Fields[string]) {
@@ -1609,7 +1627,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     chooseNodes([])
     disarm()
     insert('')
-    if (context.area !== 'Results' && context.area !== 'Study') showAsset(undefined)
+    if (context.area !== 'Results' && context.area !== 'Study') returnToGeometry()
+    if (context.area === 'Results' && !asset && lastResult && lastResult.layer.run === run)
+      showAsset(lastResult.layer)
     openScience(context)
     activate('inspect')
     if (context.input === 'solver' && info) {
@@ -2097,7 +2117,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       group: 'Mesh',
       Icon: Eye,
       off: !asset || !!asset.source,
-      run: () => showAsset(undefined),
+      run: returnToGeometry,
     },
     {
       id: 'view-mesh',
@@ -2989,7 +3009,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             chosen={chosen}
             query={treeQuery}
             search={searchTree}
-            nodes={snap.nodes}
+            nodes={treeNodes}
             focus={focus}
             folded={folded}
             fold={fold}
@@ -4214,6 +4234,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         }}
       />
     )
+  // Keep the draft mounted, without reserving canvas space in unrelated editors.
+  const parkedAnalysis = !!analysisDock?.visible && scientific?.area !== 'Results'
+  const visibleLayout = parkedAnalysis && !layout.hidden.includes('data') ? {
+    ...layout, max: layout.max === 'data' ? undefined : layout.max, hidden: [...layout.hidden, 'data' as const],
+  } : layout
+  const externalMesh = info?.route === 'optics' || info?.foam
+  const workspaceActions: Record<string, string[]> = {
+    Physics: ['add-physics-picker', 'add-coupling-picker', ...(info?.route === 'optics' ? [] : ['input-material']), 'mesh', 'preflight'],
+    Materials: ['input-material', 'library', 'physics', 'mesh', 'preflight'],
+    Mesh: externalMesh ? ['preflight', 'solve', 'monitor'] :
+      ['generate', asset && !asset.source ? 'hide-mesh' : 'view-mesh', 'preflight', 'solve'],
+    Study: [...(externalMesh ? [] : ['generate']), ...(info?.route === 'optics' ? [] : ['solver-settings']), 'solve', 'monitor', 'results'],
+    Results: ['results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])],
+  }
+  const tools = scientific && workspaceActions[scientific.area]
   const needsReview = info?.rows?.filter((r) => r.review) || []
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
@@ -4233,7 +4268,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       owner={go}
       base={base}
       client={client}
-      close={() => showAsset(undefined)}
+      close={returnToGeometry}
       restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored : undefined}
       save={saveResult}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
@@ -4343,7 +4378,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     <Workbench
       popup={popup}
       menu={menu}
-      title={document.documentElement.dataset.projectTitle || snap.nodes[0].label}
+      title={projectTitle}
       status={'r' + base + ' saved' + (unapplied ? ' · draft' : '')}
       find={find}
       tools={
@@ -4355,10 +4390,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
             <ActionButton iconOnly action={actions.find((a) => a.id === 'redo')!} />
           </CommandGroup>
-          {scientific?.area === 'Results' ? (
-            <CommandGroup name="Result tools">
-              {['results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])]
-                .map(id => <ActionButton key={id} action={actions.find(a => a.id === id)!} />)}
+          {tools ? (
+            <CommandGroup name={scientific.area + ' tools'}>
+              {[...(attempt ? ['cancel'] : !info?.ready || info.pending_build ? ['all'] : []),
+                ...tools, ...(running ? ['stop'] : [])].map(id => {
+                const action = actions.find(a => a.id === id)
+                return action && <ActionButton key={id} action={action} />
+              })}
             </CommandGroup>
           ) : (
           <>
@@ -4682,7 +4720,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         labels={{ ...names, ...(asset && { view: asset.source ? 'Result view' : 'Mesh view' }),
           ...(analysisDock?.visible && { data: 'Engineering Analysis' }),
           ...(activeReport && { view: activeReport.result?.dose ? 'Exposure report' : 'Optical report' }) }}
-        layout={layout}
+        layout={visibleLayout}
         change={change}
         active={active}
         activate={activate}
@@ -4691,7 +4729,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           inspect: scientific ? (
             info ? (
               <Science
-                projectTitle={snap.nodes[0]?.label || 'Studio project'}
+                projectTitle={projectTitle}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}
                 info={info}
                 dimensions={geometries.map((g) => g.dimension)}

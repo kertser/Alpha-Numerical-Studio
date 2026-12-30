@@ -626,9 +626,11 @@ export function Science({
   const [range, bounds] = useState(['0', '1'])
   const area = context.area
   const inResults = area === 'Results'
-  const archived = inResults ? info.runs.filter((r) => r.status === 'completed' && r.op !== 'mesh') : info.runs
-  const run = inResults && !archived.some((r) => r.run === attemptedRun)
-    ? (archived.find((r) => r.rev === base) ?? archived[0])?.run || ''
+  const meshArchive = area === 'Mesh' && !info.foam && info.route !== 'optics'
+  const archived = inResults ? info.runs.filter((r) => r.status === 'completed' && r.op !== 'mesh')
+    : meshArchive ? info.runs.filter(r => r.op === 'mesh') : info.runs
+  const run = (inResults || meshArchive) && !archived.some((r) => r.run === attemptedRun)
+    ? ((meshArchive && archived.find(r => r.run === info.mesh)) || archived.find(r => r.rev === base) || archived[0])?.run || ''
     : attemptedRun
   const resultAnchor = useId()
   const openedDataset = useRef('')
@@ -1278,7 +1280,7 @@ export function Science({
               {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
               {info.exterior.length} exterior {planar ? 'edges' : 'faces'} · r{base}
             </small>
-            {live && !form && !def && scene.build !== info.build && (
+            {live && !form && !def && scene.build !== info.build && (!info.ready || scene.topology !== info.topology) && (
               <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
                 Review latest geometry and sets
               </button>
@@ -2356,7 +2358,7 @@ export function Science({
                 {area === 'Study' && <PropertyLinks label="Study sections" links={[
                   ...(info.output_schedule ? [['study-output', 'Output settings'] as [string, string]] : []),
                   ['study-preflight', 'Preflight'],
-                  ['study-jobs', 'Jobs & monitors'],
+                  ...(archived.length ? [['study-jobs', 'Jobs & monitors'] as [string, string]] : []),
                 ]} />}
                 <h3>
                   {info.foam
@@ -2794,7 +2796,7 @@ export function Science({
                 submit={calculateDose}
                 configureOptics={info.route === 'spf' ? () => void commit({ op: 'add-ray-analysis' }) : undefined} />
             )}
-            {!inResults && <PropertySection id={area === 'Study' ? 'study-jobs' : undefined} title="Jobs & monitors">
+            {!inResults && !!archived.length && <PropertySection id={area === 'Study' ? 'study-jobs' : undefined} title={meshArchive ? 'Mesh history' : 'Jobs & monitors'}>
               <ArchivePicker rows={archived} run={run} base={base} select={select} job={job} results={false} />
             </PropertySection>}
             {archiveError && <p role="alert">{archiveError}</p>}
