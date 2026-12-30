@@ -122,3 +122,33 @@ def test_engineering_lesson(tmp_path, key, check):
         mesh = run_job(editor, "generate-mesh", component=view["component"])
         run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
         check(project)
+
+
+def test_offset_light_guide(tmp_path):
+    """Two neutral spectral bands, independent detector and energy balance checks."""
+    with Service.blank(tmp_path/"light-guide") as service:
+        author(service, "light-guide")
+        editor = Author(service)
+        info = editor.science()
+        job = run_job(editor, "trace-rays", study=info["study"])
+        report = job["result"]["optical"]
+        balance = report["balance"]
+        assert abs(balance["closure_W"]) < 1e-10
+        assert balance["numerically_lost_W"] == balance["event_limited_W"] == 0
+        assert balance["volume_absorbed_W"] == pytest.approx(0., abs=1e-12)
+        reading, = report["detectors"]
+        assert reading["area_m2"] == pytest.approx(.012 * .008)
+        assert reading["power"] == pytest.approx(.622, abs=.006)
+        assert reading["power"] + balance["surface_absorbed_W"] == pytest.approx(1., abs=1e-10)
+        source = dict(run=job["run"], artifact=job["result"]["artifact"])
+        spectrum = editor.call("optical-spectrum", **source, detector=0)
+        assert spectrum["wavelengths_nm"] == [450, 630]
+        np.testing.assert_allclose(report["emitted_W"], [.6, .4], atol=1e-10, rtol=0)
+        efficiency = np.array(spectrum["band_W"]) / report["emitted_W"]
+        sigma = np.array(spectrum["band_se_W"]) / report["emitted_W"]
+        assert abs(efficiency[0] - efficiency[1]) < 5 * sum(sigma)
+        volume = editor.call("optical-volume", **source, quantity="fluence_rate")
+        assert volume["shape"] == [80, 33, 8]
+        rate = np.reshape(volume["mean"], volume["shape"])
+        assert rate[1, 3, 4] > 0 and rate[78, 27, 4] > 0
+        assert rate[1, 27, 4] == rate[78, 3, 4] == 0

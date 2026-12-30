@@ -167,6 +167,22 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   ).cadDisplay
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
   const currentPreference = useRef<string | undefined>(undefined)
+  const savedPreference = useRef(client.prefs.layout)
+  const savingPreference = useRef<{ payload: string; request: Promise<unknown> } | undefined>(undefined)
+  async function flushPreference() {
+    const payload = currentPreference.current
+    if (!payload) return
+    if (savingPreference.current?.payload === payload) return savingPreference.current.request
+    if (!savingPreference.current && savedPreference.current === payload) return
+    const request = client.save(undefined, payload)
+    savingPreference.current = { payload, request }
+    try {
+      await request
+      if (savingPreference.current?.request === request) savedPreference.current = payload
+    } finally {
+      if (savingPreference.current?.request === request) savingPreference.current = undefined
+    }
+  }
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
@@ -237,7 +253,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   function closeProject(action?: string) {
     async function close() {
-      if (hasFlowDraft && currentPreference.current) await client.save(undefined, currentPreference.current)
+      await flushPreference()
       const managed = (window as Window & { studioCloseProject?: (action?: string) => Promise<void> }).studioCloseProject
       if (managed) await managed(action)
       else {
@@ -443,14 +459,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (!value) resetFlowForm((value) => value + 1)
   }
   useEffect(() => {
-    if (!hasFlowDraft && !discardable) return
     const warn = (e: BeforeUnloadEvent) => {
-      if (hasFlowDraft && currentPreference.current) void client.save(undefined, currentPreference.current).catch(() => {})
       if (discardable) e.preventDefault()
     }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [hasFlowDraft, client, discardable])
+    // Send pending display edits through the keepalive preference request even
+    // when a reload happens inside the normal 400 ms debounce interval.
+    const flush = () => { void flushPreference().catch(() => {}) }
+    if (discardable) window.addEventListener('beforeunload', warn)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [client, discardable])
   const live = scene?.revision === base
   // Display the construction identity separately from revision-bound picking authority.
   const sameGeometry =
@@ -822,7 +843,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         note(
           'Display overrides exceed the project preference budget. They will last for this session only.',
         )
-      client.save(undefined, currentPreference.current).catch(issue)
+      flushPreference().catch(issue)
     }, 400)
     return () => clearTimeout(id)
   }, [

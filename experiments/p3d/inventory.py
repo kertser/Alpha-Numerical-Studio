@@ -207,8 +207,8 @@ def record_archived_reports(rows):
             implementation=["studio/core/optics.py", "studio/engineering/optical.py", "web/src/ArchivedReport.tsx",
                             "web/src/OpticalVolume.tsx", "web/src/opticalGrid.ts"],
             scientific="experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-            interaction="experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
-            limitation="Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open.")
+            interaction="experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
+            limitation="Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open.")
     for key in ("file:app/core/photochemistry.py", "register:O8"):
         rows[key].update(state="Partially qualified", ui="Optical report > Analyze photochemistry",
             implementation=["studio/core/photochemistry.py", "studio/engineering/optical.py",

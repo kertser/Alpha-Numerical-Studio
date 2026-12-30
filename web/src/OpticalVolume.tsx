@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { download, explain, type Client } from './api'
 import type { TraceReport } from './OpticalStudy'
-import { gridSlice, type OpticalView, type Volume } from './opticalGrid'
+import { XYChart } from './ScientificChart'
+import { gridSlice, opticalProfile, opticalPower, type OpticalView, type Volume } from './opticalGrid'
 import { EngineeringField } from './EngineeringForm'
 
 const axes = 'XYZ'
@@ -42,6 +43,8 @@ function Plane({
   const unit = data.quantity === 'fluence_rate' ? 'W/m²' : 'W/m³'
   const low = data.mean.reduce((a, b) => Math.min(a, b))
   const high = data.mean.reduce((a, b) => Math.max(a, b))
+  const power = opticalPower(data, view)
+  const line = opticalProfile(data, view)
   const selected = s.index(point)
   const xyz = s.centre(point)
   const layer = point[n]
@@ -91,6 +94,17 @@ function Plane({
     const next = [...point]
     next[axis] = Math.max(0, Math.min(data.shape[axis] - 1, value))
     update({ ...view, voxel: next })
+  }
+  function profileCsv() {
+    if (!line) return
+    const band = data.band
+    const rows = line.samples.map(sample => [
+      run, artifact, data.quantity, unit, band === null ? '' : report.wavelengths_nm[band],
+      band === null ? '' : report.edges_nm?.[band], band === null ? '' : report.edges_nm?.[band + 1],
+      axes[line.axis], ...sample.xyz, ...data.spacing_m, sample.value, sample.error,
+    ].join(','))
+    download(new Blob(['run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,axis,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error\n',
+      rows.join('\n')], { type: 'text/csv' }), run + '-' + data.quantity + '-' + (band ?? 'all') + '-' + axes[line.axis] + '.csv')
   }
   const ratio = s.width / s.height
   return (
@@ -186,6 +200,42 @@ function Plane({
         Click the section or use arrow keys. Each value averages a full voxel, including void space. The
         scale spans all slices in this volume.
       </small>
+      {power && <section aria-label="Absorbed power">
+        <h4>Absorbed power · selected spectrum</h4>
+        <div className="report-scroll">
+          <table>
+            <thead><tr><th>Voxel (W)</th><th>Slice · {fmt(power.thickness)} m thick (W)</th><th>Volume (W)</th></tr></thead>
+            <tbody><tr><td>{fmt(power.voxel)}</td><td>{fmt(power.slab)}</td><td>{fmt(power.total)}</td></tr></tbody>
+          </table>
+        </div>
+        <small>Sum of density × voxel volume. Excludes surface absorption. Voxel errors are correlated, so no combined uncertainty is shown.</small>
+      </section>}
+      {line && <section aria-label="Voxel profile">
+        <div className="report-tools">
+          <h4>Voxel profile</h4>
+          <label>Through selected point along{' '}
+            <select value={line.axis} onChange={e => update({ ...view, profileAxis: Number(e.target.value) })}>
+              {data.shape.map((count, i) => count > 1 && <option key={i} value={i}>{axes[i]}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={profileCsv}>Export profile CSV</button>
+        </div>
+        <XYChart key={line.axis} series={[{ label: data.quantity === 'fluence_rate' ? 'Fluence rate' : 'Absorbed power density',
+          samples: line.samples }]} active={line.active} select={i => move(line.axis, i)} unit={unit}
+          logarithmic={false} argument={axes[line.axis]} argumentUnit="m" label="Voxel profile" markSamples separateMarkers />
+        <details>
+          <summary>{line.samples.length} voxel centres · {axes[line.axis]} = {fmt(xyz[line.axis])} m · {fmt(data.mean[selected])} {unit}</summary>
+          <div className="report-scroll voxel-table">
+            <table>
+              <thead><tr><th>{axes[line.axis]} (m)</th><th>Mean ({unit})</th><th>Std. error ({unit})</th></tr></thead>
+              <tbody>{line.samples.map((sample, i) => <tr key={i} aria-current={i === line.active}>
+                <td><button onClick={() => move(line.axis, i)} type="button">{fmt(sample.coordinate)}</button></td>
+                <td>{fmt(sample.value)}</td><td>{fmt(sample.error)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </details>
+      </section>}
     </>
   )
 }

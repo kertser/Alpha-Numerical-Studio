@@ -1,4 +1,4 @@
-"""Render gallery previews from a completed tutorial's native Elmer output."""
+"""Render gallery previews from a completed tutorial's native solution."""
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +6,20 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "light-guide":
+        from studio.core.optics import OpticalResult
+        result = OpticalResult.load(solution / "result.npz")
+        grid = result.metadata["case"]["evaluation_grid"]
+        mean, _ = result.grid_values("fluence_rate")
+        x, y, z = grid["shape"]
+        dx, dy, _ = grid["spacing"]
+        values = mean.reshape(x, y, z)[:, :, z // 2].T / 1000
+        fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
+        axes = fig.add_axes([.02, .26, .96, .72])
+        axes.set_axis_off()
+        plot = axes.imshow(values, origin="lower", extent=(0, x * dx, 0, y * dy),
+                           interpolation="nearest", cmap="viridis", vmin=0)
+        return save(fig, plot, 0., values.max(), "kW/m²", destination / f"{key}.png")
     from matplotlib.tri import Triangulation
     from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
     from vtkmodules.util.numpy_support import vtk_to_numpy
@@ -54,13 +68,16 @@ def render(key, solution, destination):
     plot = axes.tripcolor(grid, values, cmap="viridis", shading="gouraud")
     axes.tricontour(grid, values, levels=7, colors="white", linewidths=.45, alpha=.55)
     axes.margins(.03)
-    lo, hi = values.min(), values.max()
+    save(fig, plot, values.min(), values.max(), label, destination / f"{key}.png")
+
+
+def save(fig, plot, lo, hi, label, destination):
     legend = fig.add_axes([.14, .15, .72, .036])
     fig.colorbar(plot, cax=legend, orientation="horizontal", ticks=[])
     legend.set_frame_on(False)
     for pos, text in ((.14, f"{lo:.4g}"), (.5, label), (.86, f"{hi:.4g}")):
         fig.text(pos, .032, text, fontsize=7, ha="center", color="#233447")
-    fig.savefig(destination / f"{key}.png")
+    fig.savefig(destination)
 
 
 if __name__ == "__main__":

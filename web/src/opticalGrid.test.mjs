@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
+import { opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
 
 test('orthogonal optical slices preserve the native voxel and C-order values', () => {
   const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2] }
@@ -13,4 +13,35 @@ test('orthogonal optical slices preserve the native voxel and C-order values', (
   }
   assert.equal(restoreOpticalView({ ...initialOpticalView, band: 2 }, 2).band, null)
   assert.equal(restoreOpticalView({ ...initialOpticalView, normal: -1 }, 2).normal, 2)
+})
+
+test('detector selection respects the active trace and preserves a valid slice', () => {
+  const saved = { ...initialOpticalView, band: 1, detector: 2 }
+  assert.deepEqual(restoreOpticalView(saved, 2, 3), saved)
+  const restored = restoreOpticalView(saved, 2, 2)
+  assert.equal(restored.detector, undefined)
+  assert.equal(restored.band, 1)
+  assert.equal(relativePower(0.25, 0.4), 0.625)
+  assert.equal(relativePower(1, 0.5), 2)
+  assert.equal(relativePower(0, 0.5), 0)
+  assert.equal(relativePower(0, 0), null)
+})
+
+test('voxel profile keeps physical centres and slab power uses the full voxel volume', () => {
+  const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2],
+    mean: Array.from({ length: 24 }, (_, i) => i), standard_error: Array(24).fill(0.01),
+    quantity: 'absorbed_power_density' }
+  for (const normal of [0, 1, 2]) {
+    const view = { ...initialOpticalView, normal, voxel: [1, 0, 2], profileAxis: normal }
+    const profile = opticalProfile(grid, view)
+    assert.equal(profile.samples[profile.active].value, 14)
+    assert.equal(profile.samples[profile.active].coordinate, [-0.85, 0.1, 3][normal])
+    assert.equal(profile.samples[1].value - profile.samples[0].value, [12, 4, 1][normal])
+    const power = opticalPower(grid, view)
+    assert.ok(Math.abs(power.slab - [210, 60, 72][normal] * .008) < 1e-12)
+    assert.ok(Math.abs(power.total - 276 * .008) < 1e-12)
+    assert.ok(Math.abs(power.voxel - 14 * .008) < 1e-12)
+    assert.equal(opticalPower({ ...grid, quantity: 'fluence_rate' }, view), undefined)
+  }
+  assert.equal(opticalProfile({ ...grid, shape: [1, 1, 1] }, initialOpticalView), undefined)
 })

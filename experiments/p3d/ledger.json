@@ -27202,7 +27202,7 @@
    "state": "Partially qualified",
    "ui": "Results > Optical report",
    "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -27210,7 +27210,7 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts"
    ],
-   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:optical.material": {
    "extended": {
@@ -28749,7 +28749,7 @@
    "state": "Partially qualified",
    "ui": "Results > Optical report",
    "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -28757,7 +28757,7 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts"
    ],
-   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:raytrace.plot": {
    "extended": {
@@ -28935,7 +28935,7 @@
    "state": "Partially qualified",
    "ui": "Results > Optical report",
    "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -28943,7 +28943,7 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts"
    ],
-   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:raytrace.report": {
    "extended": {
@@ -28985,7 +28985,7 @@
    "state": "Partially qualified",
    "ui": "Results > Optical report",
    "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -28993,7 +28993,7 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts"
    ],
-   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "node:study.opticopt": {
    "extended": {
@@ -32763,7 +32763,7 @@
    "state": "Partially qualified",
    "ui": "Results > Optical report",
    "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -32771,7 +32771,7 @@
     "web/src/OpticalVolume.tsx",
     "web/src/opticalGrid.ts"
    ],
-   "limitation": "Saved independent voxel averages, orthogonal sections, spectral detector measurements and CSV. Ray paths, arbitrary planes and surface maps remain open."
+   "limitation": "Independent voxel averages, orthogonal sections, coordinate profiles, absorbed power by slab, spectral detector ratios and CSV. Ray paths, arbitrary planes and surface maps remain open."
   },
   "register:O5": {
    "r0": {

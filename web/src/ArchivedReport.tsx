@@ -6,15 +6,15 @@ import { OpticalReport, type TraceReport } from './OpticalStudy'
 import { ParticleDoseReport } from './ParticleDose'
 import type { Job } from './Science'
 import { OpticalVolume } from './OpticalVolume'
-import { restoreOpticalView, type OpticalView } from './opticalGrid'
+import { relativePower, restoreOpticalView, type OpticalView } from './opticalGrid'
 import './archived-report.css'
 
 type Bands = { detector: number; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
 
-function DetectorSpectrum({ client, run, artifact, report }: {
+function DetectorSpectrum({ client, run, artifact, report, index, select }: {
+  index: number; select: (index: number) => void
   client: Client; run: string; artifact: string; report: TraceReport
 }) {
-  const [index, select] = useState(0)
   const [response, receive] = useState<Bands>()
   const [issue, fail] = useState('')
   const [attempt, retry] = useState(0)
@@ -34,8 +34,8 @@ function DetectorSpectrum({ client, run, artifact, report }: {
   function csv() {
     if (!data) return
     const rows = data.wavelengths_nm.map((w, i) => [run, artifact, index + 1, w, edges?.[i], edges?.[i+1],
-      report.emitted_W[i], data.band_W[i], data.band_se_W[i]].join(','))
-    download(new Blob(['run,artifact,detector,centre_nm,lower_nm,upper_nm,emitted_W,detected_W,standard_error_W\n',
+      report.emitted_W[i], data.band_W[i], data.band_se_W[i], relativePower(data.band_W[i], report.emitted_W[i])].join(','))
+    download(new Blob(['run,artifact,detector,centre_nm,lower_nm,upper_nm,emitted_W,detected_W,standard_error_W,detected_over_emitted\n',
       rows.join('\n')], { type: 'text/csv' }), run + '-detector-' + (index + 1) + '.csv')
   }
   return <section aria-label="Detector spectrum">
@@ -55,7 +55,7 @@ function DetectorSpectrum({ client, run, artifact, report }: {
         <div className="report-scroll">
           <table className="detector-spectrum">
             <thead><tr><th>{edges ? 'Band' : 'Line'} (nm)</th><th>Emitted (W)</th>
-              <th>Detected (W)</th><th>Std. error (W)</th></tr></thead>
+              <th>Detected (W)</th><th>Std. error (W)</th><th>Detected / emitted</th></tr></thead>
             <tbody>{data.wavelengths_nm.map((w, i) => <tr key={i}>
               <th scope="row">{edges ? fmt(edges[i]) + '–' + fmt(edges[i+1]) : fmt(w)}</th>
               {[report.emitted_W[i], data.band_W[i]].map((value, j) => <td key={j}>
@@ -63,11 +63,13 @@ function DetectorSpectrum({ client, run, artifact, report }: {
                 <span className="power-line" style={{width: (max ? 100 * Math.abs(value) / max : 0) + '%'}} />
               </td>)}
               <td>{fmt(data.band_se_W[i])}</td>
+              <td>{fmt(relativePower(data.band_W[i], report.emitted_W[i]))}</td>
             </tr>)}</tbody>
           </table>
         </div>
         <small>Bars show absolute power on a shared scale from 0 to {fmt(max)} W.
-          Detector values include the configured response.</small>
+          Detector values include the configured response. Repeated crossings can give a ratio above one.
+          A dash indicates no emitted power or an unavailable estimate.</small>
       </>}
   </section>
 }
@@ -78,14 +80,16 @@ export function ArchivedReport({ client, job, open, view, update, analyze }: {
 }) {
   const report = job.result
   if (!report?.artifact) return null
+  const optical = restoreOpticalView(view, report.optical?.wavelengths_nm.length ?? 0, report.optical?.detectors.length)
   return <article className="archived-report" aria-label="Archived report">
     <header><h2>{report.dose ? 'Particle exposure' : 'Ray optics'}</h2>
       <span>Revision {job.revision} · {job.run.slice(0, 8)}</span></header>
     {report.optical && <>
       {!!report.optical.detectors.length &&
-        <DetectorSpectrum report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
+        <DetectorSpectrum index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
+          report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
-        view={restoreOpticalView(view, report.optical.wavelengths_nm.length)} update={update} />
+        view={optical} update={update} />
       <button type="button" onClick={() => analyze({ title: 'Photochemical amount', spec: {
         kind: 'photochemistry', source: {run: job.run, revision: job.revision, artifact: report.artifact!},
         species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',

@@ -83,6 +83,20 @@ TUTORIALS = {
          "Set Y to 0.085 m at both endpoints to move the line along the axis. Compare against the midspan curve."),
         "bushing", "Intermediate", "Engineering tutorials",
     ),
+    "light-guide": Tutorial(
+        "Offset LED light guide", "Ray Optics", "Ray tracing", 12,
+        "Route a two-colour LED around an obstruction with an air-filled reflective duct. "
+        "A 6 × 8 mm aperture emits 1 W into a 45° Lambertian cone. The folded section uses a 20 mm offset parameter "
+        "and expands to a 12 × 8 mm output. Each wall reflection loses 6% of the incident power.",
+        "About 0.622 W reaches the output, split into 0.373 W at 450 nm and 0.249 W at 630 nm. "
+        "Both bands transmit about 62% because the walls are spectrally neutral. The balance is absorbed at surfaces. "
+        "The source is an idealized LED, without a lens or package.",
+        ("Inspect the emitting aperture, the two bends and the detector at the wide end.",
+         "Run Ray Tracing. Open the optical report and inspect the fluence rate through both bends.",
+         "Compare escaped power at 450 and 630 nm. Divide by 0.60 W and 0.40 W respectively.",
+         "Set wallReflectance to 0.85 in Parameters. Predict the change, trace again and compare."),
+        "light-guide", "Intermediate", "Engineering tutorials",
+    ),
     "splitter": Tutorial(
         "Twin outlet flow distributor", "Single-Phase Flow", "Stationary", 20,
         "Balance two branches of a planar flow distributor. A 12 mm feed divides into two 6 mm channels "
@@ -261,18 +275,27 @@ def author(service, key):
         "electrolyte": ("cd", .001, .00004, .00004),
         "coil": ("mf", .1, .05, None),
         "circuit": ("mf", .2, .2, None),
+        "light-guide": ("optics", .08, .033, .008),
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key == "bushing" else "3D" if depth else "2D")
 
-    def outline(points):
+    def outline(points, parent=geom):
         def coordinates(axis):
             return " ".join(v if isinstance(v, str) else f"{v}[mm]" for v in (p[axis] for p in points))
-        return edit("insert", parent=geom, kind="geom.polygon",
+        return edit("insert", parent=parent, kind="geom.polygon",
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
 
-    if key == "splitter":
+    if key == "light-guide":
+        edit("parameters", rows=[dict(name="rise", expr="20[mm]"),
+                                 dict(name="wallReflectance", expr="0.94")])
+        plane = edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy"))
+        outline([(0, 0), (12, 0), (20, 1), (48, "rise"), (58, "rise+1[mm]"), (80, "rise+1[mm]"),
+                 (80, "rise+13[mm]"), (55, "rise+13[mm]"), (44, "rise+11[mm]"),
+                 (17, 9), (10, 6), (0, 6)], plane)
+        edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="8[mm]"))
+    elif key == "splitter":
         edit("parameters", rows=[dict(name="branchOffset", expr="30[mm]"),
                                  dict(name="outerY", expr="branchOffset+3[mm]"),
                                  dict(name="innerY", expr="branchOffset-3[mm]"),
@@ -332,7 +355,7 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key == "circuit":
         edit("interface", kind="cir")
-    edit("interface", kind={"spectrum": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -449,6 +472,18 @@ def author(service, key):
         assign("mf.coil", target, N="100", cross_section="4[cm^2]")
         assign("cir.resistor", [], R="10[ohm]")
         assign("cir.vsource", target, V0="1[V]")
+    elif key == "light-guide":
+        walls = [f["number"] for f in build["entities"]["boundary"] if f["number"] not in left + right]
+        require(len(walls) == 12, "tutorial-topology")
+        assign("optics.medium", [], n="1", scattering="0[1/m]", g="0")
+        assign("optics.surfsrc", left, variant="Lambertian", power="1[W]", cone_deg="45")
+        assign("optics.finish", walls, variant="mirror", R="wallReflectance")
+        assign("optics.detector", right)
+        edit("configure-optics", study=study, packets=48000, batches=12, seed=1, threads=2,
+             mesh_size=2, grid=[80, 33, 8], lines=[
+                 dict(wavelength_nm=450, weight=.6, absorption_per_m=0),
+                 dict(wavelength_nm=630, weight=.4, absorption_per_m=0),
+             ])
     elif key == "spectrum":
         assign("optics.medium", [], n="1", scattering="0[1/m]", g="0")
         assign("optics.surfsrc", left, power="1[W]")
@@ -458,7 +493,7 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if key != "spectrum":
+    if interface != "optics":
         mesh = {"splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
