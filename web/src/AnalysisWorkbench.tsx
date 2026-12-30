@@ -34,7 +34,7 @@ type ResponseView = {
 }
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
-export type AnalysisDraft = { saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
+export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
@@ -374,7 +374,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setBusy(false)
     setIssue('')
     setNotice('')
-    if (!draft?.saved && !draft?.report && draft?.spec.kind === 'cells' && draft.spec.view) {
+    if (draft && !draft.saved && !draft.report && (draft.evaluateOnOpen || draft.spec.kind === 'cells' && draft.spec.view)) {
       const spec = validated(draft.spec)
       if (spec) evaluate(draft, spec)
     }

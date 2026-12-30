@@ -1,7 +1,7 @@
 import { ProfileLink } from './ProfileLocator'
 import type { CircuitView } from './circuitSeries'
 import type { SweepView } from './sweepData'
-import { readGuide, restoreProgress, type LessonProgress, TutorialGuide, TutorialStep } from './TutorialGuide'
+import { LessonActions, readGuide, restoreProgress, type LessonProgress, TutorialGuide, TutorialStep } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
@@ -269,6 +269,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAutoPlotRun('')
   }
   const [prior, compareJob] = useState<Job>()
+  const [lessonSlot, mountLesson] = useState<HTMLDivElement | null>(null)
   const [lesson, saveLesson] = useState(() => restoreProgress(guide, stored?.lesson))
   const [circuitView, saveCircuit] = useState<CircuitView | undefined>(stored?.circuitView)
   const [responseView, saveResponse] = useState<SweepView | undefined>(stored?.responseView)
@@ -4524,6 +4525,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     </div>
   )
   return (
+    <LessonActions.Provider value={scientific?.area === 'Results' ? lessonSlot : null}>
     <ProfileLink source={analysisDock?.visible && !parkedAnalysis && !layout.hidden.includes('data') &&
       !asset?.deformation && !asset?.cut ? asset?.source ?? undefined : undefined}>
     <Workbench
@@ -4536,7 +4538,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <>
           {guide && <CommandGroup name="Tutorial">
             <ActionButton action={actions.find(a => a.id === 'lesson')!} />
-            {lesson && <TutorialStep guide={guide} progress={lesson} save={saveLesson} />}
+            {lesson && <TutorialStep mount={mountLesson} guide={guide} progress={lesson} save={saveLesson} />}
           </CommandGroup>}
           <CommandGroup name="History">
             <ActionButton iconOnly action={actions.find((a) => a.id === 'undo')!} />
@@ -5046,5 +5048,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       />
     </Workbench>
     </ProfileLink>
+    </LessonActions.Provider>
   )
 }

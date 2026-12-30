@@ -1,6 +1,33 @@
-import { useId, useState, type ReactNode } from 'react'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import type { AnalysisDraft } from './AnalysisWorkbench'
 import './tutorial-guide.css'
+
+// The mounted dataset owns source identity and capabilities. The guide only
+// hosts its controls, so changing archives cannot retain stale lesson links.
+export const LessonActions = createContext<HTMLElement | null>(null)
+
+export function LessonPlots({ lessons, revision, open }: {
+  lessons: AnalysisDraft[]
+  revision: number
+  open: (lesson: AnalysisDraft) => void
+}) {
+  const slot = useContext(LessonActions)
+  if (!slot || !lessons.length) return null
+  return createPortal(<div className="lesson-plots">
+    <b>Selected solution · r{revision}</b>
+    <div className="engineering-actions">
+      {lessons.map(lesson => {
+        const select = lesson.spec.kind === 'integral' && lesson.spec.level === 'boundary' && !lesson.spec.entities.length
+        return <button key={lesson.title} type="button" onClick={() => {
+          slot.closest<HTMLElement>('[popover]')?.hidePopover()
+          open({ ...lesson, evaluateOnOpen: !select })
+        }}>{lesson.title}{select ? '…' : ''}</button>
+      })}
+    </div>
+  </div>, slot)
+}
 
 type Guide = {
   title: string
@@ -28,38 +55,46 @@ export function readGuide(): Guide | undefined {
   }
 }
 
-export type LessonProgress = { lesson: string; completed: string[] }
+export type LessonProgress = { lesson: string; completed: string[]; viewing?: string }
 
 export function restoreProgress(guide?: Guide, saved?: LessonProgress): LessonProgress | undefined {
   if (!guide) return
   const completed = saved?.lesson === guide.title && Array.isArray(saved.completed) ? saved.completed : []
   // A revised procedure must not inherit checkmarks by position.
-  return { lesson: guide.title, completed: guide.steps.filter(step => completed.includes(step)) }
+  const viewing = saved?.lesson === guide.title && saved.viewing && guide.steps.includes(saved.viewing)
+    ? saved.viewing : undefined
+  return { lesson: guide.title, completed: guide.steps.filter(step => completed.includes(step)), viewing }
 }
 
 function toggleStep(progress: LessonProgress, step: string) {
   const { completed } = progress
-  return { ...progress, completed: completed.includes(step)
+  return { ...progress, viewing: undefined, completed: completed.includes(step)
     ? completed.filter(item => item !== step) : [...completed, step] }
 }
 
 // Use the same progress record and the same step texts as the docked guide.
 // Looking ahead never checks a step or changes model selection.
-export function TutorialStep({ guide, progress, save }: {
+export function TutorialStep({ guide, progress, save, mount }: {
+  mount: (node: HTMLDivElement | null) => void
   guide: Guide; progress: LessonProgress; save: (progress: LessonProgress) => void
 }) {
   const id = useId()
   const [preview, browse] = useState<number>()
   const next = guide.steps.findIndex(step => !progress.completed.includes(step))
   const count = guide.steps.length
-  const index = preview ?? (next < 0 ? count - 1 : next)
+  const restored = progress.viewing ? guide.steps.indexOf(progress.viewing) : -1
+  const index = preview ?? (restored >= 0 ? restored : next < 0 ? count - 1 : next)
+  function visit(index?: number) {
+    browse(index)
+    save({ ...progress, viewing: index === undefined ? undefined : guide.steps[index] })
+  }
   const step = guide.steps[index]
   const checked = progress.completed.includes(step)
   return (
     <>
       <button type="button" className="lesson-trigger" popoverTarget={id}
         title="Review tutorial steps without leaving the current editor">
-        {next < 0 ? 'Checked ' + count + '/' + count : 'Step ' + (next + 1) + '/' + count}
+        {next < 0 ? 'Checked ' + count + '/' + count : 'Step ' + (index + 1) + '/' + count}
         <ChevronDown aria-hidden="true" />
       </button>
       <section id={id} popover="auto" className="tool-options lesson-step" aria-label="Tutorial steps"
@@ -70,10 +105,10 @@ export function TutorialStep({ guide, progress, save }: {
         </header>
         <nav aria-label="Browse steps">
           <button type="button" aria-label="Previous step" disabled={index === 0}
-            onClick={() => browse(index - 1)}><ChevronLeft /></button>
+            onClick={() => visit(index - 1)}><ChevronLeft /></button>
           <b>Step {index + 1} of {count}</b>
           <button type="button" aria-label="Next step" disabled={index === count - 1}
-            onClick={() => browse(index + 1)}><ChevronRight /></button>
+            onClick={() => visit(index + 1)}><ChevronRight /></button>
         </nav>
         <p aria-live="polite">{step}</p>
         <div className="engineering-actions">
@@ -84,9 +119,10 @@ export function TutorialStep({ guide, progress, save }: {
             }} /> Completed
           </label>
           {next >= 0 && index !== next && (
-            <button type="button" onClick={() => browse(undefined)}>Go to step {next + 1}</button>
+            <button type="button" onClick={() => visit()}>Go to step {next + 1}</button>
           )}
         </div>
+        <div ref={mount} />
         <details>
           <summary>Expected result with original inputs</summary>
           <p>{guide.expected}</p>

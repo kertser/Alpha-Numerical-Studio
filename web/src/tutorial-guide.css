@@ -81,3 +81,13 @@
 @media (max-width: 1200px) {
   .workbench-commands [data-command='lesson'] .command-label { display: none; }
 }
+.lesson-step .lesson-plots {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: var(--gap);
+  padding-block-start: var(--gap);
+}
+.lesson-step .lesson-plots button {
+  border: 1px solid var(--stroke);
+  white-space: normal;
+  text-align: start;
+}

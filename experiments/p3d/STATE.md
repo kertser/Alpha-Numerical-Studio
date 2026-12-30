@@ -1156,3 +1156,7 @@ Results exposes projected Elmer heat flux and electrolyte current density in sta
 ### Field lines and arrows
 
 Planar and meridional [current-density arrows](design-review/current-arrows.png) and [ion field lines](design-review/ion-lines.png) use verified XY vectors on the same mesh as the selected component or magnitude. Lines describe field direction, not particle trajectories. Mirroring displays even scalars only. The caption takes the mode and seed axis from the rendered frame. The project plot binds its overlay to the vector checksum. The browser exercised heat, electrolyte current, total ion flux, diffusion and drift on existing solutions and saved and reopened the heat overlay. The native packet test verifies the XY arrays and mirrored exclusions.
+
+### Lesson actions inside the current step
+
+The [procedure popover](design-review/lesson-queries.png) shows presets from the selected Results dataset. A profile evaluates on opening. Boundary integrals still ask for a selection. The current step is restored by matching its full text, independently of completed steps. The original editing path remains in Fields and probes. Chromium at 1440 × 900 and 1040 × 700 checked step retention, a pending title edit, keep/discard choices, the transition from r20 to r21 and opening the selector for sleeve power.

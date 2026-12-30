@@ -4,6 +4,7 @@ import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoice, type FieldPreferencesControls } from './fieldCatalogue'
+import { LessonPlots } from './TutorialGuide'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleMotion, readMotion } from './ParticleMotion'
@@ -869,6 +870,7 @@ export function DatasetView({
     ) : []
   return (
     <>
+      {onAnalyze && lessons.length > 0 && <LessonPlots lessons={lessons} revision={revision} open={onAnalyze} />}
       {onAnalyze && lessons.length > 0 && <div className="engineering-actions">
         {lessons.map(lesson => (
           <button key={lesson.title} type="button" onClick={() => onAnalyze(lesson)}>
