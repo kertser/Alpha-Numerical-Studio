@@ -2,7 +2,7 @@ import { readGuide, TutorialGuide } from './TutorialGuide'
 import type { OpticalView } from './opticalGrid'
 import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
-import { AnalysisWorkbench, type AnalysisDraft } from './AnalysisWorkbench'
+import { AnalysisWorkbench, type AnalysisDraft, type AnalysisBookmark } from './AnalysisWorkbench'
 import { projectCommands, identityAction } from './CadCommands'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import {
@@ -136,9 +136,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [journal, update] = useState<Journal>(() => ({
     book: (() => {
       const b = restore(client.prefs.layout)
-      // No unsaved analysis form survives a restart. Reopen alongside the source
-      // dataset so that a maximized, empty editor cannot obscure the model.
-      if (b.layouts[b.current].max === 'data') delete b.layouts[b.current].max
+      // Session-only drafts leave no restorable form. Do not cover the
+      // graphics view with an empty panel after a restart.
+      const display = (b as { cadDisplay?: { project?: string; analysisVisible?: boolean; analysis?: AnalysisBookmark } }).cadDisplay
+      const current = b.layouts[b.current]
+      if (display?.analysisVisible && (!display.analysis || display.project !== initial.project)) {
+        if (current.max === 'data') delete current.max
+        if (!current.hidden.includes('data')) current.hidden.push('data')
+      }
       if (!client.prefs.layout)
         b.layouts[b.current].hidden = ['jobs', 'data', 'messages', 'history', 'help']
       return b
@@ -161,6 +166,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         reportRun?: string
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
+        analysis?: AnalysisBookmark
         flowDrafts?: Record<string, { baseline: string; draft: FlowDraft }>
       }
     }
@@ -236,6 +242,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     setAutoPlotRun('')
   }
   const [prior, compareJob] = useState<Job>()
+  const [analysis, rememberAnalysis] = useState<AnalysisBookmark | undefined>(stored?.analysis)
   const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
     () => stored?.analysisVisible ? { visible: true } : undefined,
   )
@@ -822,7 +829,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -872,6 +879,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     scientific?.area,
     flowEdits,
     analysisDock?.visible,
+    analysis,
   ])
   async function refresh(next?: string, committed = false, confirmed = false) {
     const s = await client.query<CadSnapshot>({ op: 'snapshot' })
@@ -4867,7 +4875,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <>
               <div hidden={!!analysisDock?.visible}>{measurements}</div>
               {analysisDock && <div className="analysis-panel" hidden={!analysisDock.visible}>
-                <AnalysisWorkbench client={client} incoming={analysisDock.incoming} showFrame={(source) => {
+                <AnalysisWorkbench client={client} incoming={analysisDock.incoming}
+                  initial={analysis} remember={rememberAnalysis}
+                  visible={analysisDock.visible && !parkedAnalysis && !layout.hidden.includes('data')}
+                  showFrame={(source) => {
                   if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
                   inspectRun(source.run)
                   showAsset({ project: client.project, revision: source.revision, run: source.run,

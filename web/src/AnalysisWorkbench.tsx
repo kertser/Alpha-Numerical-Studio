@@ -20,6 +20,7 @@ type ResponseView = {
   disabled: boolean
 }
 
+export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean }
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis }
@@ -170,9 +171,11 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   )
 }
 
-export function AnalysisWorkbench({ client, incoming, showFrame }: {
+export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember }: {
   client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
+  initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark) => void
 }) {
+  const restore = useRef(initial)
   const [index, list] = useState<SavedAnalysis[]>()
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
@@ -200,15 +203,28 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
   const fieldKey = field && JSON.stringify(field)
 
   function open(draft?: Input) {
+    restore.current = undefined
     request.current?.abort()
     request.current = null
     retry.current = undefined
     original.current = draft
+    if (!draft?.saved) remember(undefined)
+    else if (!draft.report) remember(bookmark(draft.saved, false))
     setInput(draft)
     reset((value) => value + 1)
     setBusy(false)
     setIssue('')
     setNotice('')
+  }
+
+  function bookmark(saved: SavedAnalysis, evaluated: boolean): AnalysisBookmark {
+    return { analysis: saved.analysis, version: saved.version, evaluated }
+  }
+
+  function reopen(saved: SavedAnalysis, evaluated: boolean) {
+    const draft = { title: saved.title, spec: saved.spec, saved }
+    open(draft)
+    if (evaluated) evaluate(draft, saved.spec)
   }
 
   useEffect(() => {
@@ -230,6 +246,20 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
       .catch((error) => { if (!abort.signal.aborted) setIssue(failureText(error)) })
     return () => abort.abort()
   }, [client, generation])
+
+  useEffect(() => {
+    const target = restore.current
+    if (!index || !target || !visible || incoming || current.current) return
+    restore.current = undefined
+    // Preferences carry no query, field data or paths. Verify the exact saved
+    // version in this project's catalogue before requesting archived samples.
+    const saved = index.find(entry => entry.analysis === target.analysis && entry.version === target.version)
+    if (saved) reopen(saved, target.evaluated === true)
+    else {
+      remember(undefined)
+      setNotice('The previous analysis changed or was removed. Choose a saved analysis.')
+    }
+  }, [index, visible, incoming])
 
   useEffect(() => {
     setReferences(undefined)
@@ -260,6 +290,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
     const spec = validated(input.spec)
     if (!spec) return setIssue('Enter one to eight expressions.')
     if (spec.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
+    evaluate(input, spec)
+  }
+
+  function evaluate(draft: Input, spec: AnalysisSpec) {
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -267,7 +301,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
     client.query<AnalysisReport>({ op: 'evaluate-analysis', spec }, controller.signal)
       .then((report) => {
         if (!controller.signal.aborted) {
-          setInput({ ...input, report })
+          setInput({ ...draft, report })
+          if (draft.saved && JSON.stringify(draft.saved.spec) === JSON.stringify(spec))
+            remember(bookmark(draft.saved, true))
           requestAnimationFrame(() => answer.current?.querySelector('h3')?.scrollIntoView({ block: 'nearest' }))
         }
       })
@@ -300,6 +336,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
           previous, title: input.title, spec })
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
+        remember(bookmark(saved, !!canonical.report))
         setInput(canonical)
         setNotice('Analysis saved.')
       }
@@ -331,7 +368,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame }: {
           <button key={entry.analysis} aria-current={entry.analysis === input?.saved?.analysis || undefined}
             disabled={busy} onClick={() => {
               if (changed) setIssue('Save or discard the edits before opening another analysis.')
-              else open({ title: entry.title, spec: entry.spec, saved: entry })
+              else reopen(entry, true)
             }}>
             <span>{entry.title}</span><small>{analysisName(entry.spec)} · r{entry.spec.source.revision}</small>
             {index.some(other => other !== entry && other.title === entry.title) && <small>{date.format(new Date(entry.modified * 1000))}</small>}

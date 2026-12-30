@@ -43,3 +43,5 @@ Engineering Analysis samples a circle or arc in XY, YZ or ZX. Inspect a positive
 Explore an interdigitated electrochemical cell with Butler–Volmer kinetics. The tutorial compares opposite points on a circular profile. Planar electrode results now show current per metre of depth, including earlier archives with a stored field dimension.
 
 Choose an axisymmetric component for stationary current distribution with fixed electrodes. Currents include the full revolution. Open a line or circular profile directly from Fields & probes. Initial positions use the selected field extent and remain editable.
+
+Engineering Analysis restores the last saved plot from the archived solution when you reopen its panel. If the saved definition changed, select it again to view the new version.
