@@ -29891,13 +29891,15 @@
    },
    "state": "Partially qualified",
    "ui": "Optical report > Analyze photochemistry",
-   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py",
-   "interaction": "experiments/p3d/design-review/photochemistry.png",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance",
+   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png",
    "implementation": [
     "studio/core/photochemistry.py",
     "studio/engineering/optical.py",
     "studio/engineering/analyses.py",
-    "web/src/PhotochemicalForm.tsx"
+    "web/src/PhotochemicalForm.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
    ],
    "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
   },
@@ -33153,13 +33155,15 @@
    },
    "state": "Partially qualified",
    "ui": "Optical report > Analyze photochemistry",
-   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py",
-   "interaction": "experiments/p3d/design-review/photochemistry.png",
+   "scientific": "experiments/p3d/test_optical.py::test_two_lines and tests/test_photochemistry.py and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance",
+   "interaction": "experiments/p3d/design-review/photochemistry.png and experiments/p3d/design-review/chemical-volume.png",
    "implementation": [
     "studio/core/photochemistry.py",
     "studio/engineering/optical.py",
     "studio/engineering/analyses.py",
-    "web/src/PhotochemicalForm.tsx"
+    "web/src/PhotochemicalForm.tsx",
+    "web/src/OpticalVolume.tsx",
+    "web/src/opticalGrid.ts"
    ],
    "limitation": "Fixed-field amounts over the full measurement grid with explicit quantum yield and species absorption share. Surface and general spectral response workflows remain open."
   },

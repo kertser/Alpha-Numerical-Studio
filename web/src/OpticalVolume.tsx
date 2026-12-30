@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { download, explain, type Client } from './api'
 import type { TraceReport } from './OpticalStudy'
 import { XYChart } from './ScientificChart'
-import { gridSlice, opticalProfile, opticalPower, type OpticalView, type Volume } from './opticalGrid'
+import { gridSlice, initialOpticalView, sectionView, type SectionView, integrateVoxels, opticalProfile, type ChemicalVolume, type OpticalView, type Volume } from './opticalGrid'
 import { EngineeringField } from './EngineeringForm'
 
 const axes = 'XYZ'
@@ -32,18 +32,22 @@ function Plane({
   artifact,
   report,
 }: Controls & {
-  data: Volume
+  data: Volume | ChemicalVolume
   run: string
   artifact: string
-  report: TraceReport
+  report: Pick<TraceReport, 'wavelengths_nm' | 'edges_nm'>
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const s = gridSlice(data, view)
   const { n, u, v, point, cols, rows } = s
-  const unit = data.quantity === 'fluence_rate' ? 'W/m²' : 'W/m³'
+  const chemical = data.quantity === 'photochemical_amount_density'
+  const unit = chemical ? 'mol/m³' : data.quantity === 'fluence_rate' ? 'W/m²' : 'W/m³'
+  const integralUnit = chemical ? 'mol' : 'W'
+  const context = chemical ? [data.duration_s, data.yield_hash, data.share_hash] : []
+  const fields = chemical ? ',duration_s,yield_sha256,share_sha256' : ''
   const low = data.mean.reduce((a, b) => Math.min(a, b))
   const high = data.mean.reduce((a, b) => Math.max(a, b))
-  const power = opticalPower(data, view)
+  const integral = integrateVoxels(data, view)
   const line = opticalProfile(data, view)
   const selected = s.index(point)
   const xyz = s.centre(point)
@@ -62,7 +66,7 @@ function Plane({
 
   function csv() {
     const lines = [
-      'run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error',
+      'run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error' + fields,
     ]
     const i = data.band
     const spectral =
@@ -81,7 +85,7 @@ function Plane({
               ...s.centre([x, y, z]),
               ...data.spacing_m,
               data.mean[index],
-              data.standard_error[index],
+              data.standard_error[index], ...context,
             ].join(','),
           )
         }
@@ -101,9 +105,9 @@ function Plane({
     const rows = line.samples.map(sample => [
       run, artifact, data.quantity, unit, band === null ? '' : report.wavelengths_nm[band],
       band === null ? '' : report.edges_nm?.[band], band === null ? '' : report.edges_nm?.[band + 1],
-      axes[line.axis], ...sample.xyz, ...data.spacing_m, sample.value, sample.error,
+      axes[line.axis], ...sample.xyz, ...data.spacing_m, sample.value, sample.error, ...context,
     ].join(','))
-    download(new Blob(['run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,axis,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error\n',
+    download(new Blob(['run,artifact,quantity,unit,centre_nm,lower_nm,upper_nm,axis,x_m,y_m,z_m,dx_m,dy_m,dz_m,mean,standard_error' + fields + '\n',
       rows.join('\n')], { type: 'text/csv' }), run + '-' + data.quantity + '-' + (band ?? 'all') + '-' + axes[line.axis] + '.csv')
   }
   const ratio = s.width / s.height
@@ -200,15 +204,19 @@ function Plane({
         Click the section or use arrow keys. Each value averages a full voxel, including void space. The
         scale spans all slices in this volume.
       </small>
-      {power && <section aria-label="Absorbed power">
-        <h4>Absorbed power · selected spectrum</h4>
+      {integral && <section aria-label={chemical ? "Predicted amount" : "Absorbed power"}>
+        <h4>{chemical ? 'Predicted amount · all bands' : 'Absorbed power · selected spectrum'}</h4>
         <div className="report-scroll">
           <table>
-            <thead><tr><th>Voxel (W)</th><th>Slice · {fmt(power.thickness)} m thick (W)</th><th>Volume (W)</th></tr></thead>
-            <tbody><tr><td>{fmt(power.voxel)}</td><td>{fmt(power.slab)}</td><td>{fmt(power.total)}</td></tr></tbody>
+            <thead><tr><th>Estimate</th><th>Voxel ({integralUnit})</th><th>Slice · {fmt(integral.thickness)} m thick ({integralUnit})</th><th>Volume ({integralUnit})</th></tr></thead>
+            <tbody>
+              <tr><th>Mean</th><td>{fmt(integral.voxel)}</td><td>{fmt(integral.slab)}</td><td>{fmt(integral.total)}</td></tr>
+              {integral.error && <tr><th>Std. error</th><td>{fmt(integral.error.voxel)}</td>
+                <td>{fmt(integral.error.slab)}</td><td>{fmt(integral.error.total)}</td></tr>}
+            </tbody>
           </table>
         </div>
-        <small>Sum of density × voxel volume. Excludes surface absorption. Voxel errors are correlated, so no combined uncertainty is shown.</small>
+        <small>Sum of density × voxel volume. Excludes surface absorption. Standard errors use optical batch integrals.</small>
       </section>}
       {line && <section aria-label="Voxel profile">
         <div className="report-tools">
@@ -220,7 +228,7 @@ function Plane({
           </label>
           <button type="button" onClick={profileCsv}>Export profile CSV</button>
         </div>
-        <XYChart key={line.axis} series={[{ label: data.quantity === 'fluence_rate' ? 'Fluence rate' : 'Absorbed power density',
+        <XYChart key={line.axis} series={[{ label: chemical ? 'Predicted amount density' : data.quantity === 'fluence_rate' ? 'Fluence rate' : 'Absorbed power density',
           samples: line.samples }]} active={line.active} select={i => move(line.axis, i)} unit={unit}
           logarithmic={false} argument={axes[line.axis]} argumentUnit="m" label="Voxel profile" markSamples separateMarkers />
         <details>
@@ -238,6 +246,18 @@ function Plane({
       </section>}
     </>
   )
+}
+
+export function PhotochemicalVolume({ data, run, artifact, wavelengths_nm, section, select }: {
+  section?: SectionView; select: (section?: SectionView) => void
+  data: ChemicalVolume; run: string; artifact: string; wavelengths_nm: number[]
+}) {
+  const view = { ...initialOpticalView, ...sectionView(section) }
+  const update = (next: OpticalView) => select(sectionView(next))
+  return <section className="chemical-volume" aria-label="Photochemical volume">
+    <h4>Predicted amount density · {fmt(data.duration_s)} s</h4>
+    <Plane data={data} view={view} update={update} run={run} artifact={artifact} report={{ wavelengths_nm }} />
+  </section>
 }
 
 export function OpticalVolume({

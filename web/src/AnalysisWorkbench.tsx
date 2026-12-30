@@ -1,5 +1,7 @@
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
 import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCatalogue'
+import { sectionView, type SectionView } from './opticalGrid'
+import { PhotochemicalVolume } from './OpticalVolume'
 import { PhotochemicalForm } from './PhotochemicalForm'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
@@ -22,10 +24,10 @@ type ResponseView = {
   disabled: boolean
 }
 
-export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean }
+export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView }
 export type AnalysisDraft = { spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
-type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis }
+type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; saved?: SavedAnalysis; section?: SectionView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
@@ -249,12 +251,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setNotice('')
   }
 
-  function bookmark(saved: SavedAnalysis, evaluated: boolean): AnalysisBookmark {
-    return { analysis: saved.analysis, version: saved.version, evaluated }
+  function bookmark(saved: SavedAnalysis, evaluated: boolean, section?: SectionView): AnalysisBookmark {
+    return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(section) }
   }
 
-  function reopen(saved: SavedAnalysis, evaluated: boolean) {
-    const draft = { title: saved.title, spec: saved.spec, saved }
+  function reopen(saved: SavedAnalysis, evaluated: boolean, section?: SectionView) {
+    const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(section) }
     open(draft)
     if (evaluated) evaluate(draft, saved.spec)
   }
@@ -289,7 +291,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     // Preferences carry no query, field data or paths. Verify the exact saved
     // version in this project's catalogue before requesting archived samples.
     const saved = index.find(entry => entry.analysis === target.analysis && entry.version === target.version)
-    if (saved) reopen(saved, target.evaluated === true)
+    if (saved) reopen(saved, target.evaluated === true, target.section)
     else {
       remember(undefined)
       setNotice('The previous analysis changed or was removed. Choose a saved analysis.')
@@ -347,7 +349,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         if (!controller.signal.aborted) {
           setInput({ ...draft, report })
           if (draft.saved && JSON.stringify(draft.saved.spec) === JSON.stringify(spec))
-            remember(bookmark(draft.saved, true))
+            remember(bookmark(draft.saved, true, draft.section))
           reveal(value => value + 1)
         }
       })
@@ -385,7 +387,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
           previous, title: input.title, spec })
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
-        remember(bookmark(saved, !!canonical.report))
+        remember(bookmark(saved, !!canonical.report, canonical.section))
         setInput(canonical)
         setNotice('Analysis saved.')
       }
@@ -492,7 +494,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
             </form>
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
-                <ReportView key={epoch} report={report} showFrame={showFrame} changePlot={plot => {
+                <ReportView key={epoch} report={report} showFrame={showFrame}
+                  section={input.section} selectSection={section => {
+                    setInput({ ...input, section })
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, section))
+                  }} changePlot={plot => {
                   if (busy || !lines?.arc || report.kind !== 'profile') return
                   const arc = { ...lines.arc, plot }
                   setInput({ ...input, spec: { ...lines, arc },
@@ -521,7 +527,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     }}>Edit inputs</button>
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
-                        type === 'html' ? answer.current?.querySelector('canvas')?.toDataURL('image/png') : undefined)}>
+                        type === 'html' ? answer.current?.querySelector<HTMLCanvasElement>(report.kind === 'photochemistry' ? '.profile-chart canvas' : 'canvas')?.toDataURL('image/png') : undefined)}>
                         <Download aria-hidden="true" />{type === 'html' ? 'Export report' : `Export ${type.toUpperCase()}`}
                       </button>
                     ))}
@@ -544,7 +550,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   )
 }
 
-function ReportView({ report, exports, showFrame, responseView, changePlot }: {
+function ReportView({ report, exports, showFrame, responseView, changePlot, section, selectSection }: {
+  section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
@@ -574,6 +581,8 @@ function ReportView({ report, exports, showFrame, responseView, changePlot }: {
     ]} />
     <NumericalTable table={resultTable(report)} choose={select} />
     <p>{report.assumption}</p><p>{report.uncertainty}</p>
+    <PhotochemicalVolume data={report.volume} run={report.source.run} artifact={report.source.artifact}
+      wavelengths_nm={report.wavelengths_nm} section={section} select={selectSection} />
   </>
   if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
   const table = resultTable(report)

@@ -70,7 +70,7 @@ export type SeriesReport = {
 export type AnalysisReport =
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number }
-  | { kind: 'photochemistry'; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
+  | { kind: 'photochemistry'; volume: import('./opticalGrid').ChemicalVolume; source: AnalysisRun; method: string; assumption: string; uncertainty: string;
       evaluation: string; mean_mol_m3: number; total_mol: number; se_mol: number; yield_hash: string;
       share_hash: string; wavelengths_nm: number[]; yields: number[]; shares: number[]; band_mol: number[] }
   | { kind: 'cells'; cells: CellReport }

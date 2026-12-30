@@ -24,6 +24,21 @@ def archived_trace(blob, *, load_mesh=True):
     return optical
 
 
+def volume_errors(batches, shape):
+    """Integrate extensive voxel contributions within each batch before computing SE."""
+    require(len(batches) > 1 and batches.shape[1:] == (math.prod(shape),), "invalid-optical-grid")
+    spatial = batches.reshape(len(batches), *shape)
+
+    def error(sample):
+        se = sample.std(axis=0, ddof=1) / math.sqrt(len(sample))
+        require(np.isfinite(se).all(), "invalid-optical-grid")
+        return se.tolist()
+
+    return dict(total=error(batches.sum(axis=1)),
+                slices=[error(spatial.sum(axis=tuple(i for i in (1, 2, 3) if i != axis)))
+                        for axis in (1, 2, 3)])
+
+
 def optical_volume(blob, quantity, band):
     """Full voxel averages in original C order, with z varying fastest."""
     try:
@@ -35,7 +50,11 @@ def optical_volume(blob, quantity, band):
         mean, se = result.grid_values(quantity, band)
         require(mean.size == math.prod(grid.shape) and np.isfinite(mean).all() and np.isfinite(se).all(),
                 "invalid-optical-grid")
-        return dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape,
+        errors = None
+        if quantity == "absorbed_power_density":
+            raw = result.grid_scores[..., 1]
+            errors = volume_errors(raw.sum(axis=1) if band is None else raw[:, band], grid.shape)
+        return dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape, integral_se=errors,
                     mean=mean.ravel().tolist(), standard_error=se.ravel().tolist(),
                     quantity=quantity, band=band)
     except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
@@ -368,12 +387,24 @@ def photochemical_amount(spec, result, blob):
                                            use_band_centres=spec.use_band_centres, memory_limit_mib=128)
         meta = response.metadata
         stats = response.statistics()
+        grid = EvaluationGrid(**field.metadata["evaluation_grid"])
+        grid.validate()
+        count = math.prod(grid.shape)
+        require(count <= 65536 and max(grid.shape) <= 128
+                and np.array_equal(field.observations["index"], np.arange(count)), "invalid-optical-grid")
+        mean, se = response.values()
+        require(np.isfinite(mean).all() and np.isfinite(se).all(), "invalid-optical-grid")
+        volume = dict(origin_m=grid.origin, spacing_m=grid.spacing, shape=grid.shape,
+                      mean=mean.tolist(), standard_error=se.tolist(), quantity="photochemical_amount_density",
+                      band=None, duration_s=spec.duration_s, yield_hash=meta["yield_profile_sha256"],
+                      share_hash=meta["share_profile_sha256"],
+                      integral_se=volume_errors(response.batches.sum(axis=1) * grid.volume, grid.shape))
         # Preserve correlations across wavelengths and space by integrating each batch first.
         quantities = response.batches @ field.observations["weight"]
         totals = quantities.sum(axis=1)
         if not np.isfinite(totals).all():
             raise ValueError("Integrated amount exceeds the numerical range.")
-        return dict(kind="photochemistry", source=spec.source.model_dump(), method=meta["algorithm"],
+        return dict(kind="photochemistry", volume=volume, source=spec.source.model_dump(), method=meta["algorithm"],
                     assumption=meta["assumptions"], uncertainty=meta["uncertainty"], evaluation=meta["evaluation"],
                     mean_mol_m3=stats["mean"], total_mol=float(totals.mean()),
                     se_mol=float(totals.std(ddof=1) / np.sqrt(len(totals))),

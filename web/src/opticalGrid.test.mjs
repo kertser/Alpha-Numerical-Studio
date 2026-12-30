@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rayProfile, boundaryPower, opticalPower, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
+import { sectionView, rayProfile, boundaryPower, integrateVoxels, opticalProfile, relativePower, gridSlice, initialOpticalView, restoreOpticalView } from './opticalGrid.ts'
 
 test('orthogonal optical slices preserve the native voxel and C-order values', () => {
   const grid = { shape: [2, 3, 4], spacing_m: [0.1, 0.2, 0.4], origin_m: [-1, 0, 2] }
@@ -37,11 +37,11 @@ test('voxel profile keeps physical centres and slab power uses the full voxel vo
     assert.equal(profile.samples[profile.active].value, 14)
     assert.equal(profile.samples[profile.active].coordinate, [-0.85, 0.1, 3][normal])
     assert.equal(profile.samples[1].value - profile.samples[0].value, [12, 4, 1][normal])
-    const power = opticalPower(grid, view)
+    const power = integrateVoxels(grid, view)
     assert.ok(Math.abs(power.slab - [210, 60, 72][normal] * .008) < 1e-12)
     assert.ok(Math.abs(power.total - 276 * .008) < 1e-12)
     assert.ok(Math.abs(power.voxel - 14 * .008) < 1e-12)
-    assert.equal(opticalPower({ ...grid, quantity: 'fluence_rate' }, view), undefined)
+    assert.equal(integrateVoxels({ ...grid, quantity: 'fluence_rate' }, view), undefined)
   }
   assert.equal(opticalProfile({ ...grid, shape: [1, 1, 1] }, initialOpticalView), undefined)
 })
@@ -67,4 +67,18 @@ test('saved rays use incoming direction, geometric distance and local post-event
   assert.equal(repeat[1].direction, null)
   assert.equal(repeat[1].turn, null)
   assert.equal(repeat[2].distance, Math.sqrt(3))
+})
+
+
+test('chemical amount uses its own section errors and restores spatial selection only', () => {
+  const grid = { shape: [2,1,1], spacing_m: [1,1,.5], origin_m: [0,0,0], mean: [2,4],
+    standard_error: [1,1], integral_se: { slices: [[.5,.5],[0],[0]], total: 0 },
+    quantity: 'photochemical_amount_density' }
+  const input = { ...initialOpticalView, normal: 0, voxel: [1,0,0], profileAxis: 0 }
+  assert.deepEqual(sectionView(input), { normal: 0, voxel: [1,0,0], profileAxis: 0 })
+  assert.equal(sectionView({ ...input, normal: -1 }), undefined)
+  assert.equal(sectionView({ ...input, voxel: [NaN] }), undefined)
+  assert.deepEqual(integrateVoxels(grid, input), {
+    thickness: 1, voxel: 2, slab: 2, total: 3, error: { voxel: .5, slab: .5, total: 0 }
+  })
 })

@@ -11,6 +11,17 @@ from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
 
 
+def test_volume_errors_preserve_spatial_covariance():
+    from studio.engineering.optical import volume_errors
+
+    # Opposite deviations in the two X slabs cancel in every full-volume batch.
+    batches = np.array([[1., 1., 2., 2.], [2., 2., 1., 1.]])
+    errors = volume_errors(batches, [2, 2, 1])
+    assert errors["total"] == 0
+    np.testing.assert_allclose(errors["slices"][0], [1., 1.])
+    assert errors["slices"][1:] == [[0., 0.], [0.]]
+
+
 def test_two_lines(tmp_path):
     project = tmp_path/"light"
     with Service.blank(project) as service:
@@ -82,6 +93,20 @@ def test_two_lines(tmp_path):
         assert reading["total_mol"] == pytest.approx(moles, rel=1e-7, abs=0)
         assert reading["mean_mol_m3"] == pytest.approx(moles / (.1*.02*.02))
         assert reading["band_mol"][1] == 0
+        amount = reading["volume"]
+        assert volume["integral_se"] is None
+        assert amount["integral_se"]["total"] == pytest.approx(reading["se_mol"], abs=1e-18)
+        for grid in (first, amount):
+            np.testing.assert_allclose(grid["integral_se"]["slices"][0],
+                                       np.asarray(grid["standard_error"]) * np.prod(grid["spacing_m"]), atol=1e-15)
+        assert amount["shape"] == [10, 1, 1] and amount["duration_s"] == 10
+        assert amount["yield_hash"] == reading["yield_hash"] and amount["share_hash"] == reading["share_hash"]
+        # Exact voxel averages from the attenuation between the two faces.
+        absorbed_W = -.6 * np.diff(np.exp(-10 * np.arange(11) * .01))
+        density = absorbed_W * (moles / (1 - expected)) / (.01 * .02**2)
+        np.testing.assert_allclose(amount["mean"], density, rtol=1e-6)
+        np.testing.assert_allclose(amount["standard_error"], 0, atol=1e-9)
+        assert np.sum(amount["mean"]) * np.prod(amount["spacing_m"]) == pytest.approx(reading["total_mol"])
         for invalid in (dict(physical_spectrum=False), dict(spectrum="450 .2 1.1\n650 .3 .4"),
                         dict(spectrum="451 .2 .5\n650 .3 .4"), dict(profile_source=" ")):
             with pytest.raises(Error, match="photochemical-input"):

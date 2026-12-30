@@ -4,8 +4,17 @@ export type Volume = {
   shape: number[]
   mean: number[]
   standard_error: number[]
+  integral_se?: { total: number; slices: number[][] } | null
   quantity: 'fluence_rate' | 'absorbed_power_density'
   band: number | null
+}
+
+export type ChemicalVolume = Omit<Volume, 'quantity' | 'band'> & {
+  quantity: 'photochemical_amount_density'
+  duration_s: number
+  yield_hash: string
+  share_hash: string
+  band: null
 }
 
 export type OpticalView = {
@@ -19,6 +28,15 @@ export type OpticalView = {
   voxel: number[]
   quantity: Volume['quantity']
   band: number | null
+}
+
+export type SectionView = Pick<OpticalView, 'normal' | 'voxel' | 'profileAxis'>
+
+export function sectionView(raw?: SectionView): SectionView | undefined {
+  if (!raw || ![0, 1, 2].includes(raw.normal) || !Array.isArray(raw.voxel)
+      || raw.voxel.length > 3 || !raw.voxel.every(i => Number.isInteger(i) && i >= 0 && i < 128)
+      || (raw.profileAxis !== undefined && ![0, 1, 2].includes(raw.profileAxis))) return
+  return { normal: raw.normal, voxel: raw.voxel, profileAxis: raw.profileAxis }
 }
 
 export const initialOpticalView: OpticalView = {
@@ -55,7 +73,7 @@ export function relativePower(detected: number, emitted: number): number | null 
   return emitted > 0 && Number.isFinite(ratio) ? ratio : null
 }
 
-export function gridSlice(grid: Volume, view: OpticalView) {
+export function gridSlice(grid: Volume | ChemicalVolume, view: OpticalView) {
   const { shape, origin_m, spacing_m } = grid
   const n = view.normal
   const [u, v] = [
@@ -92,7 +110,7 @@ export function gridSlice(grid: Volume, view: OpticalView) {
 
 // The native estimator stores averages over entire voxels, including any void.
 // Only the volumetric absorption tally has units of power after integration.
-export function opticalProfile(grid: Volume, view: OpticalView) {
+export function opticalProfile(grid: Volume | ChemicalVolume, view: OpticalView) {
   const slice = gridSlice(grid, view)
   const axis = [0, 1, 2].find(i => i === view.profileAxis && grid.shape[i] > 1)
     ?? grid.shape.findIndex(count => count > 1)
@@ -107,14 +125,19 @@ export function opticalProfile(grid: Volume, view: OpticalView) {
   return { axis, samples, active: slice.point[axis] }
 }
 
-export function opticalPower(grid: Volume, view: OpticalView) {
-  if (grid.quantity !== 'absorbed_power_density') return
+export function integrateVoxels(grid: Volume | ChemicalVolume, view: OpticalView) {
+  if (grid.quantity === 'fluence_rate') return
   const { n, point, rows, cols, locate, index } = gridSlice(grid, view)
   const dV = grid.spacing_m.reduce((product, length) => product * length, 1)
   let sum = 0
   for (let i = 0; i < cols; i++)
     for (let j = 0; j < rows; j++) sum += grid.mean[index(locate(i, j))]
   return {
+    error: grid.integral_se && {
+      voxel: grid.standard_error[index(point)] * dV,
+      slab: grid.integral_se.slices[n][point[n]],
+      total: grid.integral_se.total,
+    },
     thickness: grid.spacing_m[n],
     voxel: grid.mean[index(point)] * dV,
     slab: sum * dV,

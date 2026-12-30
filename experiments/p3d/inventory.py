@@ -313,6 +313,14 @@ def record_exterior_pressure(rows):
                 "Finite-distance magnitude patterns, without a far-field extrapolation or a directivity index.")
 
 
+def record_chemical_volume(rows):
+    for key in ("file:app/core/photochemistry.py", "register:O8"):
+        row = rows[key]
+        row["implementation"] += ["web/src/OpticalVolume.tsx", "web/src/opticalGrid.ts"]
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_volume_errors_preserve_spatial_covariance"
+        row["interaction"] += " and experiments/p3d/design-review/chemical-volume.png"
+
+
 def record_ray_profile(rows):
     for key in ("node:dset.optical", "node:raytrace.plot", "node:raytrace.report", "node:results.optical", "register:O4"):
         row = rows[key]
@@ -988,6 +996,7 @@ def inventory(main, extended, baseline):
     record_yoke(ledger["rows"])
     record_magnetic_vectors(ledger["rows"])
     record_ray_profile(ledger["rows"])
+    record_chemical_volume(ledger["rows"])
     return ledger
 
 

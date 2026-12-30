@@ -85,3 +85,5 @@ Study the frequency response of a winding in a gapped magnetic core. Compare cir
 Inspect magnetic flux density, magnetic field strength and current density in saved planar harmonic solutions. Step through frequencies with a fixed scale or plot a component response. Use the pole face probe in Gapped magnetic core to compare the averaged nodal field with original element values on each side.
 
 Follow a saved ray in 3D and on a packet power graph. Jump between turns, inspect incoming direction and export path length and power ratios. Compact layouts retain the active report when resizing.
+
+Explore predicted photochemical amount on the measurement grid. Inspect slices, profiles and volume totals with optical batch errors. Reopen the last section of a saved analysis and export profiles with calibration identifiers.
