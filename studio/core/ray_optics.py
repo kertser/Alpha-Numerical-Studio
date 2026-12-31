@@ -23,7 +23,7 @@ import numpy as np
 from . import units
 from .model import Model, NodeType, Prop, REGISTRY, Selection, register, space_dim
 from .optical_library import parse_spectral
-from .optical_spectrum import automatic_edges, band_weights, window_weights
+from .optical_spectrum import automatic_edges, band_weights, source_band_weights, window_weights
 from .resources import DEFAULT_RESERVE_MIB, memory_budget
 from .optics import (Case, EvaluationGrid, Material, OpticalMesh, OpticalResult, Settings, Source, Surface,
                      surface_emitters, solve, spectral)
@@ -413,6 +413,8 @@ def input_signature(model, study, *, legacy=False):
             props.pop("power_reference", None)
         if props.get("spectral_basis") == "unknown":
             props.pop("spectral_basis", None)
+        if source_spectrum := n.meta.get("source_spectrum"):
+            props["source_spectrum"] = source_spectrum
         if props.get("cone_deg") == "90" or props.get("angular") not in ("Lambertian", "isotropic"):
             props.pop("cone_deg", None)
         for prop in REGISTRY[n.kind].props:
@@ -510,10 +512,13 @@ def _source_powers(values, feature, wavelengths, bandwidths, area=None, edges=No
         raise ValueError(f"{label}: source power must be finite and positive.")
     line = str(feature.get("line_nm") or "").strip()
     mode = feature.get("spectrum_mode")
-    convention = feature.get("power_reference", "full") if clip else "legacy"
+    authored = feature.meta.get("source_spectrum")
+    convention = authored["reference"] if authored else feature.get("power_reference", "full") if clip else "legacy"
     full, support = None, None
     try:
-        if line or mode in ("lines", "density"):
+        if authored:
+            weights, full, support = source_band_weights(authored, wavelengths, edges)
+        elif line or mode in ("lines", "density"):
             if line:
                 wavelength = values.number(line, f"{label}: line wavelength")
                 table, mode = [[wavelength, 1.0]], "lines"
@@ -554,6 +559,7 @@ def _source_powers(values, feature, wavelengths, bandwidths, area=None, edges=No
                             "legacy": "Original study normalization"}[convention],
         "source_range_nm": support, "retained_fraction": fraction, "specified_power_W": total,
         "excluded_power_W": excluded, "launched_power_W": launched,
+        **({"representation": authored["interpretation"], "citation": authored["citation"]} if authored else {}),
     }
 
 
@@ -677,6 +683,8 @@ def case_from_physics(model, study, mesh, overrides=None):
     built, power_notes = [], []
     for f in sources:
         basis = f.get("spectral_basis", "unknown")
+        if f.meta.get("source_spectrum"):
+            basis = "physical"
         origin = (f.meta.get("optical_profile", {}).get("origin") or {}).get("original")
         if isinstance(origin, dict):
             from .tracepro_import import source_spectral_basis
@@ -710,7 +718,7 @@ def case_from_physics(model, study, mesh, overrides=None):
                          **{k: v.vector(f.get(k), f"{f.label}: {k}", 3)
                             for k in ("position", "direction", "edge_u", "edge_v", "edge_w")})
         built.append(src)
-        power_notes.append(dict(note, spectral_basis=basis))
+        power_notes.append(dict(note, spectral_basis=basis, tag=f.tag))
     mode = step.get("mode", "production")
     packets, batches, histories = int(step.get("packets")), int(step.get("batches")), int(step.get("histories"))
     if mode == "preview":
@@ -754,7 +762,8 @@ def case_from_physics(model, study, mesh, overrides=None):
                                    exterior=bool(exterior)))
     case.metadata.update(memory_budget=dict(budget.metadata(), minimum_reserve_mib=reserve),
         spectral_edges_nm=edges.tolist() if edges is not None else None,
-        allow_dark_bands=clip, spectral_mode=step.get("spectral_mode", "legacy"),
+        allow_dark_bands=clip or any(f.meta.get("source_spectrum") for f in sources),
+        spectral_mode=step.get("spectral_mode", "legacy"),
         preview=mode == "preview", study=study.tag, physics=ph.tag, component=comp.tag,
         detectors=detector_notes,
         sources=[{**note, "label": s.name, "power_W": list(map(float, p)), "kind": s.kind,
@@ -1249,7 +1258,8 @@ def ensure_results(model, study):
 def source_power_rows(source):
     """Same source accounting for setup, resource estimation and result reports."""
     yield "power per band (W)", " ".join(f"{p:.6g}" for p in source["power_W"])
-    for key, label in (("power_reference", "power convention"), ("spectral_basis", "spectral provenance"), ("source_range_nm", "full range (nm)"),
+    for key, label in (("power_reference", "power convention"), ("spectral_basis", "spectral provenance"),
+                       ("citation", "data source"), ("source_range_nm", "full range (nm)"),
                        ("retained_fraction", "retained fraction"), ("specified_power_W", "specified power (W)"),
                        ("excluded_power_W", "excluded power (W)"), ("launched_power_W", "launched power (W)")):
         if key in source:

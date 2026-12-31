@@ -31,3 +31,5 @@ Choose the emitting domain for a source on a shared optical face. Archived trace
 Add saved spatial views to project reports. Each figure uses the archived field with its saved camera, section, colour scale and display settings.
 
 Isolate internal or exterior OpenFOAM faces by an angle or skewness range. Pick a face on the map to see its native cell geometry.
+
+Assign a discrete line spectrum or sampled spectral density to each optical source. Inspect and export the archived source powers by wavelength or band.

@@ -1,6 +1,7 @@
 import { DesignForm, readDesign, type DesignOptions, type DesignResult } from './OpticalDesign'
 import { useEffect, useState, useMemo } from 'react'
 import { SpectrumChart } from './OpticalSamples'
+import { EmitterPowers, type SourcePowers } from './EmitterSpectrum'
 import { EngineeringField } from './EngineeringForm'
 import { DomainAbsorption, type AbsorbedSpectrum } from './DomainAbsorption'
 import type { DomainOpticalView } from './opticalGrid'
@@ -12,6 +13,7 @@ export type TraceSettings = Omit<OpticalSettings, 'op' | 'study'>
 export type TraceReport = {
   search?: DesignResult
   emitters?: { label: string; domain: number; boundaries: number[] }[]
+  sources?: SourcePowers[]
   loss?: Pick<OpticalLoss, 'quantity' | 'citation'> & { absorption_per_m: number[] }
   exposure?: {
     label: string
@@ -227,7 +229,7 @@ export function OpticalStudy({
             </p>
           </fieldset>
         )}
-        <p>Surface and region sources share the spectrum. Domain media use the absorption set in their own editors.</p>
+        <p>Surface and region sources use this spectrum by default. An individual source can define its own spectrum on the same study bands.</p>
         <label>
           Background absorption
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
@@ -582,6 +584,8 @@ export function OpticalReport({ report, source }: {
       ))}
       {source && <DomainOpticalProperties key={source.artifact} {...source} wavelength={report.wavelengths_nm} edges={report.edges_nm} />}
       <h4>Ray power balance</h4>
+      {!!report.sources?.length && <EmitterPowers key={source?.artifact} sources={report.sources}
+        wavelengths={report.wavelengths_nm} edges={report.edges_nm} address={source} />}
       {report.emitters?.map((emitter, index) => <p key={index}>
         {emitter.label} · Emits into domain {emitter.domain} · Faces {emitter.boundaries.join(', ')}
       </p>)}

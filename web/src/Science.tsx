@@ -27,6 +27,7 @@ import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { VolumePhaseField } from './VolumePhaseField'
 import { initialMediumLoss, mediumLossInput, MediumLossField } from './MediumLossField'
+import { emitterDraft, emitterSpectrum, EmitterSpectrum } from './EmitterSpectrum'
 import { initialPhase, phaseInput } from './volumePhase'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
@@ -102,6 +103,7 @@ type Input = {
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   volume_phase?: Assignment['volume_phase']
   medium_loss?: Assignment['medium_loss']
+  source_spectrum?: Assignment['source_spectrum']
   emitting_domain?: number | null
   coating?: OpticalCoating | null
   rays?: RayTable | null
@@ -670,6 +672,7 @@ export function Science({
   const [inlet, setInlet] = useState(() => inletDraft())
   const [phase, updatePhase] = useState(() => initialPhase())
   const [mediumLoss, changeMediumLoss] = useState(() => initialMediumLoss())
+  const [sourceSpectrum, changeSourceSpectrum] = useState(() => emitterDraft())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
@@ -828,6 +831,8 @@ export function Science({
     }
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.surfsrc') emitInto(row?.emitting_domain ?? undefined)
+    if (spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc')
+      changeSourceSpectrum(emitterDraft(row?.source_spectrum))
     if (spec.kind === 'optics.raysrc')
       setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
     edit({ spec, node: context.duplicate ? undefined : row?.node })
@@ -996,6 +1001,8 @@ export function Science({
           volume_phase,
           medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
             ? mediumLossInput(mediumLoss) : undefined,
+          source_spectrum: spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc'
+            ? emitterSpectrum(sourceSpectrum) : undefined,
           emitting_domain: spec.kind === 'optics.surfsrc' ? emittingDomain : undefined,
           variant: spec.variant,
           electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
@@ -1685,7 +1692,7 @@ export function Science({
                 )}
                 {spec?.kind === 'optics.surfsrc' && (
                   <>
-                    <EngineeringField label="Emitting domain" hint="For an interior face, choose the material side that receives light.">
+                    <EngineeringField label="Emitting domain" stacked hint="For an interior face, choose the material side that receives light.">
                       <select value={emittingDomain ?? ''} onChange={event => {
                         emitInto(event.target.value ? Number(event.target.value) : undefined)
                         dirty(true)
@@ -1700,6 +1707,9 @@ export function Science({
                         : 'Radiant flux is shared across the selected faces by area. Angles are measured from the inward normal.'}</p>
                   </>
                 )}
+                {(spec?.kind === 'optics.surfsrc' || spec?.kind === 'optics.regsrc') &&
+                  <EmitterSpectrum value={sourceSpectrum} automatic={!!info.optical?.interval}
+                    change={value => { changeSourceSpectrum(value); dirty(true) }} />}
                 {spec?.kind === 'optics.detector' && (
                   <p>
                     {spec.variant === 'incident'

@@ -311,6 +311,21 @@ def set_table(node, table):
     node.props.update(unit={"m":"1", "mm":"0.001", "cm":"0.01", "um":"1e-6"}[table.length_unit])
 
 
+def set_source_spectrum(node, spectrum):
+    from studio.core.optical_spectrum import samples
+
+    if spectrum is None:
+        node.meta.pop("source_spectrum", None)
+        return
+    require(spectrum.citation.strip(), "source-spectrum-citation")
+    require(spectrum.interpretation == "lines" or len(spectrum.samples_nm) > 1, "source-spectrum-density")
+    try:
+        samples(spectrum.samples_nm)
+    except ValueError as exc:
+        raise Error("invalid-optical-spectrum", reason=str(exc)) from exc
+    node.meta["source_spectrum"] = spectrum.model_dump()
+
+
 def set_coating(node, coating):
     node.meta.pop("coating", None)
     node.props.update(film=False, layers=[], scatter="none")
@@ -422,6 +437,7 @@ def issues(model, study, scope, ids):
         else:
             media.append(background)
     if step:
+        from studio.core.optical_spectrum import source_band_weights
         from studio.core.optics import spectral
         values = ray_optics._Values(model)
         wavelengths, _, edges = ray_optics.study_spectrum(values, step)
@@ -439,6 +455,21 @@ def issues(model, study, scope, ids):
                 except Error as exc:
                     yield f"{medium.label} · {exc.details.get('reason', str(exc))}"
         settings = step.meta["optical"]
+        active = [node for node in ph.children if node.enabled and node.meta.get("configured")
+                  and node.kind in ("optics.surfsrc", "optics.regsrc", "optics.raysrc")]
+        covers_study = False
+        for source in active:
+            if not (spectrum := source.meta.get("source_spectrum")):
+                covers_study = True
+                continue
+            try:
+                weights, _, _ = source_band_weights(spectrum, wavelengths, edges)
+                covers_study |= bool(weights.any())
+            except ValueError as exc:
+                covers_study = True  # the per-source error already explains why the study is blocked
+                yield f"{source.label} · {exc}"
+        if active and not covers_study:
+            yield "No source emits power within the selected study interval."
         if settings.get("search"):
             try:
                 optical_search.validate_search(model, ids, OpticalSearch.model_validate(settings["search"]))
@@ -517,7 +548,7 @@ def bind(model, inputs, work, ids):
                 else:
                     node.props["absorption"] = (json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
                                                 for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
-        if node.kind in ("optics.surfsrc", "optics.regsrc"):
+        if node.kind in ("optics.surfsrc", "optics.regsrc") and not node.meta.get("source_spectrum"):
             if interval:
                 node.props.update(spectrum_mode=interval["interpretation"], power_reference=interval["reference"])
             node.props.update(spectrum=json.dumps([[r["wavelength_nm"], r["weight"]]
@@ -605,6 +636,11 @@ def measure(model, intent, work, folder, cancel, ids):
     optical["emitters"] = [dict(label=item["name"], domain=item["medium"], boundaries=item["boundaries"])
                            for item in result.metadata["case"].get("sources", [])
                            if item.get("kind") == "surface" and item.get("medium") is not None]
+    records = result.metadata["case"]["metadata"]["sources"]
+    require(np.allclose(np.sum([row["power_W"] for row in records], axis=0), optical["emitted_W"],
+                        rtol=1e-10, atol=0), "optical-source-balance")
+    optical["sources"] = [dict({key: value for key, value in row.items() if key != "tag"}, source=ids[row["tag"]])
+                          for row in records]
     settings = ray_optics.raytrace_step(model.studies()[0]).meta["optical"]
     if settings.get("search"):
         tags = [d["tag"] for d in result.metadata["case"]["metadata"]["detectors"]]

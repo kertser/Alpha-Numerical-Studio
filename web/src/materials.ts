@@ -345,7 +345,7 @@ function indexTable(input: unknown): NonNullable<Draft['index_nm']> {
   return input as NonNullable<Draft['index_nm']>
 }
 
-function spectralRows(text: string) {
+export function spectralRows(text: string) {
   return text.trim().split(/\r?\n/).map(line =>
     line.trim().split(line.includes(',') ? /\s*,\s*/ : /\s+/).map(field =>
       /^[+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(field) ? Number(field) : NaN))

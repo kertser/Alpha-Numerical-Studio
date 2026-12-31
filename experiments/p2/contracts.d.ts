@@ -479,6 +479,14 @@ export type Exterior = "void" | "ambient";
 export type LengthUnit = "m" | "mm" | "cm" | "um";
 export type Text = string;
 export type RepairNamed = string | null;
+export type Citation3 = string;
+export type Interpretation = "lines" | "density";
+export type Reference = "full" | "interval";
+/**
+ * @minItems 1
+ * @maxItems 4096
+ */
+export type SamplesNm1 = [[number | number, number | number], ...[number | number, number | number][]];
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
@@ -626,10 +634,10 @@ export type Scoring = "cells" | "voxels" | "detectors";
  * @maxItems 3
  */
 export type Grid = [number, number, number];
-export type Interpretation = "lines" | "density";
+export type Interpretation1 = "lines" | "density";
 export type MaximumNm = number;
 export type MinimumNm = number;
-export type Reference = "full" | "interval";
+export type Reference1 = "full" | "interval";
 export type WidthNm = number;
 /**
  * @minItems 1
@@ -1793,6 +1801,7 @@ export interface Assignment {
   op: Op32;
   rays?: RayTable | null;
   repair_named?: RepairNamed;
+  source_spectrum?: SourceSpectrum | null;
   target_level?: TargetLevel;
   variant?: Variant;
   volume_phase?: VolumePhase | null;
@@ -1864,6 +1873,12 @@ export interface RayTable {
   length_unit: LengthUnit;
   text: Text;
 }
+export interface SourceSpectrum {
+  citation: Citation3;
+  interpretation: Interpretation;
+  reference: Reference;
+  samples_nm: SamplesNm1;
+}
 export interface VolumePhase {
   law: Law;
   table?: Table;
@@ -1925,10 +1940,10 @@ export interface StaticExposure {
   scoring: Scoring;
 }
 export interface SpectralInterval {
-  interpretation: Interpretation;
+  interpretation: Interpretation1;
   maximum_nm: MaximumNm;
   minimum_nm: MinimumNm;
-  reference: Reference;
+  reference: Reference1;
   width_nm: WidthNm;
 }
 export interface OpticalLine {

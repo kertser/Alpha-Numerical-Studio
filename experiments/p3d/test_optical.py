@@ -42,6 +42,74 @@ def test_domain_absorption_preserves_covariance_and_native_balance():
         domain_absorption(samples, balance + 1, labels, volumes)
 
 
+def test_independent_source_spectra(tmp_path):
+    path = tmp_path / "spectral-emitters"
+    lines = dict(interpretation="lines", reference="full", citation="Two-line reference emitter",
+                 samples_nm=[[480., 1.], [520., 1.]])
+    density = dict(interpretation="density", reference="interval", citation="Flat reference spectral density",
+                   samples_nm=[[480., 1.], [620., 1.]])
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w="20[mm]", d="12[mm]", h="12[mm]")
+        a.prepare()
+        a.interface("optics")
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+
+        def plane(x):
+            return [face["number"] for face in a.shape["entities"]["boundary"]
+                    if np.allclose([face["bounds"][0], face["bounds"][3]], x, atol=1e-9, rtol=0)]
+
+        surface = dict(kind="optics.surfsrc", variant="normal", build=a.shape["build"],
+                       numbers=plane(0.), fields=dict(power="2[W]"))
+        region = dict(kind="optics.regsrc", variant="collimated", build=a.shape["build"], fields=dict(
+            position_x="5[mm]", position_y="6[mm]", position_z="6[mm]", power="0.7[W]",
+            direction_x="1", direction_y="0", direction_z="0",
+            **{f"edge_{edge}_{axis}":"0[m]" for edge in "uvw" for axis in "xyz"}))
+        with pytest.raises(Error, match="invalid-optical-spectrum"):
+            a.edit("assign", **surface, source_spectrum=dict(lines, samples_nm=[[520., 0.]]))
+        first = a.edit("assign", **surface, source_spectrum=lines)
+        second = a.edit("assign", **region, source_spectrum=density)
+        a.assign("optics.detector", plane(.02))
+        study = a.science()["study"]
+        base = dict(study=study, packets=1600, batches=4, seed=302, threads=2, mesh_size=5, grid=[6,4,4])
+        automatic = dict(minimum_nm=500, maximum_nm=600, width_nm=50, interpretation="density", reference="full")
+        a.edit("configure-optics", **base, lines=[dict(wavelength_nm=w, weight=1, absorption_per_m=0)
+                                                  for w in (480, 620)], interval=automatic)
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        banded = run_job(a, "trace-rays", study=study)
+        report = banded["result"]["optical"]
+        np.testing.assert_allclose(report["emitted_W"], [1.35, .35], rtol=1e-12)
+        surface_report, region_report = report["sources"]
+        assert surface_report["source"] == first and surface_report["citation"] == lines["citation"]
+        assert surface_report["retained_fraction"] == .5 and surface_report["excluded_power_W"] == 1
+        assert surface_report["power_W"] == pytest.approx([1., 0.])
+        assert region_report["source"] == second and region_report["citation"] == density["citation"]
+        assert region_report["power_W"] == pytest.approx([.35, .35])
+        assert region_report["excluded_power_W"] == pytest.approx(.28)
+        spectrum = a.call("optical-spectrum", run=banded["run"], artifact=banded["result"]["artifact"], detector=0)
+        assert spectrum["band_W"] == pytest.approx([1.35, .35], rel=1e-12)
+
+        a.edit("configure-optics", **base, lines=[dict(wavelength_nm=w, weight=1, absorption_per_m=0)
+                                                  for w in (520,570,650)])
+        diagnostics = str(a.science()["diagnostics"])
+        assert "missing from the study" in diagnostics and "Full source spectrum" in diagnostics
+        a.edit("assign", **surface, node=first, source_spectrum=dict(lines, samples_nm=[[520., 1.]]))
+        a.edit("assign", **region, node=second,
+               source_spectrum=dict(lines, citation="570 nm reference emitter", samples_nm=[[570., 1.]]))
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        discrete = run_job(a, "trace-rays", study=study)
+        assert discrete["result"]["optical"]["emitted_W"] == pytest.approx([2., .7, 0.], abs=1e-12)
+        a.edit("assign", **dict(surface, fields=dict(power="2.1[W]")), node=first)
+        assert next(row for row in a.science()["rows"] if row["node"] == first)["source_spectrum"] is not None
+        a.edit("assign", **surface, node=first, source_spectrum=None)
+        assert next(row for row in a.science()["rows"] if row["node"] == first)["source_spectrum"] is None
+    with Service(path) as service:
+        a = Author(service)
+        assert a.call("run", run=banded["run"])["result"]["optical"]["sources"] == report["sources"]
+
+
 @pytest.mark.parametrize("spectral_loss", [False, True], ids=["constant", "spectral"])
 def test_conforming_optical_media(tmp_path, spectral_loss):
     wavelengths = np.array([450., 550., 650.]) if spectral_loss else np.array([550.])

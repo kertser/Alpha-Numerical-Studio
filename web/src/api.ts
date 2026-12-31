@@ -204,6 +204,8 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Use a resolved trace with at least four batches.')
   if (p?.error === 'invalid-optical-spectrum')
     return String(p.details?.reason || 'Check the source spectrum.')
+  if (p?.error === 'source-spectrum-citation') return 'Identify the data source for this emission spectrum.'
+  if (p?.error === 'source-spectrum-density') return 'Enter at least two wavelengths for a sampled density.'
   if (p?.error === 'invalid-optical-loss')
     return String(p.details?.reason || 'Check the loss data source and wavelength table.')
   if (p?.error === 'optical-detector-boundary')
@@ -238,7 +240,7 @@ export function explain(e: unknown) {
           ([k, v]) => k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)),
         ),
       ].join(' · ')
-    : String(e)
+    : e instanceof Error ? e.message : String(e)
 }
 async function post(path: string, data: object, bearer: string, csrf?: string, signal?: AbortSignal) {
   const r = await fetch('/v1/' + path, {

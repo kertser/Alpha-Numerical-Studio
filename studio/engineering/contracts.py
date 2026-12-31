@@ -343,6 +343,15 @@ class OpticalLoss(Record):
                           Field(min_length=2, max_length=4096)]
 
 
+class SourceSpectrum(Record):
+    interpretation: Literal["lines", "density"]
+    reference: Literal["full", "interval"]
+    citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
+    samples_nm: Annotated[list[Annotated[list[Annotated[int | float, Field(ge=0, le=1e9)]],
+                                         Field(min_length=2, max_length=2)]],
+                          Field(min_length=1, max_length=4096)]
+
+
 class OpticalParameters(Record):
     loss: OpticalLoss | None = None
     exposure: StaticExposure | None = None
@@ -602,6 +611,7 @@ class Assignment(Record):
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
     medium_loss: OpticalLoss | None = None
+    source_spectrum: SourceSpectrum | None = None
     emitting_domain: Annotated[int, Field(gt=0)] | None = None
     fields: dict[Key, Expression] = {}
 

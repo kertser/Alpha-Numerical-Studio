@@ -1113,6 +1113,8 @@ def assign(state, model, scope, change, node):
     require(kind not in SOLID_ELECTRODE or model.component.get("sdim") == "2D", "planar-electrode-required")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.emitting_domain is None or kind == "optics.surfsrc", "unsupported-emitting-domain")
+    require(change.source_spectrum is None or kind in ("optics.surfsrc", "optics.regsrc"),
+            "unsupported-source-spectrum")
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
@@ -1268,6 +1270,9 @@ def assign(state, model, scope, change, node):
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
+        if kind in ("optics.surfsrc", "optics.regsrc") and "source_spectrum" in change.model_fields_set:
+            from . import optical
+            optical.set_source_spectrum(node, change.source_spectrum)
         if kind in VARIANTS and kind != "optics.medium":
             choice = variant or next(iter(VARIANTS[kind]))
             if kind == "acpr.swr":
@@ -3318,7 +3323,7 @@ def inspect(state, model, db):
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
-                         medium_loss=n.meta.get("medium_loss"),
+                         medium_loss=n.meta.get("medium_loss"), source_spectrum=n.meta.get("source_spectrum"),
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,

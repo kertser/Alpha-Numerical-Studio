@@ -530,6 +530,23 @@ def record_interface_emitters(rows):
                               "Geometry changes that invalidate the emitting side require reassignment.")
 
 
+def record_independent_source_spectra(rows):
+    for key in ("node:optics.surfsrc", "node:optics.regsrc", "node:physics.optics",
+                "node:raytrace.report", "register:O4"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/optical_spectrum.py", "web/src/EmitterSpectrum.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_independent_source_spectra"
+        row["interaction"] += " and experiments/p3d/design-review/optical-source-spectrum.png"
+        row["limitation"] = row["limitation"].replace(
+            "Spectral scattering and arbitrary per-source spectra remain open.",
+            "Spectral scattering remains open.")
+        row["limitation"] += (" Surface and region emitters can specify discrete lines or an independently tabulated "
+                              "density with provenance. Finite study bands integrate the density. "
+                              "Discrete studies require each nonzero source line. "
+                              "Archived results retain per-source emitted powers and the chosen normalization.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1979,6 +1996,7 @@ def inventory(main, extended, baseline):
     record_domain_absorption(ledger["rows"])
     record_interface_detectors(ledger["rows"])
     record_interface_emitters(ledger["rows"])
+    record_independent_source_spectra(ledger["rows"])
     record_spatial_report_figures(ledger["rows"])
     return ledger
 

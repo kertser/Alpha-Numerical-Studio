@@ -95,3 +95,14 @@ def window_weights(table, interpretation, wavelengths, edges):
     if not np.isfinite(full) or full <= 0 or not np.isfinite(weights).all():
         raise ValueError("The full spectral integral must be finite and positive.")
     return weights, float(full), [float(x[0]), float(x[-1])]
+
+
+def source_band_weights(spectrum, wavelengths, edges):
+    """Apply an authored emitter spectrum to the study's exact samples or finite bands."""
+    if spectrum["reference"] == "interval" and edges is None:
+        raise ValueError("Select Full source spectrum for a study with discrete wavelengths.")
+    weights, full, support = window_weights(spectrum["samples_nm"], spectrum["interpretation"],
+                                            wavelengths, edges)
+    if spectrum["reference"] == "interval" and not weights.any():
+        raise ValueError("No source power falls within the selected study interval.")
+    return weights, full, support
