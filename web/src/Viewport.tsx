@@ -160,6 +160,7 @@ class View implements Renderer {
       this.style.particlePath === style.particlePath &&
       this.style.mode === style.mode &&
       this.style.flow === style.flow &&
+      this.style.volumeStyle === style.volumeStyle &&
       this.style.divisions === style.divisions &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
@@ -542,12 +543,12 @@ export function Viewport(props: Props) {
   const tick = thermal ? displayUnits.temperature : (x: number) => String(Number((x * multiplier).toPrecision(6)))
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
-  const editable = !layer.cut && !!loaded && (layer.revision === current || !!props.reviewedPick)
+  const editable = !layer.cut && !layer.volume && !!loaded && (layer.revision === current || !!props.reviewedPick)
   const pickable =
     editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const [probing, setProbing] = useState(false)
   const canProbe = !!(loaded && layer.source && mode && style.visible &&
-    !layer.deformation && !layer.mirrored && !style.plane)
+    !layer.volume && !layer.deformation && !layer.mirrored && !style.plane)
   const measuring = probing && canProbe
   const sample = measuring ? frame?.surfaceProbe : undefined
   const anchor = measuring ? frame?.lineStart : undefined
@@ -756,7 +757,7 @@ export function Viewport(props: Props) {
             )}
           </>
         )}
-        <select
+        {!layer.volume && <select
           aria-label="Representation"
           title={mode ? title : style.mode}
           value={style.mode}
@@ -769,7 +770,7 @@ export function Viewport(props: Props) {
           {record && (
             <option value="Temperature">{layer.metric ? metricNames[layer.metric] : layer.source ? 'Field' : title}</option>
           )}
-        </select>
+        </select>}
         {mode && values && palette && !isQuality(layer.metric) && (
           <>
             <select
@@ -861,7 +862,7 @@ export function Viewport(props: Props) {
             {mode
               ? layer.metric
                 ? metricNames[layer.metric]
-                : layer.cut
+                : layer.volume ? 'Volume · ' + title : layer.cut
                   ? (layer.cut.level != null ? 'Isosurface · ' : layer.cut.additional
                     ? 'Parallel sections · ' : 'Cut plane · ') + (thermal ? 'Temperature' : title)
                   : thermal
@@ -1241,7 +1242,7 @@ export function Viewport(props: Props) {
                 change={props.cad.offset}
               />
             )}
-            {loaded && mode && layer.source && frame && style.visible && !layer.deformation && !layer.cut &&
+            {loaded && mode && layer.source && frame && style.visible && !layer.volume && !layer.deformation && !layer.cut &&
               !style.plane && !measuring && <ProfileOverlay frame={frame} source={layer.source} />}
             {anchor?.cursor && <>
               {sample?.cursor && <svg aria-hidden="true" className="probe-line">

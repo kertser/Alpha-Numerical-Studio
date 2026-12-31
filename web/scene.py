@@ -10,13 +10,14 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background
+from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background, volume_mesh_supported
 from studio.engineering.contracts import Error, Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
 from .projections import QUALITY_MODES, cut, isolines, metrics, parallel_sections
+from .volume import sample_volume
 from pydantic import Field
 from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics,
                                           section_positions)
@@ -62,6 +63,7 @@ class Scene(Scope):
     artifact: Hash | None = None
     worst: int | None = None
     cut: Cut | None = None
+    volume: Literal[32, 48, 64] | None = None
     metric: Literal["quality", "scaledJacobian", "angleSkew", "aspectRatio", "edgeRatio", "size", "domain", "boundary"] | None = None
     qualityBins: list[int] | None = Field(default=None, min_length=2, max_length=2)
 
@@ -220,6 +222,10 @@ def optical_surface(blob, report, spec, info):
 
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    if request.volume is not None:
+        require(request.run and request.artifact and not (request.build or request.optical or request.cut or
+                request.metric or request.mirrored or request.deformation or request.sweep_review)
+                and request.worst is None, "volume-unavailable")
     multiple = request.cut and request.cut.additional is not None
     if multiple:
         require(request.cut.level is None and all(0 < position < 1 for position in request.cut.additional)
@@ -296,6 +302,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(not projected or scope, "unsupported-projection")
     temp = source = lines = mesh_section = deformation_field = None
     history = None
+    volume_arrays = ()
     if request.optical:
         require(scope and job["status"] == "completed" and job["result"].get("optical") and
                 job["intent"]["topology"] == info["topology"] and
@@ -375,9 +382,11 @@ def render_data(service: Service, request: Scene) -> bytes:
         vector = None
         if source and topo.sdim == 3:
             selection = source["quantity"]["selection"]
+            if fixed_snapshot(source) and selection == "all domains" and volume_mesh_supported(topo):
+                info["volumeAvailable"] = True
             fluid_domain = (int(selection.split()[1]) if selection.startswith("domain ") and
                             request.evaluation and request.evaluation.field in FLUID_FIELDS else None)
-            if not multiple and fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
+            if request.volume is None and not multiple and fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
                 name = request.evaluation.field if request.evaluation else source["quantity"]["field"]
                 if request.planar_velocity and velocity_background(name, 3):
                     from studio.engineering.fields import planar_velocity
@@ -388,6 +397,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                     key = "sectionVelocity" if vector["name"] == "velocity" else "sectionFlux"
                     info[key] = dict(checksum=vector["hash"], axis=int(np.argmin(np.ptp(topo.nodes, axis=0))))
             info["volumeRange"] = [float(temp.min()), float(temp.max())]
+        if request.volume is not None:
+            require(info.get("volumeAvailable"), "volume-unavailable")
+            info["volumeGrid"], *volume_arrays = sample_volume(topo, temp, request.volume)
         if multiple:
             require(source and topo.sdim == 3 and fixed_snapshot(source), "invalid-plane")
         if request.cut and not source:
@@ -575,6 +587,7 @@ def render_data(service: Service, request: Scene) -> bytes:
     if history is not None:
         arrays.append(history.astype("<f8"))
     arrays.extend(a.astype("<i4") for a in [tri, face, lines])
+    arrays.extend(volume_arrays)
     payload = b"".join(a.tobytes() for a in arrays)
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
@@ -584,6 +597,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                   ("Native quality section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
                                                   if request.cut and request.cut.level is not None else
+                                                  "Scalar volume grid" if request.volume is not None else
                                                   "Parallel sections" if multiple else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else

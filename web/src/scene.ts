@@ -29,6 +29,12 @@ export type Geometry = {
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
 export type Cut = { level?: number | null; normal: number[]; position: number; additional?: number[] | null; contours: number; outline: boolean }
+export type VolumeResolution = 32 | 48 | 64
+export type VolumeStyle = { opacity: number; floor: number }
+type VolumeGrid = {
+  resolution: VolumeResolution; dimensions: number[]; origin: number[]; spacing: number[]
+  valid: number; minimum: number; maximum: number
+}
 type Section = { level?: number; span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
 export type Metric = QualityMetric | 'size' | 'domain' | 'boundary'
 export const metricNames = {
@@ -204,6 +210,7 @@ export type Layer = {
   optical?: OpticalMap
   deformation?: Deformation
   cut?: Cut
+  volume?: VolumeResolution
   metric?: Metric
   qualityBins?: [number, number]
   worst?: number
@@ -222,6 +229,8 @@ export type Layer = {
 export type Manifest = Geometry &
   Layer & {
     volumeRange?: [number, number]
+    volumeAvailable?: boolean
+    volumeGrid?: VolumeGrid
     seedAxis?: 0 | 1
     velocityHash?: string
     fluxHash?: string
@@ -293,6 +302,7 @@ export type NodeLocation = {
 export type ParticlePath = { reveal?: boolean; run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
   flow?: import('./flowLines').FlowStyle
+  volumeStyle?: VolumeStyle
   divisions?: number
   palette?: import('./colors').Palette
   centerK?: number
@@ -428,6 +438,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     (m.volumeRange && (!s || m.volumeRange.length !== 2 || !m.volumeRange.every(Number.isFinite) ||
       m.volumeRange[0] > m.volumeRange[1])) ||
     !!m.cut !== !!expected.cut ||
+    m.volumeGrid?.resolution !== expected.volume ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
       ((!s && m.metric && !isQuality(m.metric)) ||
@@ -689,8 +700,25 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   const scalar = s || m.metric || m.optical
   const rayColumns = eventSchema ? 7 : 4
   const rayBytes = rayColumns * 8 * count
-  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + vectorBytes + rayBytes + 16 * c + (m.cad ? 12 : 8) * l)
+  const grid = m.volumeGrid
+  if (grid && (!m.volumeAvailable || !fixedSnapshot(s) || s.quantity.selection !== 'all domains' ||
+      m.cut || m.optical || m.deformation || m.surface === 'domain' || !m.volumeRange ||
+      ![grid.dimensions, grid.origin, grid.spacing].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) ||
+      !grid.dimensions.every(v => Number.isSafeInteger(v) && v >= 4 && v <= grid.resolution) || grid.spacing.some(v => v <= 0) ||
+      grid.minimum !== m.volumeRange[0] || grid.maximum !== m.volumeRange[1])) throw Error('Invalid scalar volume grid')
+  const samples = grid?.dimensions.reduce((a, b) => a*b, 1) ?? 0
+  const surfaceBytes = (scalar ? 32 : 24) * n + vectorBytes + rayBytes + 16 * c + (m.cad ? 12 : 8) * l
+  if (hash !== m.hash || data.byteLength !== surfaceBytes + 5*samples)
     throw Error('Damaged display data')
+  const volume = grid && {
+    grid,
+    scalar: new Float32Array(data, surfaceBytes, samples),
+    mask: new Uint8Array(data, surfaceBytes + 4*samples, samples),
+  }
+  if (volume && (!volume.scalar.every(value => value >= 0 && value <= 1) ||
+      !volume.mask.every(value => value === 0 || value === 255) || !grid!.valid ||
+      volume.mask.reduce((count, value) => count + Number(value === 255), 0) !== grid!.valid))
+    throw Error('Invalid volume samples')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = scalar ? new Float64Array(data, 24 * n, n) : null
   const velocity = m.velocityHash || m.fluxHash ? new Float64Array(data, 32*n, vectorBytes / 8) : undefined
@@ -745,7 +773,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.radiantBoundaries = boundaryPower(xyz, temp, tri, faces)
   }
   if (velocity) m.seedAxis = seedAxis(xyz, tri, velocity, m.cut?.normal)
-  return { m, xyz, temp, tri, faces, lines, curves, velocity }
+  return { m, xyz, temp, tri, faces, lines, curves, velocity, volume }
 }
 
 export type FrameRequest = { id: string; index: number; accept: (frame: Frame) => void }
@@ -772,7 +800,7 @@ export function sameQuantity(shown?: FieldSource | null, wanted?: FieldSource | 
 // metadata remains current until a new scene transfer is actually requested.
 export function sceneKey(layer: Layer) {
   return JSON.stringify([
-    layer.source?.quantity.frame, layer.source?.field_hash, layer.source?.quantity.field, layer.cut, layer.metric,
+    layer.source?.quantity.frame, layer.source?.field_hash, layer.source?.quantity.field, layer.cut, layer.metric, layer.volume,
     layer.optical, layer.mirrored, layer.qualityBins, layer.deformation, layer.source?.evaluation,
     differenceIdentity(layer.source?.difference),
   ]) + (layer.build || layer.run || 'cad' + layer.revision)

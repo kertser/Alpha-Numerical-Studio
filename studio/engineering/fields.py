@@ -1132,6 +1132,13 @@ def fixed_snapshot(source):
     return quantity["study"] in ("stationary", "time") and quantity["configuration"] == "undeformed"
 
 
+def volume_mesh_supported(topo):
+    element = 4 if topo.order == 1 else 11
+    blocks = [block for group in topo.bulk.values() for block in group]
+    return (topo.sdim == 3 and bool(blocks) and all(kind == element for kind, _ in blocks)
+            and sum(len(cells) for _, cells in blocks) <= 100000)
+
+
 def velocity_background(name, dimension):
     return name in flow_gradients.QUANTITIES or name in flow_gradients.PRESSURES or name in ("velocity", "pressure") or (
         dimension in (2, 3) and name in ("temperature", "T", "concentration", "advective_rate", "heat_advection", *thermal.TEMPORAL))

@@ -1190,6 +1190,9 @@ export type Normal = [number | number, number | number, number | number];
 export type Outline1 = boolean;
 export type Position1 = number;
 export type Title = string | null;
+export type Floor = number;
+export type Opacity = number;
+export type Resolution = 32 | 48 | 64;
 export type Field6 = string;
 export type Frame5 = number | null;
 export type Key17 = string;
@@ -2607,6 +2610,7 @@ export interface PlotDisplay {
   palette?: Palette;
   plane?: PlotPlane | null;
   title?: Title;
+  volume?: PlotVolume | null;
 }
 export interface PlotCamera {
   angle: Angle;
@@ -2636,6 +2640,11 @@ export interface PlotPlane {
   normal: Normal;
   outline: Outline1;
   position: Position1;
+}
+export interface PlotVolume {
+  floor?: Floor;
+  opacity?: Opacity;
+  resolution: Resolution;
 }
 export interface ProjectPlots {
   before?: Before1;

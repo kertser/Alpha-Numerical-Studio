@@ -795,6 +795,13 @@ def record_saved_plot_views(rows):
     row["interaction"] += " and " + sections["interaction"]
     row["scientific"] += " and " + sections["scientific"]
     row["limitation"] = sections["limitation"] + " Single-plane and native node extrema workflows are also available."
+    rows["node:plot.volume"].update(
+        state="Partially qualified", ui="Results > Plot quantity > Volume",
+        scientific="experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
+        interaction="experiments/p3d/design-review/offset-duct-volume.png",
+        implementation=["web/volume.py", "web/scene.py", "web/src/render.worker.ts", "studio/engineering/plots.py"],
+        limitation="Masked scalar volume on a fixed tetrahedral solution, with 32–64 samples on the longest axis. "
+                   "Named views preserve camera, scale, opacity and lower threshold. Native cell and moving-mesh volumes remain open.")
 
 
 def record_mesh_rebuild_reference(rows):

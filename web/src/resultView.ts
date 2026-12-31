@@ -4,7 +4,7 @@ import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
 import { validAnimationSettings, type AnimationSettings } from './animationPng.ts'
 
-type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow'>
+type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow' | 'volumeStyle'>
 export type ResultAppearance = { camera?: Camera; style?: ResultStyle; animation?: AnimationSettings }
 export type ResultView = ResultAppearance & { layer: Layer }
 
@@ -64,6 +64,8 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
     ...(validAnimationSettings(saved.animation) ? { animation: saved.animation } : {}),
     style: s && {
       ...(validFlow(s.flow) ? {flow:s.flow} : {}),
+      ...(s.volumeStyle && s.volumeStyle.opacity >= .05 && s.volumeStyle.opacity <= 1 &&
+        s.volumeStyle.floor >= 0 && s.volumeStyle.floor < 1 ? { volumeStyle: s.volumeStyle } : {}),
       ...(validIntervals(s.divisions) ? { divisions: s.divisions } : {}),
       palette: s.palette && Object.hasOwn(maps, s.palette) ? s.palette : undefined,
       limits: validLimits ? s.limits : undefined,
@@ -84,7 +86,7 @@ export function compareField(saved: ResultView | undefined, layer: Layer): Resul
       old.revision !== layer.revision || from.quantity.study !== to.quantity.study ||
       from.quantity.frame !== to.quantity.frame || from.quantity.configuration !== 'undeformed' ||
       to.quantity.configuration !== 'undeformed' || from.quantity.selection !== 'all domains' ||
-      to.quantity.selection !== 'all domains' || layer.cut || old.cut?.level != null ||
+      to.quantity.selection !== 'all domains' || layer.cut || old.cut?.level != null || old.volume || layer.volume ||
       old.deformation || layer.deformation || old.mirrored || layer.mirrored) return
   const style = saved?.style
   return { layer: { ...layer, cut: old.cut }, camera: saved?.camera, animation: saved?.animation,

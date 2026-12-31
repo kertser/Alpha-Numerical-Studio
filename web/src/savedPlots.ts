@@ -22,11 +22,12 @@ export async function readSavedPlot(client: Client, entry: PlotReference, signal
   const { source, display } = await client.query<PlotReference & { source: FieldSource; display: PlotDisplay }>({
     op: 'project-plots', entry: { plot: entry.plot, version: entry.version },
   }, signal)
-  const { plane, deformation, palette, center, limits, divisions, flow, camera, axes, edges } = display
+  const { plane, volume, deformation, palette, center, limits, divisions, flow, camera, axes, edges } = display
   return {
     layer: {
       project: source.project, revision: source.revision, run: source.run, artifact: source.artifact, source,
       cut: plane ? { ...plane, level: plane.level ?? undefined } : undefined,
+      volume: volume?.resolution,
       deformation: deformation ? {
         scale: deformation.scale ?? 'auto', phase_deg: deformation.phase_deg ?? 0, outline: deformation.outline ?? false,
       } : undefined,
@@ -34,6 +35,7 @@ export async function readSavedPlot(client: Client, entry: PlotReference, signal
     style: {
       palette, centerK: center ?? undefined, limits: limits ?? undefined, divisions: divisions ?? undefined,
       axes: axes ?? true, edges: edges ?? !!(plane?.contours || plane?.outline),
+      volumeStyle: volume ? { opacity: volume.opacity ?? .65, floor: volume.floor ?? 0 } : undefined,
       flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,
     },
     camera: camera ? {

@@ -1,10 +1,10 @@
 import { useMeshReference } from './useMeshReference'
 import { isQuality, qualityAxis, qualityBin, qualityDescription, type MeshComparisonReference, type QualityMetric } from './meshQuality'
-import { displayUnit } from './fieldCatalogue'
+import { chartScale, displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import type { FlowStyle } from './flowLines'
 import { intervals } from './isolines'
-import { qualityColors } from './colors'
+import { colorLimits, qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, sectionPosition, type Scale } from './cutView'
 import { fieldTitle, fixedSnapshot } from './scene'
@@ -37,6 +37,8 @@ export function PlotControls({
   setDivisions,
   flow,
   setFlow,
+  volumeStyle,
+  setVolumeStyle,
   geometry,
   meshRuns,
   meshReference,
@@ -54,6 +56,8 @@ export function PlotControls({
   divisions?: number
   setDivisions: (value?: number) => void
   style: Scale & Pick<Style, 'axes' | 'edges'>
+  volumeStyle?: Style['volumeStyle']
+  setVolumeStyle: (style: NonNullable<Style['volumeStyle']>) => void
   camera?: Camera
   openSavedPlot: (view: ResultView) => void
   savedPlotChanged: () => void
@@ -61,6 +65,7 @@ export function PlotControls({
   geometry: () => void
   update: (options: {
     cut?: Cut
+    volume?: Layer['volume']
     metric?: Metric
     qualityBins?: Layer['qualityBins']
     mirrored?: boolean
@@ -113,6 +118,11 @@ export function PlotControls({
     update({ metric: measure, qualityBins: bins, cut: layer.cut })
   }
   const s = manifest?.section
+  const volume = manifest?.volumeGrid
+  const volumeAppearance = volumeStyle ?? { opacity: .65, floor: 0 }
+  const volumeRange = volume && colorLimits(volume.minimum, volume.maximum, style.limits)
+  const threshold = volumeRange && volumeRange.minimum + volumeAppearance.floor*(volumeRange.maximum-volumeRange.minimum)
+  const [volumeUnit, volumeGain] = chartScale(unit, volumeRange ? Math.max(Math.abs(volumeRange.minimum), Math.abs(volumeRange.maximum)) : 0)
   const sectionVector = manifest?.sectionVelocity ?? manifest?.sectionFlux
   const defaultCut = draft === initial && sectionVector
     ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][sectionVector.axis] }
@@ -247,10 +257,10 @@ export function PlotControls({
                   'Reflect the scalar field across the axis. Probes and integrals use the original meridian.'}
                 onClick={() => update({ mirrored: !layer.mirrored })}>Mirror about axis</button>
             )}
-            {(layer.cut || (manifest && !planar)) && (
+            {(layer.cut || layer.volume || (manifest && !planar)) && (
               <>
                 <button
-                  aria-pressed={!layer.cut}
+                  aria-pressed={!layer.cut && !layer.volume}
                   onClick={() => {
                     update({})
                     notify('')
@@ -268,6 +278,8 @@ export function PlotControls({
                     Isosurface
                   </button>
                 )}
+                {(layer.volume || manifest?.volumeAvailable) && <button type="button" aria-pressed={!!layer.volume}
+                  onClick={() => { update({ volume: layer.volume ?? 48 }); notify('') }}>Volume</button>}
               </>
             )}
             {(manifest?.velocityHash || manifest?.fluxHash) && <FlowControls seedAxis={manifest.seedAxis} flux={!!manifest.fluxHash} flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
@@ -424,9 +436,9 @@ export function PlotControls({
                     evaluation={plotField}
                     client={client}
                     layer={layer}
-                    style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
+                    style={{ ...style, volumeStyle, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
                     vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? sectionVector?.checksum}
-                    ready={!!manifest && !!camera && (!layer.cut || !!s)}
+                    ready={!!manifest && !!camera && (!layer.cut || !!s) && (!layer.volume || !!volume)}
                     camera={camera}
                     changed={savedPlotChanged}
                     open={openSavedPlot}
@@ -435,6 +447,25 @@ export function PlotControls({
               </ToolOptions>
             )}
           </div>
+          {layer.volume && <div className="row wrap" role="group" aria-label="Volume display">
+            <label>Samples on longest axis
+              <select value={layer.volume} onChange={event => update({ volume: Number(event.target.value) as Layer['volume'] })}>
+                {[32, 48, 64].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+            <label>Opacity
+              <input type="range" aria-label="Volume opacity" min={5} max={100} value={100*volumeAppearance.opacity}
+                onChange={event => setVolumeStyle({ ...volumeAppearance, opacity: event.target.valueAsNumber/100 })} />
+              {Math.round(volumeAppearance.opacity*100)}%
+            </label>
+            <label title="Hide values below this fraction of the displayed colour range">Lower threshold
+              <input type="range" aria-label="Volume lower threshold" min={0} max={99} value={100*volumeAppearance.floor}
+                onChange={event => setVolumeStyle({ ...volumeAppearance, floor: event.target.valueAsNumber/100 })} />
+              {threshold !== undefined && (thermal ? temperature(threshold) + ' ' + displayUnit(unit)
+                : short(threshold*volumeGain) + ' ' + volumeUnit)}
+            </label>
+            {volume && <output>{volume.dimensions.join(' × ')} samples · {volume.valid.toLocaleString()} inside mesh</output>}
+          </div>}
           {layer.cut && iso != null && (
             <>
               <form className="row wrap" onSubmit={event => {

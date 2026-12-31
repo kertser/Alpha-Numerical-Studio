@@ -4142,14 +4142,14 @@ export function AssetView({
     choose([])
     report(undefined)
   } else if (display.source?.quantity.frame !== layer.source?.quantity.frame) {
-    project({ ...layer, cut: display.cut, deformation: display.deformation })
+    project({ ...layer, cut: display.cut, deformation: display.deformation, volume: display.volume })
     report(undefined)
     choose([])
   }
   useEffect(() => {
     if (!display.source || !manifest) return
-    const { palette, limits, centerK, axes, edges, divisions, flow } = style
-    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow }, animation })
+    const { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle } = style
+    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle }, animation })
   }, [display, manifest, style, poseKey, save, animation])
   return (
     <>
@@ -4158,7 +4158,7 @@ export function AssetView({
         meshReference={meshReference}
         pinMesh={pinMesh && (reference => pinMesh(reference && { ...reference, camera: camera.current }))}
         key={quantity}
-        playback={series && display.source && !display.source.difference && <FramePlayer frames={series} active={display.source}
+        playback={series && display.source && !display.source.difference && !display.volume && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           options={animation} remember={saveAnimation}
           limits={limits => setStyle(current => ({...current, limits}))} />}
@@ -4171,6 +4171,8 @@ export function AssetView({
         style={style}
         flow={style.flow}
         setFlow={flow => setStyle(current => ({ ...current, flow }))}
+        volumeStyle={style.volumeStyle}
+        setVolumeStyle={volumeStyle => setStyle(current => ({ ...current, volumeStyle }))}
         divisions={style.divisions}
         setDivisions={divisions => setStyle(current => ({ ...current, divisions }))}
         geometry={close}
@@ -4222,7 +4224,8 @@ export function AssetView({
           const next = {
             ...layer,
             cut: undefined,
-            deformation: options.cut ? undefined : display.deformation,
+            volume: undefined,
+            deformation: options.cut || options.volume ? undefined : display.deformation,
             ...options,
           }
           project(next)
@@ -4233,6 +4236,7 @@ export function AssetView({
             ...initialStyle,
             divisions: style.divisions,
             flow: style.flow,
+            volumeStyle: style.volumeStyle,
             limits: style.limits,
             palette: style.palette,
             centerK: style.centerK,
@@ -4276,7 +4280,7 @@ export function AssetView({
           })
         } : undefined}
         style={{ ...style, particlePath, nodeLocation:
-          display.cut || display.deformation || display.mirrored ? undefined : nodeLocation }}
+          display.cut || display.volume || display.deformation || display.mirrored ? undefined : nodeLocation }}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}
         geometry={close}

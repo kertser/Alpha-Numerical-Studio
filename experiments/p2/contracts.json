@@ -8441,6 +8441,17 @@
           ],
           "default": null,
           "title": "Title"
+        },
+        "volume": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlotVolume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "title": "PlotDisplay",
@@ -8693,6 +8704,53 @@
         "outline"
       ],
       "title": "PlotPlane",
+      "type": "object"
+    },
+    "PlotVolume": {
+      "additionalProperties": false,
+      "properties": {
+        "floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": 0,
+          "lt": 1,
+          "title": "Floor"
+        },
+        "opacity": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0.65,
+          "ge": 0.05,
+          "le": 1,
+          "title": "Opacity"
+        },
+        "resolution": {
+          "enum": [
+            32,
+            48,
+            64
+          ],
+          "title": "Resolution",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resolution"
+      ],
+      "title": "PlotVolume",
       "type": "object"
     },
     "PowerPoint": {

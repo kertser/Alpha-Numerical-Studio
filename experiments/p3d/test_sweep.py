@@ -176,6 +176,23 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
                 assert [row["offset"] for row in manifest["sections"]] == pytest.approx([.05, .025, .075])
                 assert [row["area"] for row in manifest["sections"]] == pytest.approx([.0002] * 3)
                 assert [row["mean"] for row in manifest["sections"]] == pytest.approx([310., 320., 300.])
+                volume = render_data(service, Scene(
+                    version=1, op="scene", project=service.project, revision=a.base,
+                    run=result["run"], artifact=source["artifact"], volume=48,
+                ))
+                size, = struct.unpack_from("<I", volume)
+                manifest = json.loads(volume[4:4+size])
+                grid = manifest["volumeGrid"]
+                nx, ny, nz = grid["dimensions"]
+                assert nx == 48 and grid["valid"] == nx*ny*nz
+                assert manifest["hash"] == digest(volume[4+size:])
+                tail = len(volume) - 5*nx*ny*nz
+                for i in range(nx):
+                    index = i + nx*(ny//2 + ny*(nz//2))
+                    normalized, = struct.unpack_from("<f", volume, tail + 4*index)
+                    x = grid["origin"][0] + grid["spacing"][0]*i
+                    assert 290 + 40*normalized == pytest.approx(330 - 400*x, abs=3e-6)
+                assert all(value == 255 for value in volume[-nx*ny*nz:])
         for case in (2, 3):
             row = a.call("run", run=runs[case])
             assert row["status"] == "failed", row

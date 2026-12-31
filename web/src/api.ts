@@ -132,6 +132,7 @@ type Extra =
       build?: string
       worst?: number
       cut?: Layer['cut']
+      volume?: Layer['volume']
       mirrored?: boolean
       planar_velocity?: boolean
       planar_flux?: boolean
@@ -300,6 +301,7 @@ export async function connect(credential: string) {
         sweepReview,
         worst,
         cut,
+        volume,
         metric,
         qualityBins,
         optical,
@@ -320,6 +322,7 @@ export async function connect(credential: string) {
             sweep_review: sweepReview,
             worst,
             cut,
+            volume,
             metric,
             qualityBins,
             optical,

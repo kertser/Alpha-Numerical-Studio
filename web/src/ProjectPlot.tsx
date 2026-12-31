@@ -28,7 +28,7 @@ export function ProjectPlot({
   evaluation: Evaluation
   layer: Layer
   vectorHash?: string
-  style: Scale & Pick<Style, 'axes' | 'edges'> & { divisions?: number; flow?: FlowStyle }
+  style: Scale & Pick<Style, 'axes' | 'edges' | 'volumeStyle'> & { divisions?: number; flow?: FlowStyle }
   ready: boolean
   camera?: Camera
   changed: () => void
@@ -95,6 +95,7 @@ export function ProjectPlot({
       axes: style.axes,
       edges: style.edges,
       deformation: layer.deformation,
+      volume: layer.volume ? { resolution: layer.volume, ...style.volumeStyle } : undefined,
       plane: cut
         ? {
             normal: [cut.normal[0], cut.normal[1], cut.normal[2]],
@@ -156,7 +157,7 @@ export function ProjectPlot({
             ? 'Reload versions before saving.'
             : !ready
               ? 'Wait for the plotted field to load.'
-              : 'Save the current surface or section and color scale in this project.'
+              : 'Save the current view and color scale in this project.'
         }
         onClick={save}
       >
@@ -174,7 +175,7 @@ export function ProjectPlot({
               <option key={version} value={i}>
                 v{version} ·{' '}
                 {display.title && display.title + ' · '}
-                {display.plane?.level != null ? 'Isosurface · ' + display.plane.level : display.plane?.additional
+                {display.volume ? 'Volume rendering' : display.plane?.level != null ? 'Isosurface · ' + display.plane.level : display.plane?.additional
                   ? 'Parallel sections' : display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
                 {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
                 {display.flow && ' · ' + display.flow.mode}

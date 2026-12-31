@@ -9,6 +9,8 @@ from .storage import event
 
 
 def validate(display):
+    require(not (display.volume and (display.plane or display.deformation or display.divisions or display.flow)),
+            "volume-unavailable")
     require(not (display.plane and display.deformation), "invalid-deformation")
     require(not (display.plane and (display.divisions or (display.flow and display.plane.level is not None))), "invalid-plane")
     require(not (display.deformation and display.flow), "invalid-deformation")
@@ -65,7 +67,8 @@ def saved_definition(db, project, plot, version):
 
 
 def plot_summary(plot, version, address, display):
-    representation = ("Isosurface" if (display.get("plane") or {}).get("level") is not None else
+    representation = ("Volume rendering" if display.get("volume") else
+                      "Isosurface" if (display.get("plane") or {}).get("level") is not None else
                       "Parallel sections" if (display.get("plane") or {}).get("additional") else
                       "Section" if display.get("plane") else "Deformed surface" if display.get("deformation") else "Surface")
     return dict(plot=plot, version=version, title=display.get("title"), run=address["run"],
@@ -107,6 +110,9 @@ def execute(db, cmd):
     frame = fields.frame_result(result, cmd.frame)
     record = next(item for item in frame["fields"] if item["name"] == cmd.field)
     fluid = record["regions"][0] if fields.is_fluid_field(record) else None
+    if cmd.display.volume:
+        require(fields.volume_mesh_supported(topo) and fields.fixed_snapshot(source)
+                and source["quantity"]["selection"] == "all domains", "volume-unavailable")
     if cmd.display.plane and cmd.display.plane.additional:
         require(topo.sdim == 3 and fields.fixed_snapshot(source) and
                 (fluid is not None or source["quantity"]["selection"] == "all domains"), "invalid-plane")

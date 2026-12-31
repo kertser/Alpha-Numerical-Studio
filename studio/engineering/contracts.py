@@ -725,10 +725,17 @@ class PlotCamera(Record):
     fitSpan: Annotated[list[Annotated[Number, Field(gt=0, le=1e9)]], Field(min_length=2, max_length=2)] | None = None
 
 
+class PlotVolume(Record):
+    resolution: Literal[32, 48, 64]
+    opacity: Annotated[Number, Field(ge=.05, le=1)] = .65
+    floor: Annotated[Number, Field(ge=0, lt=1)] = 0
+
+
 class PlotDisplay(Record):
     divisions: Literal[4, 8, 12, 20] | None = None
     flow: PlotFlow | None = None
     plane: PlotPlane | None = None
+    volume: PlotVolume | None = None
     deformation: Deformation | None = None
     palette: Literal["Viridis", "Cividis", "Classic Studio", "Blue–red"] = "Viridis"
     limits: Literal["symmetric"] | Annotated[list[Number], Field(min_length=2, max_length=2)] | None = None

@@ -33,6 +33,7 @@ let main: any,
   points: any,
   owned: any[] = []
 let scene: Awaited<ReturnType<typeof readScene>> | undefined
+let volume: { actor: any; color: any; opacity: any; appearance?: string } | undefined
 let style: Style,
   selection: number[] = [],
   lost = false
@@ -180,6 +181,10 @@ async function resolveLayers(packets: { layer: Layer; raw: ArrayBuffer | true }[
   load(next[0])
 }
 function load(data: Surface) {
+  if (volume) {
+    renderer.removeVolume(volume.actor)
+    volume = undefined
+  }
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
@@ -221,18 +226,77 @@ function load(data: Surface) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
     // The level itself is constant. Use the whole nodal range for its colour.
-    const range = data.m.cut?.level != null && data.m.volumeRange ? data.m.volumeRange : t.getRange(0)
+    const range = (data.m.cut?.level != null || data.volume) && data.m.volumeRange ? data.m.volumeRange : t.getRange(0)
     scalar = { dataMin: range[0], dataMax: range[1], ...colorLimits(range[0], range[1]) }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
   }
   main.mapper.setInputData(skin)
+  if (data.volume) loadVolume(data.volume)
   if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
   if (referenceLength) reference.mapper.setInputData(poly(data.lines.subarray(activeLines.length), 2))
   selection = []
   if (cutter) cutter.actor.setVisibility(0)
   style = undefined!
   mark.actor.setVisibility(0)
+}
+
+function loadVolume(data: NonNullable<Surface['volume']>) {
+  const { grid, scalar: samples, mask } = data
+  function image(values: Float32Array | Uint8Array, name: string) {
+    const input = keep(vtk.vtkImageData())
+    input.setDimensions(...grid.dimensions)
+    input.setOrigin(...grid.origin)
+    input.setSpacing(...grid.spacing)
+    input.getPointData().setScalars(array(values, 1, name))
+    return input
+  }
+  const mapper = keep(vtk.vtkGPUVolumeRayCastMapper())
+  mapper.setInputData(image(samples, 'Quantity'))
+  mapper.setMaskInput(image(mask, 'Included'))
+  mapper.setMaskTypeToBinary()
+  mapper.autoAdjustSampleDistancesOff()
+  const distance = Math.min(...grid.spacing)
+  mapper.setSampleDistance(.8*distance)
+  const actor = keep(vtk.vtkVolume())
+  actor.setMapper(mapper)
+  const property = actor.getProperty()
+  const color = keep(vtk.vtkColorTransferFunction())
+  const opacity = keep(vtk.vtkPiecewiseFunction())
+  property.shadeOff()
+  property.setInterpolationTypeToNearest()
+  property.setColor(color)
+  property.setScalarOpacity(opacity)
+  property.setScalarOpacityUnitDistance(6*distance)
+  if (!mapper.isRenderSupported(win, property)) throw Error('Volume rendering is unavailable on this graphics device.')
+  actor.setVisibility(0)
+  renderer.addVolume(actor)
+  volume = { actor, color, opacity }
+}
+
+function displayVolume(next: Style) {
+  const grid = scene?.volume?.grid
+  if (!volume || !grid || !scalar) return
+  volume.actor.setVisibility(+next.visible)
+  const { minimum, maximum, palette, center } = scalar
+  const { opacity, floor } = next.volumeStyle ?? { opacity: .65, floor: 0 }
+  const key = JSON.stringify([minimum, maximum, palette, center, opacity, floor])
+  if (key === volume.appearance) return
+  volume.appearance = key
+  const width = grid.maximum-grid.minimum
+  const normalize = (value: number) => width ? (value-grid.minimum)/width :
+    .5 + (value-grid.minimum)/(maximum-minimum)
+  volume.color.removeAllPoints()
+  for (const { t, color } of transfer(palette, center, minimum, maximum).stops) {
+    const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i+2), 16)/255)
+    volume.color.addRGBPoint(normalize(minimum + t*(maximum-minimum)), ...rgb)
+  }
+  const first = normalize(minimum + floor*(maximum-minimum))
+  const last = normalize(maximum)
+  volume.opacity.removeAllPoints()
+  volume.opacity.addPoint(first, 0)
+  volume.opacity.addPoint(first + .15*(last-first), .35*opacity)
+  volume.opacity.addPoint(last, opacity)
 }
 // Display-only meshes have no cell-to-boundary mapping or picker registration.
 const caps = new Map<string, ReturnType<typeof layer>>()
@@ -443,7 +507,7 @@ function display(next: Style, selected: number[]) {
         : transfer(next.palette, next.centerK, minimum, maximum).stops,
     )
   }
-  main.actor.setVisibility(+(next.visible && !!opaqueCount))
+  main.actor.setVisibility(+(next.visible && !!opaqueCount && !volume))
   // A single level has uniform colour. Light only this constant-value
   // surface to reveal its depth without shading quantitative field maps.
   const isosurface = field && scene.m.cut?.level != null
@@ -457,6 +521,7 @@ function display(next: Style, selected: number[]) {
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
   displayContours(scene, next, field)
   displayFlow(scene, next, field)
+  displayVolume(next)
   edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
   reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
