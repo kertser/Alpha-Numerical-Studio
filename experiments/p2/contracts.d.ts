@@ -1301,6 +1301,7 @@ export type Expression3 = string | null;
 export type HistoryAxis1 = ("time" | "frequency") | null;
 export type Kind11 = "integral";
 export type Level3 = "domain" | "boundary";
+export type MagneticForce = true | null;
 export type MomentOriginM = [number | number, number | number, number | number] | null;
 export type Reduction = ("mean" | "integral" | "outward") | null;
 export type Revolved = boolean;
@@ -2743,6 +2744,7 @@ export interface IntegralAnalysis {
   history_axis?: HistoryAxis1;
   kind: Kind11;
   level: Level3;
+  magnetic_force?: MagneticForce;
   moment_origin_m?: MomentOriginM;
   plot_scale?: ProfilePlotScale | null;
   reduction?: Reduction;

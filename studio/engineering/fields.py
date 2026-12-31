@@ -14,7 +14,7 @@ import zipfile
 import numpy as np
 from studio.core import units
 
-from . import electric, flow_gradients, harmonic, ion_flux, meridian, plate, quadrature, solid_motion, strain, thermal, traction
+from . import electric, flow_gradients, harmonic, ion_flux, magnetic_force, meridian, plate, quadrature, solid_motion, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -541,6 +541,10 @@ def solution_archive(blob, source):
             require(archive.getinfo(incident).file_size <= 1024, "field-mismatch")
             sol.incident_wave = decode(archive.read(incident))
         sif = prefix + "case.sif"
+        if magnetic_force.supports(sol) and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20:
+            deck = archive.read(sif).decode("utf-8", errors="replace")
+            sol.magnetic_air, sol.magnetic_mu0 = magnetic_force.air_material(deck, sol.topo.bulk,
+                                                                           material_constant, material_body)
         if is_harmonic_solid(sol) and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20:
             sol.harmonic_elastic_material = harmonic.isotropic_material(
                 archive.read(sif).decode("utf-8", errors="replace"), material_constant)
@@ -595,15 +599,20 @@ def acoustic_density(deck):
     return material_constant(deck, "Density")
 
 
+def material_body(deck, domain):
+    blocks = re.findall(r"(?ims)^[ \t]*Body[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
+    owners = [body for body in blocks
+              if re.search(rf"(?im)^[ \t]*Target Bodies\(1\)[ \t]*=[ \t]*{domain}[ \t]*\r?$", body)]
+    return owners[0] if len(owners) == 1 else None
+
+
 def material_constant(deck, name, *, positive=True, domain=None):
     number = r"\d+"
     if domain is not None:
-        body_blocks = re.findall(r"(?ims)^[ \t]*Body[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
-        owners = [body for body in body_blocks
-                  if re.search(rf"(?im)^[ \t]*Target Bodies\(1\)[ \t]*=[ \t]*{domain}[ \t]*\r?$", body)]
-        if len(owners) != 1:
+        body = material_body(deck, domain)
+        if body is None:
             return None
-        refs = re.findall(r"(?im)^[ \t]*Material[ \t]*=[ \t]*(\d+)[ \t]*\r?$", owners[0])
+        refs = re.findall(r"(?im)^[ \t]*Material[ \t]*=[ \t]*(\d+)[ \t]*\r?$", body)
         if len(refs) != 1:
             return None
         number = refs[0]
@@ -1837,6 +1846,8 @@ def integration_scope(sol, record, xyz=None):
                       if i > 0 and all(mask[cells].all() for _, cells in groups)]
     scope = dict(domain=sorted(int(n) for n in domains if n > 0), boundary=boundaries,
                  axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
+    if record["name"] == "flux_density" and getattr(sol, "magnetic_air", ()):
+        scope["magnetic_domains"] = sorted(n for n in scope["domain"] if n not in sol.magnetic_air)
     if not sol.moving and len(sol.frames) > 1 and sol.kind in ("study.time", "study.freq"):
         scope["history_axis"] = "time" if sol.kind == "study.time" else "frequency"
     if xyz is not None:
@@ -2059,6 +2070,11 @@ def integrate(spec, project, result, blob):
         ids = sorted(spec.entities) if spec.entities else available
         require(ids and set(ids) <= set(available), "integration-selection")
         original = selected_column(record, array, sol.topo.nodes, spec.source)
+        if spec.magnetic_force:
+            require(spec.revolved and spec.level == "domain" and spec.entities
+                    and set(ids) <= set(scope.get("magnetic_domains", ())), "magnetic-force-scope")
+            origin = evaluated_source(source, record, spec.source.name, original, spec.source.derived)
+            return magnetic_force.axial_force(sol, ids, origin)
         column = original
         mesh = sol.topo.bnd if spec.level == "boundary" else sol.topo.bulk
         groups = [group for entity in ids for group in mesh[entity]]

@@ -5246,7 +5246,7 @@
     "studio/core/results.py",
     "web/src/IntegralForm.tsx"
    ],
-   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges."
   },
   "node:eval.surfint": {
    "main": {
@@ -5339,7 +5339,7 @@
     "web/src/FacePicker.tsx",
     "web/src/faceMap.ts"
    ],
-   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Graphic face picking for triangular meshes within the preview budget only."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Graphic face picking for triangular meshes within the preview budget only."
   },
   "node:eval.avg": {
    "main": {
@@ -5433,7 +5433,7 @@
     "web/src/FacePicker.tsx",
     "web/src/faceMap.ts"
    ],
-   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only."
   },
   "node:eval.max": {
    "main": {
@@ -17754,7 +17754,7 @@
     "studio/engineering/fields.py",
     "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:mf.init": {
    "main": {
@@ -17783,7 +17783,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "node:mf.ecd": {
    "main": {
@@ -17827,7 +17827,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "node:mf.coil": {
    "main": {
@@ -17911,7 +17911,7 @@
     "studio/engineering/fields.py",
     "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:mf.mi": {
    "main": {
@@ -17940,7 +17940,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "node:mf.pot": {
    "main": {
@@ -17984,7 +17984,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "node:mf.pmc": {
    "main": {
@@ -18013,7 +18013,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "node:physics.mf": {
    "main": {
@@ -18121,7 +18121,7 @@
     "studio/engineering/fields.py",
     "web/src/seriesPlayback.ts"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference. Gapped yoke uses a linear nonconducting core and a 1 m active length. Planar harmonic B, H and J require native real and imaginary arrays. Element data are available at point probes only."
   },
   "node:cir.resistor": {
    "main": {
@@ -22697,7 +22697,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.init": {
    "main": {
@@ -22726,7 +22726,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.ecd": {
    "main": {
@@ -22755,7 +22755,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.coil": {
    "main": {
@@ -22784,7 +22784,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.mi": {
    "main": {
@@ -22813,7 +22813,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.pot": {
    "main": {
@@ -22842,7 +22842,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:mf.pmc": {
    "main": {
@@ -22871,7 +22871,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation."
+   "limitation": "Planar wire, stranded coil and uniform strip. Harmonic skin depth with potential excitation at 50 and 500 Hz. Stranded DC, AC, transient and massive DC in experiments/p3d/test_circuit.py. Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation. Saved Maxwell stress integrates the archived air-side flux density on enclosed revolved bodies. The cup armature agrees with the independent fixed-current coenergy difference."
   },
   "feature:cir.resistor": {
    "main": {
@@ -33281,7 +33281,7 @@
     "studio/engineering/flow_gradients.py",
     "web/src/CellMap.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
   },
   "register:L10": {
    "r0": {

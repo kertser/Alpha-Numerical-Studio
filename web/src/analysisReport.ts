@@ -146,6 +146,8 @@ export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
   | WallAnalysisReport
+  | { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
+      axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string }
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number; expression?: NodalExpression
       resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } }
@@ -220,6 +222,11 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   if (report.kind === 'distribution') return {
     headings: ['Interval', 'Lower (' + report.source.quantity.unit + ')', 'Upper (' + report.source.quantity.unit + ')', 'Nodes', 'Share (%)'],
     rows: report.counts.map((n, i) => [i + 1, report.edges[i], report.edges[i + 1], n, 100 * n / report.count]),
+  }
+  if (report.kind === 'magnetic-force') return {
+    headings: ['Domains', 'Air domains', 'Axial force along +Y (N)', 'Revolved surface (m²)', 'Native side field SHA-256', 'Sample SHA-256'],
+    rows: [[report.domains.join(' '), report.air_domains.join(' '), report.axial_force_N, report.surface_m2,
+      report.side_archive_hash, report.sample_hash]],
   }
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
@@ -328,7 +335,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 
 function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
-  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
+  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
+      report.kind === 'magnetic-force') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -340,7 +348,7 @@ function method(report: AnalysisReport) {
     ' mol.', report.surface ? 'Surface mean ' + report.mean_mol_m2 + ' mol/m² over ' + report.surface.area_m2 +
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
-      report.kind === 'integral' || report.kind === 'wall') return report.method
+      report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 

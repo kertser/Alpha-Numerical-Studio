@@ -530,8 +530,10 @@ TUTORIALS = {
         ("Locate gap, windingJ, the chamfered winding and both pole faces in the meridional section.",
          "Mesh and solve. In Results select Mirror about axis. Trace the flux through both pole faces. Use positive radii for probes.",
          "Evaluate Tutorial plot · Air gap flux density. Compare the centre pole, winding and outer rim.",
-         "Change windingJ to 0.6[A/mm^2] and Build all (F8). Check the winding selection, mesh, solve and compare energy in joules. "
-         "The fixed geometry does not predict armature motion or pull force."),
+         "Open Tutorial analysis · Armature magnetic force. Select the stepped armature, Domain 3 on the lesson mesh. "
+         "The air-side stress integral gives about −1.26 N along Y, towards the cup.",
+         "Change windingJ to 0.6[A/mm^2] and Build all (F8). Check the winding selection, mesh, solve and compare energy and force. "
+         "Both are about one quarter of the original values for these linear materials and the same gap."),
         "pot-magnet", "Intermediate", "Engineering tutorials",
     ),
     "heat-sink": Tutorial(

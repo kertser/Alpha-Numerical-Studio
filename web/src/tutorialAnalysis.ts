@@ -169,6 +169,11 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'pot-magnet' && spec.kind === 'profile') {
+    return [main, {title: 'Armature magnetic force', spec: {
+      kind: 'integral', source: spec.source, level: 'domain', entities: [], revolved: true, magnetic_force: true,
+    }}]
+  }
   if (args[0] === 'instrument-fork' && spec.kind === 'profile') {
     const source = spec.source
     const fields = args[1].fields?.filter(f => f.dimension === 3 && f.association === 'point' &&

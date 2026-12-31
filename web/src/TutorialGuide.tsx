@@ -10,7 +10,7 @@ export const LessonActions = createContext<HTMLElement | null>(null)
 
 export function prepareLesson(lesson: AnalysisDraft) {
   const spec = lesson.spec
-  const select = spec.kind === 'integral' && spec.level === 'boundary' && !spec.entities.length
+  const select = spec.kind === 'integral' && (spec.level === 'boundary' || spec.magnetic_force) && !spec.entities.length
   return { ...lesson, evaluateOnOpen: !select }
 }
 

@@ -55,7 +55,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return 'Nodal distribution'
-  if (spec.kind === 'integral') return spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
+  if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
@@ -112,6 +112,8 @@ function failureText(reason: unknown) {
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
     'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
+    'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
+    'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
@@ -629,7 +631,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
   const emptySelection = input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
-    : input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
+    : input?.spec.kind === 'integral' && (input.spec.level === 'boundary' || input.spec.magnetic_force === true) && !input.spec.entities.length
   const exportable = input && validated(input.spec)
   const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'total_pressure' ? 'total pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
   const currentReference = lines?.reference
@@ -870,7 +872,8 @@ function integralReading(value: number, unit: string) {
 }
 
 function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortSignal) {
-  if (report.kind === 'integral' || report.kind === 'profile' && report.primary.samples.length < 2) return Promise.resolve([])
+  if (report.kind === 'integral' || report.kind === 'magnetic-force' || report.kind === 'profile' && report.primary.samples.length < 2)
+    return Promise.resolve([])
   const profile = spec.kind === 'profile' ? spec : undefined
   const ignore = () => {}
   return captureAnalysisFigures(<ReportView report={report} exports={null}
@@ -917,6 +920,17 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3><ShowField source={report.source} show={showFrame} />{exports}</div>
     <DistributionChart report={report} active={active} choose={select} />
     <NumericalTable table={resultTable(report)} active={active} choose={select} />
+  </>
+  if (report.kind === 'magnetic-force') return <>
+    <div className="analysis-report-header"><h3>Revolved resultant</h3>
+      <ShowField source={report.source} show={showFrame} />{exports}</div>
+    <PropertyFacts rows={[
+      ['Force along +Y', reading(report.axial_force_N, 'N')],
+      ['Revolved surface', reading(report.surface_m2, 'm²')],
+      ['Selected bodies', report.domains.join(', ')],
+      ['Adjacent air domains', report.air_domains.join(', ')],
+    ]} />
+    <p>{report.method}</p>
   </>
   if (report.kind === 'integral') return <>
     <div className="analysis-report-header"><h3>Integral and mean</h3><ShowField source={report.source} show={showFrame} />{exports}</div>

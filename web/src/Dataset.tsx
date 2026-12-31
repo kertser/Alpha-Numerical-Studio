@@ -880,7 +880,8 @@ export function DatasetView({
             const draft = prepareLesson(lesson)
             const label = (lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot') + ' · ' + lesson.title
             return <button key={lesson.title} type="button" aria-label={label}
-              title={draft.evaluateOnOpen ? label : label + ' · Choose boundaries'}
+              title={draft.evaluateOnOpen ? label : label + (lesson.spec.kind === 'integral' && lesson.spec.magnetic_force
+                ? ' · Choose bodies' : ' · Choose boundaries')}
               onClick={() => onAnalyze(draft)}>{lesson.title}{draft.evaluateOnOpen ? '' : '…'}</button>
           })}
         </div>

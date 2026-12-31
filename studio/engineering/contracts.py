@@ -871,6 +871,7 @@ class IntegralAnalysis(Record):
     level: Literal["domain", "boundary"]
     entities: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)]
     revolved: bool
+    magnetic_force: Literal[True] | None = None
     moment_origin_m: Point3 | None = None
     history_axis: Literal["time", "frequency"] | None = None
     reduction: Literal["mean", "integral", "outward"] | None = None

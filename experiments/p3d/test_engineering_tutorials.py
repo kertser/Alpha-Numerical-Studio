@@ -536,21 +536,33 @@ def test_pot_magnet(tmp_path):
             energy = result["energy_J"]
             source = result["source"]
             address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            flux = next(field for field in result["fields"] if field["name"] == "flux_density")
+            spec = dict(kind="integral", level="domain", revolved=True, entities=[3], magnetic_force=True,
+                        source=dict(run=job["run"], artifact=source["artifact"], revision=job["revision"],
+                                    field="flux_density", name="flux_density", mesh=flux["mesh"],
+                                    checksum=flux["hash"], derived=False))
+            force = editor.call("evaluate-analysis", spec=spec)
+            assert force["air_domains"] == [1] and force["surface_m2"] == pytest.approx(.005180547)
+            assert len(force["side_archive_hash"]) == len(force["sample_hash"]) == 64
+            with pytest.raises(Error, match="magnetic-force-scope"):
+                editor.call("evaluate-analysis", spec=dict(spec, entities=[1]))
             with solution_archive(service.artifact(address), source) as sol:
                 work = .5 * current * sol._integrate_values(sol.evaluate("Az", 0), "domain", target, revolved=True)
                 assert work == pytest.approx(energy, rel=.02)
                 assert sol.integrate("mf_wm", 0, level="domain", revolved=True) == pytest.approx(energy, rel=.02)
                 points = np.array([[.004, .026], [.017, .026], [.023, .026]])
-                return energy, sol.point_eval("mf.normB", 0, points)
+                return energy, sol.point_eval("mf.normB", 0, points), force["axial_force_N"]
 
-        energy, field = measure(1.2e6)
+        energy, field, force = measure(1.2e6)
         assert energy == pytest.approx(.005, rel=.02)
+        assert force == pytest.approx(-1.271128, rel=.025)
         np.testing.assert_allclose(field, [.0983, .00376, .0258], rtol=.08)
         editor.edit("parameters", rows=[dict(name="gap", expr="2[mm]"), dict(name="poleZ", expr="25[mm]+gap"),
                                         dict(name="windingJ", expr="0.6[A/mm^2]")])
         editor.prepare()
-        reduced, weaker = measure(.6e6)
+        reduced, weaker, weaker_force = measure(.6e6)
         assert reduced == pytest.approx(energy/4, rel=1e-4)
+        assert weaker_force == pytest.approx(force/4, rel=1e-3)
         np.testing.assert_allclose(weaker, field/2, rtol=1e-3)
 
 

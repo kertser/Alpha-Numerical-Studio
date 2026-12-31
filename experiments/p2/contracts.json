@@ -5339,6 +5339,19 @@
           "title": "Level",
           "type": "string"
         },
+        "magnetic_force": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Magnetic Force"
+        },
         "moment_origin_m": {
           "anyOf": [
             {

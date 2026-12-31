@@ -14,6 +14,7 @@ export type IntegrationScope = {
   boundary: number[]
   dimension: number
   axisymmetric: boolean
+  magnetic_domains?: number[]
   history_axis?: 'time' | 'frequency'
   bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
   surface?: FaceMesh | null
@@ -133,7 +134,8 @@ export function IntegralForm({
   }, [requestMap, client, run, revision, artifact, field, checksum, mesh, frame])
   if (!scope)
     return issue ? <p role="alert">{issue}</p> : <p role="status">Reading the archived selection…</p>
-  const available = scope[level]
+  const magnetic = spec.magnetic_force === true
+  const available = magnetic ? scope.magnetic_domains ?? [] : scope[level]
   const list = available.filter((id) => String(id).includes(filter.trim()))
   const toggle = (id: number) => {
     const checked = entities.includes(id)
@@ -170,7 +172,7 @@ export function IntegralForm({
   const map = level !== 'boundary' ? null : scope.surface ?
     <FacePicker mesh={scope.surface} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> :
     scope.edges_m ? <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> : null
-  const allDomains = level === 'domain' && !entities.length
+  const allDomains = level === 'domain' && !magnetic && !entities.length
   const acousticPower = (field === 'active_intensity' || field === 'reactive_intensity') && level === 'boundary'
   return (
     <>
@@ -178,7 +180,19 @@ export function IntegralForm({
         {fieldLabel(field)}
         {field !== source.name && ' · ' + source.name} · {scope.dimension}D
       </p>
-      {scope.expression_symbols && <details open={spec.expression ? true : undefined}>
+      {scope.magnetic_domains?.length && level === 'domain' ? <EngineeringField label="Operation"
+        hint={magnetic ? 'Choose bodies surrounded by source-free air or vacuum.' : undefined}>
+        <select value={magnetic ? 'magnetic' : 'integral'} onChange={event => {
+          const selected = event.target.value === 'magnetic'
+          change({...spec, magnetic_force: selected ? true : undefined, revolved: selected || spec.revolved,
+            entities: selected ? entities.filter(id => scope.magnetic_domains!.includes(id)) : entities,
+            expression: selected ? undefined : spec.expression, moment_origin_m: undefined})
+        }}>
+          <option value="integral">Integral and mean</option>
+          <option value="magnetic">Axial magnetic force</option>
+        </select>
+      </EngineeringField> : null}
+      {!magnetic && scope.expression_symbols && <details open={spec.expression ? true : undefined}>
         <summary>Nodal expression</summary>
         <EngineeringField label="Expression" stacked
           hint={scope.axisymmetric ? 'Use value for the selected quantity, x for radius and y for the axial coordinate in metres.'
@@ -205,7 +219,7 @@ export function IntegralForm({
           onChange={(e) => {
             search('')
             highlight(undefined)
-            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], moment_origin_m: undefined,
+            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], moment_origin_m: undefined, magnetic_force: undefined,
               reduction: spec.reduction === 'outward' ? 'integral' : spec.reduction })
           }}
         >
@@ -271,7 +285,7 @@ export function IntegralForm({
           </select>
         </EngineeringField>
       )}
-      {scope.axisymmetric && (
+      {scope.axisymmetric && !magnetic && (
         <label>
           <input
             type="checkbox"
@@ -289,7 +303,7 @@ export function IntegralForm({
           </button>
         )}
         <button type="button" disabled={!entities.length} onClick={() => change({ ...spec, entities: [] })}>
-          {level === 'domain' ? 'All domains' : 'Clear'}
+          {level === 'domain' && !magnetic ? 'All domains' : 'Clear'}
         </button>
       </div>
       {requestMap && <small role="status">{mapIssue || 'Reading archived faces…'}</small>}
@@ -317,10 +331,8 @@ export function IntegralForm({
         {!list.length && <p>No matches.</p>}
       </div>
       {list.length > 256 && <small>First 256 matches. Filter by number to narrow the list.</small>}
-      <small>
-        IDs refer to the archived mesh. Boundary totals include every selected face or edge, including
-        internal interfaces.
-      </small>
+      <small>IDs refer to the archived mesh. {level === 'boundary' &&
+        'Boundary totals include every selected face or edge, including internal interfaces.'}</small>
     </>
   )
 }
