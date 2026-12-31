@@ -1202,6 +1202,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     <PropertyFacts rows={[
       ['Force along +Y', reading(report.axial_force_N, 'N')],
       ['Revolved surface', reading(report.surface_m2, 'm²')],
+      ['Archived named set', report.named_selection?.label ?? ''],
       ['Selected bodies', report.domains.join(', ')],
       ['Adjacent air domains', report.air_domains.join(', ')],
     ]} />
@@ -1221,6 +1222,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       [report.outward || report.resultant ? 'Selected scalar integral' : 'Integral', integralReading(report.integral, report.integral_unit)],
       [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.expression?.unit ?? report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
+      ['Archived named set', report.named_selection?.label ?? ''],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
     {report.resultant && <>
@@ -1477,6 +1479,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         {exports}
       </div>
       {report.expression && <p><code>{report.expression.text}</code></p>}
+      {report.named_selection && <p>Archived named set · {report.named_selection.label}</p>}
       {native && <p>{native.labels.map((label, i) =>
         [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
       {wall && <p>{[wall.boundary_label, 'Boundary ' + wall.boundary].filter(Boolean).join(' · ')}</p>}

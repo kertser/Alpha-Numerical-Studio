@@ -269,6 +269,29 @@
         "title": "AngularScatter",
         "type": "object"
       },
+      "ArchivedSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "checksum": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Checksum",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "checksum"
+        ],
+        "title": "ArchivedSelection",
+        "type": "object"
+      },
       "Artifact": {
         "additionalProperties": false,
         "properties": {
@@ -5678,6 +5701,17 @@
           "revolved": {
             "title": "Revolved",
             "type": "boolean"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivedSelection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "source": {
             "$ref": "#/components/schemas/AnalysisField"

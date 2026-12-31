@@ -110,13 +110,14 @@ def test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature(au
     a.prepare()
     a.interface("ht")
     a.interface("stationary")
-    a.assign("material", [1], k="10[W/(m*K)]")
+    a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
     a.size()
     view = a.science()
     selection, = [name for name, entry in view["named"].items() if entry["label"] == "Ball Selection 1"]
     assert len(view["named"][selection]["numbers"]) == 1
     condition = a.assign("ht.temperature", named=selection, T0="316[K]")
     mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+    solve = run_job(a, "compute", study=view["study"], mesh=mesh)
     a.edit("configure", node=disk, fields=dict(r="60[mm]"))
     a.prepare()
     view = a.science()
@@ -124,6 +125,23 @@ def test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature(au
     row, = [row for row in view["rows"] if row["node"] == condition]
     assert row["review"]["named"] == selection and row["fields"]["T0"] == "316[K]"
     assert not row["selection"]["entities"]
+    result = solve["result"]
+    field, = [field for field in result["fields"] if field["name"] == "temperature"]
+    address = dict(run=solve["run"], revision=solve["revision"], artifact=result["source"]["artifact"],
+                   field=field["name"], mesh=field["mesh"], checksum=field["hash"])
+    archived, = a.call("nodal-statistics", **address)["integration"]["named"]
+    assert archived["label"] == "Ball Selection 1" and len(archived["numbers"]) == 1
+    selected = dict(label=archived["label"], checksum=archived["checksum"])
+    spec = dict(kind="integral", source=dict(address, name=field["name"], derived=False),
+                level="boundary", entities=archived["numbers"], revolved=False, selection=selected)
+    saved = a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Original heated edge", spec=spec)
+    restored, = a.call("analyses")["analyses"]
+    assert saved["spec"] == restored["spec"]
+    value = a.call("evaluate-analysis", spec=restored["spec"])
+    assert value["named_selection"] == selected
+    assert value["measure"] == pytest.approx(.04) and value["mean"] == pytest.approx(316.)
+    with pytest.raises(Error, match="integration-named-selection"):
+        a.call("evaluate-analysis", spec=dict(spec, entities=view["named"][selection]["numbers"]))
 
 
 def test_guided_model_can_create_and_reopen_planar_physics_before_geometry(tmp_path):

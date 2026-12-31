@@ -1190,6 +1190,26 @@ def record_radial_selections(rows):
     row["limitation"] += " " + limits
 
 
+def record_archived_selection_analysis(rows):
+    scientific = "experiments/p3b2/test_science.py::test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature"
+    rendered = "experiments/p3d/design-review/archived-named-integration.png"
+    limit = ("Integral and mean can bind an archived named domain or boundary set to an exact solution revision, "
+             "with original members and checksummed exports. Prepared single-component runs only. "
+             "Named sets for sweep cases, particles and native face or cell analyses remain open.")
+    for key in ("register:S2", "register:L9"):
+        row = rows[key]
+        row["ui"] += " and Results > Integral and mean > Archived named set"
+        row["implementation"] += ["studio/engineering/analyses.py", "web/src/IntegralForm.tsx"]
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + rendered
+        row["limitation"] = row["limitation"].replace(" Direct assignment of a composed set to a saved Results query remain open.", "")
+        row["limitation"] += " " + limit
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(" Direct assignment of a composed set to a saved Results query remain open.",
+                                                        " Prepared archived sets are available to Integral and mean.")
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -2336,6 +2356,7 @@ def inventory(main, extended, baseline):
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
     record_transient_cells(ledger["rows"])
+    record_archived_selection_analysis(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
     record_composed_selections(ledger["rows"])

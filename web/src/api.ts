@@ -153,6 +153,8 @@ export function explain(e: unknown) {
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'native-cell-frame-unavailable')
     return 'The requested native cell frame is unavailable. Choose a retained time in Results.'
+  if (p?.error === 'integration-named-selection')
+    return 'Choose the named set attached to this solution or use explicit entity numbers.'
   if (p?.error === 'missing-sweep-frame') return 'The latest cases have no archived output at this time or frequency.'
   if (p?.error === 'sweep-probe-plane') return 'Use Z = 0 for a probe in planar case geometry.'
   if (p?.error === 'sweep-probe-field') return 'Choose a probe field and quantity available in the archived cases.'

@@ -397,7 +397,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution' | 'temporal') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution' | 'temporal' | 'integral') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -418,6 +418,7 @@ function Locations({
       else if (action === 'difference') openDifference(name, result.statistics[name])
       else if (action === 'distribution') openDistribution(name, result.statistics[name])
       else if (action === 'temporal') openTemporal(name, result.statistics[name])
+      else if (action === 'integral') openIntegral(name, result.statistics[name], result.integration)
       else if (action === 'streamlines') {
         if (result.bounds_m) openStreamlines(result.bounds_m)
       }
@@ -429,6 +430,18 @@ function Locations({
     } finally {
       if (!controller.signal.aborted) wait(false)
     }
+  }
+  function openIntegral(name: string, measurement: Measure, selection?: IntegrationScope) {
+    if (!selection) return fail('Spatial integration is unavailable for this field.')
+    onAnalyze?.({
+      title: fieldLabel(field.name) + ' · Integral and mean',
+      scope: selection,
+      spec: {
+        kind: 'integral', level: 'domain', entities: [], revolved: selection.axisymmetric,
+        source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+          frame: field.axes ? field.frame : undefined, name, derived: measurement.derived },
+      },
+    })
   }
   function openProfile(shape: 'line' | 'arc', extent: FieldBounds, name: string, measurement: Measure) {
     const location = profileLocation(extent, shape)
@@ -636,11 +649,15 @@ function Locations({
             onClick={() => metric ? openDifference(selected, metric) : void evaluate('difference')}>Field difference…</button>}
         </div>
       )}
-      {onAnalyze && <button type="button" disabled={busy}
-        onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>}
-      {onAnalyze && (timeFrames ?? 0) > 1 && dataset?.quantity.configuration === 'undeformed' &&
-        field.coordinates === 'Cartesian' && <button type="button" disabled={busy}
-          onClick={() => metric ? openTemporal(selected, metric) : void evaluate('temporal')}>Time statistics map…</button>}
+      {onAnalyze && <div className="engineering-actions">
+        <button type="button" disabled={busy}
+          onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>
+        {(!statistics || scope) && <button type="button" disabled={busy}
+          onClick={() => metric ? openIntegral(selected, metric, scope) : void evaluate('integral')}>Integral and mean…</button>}
+        {(timeFrames ?? 0) > 1 && dataset?.quantity.configuration === 'undeformed' &&
+          field.coordinates === 'Cartesian' && <button type="button" disabled={busy}
+            onClick={() => metric ? openTemporal(selected, metric) : void evaluate('temporal')}>Time statistics map…</button>}
+      </div>}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
         <small>
           Diffusive port rates require archived nodal reactions, separate fixed-concentration boundaries and
@@ -682,35 +699,6 @@ function Locations({
               {pinned ? 'Unpin quantity' : 'Pin quantity'}
             </button>}
           </div>
-          {scope && onAnalyze && (
-            <button
-              onClick={() =>
-                onAnalyze({
-                  title: fieldLabel(field.name) + ' · Integral and mean',
-                  scope,
-                  spec: {
-                    kind: 'integral',
-                    level: 'domain',
-                    entities: [],
-                    revolved: scope.axisymmetric,
-                    source: {
-                      run,
-                      artifact,
-                      revision,
-                      mesh: field.mesh,
-                      checksum: field.hash,
-                      field: field.name,
-                      frame: field.axes ? field.frame : undefined,
-                      name: selected,
-                      derived: metric.derived,
-                    },
-                  },
-                })
-              }
-            >
-              Integral and mean…
-            </button>
-          )}
           {historyAxis && onAnalyze && (
             <button
               onClick={() =>

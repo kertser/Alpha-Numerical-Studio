@@ -91,6 +91,7 @@ export type CellReport = {
   rows: CellRow[]
 }
 type NodalExpression = { text: string; unit: string; inputs: Record<string, string>; value_hash: string }
+type NamedIntegralResult = { named_selection?: NonNullable<IntegralAnalysis['selection']> }
 
 export type ParticleAnalysisReport = {
   kind: 'particle-trace'
@@ -115,7 +116,7 @@ export type TemporalFieldReport = {
 }
 type DifferenceExtreme = { value: number; a: number; b: number; node: number; xyz_m: number[] }
 
-export type SeriesReport = {
+export type SeriesReport = NamedIntegralResult & {
   kind: 'series'
   probes?: (Pick<SeriesReport, 'xyz_m' | 'samples' | 'time_statistics'> & {
     difference?: Pick<SeriesReport, 'samples' | 'time_statistics'>
@@ -201,11 +202,11 @@ export type AnalysisReport =
   | StreamlineReport
   | WallAnalysisReport
   | ParticleAnalysisReport
-  | { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
-      axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string }
-  | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
+  | (NamedIntegralResult & { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
+      axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string })
+  | (NamedIntegralResult & { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number; expression?: NodalExpression
-      resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } }
+      resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } })
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
       unit: 'W' | 'A'; total: number; standard_error: number; profile_hash: string }
@@ -539,7 +540,9 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
   const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
     report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) : ''
   const distribution = report.kind === 'cells' && report.cells.distribution ? htmlCellDistribution(report.cells) : ''
-  const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}${distribution}` +
+  const named = 'named_selection' in report ? report.named_selection : undefined
+  const region = named ? `<p>Archived named set ${escape(named.label)}<br>Selection SHA-256 <code>${escape(named.checksum)}</code></p>` : ''
+  const body = `<p>${escape(method(report))}</p>${region}${figure}${summary}${table}${distribution}` +
     `<h2>Source</h2><ul>${provenance}</ul>${difference}${window}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
 }
@@ -651,6 +654,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if ('named_selection' in report && report.named_selection) {
+      origin.push('Archived named set', 'Selection SHA-256')
+      values.push(report.named_selection.label, report.named_selection.checksum)
+    }
     if (report.kind === 'cells') {
       const { quantity } = report.cells.source
       origin.push('Time (s)', 'Native output directory')

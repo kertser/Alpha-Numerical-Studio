@@ -912,11 +912,17 @@ class ProfileAnalysis(Record):
     count: Annotated[int, Field(ge=2, le=256)] = 65
 
 
+class ArchivedSelection(Record):
+    label: Label
+    checksum: Hash
+
+
 class IntegralAnalysis(Record):
     kind: Literal["integral"]
     source: AnalysisField
     level: Literal["domain", "boundary"]
     entities: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)]
+    selection: ArchivedSelection | None = None
     revolved: bool
     magnetic_force: Literal[True] | None = None
     moment_origin_m: Point3 | None = None

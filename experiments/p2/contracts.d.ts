@@ -1352,6 +1352,8 @@ export type MagneticForce = true | null;
 export type MomentOriginM = [number | number, number | number, number | number] | null;
 export type Reduction = ("mean" | "integral" | "outward") | null;
 export type Revolved = boolean;
+export type Checksum8 = string;
+export type Label1 = string;
 /**
  * @minItems 1
  * @maxItems 64
@@ -1532,7 +1534,7 @@ export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind21 = string;
-export type Label1 = string;
+export type Label2 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
 export type Bounds1 = number[];
@@ -1604,13 +1606,13 @@ export type Target3 = string;
 export type Topology2 = string;
 export type Unit6 = string;
 export type Id1 = string;
-export type Label2 = string;
+export type Label3 = string;
 export type Choices2 = CadOption[];
 export type Dimension4 = string;
 export type Editor = string;
 export type Help = string;
 export type Key23 = string;
-export type Label3 = string;
+export type Label4 = string;
 export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
@@ -2868,7 +2870,12 @@ export interface IntegralAnalysis {
   plot_scale?: ProfilePlotScale | null;
   reduction?: Reduction;
   revolved: Revolved;
+  selection?: ArchivedSelection | null;
   source: AnalysisField;
+}
+export interface ArchivedSelection {
+  checksum: Checksum8;
+  label: Label1;
 }
 export interface FoamFlowAnalysis {
   boundaries: Boundaries;
@@ -3143,7 +3150,7 @@ export interface CadNode {
   editable: Editable;
   enabled: Enabled;
   kind: Kind21;
-  label: Label1;
+  label: Label2;
   node: Node15;
   operands: Operands;
   parent: Parent1;
@@ -3279,14 +3286,14 @@ export interface CadField {
   editor: Editor;
   help: Help;
   key: Key23;
-  label: Label3;
+  label: Label4;
   section: Section;
   unit: Unit7;
   value: Value;
 }
 export interface CadOption {
   id: Id1;
-  label: Label2;
+  label: Label3;
 }
 export interface CadKind {
   kind: Kind22;

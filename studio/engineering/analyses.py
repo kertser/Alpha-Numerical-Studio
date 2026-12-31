@@ -47,6 +47,24 @@ def descriptor(result, address):
     return source, field
 
 
+def archived_selections(state, intent):
+    from . import science
+
+    if intent.get("sweep") or intent.get("input_hash") != digest(state):
+        return []
+    scope = state.get("science") or {}
+    if not scope.get("named") or not intent.get("component") or scope["inventory"] != intent.get("topology"):
+        return []
+    model = domain.model_at(state)
+    scope = science.current(state, model)
+    if scope["source"]["component"] != intent["component"] or scope["source"]["project"] != intent["project"]:
+        return []
+    catalogue = science.named_catalogue(state, model, scope)
+    return [dict(label=group["label"], level=group["level"], numbers=group["numbers"],
+                 checksum=digest([name, group])) for name, group in catalogue.items()
+            if group["level"] in ("domain", "boundary") and 0 < len(group["numbers"]) <= 512]
+
+
 # Only sealed primary fields are persisted in the job table. Resolve additional
 # fields from that same archive when selecting a comparison source.
 RECOVERED = {
@@ -266,6 +284,11 @@ def inputs(db, spec, project):
     if isinstance(spec, IntegralAnalysis):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
+        if spec.selection:
+            _, state = load(db, spec.source.revision)
+            require(any(entry["checksum"] == spec.selection.checksum and entry["label"] == spec.selection.label
+                        and entry["level"] == spec.level and sorted(entry["numbers"]) == sorted(spec.entities)
+                        for entry in archived_selections(state, primary[2])), "integration-named-selection")
         if spec.magnetic_force:
             require(spec.level == "domain" and spec.revolved and spec.entities and spec.source.field == "flux_density"
                     and not any((spec.expression, spec.moment_origin_m, spec.history_axis, spec.reduction, spec.plot_scale)),
@@ -415,7 +438,10 @@ def evaluate(spec, project, primary, reference):
     if isinstance(spec, DistributionAnalysis):
         return fields.distribution(spec, project, *primary)
     if isinstance(spec, IntegralAnalysis):
-        return fields.integrate(spec, project, *primary)
+        report = fields.integrate(spec, project, *primary)
+        if spec.selection:
+            report["named_selection"] = spec.selection.model_dump()
+        return report
     if isinstance(spec, DetectorAnalysis):
         from .optical import detector_signal
         return detector_signal(spec, *primary)

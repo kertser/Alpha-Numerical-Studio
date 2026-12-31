@@ -20,6 +20,7 @@ export type IntegrationScope = {
   surface?: FaceMesh | null
   edges_m?: Record<string, number[][]>
   expression_symbols?: Record<string, string>
+  named?: { label: string; checksum: string; level: IntegralAnalysis['level']; numbers: number[] }[]
 }
 
 function extent(scope: IntegrationScope, level: IntegralAnalysis['level'], id: number) {
@@ -136,11 +137,12 @@ export function IntegralForm({
     return issue ? <p role="alert">{issue}</p> : <p role="status">Reading the archived selection…</p>
   const magnetic = spec.magnetic_force === true
   const available = magnetic ? scope.magnetic_domains ?? [] : scope[level]
+  const groups = (scope.named ?? []).filter(group => group.level === level && group.numbers.every(id => available.includes(id)))
   const list = available.filter((id) => String(id).includes(filter.trim()))
   const toggle = (id: number) => {
     const checked = entities.includes(id)
     if (!checked && entities.length >= 512) return
-    change({ ...spec, entities: checked ? entities.filter(n => n !== id) : [...entities, id] })
+    change({ ...spec, selection: undefined, entities: checked ? entities.filter(n => n !== id) : [...entities, id] })
   }
   const revealEntity = (id: number) => {
     if (!list.slice(0, 256).includes(id)) search(String(id))
@@ -186,7 +188,7 @@ export function IntegralForm({
         <select value={magnetic ? 'magnetic' : 'integral'} onChange={event => {
           const selected = event.target.value === 'magnetic'
           change({...spec, magnetic_force: selected ? true : undefined, revolved: selected || spec.revolved,
-            entities: selected ? entities.filter(id => scope.magnetic_domains!.includes(id)) : entities,
+            selection: undefined, entities: selected ? entities.filter(id => scope.magnetic_domains!.includes(id)) : entities,
             expression: selected ? undefined : spec.expression, moment_origin_m: undefined})
         }}>
           <option value="integral">Integral and mean</option>
@@ -220,7 +222,8 @@ export function IntegralForm({
           onChange={(e) => {
             search('')
             highlight(undefined)
-            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], moment_origin_m: undefined, magnetic_force: undefined,
+            change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], selection: undefined,
+              moment_origin_m: undefined, magnetic_force: undefined,
               reduction: spec.reduction === 'outward' ? 'integral' : spec.reduction })
           }}
         >
@@ -228,6 +231,25 @@ export function IntegralForm({
           {scope.boundary.length > 0 && <option value="boundary">Boundaries</option>}
         </select>
       </EngineeringField>
+      {(groups.length > 0 || spec.selection) && <EngineeringField label="Archived named set" stacked>
+        <select value={spec.selection?.checksum ?? ''} title={spec.selection?.label} onChange={event => {
+          const group = groups.find(entry => entry.checksum === event.target.value)
+          change({ ...spec, selection: group && { label: group.label, checksum: group.checksum },
+            entities: group?.numbers ?? entities })
+          if (group) {
+            search('')
+            highlight(undefined)
+            revealEntity(group.numbers[0])
+          }
+        }}>
+          <option value="">Explicit entities</option>
+          {spec.selection && !groups.some(group => group.checksum === spec.selection?.checksum) &&
+            <option value={spec.selection.checksum} disabled>{spec.selection.label}</option>}
+          {groups.map(group => <option key={group.checksum} value={group.checksum}>
+            {group.label} · {group.numbers.length}
+          </option>)}
+        </select>
+      </EngineeringField>}
       {scope.history_axis && <EngineeringField label="Evaluate over">
         <select value={spec.history_axis ? spec.reduction ?? '' : ''} onChange={event => {
           const reduction = (event.target.value || undefined) as IntegralAnalysis['reduction']
@@ -277,7 +299,7 @@ export function IntegralForm({
             const match = ends.find(entry => entry.label === event.target.value)
             if (match) {
               search('')
-              change({ ...spec, entities: match.ids })
+              change({ ...spec, entities: match.ids, selection: undefined })
               revealEntity(match.ids[0])
             }
           }}>
@@ -302,11 +324,11 @@ export function IntegralForm({
       <div className="engineering-actions">
         <b>{allDomains ? 'All available domains' : entities.length + ' selected'}</b>
         {level === 'boundary' && available.length <= 512 && (
-          <button type="button" onClick={() => change({ ...spec, entities: available })}>
+          <button type="button" onClick={() => change({ ...spec, entities: available, selection: undefined })}>
             Select all
           </button>
         )}
-        <button type="button" disabled={!entities.length} onClick={() => change({ ...spec, entities: [] })}>
+        <button type="button" disabled={!entities.length} onClick={() => change({ ...spec, entities: [], selection: undefined })}>
           {level === 'domain' && !magnetic ? 'All domains' : 'Clear'}
         </button>
       </div>

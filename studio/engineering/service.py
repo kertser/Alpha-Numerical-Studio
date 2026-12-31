@@ -197,6 +197,7 @@ class Service(Workspace):
                         and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
                 diffusion_state = None
+                named_selections = []
                 face_reference = None
                 face_reference_issue = None
                 if isinstance(cmd, contracts.MeshFaceRange) and cmd.reference:
@@ -219,12 +220,18 @@ class Service(Workspace):
                         face_reference = result, blob
                     except contracts.Error as exc:
                         face_reference_issue = exc.payload()
-                if isinstance(cmd, contracts.NodalStatistics) and cmd.field == "concentration":
-                    intent = decode(row["intent"])
-                    if not intent.get("sweep"):
-                        _, state = load(db, cmd.revision)
-                        if intent.get("input_hash") == digest(state):
-                            diffusion_state = state
+                if isinstance(cmd, contracts.NodalStatistics) and not intent.get("sweep") and (
+                    cmd.field == "concentration" or intent.get("topology")
+                ):
+                    from .analyses import archived_selections
+                    _, state = load(db, cmd.revision)
+                    if cmd.field == "concentration" and intent.get("input_hash") == digest(state):
+                        diffusion_state = state
+                    try:
+                        named_selections = archived_selections(state, intent)
+                    except contracts.Error:
+                        # An older archive can still support explicit native numbers.
+                        pass
             result = jobs.display_result(row)
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
@@ -245,7 +252,11 @@ class Service(Workspace):
             if isinstance(cmd, contracts.SpatialSamples):
                 from .fields import spatial_samples
                 return spatial_samples(cmd, result, row["artifact"])
-            return samples(cmd, result, row["artifact"], diffusion_state=diffusion_state)
+            reply = samples(cmd, result, row["artifact"], diffusion_state=diffusion_state)
+            if named_selections and (integration := reply.get("integration")):
+                integration["named"] = [entry for entry in named_selections
+                                        if set(entry["numbers"]).issubset(integration[entry["level"]])]
+            return reply
         if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")

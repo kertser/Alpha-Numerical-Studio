@@ -726,6 +726,13 @@ def named_origin(state, prefix, name, group):
     return digest(state["selections"].get(name))
 
 
+def named_catalogue(state, model, scope):
+    labels = {state["ids"][node.tag]: node.label for node in model.component.child("geometry").children}
+    return {name: dict(group, label=labels.get(group.get("feature"), name))
+            for name, group in scope["named"].items()
+            if named_origin(state, scope["prefix"], name, group) == group["origin"]}
+
+
 def prepare(state, model, scene):
     geom = supported(model, allow_import=True)
     ids = state["ids"]
@@ -3635,11 +3642,8 @@ def inspect(state, model, db, revision):
         view["mesh_issue"] = "Check the study’s OpenFOAM Foundation installation in Solver Manager."
     elif view.get("foam") and diagnostics:
         view["mesh_issue"] = diagnostics[0]
-    labels = {ids[node.tag]: node.label for node in comp.child("geometry").children}
     view.update(ready=True, extent=extent, inventory=scope["inventory"], topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
-                named={name: dict(group, label=labels.get(group.get("feature"), name))
-                       for name, group in scope["named"].items()
-                       if named_origin(state, scope["prefix"], name, group) == group["origin"]},
+                named=named_catalogue(state, model, scope),
                 domains=[e["number"] for e in scope["entities"]["domain"]],
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,
