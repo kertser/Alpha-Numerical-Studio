@@ -228,7 +228,7 @@ class Service(Workspace):
             result = jobs.display_result(row)
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
-                return evaluate(result, row["artifact"], cmd.expressions)
+                return evaluate(result, row["artifact"], cmd.expressions, frame=cmd.frame)
             if isinstance(cmd, contracts.MeshFaceRange):
                 from .cell_results import face_range
                 measured = face_range(result, row["artifact"], cmd)

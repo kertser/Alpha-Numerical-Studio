@@ -2241,6 +2241,20 @@
           "title": "Expressions",
           "type": "array"
         },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
         "kind": {
           "const": "cells",
           "title": "Kind",
@@ -2323,6 +2337,20 @@
           "maxItems": 8,
           "title": "Expressions",
           "type": "array"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
         },
         "op": {
           "const": "cell-evaluation",

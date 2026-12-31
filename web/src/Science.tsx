@@ -307,6 +307,8 @@ export type Job = {
     foam?: {
       rho?: number
       cell_hash?: string
+      cell_frames?: { frame: number; time_s: number; cell_hash: string }[]
+      cell_history_issue?: 'archive-budget'
       version?: string
       closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>
@@ -3454,11 +3456,14 @@ export function Science({
                         <p>
                           Surface plots and node probes use reconstructed values. Use Cell calculations to map the original cell data.
                         </p>
-                        {result.source && (
-                          <CellEvaluation key={`cells-${result.source.run}`} client={client} source={result.source}
+                        {raw?.source && (
+                          <CellEvaluation key={`cells-${raw.source.run}`} client={client} source={raw.source}
+                            activeFrame={inResults && series && frameTime !== undefined ? { index: frame, time: frameTime,
+                              retained: frame === series.length - 1 || !!result.foam.cell_frames?.some(sample => sample.frame === frame),
+                              archiveBudget: result.foam.cell_history_issue === 'archive-budget' } : undefined}
                             qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze}
                             meshComparison={job.intent.topology && job.intent.component ? {
-                              current: { run: job.run, revision: job.revision, artifact: result.source.artifact,
+                              current: { run: job.run, revision: job.revision, artifact: raw.source.artifact,
                                 topology: job.intent.topology, component: job.intent.component },
                               reference: nativeMeshReference, pin: pinNativeMesh,
                             } : undefined} />

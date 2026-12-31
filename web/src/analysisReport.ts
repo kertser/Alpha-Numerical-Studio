@@ -499,6 +499,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       (report.stress_hash ? `wallShearStress SHA-256 <code>${escape(report.stress_hash)}</code><br>` : '') +
       (report.y_plus_hash ? `yPlus SHA-256 <code>${escape(report.y_plus_hash)}</code><br>` : '') +
       `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
+    : report.kind === 'cells'
+    ? `<li>Run ${escape(report.cells.source.run)} · Revision ${report.cells.source.revision} · Output ${escape(report.cells.time_directory)}<br>` +
+      (report.cells.source.quantity.study === 'time' ? `Saved time ${report.cells.source.quantity.time_s} s<br>` : '') +
+      `Artifact <code>${escape(report.cells.source.artifact)}</code><br>Native cells SHA-256 <code>${escape(report.cells.cell_hash)}</code></li>`
     : report.kind === 'particle-trace'
     ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code></li>` +
       report.velocity_frames.map(frame =>
@@ -647,6 +651,11 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if (report.kind === 'cells') {
+      const { quantity } = report.cells.source
+      origin.push('Time (s)', 'Native output directory')
+      values.push(quantity.study === 'time' ? quantity.time_s : null, report.cells.time_directory)
+    }
     if (report.kind === 'wall' && report.density_kg_m3 != null) {
       origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
       values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)

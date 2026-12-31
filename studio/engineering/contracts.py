@@ -828,6 +828,7 @@ class CellEvaluation(Request):
     revision: Revision
     artifact: Hash
     expressions: Annotated[list[Expression], Field(max_length=8)] = Field(default_factory=list)
+    frame: Annotated[int, Field(ge=0, lt=64)] | None = None
 
 
 class AnalysisRun(Record):
@@ -990,6 +991,7 @@ class CellAnalysis(Record):
     distribution: CellDistribution | None = None
     source: AnalysisRun
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
+    frame: Annotated[int, Field(ge=0, lt=64)] | None = None
 
 
 class WallAnalysis(Record):

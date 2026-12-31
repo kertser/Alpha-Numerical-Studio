@@ -4138,7 +4138,7 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux and experiments/p3d/test_temporal_field.py",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_transient_foundation_channel and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux and experiments/p3d/test_temporal_field.py",
    "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/conjugate-time-reaction.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-profile.png and experiments/p3d/design-review/wall-traction-map.png and experiments/p3d/design-review/wall-friction.png and experiments/p3d/design-review/native-wall-history.png and experiments/p3d/design-review/archived-particle-release.png and experiments/p3d/design-review/directional-thermal-material.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/rotated-conductivity.png and experiments/p3d/design-review/temporal-field-map.png, temporal-field-analysis.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
@@ -18678,7 +18678,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans and experiments/p3d/test_engineering_tutorials.py::test_pin_insert",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_transient_foundation_channel and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans and experiments/p3d/test_engineering_tutorials.py::test_pin_insert",
    "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-friction.png and experiments/p3d/design-review/pin-insert-gallery.png and experiments/p3d/design-review/native-wall-history.png",
    "implementation": [
     "studio/core/physics.py",
@@ -23122,7 +23122,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_transient_foundation_channel and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
    "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-friction.png and experiments/p3d/design-review/native-wall-history.png",
    "implementation": [
     "studio/core/physics.py",
@@ -24330,7 +24330,7 @@
    },
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
-   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct",
+   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_transient_foundation_channel and ::test_foundation_imported_step_duct",
    "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/native-wall-history.png",
    "implementation": [
     "studio/core/backends/openfoam/dicts.py",
@@ -24404,7 +24404,7 @@
    },
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
-   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct",
+   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_transient_foundation_channel and ::test_foundation_imported_step_duct",
    "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/native-wall-history.png",
    "implementation": [
     "studio/core/backends/openfoam/runner.py",
@@ -33449,9 +33449,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Native fields > Locate extrema and Results > Cell calculations and OpenFOAM > Cell calculations > Map in Analysis and Cell calculations > Distribution in Analysis",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_electrical.py::test_coaxial and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history and experiments/p3d/test_node_distribution.py and experiments/p3d/test_boundary_map.py and web/src/faceMap.test.mjs and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py and experiments/p3d/test_cell_distribution.py",
-   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png and experiments/p3d/design-review/boundary-integral.png and experiments/p3d/design-review/edge-map.png and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/spatial-distribution.png and experiments/p3d/design-review/archived-faces.png and experiments/p3d/design-review/cell-vorticity.png and experiments/p3d/design-review/native-cell-distribution.png, native-cell-distribution-compact.png",
+   "ui": "Results > Native fields > Locate extrema and Results > Cell calculations and OpenFOAM > Cell calculations > Map in Analysis and Cell calculations > Distribution in Analysis or Results > Output time > Cell calculations",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_electrical.py::test_coaxial and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history and experiments/p3d/test_node_distribution.py and experiments/p3d/test_boundary_map.py and web/src/faceMap.test.mjs and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py and experiments/p3d/test_cell_distribution.py and experiments/p3d/test_foam.py::test_transient_foundation_channel",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/cell-statistics.png and experiments/p3d/design-review/boundary-integral.png and experiments/p3d/design-review/edge-map.png and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/spatial-distribution.png and experiments/p3d/design-review/archived-faces.png and experiments/p3d/design-review/cell-vorticity.png and experiments/p3d/design-review/native-cell-distribution.png, native-cell-distribution-compact.png and experiments/p3d/design-review/native-cell-time-frame.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -33471,9 +33471,12 @@
     "web/src/faceMap.ts",
     "studio/engineering/flow_gradients.py",
     "web/src/CellMap.tsx",
-    "web/src/CellDistribution.tsx"
+    "web/src/CellDistribution.tsx",
+    "studio/engineering/foam.py",
+    "web/src/CellEvaluation.tsx",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution supports equal node weights or geometric measures on selected fixed Cartesian domains. Spatial statistics are exact for the linear interpolant on the displayed triangles or tetrahedra, with piecewise-linear approximation on quadratic elements. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open. The native cell distribution weighs the final archived expression by planar area or cell volume. Threshold shares include exact equality without nodal reconstruction."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and general side-specific interface integration remain open. Axisymmetric magnetic force uses native air-side fields on a closed revolved body surface. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution supports equal node weights or geometric measures on selected fixed Cartesian domains. Spatial statistics are exact for the linear interpolant on the displayed triangles or tetrahedra, with piecewise-linear approximation on quadratic elements. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open. The native cell distribution weighs the selected archived expression by planar area or cell volume. Threshold shares include exact equality without nodal reconstruction. Native transient frames share one fixed mesh and a 64 MiB uncompressed field budget. Foundation 13 serial and 14 MPI qualified on a planar laminar channel. Older archives retain their original final cell queries. Temporal window reductions of native cells remain open."
   },
   "register:L10": {
    "r0": {

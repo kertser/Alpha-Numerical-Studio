@@ -17,7 +17,7 @@ from studio.core.results import Solution, Topology
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
 from studio.core.study_runner import StudyCancelled
-from . import cad, evidence, fields
+from . import cad, cell_results, evidence, fields
 from .contracts import Error, digest, encode, require
 
 
@@ -261,6 +261,24 @@ def archive_wall_history(path, root, solution, mesh, conditions, report, final_f
     return frames
 
 
+def native_cell_fields(output, count, density, turbulence, *, final=False):
+    velocity = _read_field(str(output/"U"), 3, count)
+    pressure = _read_field(str(output/"p"), 1, count)
+    static_pressure = pressure * density
+    require(all(np.isfinite(values).all() for values in (velocity, pressure, static_pressure)), "invalid-foam-fields")
+    data = dict(velocity_m_s=velocity, kinematic_pressure_m2_s2=pressure, pressure_Pa=static_pressure)
+    if turbulence != "laminar":
+        dissipation = RANS_MODELS[turbulence][1]
+        for field in ("k", "nut", dissipation):
+            filename = output / field
+            if not final and not filename.is_file():
+                continue
+            values = _read_field(str(filename), 1, count)
+            require(np.isfinite(values).all() and np.all(values >= 0), "invalid-turbulence-field")
+            data[cell_results.SCALARS[field][0]] = values
+    return data
+
+
 def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
     path = Path(folder)
     sol = Solution(str(path))
@@ -289,23 +307,14 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     require(pm.n_cells == report["cells"] == count, "mesh-mismatch")
     last = (root / case.time_name(sol.frames[-1].value) if step else
             max((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d:int(d.name)))
-    velocity = _read_field(str(last/"U"), 3, count)
-    pressure = _read_field(str(last/"p"), 1, count)
-    require(np.isfinite(velocity).all() and np.isfinite(pressure).all(), "invalid-foam-fields")
     turbulence = model.component.child("physics.spf").get("turbulence_model")
-    extra = {}
+    cell_fields = native_cell_fields(last, count, report["rho"], turbulence, final=True)
+    velocity = cell_fields["velocity_m_s"]
+    pressure = cell_fields["kinematic_pressure_m2_s2"]
     if turbulence != "laminar":
-        names = {"k": "k_m2_s2", "nut": "nut_m2_s"}
-        dissipation = RANS_MODELS[turbulence][1]
-        names[dissipation] = "epsilon_m2_s3" if dissipation == "epsilon" else "omega_per_s"
-        for field, key in names.items():
-            values = _read_field(str(last/field), 1, count)
-            require(np.isfinite(values).all() and np.all(values >= 0), "invalid-turbulence-field")
-            extra[key] = values
-        report.update(closure=turbulence, turbulence={k:[float(v.min()),float(v.max())] for k,v in extra.items()})
-    np.savez_compressed(path/"cells.npz", **extra, centres_m=pm.cell_centres, velocity_m_s=velocity,
-                        kinematic_pressure_m2_s2=pressure, pressure_Pa=pressure*report["rho"],
-                        points_m=pm.points, **connectivity)
+        report.update(closure=turbulence, turbulence={key: [float(values.min()), float(values.max())]
+                      for key, values in cell_fields.items() if key not in ("velocity_m_s", "kinematic_pressure_m2_s2", "pressure_Pa")})
+    np.savez_compressed(path/"cells.npz", **cell_fields, centres_m=pm.cell_centres, points_m=pm.points, **connectivity)
     report.update(cell_hash=digest((path/"cells.npz").read_bytes()), time_directory=last.name,
                   max_speed_m_s=float(np.linalg.norm(velocity, axis=1).max()),
                   pressure_Pa=[float(fn(pressure)*report["rho"]) for fn in (np.min,np.max)])
@@ -338,7 +347,14 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}
     source["mesh_hash"] = digest((path/"mesh.npz").read_bytes())
     series, port_history = [], []
+    retain_cell_frames = (len(sol.frames) - 1) * sum(values.nbytes for values in cell_fields.values()) <= 64 << 20
+    if step:
+        report["cell_frames"] = []
+        if not retain_cell_frames:
+            report["cell_history_issue"] = "archive-budget"
     for i, frame in enumerate(sol.frames):
+        if cancel():
+            raise StudyCancelled()
         arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True)
                   for k in ("pressure", "velocity")}
         quantity = dict(evidence.FIELD, field="pressure", unit="Pa")
@@ -346,14 +362,24 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         if step:
             require(math.isclose(frame.value, (i+1)*step.meta["seconds"], rel_tol=1e-10), "frame-mismatch")
             quantity.update(study="time", frame=i, time_s=frame.value)
+            output = root / case.time_name(frame.value)
+            frame_cell_fields = None
+            if output == last or retain_cell_frames:
+                cell_hash = report["cell_hash"]
+                if output != last:
+                    frame_cell_fields = native_cell_fields(output, count, report["rho"], turbulence)
+                    frame_archive = path / cell_results.FRAME_NAME.format(frame=i)
+                    np.savez_compressed(frame_archive, **frame_cell_fields)
+                    cell_hash = digest(frame_archive.read_bytes())
+                report["cell_frames"].append(dict(frame=i, time_s=frame.value, time_directory=output.name, cell_hash=cell_hash))
             if patches:
-                output = root / case.time_name(frame.value)
                 port = dict(frame=i, time_s=frame.value, time_directory=output.name, balance=None, hashes=None)
                 if (output/"phi").is_file() and (output/"p").is_file():
                     if output == last:
                         port["balance"] = report.get("flow_balance")
                     else:
-                        sample_pressure = _read_field(str(output/"p"), 1, count)
+                        sample_pressure = frame_cell_fields["kinematic_pressure_m2_s2"] if frame_cell_fields is not None else (
+                            _read_field(str(output/"p"), 1, count))
                         port["balance"] = boundary_flow(patches, depth, output, sample_pressure, sol.sdim, report["rho"])
                     port["hashes"] = {field: digest((output/field).read_bytes()) for field in ("phi", "p")}
                     frame_balance = port["balance"]

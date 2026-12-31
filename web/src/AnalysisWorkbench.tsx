@@ -1377,6 +1377,10 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
           </div>
         </>
       )}
+      {report.kind === 'cells' && <PropertyFacts rows={[
+        ['Saved time', report.cells.source.quantity.study === 'time' ? reading(report.cells.source.quantity.time_s, 's') : ''],
+        ['Native output directory', report.cells.time_directory],
+      ]} />}
       {cells}
       <p>{method}</p>
       {report.kind === 'profile' && comparison && <p>Shared coverage {report.coverage}/{comparison.length} samples</p>}

@@ -1129,6 +1129,7 @@ export type Artifact9 = string;
  * @maxItems 8
  */
 export type Expressions1 = string[];
+export type Frame4 = number | null;
 export type Op84 = "cell-evaluation";
 export type Project49 = string;
 export type Revision7 = number;
@@ -1154,7 +1155,7 @@ export type Before = number | null;
 export type Checksum4 = string;
 export type Derived1 = boolean;
 export type Field6 = string;
-export type Frame4 = number | null;
+export type Frame5 = number | null;
 export type Mesh4 = string;
 export type Name9 = string;
 export type Op86 = "plot-history";
@@ -1223,7 +1224,7 @@ export type Floor = number;
 export type Opacity = number;
 export type Resolution = 32 | 48 | 64;
 export type Field7 = string;
-export type Frame5 = number | null;
+export type Frame6 = number | null;
 export type Key17 = string;
 export type Mesh5 = string;
 export type Name10 = string;
@@ -1250,7 +1251,7 @@ export type Artifact14 = string;
 export type Checksum7 = string;
 export type Derived3 = boolean;
 export type Field8 = string;
-export type Frame6 = number | null;
+export type Frame7 = number | null;
 export type Mesh6 = string;
 export type Name11 = string;
 export type Revision12 = number;
@@ -1325,6 +1326,7 @@ export type Threshold = number | null;
  * @maxItems 8
  */
 export type Expressions2 = [string, ...string[]];
+export type Frame8 = number | null;
 export type Kind9 = "cells";
 export type Edges1 = boolean;
 export type Index1 = number;
@@ -1333,7 +1335,7 @@ export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
 export type Percent = number;
 export type ThroughCell = number | null;
 export type Boundary = number;
-export type Frame7 = number | null;
+export type Frame9 = number | null;
 export type History1 = boolean;
 export type Kind10 = "wall";
 export type Quantity4 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
@@ -1493,7 +1495,7 @@ export type Components = 1;
 export type Configuration = "undeformed";
 export type Dtype = "float64";
 export type Field9 = "T";
-export type Frame8 = 0;
+export type Frame10 = 0;
 export type Selection = "all domains";
 export type Step3 = 0;
 export type Study19 = "stationary";
@@ -1638,7 +1640,7 @@ export type Components1 = string[];
 export type Coordinates = string;
 export type Dimension5 = 2 | 3;
 export type Dtype1 = "float64" | "complex128";
-export type Frame9 = number;
+export type Frame11 = number;
 export type Hash1 = string;
 export type Layout = string;
 export type Mesh8 = string;
@@ -1654,7 +1656,7 @@ export type Edges2 = string | null;
 export type Elements = number;
 export type Faces = string | null;
 export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
-export type Frame10 = string;
+export type Frame12 = string;
 export type Inventory = string;
 export type Native1 = string;
 export type Neighbour = string | null;
@@ -2617,6 +2619,7 @@ export interface SpatialSamples {
 export interface CellEvaluation {
   artifact: Artifact9;
   expressions?: Expressions1;
+  frame?: Frame4;
   op: Op84;
   project: Project49;
   revision: Revision7;
@@ -2649,7 +2652,7 @@ export interface PlotHistory {
   checksum: Checksum4;
   derived: Derived1;
   field: Field6;
-  frame?: Frame4;
+  frame?: Frame5;
   mesh: Mesh4;
   name: Name9;
   op: Op86;
@@ -2664,7 +2667,7 @@ export interface SavePlot {
   derived: Derived2;
   display: PlotDisplay;
   field: Field7;
-  frame?: Frame5;
+  frame?: Frame6;
   key: Key17;
   mesh: Mesh5;
   name: Name10;
@@ -2755,7 +2758,7 @@ export interface AnalysisField {
   checksum: Checksum7;
   derived: Derived3;
   field: Field8;
-  frame?: Frame6;
+  frame?: Frame7;
   mesh: Mesh6;
   name: Name11;
   revision: Revision12;
@@ -2826,6 +2829,7 @@ export interface ProfilePlotScale {
 export interface CellAnalysis {
   distribution?: CellDistribution | null;
   expressions: Expressions2;
+  frame?: Frame8;
   kind: Kind9;
   source: AnalysisRun;
   view?: CellView | null;
@@ -2845,7 +2849,7 @@ export interface CellView {
 }
 export interface WallAnalysis {
   boundary: Boundary;
-  frame?: Frame7;
+  frame?: Frame9;
   history?: History1;
   kind: Kind10;
   plot_scale?: ProfilePlotScale | null;
@@ -3077,7 +3081,7 @@ export interface Quantity7 {
   configuration: Configuration;
   dtype: Dtype;
   field: Field9;
-  frame: Frame8;
+  frame: Frame10;
   selection: Selection;
   step: Step3;
   study: Study19;
@@ -3321,7 +3325,7 @@ export interface NativeField {
   coordinates: Coordinates;
   dimension: Dimension5;
   dtype: Dtype1;
-  frame: Frame9;
+  frame: Frame11;
   hash: Hash1;
   layout: Layout;
   mesh: Mesh8;
@@ -3353,7 +3357,7 @@ export interface MeshTopology {
   elements: Elements;
   faces?: Faces;
   family: Family;
-  frame: Frame10;
+  frame: Frame12;
   inventory: Inventory;
   native: Native1;
   neighbour?: Neighbour;

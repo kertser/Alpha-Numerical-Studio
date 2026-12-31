@@ -244,6 +244,7 @@ def inputs(db, spec, project):
         return primary[:2], None
     if isinstance(spec, CellAnalysis):
         require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
+        cell_results.selected_cell_frame(primary[0], spec.frame)
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
         if spec.view:
             require(spec.view.index < len(spec.expressions) and (spec.view.through_cell is None or
@@ -422,7 +423,8 @@ def evaluate(spec, project, primary, reference):
         from .optical import photochemical_amount
         return photochemical_amount(spec, *primary)
     if isinstance(spec, CellAnalysis):
-        return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions, spec.view, spec.distribution))
+        return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions, spec.view,
+                                                              spec.distribution, frame=spec.frame))
     if spec.directivity:
         return fields.directivity_map(spec, *primary)
     if spec.history_axis:

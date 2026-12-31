@@ -1,4 +1,5 @@
 """Calculations on sealed OpenFOAM cell fields in original cell order."""
+from contextlib import nullcontext
 import io
 import math
 import re
@@ -20,7 +21,9 @@ SCALARS = {
     "epsilon": ("epsilon_m2_s3", "m^2/s^3", "Turbulent dissipation"),
     "omega": ("omega_per_s", "1/s", "Specific turbulent dissipation"),
 }
-CELL_DATA = "work/std1/sol_0_0/cells.npz"
+SOLUTION_ROOT = "work/std1/sol_0_0/"
+CELL_DATA = SOLUTION_ROOT + "cells.npz"
+FRAME_NAME = "cells-frame-{frame:04d}.npz"
 QUANTILES = (0.05, 0.5, 0.95)
 FACE_PAGE_SIZE = 1200
 
@@ -259,15 +262,37 @@ def cell_section(xyz, cells, planar, view, values):
     return section
 
 
+def _load_cells(blob, entry, checksum):
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        require(entry in archive.namelist() and archive.getinfo(entry).file_size <= 64 << 20,
+                "native-cell-data-unavailable")
+        raw = archive.read(entry)
+    require(digest(raw) == checksum, "field-mismatch")
+    return np.load(io.BytesIO(raw), allow_pickle=False)
+
+
 def _sealed_data(result, blob):
     foam = result.get("foam_mesh") or result.get("foam", {})
     require("cell_hash" in foam, "native-cell-data-unavailable")
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
-        require(CELL_DATA in archive.namelist() and archive.getinfo(CELL_DATA).file_size <= 64 << 20,
-                "native-cell-data-unavailable")
-        raw = archive.read(CELL_DATA)
-    require(digest(raw) == foam["cell_hash"], "field-mismatch")
-    return np.load(io.BytesIO(raw), allow_pickle=False)
+    return _load_cells(blob, CELL_DATA, foam["cell_hash"])
+
+
+def selected_cell_frame(result, frame):
+    foam = result["foam"]
+    if frame is None:
+        return result["source"], foam["cell_hash"], foam["time_directory"], CELL_DATA
+    series = result.get("series", ())
+    require(isinstance(series, list) and 0 <= frame < len(series), "native-cell-frame-unavailable")
+    source = series[frame]["source"]
+    coordinate = source["quantity"]
+    require(coordinate["study"] == "time" and coordinate["frame"] == frame
+            and source["mesh_hash"] == result["source"]["mesh_hash"], "field-mismatch")
+    if frame == len(series) - 1:  # Final cell data was included before cell histories.
+        return source, foam["cell_hash"], foam["time_directory"], CELL_DATA
+    sample = next((row for row in foam.get("cell_frames", ()) if row["frame"] == frame), None)
+    require(sample is not None, "native-cell-frame-unavailable")
+    require(sample["time_s"] == coordinate["time_s"], "field-mismatch")
+    return source, sample["cell_hash"], sample["time_directory"], SOLUTION_ROOT + FRAME_NAME.format(frame=frame)
 
 
 def _centres(data, count):
@@ -320,7 +345,7 @@ def cell_distribution(values, measures, selection):
     return report
 
 
-def evaluate(result, blob, expressions, view=None, distribution=None):
+def evaluate(result, blob, expressions, view=None, distribution=None, frame=None):
     """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
     with _sealed_data(result, blob) as data:
         foam = result.get("foam_mesh") or result["foam"]
@@ -335,11 +360,14 @@ def evaluate(result, blob, expressions, view=None, distribution=None):
         internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
         quality = mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces)
         if "foam_mesh" in result:
-            require(not expressions and view is None and distribution is None, "native-cell-data-unavailable")
+            require(not expressions and view is None and distribution is None and frame is None, "native-cell-data-unavailable")
             return dict(source=foam["source"], cell_hash=foam["cell_hash"], planar=planar, association="cell",
                         count=count, mesh_quality=quality, measure_unit=measure_unit)
-        available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
-        velocity = data["velocity_m_s"]
+        source, checksum, time_directory, entry = selected_cell_frame(result, frame)
+        sample_data = nullcontext(data) if entry == CELL_DATA else _load_cells(blob, entry, checksum)
+        with sample_data as sample:
+            available = {name: (sample[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in sample}
+            velocity = sample["velocity_m_s"]
         require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
         for axis, column in zip("xyz", velocity.T, strict=True):
             available["u"+axis] = (column, "m/s", f"Velocity ({axis})")
@@ -392,9 +420,9 @@ def evaluate(result, blob, expressions, view=None, distribution=None):
     measure = float(measures.sum())
     require(np.isfinite(measure) and measure > 0, "invalid-cell-geometry")
     weights = measures / measure
-    report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
+    report = dict(source=source, cell_hash=checksum, association="cell",
                   planar=planar, selection="all cells", measure=measure, measure_unit=measure_unit,
-                  method=method, count=count, time_directory=foam["time_directory"],
+                  method=method, count=count, time_directory=time_directory,
                   mesh_quality=quality,
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))
                               for k, (_, u, label) in available.items()],

@@ -412,7 +412,7 @@ def record_native_wall_results(rows):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys(row["implementation"] + modules))
         row["scientific"] += (" and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, "
-                              "::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct")
+                              "::test_transient_foundation_channel and ::test_foundation_imported_step_duct")
         row["interaction"] += " and experiments/p3d/design-review/native-wall-yplus.png"
         row["limitation"] += (" Native Foundation 13 and 14 post-processing reads converged saved flow fields. "
                               "No-slip wall traction and RANS y+ retain the native face association. "
@@ -1089,6 +1089,18 @@ def record_cell_sections(rows):
     row["interaction"] += " and experiments/p3d/design-review/native-cell-distribution.png, native-cell-distribution-compact.png"
     row["limitation"] += (" The native cell distribution weighs the final archived expression by planar area or cell volume. "
                           "Threshold shares include exact equality without nodal reconstruction.")
+
+
+def record_transient_cells(rows):
+    row = rows["register:L9"]
+    row["ui"] += " or Results > Output time > Cell calculations"
+    row["implementation"] += ["studio/engineering/foam.py", "web/src/CellEvaluation.tsx", "web/src/AnalysisWorkbench.tsx"]
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_transient_foundation_channel"
+    row["interaction"] += " and experiments/p3d/design-review/native-cell-time-frame.png"
+    row["limitation"] = row["limitation"].replace("weighs the final archived expression", "weighs the selected archived expression")
+    row["limitation"] += (" Native transient frames share one fixed mesh and a 64 MiB uncompressed field budget. "
+                          "Foundation 13 serial and 14 MPI qualified on a planar laminar channel. "
+                          "Older archives retain their original final cell queries. Temporal window reductions of native cells remain open.")
 
 
 def record_boundary_layers(rows):
@@ -2284,6 +2296,7 @@ def inventory(main, extended, baseline):
     record_spatial_streamlines(ledger["rows"])
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
+    record_transient_cells(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
     record_composed_selections(ledger["rows"])

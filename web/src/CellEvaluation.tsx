@@ -296,12 +296,14 @@ export function NativeMeshDiagnostics({ client, source, comparison, review, clos
 export function CellEvaluation({
   client,
   source,
+  activeFrame,
   qualityOnly = false,
   meshComparison,
   onAnalyze,
 }: {
   client: Client
   source: FieldSource
+  activeFrame?: { index: number; time: number; retained: boolean; archiveBudget: boolean }
   qualityOnly?: boolean
   meshComparison?: NativeMeshComparison
   onAnalyze?: (draft: AnalysisDraft) => void
@@ -312,15 +314,18 @@ export function CellEvaluation({
   const [firstExpression, ...otherExpressions] = submitted
   const expressions = draft.split('\n').map(line => line.trim()).filter(Boolean)
   const stale = expressions.join('\n') !== submitted.join('\n')
-  const [report, deliver] = useState<Report>()
+  const [result, deliver] = useState<Report>()
   const [error, fail] = useState('')
   const [busy, loading] = useState(false)
+  const frame = activeFrame?.retained ? activeFrame.index : undefined
+  const report = result?.source.quantity.frame === (frame ?? source.quantity.frame) ? result : undefined
+  const analysisSource = { run: source.run, revision: source.revision, artifact: source.artifact }
   useEffect(() => {
     if (!open) return
     const cancel = new AbortController()
     loading(true)
     fail('')
-    client
+    const query = () => client
       .query<Report>(
         {
           op: 'cell-evaluation',
@@ -328,6 +333,7 @@ export function CellEvaluation({
           artifact: source.artifact,
           revision: source.revision,
           expressions: submitted,
+          frame,
         },
         cancel.signal,
       )
@@ -340,8 +346,12 @@ export function CellEvaluation({
       .finally(() => {
         if (!cancel.signal.aborted) loading(false)
       })
-    return () => cancel.abort()
-  }, [client, open, source.artifact, source.revision, source.run, submitted])
+    const deferred = window.setTimeout(query, frame === undefined ? 0 : 160)
+    return () => {
+      window.clearTimeout(deferred)
+      cancel.abort()
+    }
+  }, [client, open, source.artifact, source.revision, source.run, submitted, frame])
 
   return (
     <details open={open} onToggle={(event) => show(event.currentTarget.open)}>
@@ -359,10 +369,13 @@ export function CellEvaluation({
         >
           <p>
             All native cells ·{' '}
-            {source.quantity.study === 'time'
-              ? `Final saved time ${format(source.quantity.time_s)} s`
-              : 'Stationary solution'}
+            {frame !== undefined && activeFrame ? `Saved time ${format(activeFrame.time)} s` :
+              source.quantity.study === 'time' ? `Final saved time ${format(source.quantity.time_s)} s` : 'Stationary solution'}
           </p>
+          {activeFrame && !activeFrame.retained && <p className="muted">
+            Native cells at {format(activeFrame.time)} s are unavailable. {activeFrame.archiveBudget
+              ? 'This run reached the archive budget for intermediate cell frames.' : 'This archive retains the final cell frame.'}
+          </p>}
           {!!report?.quantities.length && (
             <EngineeringField label="Insert quantity">
               <select
@@ -401,7 +414,7 @@ export function CellEvaluation({
       {report?.mesh_quality?.edge_ratio.worst_cell != null && onAnalyze &&
         <button type="button" onClick={() => onAnalyze({
           title: 'Mesh quality · edge ratio',
-          spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+          spec: { kind: 'cells', source: analysisSource, frame,
             expressions: ['edge_ratio', 'cell_measure'],
             view: { normal: 2, percent: 50, palette: 'Viridis', index: 0, edges: true,
               through_cell: report.mesh_quality!.edge_ratio.worst_cell } },
@@ -416,7 +429,7 @@ export function CellEvaluation({
           </details>
         ))}
       {!qualityOnly && stale && !!report?.rows.length && <p>Evaluate to update these results.</p>}
-      {!!report && (qualityOnly || !stale && !!report.rows.length) && (
+      {!!report && (qualityOnly || !busy && !stale && !!report.rows.length) && (
         <>
           {!qualityOnly && (
             <p>
@@ -427,13 +440,13 @@ export function CellEvaluation({
           {!qualityOnly && onAnalyze && firstExpression && report.rows.some(r => !r.error) && <div className="engineering-actions">
             <button type="button" onClick={() => onAnalyze({
               title: 'OpenFOAM cell map',
-              spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+              spec: { kind: 'cells', source: analysisSource, frame,
                 expressions: [firstExpression, ...otherExpressions],
                 view: { normal: 2, percent: 50, palette: 'Viridis', index: report.rows.findIndex(r => !r.error), edges: false } },
             })}>Map in Analysis</button>
             <button type="button" onClick={() => onAnalyze({
               title: 'OpenFOAM cell distribution', evaluateOnOpen: true,
-              spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+              spec: { kind: 'cells', source: analysisSource, frame,
                 expressions: [firstExpression, ...otherExpressions],
                 distribution: { index: report.rows.findIndex(r => !r.error), bins: 16 } },
             })}>Distribution in Analysis</button>
@@ -447,7 +460,7 @@ export function CellEvaluation({
           {!qualityOnly && report.quantile_method && <p>{report.quantile_method}.</p>}
           {!qualityOnly && onAnalyze && firstExpression && <button type="button" onClick={() => onAnalyze({
             title: 'OpenFOAM cell calculations',
-            spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+            spec: { kind: 'cells', source: analysisSource, frame,
               expressions: [firstExpression, ...otherExpressions] },
             report: { kind: 'cells', cells: report },
           })}>Open in Analysis</button>}

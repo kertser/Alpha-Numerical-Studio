@@ -199,11 +199,12 @@ def test_physics_rans_survives_study_settings_and_reopen(tmp_path):
         assert foam.requires_foundation14("2D", dict(closure="realizable_k_epsilon"))
 
 
-def test_parallel_transient_channel_foundation_14(tmp_path):
+@pytest.mark.parametrize(("version", "processes"), [("13", 1), ("14", 2)])
+def test_transient_foundation_channel(tmp_path, version, processes):
     from studio.engineering import foam
     from web.scene import Scene, render_data
-    if "14" not in foam.choices():
-        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    if version not in foam.choices():
+        pytest.skip(f"OpenFOAM Foundation {version} is not installed")
     path = tmp_path/"pulse"
     with Service.blank(path) as service:
         a = Author(service)
@@ -218,7 +219,7 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         study = a.science()["study"]
         numerics = dict(linear_tolerance=1e-9, linear_iterations=300, nonorthogonal=1,
                         pressure_correctors=3, outer_correctors=1)
-        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version="14", processes=2,
+        a.edit("flow-backend", study=study, backend="openfoam", cell_size_m=.001, version=version, processes=processes,
                numerics=numerics)
         a.edit("configure-time", study=study, interval="1[s]", outputs=3, substeps=5, bdf="1")
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
@@ -226,9 +227,9 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
     with Service(path) as service:
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
-        assert result["foam"]["version"] == "14"
-        assert result["environment"]["processes"] == 2
-        assert a.science()["foam"]["processes"] == 2
+        assert result["foam"]["version"] == version
+        assert result["environment"]["processes"] == processes
+        assert a.science()["foam"]["processes"] == processes
         assert result["criteria"]["lin_tol"] == 1e-9
         assert result["criteria"]["lin_maxit"] == 300
         assert result["criteria"]["pressure_correctors"] == 3
@@ -279,6 +280,22 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         assert drop["samples"][-1]["value"] == pytest.approx(result["foam"]["flow_balance"]["pressure_drop_Pa"])
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         blob = service.artifact(addr)
+        native = result["foam"]["cell_frames"]
+        assert [sample["time_s"] for sample in native] == [1., 2., 3.]
+        assert len({sample["cell_hash"] for sample in native}) == 3
+        cell_query = dict(kind="cells", source=spec["source"], expressions=["speed", "p"],
+                          distribution=dict(index=0, bins=8))
+        early, final = [a.call("evaluate-analysis", spec=dict(cell_query, frame=index))["cells"] for index in (0, 2)]
+        assert early["source"] == entries[0]["source"] and final["source"] == entries[2]["source"]
+        assert [early["cell_hash"], final["cell_hash"]] == [native[0]["cell_hash"], native[2]["cell_hash"]]
+        assert early["time_directory"] == "1" and final["time_directory"] == "3"
+        assert early["distribution"]["values_sha256"] != final["distribution"]["values_sha256"]
+        assert sum(early["distribution"]["intervals"]) == pytest.approx(.001)
+        assert early["rows"][1]["weighted_mean"] > final["rows"][1]["weighted_mean"]
+        direct = a.call("cell-evaluation", **dict(spec["source"], expressions=["speed", "p"], frame=0))
+        assert direct["rows"] == early["rows"]
+        with pytest.raises(Error, match="native-cell-frame-unavailable"):
+            a.call("evaluate-analysis", spec=dict(cell_query, frame=10))
         with solution_archive(blob, source) as sol:
             centre = np.logical_and(np.isclose(sol.topo.nodes[:,0], .05), np.isclose(sol.topo.nodes[:,1], .005))
             speeds = [sol.arrays(i)["velocity"][centre, 0].item() for i in range(len(entries))]
