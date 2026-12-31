@@ -148,7 +148,7 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'missing-sweep-frame') return 'The latest cases have no archived output at this time or frequency.'
   if (p?.error === 'sweep-study-incompatible')
-    return 'Use a stationary Elmer study, transient heat or species, or 3D linear structural dynamics or harmonic response on fixed native geometry.'
+    return 'Sweep on fixed native geometry supports stationary Elmer, transient heat and species, 3D linear structures, and frequency-domain pressure acoustics.'
   if (p?.error === 'stale-report')
     return 'This report changed in another window. Refresh the list and reopen it before saving.'
   if (p?.error === 'report-section-changed')

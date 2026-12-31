@@ -476,6 +476,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                        for axis, amplitude in zip("xyz", np.hypot(array[:, :3], array[:, 3:]).T, strict=True)},
                     "Cycle peak vector norm · Nodal maximum": float(peak.max()),
                 }
+            if intent.get("sweep") and primary == "acoustic_phasor":
+                minimum, maximum = float(scalar.min()), float(scalar.max())
+                entry["harmonic_pressure"] = {
+                    "Amplitude · Nodal maximum": maximum,
+                    "Amplitude · Nodal minimum": minimum,
+                    "RMS · Nodal maximum": maximum / np.sqrt(2),
+                    "RMS · Nodal minimum": minimum / np.sqrt(2),
+                }
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
             if ring_basis:

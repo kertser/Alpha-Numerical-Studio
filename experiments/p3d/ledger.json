@@ -3838,15 +3838,15 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Parametric sweep and Results > Parametric response",
-   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
-   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png and experiments/p3d/design-review/harmonic-sweep.png",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs and experiments/p3d/test_sweep.py::test_acoustic_sweep_compares_pressure_amplitude_and_rms and experiments/p3d/test_engineering_tutorials.py::test_silencer_chamber_sweep",
+   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png and experiments/p3d/design-review/harmonic-sweep.png and experiments/p3d/design-review/silencer-sweep.png",
    "implementation": [
     "studio/engineering/sweeps.py",
     "web/src/SweepPanel.tsx",
     "web/src/SweepResponse.tsx",
     "web/src/sweepData.ts"
    ],
-   "limitation": "Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature averages, energy and capacitance. Transient Elmer heat, fixed-mesh single-species transport and 3D linear solid dynamics compare original frames at common physical times with the submitted schedule for each case. Structural responses include native displacement and stress extrema. 3D linear elastic frequency studies compare component amplitudes and cycle peak vector norms at shared native frequencies. Arbitrary expressions, adaptive sampling and transient multiphysics sweeps remain open."
+   "limitation": "Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature averages, energy and capacitance. Transient Elmer heat, fixed-mesh single-species transport and 3D linear solid dynamics compare original frames at common physical times with the submitted schedule for each case. Structural responses include native displacement and stress extrema. 3D linear elastic frequency studies compare component amplitudes and cycle peak vector norms at shared native frequencies. Arbitrary expressions, adaptive sampling and transient multiphysics sweeps remain open. Planar and spatial pressure acoustics compare nodal peak and RMS pressure at shared archived frequencies. The expansion chamber lesson repairs assignments on the 40 mm case and verifies outlet amplitude against a plane-wave transfer model."
   },
   "node:study.solvers": {
    "main": {
@@ -8768,15 +8768,15 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Parametric sweep and Results > Parametric response",
-   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
-   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png and experiments/p3d/design-review/harmonic-sweep.png",
+   "scientific": "experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs and experiments/p3d/test_sweep.py::test_acoustic_sweep_compares_pressure_amplitude_and_rms and experiments/p3d/test_engineering_tutorials.py::test_silencer_chamber_sweep",
+   "interaction": "experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png and experiments/p3d/design-review/harmonic-sweep.png and experiments/p3d/design-review/silencer-sweep.png",
    "implementation": [
     "studio/engineering/sweeps.py",
     "web/src/SweepPanel.tsx",
     "web/src/SweepResponse.tsx",
     "web/src/sweepData.ts"
    ],
-   "limitation": "Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature averages, energy and capacitance. Transient Elmer heat, fixed-mesh single-species transport and 3D linear solid dynamics compare original frames at common physical times with the submitted schedule for each case. Structural responses include native displacement and stress extrema. 3D linear elastic frequency studies compare component amplitudes and cycle peak vector norms at shared native frequencies. Arbitrary expressions, adaptive sampling and transient multiphysics sweeps remain open."
+   "limitation": "Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature averages, energy and capacitance. Transient Elmer heat, fixed-mesh single-species transport and 3D linear solid dynamics compare original frames at common physical times with the submitted schedule for each case. Structural responses include native displacement and stress extrema. 3D linear elastic frequency studies compare component amplitudes and cycle peak vector norms at shared native frequencies. Arbitrary expressions, adaptive sampling and transient multiphysics sweeps remain open. Planar and spatial pressure acoustics compare nodal peak and RMS pressure at shared archived frequencies. The expansion chamber lesson repairs assignments on the 40 mm case and verifies outlet amplitude against a plane-wave transfer model."
   },
   "node:plot.pointgraph": {
    "main": {
@@ -19940,8 +19940,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
-   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history",
-   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d and experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png",
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_engineering_tutorials.py::verify_silencer_history and experiments/p3d/test_sweep.py::test_acoustic_sweep_compares_pressure_amplitude_and_rms and experiments/p3d/test_engineering_tutorials.py::test_silencer_chamber_sweep",
+   "interaction": "web/qualify-authoring.mjs PROJECT acpr or duct2d and experiments/p3d/design-review/acoustic-vector.png and experiments/p3d/design-review/acoustic-intensity.png and experiments/p3d/design-review/silencer-sweep.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19951,7 +19951,7 @@
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Finite-radius angular spectra on a closed spherical boundary. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
+   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Finite-radius angular spectra on a closed spherical boundary. Also planar quadratic duct with sound-soft termination. Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density. Planar and spatial pressure acoustics compare nodal peak and RMS pressure at shared archived frequencies. The expansion chamber lesson repairs assignments on the 40 mm case and verifies outlet amplitude against a plane-wave transfer model."
   },
   "node:tds.tp": {
    "main": {
@@ -32790,8 +32790,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics and Results > Pressure fields",
-   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_sphere.py",
-   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/scattered-level.png",
+   "scientific": "experiments/p3d/test_acoustics.py and experiments/p3d/test_sphere.py and experiments/p3d/test_sweep.py::test_acoustic_sweep_compares_pressure_amplitude_and_rms and experiments/p3d/test_engineering_tutorials.py::test_silencer_chamber_sweep",
+   "interaction": "web/qualify-acoustics.mjs and experiments/p3d/design-review/scattered-level.png and experiments/p3d/design-review/silencer-sweep.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/core/physics.py",
@@ -32800,7 +32800,7 @@
     "web/src/Science.tsx",
     "web/src/Dataset.tsx"
    ],
-   "limitation": "Planar and 3D frequency-domain pressure. Spherical radiation, exterior receivers and plane-wave scattering require 3D. No transient acoustics."
+   "limitation": "Planar and 3D frequency-domain pressure. Spherical radiation, exterior receivers and plane-wave scattering require 3D. No transient acoustics. Planar and spatial pressure acoustics compare nodal peak and RMS pressure at shared archived frequencies. The expansion chamber lesson repairs assignments on the 40 mm case and verifies outlet amplitude against a plane-wave transfer model."
   },
   "register:P8": {
    "r0": {

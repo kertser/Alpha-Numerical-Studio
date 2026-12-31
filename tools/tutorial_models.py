@@ -602,7 +602,11 @@ TUTORIALS = {
          "Evaluate Outlet active intensity. Compare the x component at 286 Hz (0.243 mW/m²) and 572 Hz (1.21 mW/m²).",
          "Show 572 Hz. Choose Integral and mean for active intensity x. Select Boundaries and click the outlet edge. "
          "Expect 48.4 µW/m of depth. Compare with the inlet using the same x direction.",
-         "Reduce the expansion ratio, rebuild and compare the outlet response at the same frequencies."),
+         "In Study choose Run all cases. The 40 mm chamber case requires a selection review. Open Repair selections, "
+         "then assign Air to the duct, Pressure to the left edge and Plane Wave Radiation to the right edge. "
+         "Save case assignments and run that case again.",
+         "In Results compare the nodal pressure-amplitude minima at 286 Hz. They show the standing-wave lows "
+         "across the whole duct. Use Outlet pressure response in each case to compare the outlet amplitudes."),
         "silencer", "Intermediate", "Engineering tutorials",
     ),
     "copper-link": Tutorial(
@@ -1725,6 +1729,8 @@ def author(service, key):
         assign("acpr.pwr", right)
         edit("configure-frequency", study=study,
              frequencies=[f"{f}[Hz]" for f in (100, 200, 286, 350, 450, 572, 650)])
+        edit("configure-sweep", study=study, mode="cartesian",
+             axes=[dict(name="chamberHalfHeight", values=["60[mm]", "40[mm]"])])
     elif key in ("wall", "nonlinear-wall"):
         if key == "nonlinear-wall":
             edit("define", kind="func.interp", name="wallK", argument="temperature", argument_unit="K",

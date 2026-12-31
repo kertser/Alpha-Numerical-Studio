@@ -1547,6 +1547,17 @@ def record_sweep_response(rows):
                        "transient multiphysics sweeps remain open.")
 
 
+def record_acoustic_sweep(rows):
+    for key in ("node:study.sweep", "node:plot.globalgraph", "node:physics.acpr", "register:P7"):
+        row = rows[key]
+        row["scientific"] += (" and experiments/p3d/test_sweep.py::test_acoustic_sweep_compares_pressure_amplitude_and_rms"
+                              " and experiments/p3d/test_engineering_tutorials.py::test_silencer_chamber_sweep")
+        row["interaction"] += " and experiments/p3d/design-review/silencer-sweep.png"
+        row["limitation"] += (" Planar and spatial pressure acoustics compare nodal peak and RMS pressure at shared archived "
+                              "frequencies. The expansion chamber lesson repairs assignments on the 40 mm case and verifies "
+                              "outlet amplitude against a plane-wave transfer model.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2150,6 +2161,7 @@ def inventory(main, extended, baseline):
     record_interface_emitters(ledger["rows"])
     record_independent_source_spectra(ledger["rows"])
     record_spatial_report_figures(ledger["rows"])
+    record_acoustic_sweep(ledger["rows"])
     return ledger
 
 

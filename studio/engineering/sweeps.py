@@ -16,8 +16,11 @@ def series_quantity(model):
     interfaces = tuple(node.kind for node in builder.physics_nodes(model))
     linear_solid = (interfaces == ("physics.solid",) and component.get("sdim") == "3D"
                     and not component.child("physics.solid").get("nlgeom"))
-    if study.child("study.freq") and linear_solid:
-        return "freq", "displacement_amplitude"
+    if study.child("study.freq"):
+        if linear_solid:
+            return "freq", "displacement_amplitude"
+        if interfaces == ("physics.acpr",) and component.get("sdim") in ("2D", "3D"):
+            return "freq", "pressure_amplitude"
     if (step := study.child("study.time")) and "motion" not in step.meta:
         field = "displacement_norm" if linear_solid else {
             ("physics.ht",): "T", ("physics.tds",): "concentration",
@@ -403,6 +406,9 @@ def response_measures(point, result):
     if response := result.get("harmonic_displacement"):
         for name, value in response.items():
             metrics.append(dict(name="Displacement · "+name, unit="m", value=value))
+    if response := result.get("harmonic_pressure"):
+        for name, value in response.items():
+            metrics.append(dict(name="Acoustic pressure · "+name, unit="Pa", value=value))
     for field in result["fields"]:
         name = field["name"]
         region = fields.selection(field)

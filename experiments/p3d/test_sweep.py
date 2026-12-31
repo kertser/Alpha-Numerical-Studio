@@ -193,6 +193,49 @@ def test_harmonic_solid_sweep_compares_shared_frequency(tmp_path):
             a.call("sweep-response", study=study, revision=revision, time_s=.1)
 
 
+@pytest.mark.parametrize("dimension", ("2D", "3D"))
+def test_acoustic_sweep_compares_pressure_amplitude_and_rms(tmp_path, dimension):
+    with Service.blank(tmp_path/"acoustic-sweep") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="1[m]", h="50[mm]")
+        else:
+            a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
+        a.edit("parameters", rows=[dict(name="lowFrequency", expr="100[Hz]"),
+                                    dict(name="inletPressure", expr="1[Pa]")])
+        a.prepare()
+        a.interface("acpr")
+        a.assign("material", [1], library="Air")
+        ends = sorted(a.shape["entities"]["boundary"], key=lambda face: face["bounds"][0]+face["bounds"][3])
+        a.assign("acpr.pressure", [ends[0]["number"]], p0="inletPressure")
+        a.assign("acpr.pwr", [ends[-1]["number"]])
+        a.size("50[mm]")
+        a.interface("freq")
+        study = a.science()["study"]
+        a.edit("configure-frequency", study=study, frequencies=["lowFrequency", "200[Hz]"])
+        a.edit("configure-sweep", study=study, mode="paired", axes=[
+            dict(name="inletPressure", values=["1[Pa]", "2[Pa]"]),
+            dict(name="lowFrequency", values=["100[Hz]", "150[Hz]"]),
+        ])
+        for index, hz in enumerate((100., 150.)):
+            job = run_job(a, "solve-sweep-case", study=study, case=index)
+            assert job["intent"]["output_schedule"] == dict(kind="frequency", coordinates=[hz, 200.])
+            assert job["result"]["returncode"] == 0
+        report = a.call("sweep-response", study=study, revision=a.base)
+        assert report["frequencies_Hz"] == [100., 150., 200.] and report["frequency_Hz"] == 200.
+        for amplitude, point in enumerate(report["points"], 1):
+            assert point["source"]["quantity"]["field"] == "pressure_amplitude"
+            assert point["source"]["quantity"]["frame"] == 1
+            measures = {item["name"]: item["value"] for item in point["measures"]}
+            for extreme in ("minimum", "maximum"):
+                assert measures[f"Acoustic pressure · Amplitude · Nodal {extreme}"] == pytest.approx(amplitude, rel=1e-3)
+                assert measures[f"Acoustic pressure · RMS · Nodal {extreme}"] == pytest.approx(amplitude/math.sqrt(2), rel=1e-3)
+        partial = a.call("sweep-response", study=study, revision=a.base, frequency_Hz=150)["points"]
+        assert not partial[0]["measures"] and "source" not in partial[0]
+        assert partial[1]["source"]["quantity"]["frame"] == 0
+
+
 def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
     root = tmp_path / "sweep"
     with Service.blank(root) as service:

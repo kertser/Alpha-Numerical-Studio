@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error, digest
+from studio.engineering.contracts import Error, digest, uid
 from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 from tools.tutorial_models import TUTORIALS, author
@@ -223,6 +223,61 @@ def test_engineering_lesson(tmp_path, key, check):
         if key == "silencer":
             verify_silencer_history(editor, job)
         check(project)
+
+
+def test_silencer_chamber_sweep(tmp_path):
+    import time
+
+    with Service.blank(tmp_path/"silencer") as service:
+        author(service, "silencer")
+        a = Author(service)
+        study = a.science()["study"]
+        measurements = []
+        for index, area_ratio in enumerate((3., 2.)):
+            if index == 1:
+                received = a.call("solve-sweep-case", base=a.base, key=uid(), study=study, case=index)
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    failed = a.call("run", run=received["run"])
+                    if failed["status"] not in ("queued", "running"):
+                        break
+                    time.sleep(.2)
+                assert failed["status"] == "failed" and failed["failure"]["code"] == "sweep-assignment-review"
+                review = a.call("sweep-review", run=received["run"])
+                boundaries = review["build"]["entities"]["boundary"]
+                selections = {}
+                for row in review["rows"]:
+                    if row["kind"] == "material":
+                        entity, = review["build"]["entities"]["domain"]
+                    else:
+                        x = {"acpr.pressure": 0., "acpr.pwr": .6}[row["kind"]]
+                        entity, = [edge for edge in boundaries if np.allclose([edge["bounds"][0], edge["bounds"][3]], x)]
+                    selections[row["node"]] = [entity["number"]]
+                assert set(row["kind"] for row in review["rows"]) == {"material", "acpr.pressure", "acpr.pwr"}
+                assert a.call("save-sweep-repair", base=a.base, key=uid(), run=received["run"],
+                              previous=0, selections=selections) == {"case": 1, "version": 1}
+            job = run_job(a, "solve-sweep-case", study=study, case=index)
+            frame = job["result"]["series"][2]
+            field = next(item for item in frame["fields"] if item["name"] == "acoustic_phasor")
+            source = dict(run=job["run"], revision=frame["source"]["revision"], artifact=frame["source"]["artifact"],
+                          frame=2, mesh=field["mesh"], field="acoustic_phasor",
+                          checksum=field["hash"], name="Magnitude", derived=True)
+            measured = a.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                              start_m=[.58, 0., 0.]))["primary"]["samples"][0]["value"]
+            def section(length, ratio):
+                phase = 2 * np.pi * 286 * length / 343.2
+                c, s = np.cos(phase), 1j * np.sin(phase)
+                return np.array([[c, s / ratio], [s * ratio, c]])
+            transfer = section(.15, 1) @ section(.3, area_ratio) @ section(.15, 1) @ [1, 1]
+            assert measured == pytest.approx(1 / abs(transfer[0]), rel=.08)
+            measurements.append(measured)
+        assert measurements[1] > measurements[0] + .1
+        report = a.call("sweep-response", study=study, revision=a.base, frequency_Hz=286)
+        assert [point["source"]["quantity"]["frame"] for point in report["points"]] == [2, 2]
+        assert [point["parameters"]["chamberHalfHeight"] for point in report["points"]] == ["60[mm]", "40[mm]"]
+        assert [point["repair"] for point in report["points"]] == [0, 1]
+        assert all(point["measures"] for point in report["points"])
+        print("Silencer outlet amplitudes at 286 Hz (Pa):", measurements)
 
 
 def test_laminated_spreader(tmp_path):
