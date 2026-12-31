@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ToolOptions } from './EngineeringForm'
 import type { VolumeCropBounds, VolumeGrid } from './scene'
-import { overlapsVolume, validVolumeCrop, volumeBounds } from './volumeCrop'
+import { overlapsVolume, validVolumeCrop, volumeBounds } from './volumeCropBounds'
 
 export function VolumeCrop({ grid, crop, apply }: {
   grid: VolumeGrid; crop?: VolumeCropBounds | null; apply: (bounds?: VolumeCropBounds) => void

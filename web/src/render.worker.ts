@@ -8,7 +8,7 @@ import { matchesStreamlines, readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
 import { edgeSymbolAnchors, symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
-import { overlapsVolume } from './volumeCrop'
+import { overlapsVolume } from './volumeCropBounds'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
 let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any

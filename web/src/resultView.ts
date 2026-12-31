@@ -3,7 +3,7 @@ import { validIntervals } from './isolines.ts'
 import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
 import { validAnimationSettings, type AnimationSettings } from './animationPng.ts'
-import { validVolumeCrop } from './volumeCrop.ts'
+import { validVolumeCrop } from './volumeCropBounds.ts'
 
 type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow' | 'volumeStyle'>
 export type ResultAppearance = { camera?: Camera; style?: ResultStyle; animation?: AnimationSettings }
