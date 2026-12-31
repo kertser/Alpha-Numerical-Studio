@@ -63,7 +63,7 @@ import { uploadCad } from './cadUpload'
 import { readFieldPreferences, type FieldPreferences } from './fieldCatalogue'
 import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
-import { matchesStreamlines, type ParticlePath, type NodeLocation, type StreamlineOverlay } from './scene'
+import { matchesStreamlines, sameQuantity, type ParticlePath, type NodeLocation, type StreamlineOverlay } from './scene'
 import { RepairViewport, refreshRepair, type CaseRepair, type CaseReview } from './SweepRepair'
 import type { FlowDraft } from './FlowBackend'
 import {
@@ -123,6 +123,23 @@ import { DisplayControls } from './Display'
 import './cad.css'
 
 type Level = NamedSelection['level']
+type EditorOrigin = {
+  parent?: EditorOrigin
+  context?: Context
+  focus: string
+  panel: Panel
+  revision: number
+  build?: string
+  level: Level
+  picked: number[]
+  chosen: string[]
+  range: string
+  object: string
+  run: string
+  layer?: Layer
+  meshView?: ResultView
+  opener?: string
+}
 export type { CadSnapshot }
 const names = { ...labels, jobs: 'Selection', data: 'Measurements', view: 'Geometry view' }
 const uid = () => crypto.randomUUID().replaceAll('-', '')
@@ -362,6 +379,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [inputError, inputProblem] = useState('')
   const [sending, send] = useState(false)
   const navigationTick = useRef(0)
+  const editorOrigin = useRef<EditorOrigin | undefined>(undefined)
+  const restoredOpener = useRef<string | undefined>(undefined)
+  const meshView = useRef<ResultView | undefined>(undefined)
+  const meshReturn = useRef<{ layer: Layer; view: ResultView } | undefined>(undefined)
+  const rememberMeshView = useCallback((view: ResultView) => { meshView.current = view }, [])
   const [tick, reload] = useState(0)
   const pending = useRef(false)
   const uploadController = useRef<AbortController | null>(null)
@@ -866,7 +888,67 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         scientific?.area === 'Results') return
     restorePreparedGeometry()
   }, [info])
-  function go(id: string, fresh?: CadNode, field?: string) {
+  function rememberEditor(opener?: string) {
+    const mesh = asset && !asset.source && meshView.current
+    const plot = asset?.source && lastResult?.layer.run === asset.run && lastResult.layer.artifact === asset.artifact &&
+      sameQuantity(lastResult.layer.source, asset.source) ? lastResult : undefined
+    editorOrigin.current = {
+      parent: editorOrigin.current, context: scientific, focus, panel: active,
+      revision: base, build: scene?.build, level, picked, chosen, range: rangeStart.current,
+      object: treeObject, run, layer: plot?.layer ?? asset,
+      meshView: mesh && mesh.layer.run === asset?.run && mesh.layer.artifact === asset.artifact &&
+        mesh.layer.worst === asset.worst ? mesh : undefined,
+      opener,
+    }
+  }
+  function returnFromEditor() {
+    inputProblem('')
+    setDirty(false)
+    setBoundaryDraft(undefined)
+    previewEmitter(undefined)
+    resetDraft((n) => n + 1)
+    navigationTick.current++
+    disarm()
+    const origin = editorOrigin.current
+    editorOrigin.current = origin?.parent
+    restoredOpener.current = origin?.opener
+    if (origin && byId(origin.focus) && (!origin.context?.node || byId(origin.context.node))) {
+      const sameRevision = origin.revision === base
+      set(origin.level, sameRevision && origin.build === scene?.build ? origin.picked : [])
+      if (sameRevision) {
+        chooseNodes(origin.chosen)
+        rangeStart.current = origin.range
+        showTreeObject(origin.object)
+      }
+      select(origin.focus)
+      reveal(origin.focus)
+      openScience(origin.context)
+      if (origin.context?.area === 'Results' || origin.layer?.source || (sameRevision && origin.layer)) {
+        inspectRun(origin.run)
+        if (origin.layer && origin.meshView) meshReturn.current = { layer: origin.layer, view: origin.meshView }
+        showAsset(origin.layer)
+        geometryWanted.current = false
+      } else updateWorkspace(origin.context?.area)
+      activate(origin.panel)
+      if (!origin.opener) requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[role=tree] [aria-selected=true]')?.focus(),
+      )
+      return
+    }
+    if (!scientific || !info) return
+    const owner = info.species?.find((item) => item.node === (scientific.species ||
+      info.rows.find((row) => row.node === scientific.node)?.species_interface))
+    const target = owner && byId(owner.node) || (scientific.node && byId(byId(scientific.node)?.parent || ''))
+    if (target && areaOf(target.kind) === scientific.area) {
+      select(target.node)
+      reveal(target.node)
+    }
+    if (scientific.input !== 'solver') set(level)
+    openScience({ area: scientific.area, family: owner ? 'tds' : scientific.family,
+      node: target && areaOf(target.kind) === scientific.area ? target.node : undefined })
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[role=tree] [aria-selected=true]')?.focus())
+  }
+  function go(id: string, fresh?: CadNode, field?: string, opener?: string) {
     if (byId(id)?.kind === 'params') {
       openSheet()
       return false
@@ -877,6 +959,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const target = fresh || byId(id)
     if (target) {
       const area = areaOf(target.kind)
+      if (!fresh) {
+        restoredOpener.current = undefined
+        if (opener || (scientific?.area === 'Results' && area !== 'Results')) rememberEditor(opener)
+        else editorOrigin.current = undefined
+      }
       const family = target.kind.match(
         /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
       )?.[1]
@@ -1120,6 +1207,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       const togglePhysics = (change?.op === 'enable' || change?.op === 'disable') && !!info?.physics_lifecycle?.[change.node]
       if (togglePhysics && scientific?.area === 'Study' && info?.study) next = info.study
       const updated = await refresh(next, true)
+      if (updated && scientific?.input === 'solver' && change &&
+          ['configure-solver', 'configure-flow', 'flow-backend', 'configure-trace', 'configure-optics'].includes(change.op)) {
+        openScience(scientific)
+      }
       if (change?.op === 'configure-sweep') editSweep(change.study)
       flag('')
       set(level)
@@ -1787,6 +1878,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     const sameSolver =
       context.input === 'solver' && scientific?.input === 'solver' && scientific.node === context.node
     if (!sameSolver && !resolveDraft()) return false
+    if (!sameSolver) {
+      restoredOpener.current = undefined
+      if ((context.input && context.input !== 'monitor') || context.duplicate || context.retarget) {
+        if (context.input !== 'solver' || scientific?.input !== 'solver') rememberEditor(context.opener)
+      } else editorOrigin.current = undefined
+    }
     navigationTick.current++
     const component = info?.component || geom?.component
     const anchorKind = context.area === 'Mesh' ? 'mesh' : 'materials'
@@ -2079,7 +2176,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           subject.node))?.node
       const existing = (!s.level || s.kind.endsWith('.init') || s.kind === 'mesh.bl') &&
         info?.rows.find((r) => r.kind === s.kind && (!dualSpecies || r.species_interface === species))
-      if (existing) go(existing.node)
+      if (existing) go(existing.node, undefined, undefined, 'input-' + s.kind)
       else
         route({
           area: areaOf(s.kind),
@@ -3308,6 +3405,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const inspect = (
     <PropertyEditor>
+      {editorOrigin.current?.context?.area === 'Results' && (
+        <div className="pad"><button onClick={returnFromEditor}>Back to plot</button></div>
+      )}
       <PropertyHeader title={kind ? lib?.kinds.find((k) => k.kind === kind)?.title || 'New feature' : node.kind === 'root' ? projectTitle : node.label} context={<>
           {kind ? 'Add to ' + label(node.component!) + ' / ' + node.label : node.tag} {node.dimension}{' '}
           {geom?.unit}{' '}
@@ -4574,8 +4674,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       client={client}
       close={returnToGeometry}
       restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored :
+        asset === meshReturn.current?.layer ? meshReturn.current.view :
         locator?.layer === asset ? undefined : referenceView ?? compareField(lastResult, asset)}
       save={saveResult}
+      rememberMesh={rememberMeshView}
       openSavedPlot={openSavedPlot}
       savedPlotChanged={() => refreshPlots(value => value + 1)}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
@@ -5081,7 +5183,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 }}
                 parameters={snap.parameters}
                 actions={actions}
-                navigate={(id, field) => go(id, undefined, field)}
+                navigate={(id, field, opener) => go(id, undefined, field, opener)}
+                sizeDomain={(domain, opener) => route({ area: 'Mesh', input: 'local.size', domainToRefine: domain, opener })}
                 sizeNativeWall={boundary => {
                   const existing = info.rows?.find(row => row.kind === 'local.size' && !row.review
                     && row.selection?.level === 'boundary' && row.selection.entities.length === 1
@@ -5119,6 +5222,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 chooseDose={chooseDose}
                 calculateDose={calculateDose}
                 returnPlot={!asset && !!lastResult && scientific.area !== 'Results' ? returnToPlot : undefined}
+                editorBack={editorOrigin.current?.context?.area === 'Results' ? 'Back to plot' :
+                  scientific.input === 'solver' || editorOrigin.current ? 'Back' : undefined}
+                restoreOpener={restoredOpener.current}
                 particleControls={{ particleView, saveParticleView, referenceCache, visibleRun: asset?.source?.run }}
                 shortcuts={{ fieldPreferences, saveFieldPreferences }}
                 onAnalyze={openAnalysis}
@@ -5134,21 +5240,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                     setAutoPlotRun('')
                   }
                 }}
-                cancel={() => {
-                  inputProblem('')
-                  setDirty(false)
-                  const owner = info.species?.find((item) => item.node === (scientific.species ||
-                    info.rows.find((row) => row.node === scientific.node)?.species_interface))
-                  if (owner) {
-                    select(owner.node)
-                    reveal(owner.node)
-                  }
-                  openScience({ area: scientific.area, family: owner ? 'tds' : scientific.family, node: owner?.node })
-                  resetDraft((n) => n + 1)
-                  requestAnimationFrame(() =>
-                    document.querySelector<HTMLElement>('[role=tree] [aria-selected=true]')?.focus(),
-                  )
-                }}
+                cancel={returnFromEditor}
                 dirty={setDirty}
                 materialDraftChanged={dirty}
                 previewEmitter={previewEmitter}

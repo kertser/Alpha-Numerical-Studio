@@ -783,6 +783,23 @@ def record_mesh_metrics(rows):
                           "These geometric scores exclude midside nodes and do not replace archived minSICN.")
 
 
+def record_editor_return(rows):
+    rows["node:study"].update(state="Partially qualified", ui="Study > Preflight and Study > Configure solver",
+                              scientific="experiments/p3d/test_study_change.py and experiments/p3d/test_thermal_schedule.py",
+                              implementation=["studio/engineering/science.py"],
+                              limitation="Native Study settings and readiness checks use the selected step. General multi-study sequencing remains open.")
+    for key, screenshot, scope in (
+        ("node:study.solvers", "return-study.png", "Back restores the owning Study when leaving solver settings."),
+        ("node:study", "return-preflight.png", "Cancel returns to the exact step and source diagnostic after Fix."),
+        ("register:M3", "return-mesh.png", "Cancel from a cell's local-size editor restores the same mesh and isolated histogram range."),
+        ("node:results", "return-result.png", "Back to plot restores the archived frame, camera and cut after inspecting an input."),
+    ):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "web/src/CadStudio.tsx", "web/src/Science.tsx"]))
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + "experiments/p3d/design-review/" + screenshot
+        row["limitation"] += " " + scope
+
+
 def record_saved_plot_views(rows):
     evidence = "experiments/p3d/design-review/saved-plot-views.png"
     implementations = ["studio/engineering/plots.py", "web/src/ProjectPlot.tsx", "web/src/SavedPlotList.tsx"]
@@ -2554,6 +2571,7 @@ def inventory(main, extended, baseline):
     record_independent_species(ledger["rows"])
     record_species_comparison(ledger["rows"])
     record_cartesian_grids(ledger["rows"])
+    record_editor_return(ledger["rows"])
     return ledger
 
 

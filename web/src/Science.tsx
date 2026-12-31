@@ -407,7 +407,8 @@ type Props = {
   context: Context
   parameters: SymbolRow[]
   actions: Action[]
-  navigate: (id: string, field?: string) => void
+  navigate: (id: string, field?: string, opener?: string) => void
+  sizeDomain: (domain: number, opener: string) => void
   sizeNativeWall: (boundary: number) => void
   nativeMeshReference?: NativeMeshReference
   pinNativeMesh: (reference?: NativeMeshReference) => void
@@ -425,6 +426,8 @@ type Props = {
   displayedSource?: FieldSource | null
   problem: string
   cancel: () => void
+  editorBack?: string
+  restoreOpener?: string
   dirty: (value: boolean) => void
   materialDraftChanged: boolean
   show: (layer?: Layer, location?: import('./scene').NodeLocation) => void
@@ -474,6 +477,8 @@ export type Context = {
   node?: string
   field?: string
   wallToRefine?: number
+  domainToRefine?: number
+  opener?: string
 }
 
 const archiveDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
@@ -643,6 +648,7 @@ export function Science({
   parameters,
   actions,
   navigate,
+  sizeDomain,
   sizeNativeWall,
   nativeMeshReference, pinNativeMesh, nativeMeshReview, closeNativeMeshReview,
   pick,
@@ -657,6 +663,8 @@ export function Science({
   displayedSource,
   dirty,
   cancel,
+  editorBack,
+  restoreOpener,
   problem,
   level,
   picked,
@@ -696,6 +704,18 @@ export function Science({
 
   const [job, setJob] = useState<Job>()
   const [archiveError, setArchiveError] = useState('')
+  const editor = useRef<HTMLDivElement>(null)
+  const focusedOpener = useRef('')
+  useEffect(() => {
+    if (!restoreOpener || focusedOpener.current === restoreOpener) return
+    const opener = CSS.escape(restoreOpener)
+    const button = editor.current?.querySelector<HTMLElement>(`[data-editor-opener="${opener}"], [data-command="${opener}"]`)
+    if (!button) return
+    const details = button.closest('details')
+    if (details) details.open = true
+    button.focus()
+    focusedOpener.current = restoreOpener
+  }, [restoreOpener, job])
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
   useEffect(() => {
@@ -1040,7 +1060,7 @@ export function Science({
     if (!info.ready || area === 'Model Wizard' || condition) return
     const spec = info.assignments.find((s) => s.kind === (context.input || saved?.kind))
     if (spec) {
-      start(spec, saved)
+      start(spec, saved, context.domainToRefine === undefined ? undefined : [context.domainToRefine])
       if (context.duplicate) dirty(true)
     } else if (context.input === 'define' || saved?.kind.startsWith('func.') || saved?.kind === 'variables')
       definition(saved)
@@ -1527,12 +1547,13 @@ export function Science({
   )
   return (
     <PropertyEditor
+      ref={editor}
       className="scientificInputs"
       onKeyDown={(e) => {
         if (
           e.key === 'Escape' &&
           !e.defaultPrevented &&
-          (def || form) &&
+          (def || form || editorBack) &&
           !(e.target as HTMLElement).closest('dialog')
         ) {
           e.preventDefault()
@@ -1557,7 +1578,9 @@ export function Science({
             focusReport()
           }} />, resultSlot)}
       <PropertyHeader title={(condition && condition.label) || saved?.label || area} context={`r${base}`}>
-        {returnPlot && !targetPick && <button onClick={returnPlot}>Back to plot</button>}
+        {editorBack && !targetPick && (!form && !def || editorBack === 'Back to plot') ?
+          <button onClick={cancel}>{editorBack}</button> :
+          returnPlot && !targetPick && <button onClick={returnPlot}>Back to plot</button>}
       </PropertyHeader>
       {targetPick && spec?.level && (
         <div ref={pickBar} tabIndex={-1} className="pad targetPick" role="region" aria-label="Pick assignment targets">
@@ -1598,7 +1621,8 @@ export function Science({
               .filter((r) => r.review)
               .map((r) => (
                 <div key={r.node}>
-                  <button disabled={locked || context.node === r.node} onClick={() => navigate(r.node)}>
+                  <button disabled={locked || context.node === r.node} data-editor-opener={'review-' + r.node}
+                    onClick={() => navigate(r.node, undefined, 'review-' + r.node)}>
                     {context.node === r.node ? 'Editing' : 'Reassign'} {r.label} ·{' '}
                     {r.review?.named || r.selection?.level} {r.review?.entities.join(', ')}
                   </button>
@@ -1710,7 +1734,8 @@ export function Science({
                 {info.rows
                   .filter((r) => r.kind === 'material')
                   .map((r) => (
-                    <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
+                    <button key={r.node} className="inputRow" data-editor-opener={'input-' + r.node}
+                      onClick={() => navigate(r.node, undefined, 'input-' + r.node)}>
                       {r.label} · {r.review ? 'Reassign' : 'Domain ' + r.selection?.entities.join(', ')}
                     </button>
                   ))}
@@ -2832,7 +2857,8 @@ export function Science({
                       </>
                     )
                     return s || d || info.defaults[r.node] ? (
-                      <button key={r.node} className="inputRow" onClick={() => navigate(r.node)}>
+                      <button key={r.node} className="inputRow" data-editor-opener={'input-' + r.node}
+                        onClick={() => navigate(r.node, undefined, 'input-' + r.node)}>
                         {text}
                       </button>
                     ) : (
@@ -3312,11 +3338,17 @@ export function Science({
                         const ref = info.issue_refs?.[i]
                         const target = ref?.node
                         const action = ref?.command && actions.find((a) => a.id === ref.command)
+                        const input = ref?.field ? info.rows.find((row) => row.node === target) : undefined
+                        const assignment = input && info.assignments.find((spec) => spec.kind === input.kind)
+                        const fields = assignment?.variants?.find((variant) => variant.key === input?.variant)?.fields ?? assignment?.fields
+                        const field = fields?.find((entry) => entry.key === ref?.field)?.label
                         return (
                           <p className="warning" key={i}>
                             {v}{' '}
+                            {field && !v.toLowerCase().includes(field.toLowerCase()) && <small>{field} </small>}
                             {target ? (
-                              <button onClick={() => navigate(target, ref.field || undefined)}>Fix</button>
+                              <button data-editor-opener={'fix-' + i} aria-label={field ? 'Fix ' + field : undefined}
+                                onClick={() => navigate(target, ref.field || undefined, 'fix-' + i)}>Fix</button>
                             ) : (
                               action && <ActionButton action={action} />
                             )}
@@ -3908,6 +3940,7 @@ export function Science({
                             reviewed && job.revision === base && info.domains.includes(cell.region)
                               ? info.assignments.find((spec) => spec.kind === 'local.size')
                               : undefined
+                          const opener = `size-${cell.region}-${cell.cell}`
                           return (
                             <div className="row wrap" key={i}>
                               <button onClick={() => layer(i)}>
@@ -3917,10 +3950,8 @@ export function Science({
                                 <button
                                   disabled={locked || !!running}
                                   aria-label={'Size domain ' + cell.region + ' for cell ' + cell.cell}
-                                  onClick={() => {
-                                    show(undefined)
-                                    start(localSize, undefined, [cell.region])
-                                  }}
+                                  data-editor-opener={opener}
+                                  onClick={() => sizeDomain(cell.region, opener)}
                                 >
                                   Local size…
                                 </button>
@@ -4230,6 +4261,7 @@ export function AssetView({
   owner,
   restore,
   save,
+  rememberMesh,
   openSavedPlot, savedPlotChanged,
   particlePath, streamlines, nodeLocation, clearLocation, onAnalyze,
 }: {
@@ -4248,6 +4280,7 @@ export function AssetView({
   close: () => void
   restore?: ResultView
   save?: (view: ResultView) => void
+  rememberMesh?: (view: ResultView) => void
   openSavedPlot: (view: ResultView) => void
   savedPlotChanged: () => void
   particlePath?: ParticlePath
@@ -4337,10 +4370,12 @@ export function AssetView({
     report(undefined)
     choose([])
   }
-  useEffect(() => {
-    if (!display.source || !manifest) return
+  function snapshotView(): ResultView {
     const { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle } = style
-    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle }, animation })
+    return { layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle }, animation }
+  }
+  useEffect(() => {
+    if (display.source && manifest) save?.(snapshotView())
   }, [display, manifest, style, poseKey, save, animation])
   return (
     <>
@@ -4456,6 +4491,7 @@ export function AssetView({
         setCamera={(c) => {
           camera.current = c
           if (display.source) setPose(c)
+          else rememberMesh?.(snapshotView())
         }}
         clearLocation={clearLocation}
         analyzePoint={display.source && !display.source.difference && !display.source.temporal && evaluation ? (start_m, end_m) => {

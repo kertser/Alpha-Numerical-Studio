@@ -3276,10 +3276,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Study > Preflight and Study > Configure solver",
+   "scientific": "experiments/p3d/test_study_change.py and experiments/p3d/test_thermal_schedule.py",
+   "interaction": "experiments/p3d/design-review/return-preflight.png",
+   "implementation": [
+    "studio/engineering/science.py",
+    "web/src/CadStudio.tsx",
+    "web/src/Science.tsx"
+   ],
+   "limitation": "Native Study settings and readiness checks use the selected step. General multi-study sequencing remains open. Cancel returns to the exact step and source diagnostic after Fix."
   },
   "node:study.stationary": {
    "main": {
@@ -3884,15 +3890,16 @@
    "state": "Partially qualified",
    "ui": "Study > Configure solver > Stationary coupling or individual physics",
    "scientific": "experiments/p3d/test_stack.py, experiments/p3d/test_ech.py, experiments/p3d/test_history.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack",
+   "interaction": "web/qualify-authoring.mjs PROJECT heated-stack and experiments/p3d/design-review/return-study.png",
    "implementation": [
     "studio/engineering/contracts.py",
     "studio/engineering/science.py",
     "studio/core/sif.py",
     "web/src/SolverPanel.tsx",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "web/src/CadStudio.tsx"
    ],
-   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing."
+   "limitation": "Outer iteration, tolerance and relaxation on stationary Elmer coupling and internal electrodes. Separate nonlinear tolerance and iteration limits per physics. No arbitrary solver keywords, prior solution selection or general solver sequence editing. Back restores the owning Study when leaving solver settings."
   },
   "node:study.solver": {
    "main": {
@@ -4077,16 +4084,18 @@
    "state": "Partially qualified",
    "ui": "Results > Add result",
    "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png and experiments/p3d/design-review/scientific-figure.png",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png and experiments/p3d/design-review/scientific-figure.png and experiments/p3d/design-review/return-result.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
     "web/src/fieldCatalogue.ts",
-    "web/src/figureExport.ts"
+    "web/src/figureExport.ts",
+    "web/src/CadStudio.tsx",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Back to plot restores the archived frame, camera and cut after inspecting an input."
   },
   "node:results.datasets": {
    "main": {
@@ -32625,7 +32634,7 @@
    "state": "Partially qualified",
    "ui": "Mesh > Build mesh > Native mesh quality > Isolate face range, Show mesh > Elements / Quality, and OpenFOAM > Cell calculations > Map in Analysis",
    "scientific": "tests/test_mesh_quality_inspector.py and tests/test_openfoam_complete.py and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_foam.py and web/src/scene.test.mjs and experiments/p3d/test_foam.py::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_foam_channel and experiments/p3d/test_engineering_tutorials.py::test_pin_insert and tests/test_phase2_meshing_and_kpis.py::test_physics_controlled_mesh_respects_workbench_local_size and experiments/p3d/test_engineering_tutorials.py::test_pin_insert",
-   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png and experiments/p3d/design-review/cell-quality.png and experiments/p3d/design-review/quality-section.png and experiments/p3d/design-review/mesh-reference.png and experiments/p3d/design-review/native-face-inspector.png and experiments/p3d/design-review/mesh-rebuild-comparison.png and experiments/p3d/design-review/native-face-range.png and experiments/p3d/design-review/pin-insert-gallery.png and experiments/p3d/design-review/native-wall-sizing.png and experiments/p3d/design-review/native-face-comparison.png and experiments/p3d/design-review/native-mesh-preflight-comparison.png and experiments/p3d/design-review/boundary-layer-quality.png",
+   "interaction": "experiments/p3d/completion-review/mesh.png and experiments/p3d/design-review/openfoam-boundary-faces.png and experiments/p3d/design-review/cell-quality.png and experiments/p3d/design-review/quality-section.png and experiments/p3d/design-review/mesh-reference.png and experiments/p3d/design-review/native-face-inspector.png and experiments/p3d/design-review/mesh-rebuild-comparison.png and experiments/p3d/design-review/native-face-range.png and experiments/p3d/design-review/pin-insert-gallery.png and experiments/p3d/design-review/native-wall-sizing.png and experiments/p3d/design-review/native-face-comparison.png and experiments/p3d/design-review/native-mesh-preflight-comparison.png and experiments/p3d/design-review/boundary-layer-quality.png and experiments/p3d/design-review/return-mesh.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
@@ -32642,9 +32651,10 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts",
     "studio/core/meshing.py",
-    "web/src/WallDiagnostics.tsx"
+    "web/src/WallDiagnostics.tsx",
+    "web/src/Science.tsx"
    ],
-   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM shows the worst internal or exterior face and its adjacent cells on supported native archives. The archived native angle and skewness filters include both bounds and allow each matching face to be inspected on its original mesh. Layout and range settings are local to the inspector. Native 3D wall diagnostics can open Local size on a compatible current component and topology. Automatic global sizing honors scoped sizes. The project retains one compatible native reference and its last applied physical range. CSV includes both exact face populations. Foundation 13 and 14 save the native pre-solve check. A compatible scoped rebuild opens the pinned physical face range automatically. Mesh references compare distributions on matching geometry, element family and order, coordinate frame and physical section. No cell correspondence assumed. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Isolation is in the dedicated face inspector. Main-viewport face highlighting remains open. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location in Analysis. Corner scaled Jacobian and edge ratio for Tri3/6, Quad4/9, Tet4/10, normalized simplex aspect and planar angular skew. Section statistics count intersected parents. These geometric scores exclude midside nodes and do not replace archived minSICN. A Gmsh mesh can be pinned through local sizing and rebuilding. The comparison restores its camera, metric and physical section and checks the sealed reference. The staggered-pin insert lesson uses an editable tapered flow volume and a Foundation 14 laminar hydraulic study on two meshes. It opens native cell sections and an archived wall-friction analysis. Foundation 13 and 14 support imported single-domain STEP for laminar flow. Foundation 13 passed a stationary serial duct and a three-output 3D MPI startup. Native mixed planar triangles and quadrilaterals preserve one quality sample per cell and show the true element edges. Triangle aspect ratio is unavailable on mixed meshes."
+   "limitation": "Native Gmsh minSICN, count/share and log histogram, extrema and percentiles, range isolation and tetrahedral sections. OpenFOAM shows the worst internal or exterior face and its adjacent cells on supported native archives. The archived native angle and skewness filters include both bounds and allow each matching face to be inspected on its original mesh. Layout and range settings are local to the inspector. Native 3D wall diagnostics can open Local size on a compatible current component and topology. Automatic global sizing honors scoped sizes. The project retains one compatible native reference and its last applied physical range. CSV includes both exact face populations. Foundation 13 and 14 save the native pre-solve check. A compatible scoped rebuild opens the pinned physical face range automatically. Mesh references compare distributions on matching geometry, element family and order, coordinate frame and physical section. No cell correspondence assumed. Corner edge ratio adds range, median, P95 and undefined count. OpenFOAM archives add cell measure range, native edge ratio distributions, worst cell location and global checkMesh diagnostics. Native archived connectivity also supports internal-face angle and skewness distributions, with adjacent cell IDs and a worst-face location. Planar measures omit extrusion thickness. Boundary skewness and owner alignment exclude empty extrusion caps. Isolation is in the dedicated face inspector. Main-viewport face highlighting remains open. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location in Analysis. Corner scaled Jacobian and edge ratio for Tri3/6, Quad4/9, Tet4/10, normalized simplex aspect and planar angular skew. Section statistics count intersected parents. These geometric scores exclude midside nodes and do not replace archived minSICN. A Gmsh mesh can be pinned through local sizing and rebuilding. The comparison restores its camera, metric and physical section and checks the sealed reference. The staggered-pin insert lesson uses an editable tapered flow volume and a Foundation 14 laminar hydraulic study on two meshes. It opens native cell sections and an archived wall-friction analysis. Foundation 13 and 14 support imported single-domain STEP for laminar flow. Foundation 13 passed a stationary serial duct and a three-output 3D MPI startup. Native mixed planar triangles and quadrilaterals preserve one quality sample per cell and show the true element edges. Triangle aspect ratio is unavailable on mixed meshes. Cancel from a cell's local-size editor restores the same mesh and isolated histogram range."
   },
   "register:M4": {
    "r0": {

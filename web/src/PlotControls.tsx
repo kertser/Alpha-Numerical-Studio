@@ -886,6 +886,7 @@ export function PlotControls({
                 </div>
                 <div
                   className={'qualityBins' + (ref ? ' compared' : '')}
+                  role="group"
                   aria-label="Quality histogram"
                   onPointerLeave={() => {
                     anchor.current = null
