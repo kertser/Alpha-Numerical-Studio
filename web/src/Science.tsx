@@ -92,6 +92,9 @@ type Spec = {
     dimension: string
   }[]
 }
+const directionalDetector = (spec?: Spec) => spec?.kind === 'optics.detector' &&
+  (spec.variant === 'forward' || spec.variant === 'backward' || spec.variant === 'net')
+
 type OpticalIndex = { index_card?: Choice['indexCard']; provenance: string; wavelength: number[] | null }
 type Input = {
   inlet_turbulence?: Assignment['inlet_turbulence']
@@ -99,6 +102,7 @@ type Input = {
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   volume_phase?: Assignment['volume_phase']
   medium_loss?: Assignment['medium_loss']
+  emitting_domain?: number | null
   coating?: OpticalCoating | null
   rays?: RayTable | null
   variant?: Assignment['variant']
@@ -113,7 +117,7 @@ type Input = {
   snapshot?: Record<string, string>
   values?: Record<string, string>
   assignment?: { named?: string }
-  review?: { entities: number[]; named?: string; retained?: number[]; preview?: number[]; translation_m?: number[] }
+  review?: { entities: number[]; named?: string; retained?: number[]; preview?: number[]; translation_m?: number[]; emitting_domain?: number }
   repairable?: boolean
   fields: Record<string, string>
   evaluated?: Record<string, unknown>
@@ -204,6 +208,7 @@ export type Info = {
   targets: Record<Target, number[]>
   domains: number[]
   exterior: number[]
+  optical_faces?: Record<string, number[]>
   named: Record<string, { level: string; numbers: number[] }>
   materials: Record<string, Record<string, string>>
   build: string
@@ -650,18 +655,18 @@ export function Science({
     (r) => r.kind === 'cd.es' && r.assignment && !r.variant?.endsWith('primary'),
   )
   const [algorithm, setAlgorithm] = useState(info.algorithm)
-  const allowedIds = (spec: Spec) =>
-    spec.kind.startsWith('spf.') && info.fluid_domains
-      ? (spec.level === 'domain' ? info.fluid_domains : info.fluid_boundaries ?? [])
-      : spec.kind === 'cd.ies' || spec.kind === 'optics.detector' && ['forward', 'backward', 'net'].includes(spec.variant ?? '')
-      ? info.targets.boundary.filter((id) => !info.exterior.includes(id))
-      : spec.kind === 'optics.detector' && spec.variant === 'incident'
-      ? info.targets.boundary
-      : ['local.size', 'mesh.distribution'].includes(spec.kind)
-        ? info.targets[spec.level!] || []
-        : spec.level === 'domain'
-          ? info.domains
-          : info.exterior
+  const [emittingDomain, emitInto] = useState<number>()
+  const allowedIds = (spec: Spec) => {
+    if (spec.kind.startsWith('spf.') && info.fluid_domains)
+      return spec.level === 'domain' ? info.fluid_domains : info.fluid_boundaries ?? []
+    if (spec.kind === 'cd.ies' || directionalDetector(spec))
+      return info.targets.boundary.filter(id => !info.exterior.includes(id))
+    if (spec.kind === 'optics.detector' && spec.variant === 'incident') return info.targets.boundary
+    if (spec.kind === 'optics.surfsrc' && emittingDomain !== undefined)
+      return info.targets.boundary.filter(id => info.optical_faces?.[id]?.includes(emittingDomain))
+    if (['local.size', 'mesh.distribution'].includes(spec.kind)) return info.targets[spec.level!] ?? []
+    return spec.level === 'domain' ? info.domains : info.exterior
+  }
   const [inlet, setInlet] = useState(() => inletDraft())
   const [phase, updatePhase] = useState(() => initialPhase())
   const [mediumLoss, changeMediumLoss] = useState(() => initialMediumLoss())
@@ -822,6 +827,7 @@ export function Science({
       changeMediumLoss(initialMediumLoss(row?.medium_loss))
     }
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
+    if (spec.kind === 'optics.surfsrc') emitInto(row?.emitting_domain ?? undefined)
     if (spec.kind === 'optics.raysrc')
       setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
     edit({ spec, node: context.duplicate ? undefined : row?.node })
@@ -990,6 +996,7 @@ export function Science({
           volume_phase,
           medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
             ? mediumLossInput(mediumLoss) : undefined,
+          emitting_domain: spec.kind === 'optics.surfsrc' ? emittingDomain : undefined,
           variant: spec.variant,
           electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
           coating:
@@ -1031,6 +1038,8 @@ export function Science({
     }
   }
   const spec = form?.spec
+  const opticalFaceSelection = (spec?.kind === 'optics.detector' && spec.variant === 'incident') ||
+    (spec?.kind === 'optics.surfsrc' && emittingDomain !== undefined)
   const oneFluid = spec?.kind === 'mp.nitf' && spec.variant === 'conjugate'
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
@@ -1675,11 +1684,21 @@ export function Science({
                   </p>
                 )}
                 {spec?.kind === 'optics.surfsrc' && (
-                  <p>
-                    {spec.variant === 'exitance'
-                      ? 'Power equals radiant exitance times selected area. Emission is normal to each face.'
-                      : 'Radiant flux is shared across the selected faces by area. Angles are measured from the inward normal.'}
-                  </p>
+                  <>
+                    <EngineeringField label="Emitting domain" hint="For an interior face, choose the material side that receives light.">
+                      <select value={emittingDomain ?? ''} onChange={event => {
+                        emitInto(event.target.value ? Number(event.target.value) : undefined)
+                        dirty(true)
+                      }}>
+                        <option value="">Inward from exterior face</option>
+                        {info.domains.map(domain => <option value={domain} key={domain}>Domain {domain}</option>)}
+                      </select>
+                    </EngineeringField>
+                    {row?.review?.emitting_domain !== undefined && <p>Choose the material side again for the rebuilt interface.</p>}
+                    <p>{spec.variant === 'exitance'
+                        ? 'Power equals radiant exitance times selected area. Emission is normal to each face.'
+                        : 'Radiant flux is shared across the selected faces by area. Angles are measured from the inward normal.'}</p>
+                  </>
                 )}
                 {spec?.kind === 'optics.detector' && (
                   <p>
@@ -1687,7 +1706,7 @@ export function Science({
                       ? 'Read arrivals from both sides of selected faces before reflection or absorption.'
                       : spec.variant === 'entered'
                         ? 'Measure power transmitted into the model from the ambient exterior.'
-                        : ['forward', 'backward', 'net'].includes(spec.variant ?? '')
+                        : directionalDetector(spec)
                           ? 'Select shared optical faces. Each face normal must have a nonzero projection on the reference axis.'
                           : 'Measure escaped radiant power without changing the surface.'}
                   </p>
@@ -2026,7 +2045,11 @@ export function Science({
                                 ? spec.kind === 'cd.ies'
                                   ? 'Internal edges'
                                   : 'Exterior edges'
-                                : 'Exterior faces'}
+                                : directionalDetector(spec)
+                                  ? 'Shared optical faces'
+                                  : opticalFaceSelection
+                                    ? 'Optical faces'
+                                    : 'Exterior faces'}
                           <input
                             id="input-selection"
                             aria-label="Native targets"
@@ -2064,9 +2087,9 @@ export function Science({
                                 ? targetLabels[spec.level].toLowerCase()
                                 : spec.level === 'domain'
                                   ? 'domains'
-                                  : spec.kind === 'cd.ies'
+                                  : spec.kind === 'cd.ies' || directionalDetector(spec)
                                     ? 'internal'
-                                    : 'exterior'}
+                                    : opticalFaceSelection ? 'eligible faces' : 'exterior'}
                             </button>}
                             {reviewed ? (
                               <>

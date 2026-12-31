@@ -25,3 +25,5 @@ Pin a Gmsh mesh as a reference before changing local sizes. The next mesh opens 
 Open named plot views from Results. Each version restores its original dataset, camera, section and display settings.
 
 Set an absorption or extinction spectrum for each optical medium. Review absorbed power and its batch error by domain and wavelength. The LED condenser now includes a net transmission detector at the lens entrance.
+
+Choose the emitting domain for a source on a shared optical face. Archived traces identify the source side and its boundary IDs.

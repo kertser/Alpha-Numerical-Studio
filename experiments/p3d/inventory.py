@@ -507,6 +507,18 @@ def record_interface_detectors(rows):
                               "Sensor calibration uses one-way detector measurements.")
 
 
+def record_interface_emitters(rows):
+    for key in ("node:optics.surfsrc", "feature:optics.surfsrc", "node:physics.optics", "register:O4", "file:app/core/ray_optics.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + ["studio/engineering/science.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_interface_surface_source_chooses_adjacent_medium"
+        row["interaction"] += " and experiments/p3d/design-review/interface-source.png"
+        row["limitation"] = row["limitation"].replace("Interior source assignment and spectral scattering remain open.",
+                                                     "Spectral scattering and arbitrary per-source spectra remain open.")
+        row["limitation"] += (" A surface emitter can launch into a selected adjacent optical domain. "
+                              "Geometry changes that invalidate the emitting side require reassignment.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1942,6 +1954,7 @@ def inventory(main, extended, baseline):
     record_scoped_media_losses(ledger["rows"])
     record_domain_absorption(ledger["rows"])
     record_interface_detectors(ledger["rows"])
+    record_interface_emitters(ledger["rows"])
     return ledger
 
 

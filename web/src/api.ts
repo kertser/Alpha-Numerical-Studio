@@ -204,6 +204,8 @@ export function explain(e: unknown) {
     return 'Select shared interfaces for directional measurements or exterior faces for escape or entry.'
   if (p?.error === 'zero-detector-axis')
     return 'Enter a nonzero reference axis for this detector.'
+  if (p?.error === 'emitting-domain-not-adjacent')
+    return 'Choose an emitting domain adjacent to every selected face.'
   if (p?.error === 'invalid-optical-scatter')
     return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')

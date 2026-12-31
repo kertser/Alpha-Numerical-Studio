@@ -1392,3 +1392,9 @@ The 29th [engineering tutorial](design-review/led-condenser-gallery.png) uses or
 The [lens entrance detector](design-review/lens-entrance-spectrum.png) measures signed net transmission through the flat air–glass interface along +X. The N-BK7 run gave 0.92643 W there and 0.82308 W at the slit. With the lens index matched to air, the entrance gave 1 W and the slit 0.24878 W. Directional modes orient crossings by the face normals. The detector axis must cross every selected face.
 
 At the absorbing slab entrance the +X forward and backward powers were 0.9594979 and 0.0275658 W. Taking the opposite reference axis gave −0.9319321 W, matching reflected minus emitted power to 10⁻¹² W. The slab test also checks the neutral effect of the detectors, rejected exterior selections for directional modes, and surface exposure on the two exterior detectors. Chromium reopened the slab and lens detectors, checked signed spectra and exported the reference axis with the exact archived powers.
+
+### Surface emission into an adjacent medium
+
+The [Surface Source editor](design-review/interface-source.png) assigns an emitting side on a shared CAD face. The chosen domain must touch every selected face. The CAD inventory validates the association when rebuilding. If the side loses its verified identity, the editor asks for a new selection. Each archived trace records its emitting domain and face IDs.
+
+For a 12 × 12 mm interface at 1000 W/m², the native trace launched 0.144 W. Emission into a 30 mm absorbing domain gave 0.10667782 W transmitted and 0.03732218 W absorbed, matching 0.144·exp(−0.3) W for the transmitted power. Emission into the lossless domain produced 0.144 W at its detector. Chromium changed the side and reopened both archives. The test also enlarged the shared face and verified that the previous source requires reassignment.

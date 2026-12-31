@@ -316,6 +316,19 @@
             "default": null,
             "title": "Electrode"
           },
+          "emitting_domain": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Emitting Domain"
+          },
           "fields": {
             "default": {},
             "patternProperties": {

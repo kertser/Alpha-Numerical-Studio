@@ -705,7 +705,10 @@ def prepare(state, model, scene):
             target = named.get(group)
             level = n.selection.level
             numbers = sorted(unchanged[level, i] for i in n.selection.entities if (level, i) in unchanged)
+            emission = n.meta.get("emitting_domain")
+            rebased_emission = unchanged.get(("domain", emission)) if emission is not None else None
             if (not numbers or len(numbers) != len(n.selection.entities)
+                    or emission is not None and rebased_emission is None
                     or group and (not target or target["level"] != level or sorted(target["numbers"]) != numbers)):
                 preview, translation = [], None
                 if (level in ("domain", "boundary") and previous["source"]["project"] == scene["project"]
@@ -719,6 +722,14 @@ def prepare(state, model, scene):
                         if suggestion:
                             preview, translation = suggestion
                 invalidate(n)
+                if emission is not None:
+                    if rebased_emission is None:
+                        n.meta["review"]["emitting_domain"] = emission
+                        n.meta.pop("emitting_domain", None)
+                        n.props["medium"] = ""
+                    else:
+                        n.meta["emitting_domain"] = rebased_emission
+                        n.props["medium"] = str(rebased_emission)
                 if preview:
                     n.meta["review"]["preview"] = preview
                     if translation:
@@ -730,6 +741,9 @@ def prepare(state, model, scene):
             n.selection.entities = numbers
             n.selection.sig = {str(x["number"]): x["signature"] for x in selected}
             n.meta["assignment"].update(source=modeling.source(scene), membership=digest(selected))
+            if rebased_emission is not None:
+                n.meta["emitting_domain"] = rebased_emission
+                n.props["medium"] = str(rebased_emission)
     state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
     return model.component
@@ -1033,7 +1047,7 @@ def members(state, scope, change, level, variant=None):
         require(not numbers and group and group["level"] == level and
                 group["origin"] == digest(state["selections"].get(change.named)), "stale-selection")
         numbers = group["numbers"]
-    return scoped_members(scope, numbers, change.kind, level, variant)
+    return scoped_members(scope, numbers, change.kind, level, variant, change.emitting_domain)
 
 
 def detector_boundary_allowed(mode, owners):
@@ -1042,7 +1056,7 @@ def detector_boundary_allowed(mode, owners):
     return owners == (2 if mode in DETECTOR_DIRECTIONS else 1)
 
 
-def scoped_members(scope, numbers, kind, level, variant=None):
+def scoped_members(scope, numbers, kind, level, variant=None, emitting_domain=None):
     if not level:
         require(not numbers, "selection-locked")
         return []
@@ -1057,6 +1071,8 @@ def scoped_members(scope, numbers, kind, level, variant=None):
             require(len(item["up"]) == 2, "internal-boundary-required")
         elif kind == "optics.detector":
             require(detector_boundary_allowed(variant, len(item["up"])), "optical-detector-boundary")
+        elif kind == "optics.surfsrc" and emitting_domain is not None:
+            require(emitting_domain in item["up"] and len(item["up"]) in (1, 2), "emitting-domain-not-adjacent")
         else:
             require(kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
@@ -1096,6 +1112,7 @@ def assign(state, model, scope, change, node):
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
     require(kind not in SOLID_ELECTRODE or model.component.get("sdim") == "2D", "planar-electrode-required")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
+    require(change.emitting_domain is None or kind == "optics.surfsrc", "unsupported-emitting-domain")
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
@@ -1264,6 +1281,11 @@ def assign(state, model, scope, change, node):
             elif kind == "optics.surfsrc":
                 node.props.update(angular="normal" if choice=="exitance" else choice,
                                   power_kind="exitance" if choice=="exitance" else "total")
+                node.meta.pop("emitting_domain", None)
+                node.props["medium"] = ""
+                if change.emitting_domain is not None:
+                    node.meta["emitting_domain"] = change.emitting_domain
+                    node.props["medium"] = str(change.emitting_domain)
             elif kind == "optics.detector":
                 node.props["measurement"] = choice
             elif kind == "optics.finish":
@@ -3186,6 +3208,8 @@ def inspect(state, model, db):
     if fluid:
         view["fluid_boundaries"] = [face["number"] for face in scope["entities"]["boundary"]
                                     if len(face["up"]) == 1 and fluid.intersection(face["up"])]
+    if "optics" in interfaces:
+        view["optical_faces"] = {str(face["number"]): face["up"] for face in scope["entities"]["boundary"]}
     key = None
     try:
         key = mesh_key(state, model)
@@ -3295,6 +3319,7 @@ def inspect(state, model, db):
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
                          medium_loss=n.meta.get("medium_loss"),
+                         emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,

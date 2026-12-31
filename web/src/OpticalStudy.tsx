@@ -11,6 +11,7 @@ import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contract
 export type TraceSettings = Omit<OpticalSettings, 'op' | 'study'>
 export type TraceReport = {
   search?: DesignResult
+  emitters?: { label: string; domain: number; boundaries: number[] }[]
   loss?: Pick<OpticalLoss, 'quantity' | 'citation'> & { absorption_per_m: number[] }
   exposure?: {
     label: string
@@ -581,6 +582,9 @@ export function OpticalReport({ report, source }: {
       ))}
       {source && <DomainOpticalProperties key={source.artifact} {...source} wavelength={report.wavelengths_nm} edges={report.edges_nm} />}
       <h4>Ray power balance</h4>
+      {report.emitters?.map((emitter, index) => <p key={index}>
+        {emitter.label} · Emits into domain {emitter.domain} · Faces {emitter.boundaries.join(', ')}
+      </p>)}
       {report.loss && (
         <p>
           Background bulk loss from {report.loss.quantity === 'kappa' ? 'κ' : 'μₐ'} · {report.loss.citation}

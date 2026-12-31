@@ -167,6 +167,64 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
         assert next(row for row in a.science()["rows"] if row["node"] == assigned)["selection"]["entities"] == glass
 
 
+def test_interface_surface_source_chooses_adjacent_medium(tmp_path):
+    path = tmp_path / "emitting-interface"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.edit("parameters", rows=[dict(name="emitterHeight", expr="12[mm]")])
+        blocks = [a.insert("block", x=f"{x}[mm]", w=f"{w}[mm]", d="12[mm]", h="emitterHeight")
+                  for x, w in ((0, 20), (20, 30))]
+        a.insert("union", input=blocks, interior=True)
+        a.prepare()
+        a.interface("optics")
+        a.interface("raytrace")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda domain: domain["bounds"][0])
+        left, right = [domain["number"] for domain in domains]
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        a.edit("assign", kind="optics.medium", variant="domain_override", numbers=[right], build=a.shape["build"],
+               fields=dict(n="1", absorption="10[1/m]", scattering="0[1/m]", g="0"))
+
+        def plane(x):
+            return [face["number"] for face in a.shape["entities"]["boundary"]
+                    if np.allclose([face["bounds"][0], face["bounds"][3]], x, atol=1e-9, rtol=0)]
+
+        interface = plane(.02)
+        assert len(interface) == 1
+        request = dict(kind="optics.surfsrc", variant="exitance", build=a.shape["build"],
+                       numbers=interface, fields=dict(exitance="1000[W/m^2]"))
+        with pytest.raises(Error, match="exterior-required"):
+            a.edit("assign", **request)
+        with pytest.raises(Error, match="emitting-domain-not-adjacent"):
+            a.edit("assign", **request, emitting_domain=max(left, right) + 1)
+        source_id = a.edit("assign", **request, emitting_domain=right)
+        a.assign("optics.detector", plane(0.))
+        a.assign("optics.detector", plane(.05))
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=4000, batches=8, seed=1, threads=2,
+               mesh_size=4, grid=[10, 4, 4], lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)])
+        assert not a.science()["diagnostics"]
+        into_fluid = run_job(a, "trace-rays", study=study)
+        a.edit("assign", **request, node=source_id, emitting_domain=left)
+        reverse = run_job(a, "trace-rays", study=study)
+    with Service(path) as service:
+        a = Author(service)
+        for run, domain, expected in ((into_fluid, right, [0., .144*np.exp(-.3)]),
+                                      (reverse, left, [.144, 0.])):
+            optical = a.call("run", run=run["run"])["result"]["optical"]
+            assert optical["emitters"] == [dict(label="Surface Source 1", domain=domain, boundaries=interface)]
+            assert optical["balance"]["emitted_W"] == pytest.approx(.144, rel=1e-10)
+            assert [d["power"] for d in optical["detectors"]] == pytest.approx(expected, rel=1e-8, abs=1e-14)
+            assert optical["balance"]["volume_absorbed_W"] == pytest.approx(.144 - sum(expected), abs=1e-9)
+        source = next(row for row in a.science()["rows"] if row["node"] == source_id)
+        assert source["emitting_domain"] == left and source["selection"]["entities"] == interface
+        a.edit("parameters", rows=[dict(name="emitterHeight", expr="14[mm]")])
+        a.prepare()
+        repaired = next(row for row in a.science()["rows"] if row["node"] == source_id)
+        assert repaired["emitting_domain"] is None and repaired["review"]["emitting_domain"] == left
+        assert any("Reassign" in issue for issue in a.science()["diagnostics"])
+
+
 def test_two_lines(tmp_path):
     project = tmp_path/"light"
     with Service.blank(project) as service:

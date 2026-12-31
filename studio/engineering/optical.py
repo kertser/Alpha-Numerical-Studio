@@ -399,8 +399,8 @@ def issues(model, study, scope, ids):
     step = study and study.child("study.raytrace")
     if not step:
         yield "Create a Ray Tracing study."
-    boundaries = {item["number"]: len(item["up"]) for item in scope["entities"]["boundary"]}
-    exterior = {key for key, owners in boundaries.items() if owners == 1}
+    boundaries = {item["number"]: item["up"] for item in scope["entities"]["boundary"]}
+    exterior = {key for key, owners in boundaries.items() if len(owners) == 1}
     detectors = [n for n in ph.children if n.kind == "optics.detector" and n.enabled and n.meta.get("assignment")]
     domains = {item["number"] for item in scope["entities"]["domain"]}
     background = ph.child("optics.medium")
@@ -477,8 +477,11 @@ def issues(model, study, scope, ids):
             finished.update(node.selection.entities)
         if node in detectors:
             mode = node.get("measurement")
-            if any(not detector_boundary_allowed(mode, boundaries.get(face, 0)) for face in node.selection.entities):
+            if any(not detector_boundary_allowed(mode, len(boundaries.get(face, ()))) for face in node.selection.entities):
                 yield f"{node.label} · review faces for the selected measurement."
+        elif node.kind == "optics.surfsrc" and node.meta.get("assignment") and (domain := node.meta.get("emitting_domain")):
+            if any(domain not in boundaries.get(face, ()) for face in node.selection.entities):
+                yield f"{node.label} · select a domain adjacent to every emitting face."
         elif (node.kind in ("optics.surfsrc", "optics.finish") and node.meta.get("assignment")
               and not set(node.selection.entities) <= exterior):
             yield "Use exterior faces for optical sources and finishes."
@@ -599,6 +602,9 @@ def measure(model, intent, work, folder, cancel, ids):
                                      max_standard_error=float(error.max())),
                    kernel=digest(optical_native.library_path().read_bytes()),
                    mesh_hash=digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()))
+    optical["emitters"] = [dict(label=item["name"], domain=item["medium"], boundaries=item["boundaries"])
+                           for item in result.metadata["case"].get("sources", [])
+                           if item.get("kind") == "surface" and item.get("medium") is not None]
     settings = ray_optics.raytrace_step(model.studies()[0]).meta["optical"]
     if settings.get("search"):
         tags = [d["tag"] for d in result.metadata["case"]["metadata"]["detectors"]]

@@ -344,6 +344,7 @@ export type Conditions = string;
 export type Grade = string;
 export type Name3 = string;
 export type Electrode = string | null;
+export type EmittingDomain = number | null;
 export type Citation1 = string;
 export type Conditions1 = string;
 export type Grade1 = string;
@@ -1766,6 +1767,7 @@ export interface Assignment {
   coating?: OpticalCoating | null;
   custom?: MaterialOrigin | null;
   electrode?: Electrode;
+  emitting_domain?: EmittingDomain;
   fields?: Fields2;
   index_card?: PersonalCard | null;
   inlet_turbulence?: InletTurbulence | null;

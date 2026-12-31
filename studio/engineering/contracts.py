@@ -602,6 +602,7 @@ class Assignment(Record):
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
     medium_loss: OpticalLoss | None = None
+    emitting_domain: Annotated[int, Field(gt=0)] | None = None
     fields: dict[Key, Expression] = {}
 
 
