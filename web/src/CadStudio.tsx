@@ -253,6 +253,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [projectionInfo, publish] = useState<{ base: number; info: Info }>()
   const [run, selectRun] = useState(restoredReport || restored?.layer.run || '')
   const [analysisVersion, refreshAnalyses] = useState(0)
+  const [plotVersion, refreshPlots] = useState(0)
+  const [plotVisit, visitPlot] = useState(0)
   const [browseResults, browse] = useState(false)
   const [resultSlot, mountResults] = useState<HTMLDivElement | null>(null)
   const [reportJob, displayReport] = useState<Job>()
@@ -267,6 +269,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function inspectRun(id: string) {
     selectRun(id)
     setAutoPlotRun('')
+  }
+  function openSavedPlot(view: ResultView) {
+    if (!view.layer.run) return
+    inspectRun(view.layer.run)
+    showParticlePath(undefined)
+    locate(undefined)
+    saveResult(view)
+    showAsset(view.layer)
+    visitPlot(current => current + 1)
+    activate('view')
   }
   const [prior, compareJob] = useState<Job>()
   const [lessonSlot, mountLesson] = useState<HTMLDivElement | null>(null)
@@ -4411,7 +4423,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   ) : asset ? (
     <AssetView
       meshRuns={asset.source ? undefined : info?.runs}
-      key={JSON.stringify([asset.run, asset.artifact, asset.worst, !!asset.source])}
+      key={JSON.stringify([asset.run, asset.artifact, asset.worst, !!asset.source, plotVisit])}
       series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
       show={showAsset}
       layer={asset}
@@ -4422,6 +4434,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored :
         locator?.layer === asset ? undefined : compareField(lastResult, asset)}
       save={saveResult}
+      openSavedPlot={openSavedPlot}
+      savedPlotChanged={() => refreshPlots(value => value + 1)}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
       nodeLocation={locator?.layer === asset ? locator.point : undefined}
       onAnalyze={openAnalysis}
@@ -4893,6 +4907,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 resultSlot={resultSlot}
                 focusTools={() => activate('inspect')}
                 analysisVersion={String(analysisVersion)}
+                plotVersion={plotVersion}
+                openSavedPlot={openSavedPlot}
                 circuitView={circuitView} saveCircuit={saveCircuit}
                 responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}

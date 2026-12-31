@@ -227,6 +227,11 @@ class Service(Workspace):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 return read(db, cmd.report)
+        if isinstance(cmd, contracts.ProjectPlots):
+            from .plots import project_plots
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return project_plots(db, cmd)
         if isinstance(cmd, contracts.DoseInputs):
             from .dose import candidates
             require(principal == "owner" and cmd.project == self.project, "forbidden")

@@ -9,7 +9,8 @@ import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, sectionPosition, type Scale } from './cutView'
 import { fieldTitle } from './scene'
 import { useState, useRef, type ReactNode } from 'react'
-import { type Cut, type Layer, type Manifest, type Metric, metricNames, readScene } from './scene'
+import { type Camera, type Cut, type Layer, type Manifest, type Metric, type Style, metricNames, readScene } from './scene'
+import type { ResultView } from './resultView'
 import { type Client, download } from './api'
 import { useDisplay } from './Display'
 import { ToolOptions } from './EngineeringForm'
@@ -27,6 +28,9 @@ export function PlotControls({
   layer,
   manifest,
   style,
+  camera,
+  openSavedPlot,
+  savedPlotChanged,
   update,
   highlightQuality,
   divisions,
@@ -45,7 +49,10 @@ export function PlotControls({
   setFlow: (value?: FlowStyle) => void
   divisions?: number
   setDivisions: (value?: number) => void
-  style: Scale
+  style: Scale & Pick<Style, 'axes' | 'edges'>
+  camera?: Camera
+  openSavedPlot: (view: ResultView) => void
+  savedPlotChanged: () => void
   highlightQuality: (range?: Layer['qualityBins']) => void
   geometry: () => void
   update: (options: {
@@ -389,14 +396,10 @@ export function PlotControls({
                     layer={layer}
                     style={{ ...style, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
                     vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? sectionVector?.checksum}
-                    ready={!!manifest && (!layer.cut || !!s)}
-                    open={(plane, scale, deformation) => {
-                      if (plane) apply(plane, scale)
-                      else {
-                        notify('')
-                        update({ scale, deformation })
-                      }
-                    }}
+                    ready={!!manifest && !!camera && (!layer.cut || !!s)}
+                    camera={camera}
+                    changed={savedPlotChanged}
+                    open={openSavedPlot}
                   />
                 )}
               </ToolOptions>

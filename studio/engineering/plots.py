@@ -12,6 +12,14 @@ def validate(display):
     require(not (display.plane and display.deformation), "invalid-deformation")
     require(not (display.plane and (display.divisions or (display.flow and display.plane.level is not None))), "invalid-plane")
     require(not (display.deformation and display.flow), "invalid-deformation")
+    if display.title is not None:
+        require(display.title.strip() and display.title.isprintable(), "invalid-plot-title")
+    if camera := display.camera:
+        view = np.subtract(camera.target, camera.position)
+        up = np.asarray(camera.up)
+        require(np.linalg.norm(view) > 0 and np.linalg.norm(up) > 0 and
+                np.linalg.norm(np.cross(view, up)) > 1e-10 * np.linalg.norm(view) * np.linalg.norm(up),
+                "invalid-plot-camera")
     try:
         if display.plane:
             if display.plane.level is not None:
@@ -30,6 +38,45 @@ def validate(display):
         require(False, "invalid-range")
 
 
+def verified_plot(db, cmd):
+    row = jobs.get(db, cmd.run)
+    require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
+    blob = row["artifact"]
+    require(row["rev"] == cmd.revision and digest(blob) == cmd.artifact, "artifact-mismatch")
+    result = jobs.display_result(row)
+    topo, values, source = fields.projection(cmd, result, blob, cmd)
+    return blob, result, topo, values, source
+
+
+def project_plots(db, cmd):
+    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plot_versions'").fetchone()
+    if cmd.entry is not None:
+        require(exists, "plot-unavailable")
+        plot, version = cmd.entry.plot, cmd.entry.version
+        row = db.execute("SELECT address, display FROM plot_versions WHERE plot=? AND version=?",
+                         (plot, version)).fetchone()
+        require(row is not None, "plot-unavailable")
+        address = decode(row["address"])
+        require(digest(address) == plot and address["project"] == cmd.project, "plot-unavailable")
+        display = decode(row["display"])
+        _, _, _, _, source = verified_plot(db, PlotAddress(**address))
+        return dict(plot=plot, version=version, source=source, display=display)
+    if not exists:
+        return dict(plots=[])
+    page_size = 24
+    rows = db.execute("""SELECT rowid, plot, version, address, display FROM plot_versions
+        WHERE rowid < ? ORDER BY rowid DESC LIMIT ?""", (cmd.before or 2**53, page_size + 1)).fetchall()
+    entries = []
+    for row in rows[:page_size]:
+        address, display = decode(row["address"]), decode(row["display"])
+        entries.append(dict(plot=row["plot"], version=row["version"], title=display.get("title"), run=address["run"],
+                            revision=address["revision"], field=address["field"], name=address["name"],
+                            representation=("Isosurface" if (display.get("plane") or {}).get("level") is not None else
+                                            "Section" if display.get("plane") else
+                                            "Deformed surface" if display.get("deformation") else "Surface")))
+    return dict(plots=entries, before=rows[page_size-1]["rowid"] if len(rows) > page_size else None)
+
+
 def execute(db, cmd):
     address = cmd.model_dump(include=set(PlotAddress.model_fields), exclude_none=True)
     plot = digest(address)
@@ -43,11 +90,7 @@ def execute(db, cmd):
     validate(cmd.display)
     current = db.execute("SELECT MAX(version) FROM plot_versions WHERE plot=?", (plot,)).fetchone()[0] or 0
     require(current == cmd.previous, "stale-plot", current=current)
-    row = jobs.get(db, cmd.run)
-    require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
-    require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
-    result = jobs.display_result(row)
-    topo, values, source = fields.projection(cmd, result, row["artifact"], cmd)
+    blob, result, topo, values, source = verified_plot(db, cmd)
     frame = fields.frame_result(result, cmd.frame)
     record = next(item for item in frame["fields"] if item["name"] == cmd.field)
     fluid = record["regions"][0] if fields.is_fluid_field(record) else None
@@ -72,7 +115,7 @@ def execute(db, cmd):
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                     - {"op", "field", "checksum"}),
                                     op="nodal-statistics", field=vector["name"], checksum=flow.checksum)
-            require(fields.vector_overlay(query, result, row["artifact"], topo.nodes * topo.scale) is not None,
+            require(fields.vector_overlay(query, result, blob, topo.nodes * topo.scale) is not None,
                     "invalid-projection")
     if deformation := cmd.display.deformation:
         frame = fields.frame_result(result, cmd.frame)
@@ -81,7 +124,7 @@ def execute(db, cmd):
         query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                 - {"op", "field", "checksum"}),
                                 op="nodal-statistics", field=vector["name"], checksum=vector["hash"])
-        fields.deformed_surface(query, result, row["artifact"], topo.nodes * topo.scale,
+        fields.deformed_surface(query, result, blob, topo.nodes * topo.scale,
                                 deformation.scale, deformation.phase_deg)
     version = current + 1
     display = cmd.display.model_dump(exclude_none=True)

@@ -639,6 +639,21 @@ def record_mesh_metrics(rows):
                           "These geometric scores exclude midside nodes and do not replace archived minSICN.")
 
 
+def record_saved_plot_views(rows):
+    evidence = "experiments/p3d/design-review/saved-plot-views.png"
+    implementations = ["studio/engineering/plots.py", "web/src/ProjectPlot.tsx", "web/src/SavedPlotList.tsx"]
+    interface = "Results tree > Saved plots"
+    for key in ("node:plot.surface", "node:plot.slice", "register:L4"):
+        rows[key].update(state="Partially qualified", ui=interface, implementation=implementations.copy(),
+                         scientific="experiments/p3d/test_plots.py and archived finned plate r51–r52",
+                         interaction=evidence,
+                         limitation="Independent named nodal scalar views retain the exact source, camera and scale. "
+                                    "Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open.")
+    for key in ("node:plot.isosurface", "register:L3", "register:L5", "register:L6"):
+        rows[key]["interaction"] += " and " + evidence
+        rows[key]["limitation"] += " Supported views can be opened from the project list with their saved camera."
+
+
 def record_native_face_inspector(rows):
     row = rows["register:M3"]
     row["implementation"].extend(["studio/engineering/cell_results.py", "web/src/MeshFaceInspector.tsx"])
@@ -1877,6 +1892,7 @@ def inventory(main, extended, baseline):
     record_wall_face_maps(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])
+    record_saved_plot_views(ledger["rows"])
     return ledger
 
 

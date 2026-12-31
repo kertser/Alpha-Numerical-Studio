@@ -7,6 +7,8 @@ import type { AnalysisDraft } from './AnalysisWorkbench'
 import type { SavedAnalysis } from './analysisReport'
 import { displayUnit, fieldLabel, matchesField } from './fieldCatalogue'
 import { profileLocation } from './profileLocation'
+import type { ResultView } from './resultView'
+import { SavedPlotList } from './SavedPlotList'
 import './result-navigator.css'
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   analyze: (draft?: AnalysisDraft) => void
   links: [string, string][]
   refresh?: string
+  plotVersion: number
+  openSavedPlot: (view: ResultView) => void
   focusTools?: () => void
 }
 
@@ -125,6 +129,7 @@ export function ResultNavigator(props: Props) {
           r.operation === 'trace-rays' ? 'Ray trace' : 'Solution'} · r{r.rev} · #{rows.length-i}
       </option>)}
     </select> : <small>Complete a study to add results.</small>}
+    <SavedPlotList client={client} refresh={props.plotVersion} open={props.openSavedPlot} />
     {row && data?.fields?.some(f => f.association === 'point') && artifact && <>
       <input type="search" aria-label="Filter result fields" placeholder="Field, symbol or unit" value={filter}
         onChange={e => search(e.target.value)} />

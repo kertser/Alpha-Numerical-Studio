@@ -2319,6 +2319,7 @@
             "plot-history": "#/components/schemas/PlotHistory",
             "preflight": "#/components/schemas/Read",
             "preview": "#/components/schemas/Preview",
+            "project-plots": "#/components/schemas/ProjectPlots",
             "project-reports": "#/components/schemas/ProjectReports",
             "propose": "#/components/schemas/Commit",
             "reject": "#/components/schemas/Decide",
@@ -2498,6 +2499,9 @@
           },
           {
             "$ref": "#/components/schemas/SavePlot"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectPlots"
           },
           {
             "$ref": "#/components/schemas/Analyses"
@@ -7594,9 +7598,157 @@
         "title": "PhotochemicalAnalysis",
         "type": "object"
       },
+      "PlotCamera": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "lt": 180,
+            "title": "Angle"
+          },
+          "fitSpan": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "gt": 0,
+                  "le": 1000000000.0
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fitspan"
+          },
+          "parallel": {
+            "title": "Parallel",
+            "type": "boolean"
+          },
+          "position": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": -1000000000.0,
+              "le": 1000000000.0
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Position",
+            "type": "array"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "le": 1000000000.0,
+            "title": "Scale"
+          },
+          "target": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": -1000000000.0,
+              "le": 1000000000.0
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Target",
+            "type": "array"
+          },
+          "up": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": -1000000000.0,
+              "le": 1000000000.0
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "position",
+          "target",
+          "up",
+          "scale",
+          "angle",
+          "parallel"
+        ],
+        "title": "PlotCamera",
+        "type": "object"
+      },
       "PlotDisplay": {
         "additionalProperties": false,
         "properties": {
+          "axes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Axes"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlotCamera"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "center": {
             "anyOf": [
               {
@@ -7640,6 +7792,18 @@
             ],
             "default": null,
             "title": "Divisions"
+          },
+          "edges": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Edges"
           },
           "flow": {
             "anyOf": [
@@ -7701,6 +7865,20 @@
               }
             ],
             "default": null
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
           }
         },
         "title": "PlotDisplay",
@@ -8529,6 +8707,80 @@
           }
         },
         "title": "ProfilePlotScale",
+        "type": "object"
+      },
+      "ProjectPlotReference": {
+        "additionalProperties": false,
+        "properties": {
+          "plot": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plot",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plot",
+          "version"
+        ],
+        "title": "ProjectPlotReference",
+        "type": "object"
+      },
+      "ProjectPlots": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectPlotReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "op": {
+            "const": "project-plots",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op"
+        ],
+        "title": "ProjectPlots",
         "type": "object"
       },
       "ProjectReports": {

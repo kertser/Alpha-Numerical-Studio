@@ -70,6 +70,18 @@
   justify-content: flex-start;
   padding-inline-start: 1.5rem;
 }
+.saved-plot-list {
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+.saved-plot-entry > span {
+  display: grid;
+  gap: .15rem;
+}
+.saved-plot-entry small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .analysis-pending {
   background: var(--tint);
   padding: var(--gap);

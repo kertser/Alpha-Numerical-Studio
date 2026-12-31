@@ -329,6 +329,8 @@ type Plot = { x: number[]; y: number[]; x_unit: string; y_unit: string }
 type Props = {
   previewEmitter?: (source?: Emission) => void
   resultSlot?: HTMLDivElement | null
+  plotVersion: number
+  openSavedPlot: (view: ResultView) => void
   focusTools?: () => void
   analysisVersion?: string
   circuitView?: CircuitView
@@ -557,6 +559,7 @@ function ModeSettings({
 }
 export function Science({
   resultSlot, analysisVersion, focusTools, previewEmitter,
+  plotVersion, openSavedPlot,
   responseView, saveResponse, circuitView, saveCircuit, client,
   projectTitle,
   base,
@@ -1350,6 +1353,7 @@ export function Science({
       {inResults && resultSlot && createPortal(
         <ResultNavigator rows={archived} run={run} select={select} data={result} artifact={result?.source?.artifact}
           client={client} refresh={analysisVersion} links={resultLinks} focusTools={focusTools} analyze={onAnalyze}
+          plotVersion={plotVersion} openSavedPlot={openSavedPlot}
           plotted={plotted}
           history={(series?.length ?? 0) > 1 ? result?.source?.quantity.study === 'time' ? 'time' :
             result?.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
@@ -3792,6 +3796,7 @@ export function AssetView({
   owner,
   restore,
   save,
+  openSavedPlot, savedPlotChanged,
   particlePath, nodeLocation, clearLocation, onAnalyze,
 }: {
   onAnalyze: (draft: AnalysisDraft) => void
@@ -3807,6 +3812,8 @@ export function AssetView({
   close: () => void
   restore?: ResultView
   save?: (view: ResultView) => void
+  openSavedPlot: (view: ResultView) => void
+  savedPlotChanged: () => void
   particlePath?: ParticlePath
 }) {
   const camera = useRef<Camera | undefined>(restore?.camera),
@@ -3905,6 +3912,9 @@ export function AssetView({
           limits={limits => setStyle(current => ({...current, limits}))} />}
         client={client}
         layer={display}
+        camera={pose}
+        openSavedPlot={openSavedPlot}
+        savedPlotChanged={savedPlotChanged}
         manifest={manifest}
         style={style}
         flow={style.flow}

@@ -6568,10 +6568,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results tree > Saved plots",
+   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "implementation": [
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx",
+    "web/src/SavedPlotList.tsx"
+   ],
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
   },
   "node:plot.volume": {
    "main": {
@@ -7012,10 +7018,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results tree > Saved plots",
+   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "implementation": [
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx",
+    "web/src/SavedPlotList.tsx"
+   ],
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
   },
   "node:plot.multislice": {
    "main": {
@@ -7435,7 +7447,7 @@
    "state": "Partially qualified",
    "ui": "Results > Isosurface > Apply level",
    "scientific": "experiments/p3b2/test_projection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate",
-   "interaction": "experiments/p3d/design-review/cold-plate-isotherm.png",
+   "interaction": "experiments/p3d/design-review/cold-plate-isotherm.png and experiments/p3d/design-review/saved-plot-views.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
@@ -7443,7 +7455,7 @@
     "web/src/ProjectPlot.tsx",
     "studio/engineering/plots.py"
    ],
-   "limitation": "One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells per tet10, no higher-order reconstruction. Area refers to the displayed triangles."
+   "limitation": "One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells per tet10, no higher-order reconstruction. Area refers to the displayed triangles. Supported views can be opened from the project list with their saved camera."
   },
   "node:plot.contour": {
    "main": {
@@ -33032,14 +33044,14 @@
    "state": "Partially qualified",
    "ui": "Results > Plot quantity > Plot options > Shape and Results > Stress > Quantity > Plot field > Plot options > Shape",
    "scientific": "experiments/p3d/test_nodal.py on the archived stationary 3D bar and experiments/p3d/test_cylinder.py",
-   "interaction": "experiments/p3d/completion-review/deformation.png and experiments/p3d/design-review/adapter-deformed.png",
+   "interaction": "experiments/p3d/completion-review/deformation.png and experiments/p3d/design-review/adapter-deformed.png and experiments/p3d/design-review/saved-plot-views.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
     "web/src/PlotControls.tsx",
     "web/src/render.worker.ts"
    ],
-   "limitation": "Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification. Planar and meridional displacement on quadratic triangles. Mirroring and deformation are separate views."
+   "limitation": "Verified reference, 1x, manual and automatic display deformation with independent nodal color on a stationary 3D bar. Surface only. Modal and harmonic code paths require separate qualification. Planar and meridional displacement on quadratic triangles. Mirroring and deformation are separate views. Supported views can be opened from the project list with their saved camera."
   },
   "register:L4": {
    "r0": {
@@ -33063,10 +33075,16 @@
      "plot.volume"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results tree > Saved plots",
+   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "implementation": [
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx",
+    "web/src/SavedPlotList.tsx"
+   ],
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
   },
   "register:L5": {
    "r0": {
@@ -33087,7 +33105,7 @@
    "state": "Partially qualified",
    "ui": "Results > Native fields > Plot quantity > Cut plane",
    "scientific": "experiments/p3d/test_nodal.py",
-   "interaction": "web/qualify-routes.mjs",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/saved-plot-views.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -33096,7 +33114,7 @@
     "web/src/ProjectPlot.tsx",
     "studio/engineering/plots.py"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. Supported views can be opened from the project list with their saved camera."
   },
   "register:L6": {
    "r0": {
@@ -33117,7 +33135,7 @@
    "state": "Partially qualified",
    "ui": "Results > Isosurface > Apply level",
    "scientific": "experiments/p3b2/test_projection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate",
-   "interaction": "experiments/p3d/design-review/cold-plate-isotherm.png",
+   "interaction": "experiments/p3d/design-review/cold-plate-isotherm.png and experiments/p3d/design-review/saved-plot-views.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
@@ -33125,7 +33143,7 @@
     "web/src/ProjectPlot.tsx",
     "studio/engineering/plots.py"
    ],
-   "limitation": "One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells per tet10, no higher-order reconstruction. Area refers to the displayed triangles."
+   "limitation": "One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells per tet10, no higher-order reconstruction. Area refers to the displayed triangles. Supported views can be opened from the project list with their saved camera."
   },
   "register:L7": {
    "r0": {

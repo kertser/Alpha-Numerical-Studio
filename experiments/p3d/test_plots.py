@@ -9,7 +9,14 @@ from studio.engineering.plots import validate
 from studio.engineering.service import Service
 
 
+CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale=.2,
+              angle=30., parallel=True, fitSpan=[.3, .2])
+
+
 @pytest.mark.parametrize("options,reason", [
+    (dict(title="  "), "invalid-plot-title"),
+    (dict(camera=dict(CAMERA, position=[0, 0, 0])), "invalid-plot-camera"),
+    (dict(camera=dict(CAMERA, position=[0, 0, 1])), "invalid-plot-camera"),
     (dict(plane=dict(normal=[1,0,0], position=.5, contours=8, outline=True, level=300)), "invalid-isosurface"),
     (dict(limits=[1, 1]), "invalid-range"),
     (dict(limits=[2**54, 2**54+1]), "invalid-range"),
@@ -43,7 +50,8 @@ def check_history(path):
         with pytest.raises(Error, match="stale-plot"):
             a.call("save-plot", **dict(request, key=uid()))
         assert entry["version"] == previous+1
-        shape = dict(palette="Cividis", deformation=dict(scale=5000, phase_deg=0, outline=True))
+        shape = dict(palette="Cividis", deformation=dict(scale=5000, phase_deg=0, outline=True),
+                     title="Bracket deformation", camera=CAMERA, edges=True, axes=False)
         shape_entry = a.call("save-plot", **dict(addr, previous=entry["version"], display=shape, key=uid()))
         assert shape_entry["version"] == entry["version"] + 1
         snapshot = a.snap
@@ -54,6 +62,17 @@ def check_history(path):
         assert latest == dict(version=previous+2, display=shape)
         assert section == dict(version=previous+1, display=display)
         assert a.call("plot-history", **addr, before=section["version"])["revisions"] == history[:32]
+        named, legacy = a.call("project-plots")["plots"][:2]
+        assert named["title"] == shape["title"] and legacy["title"] is None
+        for record, style in ((named, shape), (legacy, display)):
+            reference = dict(plot=record["plot"], version=record["version"])
+            archived = a.call("project-plots", entry=reference)
+            assert archived["display"] == style
+            source = archived["source"]
+            assert source["run"] == addr["run"] and source["revision"] == addr["revision"]
+            assert source["evaluation"]["checksum"] == addr["checksum"]
+        with pytest.raises(Error, match="plot-unavailable"):
+            a.call("project-plots", entry=dict(plot=named["plot"], version=previous+3))
 
 
 if __name__ == "__main__":

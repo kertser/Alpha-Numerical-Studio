@@ -1,12 +1,18 @@
 import { useState, useEffect, useMemo } from 'react'
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import { type Client, explain } from './api'
-import type { Cut, Deformation, Evaluation, Layer } from './scene'
+import type { Camera, Evaluation, Layer, Style } from './scene'
 import { validIntervals } from './isolines'
 import type { FlowStyle } from './flowLines'
 import type { Scale } from './cutView'
+import type { ResultView } from './resultView'
+import { readSavedPlot } from './savedPlots'
 
 type Entry = { version: number; display: PlotDisplay }
+function xyz([x, y, z]: number[]): [number, number, number] {
+  return [x, y, z]
+}
+
 export function ProjectPlot({
   client,
   evaluation,
@@ -14,15 +20,19 @@ export function ProjectPlot({
   style,
   vectorHash,
   ready,
+  camera,
+  changed,
   open,
 }: {
   client: Client
   evaluation: Evaluation
   layer: Layer
   vectorHash?: string
-  style: Scale & { divisions?: number; flow?: FlowStyle }
+  style: Scale & Pick<Style, 'axes' | 'edges'> & { divisions?: number; flow?: FlowStyle }
   ready: boolean
-  open: (plane: Cut | undefined, scale: Scale & { divisions?: number; flow?: FlowStyle }, deformation?: Deformation) => void
+  camera?: Camera
+  changed: () => void
+  open: (view: ResultView) => void
 }) {
   const { run, revision, artifact, source } = layer
   const mesh = source!.mesh_hash
@@ -32,6 +42,8 @@ export function ProjectPlot({
     [run, revision, artifact, mesh, frame, evaluation],
   )
   const [history, setHistory] = useState<Entry[]>([])
+  const [plot, identify] = useState('')
+  const [title, label] = useState('')
   const [index, select] = useState(-1)
   const [busy, wait] = useState(true)
   const [message, notify] = useState('')
@@ -42,9 +54,10 @@ export function ProjectPlot({
     setFailed(false)
     wait(true)
     client
-      .query<{ revisions: Entry[] }>({ op: 'plot-history', ...address })
+      .query<{ plot: string; revisions: Entry[] }>({ op: 'plot-history', ...address })
       .then((result) => {
         if (active) {
+          identify(result.plot)
           setHistory(result.revisions)
           select(-1)
           notify('')
@@ -75,6 +88,12 @@ export function ProjectPlot({
       palette: style.palette,
       limits: style.limits,
       center: style.centerK,
+      title: title.trim() || undefined,
+      camera: camera ? {
+        ...camera, position: xyz(camera.position), target: xyz(camera.target), up: xyz(camera.up),
+      } : undefined,
+      axes: style.axes,
+      edges: style.edges,
       deformation: layer.deformation,
       plane: cut
         ? {
@@ -97,6 +116,7 @@ export function ProjectPlot({
       setHistory([entry, ...history].slice(0, 32))
       select(0)
       notify('Saved plot v' + entry.version + ' in project.')
+      changed()
     } catch (error) {
       setFailed(true)
       notify(
@@ -108,32 +128,25 @@ export function ProjectPlot({
       wait(false)
     }
   }
-  function restore(i: number) {
-    const { plane, deformation, palette, center, limits, divisions, flow } = history[i].display
-    if (flow && flow.checksum !== vectorHash) {
-      notify('The saved vector field is unavailable for this view.')
-      return
+  async function restore() {
+    const entry = history[Math.max(index, 0)]
+    if (!entry || !plot) return
+    wait(true)
+    try {
+      open(await readSavedPlot(client, { plot, version: entry.version }))
+    } catch (error) {
+      notify(explain(error))
+    } finally {
+      wait(false)
     }
-    open(
-      plane ?? undefined,
-      {
-        palette, centerK: center ?? undefined, limits: limits ?? undefined,
-        divisions: divisions ?? undefined,
-        flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,
-      },
-      deformation
-        ? {
-            scale: deformation.scale ?? 'auto',
-            phase_deg: deformation.phase_deg ?? 0,
-            outline: deformation.outline ?? false,
-          }
-        : undefined,
-    )
-    select(i)
-    notify('Opened plot v' + history[i].version + '.')
   }
   return (
     <div className="row wrap">
+      <label>
+        Plot name
+        <input type="text" value={title} onChange={event => label(event.target.value)} maxLength={120}
+          placeholder="Optional" />
+      </label>
       <button
         disabled={busy || !ready || failed}
         title={
@@ -153,18 +166,19 @@ export function ProjectPlot({
             aria-label="Saved plot version"
             disabled={busy}
             value={index < 0 ? 0 : index}
-            onChange={(e) => restore(Number(e.target.value))}
+            onChange={(e) => select(Number(e.target.value))}
           >
             {history.map(({ version, display }, i) => (
               <option key={version} value={i}>
                 v{version} ·{' '}
+                {display.title && display.title + ' · '}
                 {display.plane?.level != null ? 'Isosurface · ' + display.plane.level : display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
                 {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
                 {display.flow && ' · ' + display.flow.mode}
               </option>
             ))}
           </select>
-          <button disabled={busy} onClick={() => restore(Math.max(index, 0))}>
+          <button disabled={busy} onClick={restore}>
             Open plot
           </button>
         </>

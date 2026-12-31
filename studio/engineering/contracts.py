@@ -654,6 +654,8 @@ class FieldAddress(Request):
 
 
 Number = int | float
+Coordinate = Annotated[Number, Field(ge=-1e9, le=1e9)]
+Point3 = Annotated[list[Coordinate], Field(min_length=3, max_length=3)]
 
 
 class PlotPlane(Record):
@@ -678,6 +680,16 @@ class PlotFlow(Record):
     checksum: Hash
 
 
+class PlotCamera(Record):
+    position: Point3
+    target: Point3
+    up: Point3
+    scale: Annotated[Number, Field(gt=0, le=1e9)]
+    angle: Annotated[Number, Field(gt=0, lt=180)]
+    parallel: bool
+    fitSpan: Annotated[list[Annotated[Number, Field(gt=0, le=1e9)]], Field(min_length=2, max_length=2)] | None = None
+
+
 class PlotDisplay(Record):
     divisions: Literal[4, 8, 12, 20] | None = None
     flow: PlotFlow | None = None
@@ -686,6 +698,10 @@ class PlotDisplay(Record):
     palette: Literal["Viridis", "Cividis", "Classic Studio", "Blue–red"] = "Viridis"
     limits: Literal["symmetric"] | Annotated[list[Number], Field(min_length=2, max_length=2)] | None = None
     center: Number | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    camera: PlotCamera | None = None
+    axes: bool | None = None
+    edges: bool | None = None
 
 
 class PlotAddress(FieldAddress):
@@ -705,13 +721,20 @@ class SavePlot(PlotAddress):
     display: PlotDisplay
 
 
+class ProjectPlotReference(Record):
+    plot: Hash
+    version: Revision
+
+
+class ProjectPlots(Request):
+    op: Literal["project-plots"]
+    entry: ProjectPlotReference | None = None
+    before: Revision | None = None
+
+
 class NodalStatistics(FieldAddress):
     op: Literal["nodal-statistics"]
     boundary_map: bool = False
-
-
-Coordinate = Annotated[Number, Field(ge=-1e9, le=1e9)]
-Point3 = Annotated[list[Coordinate], Field(min_length=3, max_length=3)]
 
 
 class SpatialSamples(PlotAddress):
@@ -1171,7 +1194,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot, ProjectPlots,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
                                       ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference],
                                 Field(discriminator="op")])

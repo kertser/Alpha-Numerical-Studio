@@ -1,0 +1,38 @@
+import type { PlotDisplay } from '../../experiments/p2/contracts'
+import type { Client } from './api'
+import type { ResultView } from './resultView'
+import type { FieldSource } from './scene'
+
+export type PlotReference = { plot: string; version: number }
+export type SavedPlot = PlotReference & {
+  title?: string | null
+  run: string
+  revision: number
+  field: string
+  name: string
+  representation: string
+}
+
+export async function readSavedPlot(client: Client, entry: PlotReference, signal?: AbortSignal): Promise<ResultView> {
+  const { source, display } = await client.query<PlotReference & { source: FieldSource; display: PlotDisplay }>({
+    op: 'project-plots', entry: { plot: entry.plot, version: entry.version },
+  }, signal)
+  const { plane, deformation, palette, center, limits, divisions, flow, camera, axes, edges } = display
+  return {
+    layer: {
+      project: source.project, revision: source.revision, run: source.run, artifact: source.artifact, source,
+      cut: plane ? { ...plane, level: plane.level ?? undefined } : undefined,
+      deformation: deformation ? {
+        scale: deformation.scale ?? 'auto', phase_deg: deformation.phase_deg ?? 0, outline: deformation.outline ?? false,
+      } : undefined,
+    },
+    style: {
+      palette, centerK: center ?? undefined, limits: limits ?? undefined, divisions: divisions ?? undefined,
+      axes: axes ?? true, edges: edges ?? !!(plane?.contours || plane?.outline),
+      flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,
+    },
+    camera: camera ? {
+      ...camera, fitSpan: camera.fitSpan?.length === 2 ? [camera.fitSpan[0], camera.fitSpan[1]] : undefined,
+    } : undefined,
+  }
+}
