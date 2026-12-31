@@ -92,6 +92,53 @@ def test_transient_species_sweep_uses_native_domain_monitor(tmp_path):
             assert point["method"].endswith("volume-weighted mean")
 
 
+def test_transient_solid_sweep_compares_physical_time(tmp_path):
+    path = tmp_path/"dynamic-sweep"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
+        a.edit("parameters", rows=[dict(name="traction", expr="1[MPa]"),
+                                    dict(name="outputStep", expr="0.15[ms]")])
+        a.prepare()
+        a.assign("material", [1], E="200[GPa]", nu="0", rho="7850")
+        a.assign("solid.fixed", [1])
+        a.assign("solid.bload", [6], Fx="traction", Fy="0", Fz="0")
+        a.assign("solid.damp", [1], alpha="1586[1/s]", beta="0")
+        a.size("90[mm]")
+        a.interface("time")
+        study = a.science()["study"]
+        a.edit("configure-dynamics", study=study, interval="outputStep", outputs=4, substeps=20, sine_frequency="630[Hz]")
+        a.edit("configure-sweep", study=study, mode="paired",
+               axes=[dict(name="traction", values=["1[MPa]", "2[MPa]"]),
+                     dict(name="outputStep", values=["0.15[ms]", "0.30[ms]"])])
+        revision = a.base
+        original = a.call("snapshot")["model_hash"]
+        for index, step in enumerate((.00015, .00030)):
+            job = run_job(a, "solve-sweep-case", study=study, case=index)
+            assert job["intent"]["output_schedule"]["coordinates"] == pytest.approx([step*i for i in range(1, 5)])
+            assert job["result"]["returncode"] == 0
+            assert job["result"]["series"][-1]["source"]["quantity"]["field"] == "displacement_norm"
+        assert a.call("snapshot")["model_hash"] == original
+    with Service(path) as service:
+        a = Author(service)
+        common = a.call("sweep-response", study=study, revision=revision, time_s=.0006)
+        points = common["points"]
+        assert [point["source"]["quantity"]["frame"] for point in points] == [3, 1]
+        assert [point["source"]["quantity"]["time_s"] for point in points] == pytest.approx([.0006] * 2)
+        amplitudes = []
+        for point in points:
+            metric = next(item for item in point["measures"] if item["name"] == "Displacement · x · Nodal maximum")
+            archive = a.call("run", run=point["run"])["result"]
+            frame = archive["series"][point["source"]["quantity"]["frame"]]
+            assert metric["unit"] == "m"
+            assert metric["value"] == frame["statistics"]["displacement"]["x"]["maximum"] > 1e-6
+            amplitudes.append(metric["value"])
+        assert amplitudes[1] / amplitudes[0] == pytest.approx(2., rel=.01)
+        early = a.call("sweep-response", study=study, revision=revision, time_s=.00015)["points"]
+        assert early[0]["measures"] and early[1]["measures"] == [] and "source" not in early[1]
+
+
 def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
     root = tmp_path / "sweep"
     with Service.blank(root) as service:

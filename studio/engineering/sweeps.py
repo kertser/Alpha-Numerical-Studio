@@ -13,8 +13,12 @@ def time_quantity(model):
 
     step = model.studies()[0].child("study.time")
     if step and "motion" not in step.meta:
-        return {("physics.ht",): "T", ("physics.tds",): "concentration"}.get(
-            tuple(node.kind for node in builder.physics_nodes(model)))
+        interfaces = tuple(node.kind for node in builder.physics_nodes(model))
+        if interfaces == ("physics.solid",):
+            component = model.component
+            if component.get("sdim") == "3D" and not component.child("physics.solid").get("nlgeom"):
+                return "displacement_norm"
+        return {("physics.ht",): "T", ("physics.tds",): "concentration"}.get(interfaces)
 
 
 def supported(model):

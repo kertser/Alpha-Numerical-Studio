@@ -39,6 +39,7 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
   const sampled = groups.flatMap(item => item.rows)
   const [parameterUnit, parameterScale] = chartScale(axis?.unit ?? '#', Math.max(0, ...sampled.map(item => Math.abs(item.coordinate))))
   const [valueUnit, valueScale] = chartScale(measure?.unit ?? '', Math.max(0, ...sampled.map(item => Math.abs(item.value))))
+  const [timeUnit, timeScale] = chartScale('s', data?.coordinates_s?.at(-1) ?? 0)
   return <PropertySection title="Parametric response">
     <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
       {view.open ? 'Hide response' : 'Compare sweep cases'}
@@ -52,7 +53,7 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
         {!!data.coordinates_s?.length && <EngineeringField label="Comparison time" stacked
           hint="Use original outputs at the same physical time in every case.">
           <select value={view.time_s ?? data.time_s ?? ''} onChange={e => save({ ...view, time_s: Number(e.target.value) })}>
-            {data.coordinates_s.map(t => <option key={t} value={t}>{describe(t)} s</option>)}
+            {data.coordinates_s.map(t => <option key={t} value={t}>{describe(t*timeScale)} {timeUnit}</option>)}
           </select>
         </EngineeringField>}
         {busy && <p role="status">Updating archived response…</p>}
