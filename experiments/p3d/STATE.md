@@ -1365,6 +1365,14 @@ The finned plate tutorial includes a laminar startup exercise. On the reused tut
 
 The central contextual group wraps within the space between revision history and the selection control. Physics, Materials, Mesh, Study and Results keep both side groups visible as commands become available or the geometry rebuild starts. Chromium opened all five areas at 640, 800, 1024 and 1320 CSS pixels at 125% device scale. The toolbar used at most two rows at 640 and 800 pixels and one row in the wider views. [Physics while restoring the finned plate](design-review/contextual-commands-compact.png)
 
+### Wavelength-dependent volume scattering
+
+The background optical medium and each conforming domain override accept independent nonnegative scattering coefficient tables in m⁻¹. The solver evaluates them at trace wavelengths, with linear interpolation and coverage checks through the edges of finite bands. Constant absorption, an absorption spectrum or the imaginary-index table supplies the independent absorption coefficient. The authored angular phase law is common to the bands. [NASA radiative transfer reference](https://ntrs.nasa.gov/api/citations/19860018367/downloads/19860018367.pdf#page=20)
+
+A 1 W, three-line beam crosses two index-matched regions, each 50 mm thick. With 24,000 packets per band, at 450, 550 and 650 nm the unscattered fractions were 0.9277435, 0.5355399 and 0.3090159. The Beer–Lambert predictions for the two media were 0.9277435, 0.5352614 and 0.3088190. The full trace retained scattered paths and closed the energy balance to 3.8 × 10⁻¹⁴ W with zero event-limited and numerical losses.
+
+The [scattering editor](design-review/spectral-scattering-editor.png) exports the authored wavelength samples. The [domain report](design-review/spectral-scattering-archive.png) plots absorption, scattering and their sum and tabulates single-scattering albedo where extinction is positive. Its CSV includes the band bounds when applicable, the recorded optical constants, sources and archive identity. Chromium changed the authored spectrum and reopened the earlier report at its saved wavelength. It recovered both original data sources and validated the exported 550 nm coefficients without tracing.
+
 ### Fluid-only derived results and comparisons
 
 The scoped pressure and velocity catalogue now recovers dynamic pressure, total pressure, vorticity, shear rate, divergence and Q. Density comes from the fluid body's material in the sealed solver deck. Gradient recovery uses only the selected fluid elements, including at shared nodes. Samples outside the fluid remain missing. The manufactured affine velocity check confirms that recovery at shared nodes ignores the adjoining solid.

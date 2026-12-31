@@ -335,12 +335,15 @@ class StaticExposure(Record):
     quantity: Literal["fluence", "absorbed_volume", "incident", "absorbed_surface"]
 
 
-class OpticalLoss(Record):
-    quantity: Literal["absorption_per_m", "kappa"]
+class SpectralCoefficientTable(Record):
     citation: Annotated[str, Field(min_length=1, max_length=480, pattern=r"^[^\x00-\x1f]+$")]
     samples_nm: Annotated[list[Annotated[list[Annotated[int | float, Field(ge=0, le=1e9)]],
                                          Field(min_length=2, max_length=2)]],
                           Field(min_length=2, max_length=4096)]
+
+
+class OpticalLoss(SpectralCoefficientTable):
+    quantity: Literal["absorption_per_m", "kappa"]
 
 
 class SourceSpectrum(Record):
@@ -611,6 +614,7 @@ class Assignment(Record):
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
     medium_loss: OpticalLoss | None = None
+    medium_scattering: SpectralCoefficientTable | None = None
     source_spectrum: SourceSpectrum | None = None
     emitting_domain: Annotated[int, Field(gt=0)] | None = None
     fields: dict[Key, Expression] = {}

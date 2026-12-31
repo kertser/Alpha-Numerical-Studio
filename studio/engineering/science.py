@@ -1130,6 +1130,8 @@ def assign(state, model, scope, change, node):
         spec["level"] = change.target_level or (node.get("scope") if node else "domain")
     if kind == "mesh.size" and "hgrad" not in fields:
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
+    if kind == "optics.medium" and change.medium_scattering is not None and "scattering" not in fields:
+        fields = dict(fields, scattering=node.get("scattering", "0") if node else "0")
     selected = members(state, scope, change, spec["level"], variant)
     if change.variant == "conjugate":
         require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
@@ -1139,6 +1141,7 @@ def assign(state, model, scope, change, node):
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
     require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
             "unsupported-medium-loss")
+    require(kind == "optics.medium" or change.medium_scattering is None, "unsupported-medium-scattering")
     if change.index_card is not None:
         require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
                 "invalid-optical-index")
@@ -1267,6 +1270,8 @@ def assign(state, model, scope, change, node):
             optical.set_index(node, change.library, change.index_card)
             optical.set_phase(node, change.volume_phase)
             optical.set_medium_loss(node, change.medium_loss)
+            if "medium_scattering" in change.model_fields_set:
+                optical.set_medium_scattering(node, change.medium_scattering)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
@@ -3323,7 +3328,8 @@ def inspect(state, model, db, revision):
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
-                         medium_loss=n.meta.get("medium_loss"), source_spectrum=n.meta.get("source_spectrum"),
+                         medium_loss=n.meta.get("medium_loss"), medium_scattering=n.meta.get("medium_scattering"),
+                         source_spectrum=n.meta.get("source_spectrum"),
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,

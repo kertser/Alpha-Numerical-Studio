@@ -213,6 +213,8 @@ export function explain(e: unknown) {
   if (p?.error === 'source-spectrum-density') return 'Enter at least two wavelengths for a sampled density.'
   if (p?.error === 'invalid-optical-loss')
     return String(p.details?.reason || 'Check the loss data source and wavelength table.')
+  if (p?.error === 'invalid-optical-scattering')
+    return String(p.details?.reason || 'Check the scattering data source and wavelength table.')
   if (p?.error === 'optical-detector-boundary')
     return 'Select shared interfaces for directional measurements or exterior faces for escape or entry.'
   if (p?.error === 'zero-detector-axis')

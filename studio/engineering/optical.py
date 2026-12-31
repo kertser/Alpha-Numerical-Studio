@@ -70,14 +70,19 @@ def medium_spectra(blob):
         volumes = np.abs(np.linalg.det(vertices[:, 1:] - vertices[:, :1])) / 6
         power = domain_absorption(result.scores[..., 1], result.balances[..., 2], domains, volumes)
         records = result.metadata["case"]["materials"]
-        losses = result.metadata["case"].get("metadata", {}).get("domain_loss", {})
+        metadata = result.metadata["case"].get("metadata", {})
+        losses = metadata.get("domain_loss", {})
+        scattering_sources = metadata.get("domain_scattering_sources", {})
         require(records and set(map(int, records)) == set(power), "invalid-optical-archive")
         media = []
         for domain in sorted(map(int, records)):
             material = Material(**records[str(domain)])
-            media.append(dict(domain=domain, label=material.name, provenance=material.provenance,
-                              coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist(),
-                              loss=losses.get(str(domain)), absorbed=power[domain]))
+            entry = dict(domain=domain, label=material.name, provenance=material.provenance,
+                         coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist(),
+                         loss=losses.get(str(domain)), absorbed=power[domain])
+            if str(domain) in scattering_sources:
+                entry["scattering_source"] = scattering_sources[str(domain)]
+            media.append(entry)
         return dict(media=media, emitted_band_W=result.balances[..., 0].mean(axis=0).tolist(),
                     batches=len(result.scores), result_identity=result.identity())
     except (IndexError, KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
@@ -382,6 +387,20 @@ def set_medium_loss(node, loss):
     node.meta["medium_loss"] = table
 
 
+def set_medium_scattering(node, table):
+    from studio.core.optics import spectral
+
+    if table is None:
+        node.meta.pop("medium_scattering", None)
+        return
+    require(table.citation.strip(), "invalid-optical-scattering")
+    try:
+        spectral(table.samples_nm, [row[0] for row in table.samples_nm], "Scattering coefficient")
+    except ValueError as exc:
+        raise Error("invalid-optical-scattering", reason=str(exc)) from exc
+    node.meta["medium_scattering"] = table.model_dump()
+
+
 def set_index(node, name, card=None):
     from studio.core.optical_library import OPTICAL_LIBRARY
     saved = node.meta.get("dispersion")
@@ -454,6 +473,11 @@ def issues(model, study, scope, ids):
                     absorption_samples(loss, coverage)
                 except Error as exc:
                     yield f"{medium.label} · {exc.details.get('reason', str(exc))}"
+            if scattering := medium.meta.get("medium_scattering"):
+                try:
+                    spectral(scattering["samples_nm"], coverage, "Scattering coefficient")
+                except ValueError as exc:
+                    yield f"{medium.label} · {exc}"
         settings = step.meta["optical"]
         active = [node for node in ph.children if node.enabled and node.meta.get("configured")
                   and node.kind in ("optics.surfsrc", "optics.regsrc", "optics.raysrc")]
@@ -567,10 +591,13 @@ def bind(model, inputs, work, ids):
         for key, fact in inputs.get(node.tag, {}).items():
             if str(node.get(key)).strip() not in varying:
                 node.props[key] = format(fact["si"], ".17g")
-        if node.kind == "optics.medium" and (loss := node.meta.get("medium_loss")):
-            node.props["absorption"] = "0"
-            key = "kappa" if loss["quantity"] == "kappa" else "absorption"
-            node.props[key] = json.dumps(loss["samples_nm"])
+        if node.kind == "optics.medium":
+            if loss := node.meta.get("medium_loss"):
+                node.props["absorption"] = "0"
+                key = "kappa" if loss["quantity"] == "kappa" else "absorption"
+                node.props[key] = json.dumps(loss["samples_nm"])
+            if scattering := node.meta.get("medium_scattering"):
+                node.props["scattering"] = json.dumps(scattering["samples_nm"])
 
 
 def exposures(model, result, folder, cancel):

@@ -773,7 +773,9 @@ def case_from_physics(model, study, mesh, overrides=None):
         parameters={k: float(x) for k, x in (overrides or {}).items()},
         domain_media={str(d): m.name for d, m in materials.items()},
         domain_loss={str(d): {k: loss[k] for k in ("quantity", "citation")} for d, f in media.items()
-                     if (loss := f.meta.get("medium_loss"))})
+                     if (loss := f.meta.get("medium_loss"))},
+        domain_scattering_sources={str(d): table["citation"] for d, f in media.items()
+                                   if (table := f.meta.get("medium_scattering"))})
     case.validate()
     return case
 

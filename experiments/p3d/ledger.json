@@ -28392,8 +28392,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs and experiments/p3d/test_optical.py::test_volume_phase and tests/test_optics.py and experiments/p3d/test_optical.py::test_independent_spectral_loss and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser",
-   "interaction": "web/qualify-optics.mjs PROJECT glass and web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png and experiments/p3d/design-review/phase-density.png and web/qualify-optics.mjs PROJECT loss and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png",
+   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_personal_dispersion and web/src/materials.test.mjs and experiments/p3d/test_optical.py::test_volume_phase and tests/test_optics.py and experiments/p3d/test_optical.py::test_independent_spectral_loss and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser and experiments/p3d/test_optical.py::test_spectral_scattering_in_conforming_media",
+   "interaction": "web/qualify-optics.mjs PROJECT glass and web/qualify-optics.mjs PROJECT table and experiments/p3d/design-review/project-dispersion.png and experiments/p3d/design-review/phase-density.png and web/qualify-optics.mjs PROJECT loss and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png and experiments/p3d/design-review/spectral-scattering-archive.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28412,7 +28412,7 @@
     "tools/tutorial_models.py",
     "web/src/MediumLossField.tsx"
    ],
-   "limitation": "Built-in dispersion snapshots and personal n tables. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Personal optical assignment covers positive real refractive indices. Legacy multi-property imports remain reference data. Volume phase function and scattering coefficient are common to all bands. Independent spectral absorption or extinction applies to bulk loss only. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open."
+   "limitation": "Built-in dispersion snapshots and personal n tables. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Personal optical assignment covers positive real refractive indices. Legacy multi-property imports remain reference data. The angular phase law is common to all bands. Scattering coefficients may vary by wavelength. Independent spectral absorption or extinction applies to bulk loss only. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Independent background and domain scattering tables use linear interpolation with coverage checks. The archived absorption, scattering and total extinction are plotted together. Single-scattering albedo requires positive extinction. Polarization and wavelength-dependent phase laws remain open."
   },
   "node:optics.surfsrc": {
    "extended": {
@@ -29807,8 +29807,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser",
-   "interaction": "web/qualify-optics.mjs PROJECT glass and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png",
+   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser and experiments/p3d/test_optical.py::test_spectral_scattering_in_conforming_media",
+   "interaction": "web/qualify-optics.mjs PROJECT glass and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png and experiments/p3d/design-review/spectral-scattering-archive.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -29821,7 +29821,7 @@
     "tools/tutorial_models.py",
     "web/src/MediumLossField.tsx"
    ],
-   "limitation": "Built-in and personal dispersion snapshots. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open."
+   "limitation": "Built-in and personal dispersion snapshots. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Independent background and domain scattering tables use linear interpolation with coverage checks. The archived absorption, scattering and total extinction are plotted together. Single-scattering albedo requires positive extinction. Polarization and wavelength-dependent phase laws remain open."
   },
   "feature:optics.surfsrc": {
    "extended": {
@@ -33466,7 +33466,7 @@
     "web/src/VolumePhaseField.tsx",
     "web/src/OpticalStudy.tsx"
    ],
-   "limitation": "Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data. Volume phase function and scattering coefficient are common to all bands. Independent spectral absorption or extinction applies to bulk loss only."
+   "limitation": "Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. Legacy multi-property imports remain reference data. The angular phase law is common to all bands. Scattering coefficients may vary by wavelength. Independent spectral absorption or extinction applies to bulk loss only."
   },
   "register:O3": {
    "r0": {

@@ -356,14 +356,14 @@ export function parseIndexRows(text: string) {
   return indexTable(spectralRows(text))
 }
 
-export function parseLossRows(text: string) {
+export function parseLossRows(text: string, property = 'loss') {
   const rows = spectralRows(text)
   if (rows.length < 2 || rows.length > 4096)
-    throw Error('Enter 2–4096 rows of wavelength (nm) and loss.')
+    throw Error('Enter 2–4096 rows of wavelength (nm) and ' + property + '.')
   let previous = 0
   for (const [i, row] of rows.entries()) {
     if (row.length !== 2 || row.some(v => !Number.isFinite(v) || v < 0 || v > 1e9) || row[0] === 0)
-      throw Error('Row ' + (i + 1) + ' needs a positive wavelength and a nonnegative loss, both at most 1e9.')
+      throw Error('Row ' + (i + 1) + ' needs a positive wavelength and a nonnegative ' + property + ', both at most 1e9.')
     if (row[0] <= previous)
       throw Error('Wavelengths must increase at row ' + (i + 1) + '.')
     previous = row[0]

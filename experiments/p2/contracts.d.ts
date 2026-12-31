@@ -468,6 +468,16 @@ export type SamplesNm = [
   [number | number, number | number],
   ...[number | number, number | number][]
 ];
+export type Citation3 = string;
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesNm1 = [
+  [number | number, number | number],
+  [number | number, number | number],
+  ...[number | number, number | number][]
+];
 export type Named = string | null;
 export type Node9 = string | null;
 /**
@@ -479,14 +489,14 @@ export type Exterior = "void" | "ambient";
 export type LengthUnit = "m" | "mm" | "cm" | "um";
 export type Text = string;
 export type RepairNamed = string | null;
-export type Citation3 = string;
+export type Citation4 = string;
 export type Interpretation = "lines" | "density";
 export type Reference = "full" | "interval";
 /**
  * @minItems 1
  * @maxItems 4096
  */
-export type SamplesNm1 = [[number | number, number | number], ...[number | number, number | number][]];
+export type SamplesNm2 = [[number | number, number | number], ...[number | number, number | number][]];
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
@@ -1798,6 +1808,7 @@ export interface Assignment {
   kind: Kind2;
   library?: Library;
   medium_loss?: OpticalLoss | null;
+  medium_scattering?: SpectralCoefficientTable | null;
   named?: Named;
   node?: Node9;
   numbers?: Numbers1;
@@ -1871,16 +1882,20 @@ export interface OpticalLoss {
   quantity: Quantity;
   samples_nm: SamplesNm;
 }
+export interface SpectralCoefficientTable {
+  citation: Citation3;
+  samples_nm: SamplesNm1;
+}
 export interface RayTable {
   exterior: Exterior;
   length_unit: LengthUnit;
   text: Text;
 }
 export interface SourceSpectrum {
-  citation: Citation3;
+  citation: Citation4;
   interpretation: Interpretation;
   reference: Reference;
-  samples_nm: SamplesNm1;
+  samples_nm: SamplesNm2;
 }
 export interface VolumePhase {
   law: Law;

@@ -5,7 +5,9 @@ import { EmitterPowers, type SourcePowers } from './EmitterSpectrum'
 import { EngineeringField } from './EngineeringForm'
 import { DomainAbsorption, type AbsorbedSpectrum } from './DomainAbsorption'
 import type { DomainOpticalView } from './opticalGrid'
-import { explain, type Client } from './api'
+import { download, explain, type Client } from './api'
+import { csvCell } from './analysisReport'
+import { describe, XYChart } from './ScientificChart'
 import { parseLossRows } from './materials'
 import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contracts'
 
@@ -436,10 +438,70 @@ type MaterialSpectrum = {
   label: string
   provenance: string
   loss?: Pick<OpticalLoss, 'quantity' | 'citation'> | null
+  scattering_source?: string
   coefficients: [number, number, number, number][]
   absorbed?: AbsorbedSpectrum
 }
 type MediumReport = { media: MaterialSpectrum[]; emitted_band_W: number[]; result_identity: string; batches: number }
+
+function OpticalCoefficients({ domain, run, artifact, identity, wavelength, edges, band, select }: {
+  domain: MaterialSpectrum
+  run: string
+  artifact: string
+  identity: string
+  wavelength: number[]
+  edges?: number[] | null
+  band: number
+  select: (band: number) => void
+}) {
+  const rows = domain.coefficients.map(([index, absorption, scattering, asymmetry]) => {
+    const extinction = absorption + scattering
+    return { index, absorption, scattering, asymmetry, extinction, albedo: extinction > 0 ? scattering / extinction : null }
+  })
+  const selected = rows[band] ? band : 0
+  const coefficients = [['absorption', 'Absorption μₐ'], ['scattering', 'Scattering μₛ'], ['extinction', 'Extinction μₜ']] as const
+  function exportCSV() {
+    const lines = rows.map((row, i) => [run, artifact, identity, domain.domain,
+      wavelength[i], edges?.[i], edges?.[i + 1], row.index, row.absorption, row.scattering,
+      row.extinction, row.albedo, row.asymmetry, domain.provenance, domain.loss?.citation, domain.scattering_source]
+      .map(value => csvCell(value ?? null)).join(','))
+    download(new Blob([
+      'run,artifact,result,domain,wavelength_nm,lower_nm,upper_nm,n,absorption_per_m,scattering_per_m,extinction_per_m,single_scattering_albedo,g,index_source,loss_source,scattering_source\n',
+      lines.join('\n'),
+    ], { type: 'text/csv' }), run + '-domain-' + domain.domain + '-optical-coefficients.csv')
+  }
+  return <>
+    <div className="report-tools">
+      <h4>Optical coefficients in domain {domain.domain}</h4>
+      <button type="button" onClick={exportCSV}>Export optical coefficients CSV</button>
+    </div>
+    <XYChart series={coefficients.map(([key, label]) => ({
+      label, samples: rows.map((row, i) => ({ coordinate: wavelength[i], value: row[key] })),
+    }))} logarithmic={false} markSamples active={selected} select={select}
+      argument={edges ? 'Band centre' : 'Wavelength'} argumentUnit="nm" unit="1/m"
+      ordinate="Optical coefficients" label="Domain optical coefficients" />
+    <div className="scientificTable" role="region" aria-label="Domain optical spectrum" tabIndex={0}>
+      <table>
+        <thead><tr>
+          <th scope="col">{edges ? 'Band' : 'λ'} (nm)</th><th scope="col">Index n</th>
+          <th scope="col">Abs. μₐ (1/m)</th><th scope="col">Scat. μₛ (1/m)</th>
+          <th scope="col">Ext. μₜ (1/m)</th><th scope="col">Albedo</th><th scope="col">g</th>
+        </tr></thead>
+        <tbody>{rows.map((row, i) => <tr key={wavelength[i]}>
+          <th scope="row"><button type="button" aria-pressed={selected === i} onClick={() => select(i)}>
+            {edges ? describe(edges[i]) + '–' + describe(edges[i + 1]) : describe(wavelength[i])}
+          </button></th>
+          <td>{describe(row.index)}</td><td>{describe(row.absorption)}</td><td>{describe(row.scattering)}</td>
+          <td>{describe(row.extinction)}</td><td>{row.albedo === null ? '—' : describe(row.albedo)}</td><td>{describe(row.asymmetry)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    {domain.provenance && <p>Refractive index source · {domain.provenance}</p>}
+    {domain.loss && <p>{domain.loss.quantity === 'kappa' ? 'Imaginary index κ' : 'Absorption'} source · {domain.loss.citation}</p>}
+    {domain.scattering_source && <p>Scattering source · {domain.scattering_source}</p>}
+    <small>μₜ = μₐ + μₛ. Single-scattering albedo is μₛ / μₜ where μₜ is positive.</small>
+  </>
+}
 
 export function DomainOpticalProperties({ client, run, artifact, wavelength, edges, view, update }: {
   client: Client
@@ -493,22 +555,10 @@ export function DomainOpticalProperties({ client, run, artifact, wavelength, edg
     {settings.absorption && domain.absorbed ?
       <DomainAbsorption key={domain.domain} run={run} artifact={artifact} identity={report.result_identity} domain={domain.domain}
         absorbed={domain.absorbed} emitted={report.emitted_band_W} wavelength={wavelength} edges={edges} batches={report.batches}
-        band={settings.band ?? 0} select={band => patch({ band })} /> : <>
-    <div className="scientificTable" role="region" aria-label="Domain optical spectrum" tabIndex={0}>
-      <table>
-        <thead><tr>
-          <th scope="col">λ (nm)</th><th scope="col">Index n</th>
-          <th scope="col">Abs. μₐ (1/m)</th><th scope="col">Scat. μₛ (1/m)</th><th scope="col">g</th>
-        </tr></thead>
-        <tbody>{domain.coefficients.map((row, index) => <tr key={wavelength[index]}>
-          <th scope="row">{wavelength[index]}</th>
-          {row.map((value, i) => <td key={i}>{Number(value.toPrecision(7))}</td>)}
-        </tr>)}</tbody>
-      </table>
-    </div>
-    {domain.provenance && <p>Refractive index source · {domain.provenance}</p>}
-    {domain.loss && <p>{domain.loss.quantity === 'kappa' ? 'Extinction' : 'Absorption'} source · {domain.loss.citation}</p>}
-    </>}
+        band={settings.band ?? 0} select={band => patch({ band })} /> :
+      <OpticalCoefficients key={domain.domain} domain={domain} run={run} artifact={artifact}
+        identity={report.result_identity} wavelength={wavelength} edges={edges} band={settings.band ?? 0}
+        select={band => patch({ band })} />}
     </>}
   </details>
 }

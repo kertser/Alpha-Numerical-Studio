@@ -42,6 +42,66 @@ def test_domain_absorption_preserves_covariance_and_native_balance():
         domain_absorption(samples, balance + 1, labels, volumes)
 
 
+def test_spectral_scattering_in_conforming_media(tmp_path):
+    from studio.engineering.optical import archived_trace
+
+    wavelengths = [450., 550., 650.]
+    background = dict(citation="Synthetic background scattering", samples_nm=[[450, 0], [650, 2]])
+    insert = dict(citation="Synthetic slab scattering", samples_nm=[[450, 0], [650, 20]])
+    path = tmp_path / "scattering-spectra"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("optics")
+        a.interface("raytrace")
+        blocks = [a.insert("block", x=f"{x}[mm]", w="50[mm]", d="20[mm]", h="20[mm]")
+                  for x in (0, 50)]
+        a.insert("union", input=blocks, interior=True)
+        a.prepare()
+        domain, = [d["number"] for d in a.shape["entities"]["domain"] if d["bounds"][3] > .09]
+        inlet, = [f["number"] for f in a.shape["entities"]["boundary"] if f["bounds"][3] < 1e-9]
+        outlet, = [f["number"] for f in a.shape["entities"]["boundary"] if f["bounds"][0] > .099]
+        medium = dict(kind="optics.medium", build=a.shape["build"])
+        a.edit("assign", **medium, fields=dict(n="1", g="0"), medium_scattering=background)
+        body = dict(medium, variant="domain_override", numbers=[domain], fields=dict(n="1", g="0", absorption=".5[1/m]"))
+        with pytest.raises(Error, match="invalid-optical-scattering"):
+            a.edit("assign", **body, medium_scattering=dict(insert, samples_nm=insert["samples_nm"][::-1]))
+        node = a.edit("assign", **body, medium_scattering=insert)
+        a.assign("optics.surfsrc", [inlet], power="1[W]")
+        a.assign("optics.detector", [outlet])
+        settings = dict(study=a.science()["study"], packets=24000, batches=8, seed=53, threads=2,
+                        mesh_size=5, grid=[10, 2, 2])
+        lines = [dict(wavelength_nm=wl, weight=1, absorption_per_m=1) for wl in wavelengths]
+        a.edit("configure-optics", **settings, lines=lines)
+        assert not a.science()["diagnostics"]
+        job = run_job(a, "trace-rays", study=settings["study"])
+        artifact = job["result"]["artifact"]
+        result = archived_trace(service.artifact(dict(version=1, project=service.project, run=job["run"],
+                                                     artifact=artifact)), load_mesh=False)
+        for i, expected in enumerate(np.exp(-.05*(np.array([0, 11, 22]) + 1.5))):
+            direct, = [row for row in result.paths(band=i) if row["ends"] == "escaped" and
+                       row["events"] == 1]
+            assert direct["fraction_of_emitted"] == pytest.approx(expected, abs=.015)
+        balance = result.energy_balance()
+        assert abs(balance["closure_W"]) < 1e-9
+        assert balance["event_limited_W"] == balance["numerically_lost_W"] == 0
+
+        a.edit("configure-optics", **settings,
+               lines=[dict(wavelength_nm=wl, weight=1, absorption_per_m=1) for wl in (420, 680)],
+               interval=dict(minimum_nm=420, maximum_nm=680, width_nm=130, interpretation="density", reference="full"))
+        assert any("Scattering coefficient" in diagnostic and "outside" in diagnostic
+                   for diagnostic in a.science()["diagnostics"])
+        a.edit("assign", **dict(body, fields=dict(n="1", g="0", absorption=".5[1/m]", scattering="0")),
+               node=node, medium_scattering=None)
+        assert next(row for row in a.science()["rows"] if row["node"] == node)["medium_scattering"] is None
+
+    with Service(path) as service:
+        a = Author(service)
+        record = a.call("optical-media", run=job["run"], artifact=artifact)
+        rows = {medium["scattering_source"]: np.array(medium["coefficients"]) for medium in record["media"]}
+        np.testing.assert_allclose(rows[background["citation"]][:, 1:3], [[1, 0], [1, 1], [1, 2]])
+        np.testing.assert_allclose(rows[insert["citation"]][:, 1:3], [[.5, 0], [.5, 10], [.5, 20]])
+
+
 def test_independent_source_spectra(tmp_path):
     path = tmp_path / "spectral-emitters"
     lines = dict(interpretation="lines", reference="full", citation="Two-line reference emitter",

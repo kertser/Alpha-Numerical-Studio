@@ -26,7 +26,7 @@ import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { VolumePhaseField } from './VolumePhaseField'
-import { initialMediumLoss, mediumLossInput, MediumLossField } from './MediumLossField'
+import { initialMediumLoss, initialScattering, mediumLossInput, MediumLossField, MediumScatteringField, scatteringInput } from './MediumLossField'
 import { emitterDraft, emitterSpectrum, EmitterSpectrum } from './EmitterSpectrum'
 import { initialPhase, phaseInput } from './volumePhase'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
@@ -103,6 +103,7 @@ type Input = {
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   volume_phase?: Assignment['volume_phase']
   medium_loss?: Assignment['medium_loss']
+  medium_scattering?: Assignment['medium_scattering']
   source_spectrum?: Assignment['source_spectrum']
   emitting_domain?: number | null
   coating?: OpticalCoating | null
@@ -688,6 +689,7 @@ export function Science({
   const [inlet, setInlet] = useState(() => inletDraft())
   const [phase, updatePhase] = useState(() => initialPhase())
   const [mediumLoss, changeMediumLoss] = useState(() => initialMediumLoss())
+  const [scattering, changeScattering] = useState(() => initialScattering())
   const [sourceSpectrum, changeSourceSpectrum] = useState(() => emitterDraft())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
@@ -848,6 +850,7 @@ export function Science({
     if (spec.kind === 'optics.medium') {
       updatePhase(initialPhase(row?.volume_phase))
       changeMediumLoss(initialMediumLoss(row?.medium_loss))
+      changeScattering(initialScattering(row?.medium_scattering))
     }
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.surfsrc') emitInto(row?.emitting_domain ?? undefined)
@@ -1022,6 +1025,7 @@ export function Science({
           volume_phase,
           medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
             ? mediumLossInput(mediumLoss) : undefined,
+          medium_scattering: spec.kind === 'optics.medium' ? scatteringInput(scattering) : undefined,
           source_spectrum: spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc'
             ? emitterSpectrum(sourceSpectrum) : undefined,
           emitting_domain: spec.kind === 'optics.surfsrc' ? emittingDomain : undefined,
@@ -2302,13 +2306,17 @@ export function Science({
                         </>
                       )}
                       {spec.kind === 'optics.medium' && (
-                        <VolumePhaseField value={phase} change={draft => { updatePhase(draft); dirty(true) }} />
+                        <>
+                          <VolumePhaseField value={phase} change={draft => { updatePhase(draft); dirty(true) }} />
+                          <MediumScatteringField value={scattering} change={draft => { changeScattering(draft); dirty(true) }} />
+                        </>
                       )}
                       {spec.kind === 'optics.medium' && spec.variant === 'domain_override' &&
                         <MediumLossField value={mediumLoss} change={draft => { changeMediumLoss(draft); dirty(true) }} />}
                       {spec.fields
                         .filter((p) => !(spec.kind === 'optics.medium' &&
                           ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g') ||
+                          (scattering.tabulated && p.key === 'scattering') ||
                           (spec.variant === 'domain_override' && mediumLoss.mode !== 'constant' && p.key === 'absorption'))))
                         .map((p) => (
                           <EngineeringField
