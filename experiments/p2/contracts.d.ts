@@ -953,25 +953,32 @@ export type Version29 = 1;
 export type Op65 = "dose-inputs";
 export type Project30 = string;
 export type Version30 = 1;
+export type BandPowerSchedules = [BandPowerSchedule, ...BandPowerSchedule[]] | null;
+export type Band = number;
+/**
+ * @minItems 2
+ * @maxItems 128
+ */
+export type Points = [PowerPoint, PowerPoint, ...PowerPoint[]];
+export type Fraction = number | number;
+export type TimeS = number | number;
 export type Base21 = number;
 export type Flow = string;
 export type Key12 = string;
 export type Op66 = "particle-dose";
 export type Optical = string;
 export type PowerSchedule = [PowerPoint, PowerPoint, ...PowerPoint[]] | null;
-export type Fraction = number | number;
-export type TimeS = number | number;
 export type Project31 = string;
 export type Version31 = 1;
 export type Artifact1 = string;
-export type Band = number | null;
+export type Band1 = number | null;
 export type Op67 = "exposure-history";
 export type Particle = number;
 export type Project32 = string;
 export type Run5 = string;
 export type Version32 = 1;
 export type Artifact2 = string;
-export type Band1 = number | null;
+export type Band2 = number | null;
 export type DurationS1 = number | null;
 export type Op68 = "optical-volume";
 export type Project33 = string;
@@ -2309,6 +2316,7 @@ export interface DoseInputs {
   version: Version30;
 }
 export interface ParticleDose {
+  band_power_schedules?: BandPowerSchedules;
   base: Base21;
   flow: Flow;
   key: Key12;
@@ -2318,13 +2326,17 @@ export interface ParticleDose {
   project: Project31;
   version: Version31;
 }
+export interface BandPowerSchedule {
+  band: Band;
+  points: Points;
+}
 export interface PowerPoint {
   fraction: Fraction;
   time_s: TimeS;
 }
 export interface ExposureHistory {
   artifact: Artifact1;
-  band?: Band;
+  band?: Band1;
   op: Op67;
   particle: Particle;
   project: Project32;
@@ -2333,7 +2345,7 @@ export interface ExposureHistory {
 }
 export interface OpticalVolume {
   artifact: Artifact2;
-  band?: Band1;
+  band?: Band2;
   duration_s?: DurationS1;
   op: Op68;
   project: Project33;

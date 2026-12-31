@@ -1077,9 +1077,15 @@ class PowerPoint(Record):
     fraction: Annotated[Number, Field(ge=0, le=1)]
 
 
+class BandPowerSchedule(Record):
+    band: Annotated[int, Field(ge=0, lt=16)]
+    points: Annotated[list[PowerPoint], Field(min_length=2, max_length=128)]
+
+
 class ParticleDose(Write):
     op: Literal["particle-dose"]
     power_schedule: Annotated[list[PowerPoint], Field(min_length=2, max_length=128)] | None = None
+    band_power_schedules: Annotated[list[BandPowerSchedule], Field(min_length=1, max_length=16)] | None = None
     flow: Id
     optical: Id
 

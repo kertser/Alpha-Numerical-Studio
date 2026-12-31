@@ -1,6 +1,6 @@
 import { OutletCurve } from './OutletCurve'
 import { ExposurePairs } from './ExposurePairs'
-import type { PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
+import type { BandPowerSchedule, BandPowerSchedules, PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
 import { parsePower, PowerGraph, PowerTable, ramp, type PowerRow } from './OpticalPower'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { XYChart } from './ScientificChart'
@@ -10,8 +10,22 @@ import { useEffect, useRef, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { SpectrumChart } from './OpticalSamples'
 
-type Source = { run: string; rev: number; kind: 'flow' | 'optical'; topology: string }
-export type DoseSelection = { flow: string; optical: string; power_schedule?: PowerSchedule }
+type Source = {
+  run: string; rev: number; kind: 'flow' | 'optical'; topology: string
+  wavelengths_nm?: number[]; band_edges_nm?: number[] | null
+}
+export type DoseSelection = {
+  flow: string; optical: string
+  power_schedule?: PowerSchedule
+  band_power_schedules?: BandPowerSchedules
+}
+type PowerMode = 'constant' | 'common' | 'spectral'
+type BandDraft = { enabled: boolean; rows: PowerRow[] }
+const powerRows = (schedule: NonNullable<PowerSchedule>): PowerRow[] => schedule.map(p => ({
+  time: String(p.time_s), percent: String(Number((100*p.fraction).toPrecision(15))),
+}))
+const bandLabel = (band: number, wavelength: number, edges?: number[] | null) =>
+  `${edges ? `${value(edges[band])}–${value(edges[band+1])}` : value(wavelength)} nm`
 type Band = {
   exposure_J_m2: (number | null)[]
   standard_error_J_m2: (number | null)[]
@@ -26,6 +40,7 @@ type Band = {
 }
 export type DoseReport = {
   power_schedule?: PowerSchedule
+  band_power_schedules?: BandPowerSchedule[]
   inputs: Record<'flow' | 'optical', { run: string; revision: number }>
   all_bands: Band
   history?: boolean
@@ -56,9 +71,11 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   configureOptics?: (window?: WindowIllumination) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [variable, modulate] = useState(false)
+  const [mode, setMode] = useState<PowerMode>('constant')
   const [points, editPoints] = useState<PowerRow[]>(ramp)
-  const power = variable ? parsePower(points) : {}
+  const [bandDrafts, setBandDrafts] = useState<Record<string, Record<number, BandDraft>>>({})
+  const [chosenBand, chooseBand] = useState(0)
+  const power = mode === 'common' ? parsePower(points) : {}
   const [sources, setSources] = useState<Source[]>([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -75,19 +92,49 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   const flow = flows.find((source) => source.run === selection.flow)
   const traces = sources.filter((source) => source.kind === 'optical' && source.topology === flow?.topology)
   const trace = traces.find((source) => source.run === selection.optical)
+  const wavelengths = trace?.wavelengths_nm ?? []
+  const band = Math.max(0, Math.min(chosenBand, wavelengths.length - 1))
+  const drafts = bandDrafts[selection.optical] ?? {}
+  const draft = drafts[band] ?? { enabled: false, rows: ramp }
+  const schedules: BandPowerSchedule[] = []
+  let spectralError = ''
+  if (mode === 'spectral') {
+    for (const [index, wavelength] of wavelengths.entries()) {
+      if (!drafts[index]?.enabled) continue
+      const parsed = parsePower(drafts[index].rows)
+      if (parsed.schedule) schedules.push({ band: index, points: parsed.schedule })
+      if (parsed.error) spectralError = `${bandLabel(index, wavelength, trace?.band_edges_nm)}. ${parsed.error}`
+    }
+    if (!spectralError && !schedules.length) spectralError = 'Enable a schedule for at least one band.'
+  }
+  function changeBandDraft(next: BandDraft) {
+    setBandDrafts(previous => ({...previous, [selection.optical]: {...previous[selection.optical], [band]: next}}))
+  }
   return (
     <details open={open} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary>Particle radiant exposure</summary>
       {open && (
-        <form className="scienceFields" onSubmit={(e) => { e.preventDefault(); if (flow && trace && !power.error) void submit({ ...selection, power_schedule:power.schedule }) }}>
+        <form className="scienceFields" onSubmit={e => {
+          e.preventDefault()
+          const [first, ...rest] = schedules
+          if (flow && trace && !power.error && !spectralError) void submit({
+            flow: flow.run, optical: trace.run, power_schedule: power.schedule,
+            band_power_schedules: first ? [first, ...rest] : undefined,
+          })
+        }}>
           <fieldset className="engineering-form" disabled={locked}>
             {archived && flows.some(item => item.run === archived.inputs.flow.run) &&
               sources.some(item => item.run === archived.inputs.optical.run) && (
               <div className="engineering-actions"><button type="button" onClick={() => {
                 choose({flow:archived.inputs.flow.run, optical:archived.inputs.optical.run})
-                modulate(!!archived.power_schedule)
-                if (archived.power_schedule) editPoints(archived.power_schedule.map(p =>
-                  ({ time: String(p.time_s), percent: String(Number((100*p.fraction).toPrecision(15))) })))
+                setMode(archived.band_power_schedules?.length ? 'spectral' : archived.power_schedule ? 'common' : 'constant')
+                if (archived.power_schedule) editPoints(powerRows(archived.power_schedule))
+                if (archived.band_power_schedules?.length) {
+                  chooseBand(archived.band_power_schedules[0].band)
+                  setBandDrafts(previous => ({...previous, [archived.inputs.optical.run]: Object.fromEntries(
+                    archived.band_power_schedules!.map(table => [table.band, {enabled: true, rows: powerRows(table.points)}]),
+                  )}))
+                }
               }}>Use displayed report settings</button></div>
             )}
             <EngineeringField stacked label="Particle trajectories">
@@ -104,17 +151,33 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
             </EngineeringField>
             {trace && <>
               <EngineeringField label="Source power">
-                <select value={variable ? 'schedule' : 'constant'} onChange={e => modulate(e.target.value === 'schedule')}>
+                <select value={mode} onChange={e => setMode(e.target.value as PowerMode)}>
                   <option value="constant">Constant · 100%</option>
-                  <option value="schedule">Time schedule</option>
+                  <option value="common">Common time schedule</option>
+                  <option value="spectral" disabled={!wavelengths.length && mode !== 'spectral'}>Independent band schedules</option>
                 </select>
               </EngineeringField>
-              {variable && <PowerTable rows={points} change={editPoints}/>}
+              {mode === 'common' && <PowerTable rows={points} change={editPoints}/>}
+              {mode === 'spectral' && wavelengths.length > 0 && <>
+                <EngineeringField label="Schedule band">
+                  <select value={band} onChange={e => chooseBand(Number(e.target.value))}>
+                    {wavelengths.map((wavelength, index) => <option key={index} value={index}>
+                      {bandLabel(index, wavelength, trace.band_edges_nm)} · {drafts[index]?.enabled ? 'Scheduled' : '100%'}
+                    </option>)}
+                  </select>
+                </EngineeringField>
+                <label className="row"><input type="checkbox" checked={draft.enabled}
+                  onChange={e => changeBandDraft({...draft, enabled: e.target.checked})}/>Schedule this band</label>
+                {draft.enabled && <PowerTable rows={draft.rows} change={rows => changeBandDraft({...draft, rows})}
+                  band={bandLabel(band, wavelengths[band], trace.band_edges_nm)}/>}
+                {!spectralError && schedules.length < wavelengths.length && <small>Unscheduled bands use 100% of archived power.</small>}
+              </>}
             </>}
             {error && <p role="alert">{error}</p>}
+            {trace && spectralError && <p role="status">{spectralError}</p>}
             {!error && !flows.length && <p>Run a 3D flow study with a particle release to save trajectories.</p>}
             {!error && flow && !traces.length && <p>Calculate a spectral ray trace on the matching geometry.</p>}
-            <button className="primary" type="submit" disabled={!flow || !trace || !!power.error}>Calculate exposure</button>
+            <button className="primary" type="submit" disabled={!flow || !trace || !!power.error || !!spectralError}>Calculate exposure</button>
           </fieldset>
           {configureOptics && flow && !traces.length && (
             flow.topology !== inventory
@@ -409,7 +472,19 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
         <button onClick={() => open(report.inputs.flow.run)}>Flow revision {report.inputs.flow.revision}</button>
         <button onClick={() => open(report.inputs.optical.run)}>Optical revision {report.inputs.optical.revision}</button>
       </div>
-      {report.power_schedule ? (
+      {report.band_power_schedules?.length ? (
+        <details>
+          <summary>Source power by wavelength · {report.band_power_schedules.length} scheduled</summary>
+          {report.band_power_schedules.map(({band: index, points}) => {
+            const label = bandLabel(index, report.spectrum[index].wavelength_nm, report.band_edges_nm)
+            return <details key={index}>
+              <summary>{label} · {points.length} time points</summary>
+              <PowerGraph points={points} run={run} band={label} bandIndex={index}/>
+            </details>
+          })}
+          {report.band_power_schedules.length < report.spectrum.length && <small>Unscheduled bands use 100% of archived power.</small>}
+        </details>
+      ) : report.power_schedule ? (
         <details>
           <summary>Source power · {report.power_schedule.length} time points</summary>
           <PowerGraph points={report.power_schedule} run={run}/>

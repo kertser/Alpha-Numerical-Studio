@@ -859,6 +859,32 @@
       "title": "Axes",
       "type": "object"
     },
+    "BandPowerSchedule": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "exclusiveMaximum": 16,
+          "minimum": 0,
+          "title": "Band",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/PowerPoint"
+          },
+          "maxItems": 128,
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "band",
+        "points"
+      ],
+      "title": "BandPowerSchedule",
+      "type": "object"
+    },
     "BlockDistribution": {
       "additionalProperties": false,
       "properties": {
@@ -7450,6 +7476,23 @@
     "ParticleDose": {
       "additionalProperties": false,
       "properties": {
+        "band_power_schedules": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/BandPowerSchedule"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band Power Schedules"
+        },
         "base": {
           "maximum": 9007199254740991,
           "minimum": 1,

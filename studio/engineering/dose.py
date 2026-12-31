@@ -4,7 +4,7 @@ import io
 import numpy as np
 
 from .optical import archived_trace
-from studio.core.dose import DoseRequest, DoseResult, analyse, validate_power
+from studio.core.dose import DoseRequest, DoseResult, analyse, validate_band_power, validate_power
 from studio.core.particles import TraceResult, Trajectory
 from studio.core.study_runner import StudyCancelled
 from . import jobs
@@ -15,11 +15,14 @@ from .storage import transaction
 def candidates(db):
     rows = db.execute("""SELECT run, rev,
         COALESCE(json_extract(result,'$.sweep.geometry.inventory'), json_extract(intent,'$.topology')) AS topology,
-        CASE WHEN json_type(result,'$.trajectory') = 'object' THEN 'flow' ELSE 'optical' END AS kind
+        CASE WHEN json_type(result,'$.trajectory') = 'object' THEN 'flow' ELSE 'optical' END AS kind,
+        json_extract(result,'$.optical.wavelengths_nm') AS wavelengths_nm,
+        json_extract(result,'$.optical.edges_nm') AS band_edges_nm
         FROM jobs WHERE status='completed' AND op='solve'
         AND (json_type(result,'$.trajectory') = 'object' OR json_type(result,'$.optical') = 'object')
         ORDER BY rowid DESC""")
-    return [dict(row) for row in rows]
+    return [dict(row, wavelengths_nm=decode(row["wavelengths_nm"] or "[]"), band_edges_nm=decode(row["band_edges_nm"] or "null"))
+            if row["kind"] == "optical" else {k: row[k] for k in ("run", "rev", "topology", "kind")} for row in rows]
 
 
 def source(db, run, kind):
@@ -39,8 +42,9 @@ def source(db, run, kind):
 
 def reserve(db, cmd):
     flow, _, _ = source(db, cmd.flow, "flow")
-    optical, _, _ = source(db, cmd.optical, "optical")
+    optical, result, _ = source(db, cmd.optical, "optical")
     require(flow["topology"] == optical["topology"], "dose-geometry-mismatch")
+    require(not (cmd.power_schedule and cmd.band_power_schedules), "invalid-power-schedule")
     spec = dict(op="dose", study=optical["study"], profile=None, topology=optical["topology"],
                 policy="Particle radiant exposure in a stationary optical field",
                 dose=dict(flow=flow, optical=optical))
@@ -51,7 +55,18 @@ def reserve(db, cmd):
             raise Error("invalid-power-schedule") from exc
         spec.update(power_schedule=[p.model_dump() for p in cmd.power_schedule],
                     policy="Particle radiant exposure with a common piecewise-linear source power")
+    if cmd.band_power_schedules:
+        tables = [table.model_dump() for table in sorted(cmd.band_power_schedules, key=lambda item: item.band)]
+        try:
+            validate_band_power(band_tables(tables), len(result["optical"]["wavelengths_nm"]))
+        except ValueError as exc:
+            raise Error("invalid-power-schedule") from exc
+        spec.update(band_power_schedules=tables, policy="Particle radiant exposure with independent spectral band power")
     return spec
+
+
+def band_tables(tables):
+    return tuple((item["band"], tuple((p["time_s"], p["fraction"]) for p in item["points"])) for item in tables)
 
 
 def trajectories(data):
@@ -91,7 +106,8 @@ def run(root, intent, folder, cancel, progress):
     optical = archived_trace(optical_blob)
     try:
         schedule = tuple((p["time_s"], p["fraction"]) for p in intent.get("power_schedule", ()))
-        dose = analyse(optical, DoseRequest(power_schedule=schedule), trajectories=trajectories(flow_data), sources=identities,
+        request = DoseRequest(power_schedule=schedule, band_power_schedules=band_tables(intent.get("band_power_schedules", ())))
+        dose = analyse(optical, request, trajectories=trajectories(flow_data), sources=identities,
                        cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)
     except InterruptedError as exc:
         raise StudyCancelled() from exc
@@ -107,6 +123,8 @@ def run(root, intent, folder, cancel, progress):
     dose_report = dict(inputs=identities, power_schedule=intent.get("power_schedule"), unit="J/m^2", method=dose.metadata["algorithm"], history=True,
                        spectral_weighting=dose.metadata["spectral_weighting"], band_edges_nm=dose.metadata["band_edges_nm"],
                        all_bands=all_bands, spectrum=spectrum, observations=observations, residence=flow_data["rtd"])
+    if request.band_power_schedules:
+        dose_report["band_power_schedules"] = intent["band_power_schedules"]
     mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
     return dict(artifact=digest(blob), dose=dose_report, mesh=mesh), blob
 

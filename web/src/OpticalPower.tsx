@@ -31,7 +31,7 @@ export function parsePower(rows: PowerRow[]): { error?: string; schedule?: Power
   return { schedule: [first, second, ...rest] }
 }
 
-export function PowerTable({ rows, change }: { rows: PowerRow[]; change: (rows: PowerRow[]) => void }) {
+export function PowerTable({ rows, change, band }: { rows: PowerRow[]; change: (rows: PowerRow[]) => void; band?: string }) {
   const edit = (i: number, value: Partial<PowerRow>) =>
     change(rows.map((row, j) => (j === i ? { ...row, ...value } : row)))
   const result = parsePower(rows)
@@ -39,7 +39,7 @@ export function PowerTable({ rows, change }: { rows: PowerRow[]; change: (rows: 
     <section aria-label="Optical power schedule">
       <p>
         Use the flow clock for all releases. Power varies linearly between points and holds the last value.
-        The spectrum and spatial pattern stay fixed.
+        {band ? ' The archived spatial pattern for this band stays fixed.' : ' The spectrum and spatial pattern stay fixed.'}
       </p>
       <div className="power-points">
         <b>Time (s)</b>
@@ -87,13 +87,13 @@ export function PowerTable({ rows, change }: { rows: PowerRow[]; change: (rows: 
       {result.error ? (
         <p role="alert">{result.error}</p>
       ) : (
-        result.schedule && <PowerGraph points={result.schedule} />
+        result.schedule && <PowerGraph points={result.schedule} band={band}/>
       )}
     </section>
   )
 }
 
-export function PowerGraph({ points, run }: { points: PowerPoint[]; run?: string }) {
+export function PowerGraph({ points, run, band, bandIndex }: { points: PowerPoint[]; run?: string; band?: string; bandIndex?: number }) {
   const [index, select] = useState(0)
   const active = Math.min(index, points.length - 1)
   const samples = points.map((p) => ({
@@ -109,7 +109,7 @@ export function PowerGraph({ points, run }: { points: PowerPoint[]; run?: string
         unit="%"
         argument="Flow time"
         argumentUnit="s"
-        label="Source power"
+        label={band ? `Source power · ${band}` : 'Source power'}
         logarithmic={false}
         markSamples
       />
@@ -119,18 +119,19 @@ export function PowerGraph({ points, run }: { points: PowerPoint[]; run?: string
       {run && (
         <>
           <p>
-            Linear between points, then held constant. This factor scales all bands of the archived optical
-            field.
+            Linear between points, then held constant. This factor scales {band || 'all bands'} of the archived optical field.
           </p>
           <button
             type="button"
             onClick={() =>
               download(
                 new Blob(
-                  ['time_s,power_fraction\n', points.map((p) => p.time_s + ',' + p.fraction).join('\n')],
+                  bandIndex === undefined
+                    ? ['time_s,power_fraction\n', points.map(p => `${p.time_s},${p.fraction}`).join('\n')]
+                    : ['band_index,band,time_s,power_fraction\n', points.map(p => `${bandIndex},${band},${p.time_s},${p.fraction}`).join('\n')],
                   { type: 'text/csv' },
                 ),
-                run + '-source-power.csv',
+                run + (bandIndex === undefined ? '-source-power.csv' : `-source-power-band-${bandIndex + 1}.csv`),
               )
             }
           >

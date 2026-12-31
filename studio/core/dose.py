@@ -173,6 +173,7 @@ class DoseRequest:
     representation: str = "cells"
     entities: tuple[int, ...] = ()
     power_schedule: tuple[tuple[float, float], ...] = ()
+    band_power_schedules: tuple[tuple[int, tuple[tuple[float, float], ...]], ...] = ()
 
 
 @dataclass
@@ -277,7 +278,8 @@ class DoseResult:
     def load(cls, filename, *, algorithm=None):
         with np.load(filename, allow_pickle=False) as archive:
             metadata = json.loads(archive["metadata"].item())
-            algorithms = (algorithm,) if algorithm is not None else ("stationary-optical-dose/1", "modulated-optical-dose/1")
+            algorithms = ((algorithm,) if algorithm is not None else
+                          ("stationary-optical-dose/1", "modulated-optical-dose/1", "spectrally-modulated-optical-dose/1"))
             if metadata.get("schema") != 1 or metadata.get("algorithm") not in algorithms:
                 raise ValueError("Unsupported dose or response data format.")
             batches = archive["batches"]
@@ -339,10 +341,13 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     if cancel.is_set():
         raise InterruptedError("Dose analysis cancelled.")
     mesh = optical.mesh
-    if request.power_schedule:
-        validate_power(request.power_schedule)
+    validate_power(request.power_schedule)
+    band_schedules = request.band_power_schedules
+    if request.power_schedule or band_schedules:
         if request.mode != "lagrangian":
             raise ValueError("Power schedules require particle trajectories.")
+    if request.power_schedule and band_schedules:
+        raise ValueError("Use either a common schedule or independent spectral band schedules.")
     if request.mode == "lagrangian":
         if request.quantity != "fluence" or trajectories is None:
             raise ValueError("Lagrangian dose requires saved trajectories and optical fluence.")
@@ -350,6 +355,7 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
         if not particles:
             raise ValueError("The particle result contains no trajectories.")
         raw = optical.scores[..., 0]
+        validate_band_power(band_schedules, raw.shape[1])
         count = len(particles)
         weighting = trajectories.metadata.get("release", {}).get("weight_interpretation", "stored statistical weights")
     elif request.mode in ("volume", "surface"):
@@ -396,10 +402,13 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     if record_history and request.mode == "lagrangian":
         samples = sum(len(p.time) for p in particles)
         size += 8 * (raw.shape[1] * raw.shape[2] + 2 * samples * (raw.shape[1] + 2))
+    if band_schedules:
+        size += 8 * raw.shape[1] * raw.shape[2]
     if size > budget.limit_mib * 2**20:
         raise ValueError(f"Dose batches require about {size/2**20:.1f} MiB with {budget.limit_mib} MiB available.")
     if request.mode == "lagrangian":
-        batches, observations, history = _particle_dose(mesh, raw, particles, cancel, progress, record_history, request.power_schedule)
+        batches, observations, history = _particle_dose(
+            mesh, raw, particles, cancel, progress, record_history, request.power_schedule, band_schedules)
     else:
         batches = raw[..., ids] * (request.duration_s / measure[ids])
         observations = dict(index=ids, entity=labels[ids], weight=measure[ids])
@@ -418,6 +427,8 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
         raise ValueError("Dose accumulation exceeded its numerical range or produced negative values.")
     case = optical.metadata["case"]
     algorithm = "modulated-optical-dose/1" if request.power_schedule else "stationary-optical-dose/1"
+    if band_schedules:
+        algorithm = "spectrally-modulated-optical-dose/1"
     metadata = dict(schema=1, algorithm=algorithm, result_id=uuid.uuid4().hex,
                     request=asdict(request), source=sources or {}, optical_identity=optical.identity(),
                     optical_run=optical.metadata.get("run_id"), optical_case=optical.metadata.get("case_index"),
@@ -433,13 +444,23 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
 
 
 def validate_power(schedule):
-    """A common relative source power on the trajectory clock, held at the final value."""
+    """Relative source power on the trajectory clock, held at the final value."""
     if not schedule:
         return
     if not (2 <= len(schedule) <= 128 and schedule[0][0] == 0 and
             all(0 <= t <= 1.e12 and 0 <= f <= 1 for t, f in schedule) and
             all(a[0] < b[0] for a, b in zip(schedule, schedule[1:]))):
         raise ValueError("Power must start at zero seconds, increase in time and stay between zero and one.")
+
+
+def validate_band_power(schedules, band_count):
+    bands = [band for band, _ in schedules]
+    if len(set(bands)) != len(bands) or any(not 0 <= band < band_count for band in bands):
+        raise ValueError("Select each archived spectral band at most once.")
+    for _, schedule in schedules:
+        if not schedule:
+            raise ValueError("Each scheduled band needs at least two points.")
+        validate_power(schedule)
 
 
 def effective_seconds(schedule, start, duration):
@@ -465,7 +486,7 @@ def effective_seconds(schedule, start, duration):
     return total + duration * schedule[i][1]
 
 
-def _particle_dose(mesh, raw, particles, cancel, progress, record_history, schedule=()):
+def _particle_dose(mesh, raw, particles, cancel, progress, record_history, schedule=(), band_schedules=()):
     weights = np.array([p.statistical_weight for p in particles], dtype=float)
     if not np.isfinite(weights).all() or np.any(weights < 0) or not 0 < weights.sum() < np.inf:
         raise ValueError("Saved particle weights must be finite, nonnegative and have a positive total.")
@@ -473,6 +494,9 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history, sched
         raise ValueError("Saved trajectories must have unique particle identifiers.")
     batches = np.full((*raw.shape[:2], len(particles)), np.nan)
     mean_fluence = raw.mean(axis=0) / mesh.volumes if record_history else None
+    groups = {}
+    for band, table in band_schedules:
+        groups.setdefault(table, []).append(band)
     offsets, elapsed_history, coverage_history, exposure_history = [0], [], [], []
     coverage, seconds = [], []
     for i, p in enumerate(particles):
@@ -485,7 +509,7 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history, sched
                 or not np.isfinite(points).all() or not np.isfinite(dt).all() or np.any(dt < 0)):
             raise ValueError(f"Particle {p.particle_id} has an invalid trajectory.")
         cell_seconds = {}
-        weighted_seconds = {} if schedule else cell_seconds
+        weighted_seconds = {} if schedule or groups else cell_seconds
         complete = True
         if record_history:
             exposure = np.zeros((len(times), raw.shape[1]))
@@ -508,6 +532,14 @@ def _particle_dose(mesh, raw, particles, cancel, progress, record_history, sched
                 if schedule:
                     weight = effective_seconds(schedule, times[j]+offset, seconds_in_cell)
                     weighted_seconds[cell] = weighted_seconds.get(cell, 0.) + weight
+                elif groups:
+                    weight = np.full(raw.shape[1], seconds_in_cell)
+                    for table, bands in groups.items():
+                        weight[bands] = effective_seconds(table, times[j]+offset, seconds_in_cell)
+                    if cell in weighted_seconds:
+                        weighted_seconds[cell] += weight
+                    else:
+                        weighted_seconds[cell] = weight
                 if record_history:
                     exposure[j+1] += mean_fluence[:, cell] * weight
         known = sum(cell_seconds.values())

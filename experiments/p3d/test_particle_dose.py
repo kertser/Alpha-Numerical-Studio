@@ -56,6 +56,8 @@ def test_foundation_14_particles_to_spectral_dose(tmp_path):
         candidates = a.call("dose-inputs")
         assert [item["kind"] for item in candidates] == ["optical", "flow"]
         assert candidates[0]["topology"] == candidates[1]["topology"]
+        assert candidates[0]["wavelengths_nm"] == [254., 280.]
+        assert candidates[0]["band_edges_nm"] is None
         with pytest.raises(Error, match="invalid-dose-source"):
             a.call("particle-dose", base=a.base, key=uid(), flow=light["run"], optical=flow["run"])
         job = run_job(a, "particle-dose", flow=flow["run"], optical=light["run"])
@@ -109,6 +111,26 @@ def verify_modulation(a, flow, optical, fixed):
     assert history["start_s"] == pytest.approx(0.)
     assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][0]["exposure_J_m2"][2])
 
+    spectral = [dict(band=1, points=profile)]
+    for schedules, common in ((spectral*2, None), ([dict(band=2, points=profile)], None),
+                              (spectral, profile), ([dict(band=0, points=profile[::-1])], None)):
+        with pytest.raises(Error, match="invalid-power-schedule"):
+            a.call("particle-dose", base=a.base, key=uid(), flow=flow, optical=optical,
+                   band_power_schedules=schedules, power_schedule=common)
+    job = run_job(a, "particle-dose", flow=flow, optical=optical, band_power_schedules=spectral)
+    result, intent = job["result"], job["intent"]
+    report = result["dose"]
+    assert intent["band_power_schedules"] == report["band_power_schedules"] == spectral
+    assert report["method"] == "spectrally-modulated-optical-dose/1"
+    assert report["observations"] == fixed["observations"]
+    for field in ("exposure_J_m2", "standard_error_J_m2"):
+        for i, fraction in enumerate((1., .25)):
+            np.testing.assert_allclose(report["spectrum"][i][field], np.asarray(fixed["spectrum"][i][field])*fraction,
+                                       rtol=1e-10)
+    history = a.call("exposure-history", run=job["run"], artifact=result["artifact"], particle=2, band=1)
+    assert history["samples_J_m2"][-1] == pytest.approx(report["spectrum"][1]["exposure_J_m2"][2])
+    assert history["all_bands_J_m2"][-1] == pytest.approx(report["all_bands"]["exposure_J_m2"][2])
+
 
 def test_power_integration():
     from types import SimpleNamespace
@@ -141,6 +163,15 @@ def test_power_integration():
     np.testing.assert_allclose(batches[:, :, 0], [[3., 5.], [4., 2.5]])
     np.testing.assert_allclose(history["exposure_J_m2"][-1], [3.5, 3.75])
     assert history["start_s"][0] == 1.
+    assert obs["coverage"][0] == "complete" and obs["covered_s"][0] == 2
+
+    # The second band decreases after particle release and turns off in the
+    # first cell. A third band is unscheduled and sees both full seconds.
+    raw = np.concatenate((raw, raw[:, :1, :]), axis=1)
+    bands = ((0, profile), (1, ((0., 1.), (1., 1.), (1.5, 0.))))
+    batches, obs, history = _particle_dose(mesh, raw, [track], Event(), None, True, band_schedules=bands)
+    np.testing.assert_allclose(batches[:, :, 0], [[3., 1., 8.], [4., .5, 8.]])
+    np.testing.assert_allclose(history["exposure_J_m2"][-1], [3.5, .75, 8.])
     assert obs["coverage"][0] == "complete" and obs["covered_s"][0] == 2
 
 
