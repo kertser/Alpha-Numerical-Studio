@@ -1258,9 +1258,11 @@ export type ReferenceSpeedMS = number | null;
  * @maxItems 512
  */
 export type Entities = number[];
+export type HistoryAxis1 = ("time" | "frequency") | null;
 export type Kind11 = "integral";
 export type Level3 = "domain" | "boundary";
 export type MomentOriginM = [number | number, number | number, number | number] | null;
+export type Reduction = ("mean" | "integral") | null;
 export type Revolved = boolean;
 export type Boundaries = [number, ...number[]] | null;
 export type Conditions2 = string;
@@ -2660,9 +2662,12 @@ export interface WallAnalysis {
 }
 export interface IntegralAnalysis {
   entities: Entities;
+  history_axis?: HistoryAxis1;
   kind: Kind11;
   level: Level3;
   moment_origin_m?: MomentOriginM;
+  plot_scale?: ProfilePlotScale | null;
+  reduction?: Reduction;
   revolved: Revolved;
   source: AnalysisField;
 }

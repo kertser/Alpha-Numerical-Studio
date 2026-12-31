@@ -1844,6 +1844,8 @@ def integration_scope(sol, record, xyz=None):
                       if i > 0 and all(mask[cells].all() for _, cells in groups)]
     scope = dict(domain=sorted(int(n) for n in domains if n > 0), boundary=boundaries,
                  axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
+    if not sol.moving and len(sol.frames) > 1 and sol.kind in ("study.time", "study.freq"):
+        scope["history_axis"] = "time" if sol.kind == "study.time" else "frequency"
     if xyz is not None:
         integration_geometry(sol, scope, xyz)
     return scope
@@ -1981,9 +1983,20 @@ def integrate(spec, project, result, blob):
         column = selected_column(record, array, sol.topo.nodes, spec.source)
         mesh = sol.topo.bnd if spec.level == "boundary" else sol.topo.bulk
         groups = [group for entity in ids for group in mesh[entity]]
-        integrated = quadrature.integrate(sol.topo.nodes*sol.scale, groups, column, spec.revolved)
-        total, size = integrated if integrated is not None else sol._integral(
-            column, spec.level, ids, revolved=spec.revolved)
+        xyz = sol.topo.nodes*sol.scale
+        weights = None
+        if spec.history_axis:
+            require(scope.get("history_axis") == spec.history_axis, "integration-source")
+            weights = quadrature.nodal_weights(xyz, groups, spec.revolved)
+            node = next((int(cells[0, 0]) for _, cells in groups if len(cells)), None)
+            require(node is not None, "integration-unavailable")
+            integrate_frame = integrated_projection(sol, spec, ids, weights, node)
+            total, size = integrate_frame(column)
+            integrated = weights
+        else:
+            integrated = quadrature.integrate(xyz, groups, column, spec.revolved)
+            total, size = integrated if integrated is not None else sol._integral(
+                column, spec.level, ids, revolved=spec.revolved)
         require(np.isfinite(total) and np.isfinite(size) and size > 0 and np.isfinite(total / size),
                 "integration-unavailable")
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
@@ -2023,6 +2036,9 @@ def integrate(spec, project, result, blob):
                 if dimension == 1:
                     integral_unit += "/m"
                     method += " Per metre of out-of-plane depth."
+        if spec.history_axis:
+            return integration_history(spec, result, sol, record, column, source, integrate_frame,
+                                       method, ids, size, measure_unit, unit if spec.reduction == "mean" else integral_unit)
         normal = normal_rate(sol, record, array, ids, spec.revolved) if spec.level == "boundary" else None
         if normal:
             method += (" The separate outward rate integrates the complete nodal vector dotted with the "
@@ -2061,6 +2077,56 @@ def integrate(spec, project, result, blob):
                     source=evaluated_source(source, record, spec.source.name, column, spec.source.derived),
                     measure=size, measure_unit=measure_unit, integral=total, mean=total / size,
                     integral_unit=integral_unit)
+
+
+def integrated_projection(sol, spec, ids, weights, anchor):
+    if weights is None:
+        return lambda column: sol._integral(column, spec.level, ids, revolved=spec.revolved)
+    nodal, size = weights
+
+    def evaluate(column):
+        reference = column[anchor]
+        return float(nodal @ (column-reference) + reference*size), size
+
+    return evaluate
+
+
+def integration_history(spec, result, sol, anchor, anchor_values, origin, integrate_frame,
+                        method, ids, measure, measure_unit, unit):
+    axes, axis_unit = series_axis(result, spec.history_axis)
+    identity = ("project", "revision", "run", "artifact", "mesh_hash")
+    basis = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
+    samples = []
+    for frame, (coordinate, entry) in enumerate(zip(axes, result["series"], strict=True)):
+        source = entry["source"]
+        require(all(source[k] == origin[k] for k in identity)
+                and source["quantity"]["configuration"] == "undeformed", "field-mismatch")
+        row = dict(frame=frame, coordinate=coordinate, value=None, issue="Field not archived")
+        record = next((f for f in entry["fields"] if f["name"] == anchor["name"]), None)
+        if record is not None:
+            require(all(record.get(k) == anchor.get(k) for k in basis), "field-mismatch")
+            if frame == spec.source.frame:
+                column = anchor_values
+            else:
+                actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
+                require(actual == record, "field-mismatch")
+                column = selected_column(record, array, sol.topo.nodes, spec.source)
+            total, size = integrate_frame(column)
+            require(np.isfinite(total) and np.isfinite(size) and np.isclose(size, measure, rtol=1e-10, atol=0),
+                    "integration-unavailable")
+            value = total/size if spec.reduction == "mean" else total
+            require(np.isfinite(value), "integration-unavailable")
+            row.update(value=value, issue=None,
+                       source=evaluated_source(source, record, spec.source.name, column, spec.source.derived))
+        samples.append(row)
+    selected = samples[spec.source.frame]["source"]
+    report = dict(kind="series", source=selected, axis=spec.history_axis, axis_unit=axis_unit,
+                  integration=dict(level=spec.level, entities=ids, measure=measure, measure_unit=measure_unit,
+                                   revolved=spec.revolved, reduction=spec.reduction, unit=unit),
+                  method=method, samples=samples)
+    if spec.history_axis == "time" and (stats := time_statistics(samples)):
+        report["time_statistics"] = stats
+    return report
 
 
 def diffusion_ports(sol, record, state):

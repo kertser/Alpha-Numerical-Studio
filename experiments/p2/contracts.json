@@ -5145,6 +5145,22 @@
           "title": "Entities",
           "type": "array"
         },
+        "history_axis": {
+          "anyOf": [
+            {
+              "enum": [
+                "time",
+                "frequency"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "History Axis"
+        },
         "kind": {
           "const": "integral",
           "title": "Kind",
@@ -5183,6 +5199,33 @@
           ],
           "default": null,
           "title": "Moment Origin M"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reduction": {
+          "anyOf": [
+            {
+              "enum": [
+                "mean",
+                "integral"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reduction"
         },
         "revolved": {
           "title": "Revolved",

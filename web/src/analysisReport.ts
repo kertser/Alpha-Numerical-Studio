@@ -90,8 +90,10 @@ export type SeriesReport = {
   source: FieldSource
   axis: 'time' | 'frequency'
   axis_unit: 's' | 'Hz'
-  xyz_m: number[]
+  xyz_m?: number[]
   method: string
+  integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
+    reduction: 'mean' | 'integral'; unit: string; revolved: boolean }
   phasor?: ProfileAnalysis['phasor']
   phasor_axis?: ProfileAnalysis['phasor_axis'] | null
   samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource
@@ -233,12 +235,15 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
-    const unit = report.source.quantity.unit
+    const unit = report.integration?.unit ?? report.source.quantity.unit
     const probes = [report, ...(report.probes ?? [])]
     const stats = probes.some(p => !!p.time_statistics)
     return {
-      headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame', `${report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
-        'X (m)', 'Y (m)', 'Z (m)', 'Issue', 'Frame field hash',
+      headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame',
+        `${report.integration?.reduction || report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
+        ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
+          : ['X (m)', 'Y (m)', 'Z (m)']),
+        'Issue', 'Frame field hash',
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
@@ -246,7 +251,10 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: probes.flatMap(({ samples, xyz_m, time_statistics: summary }, i) => samples.map(sample => [
         ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame, sample.value,
-        ...xyz_m, sample.issue, sample.source?.field_hash,
+        ...(report.integration ? [report.integration.level, report.integration.entities.join(' '),
+          report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
+          sample.source?.evaluation?.checksum] : xyz_m ?? []),
+        sample.issue, sample.source?.field_hash,
         ...(report.probes && report.axis === 'time' ? [
           report.probes[i-1]?.difference?.samples[sample.frame].value,
           report.probes[i-1]?.difference?.samples[sample.frame].issue] : []),

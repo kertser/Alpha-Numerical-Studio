@@ -14,6 +14,7 @@ export type IntegrationScope = {
   boundary: number[]
   dimension: number
   axisymmetric: boolean
+  history_axis?: 'time' | 'frequency'
   bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
   surface?: FaceMesh | null
   edges_m?: Record<string, number[][]>
@@ -188,7 +189,19 @@ export function IntegralForm({
           {scope.boundary.length > 0 && <option value="boundary">Boundaries</option>}
         </select>
       </EngineeringField>
-      {level === 'boundary' && field === 'stress' && (
+      {scope.history_axis && <EngineeringField label="Evaluate over">
+        <select value={spec.history_axis ? spec.reduction ?? '' : ''} onChange={event => {
+          const reduction = (event.target.value || undefined) as IntegralAnalysis['reduction']
+          change({ ...spec, reduction, history_axis: reduction ? scope.history_axis : undefined,
+            moment_origin_m: reduction ? undefined : spec.moment_origin_m,
+            plot_scale: reduction ? spec.plot_scale : undefined })
+        }}>
+          <option value="">Selected frame</option>
+          <option value="mean">Spatial mean over {scope.history_axis}</option>
+          <option value="integral">Spatial integral over {scope.history_axis}</option>
+        </select>
+      </EngineeringField>}
+      {!spec.history_axis && level === 'boundary' && field === 'stress' && (
         scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
           <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
             {scope.dimension === 2 && !scope.axisymmetric && ' Resultants are per metre of thickness.'}</small>
@@ -205,10 +218,10 @@ export function IntegralForm({
           </>}
         </>
       )}
-      {level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
+      {!spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
-      {level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
+      {!spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
         <small>{scope.axisymmetric && !spec.revolved ? 'Enable revolution for a net outward rate.' :
           'The outward rate uses the full vector on supported exterior edges or coplanar faces. Positive leaves the domain.'}</small>}
       {!!ends.length && (

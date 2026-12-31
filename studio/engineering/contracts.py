@@ -859,6 +859,9 @@ class IntegralAnalysis(Record):
     entities: Annotated[list[Annotated[int, Field(gt=0)]], Field(max_length=512)]
     revolved: bool
     moment_origin_m: Point3 | None = None
+    history_axis: Literal["time", "frequency"] | None = None
+    reduction: Literal["mean", "integral"] | None = None
+    plot_scale: ProfilePlotScale | None = None
 
 
 class DistributionAnalysis(Record):

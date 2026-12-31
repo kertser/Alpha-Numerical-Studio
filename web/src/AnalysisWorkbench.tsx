@@ -51,7 +51,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'distribution') return 'Nodal distribution'
-  if (spec.kind === 'integral') return 'Integral and mean'
+  if (spec.kind === 'integral') return spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
@@ -608,6 +608,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
+  const seriesSpec = lines || (input?.spec.kind === 'integral' && input.spec.history_axis ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
   const emptySelection = input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
@@ -773,11 +774,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     setNotice('')
                   },
                   comparison: lines?.comparison_view ?? 'values',
-                  scale: lines?.plot_scale,
+                  scale: seriesSpec?.plot_scale,
                   setScale: (axis, enabled) => {
-                    if (busy || !lines) return
-                    const scale = { values: false, frequency: false, ...lines.plot_scale, [axis]: enabled }
-                    setInput({ ...input, spec: { ...lines, plot_scale: scale.values || scale.frequency ? scale : undefined } })
+                    if (busy || !seriesSpec) return
+                    const scale = { values: false, frequency: false, ...seriesSpec.plot_scale, [axis]: enabled }
+                    setInput({ ...input, spec: { ...seriesSpec, plot_scale: scale.values || scale.frequency ? scale : undefined } })
                     setNotice('')
                   },
                   compare: view => {
@@ -851,7 +852,7 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
       probe: profile?.probe_index ?? 0,
       difference: profile?.probe_view === 'difference',
       polar: profile?.phasor_view === 'polar',
-      scale: profile?.plot_scale,
+      scale: profile?.plot_scale ?? (spec.kind === 'integral' ? spec.plot_scale : undefined),
       compare: ignore, inspect: ignore, toggle: ignore, setScale: ignore, disabled: true,
     }} />, signal)
 }
@@ -1107,9 +1108,11 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const argument = report.axis === 'time' ? 'Time' : 'Frequency'
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
+  const scope = report.integration
+  const statName = scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))))
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
@@ -1118,7 +1121,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const responseName = scope ? statName + ' · ' + fieldTitle(report.source) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source)
   const index = Math.min(active, report.samples.length - 1)
@@ -1148,7 +1151,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
           <select value={location} disabled={responseView.disabled}
             onChange={e => responseView.inspect(Number(e.target.value), !!delta)}>
             {probes.map((p, i) => <option key={i} value={i}>
-              Probe {'ABCD'[i]} · {p.xyz_m.map(describe).join(', ')} m
+              Probe {'ABCD'[i]} · {p.xyz_m?.map(describe).join(', ')} m
             </option>)}
           </select>
         </label>}
@@ -1173,7 +1176,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       <XYChart separateMarkers={phase} ordinate={responseName}
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
-        argument={argument} argumentUnit={argumentUnit} label="Archived point response" markSamples />}
+        argument={argument} argumentUnit={argumentUnit} label={scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">Frame
           <input type="range" min={0} max={report.samples.length - 1} value={index}
@@ -1188,11 +1191,13 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
           {report.phasor || delta ? 'Show source frame' : 'Show selected frame'}
         </button>
-        <LocateHistoryPoint report={report} />
+        {!scope && <LocateHistoryPoint report={report} />}
       </div>
       <PropertyFacts rows={[
-        ['Position (m)', report.xyz_m.map(describe).join(', ')],
-        ['Reference A (m)', delta ? primary.xyz_m.map(describe).join(', ') : ''],
+        ['Position (m)', report.xyz_m?.map(describe).join(', ') ?? ''],
+        ['Reference A (m)', delta ? primary.xyz_m?.map(describe).join(', ') ?? '' : ''],
+        ['Selection', scope ? (scope.level === 'domain' ? 'Domains ' : 'Boundaries ') + scope.entities.join(', ') : ''],
+        ['Measure', scope ? reading(scope.measure, scope.measure_unit) + (scope.revolved ? ' · Full revolution' : '') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
         ['Time interval', statistics ? argumentText(statistics.start_s) + ' to ' + argumentText(statistics.end_s) : ''],

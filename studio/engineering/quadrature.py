@@ -44,11 +44,12 @@ def basis_rule(weights, basis, grad, quadratic, sides):
     return weights, shape, derivatives
 
 
-def integrate(xyz, groups, values, revolved):
-    """Preserve the midpoint degree of freedom on curved edges, triangles and tetrahedra."""
-    if not groups or any(kind not in (1, 2, 4, 8, 9, 11) for kind, _ in groups):
-        return
-    total, size = 0., 0.
+def simplex_groups(groups):
+    return bool(groups) and all(kind in (1, 2, 4, 8, 9, 11) for kind, _ in groups)
+
+
+def weighted_basis(xyz, groups, revolved):
+    """Native shape functions and physical quadrature measures, in bounded batches."""
     for kind, cells in groups:
         line = kind in (1, 8)
         if kind == 11:
@@ -61,14 +62,13 @@ def integrate(xyz, groups, values, revolved):
             points = xyz[ids]
             relative = points-points[:, :1]
             if kind == 4:
-                volume = np.abs(np.linalg.det(relative[:, 1:]))/6
-                size += volume.sum()
-                total += volume @ values[ids].mean(axis=1)
+                measure = np.abs(np.linalg.det(relative[:, 1:]))[:, None]/6
+                yield ids, measure, np.full((1, 4), .25)
                 continue
             if kind == 11:
                 det = np.linalg.det(np.einsum("qnk,cnd->cqkd", grad, relative))
                 if not (det*det[:, :1] > 0).all():
-                    return np.nan, np.nan
+                    raise ValueError("Folded or degenerate tetrahedron")
                 jac = np.abs(det)
             elif line:
                 jac = np.linalg.norm(grad @ relative, axis=2)
@@ -78,9 +78,34 @@ def integrate(xyz, groups, values, revolved):
             if revolved:
                 radius = points[:, :1, 0]+relative[:, :, 0] @ shape.T
                 if np.any(radius < 0):
-                    return np.nan, np.nan
+                    raise ValueError("Negative quadrature radius")
                 jac *= 2*np.pi*radius
-            measure = jac*weights
+            yield ids, jac*weights, shape
+
+
+def integrate(xyz, groups, values, revolved):
+    """Preserve the midpoint degree of freedom on curved edges, triangles and tetrahedra."""
+    if not simplex_groups(groups):
+        return
+    total, size = 0., 0.
+    try:
+        for ids, measure, basis in weighted_basis(xyz, groups, revolved):
             size += measure.sum()
-            total += (measure*(values[ids] @ shape.T)).sum()
+            total += (measure*(values[ids] @ basis.T)).sum()
+    except ValueError:
+        return np.nan, np.nan
     return float(total), float(size)
+
+
+def nodal_weights(xyz, groups, revolved):
+    """Assemble the integral of every basis function once for a fixed mesh."""
+    if not simplex_groups(groups):
+        return None
+    weights, size = np.zeros(len(xyz)), 0.
+    try:
+        for ids, measure, basis in weighted_basis(xyz, groups, revolved):
+            np.add.at(weights, ids, measure @ basis)
+            size += float(measure.sum())
+    except ValueError:
+        return weights, np.nan
+    return weights, size

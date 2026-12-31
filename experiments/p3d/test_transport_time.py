@@ -69,6 +69,34 @@ def run_transport(tmp_path, kind, dimension):
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i,
                                  revision=job["revision"], run=job["run"], artifact=result["source"]["artifact"]))
             assert row["source"]["field_hash"].encode() in packet
+        if kind == "tds":
+            first = next(f for f in result["series"][0]["fields"] if f["name"] == "concentration")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          mesh=first["mesh"], checksum=first["hash"], frame=0, field=first["name"],
+                          name=first["name"], derived=False)
+            address = {key: value for key, value in source.items() if key not in ("name", "derived")}
+            scope = a.call("nodal-statistics", **address)["integration"]
+            assert scope["history_axis"] == "time"
+            revolved = dimension == "2Daxi"
+            last_x = [int(entity) for entity, bounds in scope["bounds_m"]["boundary"].items()
+                      if all(abs(point[0] - .04) < 1e-10 for point in bounds)]
+            assert len(last_x) == 1
+            domain_measure, boundary_measure = {
+                "3D": (4e-6, 1e-4), "2D": (4e-4, .01), "2Daxi": (math.pi*.04**2*.01, 2*math.pi*.04*.01),
+            }[dimension]
+            for level, entities, measure, reduction in (
+                ("domain", [], domain_measure, "integral"), ("boundary", last_x, boundary_measure, "mean"),
+            ):
+                spec = dict(kind="integral", level=level, entities=entities, revolved=revolved, source=source)
+                direct = a.call("evaluate-analysis", spec=spec)
+                history = a.call("evaluate-analysis", spec=dict(spec, history_axis="time", reduction=reduction))
+                assert history["integration"]["measure"] == pytest.approx(measure)
+                assert history["samples"][0]["value"] == pytest.approx(direct[reduction], rel=1e-11)
+                for j, row in enumerate(history["samples"], 1):
+                    scale = measure if reduction == "integral" else 1.
+                    assert row["value"] == pytest.approx(scale*math.exp(-j/10), rel=.003)
+                    record = result["series"][j-1]["fields"][0]
+                    assert row["source"]["evaluation"]["checksum"] == record["hash"]
         if kind == "tds" and dimension == "3D":
             first = result["series"][0]["fields"][0]
             reading = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time", start_m=[.02, .005, .005],

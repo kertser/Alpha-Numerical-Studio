@@ -195,6 +195,12 @@ def inputs(db, spec, project):
     if isinstance(spec, IntegralAnalysis):
         require(len(set(spec.entities)) == len(spec.entities) and (spec.level == "domain" or spec.entities),
                 "integration-selection")
+        require((spec.history_axis is None) == (spec.reduction is None), "analysis-series-axis")
+        require(not spec.plot_scale or (spec.history_axis and
+                (not spec.plot_scale.frequency or spec.history_axis == "frequency")), "analysis-series-axis")
+        if spec.history_axis:
+            require(spec.moment_origin_m is None, "integration-source")
+            fields.series_axis(primary[0], spec.history_axis)
         return primary[:2], None
     if spec.probe_index or spec.probe_view:
         require(spec.probes_m and spec.probe_index and spec.probe_index <= len(spec.probes_m)

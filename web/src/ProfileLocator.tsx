@@ -73,7 +73,7 @@ export function LocateHistoryPoint({ report }: { report: SeriesReport }) {
   const target = useContext(Target)
   const point = useMemo(() => {
     const sample = report.samples.find(row => row.frame === target?.quantity.frame)
-    if (!sample?.source || sample.value === null) return
+    if (!sample?.source || sample.value === null || !report.xyz_m) return
     return { source: sample.source, samples: [{ xyz_m: report.xyz_m, value: sample.value }] }
   }, [report, target])
   return point ? <LocateSample profile={point} index={0} /> : null
