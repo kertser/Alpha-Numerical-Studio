@@ -16,15 +16,17 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
-from .projections import QUALITY_MODES, cut, isolines, metrics
+from .projections import QUALITY_MODES, cut, isolines, metrics, parallel_sections
 from pydantic import Field
-from studio.engineering.contracts import AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics
+from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics,
+                                          section_positions)
 
 
 class Cut(Record):
     level: float | None = None
     normal: list[float] = Field(min_length=3, max_length=3)
     position: float = Field(gt=0, lt=1)
+    additional: list[float] | None = Field(default=None, min_length=1, max_length=2)
     contours: int = Field(default=0, ge=0, le=12)
     outline: bool = False
 
@@ -218,6 +220,11 @@ def optical_surface(blob, report, spec, info):
 
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    multiple = request.cut and request.cut.additional is not None
+    if multiple:
+        require(request.cut.level is None and all(0 < position < 1 for position in request.cut.additional)
+                and not request.metric, "invalid-plane")
+        positions = section_positions(request.cut.position, request.cut.additional)
     if request.difference:
         require(request.evaluation and not (request.optical or request.deformation or request.mirrored or
                 request.planar_flux or request.planar_velocity or request.sweep_review), "invalid-projection")
@@ -370,7 +377,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             selection = source["quantity"]["selection"]
             fluid_domain = (int(selection.split()[1]) if selection.startswith("domain ") and
                             request.evaluation and request.evaluation.field in FLUID_FIELDS else None)
-            if fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
+            if not multiple and fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
                 name = request.evaluation.field if request.evaluation else source["quantity"]["field"]
                 if request.planar_velocity and velocity_background(name, 3):
                     from studio.engineering.fields import planar_velocity
@@ -381,6 +388,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                     key = "sectionVelocity" if vector["name"] == "velocity" else "sectionFlux"
                     info[key] = dict(checksum=vector["hash"], axis=int(np.argmin(np.ptp(topo.nodes, axis=0))))
             info["volumeRange"] = [float(temp.min()), float(temp.max())]
+        if multiple:
+            require(source and topo.sdim == 3 and fixed_snapshot(source), "invalid-plane")
         if request.cut and not source:
             require(request.cut.level is None and not request.cut.contours and not request.cut.outline and topo.sdim == 3,
                     "invalid-mesh-section")
@@ -449,11 +458,16 @@ def render_data(service: Service, request: Scene) -> bytes:
                                             artifact=request.artifact, mesh=source["mesh_hash"],
                                             field=vector["name"], checksum=vector["hash"], frame=request.frame)
                     vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
-                xyz, tri, face, temp, info["section"], *overlay = cut(
-                    topo, temp, c.normal, c.position, level=c.level, vectors=vectors, domain=region)
-                if overlay:
-                    section_vector = overlay[0]
-                    info["fluxHash" if "sectionFlux" in info else "velocityHash"] = vector["hash"]
+                if multiple:
+                    xyz, tri, face, temp, info["sections"] = parallel_sections(topo, temp, c.normal, positions, region)
+                    info["section"] = {key: value for key, value in info["sections"][0].items()
+                                       if key not in ("triangles", "position")}
+                else:
+                    xyz, tri, face, temp, info["section"], *overlay = cut(
+                        topo, temp, c.normal, c.position, level=c.level, vectors=vectors, domain=region)
+                    if overlay:
+                        section_vector = overlay[0]
+                        info["fluxHash" if "sectionFlux" in info else "velocityHash"] = vector["hash"]
                 info["cut"] = c.model_dump(exclude_none=True)
                 owners = {str(int(i)): None for i in np.unique(face)}
                 signatures = {k: digest([source["mesh_hash"], k, info["cut"]]) for k in owners}
@@ -570,6 +584,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                   ("Native quality section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
                                                   if request.cut and request.cut.level is not None else
+                                                  "Parallel sections" if multiple else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else

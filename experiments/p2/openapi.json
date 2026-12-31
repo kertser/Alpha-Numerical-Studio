@@ -8604,6 +8604,32 @@
       "PlotPlane": {
         "additionalProperties": false,
         "properties": {
+          "additional": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "gt": 0,
+                  "lt": 1
+                },
+                "maxItems": 2,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Additional"
+          },
           "contours": {
             "enum": [
               0,

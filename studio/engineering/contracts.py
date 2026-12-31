@@ -689,8 +689,16 @@ class PlotPlane(Record):
     level: Number | None = None
     normal: list[Number] = Field(min_length=3, max_length=3)
     position: Annotated[Number, Field(gt=0, lt=1)]
+    additional: Annotated[list[Annotated[Number, Field(gt=0, lt=1)]], Field(min_length=1, max_length=2)] | None = None
     contours: Literal[0, 8]
     outline: bool
+
+
+def section_positions(position, additional):
+    positions = [position, *(additional or ())]
+    ordered = sorted(positions)
+    require(all(b-a > 1e-6 for a, b in zip(ordered, ordered[1:])), "duplicate-section")
+    return positions
 
 
 class Deformation(Record):

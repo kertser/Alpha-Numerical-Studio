@@ -1,3 +1,5 @@
+import json
+import struct
 import time
 
 import pytest
@@ -79,6 +81,21 @@ def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
                 run=result["run"], artifact=source["artifact"],
             ))
             assert scene
+            if case == 1:
+                cut = dict(normal=[1, 0, 0], position=.5, additional=[.25, .75])
+                sections = render_data(service, Scene(
+                    version=1, op="scene", project=service.project, revision=a.base,
+                    run=result["run"], artifact=source["artifact"], cut=cut,
+                    evaluation=dict(field="temperature", checksum=source["field_hash"], name="temperature", derived=False),
+                ))
+                size, = struct.unpack_from("<I", sections)
+                manifest = json.loads(sections[4:4+size])
+                assert manifest["hash"] == digest(sections[4+size:])
+                assert manifest["representation"] == "Parallel sections"
+                assert sum(row["triangles"] for row in manifest["sections"]) == manifest["triangles"]
+                assert [row["offset"] for row in manifest["sections"]] == pytest.approx([.05, .025, .075])
+                assert [row["area"] for row in manifest["sections"]] == pytest.approx([.0002] * 3)
+                assert [row["mean"] for row in manifest["sections"]] == pytest.approx([310., 320., 300.])
         for case in (2, 3):
             row = a.call("run", run=runs[case])
             assert row["status"] == "failed", row

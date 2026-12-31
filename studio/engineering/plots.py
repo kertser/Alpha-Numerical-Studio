@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from . import fields, jobs
-from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require
+from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, section_positions
 from .storage import event
 
 
@@ -22,6 +22,9 @@ def validate(display):
                 "invalid-plot-camera")
     try:
         if display.plane:
+            if display.plane.additional is not None:
+                require(display.plane.level is None and display.flow is None, "invalid-plane")
+                section_positions(display.plane.position, display.plane.additional)
             if display.plane.level is not None:
                 require(not display.plane.contours and math.isfinite(display.plane.level), "invalid-isosurface")
             length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
@@ -63,6 +66,7 @@ def saved_definition(db, project, plot, version):
 
 def plot_summary(plot, version, address, display):
     representation = ("Isosurface" if (display.get("plane") or {}).get("level") is not None else
+                      "Parallel sections" if (display.get("plane") or {}).get("additional") else
                       "Section" if display.get("plane") else "Deformed surface" if display.get("deformation") else "Surface")
     return dict(plot=plot, version=version, title=display.get("title"), run=address["run"],
                 revision=address["revision"], field=address["field"], name=address["name"], representation=representation)
@@ -103,6 +107,9 @@ def execute(db, cmd):
     frame = fields.frame_result(result, cmd.frame)
     record = next(item for item in frame["fields"] if item["name"] == cmd.field)
     fluid = record["regions"][0] if fields.is_fluid_field(record) else None
+    if cmd.display.plane and cmd.display.plane.additional:
+        require(topo.sdim == 3 and fields.fixed_snapshot(source) and
+                (fluid is not None or source["quantity"]["selection"] == "all domains"), "invalid-plane")
     if cmd.display.plane and cmd.display.plane.level is not None:
         scoped = (values[np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[fluid]]))]
                   if fluid is not None else values)

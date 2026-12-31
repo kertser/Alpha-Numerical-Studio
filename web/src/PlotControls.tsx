@@ -7,7 +7,7 @@ import { intervals } from './isolines'
 import { qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, sectionPosition, type Scale } from './cutView'
-import { fieldTitle } from './scene'
+import { fieldTitle, fixedSnapshot } from './scene'
 import { useState, useRef, type ReactNode } from 'react'
 import { type Camera, type Cut, type Layer, type Manifest, type Metric, type Style, metricNames, readScene } from './scene'
 import type { ResultView } from './resultView'
@@ -118,13 +118,21 @@ export function PlotControls({
     ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][sectionVector.axis] }
     : draft
   const iso = layer.cut?.level
+  const additional = draft.additional ?? []
+  const sections = manifest?.sections
+  const canAddSection = fixedSnapshot(layer.source)
+  function addSection() {
+    const ends = [0, draft.position, ...additional, 1].sort((a, b) => a-b)
+    const largest = ends.slice(1).reduce((index, end, i) => end - ends[i] > ends[index+1] - ends[index] ? i : index, 0)
+    apply({ ...draft, additional: [...additional, (ends[largest] + ends[largest+1]) / 2] })
+  }
   const bounds = manifest?.volumeRange
   const [levelText, editLevel] = useState<string>()
   const nativeUnit = displayUnit(field?.unit || 'K')
   function drawLevel(level: number) {
     if (!Number.isFinite(level) || (bounds && !(bounds[0] < level && level < bounds[1])))
       return notify('Enter a level strictly inside the nodal range.')
-    apply({ ...draft, level, contours: 0, outline: iso == null || !!layer.cut?.outline })
+    apply({ ...draft, level, additional: undefined, contours: 0, outline: iso == null || !!layer.cut?.outline })
   }
   const [offsetText, enterOffset] = useState<string>()
   const span = layer.cut?.normal.join() === draft.normal.join() ? s?.span_m : undefined
@@ -145,7 +153,7 @@ export function PlotControls({
     if (
       !c ||
       typeof c.position !== 'number' ||
-      Object.keys(c).some((k) => !['normal', 'position', 'contours', 'outline', 'level'].includes(k)) ||
+      Object.keys(c).some((k) => !['normal', 'position', 'additional', 'contours', 'outline', 'level'].includes(k)) ||
       (c.level !== undefined && (!Number.isFinite(c.level) || c.contours !== 0)) ||
       !Array.isArray(c.normal) ||
       c.normal.length !== 3 ||
@@ -158,6 +166,18 @@ export function PlotControls({
       notify('Choose a finite, nonzero normal and an interior position.')
       return
     }
+    if (c.additional != null) {
+      if (!canAddSection || c.level != null || !Array.isArray(c.additional) || c.additional.length < 1 || c.additional.length > 2 ||
+          c.additional.some(position => !Number.isFinite(position) || !(position > 0 && position < 1))) {
+        notify('Choose up to two additional positions inside the fixed mesh.')
+        return
+      }
+      const positions = [c.position, ...c.additional].sort((a, b) => a-b)
+      if (positions.some((position, i) => i > 0 && position-positions[i-1] <= 1e-6)) {
+        notify('Choose distinct section positions.')
+        return
+      }
+    }
     notify('')
     enterOffset(undefined)
     editLevel(undefined)
@@ -168,22 +188,27 @@ export function PlotControls({
     try {
       const data = await readScene(await client.scene(layer), layer)
       const velocity = data.m.cut && data.velocity
+      const series = data.m.sections
+      let section = 0, end = series?.[0].triangles ?? 0
       const rows = [
-        'triangle,domain,corner,x_m,y_m,z_m,' + (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit) +
+        (series ? 'section,offset_m,' : '') + 'triangle,domain,corner,x_m,y_m,z_m,' +
+          (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit) +
           (velocity ? ',vx_m_s,vy_m_s,vz_m_s' : ''),
       ]
-      data.tri.forEach((j, i) =>
-        rows.push(
-          [
-            Math.floor(i / 3) + 1,
-            data.faces[Math.floor(i / 3)],
+      data.tri.forEach((j, i) => {
+        const triangle = Math.floor(i / 3)
+        if (series && triangle === end) end += series[++section].triangles
+        rows.push([
+            ...(series ? [section + 1, series[section].offset] : []),
+            triangle + 1,
+            data.faces[triangle],
             (i % 3) + 1,
             ...data.xyz.subarray(3 * j, 3 * j + 3),
             data.temp![j],
             ...(velocity ? velocity.subarray(3*j, 3*j+3) : []),
           ].join(','),
-        ),
-      )
+        )
+      })
       download(
         new Blob([rows.join('\n')], { type: 'text/csv' }),
         (thermal ? 'temperature' : title.replaceAll(' ', '_')) +
@@ -531,7 +556,29 @@ export function PlotControls({
                   Cut CSV
                 </button>
               </div>
-              {s && (
+              {canAddSection && <div className="row wrap" role="group" aria-label="Parallel sections">
+                {additional.map((position, index) => <label key={index}>
+                  Section {index+2} (%)
+                  <input type="number" min="0.001" max="99.999" step="any" className="section-distance"
+                    aria-label={'Section ' + (index+2) + ' position (%)'}
+                    value={Number.isFinite(position) ? Number((100*position).toPrecision(9)) : ''}
+                    onChange={event => {
+                      const next = event.currentTarget.valueAsNumber / 100
+                      change({ ...draft, additional: additional.map((value, i) => i === index ? next : value) })
+                    }} />
+                  <button type="button" aria-label={'Remove section ' + (index+2)} onClick={() => {
+                    const next = additional.filter((_, i) => i !== index)
+                    apply({ ...draft, additional: next.length ? next : undefined })
+                  }}>Remove</button>
+                </label>)}
+                {additional.length > 0 && <button type="button" onClick={() => apply(draft)}>Apply sections</button>}
+                {additional.length < 2 && <button type="button" onClick={addSection}>Add parallel section</button>}
+              </div>}
+              {sections ? <div className="row wrap" aria-label="Section statistics">
+                {sections.map((section, index) => <output key={section.position}>
+                  {index+1} · {short(section.offset)} m · {short(section.area)} m² · Mean {temperature(section.mean)} {displayUnit(unit)}
+                </output>)}
+              </div> : s && (
                 <output>
                   n · x = {short(s.offset)} m　Area {short(s.area)} m²　Area mean {temperature(s.mean)}{' '}
                   {displayUnit(unit)}　· {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}

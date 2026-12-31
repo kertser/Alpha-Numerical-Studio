@@ -151,6 +151,22 @@ def isolines(xyz, temp, tri, count):
     return np.concatenate(vertices), np.concatenate(samples)
 
 
+def parallel_sections(topo, values, normal, positions, domain):
+    """Build all sections on one nodal field, retaining each plane's own measure."""
+    vertices, triangles, domains, scalars, sections = [], [], [], [], []
+    point_count = 0
+    for position in positions:
+        xyz, tri, owners, temp, stats = cut(topo, values, normal, position, domain=domain)
+        require(point_count + len(xyz) <= 250000, "scene-limit")
+        vertices.append(xyz)
+        triangles.append(tri + point_count)
+        domains.append(owners)
+        scalars.append(temp)
+        sections.append(dict(stats, position=position, triangles=len(tri)))
+        point_count += len(xyz)
+    return (*map(np.concatenate, (vertices, triangles, domains, scalars)), sections)
+
+
 QUALITY_EDGES = np.r_[-1., np.linspace(0., 1., 11)]
 
 

@@ -457,7 +457,7 @@ export function Viewport(props: Props) {
         // Keep the branch paths, wall openings and offset bends visible from the first frame.
         const plan = latest.current.cad?.local ||
           ['flow-cell', 'thermal-flexure', 'cold-plate', 'offset-bend', 'gas-mixer', 'light-guide', 'solar-trough'].includes(document.documentElement.dataset.tutorial ?? '')
-        const normal = layer.cut?.level == null && layer.cut?.normal
+        const normal = layer.cut?.level == null && !layer.cut?.additional && layer.cut?.normal
         if (!c && latest.current.cad && !latest.current.cad.local &&
             document.documentElement.dataset.tutorial === 'twin-driver') {
           // Look towards the baffle from +Z, retaining the depth of the projecting pistons.
@@ -467,7 +467,7 @@ export function Viewport(props: Props) {
           // Keep +X to the right in an XZ section, as in the ZX camera preset.
           const sign = !normal[0] && !normal[2] && normal[1] > 0 ? -1 : 1
           v.gesture({ direction: normal.map(x => sign * x / distance), orient: 'Fit', project: true })
-        } else v.gesture(c ? { restore: c } : { orient: plan ? 'XY' : 'Default', project: true })
+        } else v.gesture(c ? { restore: c } : { orient: plan && !layer.cut?.additional ? 'XY' : 'Default', project: true })
         v.display(latest.current.style, latest.current.selected)
         v.load(primary.raw, layer, extra)
       })
@@ -862,7 +862,8 @@ export function Viewport(props: Props) {
               ? layer.metric
                 ? metricNames[layer.metric]
                 : layer.cut
-                  ? (layer.cut.level != null ? 'Isosurface · ' : 'Cut plane · ') + (thermal ? 'Temperature' : title)
+                  ? (layer.cut.level != null ? 'Isosurface · ' : layer.cut.additional
+                    ? 'Parallel sections · ' : 'Cut plane · ') + (thermal ? 'Temperature' : title)
                   : thermal
                     ? 'Temperature · T'
                     : title

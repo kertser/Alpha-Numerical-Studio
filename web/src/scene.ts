@@ -28,7 +28,8 @@ export type Geometry = {
   boundaries: number
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
-export type Cut = { level?: number | null; normal: number[]; position: number; contours: number; outline: boolean }
+export type Cut = { level?: number | null; normal: number[]; position: number; additional?: number[] | null; contours: number; outline: boolean }
+type Section = { level?: number; span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
 export type Metric = QualityMetric | 'size' | 'domain' | 'boundary'
 export const metricNames = {
   ...qualityNames,
@@ -252,7 +253,8 @@ export type Manifest = Geometry &
       nodes: number
       elements: number
     }
-    section?: { level?: number; span_m?: [number, number]; area: number; mean: number; offset: number; minimum: number; maximum: number }
+    section?: Section
+    sections?: (Section & { position: number; triangles: number })[]
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
@@ -428,6 +430,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     (m.cut &&
       ((!s && m.metric && !isQuality(m.metric)) ||
         m.cut.level !== expected.cut?.level ||
+        String(m.cut.additional ?? '') !== String(expected.cut?.additional ?? '') ||
         (m.cut.level != null && (!s || !m.volumeRange || !Number.isFinite(m.cut.level) ||
           !m.section || m.section.level !== m.cut.level || !(m.section.area > 0) || !Number.isFinite(m.section.area) ||
           !(m.volumeRange[0] < m.cut.level && m.cut.level < m.volumeRange[1]))) ||
@@ -453,6 +456,20 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 ? 0 : 1) && v <= 750000)
   )
     throw Error('Scene identity mismatch')
+  if (m.cut?.additional) {
+    const positions = [m.cut.position, ...m.cut.additional]
+    const slices = m.sections
+    const span = m.section?.span_m
+    if (!s || !m.section || !span || !slices || slices.length !== positions.length || slices.length < 2 || slices.length > 3 ||
+        !span.every(Number.isFinite) || !(span[0] < span[1]) ||
+        slices.some(({ position, offset, area, mean, minimum, maximum, triangles }, index) =>
+          position !== positions[index] || !(position > 0 && position < 1) ||
+          ![offset, area, mean, minimum, maximum].every(Number.isFinite) || !(area > 0) || minimum > maximum ||
+          Math.abs(offset - (span[0] + position * (span[1] - span[0]))) > 1e-12 * Math.max(...span.map(Math.abs)) ||
+          !Number.isSafeInteger(triangles) || triangles < 1) ||
+        slices.reduce((sum, slice) => sum + slice.triangles, 0) !== c)
+      throw Error('Section identity mismatch')
+  } else if (m.sections !== undefined) throw Error('Unexpected section metadata')
   if (
     s &&
     (s.run !== m.run ||

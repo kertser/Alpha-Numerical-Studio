@@ -783,6 +783,18 @@ def record_saved_plot_views(rows):
         row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader"
         row["interaction"] += " and experiments/p3d/design-review/laminated-spreader-difference.png"
         row["limitation"] += " Signed nodal differences require the exact shared Cartesian mesh and physical basis."
+    sections = dict(state="Partially qualified", ui="Results > Cut plane > Add parallel section",
+                    scientific="experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
+                    interaction="experiments/p3d/design-review/parallel-thermal-sections.png",
+                    implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx", "studio/engineering/plots.py"],
+                    limitation="Two or three parallel scalar planes on a fixed tetrahedral solution, with one scale, "
+                               "separate area means, CSV export and a saved view. Independent normals remain open.")
+    rows["node:plot.multislice"].update(sections)
+    row = rows["register:L5"]
+    row["implementation"].append("web/projections.py")
+    row["interaction"] += " and " + sections["interaction"]
+    row["scientific"] += " and " + sections["scientific"]
+    row["limitation"] = sections["limitation"] + " Single-plane and native node extrema workflows are also available."
 
 
 def record_mesh_rebuild_reference(rows):
