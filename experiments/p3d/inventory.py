@@ -1088,6 +1088,25 @@ def record_cell_sections(rows):
                           "Threshold shares include exact equality without nodal reconstruction.")
 
 
+def record_boundary_layers(rows):
+    row = rows["node:mesh.bl"]
+    row.update(
+        state="Partially qualified", ui="Mesh > Boundary Layers > Show mesh",
+        implementation=["studio/core/meshing.py", "studio/engineering/native.py",
+                        "studio/engineering/science.py", "web/projections.py", "web/scene.py"],
+        scientific=("tests/test_boundary_layers.py and tests/test_mesh_quality_inspector.py. "
+                    "Sealed Gmsh and Elmer reaction–diffusion replay documented in STATE.md."),
+        interaction="experiments/p3d/design-review/boundary-layer-editor.png, boundary-layer-quality.png",
+        limitation=("One exterior-edge feature on a single planar or axisymmetric domain with free Gmsh meshing. "
+                    "Automatic and manual first-layer thickness. Linear and quadratic mixed meshes. "
+                    "The native Elmer solve was qualified for planar species transport. "
+                    "3D, mapped and multidomain layers, OpenFOAM layers and broader physics qualification remain open."))
+    inspector = rows["register:M3"]
+    inspector["interaction"] += " and experiments/p3d/design-review/boundary-layer-quality.png"
+    inspector["limitation"] += (" Native mixed planar triangles and quadrilaterals preserve one quality sample per cell "
+                                "and show the true element edges. Triangle aspect ratio is unavailable on mixed meshes.")
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -2181,6 +2200,7 @@ def inventory(main, extended, baseline):
     record_spatial_streamlines(ledger["rows"])
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
+    record_boundary_layers(ledger["rows"])
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])

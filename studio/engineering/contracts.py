@@ -596,7 +596,7 @@ class Assignment(Record):
     rays: RayTable | None = None
     op: Literal["assign"]
     kind: Literal["material", "mp.te", "mp.nitf", "mp.ech", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground",
-                  "ht.init", "ec.init", "mesh.mapped", "mesh.distribution", "mesh.size", "local.size",
+                  "ht.init", "ec.init", "mesh.mapped", "mesh.distribution", "mesh.bl", "mesh.size", "local.size",
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
@@ -611,6 +611,7 @@ class Assignment(Record):
                   "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.infinity", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["radiating", "plane_px", "plane_nx", "plane_py", "plane_ny", "plane_pz", "plane_nz",
+                     "auto", "manual",
                      "geometric", "reverse_geometric", "normal_speed", "flux_speed", "mean_speed", "moving_avg_bv", "moving_avg_primary", "moving_pulse_primary", "moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "forward", "backward", "net",
                      "exitance", "collimated", "Lambertian", "isotropic", "background", "domain_override", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
@@ -1693,7 +1694,7 @@ class MeshTopology(Record):
     frame: str
     regions: list[int]
     unit: str
-    family: Literal["tetrahedron", "triangle", "quadrilateral", "polyhedron"]
+    family: Literal["tetrahedron", "triangle", "quadrilateral", "triangle-quadrilateral", "polyhedron"]
     order: int
     nodes: int
     elements: int

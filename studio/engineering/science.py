@@ -118,6 +118,8 @@ VARIANTS["cd.es"].update({"film_"+key: (*VARIANTS["cd.es"][key], "Rfilm") for ke
 PROPS["mesh.mapped"] = ()
 PROPS["mesh.distribution"] = ("n", "ratio")
 VARIANTS["mesh.distribution"] = dict.fromkeys(("geometric", "reverse_geometric"), PROPS["mesh.distribution"])
+PROPS["mesh.bl"] = ("n", "stretch", "adjust")
+VARIANTS["mesh.bl"] = dict(auto=PROPS["mesh.bl"], manual=("n", "stretch", "h1"))
 PROPS["dg.pnmv"] = ("vn",)
 VARIANTS["dg.pnmv"] = dict(normal_speed=("vn",), flux_speed=("Vm",), mean_speed=())
 
@@ -129,6 +131,8 @@ def variant_of(node):
         return next(key for key, direction in INCIDENT_DIRECTIONS.items() if direction == node.get("dir"))
     if node.kind == "mesh.distribution":
         return "reverse_geometric" if node.get("reverse") else "geometric"
+    if node.kind == "mesh.bl":
+        return node.get("first", "auto")
     if node.kind == "dg.pnmv":
         return node.meta["speed_law"]
     if node.kind == "optics.medium":
@@ -287,7 +291,7 @@ def linear_mesh(comp):
 
 
 def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
-    level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
+    level = "boundary" if kind in (*BOUNDARY, "mesh.bl") else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     if kind == "mp.nitf" and variant == "conjugate":
         level = "domain"
     if kind == "optics.medium" and variant == "domain_override":
@@ -346,6 +350,11 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "mesh.distribution":
             label, unit, default = (("Elements per edge:", "1", "10") if k == "n"
                                     else ("Last / first length:", "1", "1"))
+        elif kind == "mesh.bl":
+            label, unit, default = {
+                "n": ("Number of layers", "1", "8"), "stretch": ("Growth factor", "1", "1.2"),
+                "adjust": ("Thickness adjustment", "1", "1"), "h1": ("First layer thickness", "m", "0.2[mm]"),
+            }[k]
         elif kind == "dg.pnmv":
             label, unit, default = (("Outward speed:", "m/s", "0[m/s]") if k == "vn" else
                                     ("Molar volume:", "m^3/mol", "7.1e-6[m^3/mol]"))
@@ -408,6 +417,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     if options and variant is None and (kind != "mf.coil" or circuit):
         if kind == "mesh.distribution":
             labels = dict(geometric="Geometric · native direction", reverse_geometric="Geometric · reversed")
+        elif kind == "mesh.bl":
+            labels = dict(auto="Automatic first layer", manual="Specified first layer")
         elif kind == "acpr.swr":
             labels = {"radiating": "Outgoing waves only",
                       **{key: "Incident plane wave · "+direction.upper() for key, direction in INCIDENT_DIRECTIONS.items()}}
@@ -1262,6 +1273,7 @@ def assign(state, model, scope, change, node):
     elif kind == "mesh.mapped":
         mesh = comp.child("mesh")
         require(mapped_supported(comp, scope), "mapped-domain-required")
+        require(not mesh.child("mesh.bl"), "remove-boundary-layers")
         require(not any(kind_of(ch) == "local.size" for ch in mesh.children), "remove-local-sizes")
         require(not mesh.child(kind) or node is mesh.child(kind), "already-mapped")
         if mesh.child("mesh.ftri"):
@@ -1276,6 +1288,12 @@ def assign(state, model, scope, change, node):
         node = node or model.create(kind, mesh)
         node.meta["count_expression"] = fields["n"]
         node.props.update(ratio=fields["ratio"], reverse=change.variant == "reverse_geometric")
+    elif kind == "mesh.bl":
+        mesh = comp.child("mesh")
+        require(boundary_layers_supported(model, scope), "boundary-layers-require-planar-gmsh")
+        require(not mesh.child(kind) or node is mesh.child(kind), "existing-boundary-layers")
+        node = node or model.create(kind, mesh)
+        node.props.update(first=variant or "auto", **fields)
     elif kind.endswith("size"):
         mesh = comp.child("mesh")
         if kind == "mesh.size":
@@ -1893,6 +1911,7 @@ def apply(state, model, change, lookup):
                 "turbulence" in change.model_fields_set) else foam.turbulence_settings(ph, study)
             if dimension == "2D":
                 require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
+                require(not model.component.child("mesh").child("mesh.bl"), "remove-boundary-layers")
             else:
                 require(change.distribution is None, "block-sizing-requires-planar-flow")
                 require(ras is None or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
@@ -1986,7 +2005,7 @@ def apply(state, model, change, lookup):
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
         require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS)
-                or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped"), "protected-node")
+                or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped", "mesh.bl"), "protected-node")
         parent = node.parent
         parent.remove(node)
         if node.kind == "mesh.mapped" and parent.child("mesh.size"):
@@ -2077,13 +2096,20 @@ def evaluate(model):
             if kind == "cd.es" and k == "iexpr":
                 values[k] = kinetic_expression(model, env, expr)
                 continue
-            context = modeling.parameters(model) if kind.endswith("size") or kind == "mesh.distribution" else env
+            context = modeling.parameters(model) if kind.endswith("size") or kind in ("mesh.distribution", "mesh.bl") else env
             val, _ = definitions.scalar(expr, context, p["unit"], k)
             if kind == "mesh.distribution":
                 if k == "n":
                     require(val.is_integer() and 2 <= val <= 1000, "distribution-count")
                 else:
                     require(.01 <= val <= 100, "distribution-ratio")
+            elif kind == "mesh.bl":
+                if k == "n":
+                    require(val.is_integer() and 1 <= val <= 64, "boundary-layer-count", field=k)
+                elif k == "stretch":
+                    require(val >= 1, "range", field=k)
+                else:
+                    require(val > 0, "nonpositive", field=k)
             elif kind.startswith("pde."):
                 if k == "c":
                     require(val > 0, "range", field=k)
@@ -2233,6 +2259,14 @@ def mapped_supported(comp, scope):
             and len(scope["entities"]["point"]) == 4 and all(len(set(e["down"])) == 2 for e in edges))
 
 
+def boundary_layers_supported(model, scope):
+    component = model.component
+    mesh = component.child("mesh")
+    return (component.get("sdim") in ("2D", "2Daxi") and mesh.get("mesher") == "gmsh"
+            and not mesh.child("mesh.mapped") and not mesh.child("mesh.fquad") and not foam_study(model)
+            and len(scope["entities"]["domain"]) == 1)
+
+
 def mapped_counts(comp, scope):
     require(mapped_supported(comp, scope), "mapped-domain-required")
     edges = scope["entities"]["boundary"]
@@ -2251,6 +2285,8 @@ def mapped_counts(comp, scope):
 def mesh_key(state, model):
     scope = current(state, model)
     mesh = model.component.child("mesh")
+    if mesh.child("mesh.bl"):
+        require(boundary_layers_supported(model, scope), "boundary-layers-require-planar-gmsh")
     if mesh.child("mesh.mapped"):
         mapped_counts(model.component, scope)
     else:
@@ -2298,7 +2334,7 @@ def negative_radius(bounds):
 
 def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
-    if kind in ("local.size", "mesh.distribution", "acpr.efc"):
+    if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
         return None
     return kind if kind in ("solid.damp", "ht.fluid") else kind.split(".")[0]
 
@@ -2472,7 +2508,7 @@ def issues(state, model, refs=None):
             if excluded:
                 issue(f"{n.label} must act on the fluid domain.", "outside-fluid-domain", node=n,
                       field="selection", selection=dict(level=sel.level, entities=excluded))
-        if kind_of(n) in ("local.size", "mesh.distribution"):
+        if kind_of(n) in ("local.size", "mesh.distribution", "mesh.bl"):
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
         group = assignment_group(n.kind)
@@ -3408,6 +3444,8 @@ def inspect(state, model, db, revision):
             view["formulations"][key]["element"] = "quadrilateral9"
     if foam_study(model):
         specs = [item for item in specs if item["kind"] != "mesh.distribution"]
+    if not boundary_layers_supported(model, scope):
+        specs = [item for item in specs if item["kind"] != "mesh.bl"]
     if planar and not axial and interfaces == ["tds"] and timed:
         specs.append(descriptor("dg.pnmv", planar=True))
     if route == "optics":
@@ -3475,7 +3513,7 @@ def inspect(state, model, db, revision):
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
-                                                                        *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped")))
+                                                                        *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped", "mesh.bl")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["coupling"] = stationary_coupling(projected)
     view["settings"] = []

@@ -101,27 +101,35 @@ def reservation(db, cmd, model, state):
 def validate(mesh):
     require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 2)) and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
-    families = ((11, 10), (9, 6)) if mesh.sdim == 3 else ((9, 6), (8, 3))
+    families = ({11: 10}, {9: 6}) if mesh.sdim == 3 else ({9: 6}, {8: 3})
     if mesh.sdim == 2 and mesh.order == 2 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {10}:
-        families = ((10, 9), (8, 3))
+        families = ({10: 9}, {8: 3})
     if mesh.order == 1:
-        families = ((2, 3), (1, 2))
-    for (groups, level), (element, width) in zip(((mesh.bulk, "domain"), (mesh.bnd, "boundary")), families):
+        families = ({2: 3}, {1: 2})
+    if mesh.sdim == 2 and mesh.stats.get("boundary_layers"):
+        quad = 10 if mesh.order == 2 else 3
+        require(any(t == quad for blocks in mesh.bulk.values() for t, _ in blocks), "missing-layer-elements")
+        families[0].update({quad: 9 if mesh.order == 2 else 4})
+    for (groups, level), family in zip(((mesh.bulk, "domain"), (mesh.bnd, "boundary")), families, strict=True):
         require(set(groups) == set(mesh.geometry.numbers[level]), "missing-group")
         for blocks in groups.values():
-            require(len(blocks) == 1, "element-family")
+            require(blocks and len(blocks) == len({t for t, _ in blocks}) and set(t for t, _ in blocks) <= family.keys(),
+                    "element-family")
             for typ, conn in blocks:
-                require(typ == element and conn.ndim == 2 and conn.shape[1] == width and len(conn)
+                require(conn.ndim == 2 and conn.shape[1] == family[typ] and len(conn)
                         and np.issubdtype(conn.dtype, np.integer) and 0 <= conn.min() and conn.max() < len(mesh.nodes)
                         and (np.diff(np.sort(conn, axis=1), axis=1) > 0).all(), "invalid-connectivity")
     worst = []
     for region, blocks in mesh.bulk.items():
         quality = mesh.quality.get(region)
-        cells = blocks[0][1]
-        require(quality is not None and quality.shape == (len(cells),) and np.isfinite(quality).all()
+        require(quality is not None and quality.shape == (sum(len(cells) for _, cells in blocks),) and np.isfinite(quality).all()
                 and quality.min() > 0, "invalid-quality")
-        for i in np.argsort(quality)[:5]:
-            worst.append(dict(region=region, cell=int(i), quality=float(quality[i]), nodes=cells[i].tolist()))
+        offset = 0
+        for _, cells in blocks:
+            segment = quality[offset:offset+len(cells)]
+            for i in np.argsort(segment)[:5]:
+                worst.append(dict(region=region, cell=offset+int(i), quality=float(segment[i]), nodes=cells[i].tolist()))
+            offset += len(cells)
     return sorted(worst, key=lambda v: v["quality"])[:5]
 
 
@@ -159,9 +167,12 @@ def build(root, model, state, intent, *, remesh=False):
         require(ids and monitored_nodes.isdisjoint(ids), "heat-monitor-shared-nodes")
         monitored_nodes.update(ids)
     if mesh.sdim == 2:
-        mapped = model.component.child("mesh").child("mesh.mapped")
-        expected = 10 if mapped else 2 if mesh.order == 1 else 9
-        require({t for blocks in mesh.bulk.values() for t, _ in blocks} == {expected}, "element-family")
+        settings = model.component.child("mesh")
+        mapped = settings.child("mesh.mapped")
+        expected = {10 if mapped else 2 if mesh.order == 1 else 9}
+        if (layers := settings.child("mesh.bl")) and layers.enabled:
+            expected.add(3 if mesh.order == 1 else 10)
+        require({t for blocks in mesh.bulk.values() for t, _ in blocks} == expected, "element-family")
         if mapped:
             require(sum(len(c) for blocks in mesh.bulk.values() for _, c in blocks)
                     == science.mapped_counts(model.component, scope), "mapped-count-mismatch")

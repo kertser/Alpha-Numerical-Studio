@@ -518,7 +518,9 @@ function display(next: Style, selected: number[]) {
         : transfer(next.palette, next.centerK, minimum, maximum).stops,
     )
   }
-  main.actor.setVisibility(+(next.visible && !!opaqueCount && !volume))
+  const nativeEdges = !!scene.m.nativePlanarEdges
+  const wire = next.mode === 'Wire'
+  main.actor.setVisibility(+(next.visible && !!opaqueCount && !volume && (!nativeEdges || !wire)))
   // A single level has uniform colour. Light only this constant-value
   // surface to reveal its depth without shading quantitative field maps.
   const isosurface = field && scene.m.cut?.level != null
@@ -527,13 +529,14 @@ function display(next: Style, selected: number[]) {
   main.prop.setDiffuse(isosurface ? 0.48 : 0.73)
   main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.64, 0.76, 0.82]))
   main.mapper.setScalarVisibility(+field)
-  main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
-  main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
+  main.prop.setRepresentation(wire && !nativeEdges ? 1 : 2)
+  main.prop.setEdgeVisibility(+(next.mode === 'Mesh' && !nativeEdges))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
   displayContours(scene, next, field)
   displayFlow(scene, next, field)
   displayVolume(next)
-  edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
+  edges.actor.setVisibility(+(next.visible && activeLines.length > 0 &&
+    (next.edges || nativeEdges && (wire || next.mode === 'Mesh'))))
   reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected

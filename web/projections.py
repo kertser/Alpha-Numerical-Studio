@@ -268,35 +268,58 @@ def quality_hulls(points, connectivity, planar):
     return points[connectivity[:, facets]].reshape(-1, 3), len(facets)
 
 
+PLANAR_WIDTHS = {5: 3, 9: 4, 22: 6, 28: 9}
+PLANAR_CORNERS = {5: 3, 9: 4, 22: 3, 28: 4}
+PLANAR_TESSELLATION = {5: 1, 9: 2, 22: 4, 28: 8}
+
+
+def planar_blocks(grid, order):
+    kinds = set(grid.celltypes)
+    require(kinds and kinds <= ({5, 9} if order == 1 else {22, 28}), "unsupported-mesh")
+    if len(kinds) == 1:
+        kind = int(next(iter(kinds)))
+        yield kind, np.arange(len(grid.celltypes)), grid.cell_connectivity.reshape(-1, PLANAR_WIDTHS[kind])
+        return
+    offsets = grid.cell_offsets if hasattr(grid, "cell_offsets") else grid.offset
+    for kind in sorted(kinds):
+        indices = np.flatnonzero(grid.celltypes == kind)
+        nodes = offsets[indices, None] + np.arange(PLANAR_WIDTHS[kind])
+        yield int(kind), indices, grid.cell_connectivity[nodes]
+
+
 def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
     planar = topo.sdim == 2
     linear = topo.order == 1
     kinds = set(grid.celltypes)
-    if planar:
-        allowed = {5: (3, 3), 9: (4, 4)} if linear else {22: (6, 3), 28: (9, 4)}
-    else:
-        allowed = {10: (4, 4)} if linear else {24: (10, 4)}
-    require(len(kinds) == 1 and kinds <= allowed.keys(), "unsupported-mesh")
-    vtk_type, = kinds
-    width, corners = allowed[vtk_type]
-    cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
-    edges = ([(0, 1), (1, 2), (2, 3), (3, 0)] if planar and corners == 4 else
-             [(i, j) for i in range(corners) for j in range(i)])
-    lengths = [np.linalg.norm(p[cell[:, i]]-p[cell[:, j]], axis=1) for i, j in edges]
-    sizes = np.maximum.reduce(lengths)
-    if mode in QUALITY_MODES and mode != "quality":
-        q, classes = corner_classes(mode, p[cell], planar, sizes, np.minimum.reduce(lengths))
+    sample = np.arange(len(grid.celltypes))
+    if planar:
+        blocks = [(kind, indices, connectivity[:, :PLANAR_CORNERS[kind]])
+                  for kind, indices, connectivity in planar_blocks(grid, topo.order)]
     else:
-        q, classes = quality_classes(topo)
+        kind, width = (10, 4) if linear else (24, 10)
+        require(kinds == {kind}, "unsupported-mesh")
+        cell = grid.cell_connectivity.reshape(-1, width)[:, :4]
+        blocks = [(kind, sample, cell)]
+    sizes, shortest = np.empty(len(sample)), np.empty(len(sample))
+    corner_mode = mode in QUALITY_MODES and mode != "quality"
+    q, classes = (np.empty(len(sample)), np.empty(len(sample), dtype=int)) if corner_mode else quality_classes(topo)
+    for _, indices, connectivity in blocks:
+        corners = connectivity.shape[1]
+        edges = ([(0, 1), (1, 2), (2, 3), (3, 0)] if planar and corners == 4 else
+                 [(i, j) for i in range(corners) for j in range(i)])
+        lengths = [np.linalg.norm(p[connectivity[:, i]]-p[connectivity[:, j]], axis=1) for i, j in edges]
+        longest_edge, shortest_edge = np.maximum.reduce(lengths), np.minimum.reduce(lengths)
+        sizes[indices], shortest[indices] = longest_edge, shortest_edge
+        if corner_mode:
+            q[indices], classes[indices] = corner_classes(mode, p[connectivity], planar, longest_edge, shortest_edge)
     # Lower categories are worse for every metric. Break ties numerically on shared facets.
     rank = -q if mode in ("edgeRatio", "aspectRatio", "angleSkew") else q
     if mode in QUALITY_MODES:
         mode = "quality"
     section_data = None
-    sample = np.arange(len(cell))
     if quality_section is not None:
         keep = None
         if quality_bins is not None:
@@ -315,7 +338,6 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
                  maximumQuality=float(valid.max()) if valid.size else None, elements=len(q), nodes=len(p),
                  selectedElements=len(q))
     if mode == "quality":
-        shortest = np.minimum.reduce(lengths)
         good = (shortest > 0) & np.isfinite(sizes)
         usable = sample[good[sample]]
         ratio = sizes[usable] / shortest[usable]
@@ -336,20 +358,25 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
         first, last = quality_bins
         keep = (classes >= first) & (classes <= last)
         count = int(keep.sum())
-        require(count > 0 and count * (3 if corners == 3 else 6 if planar else 12) <= 250000,
-                "empty-or-oversize-quality-range")
+        vertex_count = sum(int(keep[indices].sum())*(3 if connectivity.shape[1] == 3 else 6 if planar else 12)
+                           for _, indices, connectivity in blocks)
+        require(count > 0 and vertex_count <= 250000, "empty-or-oversize-quality-range")
         stats["selectedElements"] = count
-        points, sides = quality_hulls(p, cell[keep], planar)
-        regions = np.repeat(np.asarray(grid.cell_data["dom"])[keep], sides)
-        return (points, regions, np.repeat(classes[keep], sides)), stats
+        hulls = []
+        for _, indices, connectivity in blocks:
+            mask = keep[indices]
+            points, sides = quality_hulls(p, connectivity[mask], planar)
+            ids = indices[mask]
+            hulls.append((points, np.repeat(np.asarray(grid.cell_data["dom"])[ids], sides), np.repeat(classes[ids], sides)))
+        return tuple(np.concatenate(arrays) for arrays in zip(*hulls, strict=True)), stats
     if not mode:
         return None, stats
     if planar:
         require(mode != "boundary", "volume-required")
         values = {"quality": classes, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
-        triangles_per_cell = {5: 1, 9: 2, 22: 4, 28: 8}[vtk_type]
-        require(len(tri) == len(values)*triangles_per_cell, "unsupported-mesh")
-        return np.repeat(values, len(tri)//len(values)), stats
+        displayed = np.concatenate([np.repeat(values[indices], PLANAR_TESSELLATION[kind]) for kind, indices, _ in blocks])
+        require(len(tri) == len(displayed), "unsupported-mesh")
+        return displayed, stats
     if mode == "boundary":
         return face.astype(float), stats
     boundary = topo.boundary_grid().cell_connectivity.reshape(-1, 3 if linear else 6)[:, :3]

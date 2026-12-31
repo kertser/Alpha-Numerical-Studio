@@ -97,6 +97,7 @@ const art: Record<string, LucideIcon> = {
   'tds.init': Clock3,
   'tds.sym': FlipHorizontal,
   'mesh.distribution': Grid3X3,
+  'mesh.bl': Layers,
   'mesh.mapped': Grid3X3,
   'optics.surfsrc': ArrowRightToLine,
   'physics.cir': Zap,

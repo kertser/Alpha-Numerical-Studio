@@ -271,6 +271,10 @@ export type Job = {
   failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
   intent: { op: string; topology?: string; component?: string; solve_scope?: SolveScope; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
+    stats?: {
+      types: Record<string, number>
+      boundary_layers?: { node: string; boundaries: number[]; first: number; layers: number; stretch: number; thickness: number }[]
+    }
     domain_history?: DomainHistory
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
@@ -698,8 +702,10 @@ export function Science({
     control?.scrollIntoView({ block: 'nearest' })
   }, [context.field, context.node, form?.node])
   const mapped = info.rows?.some((row) => row.kind === 'mesh.mapped')
+  const boundaryLayers = info.rows?.some((row) => row.kind === 'mesh.bl')
   const triangleLabel = mapped
     ? 'Gmsh · mapped quadratic quadrilaterals'
+    : boundaryLayers ? 'Gmsh · triangles and boundary-layer quadrilaterals'
     : info.route === 'plate'
       ? 'Gmsh · linear triangles · Smitc'
       : info.flow
@@ -2092,6 +2098,10 @@ export function Science({
                         0.01–100 for geometric grading. Rebuild the mesh after applying.
                       </p>
                     )}
+                    {spec.kind === 'mesh.bl' && (
+                      <p>Choose exterior edges. Gmsh grows quadrilateral layers into the domain. Automatic first layer
+                        thickness uses the maximum element size divided by 20 and multiplied by the adjustment factor.</p>
+                    )}
                     {spec.kind === 'mesh.size' && (
                       <>
                         {planar ? (
@@ -3360,6 +3370,17 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {!!result.stats?.boundary_layers?.length && (
+                      <PropertySection title="Built boundary layers">
+                        {result.stats.boundary_layers.map(layer => <PropertyFacts key={layer.node} rows={[
+                          ['Edges', layer.boundaries.join(', ')],
+                          ['Layers · growth factor', `${layer.layers} · ${describe(layer.stretch)}`],
+                          ['Requested first thickness', `${describe(1000*layer.first)} mm`],
+                          ['Requested total thickness', `${describe(1000*layer.thickness)} mm`],
+                        ]} />)}
+                        <PropertyFacts rows={Object.entries(result.stats.types).map(([name, count]) => [name, count.toLocaleString()])} />
+                      </PropertySection>
+                    )}
                     {result.foam_mesh && (
                       <PropertySection title="OpenFOAM mesh check">
                         <p role={result.foam_mesh.mesh_check.status === 'issues' ? 'alert' : undefined}>

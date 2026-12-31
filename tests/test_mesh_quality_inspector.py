@@ -36,6 +36,28 @@ def test_quality_counts_native_cells_and_isolates_selected_hulls():
     np.testing.assert_array_equal(regions, [1, 1])
 
 
+def test_mixed_planar_quality_preserves_native_counts_and_cell_values():
+    from studio.core.results import Topology
+    from web.scene import surface
+
+    points = np.array([[0., 0., 0.], [2., 0., 0.], [2., 1., 0.], [0., 1., 0.], [3., .5, 0.]])
+    topo = Topology(mesh_result=SimpleNamespace(
+        nodes=points, scale=1., unit="m", sdim=2, order=1, bnd={},
+        bulk={1: [(3, np.array([[0, 1, 2, 3]])), (2, np.array([[1, 4, 2]]))]},
+        quality={1: np.array([.15, .8])},
+    ))
+    _, faces, regions = surface(topo)
+    values, stats = metrics(topo, faces, regions, "quality")
+    assert len(faces) == 3
+    assert stats["elements"] == sum(stats["histogram"]) == 2
+    _, classes = quality_classes(topo)
+    np.testing.assert_array_equal(values, [classes[1], classes[0], classes[0]])
+    (hull, selected, labels), stats = metrics(topo, faces, regions, "quality", (int(classes[0]), int(classes[0])))
+    assert stats["selectedElements"] == 1 and len(hull) == 6
+    np.testing.assert_array_equal(selected, [1, 1])
+    np.testing.assert_array_equal(labels, [classes[0], classes[0]])
+
+
 def test_quality_section_counts_parent_cells_and_retains_discrete_classes():
     corners = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
     pairs = np.array([(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)])

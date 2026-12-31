@@ -16,7 +16,7 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
-from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, parallel_sections
+from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, parallel_sections, planar_blocks
 from .volume import sample_volume
 from pydantic import Field
 from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, TemporalFieldAnalysis, TemporalWindow, Record, Deformation, Key, NodalStatistics,
@@ -108,26 +108,36 @@ def solution(blob, source):
 def surface(topo):
     planar = topo.sdim == 2
     grid = topo.bulk_grid() if planar else topo.boundary_grid()
-    if topo.order == 1:
-        if planar and set(grid.celltypes) == {9}:
-            # Linear planar quads from blockMesh. Split only the client display geometry.
-            require(topo.scale > 0, "unsupported-mesh")
-            quads = grid.cell_connectivity.reshape(-1, 4)
-            cells = quads[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
-            return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], 2)
-        require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
-        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["dom" if planar else "bnd"])
-    if planar and topo.order == 2 and set(grid.celltypes) == {28}:
+    if planar:
         from studio.core.mesh_motion import QUAD9_TRIANGLES
+
+        patterns = {5: [[0, 1, 2]], 9: [[0, 1, 2], [0, 2, 3]],
+                    22: [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]], 28: QUAD9_TRIANGLES}
+        cells, regions = [], []
         require(topo.scale > 0, "unsupported-mesh")
-        quads = grid.cell_connectivity.reshape(-1, 9)
-        cells = quads[:, QUAD9_TRIANGLES].reshape(-1, 3)
-        return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom"], len(QUAD9_TRIANGLES))
+        for kind, indices, connectivity in planar_blocks(grid, topo.order):
+            pattern = patterns[kind]
+            cells.append(connectivity[:, pattern].reshape(-1, 3))
+            regions.append(np.repeat(grid.cell_data["dom"][indices], len(pattern)))
+        return topo.nodes * topo.scale, np.concatenate(cells), np.concatenate(regions)
+    if topo.order == 1:
+        require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
+        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["bnd"])
     require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")
     # Retain the three midside nodes and the source boundary on every child.
     tri = grid.cell_connectivity.reshape(-1, 6)
     cells = tri[:, [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]]].reshape(-1, 3)
-    return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["dom" if planar else "bnd"], 4)
+    return topo.nodes * topo.scale, cells, np.repeat(grid.cell_data["bnd"], 4)
+
+
+def planar_mesh_lines(topo):
+    """Keep the native edges of a mixed planar mesh, including quadratic midsides."""
+    ordered_vertices = {5: [0, 1, 2], 9: [0, 1, 2, 3], 22: [0, 3, 1, 4, 2, 5], 28: [0, 4, 1, 5, 2, 6, 3, 7]}
+    segments = []
+    for kind, _, connectivity in planar_blocks(topo.bulk_grid(), topo.order):
+        ring = connectivity[:, ordered_vertices[kind]]
+        segments.append(np.stack((ring, np.roll(ring, -1, axis=1)), axis=2).reshape(-1, 2))
+    return np.unique(np.sort(np.concatenate(segments), axis=1), axis=0)
 
 
 def cad(model, stamp):
@@ -400,6 +410,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad4"
             elif types == {10}:
                 info["elementFamily"] = "quad9"
+            elif types in ({2, 3}, {9, 10}):
+                info["elementFamily"] = "triQuad4" if topo.order == 1 else "triQuad9"
         vector = None
         if source and topo.sdim == 3:
             selection = source["quantity"]["selection"]
@@ -544,7 +556,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
             # Local corner hull for inspection only. No CAD picking or BC assignment.
-            quad = info.get("elementFamily") in ("quad4", "quad9")
+            quad = topo.sdim == 2 and len(cell["nodes"]) in (4, 9)
             xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 and not quad else 4]] * topo.scale
             tri = np.array([[0, 1, 2], [0, 2, 3]]) if quad else np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
             face = np.arange(1, len(tri)+1)
@@ -557,7 +569,13 @@ def render_data(service: Service, request: Scene) -> bytes:
             and 0 <= tri.min() <= tri.max() < len(xyz) and set(map(str, face)) <= signatures.keys()
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
     if lines is None:
-        lines = outline(xyz, tri, face)
+        native_edges = (info.get("elementFamily") in ("triQuad4", "triQuad9") and request.worst is None
+                        and (not source or source["quantity"]["selection"] == "all domains"))
+        if native_edges:
+            lines = planar_mesh_lines(topo)
+            info["nativePlanarEdges"] = True
+        else:
+            lines = outline(xyz, tri, face)
     # Reflect only scalars invariant across the axis. A radial velocity
     # component cannot be copied onto the opposite half of the section.
     evaluation = request.evaluation
@@ -629,6 +647,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
+                                                  "quad4 × 2" if info.get("elementFamily") == "quad4" else
+                                                  "Triangle 3 and Quadrilateral 4" if info.get("elementFamily") == "triQuad4" else
+                                                  "Triangle 6 and Quadrilateral 9" if info.get("elementFamily") == "triQuad9" else
                                                   "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),
                     hash=digest(payload))
     header = encode(manifest).encode()

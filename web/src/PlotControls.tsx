@@ -85,7 +85,8 @@ export function PlotControls({
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined
-  const quadrilateral = manifest?.elementFamily === 'quad4' || manifest?.elementFamily === 'quad9'
+  const quadrilateral = !!manifest?.elementFamily
+  const mixedPlanar = manifest?.elementFamily === 'triQuad4' || manifest?.elementFamily === 'triQuad9'
   const plotField = layer.mirrored || layer.source?.difference || layer.source?.temporal ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
@@ -711,7 +712,7 @@ export function PlotControls({
             {m && (
               <span>
                 {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
-                {quadrilateral
+                {mixedPlanar ? 'mixed elements' : quadrilateral
                   ? (manifest?.elementOrder === 1 ? 'Quad4' : 'Quad9')
                   : planar
                     ? manifest?.elementOrder === 1

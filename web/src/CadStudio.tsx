@@ -2063,7 +2063,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     Icon: symbol(s.kind),
     off: locked,
     run: () => {
-      const existing = (!s.level || s.kind.endsWith('.init')) && info?.rows.find((r) => r.kind === s.kind)
+      const existing = (!s.level || s.kind.endsWith('.init') || s.kind === 'mesh.bl') && info?.rows.find((r) => r.kind === s.kind)
       if (existing) go(existing.node)
       else
         route({
@@ -3011,7 +3011,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (
         popup?.context &&
         inputRow &&
-        ['material', 'local.size', 'mesh.distribution'].includes(inputRow.kind)
+        ['material', 'local.size', 'mesh.distribution', 'mesh.bl'].includes(inputRow.kind)
       )
         return [
           'edit',
@@ -3051,6 +3051,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           if (a.id === 'input-local.size') return level in info.targets
           if (a.id === 'input-mesh.distribution')
             return level === (scene?.dimension === 2 ? 'boundary' : 'edge')
+          if (a.id === 'input-mesh.bl') return level === 'boundary' && picked.every(id => info.exterior.includes(id))
           if (level === 'domain') {
             if (a.id === 'input-material') return true
             if (info.assignments.some((s) => s.level === 'domain' && a.id === 'input-' + s.kind))

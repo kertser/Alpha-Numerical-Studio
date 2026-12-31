@@ -267,6 +267,11 @@ export function explain(e: unknown) {
   if (p?.error === 'remove-local-sizes')
     return 'Remove local sizes before selecting Mapped. Use edge distributions for spacing.'
   if (p?.error === 'distribution-count') return 'Choose a whole number from 2 to 1000 elements per edge.'
+  if (p?.error === 'boundary-layer-count') return 'Choose a whole number from 1 to 64 layers.'
+  if (p?.error === 'boundary-layers-require-planar-gmsh')
+    return 'Use a single planar or axisymmetric domain with a free Gmsh mesh to add boundary layers.'
+  if (p?.error === 'existing-boundary-layers') return 'Open Boundary Layers under Mesh to edit its edges and thickness.'
+  if (p?.error === 'remove-boundary-layers') return 'Remove Boundary Layers before switching to this mesh method.'
   if (p?.error === 'distribution-ratio')
     return 'Set the last-to-first edge length ratio between 0.01 and 100.'
   if (p?.error === 'overlapping-distribution')

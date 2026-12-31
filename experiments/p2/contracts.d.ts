@@ -389,6 +389,7 @@ export type Kind2 =
   | "ec.init"
   | "mesh.mapped"
   | "mesh.distribution"
+  | "mesh.bl"
   | "mesh.size"
   | "local.size"
   | "optics.medium"
@@ -522,6 +523,8 @@ export type Variant =
       | "plane_ny"
       | "plane_pz"
       | "plane_nz"
+      | "auto"
+      | "manual"
       | "geometric"
       | "reverse_geometric"
       | "normal_speed"
@@ -1643,7 +1646,7 @@ export type Component7 = string;
 export type Edges2 = string | null;
 export type Elements = number;
 export type Faces = string | null;
-export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "polyhedron";
+export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
 export type Frame10 = string;
 export type Inventory = string;
 export type Native1 = string;

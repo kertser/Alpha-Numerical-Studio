@@ -61,10 +61,15 @@ def series(rows):
 
 
 def mesh_metadata(mesh):
+    kinds = {t for blocks in mesh.bulk.values() for t, _ in blocks}
+    if mesh.sdim == 3:
+        family = "tetrahedron"
+    elif kinds in ({2, 3}, {9, 10}):
+        family = "triangle-quadrilateral"
+    else:
+        family = "quadrilateral" if kinds in ({3}, {10}) else "triangle"
     return dict(nodes=len(mesh.nodes), domains=len(mesh.bulk), elements=mesh.stats["elements"],
-                topology=topology(mesh.geometry), order=mesh.order,
-                family="tetrahedron" if mesh.sdim == 3 else "quadrilateral" if
-                {t for blocks in mesh.bulk.values() for t, _ in blocks} == {10} else "triangle")
+                topology=topology(mesh.geometry), order=mesh.order, family=family)
 
 
 def convergence(meta, log):

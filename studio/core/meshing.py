@@ -270,7 +270,8 @@ class Mesher:
             for ch in mn.children:
                 assigned_size = (ch.kind == "mesh.size" and ch.get("scope", "entire") != "entire"
                                  and ch.meta.get("assignment"))
-                if not ch.enabled or (mn.get("sequence") != "user" and not assigned_size):
+                assigned_layers = ch.kind == "mesh.bl" and ch.meta.get("assignment")
+                if not ch.enabled or (mn.get("sequence") != "user" and not (assigned_size or assigned_layers)):
                     continue
                 if ch.kind == "mesh.size":
                     if ch.get("mode") == "custom":
@@ -402,14 +403,22 @@ class Mesher:
                 nums = bn.selection.resolve(geo.numbers["boundary"]) if bn.selection is not None else []
                 if not nums:
                     continue
-                nl = int(bn.get("n", 8))
+                count = gb.N(bn, "n")
+                if not count.is_integer() or count < 1:
+                    raise GeometryError(f"{bn.label}: the number of layers must be a positive integer")
+                nl = int(count)
                 r = gb.N(bn, "stretch") if str(bn.get("stretch", "1.2")).strip() else 1.2
-                if nl < 1 or not r >= 1.0:
-                    raise GeometryError(f"{bn.label}: at least one layer and a stretching factor of 1 or more")
+                if not math.isfinite(r) or r < 1.0:
+                    raise GeometryError(f"{bn.label}: the growth factor must be at least 1")
                 h1 = gb.L(bn, "h1") if bn.get("first") == "manual" else hmax / 20 * gb.N(bn, "adjust")
-                if not h1 > 0:
+                if not math.isfinite(h1) or h1 <= 0:
                     raise GeometryError(f"{bn.label}: the first layer needs a positive thickness")
-                sizes = boundary_layer_sizes(nl, r, h1)
+                try:
+                    thickness = sum(boundary_layer_sizes(nl, r, h1))
+                except OverflowError as exc:
+                    raise GeometryError(f"{bn.label}: the layer thickness exceeds the geometry span") from exc
+                if not math.isfinite(thickness) or thickness >= math.sqrt(2)*L:
+                    raise GeometryError(f"{bn.label}: the layer thickness exceeds the geometry span")
                 if h1 < hmin:                              # the minimum element size must not clip the layers
                     hmin = h1
                     gmsh.option.setNumber("Mesh.MeshSizeMin", hmin)
@@ -423,11 +432,11 @@ class Mesher:
                 gmsh.model.mesh.field.setNumber(fb, "Size", h1)
                 gmsh.model.mesh.field.setNumber(fb, "Ratio", r)
                 gmsh.model.mesh.field.setNumber(fb, "NbLayers", nl)
-                gmsh.model.mesh.field.setNumber(fb, "Thickness", sum(sizes) * (1 + 1e-9))
+                gmsh.model.mesh.field.setNumber(fb, "Thickness", thickness * (1 + 1e-9))
                 gmsh.model.mesh.field.setNumber(fb, "Quads", 1)
                 gmsh.model.mesh.field.setAsBoundaryLayer(fb)
                 bl_info.append({"node": bn.tag, "boundaries": nums, "first": h1 * geo.scale, "layers": nl,
-                                "stretch": r, "thickness": sum(sizes) * geo.scale})
+                                "stretch": r, "thickness": thickness * geo.scale})
             if progress:
                 progress(0.2, "Generating mesh")
             try:
