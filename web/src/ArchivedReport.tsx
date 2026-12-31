@@ -110,6 +110,8 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
   const report = job.result
   if (!report?.artifact) return null
   const optical = restoreOpticalView(view, report.optical?.wavelengths_nm.length ?? 0, report.optical?.detectors.length)
+  const turbidity = document.documentElement.dataset.tutorial === 'turbidity-monitor'
+    && report.optical?.detectors.some(detector => detector.label === 'Side-scatter detector')
   const chemistry = (ids?: number[], lesson = false) => analyze({ title: lesson ? 'Receiver coating' : ids ? 'Surface reaction' : 'Photochemical amount', spec: {
     kind: 'photochemistry', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
     species: '', reaction: '', spectrum: '', duration_s: 1, profile_source: '', conditions: '',
@@ -138,7 +140,9 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <DomainOpticalProperties key={report.artifact} client={client} run={job.run} artifact={report.artifact}
         wavelength={report.optical.wavelengths_nm} edges={report.optical.edges_nm}
-        view={optical.medium} update={medium => update({ ...optical, medium })} />
+        view={optical.medium ?? (turbidity ? { open: true, band: 1 } : undefined)}
+        preferredMedium={turbidity ? 'Sample liquid' : undefined}
+        update={medium => update({ ...optical, medium })} />
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={optical} update={update} />
       <button type="button" onClick={() => chemistry()}>Analyze photochemistry…</button>

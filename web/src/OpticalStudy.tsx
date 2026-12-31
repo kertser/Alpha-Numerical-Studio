@@ -503,7 +503,7 @@ function OpticalCoefficients({ domain, run, artifact, identity, wavelength, edge
   </>
 }
 
-export function DomainOpticalProperties({ client, run, artifact, wavelength, edges, view, update }: {
+export function DomainOpticalProperties({ client, run, artifact, wavelength, edges, view, update, preferredMedium }: {
   client: Client
   run: string
   artifact: string
@@ -511,6 +511,7 @@ export function DomainOpticalProperties({ client, run, artifact, wavelength, edg
   edges?: number[] | null
   view?: DomainOpticalView
   update?: (value: DomainOpticalView) => void
+  preferredMedium?: string
 }) {
   const [local, setLocal] = useState<DomainOpticalView>({})
   const settings = view ?? local
@@ -531,7 +532,8 @@ export function DomainOpticalProperties({ client, run, artifact, wavelength, edg
       .catch(reason => { if (!request.signal.aborted) setIssue(explain(reason)) })
     return () => request.abort()
   }, [artifact, client, run, open, report, retry])
-  const domain = report?.media.find(medium => medium.domain === settings.domain) ?? report?.media[0]
+  const domain = report?.media.find(medium => medium.domain === settings.domain)
+    ?? report?.media.find(medium => medium.label === preferredMedium) ?? report?.media[0]
   return <details open={open} onToggle={event => {
     if (open !== event.currentTarget.open) patch({ open: event.currentTarget.open })
   }}>

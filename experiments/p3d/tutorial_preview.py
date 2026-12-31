@@ -205,7 +205,7 @@ def render(key, solution, destination):
         axes.autoscale_view()
         axes.margins(.01)
         return save(fig, plot, min(values), max(values), "Speed · mm/s", destination / f"{key}.png")
-    if key in ("light-guide", "solar-trough"):
+    if key in ("light-guide", "solar-trough", "turbidity-monitor"):
         from studio.core.optics import OpticalResult
         result = OpticalResult.load(solution / "result.npz")
         grid = result.metadata["case"]["evaluation_grid"]
@@ -216,8 +216,16 @@ def render(key, solution, destination):
         fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
         axes = fig.add_axes([.02, .26, .96, .72])
         axes.set_axis_off()
-        plot = axes.imshow(values, origin="lower", extent=(0, x * dx, 0, y * dy),
+        image = np.ma.masked_less_equal(values, 0) if key == "turbidity-monitor" else values
+        plot = axes.imshow(image, origin="lower", extent=(0, x * dx, 0, y * dy),
                            interpolation="nearest", cmap="viridis", vmin=0)
+        if key == "turbidity-monitor":
+            origin = np.array(grid["origin"][:2])
+            for detector in result.metadata["case"]["metadata"]["detectors"]:
+                faces = result.mesh.faces[np.isin(result.mesh.face_labels, detector["boundaries"])]
+                xy = result.mesh.points[faces, :2].reshape(-1, 2) - origin
+                axes.plot(*np.stack((xy.min(axis=0), xy.max(axis=0))).T, color="#087a84",
+                          linewidth=1.3, solid_capstyle="round", clip_on=False)
         if key == "solar-trough":
             # Project representative native histories through the extruded cavity.
             origin = np.array(grid["origin"][:2])

@@ -304,6 +304,36 @@ def test_led_condenser(tmp_path):
         assert editor.call("optical-media", **source)["media"] == optical
 
 
+def test_turbidity_monitor(tmp_path):
+    with Service.blank(tmp_path/"turbidity-monitor") as service:
+        author(service, "turbidity-monitor")
+        editor = Author(service)
+        view = editor.science()
+        assert len(view["domains"]) == 3 and not view["diagnostics"]
+        job = run_job(editor, "trace-rays", study=view["study"])
+        report = job["result"]["optical"]
+        inline, side = report["detectors"]
+        assert inline["label"] == "Inline detector" and inline["area_m2"] == pytest.approx(.005*.010)
+        assert side["label"] == "Side-scatter detector" and side["area_m2"] == pytest.approx(.024*.010)
+        source = dict(run=job["run"], artifact=job["result"]["artifact"])
+        for detector, reference in enumerate(([.103, .142, .194], [.0211, .0181, .0124])):
+            spectrum = editor.call("optical-spectrum", **source, detector=detector)
+            assert spectrum["wavelengths_nm"] == [450, 550, 650]
+            assert spectrum["band_W"] == pytest.approx(reference, abs=.004)
+        assert abs(report["balance"]["closure_W"]) < 1e-9
+        sample = next(row for row in editor.call("optical-media", **source)["media"] if row["label"] == "Sample liquid")
+        assert sample["coefficients"][1] == [1, 2, 25, 0]
+        node = next(row for row in view["rows"] if row["label"] == "Sample liquid")
+        editor.edit("assign", kind="optics.medium", variant="domain_override", build=view["build"],
+                    node=node["node"], numbers=[sample["domain"]], medium_scattering=None,
+                    fields=dict(n="1", absorption="2[1/m]", scattering="0", g="0"))
+        control = run_job(editor, "trace-rays", study=view["study"])["result"]["optical"]
+        assert control["detectors"][0]["power"] == pytest.approx(np.exp(-2*.032), rel=1e-7)
+        assert control["detectors"][1]["power"] == 0
+        assert {row["scattering_source"] for row in editor.call("optical-media", **source)["media"]
+                if row["domain"] == sample["domain"]} == {"Synthetic model for a turbid process liquid"}
+
+
 def check_optical_surface(service, job, reading, spectrum):
     import json
     from studio.engineering.contracts import Error, digest

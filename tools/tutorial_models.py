@@ -647,6 +647,27 @@ TUTORIALS = {
          "Compare the detected fractions and return to the original archived result."),
         "led-condenser", "Intermediate", "Engineering tutorials",
     ),
+    "turbidity-monitor": Tutorial(
+        "Dual-channel optical turbidity monitor", "Ray Optics", "Ray tracing", 18,
+        "Compare transmission and side-scatter signals from a process liquid. The model uses tapered launch and receiver ports, "
+        "a chamfered sample chamber and black baffles. An index-matched, three-line beam isolates volume scattering and absorption. "
+        "The optical coefficients are synthetic and the detector channels are ideal collecting apertures.",
+        "At 450, 550 and 650 nm, the inline detector receives about 103, 142 and 194 mW. "
+        "The side detector collects about 21, 18 and 12 mW. Shorter wavelengths scatter more strongly. "
+        "The inline aperture receives the unscattered beam plus some forward-scattered light.",
+        ("Inspect the tapered ports and the 32 mm open path through the sample. Open Sample liquid and check the "
+         "scattering spectrum and the constant absorption of 2 m⁻¹.",
+         "Run Ray Tracing. Compare Inline detector and Side-scatter detector under Detector spectrum. "
+         "The source launches one third of a watt at each wavelength.",
+         "Open Domain optical properties on the sample. At 550 nm, scattering contributes 25 m⁻¹ of 27 m⁻¹ total extinction. "
+         "Read single-scattering albedo from the same row.",
+         "Estimate unscattered transmission using exp(−μₜ L), with L = 0.032 m. At 550 nm the direct fraction is about "
+         "0.4215. Compare it with the detected fraction. Use an XY fluence slice halfway through the chamber to inspect the beam.",
+         "Set the sample scattering coefficient to Constant μₛ with a value of zero and trace again. "
+         "The side detector goes dark and sample absorption still reduces transmission. Return to the original archived report "
+         "to compare the two configurations."),
+        "turbidity-monitor", "Intermediate", "Engineering tutorials",
+    ),
     "light-guide": Tutorial(
         "Offset LED light guide", "Ray Optics", "Ray tracing", 20,
         "Route a two-colour LED around an obstruction with an air-filled reflective duct. "
@@ -826,7 +847,7 @@ BENCHMARK = {
     "instrument-fork": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
-    "led-condenser": "spectrum",
+    "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
@@ -841,7 +862,7 @@ TOPICS = {
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
-    "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "flow-cell"),
+    "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
@@ -932,6 +953,7 @@ def author(service, key):
         "comb-cell": ("cd", .014, .006, None),
         "light-guide": ("optics", .08, .033, .008),
         "led-condenser": ("optics", .044, .018, .006),
+        "turbidity-monitor": ("optics", .056, .016, .010),
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
@@ -1243,6 +1265,25 @@ def author(service, key):
                           fields=dict(input=[lens_plane], dist="depth")), "Optical glass")
         named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[housing, lens], interior=True)),
               "Conforming air and glass")
+    elif key == "turbidity-monitor":
+        edit("parameters", rows=[dict(name=name, expr=value) for name, value in (
+            ("sampleLength", "32[mm]"), ("depth", "10[mm]"), ("portHalf", "2.5[mm]"), ("sideHalf", "8[mm]"))])
+
+        def section(title, points):
+            plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), title+" plan")
+            outline(points, plane, title+" profile")
+            return named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")), title)
+
+        launch = section("Tapered launch port", [(0,"-portHalf"), (8,"-portHalf"), (12,-4),
+                         (12,4), (8,"portHalf"), (0,"portHalf")])
+        sample_end = "sampleLength+12[mm]"
+        sample = section("Chamfered sample chamber", [(12,-4), (16,"-sideHalf"), ("sampleLength+8[mm]","-sideHalf"),
+                         (sample_end,-4), (sample_end,4), ("sampleLength+8[mm]","sideHalf"), (16,"sideHalf"), (12,4)])
+        receiver = section("Tapered receiver port", [(sample_end,-4), ("sampleLength+18[mm]","-portHalf"),
+                           ("sampleLength+24[mm]","-portHalf"), ("sampleLength+24[mm]","portHalf"),
+                           ("sampleLength+18[mm]","portHalf"), (sample_end,4)])
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[launch, sample, receiver], interior=True)),
+              "Conforming sample and ports")
     elif key == "light-guide":
         edit("parameters", rows=[dict(name="rise", expr="20[mm]"),
                                  dict(name="wallReflectance", expr="0.94")])
@@ -1351,7 +1392,7 @@ def author(service, key):
         edit("interface", kind="cir")
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
-                            "led-condenser": "raytrace", "duct": "freq", "silencer": "freq",
+                            "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
@@ -1738,6 +1779,26 @@ def author(service, key):
              mesh_size=2, grid=[88, 36, 6], lines=[
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=0),
                  dict(wavelength_nm=630, weight=.4, absorption_per_m=0),
+             ])
+    elif key == "turbidity-monitor":
+        sample = [d["number"] for d in build["entities"]["domain"] if abs(d["bounds"][0]-.012) < 1e-9]
+        exterior = [face for face in build["entities"]["boundary"] if len(face["up"]) == 1]
+        side = [face["number"] for face in exterior if face["up"] == sample
+                and max(abs(face["bounds"][i]-.008) for i in (1, 4)) < 1e-9]
+        require(len(sample) == len(side) == 1 and len(build["entities"]["domain"]) == 3, "tutorial-topology")
+        walls = [face["number"] for face in exterior if face["number"] not in right + side]
+        named(assign("optics.medium", [], n="1", scattering="0", g="0"), "Index-matched ports")
+        named(edit("assign", kind="optics.medium", build=build["build"], variant="domain_override", numbers=sample,
+                   fields=dict(n="1", scattering="0", absorption="2[1/m]", g="0"),
+                   medium_scattering=dict(citation="Synthetic model for a turbid process liquid",
+                                          samples_nm=[[450, 35], [650, 15]])), "Sample liquid")
+        named(assign("optics.surfsrc", left, power="1[W]"), "Collimated reference source")
+        named(assign("optics.finish", walls, "absorber"), "Black baffles")
+        named(assign("optics.detector", right), "Inline detector")
+        named(assign("optics.detector", side), "Side-scatter detector")
+        edit("configure-optics", study=study, packets=24000, batches=8, seed=29, threads=2,
+             mesh_size=4, grid=[56, 32, 6], lines=[
+                 dict(wavelength_nm=wl, weight=1, absorption_per_m=0) for wl in (450, 550, 650)
              ])
     elif key == "light-guide":
         walls = [f["number"] for f in build["entities"]["boundary"] if f["number"] not in left + right]
