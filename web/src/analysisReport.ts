@@ -130,16 +130,30 @@ export type SeriesReport = {
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
-export type NodeDistributionReport = {
+export type DistributionReport = {
   kind: 'distribution'; source: FieldSource; method: string; minimum: number; maximum: number
-  mean: number; rms: number | null; deviation: number; count: number; quantiles: number[]
-  edges: number[]; counts: number[]; threshold?: number; below?: number; equal?: number; above?: number
+  mean: number; rms: number | null; deviation: number; quantiles: number[]
+  edges: number[]; threshold?: number
+} & (
+  { spatial?: undefined; counts: number[]; count: number; below?: number; equal?: number; above?: number }
+  | { spatial: { measure: number; measure_unit: 'm^2' | 'm^3'; domains: number[]; simplices: number;
+        intervals: number[]; below?: number; equal?: number; above?: number } }
+)
+
+export function distributionIntervals(report: DistributionReport) {
+  if (report.spatial) {
+    const {intervals, measure, measure_unit, below, equal, above} = report.spatial
+    return {intervals, total: measure, unit: measure_unit.replace('^2', '²').replace('^3', '³'), below, equal, above}
+  }
+  return {intervals: report.counts, total: report.count, unit: 'nodes', below: report.below, equal: report.equal, above: report.above}
 }
 
-export function distributionRows(report: NodeDistributionReport): [string, string | number][] {
+export function distributionRows(report: DistributionReport): [string, string | number][] {
   const q = report.source.quantity
   const suffix = ' (' + q.unit.replace('^2', '²').replace('^3', '³') + ')'
-  const rows: [string, string | number][] = [['Nodes', report.count]]
+  const basis = distributionIntervals(report)
+  const rows: [string, string | number][] = report.spatial ? [['Measure (' + basis.unit + ')', basis.total],
+    ['Domains', report.spatial.domains.join(' ')], ['Linear cells', report.spatial.simplices]] : [['Nodes', basis.total]]
   if (q.study === 'freq') rows.push(['Frequency (Hz)', q.frequency_Hz])
   if (q.study === 'time') rows.push(['Time (s)', q.time_s])
   if (q.study === 'eigen') rows.push(['Mode', q.mode])
@@ -149,8 +163,8 @@ export function distributionRows(report: NodeDistributionReport): [string, strin
   for (const [i, label] of ['P5', 'P50', 'P95'].entries()) rows.push([label + suffix, report.quantiles[i]])
   if (report.threshold != null) {
     rows.push(['Threshold' + suffix, report.threshold])
-    for (const [name, n] of [['Below', report.below!], ['Equal', report.equal!], ['Above', report.above!]] as const)
-      rows.push([name + ' (%)', 100 * n / report.count], [name + ' (nodes)', n])
+    for (const [name, n] of [['Below', basis.below!], ['Equal', basis.equal!], ['Above', basis.above!]] as const)
+      rows.push([name + ' (%)', 100 * n / basis.total], [name + ' (' + basis.unit + ')', n])
   }
   return rows
 }
@@ -165,7 +179,7 @@ export type DirectivityReport = {
 
 export type AnalysisReport =
   | DirectivityReport
-  | NodeDistributionReport
+  | DistributionReport
   | DifferenceReport
   | StreamlineReport
   | WallAnalysisReport
@@ -277,9 +291,13 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
       angle, s.frequency_Hz, s.frame, ...report.xyz_m[i], s.pressure_Pa[i], s.reference_Pa, s.relative_dB[i], s.checksum,
     ])),
   }
-  if (report.kind === 'distribution') return {
-    headings: ['Interval', 'Lower (' + report.source.quantity.unit + ')', 'Upper (' + report.source.quantity.unit + ')', 'Nodes', 'Share (%)'],
-    rows: report.counts.map((n, i) => [i + 1, report.edges[i], report.edges[i + 1], n, 100 * n / report.count]),
+  if (report.kind === 'distribution') {
+    const {intervals, total, unit} = distributionIntervals(report)
+    return {
+      headings: ['Interval', 'Lower (' + report.source.quantity.unit + ')', 'Upper (' + report.source.quantity.unit + ')',
+        report.spatial ? 'Measure (' + unit + ')' : 'Nodes', 'Share (%)'],
+      rows: intervals.map((n, i) => [i + 1, report.edges[i], report.edges[i + 1], n, 100 * n / total]),
+    }
   }
   if (report.kind === 'magnetic-force') return {
     headings: ['Domains', 'Air domains', 'Axial force along +Y (N)', 'Revolved surface (m²)', 'Native side field SHA-256', 'Sample SHA-256'],
@@ -464,8 +482,8 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
   const summary = report.kind === 'photochemistry' && report.surface ?
     '<h2>Surface totals</h2>' + htmlTable('Surface totals', ['Boundary', 'Area (m²)', 'Mean (mol/m²)', 'Total (mol)', 'SE (mol)'],
       report.surface.rows.map(row => [row.boundary, row.area_m2, row.mean_mol_m2, row.total_mol, row.se_mol]), true) :
-    report.kind === 'distribution' ? '<h2>Nodal statistics</h2>' +
-      htmlTable('Nodal statistics', ['Statistic', 'Value'], distributionRows(report), true) :
+    report.kind === 'distribution' ? '<h2>' + (report.spatial ? 'Spatial statistics' : 'Nodal statistics') + '</h2>' +
+      htmlTable('Distribution statistics', ['Statistic', 'Value'], distributionRows(report), true) :
     report.kind === 'wall' ? `<h2>Wall ${report.boundary}</h2><p>${report.count} faces · ${report.measure} ${escape(report.measure_unit)}</p>` +
       (report.density_kg_m3 != null ? '<p>Archived density ' + report.density_kg_m3 + ' kg/m³</p>' : '') +
       (report.reference_speed_m_s != null ? '<p>Reference speed ' + report.reference_speed_m_s + ' m/s · Dynamic pressure ' +
@@ -591,8 +609,9 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
     }
     if (report.kind === 'distribution') {
-      origin.push('Field', 'Quantity', ...distributionRows(report).map(([k]) => k))
+      origin.push('Field', 'Quantity', 'Mesh SHA-256', 'Query JSON', ...distributionRows(report).map(([k]) => k))
       values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
+        report.source.mesh_hash, JSON.stringify(spec),
         ...distributionRows(report).map(([,v]) => v))
     }
     if (report.kind === 'field-difference') {

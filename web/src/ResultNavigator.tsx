@@ -75,7 +75,7 @@ function FieldActions({ client, run, artifact, revision, field, plotted, history
       {arc && <button onClick={() => analyze({ title: title + ' · Arc', spec: { kind: 'profile', source, ...arc } })}>
         <CircleDot />Circular profile</button>}
       <button onClick={() => analyze({ title: title + ' · Distribution',
-        spec: { kind: 'distribution', source, bins: 16, unit: field.unit } })}><ChartColumn />Nodal distribution</button>
+        spec: { kind: 'distribution', source, bins: 16, unit: field.unit } })}><ChartColumn />Distribution</button>
     </details>
     {scope && <details open>
       <summary>Derived values</summary>

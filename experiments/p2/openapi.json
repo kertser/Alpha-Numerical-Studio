@@ -3828,6 +3828,24 @@
             "title": "Bins",
             "type": "integer"
           },
+          "domains": {
+            "anyOf": [
+              {
+                "items": {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domains"
+          },
           "kind": {
             "const": "distribution",
             "title": "Kind",
@@ -3856,6 +3874,19 @@
             "minLength": 1,
             "title": "Unit",
             "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "const": "spatial",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Weight"
           }
         },
         "required": [

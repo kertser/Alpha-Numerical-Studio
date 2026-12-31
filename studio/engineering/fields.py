@@ -1813,10 +1813,24 @@ def distribution(spec, project, result, blob):
     address = PlotAddress(version=1, project=project, **spec.source.model_dump())
     with verified_array(address, result, blob) as (sol, record, array, source):
         column = selected_column(record, array, sol.topo.nodes, spec.source)
-        indices = field_nodes(sol, record)
-        report = sample_distribution(column if indices is None else column[indices], spec.bins, spec.threshold)
-        method = ("Equal node weights, population standard deviation and nearest-rank percentiles. "
-                  "Intervals include the lower limit and exclude the upper limit except in the last bin.")
+        if spec.weight == "spatial":
+            from . import spatial_distribution
+
+            require(sol.sdim in (2, 3) and not sol.meta.get("axi") and fixed_snapshot(source),
+                    "spatial-distribution-unavailable")
+            allowed = set(record["regions"]) if selection(record) != "all domains" else set(sol.topo.bulk)
+            domains = sorted(spec.domains or allowed)
+            require(bool(domains) and len(set(domains)) == len(domains) and set(domains) <= allowed,
+                    "spatial-distribution-domains")
+            report = spatial_distribution.report(sol.topo, column, domains, spec.bins, spec.threshold)
+            method = ("Area weighting on planar triangles or volume weighting on tetrahedra. Thresholds and quantiles "
+                      "integrate the piecewise-linear nodal field. Quadratic elements are divided at their midside nodes.")
+        else:
+            require(spec.domains is None, "spatial-distribution-domains")
+            indices = field_nodes(sol, record)
+            report = sample_distribution(column if indices is None else column[indices], spec.bins, spec.threshold)
+            method = "Equal node weights, population standard deviation and nearest-rank percentiles."
+        method += " Intervals include the lower limit and exclude the upper limit except in the last bin."
         if record["unit"] == "dB":
             report["rms"] = None
             method += " Statistics of decibel values only. The mean is not an energy average."

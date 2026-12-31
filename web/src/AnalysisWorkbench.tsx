@@ -59,7 +59,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
-  if (spec.kind === 'distribution') return 'Nodal distribution'
+  if (spec.kind === 'distribution') return spec.weight === 'spatial' ? 'Spatial distribution' : 'Nodal distribution'
   if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'

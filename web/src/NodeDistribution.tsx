@@ -1,16 +1,48 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DistributionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { chartScale, displayUnit, fieldLabel } from './fieldCatalogue'
 import { describe } from './ScientificChart'
-import type { NodeDistributionReport } from './analysisReport'
+import { distributionIntervals, type DistributionReport } from './analysisReport'
+
+function domainNumbers(text: string): DistributionAnalysis['domains'] {
+  if (!text.trim()) return undefined
+  if (!/^[1-9]\d*(?:[ ,]+[1-9]\d*)*$/.test(text.trim())) return null
+  const selected = text.trim().split(/[ ,]+/).map(Number)
+  if (selected.length <= 64 && selected.every(Number.isSafeInteger) && new Set(selected).size === selected.length) {
+    const [first, ...rest] = selected
+    return [first, ...rest]
+  }
+  return null
+}
 
 export function DistributionForm({ spec, change }: {
   spec: DistributionAnalysis; change: (next: DistributionAnalysis) => void
 }) {
   const { field, name } = spec.source
+  const [domains, editDomains] = useState(() => spec.domains?.join(', ') ?? '')
+  const domainInput = useRef<HTMLInputElement>(null)
+  const selected = domainNumbers(domains)
+  const valid = selected !== null
+  useEffect(() => domainInput.current?.setCustomValidity(valid ? '' : 'Enter distinct positive domain IDs.'), [spec.weight, valid])
   return <>
     <p>{fieldLabel(field)}{name !== field && ' · ' + name}</p>
+    <EngineeringField label="Weight by">
+      <select value={spec.weight ?? 'nodes'} onChange={e => {
+        const spatial = e.target.value === 'spatial'
+        change({...spec, weight: spatial ? 'spatial' : undefined, domains: spatial ? selected ?? undefined : undefined})
+      }}>
+        <option value="nodes">Nodes</option>
+        <option value="spatial">Area or volume</option>
+      </select>
+    </EngineeringField>
+    {spec.weight === 'spatial' && <EngineeringField label="Domains" hint="Enter domain IDs separated by commas. Leave blank for all domains with this field.">
+      <input ref={domainInput} value={domains} onChange={e => {
+        const next = domainNumbers(e.currentTarget.value)
+        editDomains(e.currentTarget.value)
+        if (next !== null) change({...spec, domains: next})
+      }} />
+    </EngineeringField>}
     <EngineeringField label="Intervals">
       <select value={spec.bins} onChange={e => change({ ...spec, bins: Number(e.target.value) })}>
         {[5, 10, 16, 20, 32, 50, 64].map(n => <option key={n}>{n}</option>)}
@@ -20,20 +52,22 @@ export function DistributionForm({ spec, change }: {
       <input type="number" step="any" placeholder="Optional" defaultValue={spec.threshold ?? ''}
         onChange={e => change({ ...spec, threshold: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
     </EngineeringField>
-    <small>Each node has equal weight. Use Integral and mean for spatial weighting.
-      Threshold counts use the original samples, independently of the histogram intervals.</small>
+    <small>{spec.weight === 'spatial'
+      ? 'Integrate the linearized field on the fixed Cartesian mesh. In 2D the measure is planar area.'
+      : 'Each node has equal weight. Threshold counts use the original samples.'}</small>
   </>
 }
 
 export function DistributionChart({ report, active, choose }: {
-  report: NodeDistributionReport; active: number; choose: (value: number) => void
+  report: DistributionReport; active: number; choose: (value: number) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const { counts, count, edges, threshold } = report
+  const { edges, threshold } = report
+  const basis = distributionIntervals(report)
   const q = report.source.quantity
   const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)), report.source.evaluation?.field)
   const value = (sample: number) => describe(sample * multiplier)
-  const fraction = (n: number) => n + ' (' + describe(n * 100 / count) + '%)'
+  const fraction = (n: number) => describe(n) + ' ' + basis.unit + ' (' + describe(n * 100 / basis.total) + '%)'
   const left = 54, right = 14
   useEffect(() => {
     const canvas = ref.current
@@ -51,18 +85,20 @@ export function DistributionChart({ report, active, choose }: {
       const bottom = height - 26
       const top = 14
       const span = width - left - right
+      const {intervals, total} = distributionIntervals(report)
+      const counts = report.spatial ? intervals.map(amount => 100 * amount / total) : intervals
       const step = span / counts.length
       const peak = Math.max(...counts)
       ctx.font = '12px system-ui'
       ctx.textAlign = 'right'
       for (let i = 0; i <= 4; i++) {
-        const tick = Math.round(i * peak / 4)
-        if (i && tick === Math.round((i - 1) * peak / 4)) continue
+        const tick = report.spatial ? i * peak / 4 : Math.round(i * peak / 4)
+        if (!report.spatial && i && tick === Math.round((i - 1) * peak / 4)) continue
         const y = bottom - (bottom - top) * tick / peak
         ctx.fillStyle = ink('--line')
         ctx.fillRect(left, y, span, 1)
         ctx.fillStyle = ink('--muted')
-        ctx.fillText(String(tick), left - 5, y + 4, left - 6)
+        ctx.fillText(report.spatial ? Number(tick.toPrecision(3)) + '%' : String(tick), left - 5, y + 4, left - 6)
       }
       counts.forEach((v, i) => {
         ctx.fillStyle = ink(active === i ? '--teal' : '--color-info')
@@ -94,10 +130,12 @@ export function DistributionChart({ report, active, choose }: {
     return () => obs.disconnect()
   }, [report, active, multiplier])
   const interval = '[' + value(edges[active]) + ', ' + value(edges[active + 1]) +
-    (active === counts.length - 1 ? '] ' : ') ') + unit
+    (active === basis.intervals.length - 1 ? '] ' : ') ') + unit
+  const measureLabel = basis.unit === 'm²' ? 'Area' : 'Volume'
   return <>
     <PropertyFacts rows={[
-      ['Nodes', String(count)],
+      [report.spatial ? measureLabel : 'Nodes', report.spatial ? `${describe(basis.total)} ${basis.unit}` : String(basis.total)],
+      ['Domains', report.spatial?.domains.join(', ') ?? ''],
       ['Frequency', q.study === 'freq' ? describe(q.frequency_Hz) + ' Hz' : ''],
       ['Time', q.study === 'time' ? describe(q.time_s) + ' s' : ''],
       ['Mode', q.study === 'eigen' ? String(q.mode) : ''],
@@ -107,21 +145,21 @@ export function DistributionChart({ report, active, choose }: {
       ['P5 / P50 / P95', report.quantiles.map(value).join(' / ') + ' ' + unit],
       ['Threshold', threshold == null ? '' : value(threshold) + ' ' + unit],
       ['Below / equal / above', threshold == null ? '' :
-        [report.below!, report.equal!, report.above!].map(fraction).join(' / ')],
+        [basis.below!, basis.equal!, basis.above!].map(fraction).join(' / ')],
     ]} />
     <figure className="profile-chart">
-      <figcaption>Nodes by interval ({unit})</figcaption>
-      <canvas ref={ref} role="img" aria-label="Nodal histogram" onClick={e => {
+      <figcaption>{report.spatial ? measureLabel : 'Nodes'} by interval ({unit})</figcaption>
+      <canvas ref={ref} role="img" aria-label={report.spatial ? `${measureLabel} histogram` : 'Nodal histogram'} onClick={e => {
         const box = e.currentTarget.getBoundingClientRect()
-        const index = Math.floor((e.clientX - box.left - left) / (box.width - left - right) * counts.length)
-        if (index >= 0 && index < counts.length) choose(index)
+        const index = Math.floor((e.clientX - box.left - left) / (box.width - left - right) * basis.intervals.length)
+        if (index >= 0 && index < basis.intervals.length) choose(index)
       }} />
     </figure>
     <label className="analysis-cursor">Interval
-      <input type="range" min={0} max={counts.length - 1} value={active} aria-valuetext={interval}
+      <input type="range" min={0} max={basis.intervals.length - 1} value={active} aria-valuetext={interval}
         onChange={e => choose(e.target.valueAsNumber)} />
     </label>
-    <output>{interval} · {counts[active]} nodes · {describe(100 * counts[active] / count)}%</output>
+    <output>{interval} · {fraction(basis.intervals[active])}</output>
     <p>{report.method}</p>
   </>
 }

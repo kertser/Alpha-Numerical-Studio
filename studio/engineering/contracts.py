@@ -916,6 +916,8 @@ class DistributionAnalysis(Record):
     unit: Annotated[str, Field(min_length=1, max_length=64)]
     bins: int = Field(ge=2, le=64)
     threshold: Number | None = None
+    weight: Literal["spatial"] | None = None
+    domains: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=64)] | None = None
 
 
 class DifferenceAnalysis(Record):

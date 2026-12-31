@@ -1,10 +1,7 @@
 """Bounded, read-only display operations on verified planar and tetrahedral meshes."""
 import numpy as np
+from studio.core.results import TET10_SUBCELLS as SUB
 from studio.engineering.contracts import require
-
-# VTK_QUADRATIC_TETRA ordering. Eight linear subcells retain every midside sample.
-SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
-                [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
 
 
 def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None, vectors=None, domain=None):

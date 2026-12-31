@@ -1350,9 +1350,11 @@ export type Species = string;
 export type Spectrum1 = string;
 export type UseBandCentres1 = boolean;
 export type Bins = number;
+export type Domains = [number, ...number[]] | null;
 export type Kind14 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
+export type Weight1 = "spatial" | null;
 export type Kind15 = "thermal-reaction";
 export type Quantity6 = "power" | "energy";
 export type Kind16 = "particle-trace";
@@ -2852,10 +2854,12 @@ export interface PhotochemicalAnalysis {
 }
 export interface DistributionAnalysis {
   bins: Bins;
+  domains?: Domains;
   kind: Kind14;
   source: AnalysisField;
   threshold?: Threshold;
   unit: Unit1;
+  weight?: Weight1;
 }
 export interface ThermalReactionAnalysis {
   kind: Kind15;

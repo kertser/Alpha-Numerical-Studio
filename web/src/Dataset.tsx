@@ -387,7 +387,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -406,6 +406,7 @@ function Locations({
       setBounds(result.bounds_m)
       if (action === 'plot') plot(result.statistics[name].source)
       else if (action === 'difference') openDifference(name, result.statistics[name])
+      else if (action === 'distribution') openDistribution(name, result.statistics[name])
       else if (action === 'streamlines') {
         if (result.bounds_m) openStreamlines(result.bounds_m)
       }
@@ -449,6 +450,13 @@ function Locations({
       spec: { kind: 'field-difference', source: { run, artifact, revision, mesh: field.mesh,
         checksum: field.hash, field: field.name, frame: field.axes ? field.frame : undefined,
         name, derived: measurement.derived } } })
+  }
+  function openDistribution(name: string, measurement: Measure) {
+    onAnalyze?.({ title: fieldLabel(field.name) + ' · Distribution', spec: {
+      kind: 'distribution', bins: 16, unit: field.unit,
+      source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+        frame: field.axes ? field.frame : undefined, name, derived: measurement.derived },
+    } })
   }
   function openStreamlines(extent: FieldBounds) {
     const line = profileLocation(extent, 'line')
@@ -608,6 +616,8 @@ function Locations({
             onClick={() => metric ? openDifference(selected, metric) : void evaluate('difference')}>Field difference…</button>}
         </div>
       )}
+      {onAnalyze && <button type="button" disabled={busy}
+        onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
         <small>
           Diffusive port rates require archived nodal reactions, separate fixed-concentration boundaries and
@@ -649,14 +659,6 @@ function Locations({
               {pinned ? 'Unpin quantity' : 'Pin quantity'}
             </button>}
           </div>
-          {onAnalyze && <button type="button" onClick={() => onAnalyze({
-            title: fieldLabel(field.name) + ' · Distribution',
-            spec: {
-              kind: 'distribution', bins: 16, unit: field.unit,
-              source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
-                frame: field.axes ? field.frame : undefined, name: selected, derived: metric.derived },
-            },
-          })}>Nodal distribution…</button>}
           {scope && onAnalyze && (
             <button
               onClick={() =>

@@ -172,6 +172,12 @@ export function explain(e: unknown) {
     return 'Enter a nonnegative thermal resistance in m²·K/W.'
   if (p?.error === 'assembly-result-connectivity')
     return 'The solver output did not preserve both sides of the thermal contact.'
+  if (p?.error === 'spatial-distribution-unavailable')
+    return 'Area and volume weighting require a fixed Cartesian result on triangles or tetrahedra.'
+  if (p?.error === 'spatial-distribution-domains')
+    return 'Choose distinct domains that contain the archived field.'
+  if (p?.error === 'spatial-distribution-limit')
+    return 'Select fewer domains to keep the distribution within 400,000 linear cells.'
   if (p?.error === 'face-reference-geometry')
     return 'The reference must use the same CAD component and topology.'
   if (p?.error === 'openfoam-check-mesh-unavailable')
