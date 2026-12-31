@@ -23436,7 +23436,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": "experiments/p3d/design-review/impedance-editor.png and impedance-archive.png",
+   "interaction": "experiments/p3d/design-review/impedance-editor.png and impedance-archive.png and experiments/p3d/design-review/acoustic-power-history.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23444,7 +23444,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Passive complex specific impedance on exterior faces or edges in one homogeneous air domain. Constant or a source-linked frequency table with interpolation and coverage checks. Three planar frequencies agree with the complex reflected plane wave and a purely reactive control. The 3D matched duct passes. Archived values follow the frame. Interior transfer impedance and time-dependent surface laws remain open."
+   "limitation": "Passive complex specific impedance on exterior faces or edges in one homogeneous air domain. Constant or a source-linked frequency table with interpolation and coverage checks. Three planar frequencies agree with the complex reflected plane wave and a purely reactive control. The 3D matched duct passes. Archived values follow the frame. Active and reactive outward power use native normals and recovered intensity. Planar impedance and Cartesian matched ducts have analytical controls. Curved-surface gradient accuracy remains open. Interior transfer impedance and time-dependent surface laws remain open."
   },
   "feature:acpr.pwr": {
    "main": {

@@ -51,7 +51,8 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'distribution') return 'Nodal distribution'
-  if (spec.kind === 'integral') return spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
+  if (spec.kind === 'integral') return spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
+    : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
@@ -98,6 +99,7 @@ function failureText(reason: unknown) {
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
+    'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
     'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
@@ -1110,11 +1112,13 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
   const scope = report.integration
-  const statName = scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
+  const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
+    : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
   const [unit, factor] = chartScale(phase ? '°' : scope?.unit ?? report.source.quantity.unit,
-    polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))))
+    polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
+    scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({

@@ -2004,7 +2004,29 @@ def boundary_transport(sol, record, column, spec, result):
         return dict(port, velocity_hash=actual["hash"], mixed_K=mixed)
 
 
+def acoustic_flux(sol, record, xyz, faces, revolved):
+    if (sol.kind != "study.freq" or sol.moving or sol.meta.get("axi") or revolved
+            or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
+        return
+    bulk = next(iter(sol.topo.bulk.values()))
+    if sol.sdim == 2:
+        return "W/m", lambda vectors: meridian.outward_flux(xyz, bulk, faces, vectors, False)
+    if sol.sdim == 3:
+        weights = quadrature.outward_weights(xyz, bulk, faces)
+        if weights is not None:
+            return "W", lambda vectors: float(np.einsum("ij,ij->", weights, vectors))
+
+
 def normal_rate(sol, record, array, ids, revolved):
+    if record["name"] in ("active_intensity", "reactive_intensity"):
+        terms = acoustic_flux(sol, record, sol.topo.nodes*sol.scale,
+                              [group for entity in ids for group in sol.topo.bnd[entity]], revolved)
+        if terms:
+            unit, evaluate = terms
+            rate = evaluate(array)
+            if rate is not None and np.isfinite(rate):
+                return dict(value=rate, unit=unit)
+        return
     units = {"electric_displacement": "C", "conduction_current": "A", "electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
              **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
     transient = sol.kind == "study.time" and record["name"] in (*ion_flux.QUANTITIES, "velocity")
@@ -2076,6 +2098,17 @@ def integrate(spec, project, result, blob):
                 "integration-unavailable")
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
         measure_unit = {1: "m", 2: "m²", 3: "m³"}[dimension]
+        if spec.reduction == "outward":
+            power = acoustic_flux(sol, record, xyz, groups, spec.revolved)
+            require(power, "acoustic-flux-unavailable")
+            power_unit, evaluate = power
+            method = ("Outward acoustic power integrates the recovered intensity vector dotted with the native exterior normal. "
+                      + ("Positive active power leaves the acoustic domain." if record["name"] == "active_intensity"
+                         else "Reactive power is the imaginary component of complex acoustic power."))
+            if sol.sdim == 2:
+                method += " Values are per metre of out-of-plane depth."
+            return integration_history(spec, result, sol, record, original, source, integrate_frame, method, ids,
+                                       size, measure_unit, power_unit, outward=evaluate, anchor_array=array)
         unit = expression["unit"] if expression else record["unit"]
         integral_unit = measure_unit if unit == "1" else f"({unit})·{measure_unit}"
         method = ("Gauss quadrature of the archived isoparametric field in SI geometry." if integrated is not None
@@ -2128,8 +2161,11 @@ def integrate(spec, project, result, blob):
                                        method, ids, size, measure_unit, unit if spec.reduction == "mean" else integral_unit)
         normal = normal_rate(sol, record, array, ids, spec.revolved) if spec.level == "boundary" else None
         if normal:
-            method += (" The separate outward rate integrates the complete nodal vector dotted with the "
-                       "exterior normal. Positive leaves the domain. This estimate can differ from a solver reaction.")
+            method += " The separate outward rate integrates the complete nodal vector dotted with the exterior normal."
+            if record["name"] == "reactive_intensity":
+                method += " Reactive power is the imaginary component of complex acoustic power."
+            else:
+                method += " Positive leaves the domain. This estimate can differ from a solver reaction."
             if spec.revolved:
                 method += " Includes the full 2πr measure."
             elif sol.sdim == 2:
@@ -2179,7 +2215,8 @@ def integrated_projection(sol, spec, ids, weights, anchor):
 
 
 def integration_history(spec, result, sol, anchor, anchor_values, origin, integrate_frame,
-                        method, ids, measure, measure_unit, unit, *, transform=None, anchor_expression=None, anchor_column=None):
+                        method, ids, measure, measure_unit, unit, *, transform=None, anchor_expression=None, anchor_column=None,
+                        outward=None, anchor_array=None):
     axes, axis_unit = series_axis(result, spec.history_axis)
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     basis = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
@@ -2194,6 +2231,7 @@ def integration_history(spec, result, sol, anchor, anchor_values, origin, integr
             require(all(record.get(k) == anchor.get(k) for k in basis), "field-mismatch")
             if frame == spec.source.frame:
                 column = anchor_values
+                array = anchor_array
             else:
                 actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
                 require(actual == record, "field-mismatch")
@@ -2206,11 +2244,14 @@ def integration_history(spec, result, sol, anchor, anchor_values, origin, integr
                     column, expression = transform(entry, frame, record, column)
                 require(expression["unit"] == anchor_expression["unit"], "field-mismatch")
                 row["expression"] = expression
-            total, size = integrate_frame(column)
-            require(np.isfinite(total) and np.isfinite(size) and np.isclose(size, measure, rtol=1e-10, atol=0),
-                    "integration-unavailable")
-            value = total/size if spec.reduction == "mean" else total
-            require(np.isfinite(value), "integration-unavailable")
+            if outward:
+                value = outward(array)
+            else:
+                total, size = integrate_frame(column)
+                require(np.isfinite(total) and np.isfinite(size) and np.isclose(size, measure, rtol=1e-10, atol=0),
+                        "integration-unavailable")
+                value = total/size if spec.reduction == "mean" else total
+            require(value is not None and np.isfinite(value), "integration-unavailable")
             row.update(value=value, issue=None, source=source_value)
         samples.append(row)
     selected = samples[spec.source.frame]["source"]

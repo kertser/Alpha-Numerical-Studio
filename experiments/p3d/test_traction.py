@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from studio.engineering.traction import face_integral, resultant
+from studio.engineering.quadrature import outward_weights
 
 
 @pytest.mark.parametrize("reverse", [True, False])
@@ -21,6 +22,9 @@ def test_quadratic_traction(reverse):
     boundary = [(9, np.array([face]))]
     vector = face_integral(xyz, bulk, boundary, stresses, np.zeros(3))
     np.testing.assert_allclose(vector, [-1/12, 0, -3, -1, 1, 1/60], atol=1e-14)
+    weights = outward_weights(xyz, bulk, boundary)
+    assert weights[:, 2] @ xyz[:, 0]**2 == pytest.approx(-1/12)
+    assert outward_weights(xyz, bulk*2, boundary) is None
     assert face_integral(xyz, bulk*2, boundary, stresses, np.zeros(3)) is None
     assert face_integral(xyz, bulk, boundary*2, stresses, np.zeros(3)) is None
     face[3] = 7

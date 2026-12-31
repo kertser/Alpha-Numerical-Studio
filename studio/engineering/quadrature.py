@@ -22,6 +22,67 @@ def face_rule(quadratic):
 PAIRS = ((0, 1), (1, 2), (2, 0), (0, 3), (2, 3), (1, 3))
 
 
+def exterior_faces(xyz, bulk, faces, accumulate):
+    """Visit exterior face quadrature batches with normals including the Jacobian."""
+    if (not faces or not bulk or any(k not in (4, 11) for k, _ in bulk)
+            or sum(len(cells) for _, cells in bulk) > 150000):
+        return False
+    adjacent = {}
+    for kind, cells in faces:
+        if kind not in (2, 9):
+            return False
+        for row in cells:
+            key = tuple(sorted(row[:3]))
+            if key in adjacent:
+                return False
+            adjacent[key] = []
+    if not adjacent:
+        return False
+    for kind, cells in bulk:
+        for tet in cells:
+            for i in range(4):
+                key = tuple(sorted(tet[j] for j in range(4) if i != j))
+                entries = adjacent.get(key)
+                if entries is not None:
+                    mid = {tuple(sorted((tet[a], tet[b]))): tet[4+k] for k, (a, b) in enumerate(PAIRS)} if kind == 11 else {}
+                    entries.append((tet[i], mid))
+    if any(len(group) != 1 for group in adjacent.values()):
+        return False
+    for kind, cells in faces:
+        weights, shape, grad = face_rule(kind == 9)
+        for start in range(0, len(cells), 1024):
+            ids = cells[start:start+1024]
+            opposite = []
+            for row in ids:
+                inner, mid = adjacent[tuple(sorted(row[:3]))][0]
+                if bool(mid) != (kind == 9) or mid and any(
+                        mid[tuple(sorted((row[a], row[b])))] != row[3+j] for j, (a, b) in enumerate(PAIRS[:3])):
+                    return False
+                opposite.append(inner)
+            points = xyz[ids]
+            relative = points-points[:, :1]
+            tangents = np.einsum("qnk,cnd->cqkd", grad, relative)
+            normal = np.cross(tangents[:, :, 0], tangents[:, :, 1])
+            at = points[:, :1]+shape @ relative
+            side = np.sign((normal*(xyz[opposite, None]-at)).sum(axis=-1))
+            if not side.all() or np.any(side != side[:, :1]):
+                return False
+            accumulate(ids, weights, shape, at, -normal*side[:, :, None])
+    return True
+
+
+def outward_weights(xyz, bulk, faces):
+    """Assemble linear vector-flux weights in native node order."""
+    nodal = np.zeros_like(xyz)
+
+    def accumulate(ids, weights, shape, at, normals):
+        contributions = np.einsum("q,qn,cqd->cnd", weights, shape, normals)
+        np.add.at(nodal, ids, contributions)
+
+    if exterior_faces(xyz, bulk, faces, accumulate) and np.isfinite(nodal).all():
+        return nodal
+
+
 def tetrahedron_rule():
     # A quadratic interpolant times det(J) has degree at most five.
     # Duffy's map contributes at most two more powers in any coordinate.

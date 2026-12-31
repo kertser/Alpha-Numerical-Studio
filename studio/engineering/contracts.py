@@ -872,7 +872,7 @@ class IntegralAnalysis(Record):
     revolved: bool
     moment_origin_m: Point3 | None = None
     history_axis: Literal["time", "frequency"] | None = None
-    reduction: Literal["mean", "integral"] | None = None
+    reduction: Literal["mean", "integral", "outward"] | None = None
     plot_scale: ProfilePlotScale | None = None
     expression: Expression | None = None
 

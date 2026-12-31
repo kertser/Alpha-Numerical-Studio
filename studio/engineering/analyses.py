@@ -202,6 +202,9 @@ def inputs(db, spec, project):
                 (not spec.plot_scale.frequency or spec.history_axis == "frequency")), "analysis-series-axis")
         if spec.history_axis:
             require(spec.moment_origin_m is None, "integration-source")
+            if spec.reduction == "outward":
+                require(spec.level == "boundary" and spec.history_axis == "frequency" and not spec.expression
+                        and spec.source.field in ("active_intensity", "reactive_intensity"), "integration-source")
             fields.series_axis(primary[0], spec.history_axis)
         return primary[:2], None
     if spec.probe_index or spec.probe_view:

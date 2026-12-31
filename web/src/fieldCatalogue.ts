@@ -167,7 +167,8 @@ export function chartScale(unit: string, peak: number, field?: string): [string,
   if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
     return ['µε', 1e6]
   if (unit === 'K/m' && peak >= 1000) return ['K/mm', .001]
-  if (['K/s', 'W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)) {
+  if (['K/s', 'W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)
+      || (field === 'acoustic_power' && (unit === 'W' || unit === 'W/m'))) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]
     if (peak >= 1e6) return ['M' + label, 1e-6]

@@ -1393,6 +1393,12 @@ Integral and mean accepts a dimension-checked scalar expression over the selecte
 
 The [archived species history](design-review/nodal-expression-history.png) of `2*concentration + value*x/40[mm]` has the analytical volume mean `2.5*exp(−t)` mol/m³. The replay agrees within 0.3% at all five times. A native laminar flow check combined `pressure` and `velocity_x` and recovered 1.0005 Pa. Chromium corrected an incompatible-unit expression without losing the query, saved the valid history, verified the CSV provenance and reopened the same formula and graph at compact width. The archive was reused throughout the graphical replay.
 
+### Outward acoustic power across saved frequencies
+
+Integral and mean can integrate active or reactive intensity against native exterior normals in a fixed planar or 3D acoustic solution. The signed real component is the active acoustic power and the signed imaginary component is the reactive power. Planar results are per metre of out-of-plane depth. The 3D frequency query assembles vector quadrature weights once from the archived tetrahedra and boundary triangles. The [Workbench spectrum](design-review/acoustic-power-history.png) saves the selected boundary and original frequencies. Chromium verified the frame selection, report recovery and CSV in W/m without solving. [Acoustic intensity and power](https://doc.comsol.com/6.4/doc/com.comsol.help.aco/aco_ug_pressure.05.143.html)
+
+The impedance duct recovers complex outward power within 0.6% relative L² over three frequencies, including a purely reactive termination. The 3D matched duct gives active power within 0.4% of the analytical plane-wave value. On the coarse spherical archive at 500 Hz, the recovered-gradient integral gives 1.2760 µW versus 1.1941 µW inferred independently from the exterior pressure. Curved-surface power needs further gradient-recovery and mesh qualification.
+
 ### Fluid-only derived results and comparisons
 
 The scoped pressure and velocity catalogue now recovers dynamic pressure, total pressure, vorticity, shear rate, divergence and Q. Density comes from the fluid body's material in the sealed solver deck. Gradient recovery uses only the selected fluid elements, including at shared nodes. Samples outside the fluid remain missing. The manufactured affine velocity check confirms that recovery at shared nodes ignores the adjoining solid.

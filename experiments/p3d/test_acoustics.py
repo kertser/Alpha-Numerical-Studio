@@ -45,6 +45,7 @@ def test_frequency_dependent_impedance(tmp_path):
             job = run_job(a, "compute", study=study, mesh=mesh)
             source = job["result"]["source"]
             request = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            powers = []
             with solution_archive(service.artifact(request), source) as solution:
                 x = solution.topo.nodes[:, 0] * solution.scale
                 for frame, (frequency, z) in enumerate(zip(frequencies, impedances, strict=True)):
@@ -58,7 +59,21 @@ def test_frequency_dependent_impedance(tmp_path):
                     assert observed["boundaries"] == [right]
                     assert observed["resistance_Pa_s_m"] == pytest.approx(z.real)
                     assert observed["reactance_Pa_s_m"] == pytest.approx(z.imag)
-            return job
+                    exit_pressure = (np.exp(-1j*k) + reflected*np.exp(1j*k))/(1 + reflected)
+                    powers.append(.05*.5*abs(exit_pressure)**2 / z.conjugate())
+            estimates = []
+            for name in ("active_intensity", "reactive_intensity"):
+                field = next(f for f in job["result"]["series"][0]["fields"] if f["name"] == name)
+                address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                               frame=0, field=name, mesh=field["mesh"], checksum=field["hash"], name="x", derived=True)
+                spec = dict(kind="integral", source=address, level="boundary", entities=[right], revolved=False)
+                spectrum = a.call("evaluate-analysis", spec=dict(spec, history_axis="frequency", reduction="outward"))
+                direct = a.call("evaluate-analysis", spec=spec)
+                assert spectrum["integration"]["unit"] == direct["outward"]["unit"] == "W/m"
+                assert spectrum["samples"][0]["value"] == pytest.approx(direct["outward"]["value"])
+                estimates.append(np.array([row["value"] for row in spectrum["samples"]]))
+            calculated = estimates[0] + 1j*estimates[1]
+            assert np.linalg.norm(calculated-powers)/np.linalg.norm(powers) < .006
 
         check([600-180j, 450-10j, 300+160j])
         a.edit("assign", **boundary, node=node, acoustic_impedance=None, fields=dict(Z="0", Zimag="200[Pa*s/m]"))
@@ -170,6 +185,13 @@ def test_duct(tmp_path, termination):
             error = np.max(np.abs(real + 1j*imag - exact))
             print(termination, f, error, imag[x.argmax()], flush=True)
             assert error < 2e-2
+            if termination == "imp":
+                source = dict(**addr, frame=i, field=active_field["name"], mesh=active_field["mesh"],
+                              checksum=active_field["hash"], name="x", derived=True)
+                result_power = a.call("evaluate-analysis", spec=dict(kind="integral", source=source,
+                                      level="boundary", entities=[right], revolved=False))["outward"]
+                assert result_power["unit"] == "W"
+                assert result_power["value"] == pytest.approx(.05**2/(2*1.204*343.2), rel=.004)
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i, **addr))
             assert row["source"]["field_hash"].encode() in packet
 

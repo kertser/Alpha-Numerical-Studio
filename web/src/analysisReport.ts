@@ -96,7 +96,7 @@ export type SeriesReport = {
   expression?: NodalExpression
   method: string
   integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
-    reduction: 'mean' | 'integral'; unit: string; revolved: boolean }
+    reduction: 'mean' | 'integral' | 'outward'; unit: string; revolved: boolean }
   phasor?: ProfileAnalysis['phasor']
   phasor_axis?: ProfileAnalysis['phasor_axis'] | null
   samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource
@@ -250,7 +250,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     const stats = probes.some(p => !!p.time_statistics)
     return {
       headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame',
-        `${report.integration?.reduction || report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
+        `${report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
         ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
