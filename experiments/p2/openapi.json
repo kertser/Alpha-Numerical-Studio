@@ -464,6 +464,17 @@
             "default": null,
             "title": "Library"
           },
+          "medium_loss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpticalLoss"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "named": {
             "anyOf": [
               {

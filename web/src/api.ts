@@ -198,6 +198,8 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Use a resolved trace with at least four batches.')
   if (p?.error === 'invalid-optical-spectrum')
     return String(p.details?.reason || 'Check the source spectrum.')
+  if (p?.error === 'invalid-optical-loss')
+    return String(p.details?.reason || 'Check the loss data source and wavelength table.')
   if (p?.error === 'invalid-optical-scatter')
     return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')

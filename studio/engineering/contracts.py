@@ -600,6 +600,7 @@ class Assignment(Record):
     custom: MaterialOrigin | None = None
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
+    medium_loss: OpticalLoss | None = None
     fields: dict[Key, Expression] = {}
 
 

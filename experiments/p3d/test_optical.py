@@ -22,7 +22,15 @@ def test_volume_errors_preserve_spatial_covariance():
     assert errors["slices"][1:] == [[0., 0.], [0.]]
 
 
-def test_conforming_optical_media(tmp_path):
+@pytest.mark.parametrize("spectral_loss", [False, True], ids=["constant", "spectral"])
+def test_conforming_optical_media(tmp_path, spectral_loss):
+    wavelengths = np.array([450., 550., 650.]) if spectral_loss else np.array([550.])
+    weights = np.array([.2, .3, .5]) if spectral_loss else np.array([1.])
+    kappa = 24. * 650e-9 / (4. * np.pi)
+    absorption = (4. * np.pi * kappa * ((wavelengths - 450.) / 200.) / (wavelengths * 1e-9)
+                  if spectral_loss else np.array([12.]))
+    loss = dict(quantity="kappa", citation="Synthetic extinction law for the analytical slab",
+                samples_nm=[[450., 0.], [650., kappa]])
     path = tmp_path/"dielectric-slab"
     with Service.blank(path) as service:
         a = Author(service)
@@ -44,6 +52,11 @@ def test_conforming_optical_media(tmp_path):
         a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
         medium = dict(kind="optics.medium", variant="domain_override", build=a.shape["build"], numbers=glass,
                       fields=dict(n="1.5", scattering="0[1/m]", absorption="12[1/m]", g="0"))
+        if spectral_loss:
+            invalid = dict(loss, samples_nm=loss["samples_nm"][::-1])
+            with pytest.raises(Error, match="invalid-optical-loss"):
+                a.edit("assign", **medium, medium_loss=invalid)
+            medium["medium_loss"] = loss
         assigned = a.edit("assign", **medium)
         with pytest.raises(Error, match="optical-medium-overlap"):
             a.edit("assign", **medium)
@@ -55,27 +68,42 @@ def test_conforming_optical_media(tmp_path):
         a.assign("optics.detector", end(0))
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
-        a.edit("configure-optics", study=view["study"], packets=48000, batches=12, seed=4, threads=2,
-               mesh_size=3, grid=[20, 6, 6], lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)])
+        settings = dict(study=view["study"], packets=48000, batches=12, seed=4, threads=2,
+                        mesh_size=3, grid=[20, 6, 6])
+        if spectral_loss:
+            a.edit("configure-optics", **settings, lines=[dict(wavelength_nm=700., weight=1., absorption_per_m=0.)])
+            assert any("outside tabulated range" in problem for problem in a.science()["diagnostics"])
+        lines = [dict(wavelength_nm=w, weight=p, absorption_per_m=0.) for w, p in zip(wavelengths, weights)]
+        a.edit("configure-optics", **settings, lines=lines)
+        assert not a.science()["diagnostics"]
         run = run_job(a, "trace-rays", study=view["study"])
     with Service(path) as service:
         a = Author(service)
         row = next(row for row in a.science()["rows"] if row["node"] == assigned)
         assert row["selection"]["entities"] == glass and row["evaluated"]["absorption"]["si"] == 12
+        assert row["medium_loss"] == (loss if spectral_loss else None)
         result = a.call("run", run=run["run"])["result"]["optical"]
         coefficient = ((1.5 - 1)/(1.5 + 1))**2
-        attenuation = np.exp(-12 * .01)
+        attenuation = np.exp(-absorption * .01)
         factor = (1-coefficient)**2 / (1-(coefficient*attenuation)**2)
         transmitted = factor*attenuation
         reflected = coefficient + factor*coefficient*attenuation**2
         print("Dielectric slab:", [d["power"] for d in result["detectors"]], result["balance"], flush=True)
-        assert result["detectors"][0]["power"] == pytest.approx(transmitted, abs=.006)
-        assert result["detectors"][1]["power"] == pytest.approx(reflected, abs=.006)
-        assert result["balance"]["volume_absorbed_W"] == pytest.approx(1-transmitted-reflected, abs=.0015)
+        assert result["detectors"][0]["power"] == pytest.approx(weights @ transmitted, abs=.006)
+        assert result["detectors"][1]["power"] == pytest.approx(weights @ reflected, abs=.006)
+        assert result["balance"]["volume_absorbed_W"] == pytest.approx(weights @ (1-transmitted-reflected), abs=.0015)
         assert abs(result["balance"]["closure_W"]) < 1e-12
         media = a.call("optical-media", run=run["run"], artifact=run["result"]["artifact"])["media"]
         assert len(media) == 3
-        assert next(row for row in media if row["domain"] == glass[0])["coefficients"] == [[1.5, 12., 0., 0.]]
+        selected = next(row for row in media if row["domain"] == glass[0])
+        np.testing.assert_allclose(selected["coefficients"], np.column_stack(
+            (np.full(len(weights), 1.5), absorption, np.zeros((len(weights), 2)))))
+        assert all(np.count_nonzero(np.array(row["coefficients"])[:, 1]) == 0 for row in media if row != selected)
+        if spectral_loss:
+            assert selected["loss"] == {k: loss[k] for k in ("quantity", "citation")}
+            for detector, expected in enumerate((transmitted, reflected)):
+                spectrum = a.call("optical-spectrum", run=run["run"], artifact=run["result"]["artifact"], detector=detector)
+                np.testing.assert_allclose(spectrum["band_W"], weights * expected, atol=.003)
         a.edit("remove-input", node=assigned)
         assert not any(row["node"] == assigned for row in a.science()["rows"])
         a.call("undo", base=a.base, key=uid())

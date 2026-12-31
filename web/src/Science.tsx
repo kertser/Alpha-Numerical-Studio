@@ -26,6 +26,7 @@ import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { VolumePhaseField } from './VolumePhaseField'
+import { initialMediumLoss, mediumLossInput, MediumLossField } from './MediumLossField'
 import { initialPhase, phaseInput } from './volumePhase'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
 import { OpticalStudy, OpticalReport, type TraceSettings, type TraceReport } from './OpticalStudy'
@@ -97,6 +98,7 @@ type Input = {
   electrode?: string
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   volume_phase?: Assignment['volume_phase']
+  medium_loss?: Assignment['medium_loss']
   coating?: OpticalCoating | null
   rays?: RayTable | null
   variant?: Assignment['variant']
@@ -660,6 +662,7 @@ export function Science({
           : info.exterior
   const [inlet, setInlet] = useState(() => inletDraft())
   const [phase, updatePhase] = useState(() => initialPhase())
+  const [mediumLoss, changeMediumLoss] = useState(() => initialMediumLoss())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
@@ -812,7 +815,10 @@ export function Science({
           (domains ? 'domain' : undefined) ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
-    if (spec.kind === 'optics.medium') updatePhase(initialPhase(row?.volume_phase))
+    if (spec.kind === 'optics.medium') {
+      updatePhase(initialPhase(row?.volume_phase))
+      changeMediumLoss(initialMediumLoss(row?.medium_loss))
+    }
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.raysrc')
       setRays(row?.rays || { text: '', length_unit: 'mm', exterior: 'void' })
@@ -980,6 +986,8 @@ export function Science({
           op: 'assign',
           kind: spec.kind,
           volume_phase,
+          medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
+            ? mediumLossInput(mediumLoss) : undefined,
           variant: spec.variant,
           electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
           coating:
@@ -2233,9 +2241,12 @@ export function Science({
                       {spec.kind === 'optics.medium' && (
                         <VolumePhaseField value={phase} change={draft => { updatePhase(draft); dirty(true) }} />
                       )}
+                      {spec.kind === 'optics.medium' && spec.variant === 'domain_override' &&
+                        <MediumLossField value={mediumLoss} change={draft => { changeMediumLoss(draft); dirty(true) }} />}
                       {spec.fields
                         .filter((p) => !(spec.kind === 'optics.medium' &&
-                          ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g'))))
+                          ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g') ||
+                          (spec.variant === 'domain_override' && mediumLoss.mode !== 'constant' && p.key === 'absorption'))))
                         .map((p) => (
                           <EngineeringField
                             key={p.key}

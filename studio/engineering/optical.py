@@ -30,12 +30,14 @@ def medium_spectra(blob):
     try:
         result = archived_trace(blob, load_mesh=False)
         records = result.metadata["case"]["materials"]
+        losses = result.metadata["case"].get("metadata", {}).get("domain_loss", {})
         require(records, "invalid-optical-archive")
         media = []
         for domain in sorted(map(int, records)):
             material = Material(**records[str(domain)])
             media.append(dict(domain=domain, label=material.name, provenance=material.provenance,
-                              coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist()))
+                              coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist(),
+                              loss=losses.get(str(domain))))
         return dict(media=media)
     except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
         raise Error("invalid-optical-archive", reason=str(exc)) from exc
@@ -306,6 +308,16 @@ def set_phase(node, phase):
     node.props.update(phase=phase.law, phase_table=json.dumps(phase.table) if phase.table else "")
 
 
+def set_medium_loss(node, loss):
+    if loss is None:
+        node.meta.pop("medium_loss", None)
+        return
+    require(loss.citation.strip(), "invalid-optical-loss")
+    table = loss.model_dump()
+    absorption_samples(table, [row[0] for row in loss.samples_nm])
+    node.meta["medium_loss"] = table
+
+
 def set_index(node, name, card=None):
     from studio.core.optical_library import OPTICAL_LIBRARY
     saved = node.meta.get("dispersion")
@@ -360,16 +372,20 @@ def issues(model, study, scope, ids):
     if step:
         from studio.core.optics import spectral
         values = ray_optics._Values(model)
-        wavelengths, _, _ = ray_optics.study_spectrum(values, step)
+        wavelengths, _, edges = ray_optics.study_spectrum(values, step)
+        coverage = wavelengths if edges is None else [edges[0], *wavelengths, edges[-1]]
         for medium in media:
-            data = medium.meta.get("dispersion")
-            if not data:
-                continue
-            require(data["digest"] == digest(medium.get("n")), "optical-index-mismatch")
-            try:
-                spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
-            except ValueError as exc:
-                yield f"{medium.label} · {exc}"
+            if data := medium.meta.get("dispersion"):
+                require(data["digest"] == digest(medium.get("n")), "optical-index-mismatch")
+                try:
+                    spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
+                except ValueError as exc:
+                    yield f"{medium.label} · {exc}"
+            if loss := medium.meta.get("medium_loss"):
+                try:
+                    absorption_samples(loss, coverage)
+                except Error as exc:
+                    yield f"{medium.label} · {exc.details.get('reason', str(exc))}"
         settings = step.meta["optical"]
         if settings.get("search"):
             try:
@@ -456,6 +472,10 @@ def bind(model, inputs, work, ids):
         for key, fact in inputs.get(node.tag, {}).items():
             if str(node.get(key)).strip() not in varying:
                 node.props[key] = format(fact["si"], ".17g")
+        if node.kind == "optics.medium" and (loss := node.meta.get("medium_loss")):
+            node.props["absorption"] = "0"
+            key = "kappa" if loss["quantity"] == "kappa" else "absorption"
+            node.props[key] = json.dumps(loss["samples_nm"])
 
 
 def exposures(model, result, folder, cancel):

@@ -1105,6 +1105,8 @@ def assign(state, model, scope, change, node):
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
+    require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
+            "unsupported-medium-loss")
     if change.index_card is not None:
         require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
                 "invalid-optical-index")
@@ -1232,6 +1234,7 @@ def assign(state, model, scope, change, node):
             from . import optical
             optical.set_index(node, change.library, change.index_card)
             optical.set_phase(node, change.volume_phase)
+            optical.set_medium_loss(node, change.medium_loss)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
@@ -3276,6 +3279,7 @@ def inspect(state, model, db):
                          source=n.meta.get("source"), rays=n.meta.get("rays"), coating=n.meta.get("coating"),
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
+                         medium_loss=n.meta.get("medium_loss"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
                          evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,

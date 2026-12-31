@@ -470,6 +470,20 @@ def record_conforming_optical_media(rows):
         implementation=modules, scientific=scientific, interaction=interaction, limitation=limitation)
 
 
+def record_scoped_media_losses(rows):
+    for key in ("node:optics.medium", "feature:optics.medium", "node:physics.optics", "file:app/core/ray_optics.py"):
+        row = rows[key]
+        row["implementation"].append("web/src/MediumLossField.tsx")
+        row["interaction"] += " and experiments/p3d/design-review/domain-loss-spectrum.png"
+        row["limitation"] = row["limitation"].replace(
+            "Native unpolarized Fresnel transport across shared faces. Overrides use scalar attenuation, "
+            "scattering and catalogue or personal refractive-index data. Background spectral attenuation "
+            "remains a study setting. Interior source and detector assignment and arbitrary spectral override loss remain open.",
+            "Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation "
+            "or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive "
+            "retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1893,6 +1907,7 @@ def inventory(main, extended, baseline):
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])
     record_saved_plot_views(ledger["rows"])
+    record_scoped_media_losses(ledger["rows"])
     return ledger
 
 

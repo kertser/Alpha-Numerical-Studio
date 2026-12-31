@@ -463,6 +463,17 @@
           "default": null,
           "title": "Library"
         },
+        "medium_loss": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpticalLoss"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "named": {
           "anyOf": [
             {

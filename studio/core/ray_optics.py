@@ -756,7 +756,9 @@ def case_from_physics(model, study, mesh, overrides=None):
                  for s, p, note in zip(built, case.band_powers(), power_notes)],
         spectral_weighting="physical" if built and all(n["spectral_basis"] == "physical" for n in power_notes) else "unknown",
         parameters={k: float(x) for k, x in (overrides or {}).items()},
-        domain_media={str(d): m.name for d, m in materials.items()})
+        domain_media={str(d): m.name for d, m in materials.items()},
+        domain_loss={str(d): {k: loss[k] for k in ("quantity", "citation")} for d, f in media.items()
+                     if (loss := f.meta.get("medium_loss"))})
     case.validate()
     return case
 

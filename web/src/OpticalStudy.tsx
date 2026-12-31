@@ -430,6 +430,7 @@ type MaterialSpectrum = {
   domain: number
   label: string
   provenance: string
+  loss?: Pick<OpticalLoss, 'quantity' | 'citation'> | null
   coefficients: [number, number, number, number][]
 }
 export function DomainOpticalProperties({ client, run, artifact, wavelength }: {
@@ -476,7 +477,9 @@ export function DomainOpticalProperties({ client, run, artifact, wavelength }: {
         </tr>)}</tbody>
       </table>
     </div>
-    <small>{domain.provenance}</small></>}
+    {domain.provenance && <p>Refractive index source · {domain.provenance}</p>}
+    {domain.loss && <p>{domain.loss.quantity === 'kappa' ? 'Extinction' : 'Absorption'} source · {domain.loss.citation}</p>}
+    </>}
   </details>
 }
 

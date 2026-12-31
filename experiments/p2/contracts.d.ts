@@ -455,6 +455,17 @@ export type Kind2 =
   | "es.scharge"
   | "es.terminal";
 export type Library = string | null;
+export type Citation2 = string;
+export type Quantity = "absorption_per_m" | "kappa";
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesNm = [
+  [number | number, number | number],
+  [number | number, number | number],
+  ...[number | number, number | number][]
+];
 export type Named = string | null;
 export type Node9 = string | null;
 /**
@@ -603,7 +614,7 @@ export type Op37 = "add-ray-analysis";
 export type Batches = number;
 export type Build6 = string;
 export type DurationS = number;
-export type Quantity = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
+export type Quantity1 = "fluence" | "absorbed_volume" | "incident" | "absorbed_surface";
 export type Scoring = "cells" | "voxels" | "detectors";
 /**
  * @minItems 3
@@ -623,17 +634,6 @@ export type Lines = [OpticalLine, ...OpticalLine[]];
 export type AbsorptionPerM = number | number;
 export type WavelengthNm = number | number;
 export type Weight = number | number;
-export type Citation2 = string;
-export type Quantity1 = "absorption_per_m" | "kappa";
-/**
- * @minItems 2
- * @maxItems 4096
- */
-export type SamplesNm = [
-  [number | number, number | number],
-  [number | number, number | number],
-  ...[number | number, number | number][]
-];
 export type MeshSize = number;
 export type Packets = number;
 export type Power = string;
@@ -1768,6 +1768,7 @@ export interface Assignment {
   inlet_turbulence?: InletTurbulence | null;
   kind: Kind2;
   library?: Library;
+  medium_loss?: OpticalLoss | null;
   named?: Named;
   node?: Node9;
   numbers?: Numbers1;
@@ -1835,6 +1836,11 @@ export interface InletTurbulence {
   speed_m_s?: SpeedMS;
   viscosity_ratio?: ViscosityRatio;
 }
+export interface OpticalLoss {
+  citation: Citation2;
+  quantity: Quantity;
+  samples_nm: SamplesNm;
+}
 export interface RayTable {
   exterior: Exterior;
   length_unit: LengthUnit;
@@ -1897,7 +1903,7 @@ export interface WindowIllumination {
 }
 export interface StaticExposure {
   duration_s: DurationS;
-  quantity: Quantity;
+  quantity: Quantity1;
   scoring: Scoring;
 }
 export interface SpectralInterval {
@@ -1911,11 +1917,6 @@ export interface OpticalLine {
   absorption_per_m: AbsorptionPerM;
   wavelength_nm: WavelengthNm;
   weight: Weight;
-}
-export interface OpticalLoss {
-  citation: Citation2;
-  quantity: Quantity1;
-  samples_nm: SamplesNm;
 }
 export interface ConfigureCoupling {
   iterations: Iterations;
