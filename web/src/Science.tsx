@@ -402,6 +402,7 @@ type Props = {
   problem: string
   cancel: () => void
   dirty: (value: boolean) => void
+  materialDraftChanged: boolean
   show: (layer?: Layer, location?: import('./scene').NodeLocation) => void
   displayReport: (job?: Job) => void
   focusReport: () => void
@@ -658,6 +659,7 @@ export function Science({
   particlePath,
   previewPath,
   returnPlot,
+  materialDraftChanged,
   onAnalyze, shortcuts, particleControls,
 }: Props) {
   const [converting, convert] = useState(false)
@@ -716,6 +718,18 @@ export function Science({
   const [lib, source] = useState('')
   const [indexCard, setIndexCard] = useState<Choice['indexCard']>()
   const [custom, origin] = useState<Choice['custom']>()
+  const [previousMaterial, keepPreviousMaterial] = useState<{
+    inputs: typeof inputs
+    library: typeof lib
+    custom: typeof custom
+    conductivity: typeof heatConductivity
+    display: typeof display
+    rendered: typeof rendered
+    written: typeof written.current
+    numbers: string
+    named: string
+    selected: number[]
+  }>()
   const baseline = (key: string) =>
     key && key === saved?.source?.library
       ? (saved.snapshot ?? info.materials[key])
@@ -808,15 +822,30 @@ export function Science({
       si: Number(r.evaluated?.si),
     }))
   function applyLibrary(choice: Choice, apply = false, target?: number[], focusField?: string) {
-    if (
-      Object.keys(overrides(inputs, baseline(lib))).length &&
-      !window.confirm('Replace current material overrides?')
-    )
-      return false
     if (!form) return false
     const fields = choice.library ? editable(baseline(choice.library), form.spec.fields) : choice.properties
+    const mode = conductivityAxes.some(key => fields[key]?.trim()) ? 'directional'
+      : directionalHeat ? 'isotropic' : undefined
+    const ids = apply ? target ?? (named ? [] : parseIds(numbers, info.domains)) : undefined
+    if (materialDraftChanged) keepPreviousMaterial({
+      inputs, library: lib, custom, conductivity: heatConductivity, display, rendered, written: written.current,
+      numbers, named, selected: level === 'domain' ? picked : [],
+    })
+    fail('')
+    dirty(true)
+    source(choice.library)
+    origin(choice.custom)
+    setHeatConductivity(mode)
+    type(fields)
+    if (target) {
+      name('')
+      write(target.join(', '))
+      if (reviewed) pick('domain', target)
+    }
+    units({})
+    renderValues({})
+    written.current = {}
     if (apply) {
-      const ids = target ?? (named ? [] : parseIds(numbers, info.domains))
       void commit({
         op: 'assign',
         kind: 'material',
@@ -824,35 +853,35 @@ export function Science({
         node: form.node,
         fields: overrides(fields, baseline(choice.library)),
         custom: choice.custom,
-        conductivity_mode: conductivityAxes.some(key => fields[key]?.trim()) ? 'directional'
-          : directionalHeat ? 'isotropic' : undefined,
+        conductivity_mode: mode,
         library: choice.library || null,
         named: target ? null : named || null,
         repair_named: !named && !target && repair ? saved?.review?.named : undefined,
-        numbers: ids,
+        numbers: ids ?? [],
       })
-    } else {
-      dirty(true)
-      source(choice.library)
-      origin(choice.custom)
-      setHeatConductivity(undefined)
-      type(fields)
-      if (target) {
-        name('')
-        write(target.join(', '))
-        if (reviewed) pick('domain', target)
-      }
-      units({})
-      renderValues({})
-      written.current = {}
-      if (focusField) requestAnimationFrame(() => document.getElementById('input-' + focusField)?.focus())
-    }
+    } else if (focusField) requestAnimationFrame(() => document.getElementById('input-' + focusField)?.focus())
     return true
+  }
+  function restoreMaterial() {
+    if (!previousMaterial) return
+    type(previousMaterial.inputs)
+    source(previousMaterial.library)
+    origin(previousMaterial.custom)
+    setHeatConductivity(previousMaterial.conductivity)
+    units(previousMaterial.display)
+    renderValues(previousMaterial.rendered)
+    written.current = previousMaterial.written
+    name(previousMaterial.named)
+    write(previousMaterial.numbers)
+    if (reviewed) pick('domain', previousMaterial.selected)
+    keepPreviousMaterial(undefined)
+    fail('')
   }
   function issue(e: unknown) {
     fail(explain(e))
   }
   function start(spec: Spec, row?: Input, domains?: number[]) {
+    keepPreviousMaterial(undefined)
     if (spec.kind === 'spf.inlet') setInlet(inletDraft(row?.inlet_turbulence))
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
@@ -1962,6 +1991,11 @@ export function Science({
                           addCustom={context.custom}
                           choose={applyLibrary}
                         />
+                        {previousMaterial && (
+                          <button type="button" disabled={locked || converting} onClick={restoreMaterial}>
+                            Restore previous material draft
+                          </button>
+                        )}
                         {custom && (
                           <p>
                             <b>{custom.name}</b>

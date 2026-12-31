@@ -5077,6 +5077,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   )
                 }}
                 dirty={setDirty}
+                materialDraftChanged={dirty}
                 previewEmitter={previewEmitter}
                 previewBoundary={setBoundaryDraft}
                 problem={inputError}
