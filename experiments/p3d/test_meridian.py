@@ -1,4 +1,6 @@
-"""Stationary axisymmetric pressure-driven flow and full-ring flux."""
+"""Axisymmetric pressure-driven flow and full-ring flux."""
+from math import factorial
+
 import numpy as np
 import pytest
 
@@ -64,14 +66,57 @@ def verify_pipe(editor, job):
         return np.linalg.norm(axial-expected)/np.linalg.norm(expected)
 
 
+def verify_startup(editor, job):
+    result = job["result"]
+    frames = result["series"]
+    source = result["source"]
+    ref = dict(run=job["run"], artifact=source["artifact"])
+    radius = .005
+    fluid = editor.science()["materials"]["Water, liquid"]
+    viscosity, density = (float(fluid[key]) for key in ("mu", "rho"))
+    centre_steady = (.0256/.08)*radius**2/(4*viscosity)
+    # The first four zeros of J0 suffice after 2 s for this pipe. Higher
+    # modes decay beyond the solver tolerance. Evaluate the short series
+    # independently of the solver and any FE gradient or flux recovery.
+    roots = np.array([2.404825557695773, 5.520078110286311, 8.653727912911013, 11.79153443901428])
+    j1 = (roots/2)*np.polynomial.polynomial.polyval((roots/2)**2,
+             [(-1)**k/(factorial(k)*factorial(k+1)) for k in range(28)])
+    with solution_archive(editor.s.artifact(dict(version=1, project=editor.s.project, **ref)), source) as sol:
+        r, z, _ = (sol.topo.nodes * sol.scale).T
+        interior = (z > .02) & (z < .06)
+        scaled_radius = r[interior]/radius
+        j0 = np.polynomial.polynomial.polyval((np.outer(scaled_radius, roots)/2)**2,
+                                             [(-1)**k/factorial(k)**2 for k in range(28)])
+        flow_rates = []
+        for i, (frame, time) in enumerate(zip(frames, (2., 4., 6., 8.), strict=True)):
+            assert frame["source"]["quantity"]["time_s"] == time
+            decay = np.exp(-(roots/radius)**2*(viscosity/density)*time)
+            expected = centre_steady*(1-scaled_radius**2 - j0@(8*decay/(roots**3*j1)))
+            velocity = sol.arrays(i)["velocity"][interior, 1]
+            assert np.linalg.norm(velocity-expected)/np.linalg.norm(expected) < .015
+            balance = frame["elmer_balance"]
+            assert balance["revolved"] and balance["density_kg_m3"] == density
+            assert abs(balance["net_outward"]) < 1e-12
+            inlet, outlet, wall = balance["boundaries"]
+            assert inlet["label"] and outlet["label"] and wall["outward"] == 0
+            assert outlet["measure"] == pytest.approx(np.pi*radius**2)
+            theory = centre_steady*np.pi*radius**2*.5*(1-32*np.sum(decay/roots**4))
+            assert outlet["outward"] == pytest.approx(theory, rel=.015)
+            flow_rates.append(outlet["outward"])
+        velocity = next(f for f in frames[-1]["fields"] if f["name"] == "velocity")
+        address = dict(ref, revision=job["revision"], mesh=velocity["mesh"], checksum=velocity["hash"],
+                       field="velocity", name="y", derived=False, frame=3)
+        series = editor.call("evaluate-analysis", spec=dict(kind="integral", level="boundary",
+                             entities=[3], revolved=True, source=address, history_axis="time", reduction="integral"))
+        np.testing.assert_allclose([point["value"] for point in series["samples"]], flow_rates, rtol=1e-10)
+
+
 def test_pipe(tmp_path):
     path = tmp_path/"pipe"
     with Service.blank(path) as service:
         editor = Author(service)
         editor.edit("component", dimension="2Daxi")
         editor.interface("spf")
-        with pytest.raises(Error, match="unsupported-axisymmetric-interface"):
-            editor.interface("time")
         with pytest.raises(Error, match="planar-component-required"):
             editor.edit("configure-flow", formulation="k_epsilon")
         editor.edit("configure-flow", formulation="stokes")
@@ -94,8 +139,21 @@ def test_pipe(tmp_path):
             mesh = run_job(editor, "generate-mesh", component=view["component"])
             job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
             errors.append(verify_pipe(editor, job))
+            if h == ".5":
+                study = view["study"]
+                editor.edit("change-study", study=study, kind="time")
+                editor.edit("configure-time", study=study, interval="2[s]", outputs=4, substeps=8, bdf="2")
+                assert not editor.science()["diagnostics"]
+                assert editor.science()["study_alternative"] == {"kind": "stationary"}
+                startup = run_job(editor, "compute", study=study, mesh=mesh["run"])
+                verify_startup(editor, startup)
+                editor.edit("change-study", study=study, kind="stationary")
+                editor.edit("change-study", study=study, kind="time")
+                assert editor.science()["time"]["outputs"] == 4
+                editor.edit("change-study", study=study, kind="stationary")
         assert errors[1] < .001 and errors[1] < errors[0]
     with Service(path) as service:
         editor = Author(service)
         assert editor.science()["flow"] == "stokes"
         assert verify_pipe(editor, editor.call("run", run=job["run"])) == pytest.approx(errors[1])
+        verify_startup(editor, editor.call("run", run=startup["run"]))

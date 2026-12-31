@@ -1,4 +1,4 @@
-"""Boundary integrals on stationary linear Elmer velocity triangles."""
+"""Boundary integrals on the original Elmer velocity triangles."""
 
 import math
 
@@ -29,7 +29,7 @@ def transported(speed, weights, scalar, flux, tolerance):
     return rate, mixed, two_way
 
 
-def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
+def boundary_weights(sol):
     """Orient each exterior edge from its unique incident triangle."""
     if sol.sdim != 2 or sol.moving or len(sol.topo.bulk) != 1:
         return
@@ -58,9 +58,7 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
                     adjacent.append(k)
     if not exterior or any(len(nodes) != 1 for nodes in exterior.values()):
         return
-    rows = []
-    scalar = temperature if temperature is not None else concentration
-    tolerance = np.max(np.abs(velocity))*1e-9
+    boundaries = []
     for number, blocks in sorted(sol.topo.bnd.items()):
         cells = np.vstack([block for _, block in blocks])
         opposite = [exterior[min(a,b), max(a,b)][0] for a,b in cells]
@@ -76,12 +74,37 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
         measure = float(weights.sum())
         if measure == 0:
             continue  # the symmetry axis has zero revolved area
+        boundaries.append((int(number), cells, normal, weights, measure))
+    if boundaries:
+        return revolved, boundaries
+
+
+def boundary_labels(flow):
+    names = {}
+    for node in flow.children:
+        if (node.enabled and node.kind in {"spf.inlet", "spf.outlet", "spf.open", "spf.symmetry", "spf.wall"}
+                and node.selection and not node.selection.all and node.selection.level == "boundary"
+                and isinstance(node.label, str) and node.label.strip()):
+            for number in node.selection.entities:
+                names.setdefault(number, set()).add(node.label)
+    return {number: next(iter(labels)) for number, labels in names.items() if len(labels) == 1}
+
+
+def balance(sol, velocity, pressure, *, concentration=None, temperature=None, basis=None, labels=None):
+    geometry = basis if basis is not None else boundary_weights(sol)
+    if not geometry:
+        return
+    revolved, boundaries = geometry
+    rows = []
+    scalar = temperature if temperature is not None else concentration
+    tolerance = np.max(np.abs(velocity))*1e-9
+    for number, cells, normal, weights, measure in boundaries:
         speed = np.einsum("ijk,ik->ij", velocity[cells, :2], normal)
         flux = float((weights*speed).sum())
         mean = float((weights*pressure[cells]).sum()/measure)
         if not np.isfinite([measure, flux, mean]).all():
             return
-        rows.append(dict(boundary=int(number), label=None, pressure_Pa=mean, outward=flux,
+        rows.append(dict(boundary=number, label=labels.get(number) if labels else None, pressure_Pa=mean, outward=flux,
                          measure=measure))
         if scalar is not None:
             rate, mixed, two_way = transported(speed, weights, scalar[cells], flux, tolerance)
@@ -91,9 +114,8 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None):
                 rows[-1].update(mixed_K=mixed, backflow=two_way)
             else:
                 rows[-1].update(advective=rate, mixed_mol_m3=mixed, backflow=two_way)
-    if rows:
-        return dict(revolved=revolved, unit="m^3/s" if revolved else "m^2/s", boundaries=rows,
-                    net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
+    return dict(revolved=revolved, unit="m^3/s" if revolved else "m^2/s", boundaries=rows,
+                net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
 
 
 def edge_rule(quadratic):

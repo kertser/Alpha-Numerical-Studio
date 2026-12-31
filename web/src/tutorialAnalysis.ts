@@ -144,7 +144,9 @@ export function tutorialAnalysis(id: string, data: Dataset & {
       },
     }
   }
-  const template = templates.get(id)
+  const template: Template | undefined = id === 'metering-sleeve' && historyAxis === 'time' ? {
+    title: 'Land centre startup', field: 'velocity', quantity: 'y', history_axis: 'time', start_m: [.0045, .018, 0],
+  } : templates.get(id)
   if (!template || template.history_axis !== historyAxis) return
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
@@ -346,7 +348,7 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     }]
     return list
   }
-  if (args[0] === 'metering-sleeve' && spec.kind === 'profile') {
+  if (args[0] === 'metering-sleeve' && spec.kind === 'profile' && !spec.history_axis) {
     const pressure = args[1].fields?.find(f => f.name === 'pressure' && f.association === 'point' &&
       f.unit === 'Pa' && f.dimension === 2 && f.mesh === spec.source.mesh && !f.axes)
     const dynamic = args[1].fields?.find(f => f.name === 'dynamic_pressure' && f.unit === 'Pa' && !f.axes &&

@@ -9,7 +9,7 @@ import numpy as np
 from studio.core import geometry, meshing, project
 from studio.core.results import Topology
 
-from . import domain, evidence, fields, jobs, science, formulations, thermal
+from . import domain, evidence, fields, jobs, meridian, science, formulations, thermal
 from .contracts import MeshTopology, decode, digest, encode, require
 from .storage import transaction
 
@@ -408,6 +408,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 "field-mismatch")
         names = (*names, "phis")
     require(bool(meta.get("axi")) == (model.component.get("sdim") == "2Daxi"), "coordinate-system-mismatch")
+    ring_basis = meridian.boundary_weights(sol) if route == "spf" and timed and meta.get("axi") else None
+    if ring_basis:
+        ring_labels = meridian.boundary_labels(model.component.child("physics.spf"))
+        ring_density = fields.material_constant((path/"case.sif").read_text(), "Density")
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
@@ -460,6 +464,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
+            if ring_basis:
+                flow = meridian.balance(sol, arrays["velocity"][1], arrays["pressure"][1], basis=ring_basis, labels=ring_labels)
+                if flow is not None:
+                    entry["elmer_balance"] = dict(flow, density_kg_m3=ring_density)
             if impedances and impedances[i]:
                 entry["boundary_impedance"] = impedances[i]
             if moving and route == "cd":

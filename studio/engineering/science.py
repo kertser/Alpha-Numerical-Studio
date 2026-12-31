@@ -906,7 +906,7 @@ def add_interface(model, kind):
     if model.component.get("sdim") == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
-                or (active in (["ht"], ["pde"], ["tds"]) and kind == "time"),
+                or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
         require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
@@ -1649,7 +1649,7 @@ def study_alternative(model):
     if "time" not in study_options(active, dimension, finite):
         return None
     if ("cd" in active or "cir" in active or comp.child("definitions").child("dg.pnmv")
-            or "spf" in active and (dimension != "3D" or turbulent(comp))):
+            or "spf" in active and (dimension == "2D" or turbulent(comp))):
         return None
     target = "stationary" if study.child("study.time") else "time"
     option = dict(kind=target)
@@ -2893,8 +2893,7 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"acpr"}:
         return ["freq"]
     options = ["stationary"]
-    if (transient_pair(active, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"})
-            or active == {"spf"} and dimension != "2Daxi"
+    if (transient_pair(active, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and dimension == "3D" and not finite):
         options.append("time")
@@ -3148,7 +3147,9 @@ def inspect(state, model, db, revision):
             restriction="One isotropic solid. X is radius, Y axial. Constrain Y and set radial displacement to zero at X = 0.")
         view["formulations"]["spf"].update(element="triangle3",
             formulation="Axisymmetric laminar or Stokes flow",
-            restriction="Stationary, single fluid, no swirl. X is radius and Y axial. Assign Symmetry at X = 0.")
+            study="time" if timed else "stationary", evidence="experiments/p3d/test_meridian.py",
+            initial="Authored radial and axial velocities and pressure" if timed else "stationary defaults",
+            restriction="Stationary or time dependent. Single fluid without swirl. X is radius and Y axial. Assign Symmetry at X = 0.")
         cell = "One stationary electrolyte. X is radius, Y is axial position. Electrode currents include the full revolution."
         view["formulations"]["cd"].update(restriction=cell, boundaries=["cd.pot", "cd.es", "cd.ncd", "cd.sym"])
         for key in ("ec", "es"):
@@ -3171,7 +3172,7 @@ def inspect(state, model, db, revision):
                 entry.update(studies=["stationary"], formulation="Axisymmetric linear elasticity",
                              description=view["formulations"]["solid"]["restriction"])
             elif entry["kind"] == "spf":
-                entry.update(studies=["stationary"], backend="Elmer", formulation="Axisymmetric laminar or Stokes flow",
+                entry.update(studies=["stationary", "time"], backend="Elmer", formulation="Axisymmetric laminar or Stokes flow",
                              description=view["formulations"]["spf"]["restriction"])
             elif entry["kind"] in AXISYMMETRIC:
                 entry["description"] = "Stationary axisymmetric model. X is radius and Y is axial position."

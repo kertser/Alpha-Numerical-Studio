@@ -688,17 +688,9 @@ def flow_labels(blob, balance):
         return  # older model schema without readable selections
     if not flow:
         return
-    names = {}
-    for node in flow.children:
-        if (node.enabled and node.kind in {"spf.inlet", "spf.outlet", "spf.open", "spf.symmetry", "spf.wall"}
-                and node.selection and not node.selection.all and node.selection.level == "boundary"
-                and isinstance(node.label, str) and node.label.strip()):
-            for number in node.selection.entities:
-                names.setdefault(number, set()).add(node.label)
+    names = meridian.boundary_labels(flow)
     for row in balance["boundaries"]:
-        labels = names.get(row["boundary"])
-        if labels and len(labels) == 1:
-            row["label"] = next(iter(labels))
+        row["label"] = names.get(row["boundary"])
 
 
 def transport_records(sol, result):

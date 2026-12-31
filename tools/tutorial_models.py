@@ -188,7 +188,11 @@ TUTORIALS = {
          "Plot Azimuthal vorticity without mirroring. Choose Streamlines and seed at axial Y = 50%. "
          "The curl changes sign near peak speed. Zoom into the shoulders to see the turning flow.",
          "Refine the maximum and minimum mesh sizes to 0.12 and 0.06 mm. Repeat the flow check. "
-         "For a separate sensitivity test halve drive and check the linear response of the Stokes model."),
+         "For a separate sensitivity test halve drive and check the linear response of the Stokes model.",
+         "For startup, restore the 12 Pa drive and switch Study to Time Dependent. Keep the zero initial "
+         "velocity, set BDF order 2 and save four outputs at 2 ms intervals with four substeps. Solve "
+         "on the refined mesh. In Boundary flow and pressure, compare about 1.06 and 1.77 mL/min at 2 "
+         "and 8 ms. Open Tutorial plot · Land centre startup to follow axial velocity in the clearance."),
         "metering-sleeve", "Intermediate", "Engineering tutorials",
     ),
     "solar-trough": Tutorial(

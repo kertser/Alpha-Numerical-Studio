@@ -39,6 +39,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52963016627) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52963009586) passed on 059a115. The [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-059a115595d4ecd4f67c79c9f98c7a0e0dc51ed4) published at 12:42 UTC on 31 December 2026. After the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52964429199) and canonical channel were verified, draft PR #23 advanced to f345118 with the turbidity lesson, complex acoustic impedance, nodal expressions and outward acoustic power.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52966903940) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52966899212) passed on f345118. The [signing workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52968359057) awaits the owner's environment review. Qualified local commits accumulate while this candidate is held on draft PR #23.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -922,7 +924,11 @@ and mL/min CSV in Chromium. See design-review/pipe-balance.png.
 Experimental axisymmetric k–ε pipe trials at 5 and 8 m/s oscillated
 above the steady tolerance through 800 iterations. Reducing relaxation
 in the first case also failed to settle. Stopped these diagnostic runs.
-Axisymmetric turbulence and transient flow remain unavailable.
+Axisymmetric turbulence remains unavailable.
+
+Time Dependent now runs the same no-swirl meridional formulation in Elmer. The initial radial and axial velocities and pressure are editable. The Stationary and Time Dependent steps retain their settings when switching. Results display signed volume and mass flow and area-mean pressure at each archived time. The linear exterior edges are oriented by their incident triangle and integrated with the full 2πr measure. The symmetry axis contributes zero area. An exterior `Y`-velocity integral recovers the same flow over all saved times on a planar outlet normal to Y.
+
+For the pressure-driven startup from rest, the 0.25 mm mesh gave 3.09419, 4.87679, 5.98755 and 6.68625 × 10⁻⁸ m³/s at 2, 4, 6 and 8 s. Relative L² axial velocity and outlet flow agree with the fully developed Bessel-series solution within 0.31%. The 0.5 mm regression also covers the zero net flow, full ring area, saved integral and restored time settings. [Elmer incompressible flow](https://ftp.csc.fi/pub/files/index/elmer/doc/ElmerModelsManual.pdf#page=25) · [Circular pipe startup solution](https://www.sciencedirect.com/science/article/abs/pii/S0020746204000770)
 
 ### Metering sleeve lesson
 
@@ -935,6 +941,8 @@ flow by 2.16 and 1.02% in relative L². Replayed both archived mesh sizes
 with test_engineering_tutorials.verify_sleeve. Checked the Manager gallery
 at two sizes, then the mirrored field and both preset profiles in Chromium.
 See design-review/sleeve-mirror.png and sleeve-pressure.png.
+
+The optional startup exercise reuses the refined mesh and 12 Pa supply. The outlet flow rose from 1.06491 mL/min at 2 ms to 1.76818 mL/min at 8 ms, approaching the stationary 1.823 mL/min. The [prescribed tutorial probe](design-review/sleeve-startup-history.png) follows the axial velocity at the centre of the land clearance from 0.92169 to 1.56126 mm/s. Chromium checked the changing boundary values and units, CSV time column and the tutorial plot, then saved and reopened the query at compact width. The native archive leaves solver convergence unclassified for this transient study.
 
 ### Switching quantities within a saved run
 

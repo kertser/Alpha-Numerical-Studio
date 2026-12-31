@@ -271,6 +271,7 @@ export type Job = {
       thermal_reaction?: HeatReaction
       boundary_impedance?: BoundaryImpedance[]
       foam_balance?: FlowBalanceReport
+      elmer_balance?: FlowBalanceReport
       electrode_motion?: {
         solved_V?: number
         average_A_m2?: number
@@ -1328,7 +1329,8 @@ export function Science({
   const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
-  const foamTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
+  const elmerBalance = series ? series[frame].elmer_balance : result?.elmer_balance
+  const frameTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
   const plotted = displayedRun === run ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
@@ -3260,7 +3262,7 @@ export function Science({
                           } : undefined} />
                       </PropertySection>
                     )}
-                    {result.elmer_balance && <FlowBalance key={job.run} report={result.elmer_balance} transient={false}
+                    {elmerBalance && <FlowBalance key={job.run} report={elmerBalance} transient={!!series} time={frameTime}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
@@ -3309,7 +3311,7 @@ export function Science({
                         {!!foamBalance?.boundaries.length && (
                           <FlowBalance key={`balance-${job.run}`}
                             report={{ ...foamBalance, density_kg_m3: result.foam.rho }} transient={!!series}
-                            time={result.foam_balance ? foamTime : undefined}
+                            time={result.foam_balance ? frameTime : undefined}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact}
                             onAnalyze={result.foam.flow_history_hash ? onAnalyze : undefined} />
                         )}
@@ -3872,7 +3874,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       <p>{time !== undefined ? `Time ${describe(time)} s. ` : transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
         {report.unit === 'm^2/s' ? ' Planar flow is reported per unit depth.' : ''}
         {report.revolved && ' Full revolution about Y. The axis has zero area. Velocity X is radial and Y is axial.'}
-        {report.revolved !== undefined && ' Integrated from linear Elmer boundary elements. Compare the actual inlet and outlet rates.'}
+        {report.revolved !== undefined && ' Integrated from linear Elmer boundary elements.'}
       </p>
       {rates.size > 1 && <EngineeringField label="Flow unit" hint={density ? 'Archived density ' + density + ' kg/m³' : undefined}>
         <select value={unit} onChange={e => chooseRate(e.target.value)}>
