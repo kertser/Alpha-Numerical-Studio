@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 
 import numpy as np
+from studio.core import units
 
 from . import electric, flow_gradients, harmonic, ion_flux, meridian, plate, quadrature, solid_motion, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
@@ -1851,6 +1852,69 @@ def integration_scope(sol, record, xyz=None):
     return scope
 
 
+def integration_symbols(records):
+    """Map dimensional native scalars and vector components to stable formula names."""
+    symbols = {}
+    for field in records:
+        if (field["association"] != "point" or field["unit"] in ("dB", "a.u.")
+                or field.get("layout", "").startswith("OpenFOAM")):
+            continue
+        components = field["components"]
+        if not components:
+            symbols[field["name"]] = (field, None)
+            continue
+        for index, label in enumerate(components):
+            component = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+            symbols[field["name"] + "_" + component] = (field, index)
+    return symbols
+
+
+def expression_column(expression, sol, entry, frame, spec, ids, used, xyz, record, primary):
+    """Transform the selected nodes, keeping each verified input and its native hash."""
+    values = {"value": primary[used], **{key: xyz[used, i] for i, key in enumerate("xyz")}}
+    value_units = dict.fromkeys("xyz", "m")
+    value_units["value"] = record["unit"]
+    symbols = integration_symbols(entry["fields"])
+    sources = {}
+    arrays = {}
+    try:
+        mentioned = units.free_symbols(expression)
+        dependencies = sorted(mentioned - values.keys())
+        require(len(dependencies) <= 8, "integration-expression", reason="Use at most eight additional quantities.")
+        if "value" in mentioned:
+            sources["value"] = record["hash"]
+        for name in dependencies:
+            require(name in symbols, "integration-expression", reason=f"Unknown archived quantity {name}.")
+            field, index = symbols[name]
+            scope = integration_scope(sol, field)
+            require(scope and set(ids) <= set(scope[spec.level]), "integration-expression",
+                    reason=f"{name} is unavailable across the selected entities.")
+            field_name = field["name"]
+            if field_name not in arrays:
+                found, array = field_record(sol, field_name, field["component"], frame=frame, with_array=True)
+                require(found == field, "field-mismatch")
+                arrays[field_name] = array
+            array = arrays[field_name]
+            values[name] = array[used] if index is None else array[used, index]
+            value_units[name] = field["unit"]
+            sources[name] = field["hash"]
+        dims = {key: units.unit_dims(value_units[key]) for key in mentioned}
+        dim, _, issues = units.expr_dims(expression, dims, strict_sums=True)
+        require(dim is not None and not issues, "integration-expression",
+                reason="; ".join(issues) or "The expression has no known unit.")
+        with np.errstate(all="ignore"):
+            data = np.asarray(units.evaluate(expression, values, float_literals=True))
+    except (units.ExprError, ArithmeticError, ValueError, TypeError) as exc:
+        raise Error("integration-expression", reason=str(exc)) from exc
+    require(data.shape in ((), (len(used),)) and np.isrealobj(data) and np.isfinite(data).all(),
+            "integration-expression", reason="The expression must have a finite real value at every selected node.")
+    column = np.zeros(len(xyz))
+    column[used] = data
+    unit = value_units.get(expression.strip()) or units.fmt_dim(dim)
+    return column, dict(text=expression, unit=unit, inputs=sources,
+                        value_hash=digest(column[used].astype("<f8").tobytes()))
+
+
 def port_flux(xyz, groups, scalar, velocity, *, support=None):
     """Signed outward flux on a supporting plane of a fixed 3D mesh.
 
@@ -1980,10 +2044,21 @@ def integrate(spec, project, result, blob):
         available = scope[spec.level]
         ids = sorted(spec.entities) if spec.entities else available
         require(ids and set(ids) <= set(available), "integration-selection")
-        column = selected_column(record, array, sol.topo.nodes, spec.source)
+        original = selected_column(record, array, sol.topo.nodes, spec.source)
+        column = original
         mesh = sol.topo.bnd if spec.level == "boundary" else sol.topo.bulk
         groups = [group for entity in ids for group in mesh[entity]]
         xyz = sol.topo.nodes*sol.scale
+        expression = None
+        transformed = None
+        if spec.expression:
+            used = np.unique(np.concatenate([cells.ravel() for _, cells in groups]))
+            require(used.size and spec.moment_origin_m is None, "integration-expression")
+
+            def transformed(entry, frame, primary_record, primary_column):
+                return expression_column(spec.expression, sol, entry, frame, spec, ids, used, xyz, primary_record, primary_column)
+
+            column, expression = transformed(frame_result(result, spec.source.frame), spec.source.frame or 0, record, original)
         weights = None
         if spec.history_axis:
             require(scope.get("history_axis") == spec.history_axis, "integration-source")
@@ -2001,10 +2076,22 @@ def integrate(spec, project, result, blob):
                 "integration-unavailable")
         dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
         measure_unit = {1: "m", 2: "m²", 3: "m³"}[dimension]
-        unit = record["unit"]
+        unit = expression["unit"] if expression else record["unit"]
         integral_unit = measure_unit if unit == "1" else f"({unit})·{measure_unit}"
         method = ("Gauss quadrature of the archived isoparametric field in SI geometry." if integrated is not None
                   else "VTK integration of the archived nodal field in SI geometry.")
+        if expression:
+            method = "The expression is evaluated at the selected nodes before spatial integration. " + method
+            if spec.revolved:
+                method += " Includes the full 2πr measure."
+            if spec.history_axis:
+                return integration_history(spec, result, sol, record, original, source, integrate_frame, method, ids,
+                                           size, measure_unit, unit if spec.reduction == "mean" else integral_unit,
+                                           transform=transformed, anchor_expression=expression, anchor_column=column)
+            return dict(kind="integral", method=method, level=spec.level, entities=ids, expression=expression,
+                        source=evaluated_source(source, record, spec.source.name, original, spec.source.derived),
+                        measure=size, measure_unit=measure_unit, integral=total, mean=total/size,
+                        integral_unit=integral_unit)
         if spec.source.derived:
             method += " Derived values are evaluated at nodes before integration."
         if record["name"] in ACOUSTIC_VECTORS:
@@ -2092,7 +2179,7 @@ def integrated_projection(sol, spec, ids, weights, anchor):
 
 
 def integration_history(spec, result, sol, anchor, anchor_values, origin, integrate_frame,
-                        method, ids, measure, measure_unit, unit):
+                        method, ids, measure, measure_unit, unit, *, transform=None, anchor_expression=None, anchor_column=None):
     axes, axis_unit = series_axis(result, spec.history_axis)
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     basis = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
@@ -2111,19 +2198,28 @@ def integration_history(spec, result, sol, anchor, anchor_values, origin, integr
                 actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
                 require(actual == record, "field-mismatch")
                 column = selected_column(record, array, sol.topo.nodes, spec.source)
+            source_value = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
+            if transform:
+                if frame == spec.source.frame:
+                    column, expression = anchor_column, anchor_expression
+                else:
+                    column, expression = transform(entry, frame, record, column)
+                require(expression["unit"] == anchor_expression["unit"], "field-mismatch")
+                row["expression"] = expression
             total, size = integrate_frame(column)
             require(np.isfinite(total) and np.isfinite(size) and np.isclose(size, measure, rtol=1e-10, atol=0),
                     "integration-unavailable")
             value = total/size if spec.reduction == "mean" else total
             require(np.isfinite(value), "integration-unavailable")
-            row.update(value=value, issue=None,
-                       source=evaluated_source(source, record, spec.source.name, column, spec.source.derived))
+            row.update(value=value, issue=None, source=source_value)
         samples.append(row)
     selected = samples[spec.source.frame]["source"]
     report = dict(kind="series", source=selected, axis=spec.history_axis, axis_unit=axis_unit,
                   integration=dict(level=spec.level, entities=ids, measure=measure, measure_unit=measure_unit,
                                    revolved=spec.revolved, reduction=spec.reduction, unit=unit),
                   method=method, samples=samples)
+    if anchor_expression:
+        report["expression"] = anchor_expression
     if spec.history_axis == "time" and (stats := time_statistics(samples)):
         report["time_statistics"] = stats
     return report
@@ -2185,6 +2281,9 @@ def samples(cmd, result, blob, *, diffusion_state=None):
             statistics = nodal_statistics(record, array, xyz, source, indices)
             extent = xyz if indices is None else xyz[indices]
             scope = integration_scope(sol, record, xyz)
+            if scope:
+                scope["expression_symbols"] = {name: field["unit"] for name, (field, _) in
+                                               integration_symbols(frame_result(result, cmd.frame)["fields"]).items()}
             if cmd.boundary_map and scope:
                 scope["surface"] = boundary_map(sol, scope, xyz)
             return dict(version=1, source=cmd.model_dump(), descriptor=record, total=len(array),

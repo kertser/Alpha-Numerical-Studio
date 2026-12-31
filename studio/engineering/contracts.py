@@ -874,6 +874,7 @@ class IntegralAnalysis(Record):
     history_axis: Literal["time", "frequency"] | None = None
     reduction: Literal["mean", "integral"] | None = None
     plot_scale: ProfilePlotScale | None = None
+    expression: Expression | None = None
 
 
 class DistributionAnalysis(Record):

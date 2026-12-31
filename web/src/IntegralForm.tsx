@@ -18,6 +18,7 @@ export type IntegrationScope = {
   bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
   surface?: FaceMesh | null
   edges_m?: Record<string, number[][]>
+  expression_symbols?: Record<string, string>
 }
 
 function extent(scope: IntegrationScope, level: IntegralAnalysis['level'], id: number) {
@@ -176,6 +177,26 @@ export function IntegralForm({
         {fieldLabel(field)}
         {field !== source.name && ' · ' + source.name} · {scope.dimension}D
       </p>
+      {scope.expression_symbols && <details open={spec.expression ? true : undefined}>
+        <summary>Nodal expression</summary>
+        <EngineeringField label="Expression" stacked
+          hint={scope.axisymmetric ? 'Use value for the selected quantity, x for radius and y for the axial coordinate in metres.'
+            : 'Use value for the selected quantity. Coordinates x, y and z are in metres.'}>
+          <input maxLength={160} value={spec.expression ?? ''} placeholder="value"
+            onChange={event => change({ ...spec, expression: event.target.value || undefined,
+              moment_origin_m: event.target.value ? undefined : spec.moment_origin_m })} />
+        </EngineeringField>
+        <details>
+          <summary>Archived quantities</summary>
+          <div className="scientificTable" role="region" aria-label="Expression quantities" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">Unit</th></tr></thead>
+              <tbody>{Object.entries(scope.expression_symbols).sort(([a], [b]) => a.localeCompare(b))
+                .map(([name, unit]) => <tr key={name}><th scope="row"><code>{name}</code></th><td>{unit}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </details>
+      </details>}
       <EngineeringField label="Integrate over">
         <select
           value={level}
@@ -201,7 +222,7 @@ export function IntegralForm({
           <option value="integral">Spatial integral over {scope.history_axis}</option>
         </select>
       </EngineeringField>}
-      {!spec.history_axis && level === 'boundary' && field === 'stress' && (
+      {!spec.expression && !spec.history_axis && level === 'boundary' && field === 'stress' && (
         scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
           <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
             {scope.dimension === 2 && !scope.axisymmetric && ' Resultants are per metre of thickness.'}</small>
@@ -218,10 +239,10 @@ export function IntegralForm({
           </>}
         </>
       )}
-      {!spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
+      {!spec.expression && !spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
-      {!spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
+      {!spec.expression && !spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
         <small>{scope.axisymmetric && !spec.revolved ? 'Enable revolution for a net outward rate.' :
           'The outward rate uses the full vector on supported exterior edges or coplanar faces. Positive leaves the domain.'}</small>}
       {!!ends.length && (

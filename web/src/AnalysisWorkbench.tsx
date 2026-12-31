@@ -86,7 +86,8 @@ function sourceName(source: AnalysisField, entry?: Reference) {
 
 function failureText(reason: unknown) {
   const code = (reason as { error?: string })?.error
-  if (code === 'detector-input' || code === 'photochemical-input') return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
+  if (code === 'detector-input' || code === 'photochemical-input' || code === 'integration-expression')
+    return (reason as {details?: {reason?: string}}).details?.reason || explain(reason)
   return ({
     'exterior-point-required': 'Place every sample outside the radiation sphere. Check the centre and radius.',
     'exterior-reference-mismatch': 'The reconstructed exterior field differs from the saved complex receiver pressure.',
@@ -891,7 +892,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   if (report.kind === 'integral') return <>
     <div className="analysis-report-header"><h3>Integral and mean</h3><ShowField source={report.source} show={showFrame} />{exports}</div>
     <PropertyFacts rows={[
-      ['Quantity', fieldTitle(report.source)],
+      [report.expression ? 'Expression' : 'Quantity', report.expression?.text ?? fieldTitle(report.source)],
       ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
       ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
       ...(report.outward?.mass != null ? [
@@ -900,7 +901,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       ] as [string, string][] : []),
       ...(report.outward ? [['Net outward rate', integralReading(report.outward.value, report.outward.unit)] as [string, string]] : []),
       [report.outward || report.resultant ? 'Selected scalar integral' : 'Integral', integralReading(report.integral, report.integral_unit)],
-      [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.source.quantity.unit)],
+      [report.port ? 'Area mean' : 'Weighted mean', integralReading(report.mean, report.expression?.unit ?? report.source.quantity.unit)],
       ['Measure', describe(report.measure) + ' ' + report.measure_unit],
       [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
     ]} />
@@ -1121,7 +1122,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = scope ? statName + ' · ' + fieldTitle(report.source) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const responseName = scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source)
   const index = Math.min(active, report.samples.length - 1)
@@ -1146,6 +1147,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         <h3>Response</h3>
         {exports}
       </div>
+      {report.expression && <p><code>{report.expression.text}</code></p>}
       <div className="analysis-chart-tools">
         {primary.probes && <label>Inspect
           <select value={location} disabled={responseView.disabled}

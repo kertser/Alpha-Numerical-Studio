@@ -82,6 +82,8 @@ export type CellReport = {
   time_directory: string
   rows: CellRow[]
 }
+type NodalExpression = { text: string; unit: string; inputs: Record<string, string>; value_hash: string }
+
 export type SeriesReport = {
   kind: 'series'
   probes?: (Pick<SeriesReport, 'xyz_m' | 'samples' | 'time_statistics'> & {
@@ -91,12 +93,14 @@ export type SeriesReport = {
   axis: 'time' | 'frequency'
   axis_unit: 's' | 'Hz'
   xyz_m?: number[]
+  expression?: NodalExpression
   method: string
   integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
     reduction: 'mean' | 'integral'; unit: string; revolved: boolean }
   phasor?: ProfileAnalysis['phasor']
   phasor_axis?: ProfileAnalysis['phasor_axis'] | null
   samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource
+    expression?: NodalExpression
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
@@ -138,7 +142,7 @@ export type AnalysisReport =
   | NodeDistributionReport
   | WallAnalysisReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
-      integral_unit: string; measure: number; measure_unit: string; mean: number
+      integral_unit: string; measure: number; measure_unit: string; mean: number; expression?: NodalExpression
       resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } }
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
@@ -180,6 +184,11 @@ export function lineSummary(report: AnalysisReport) {
   return { note, labels, rows }
 }
 
+const formulaHeadings = ['Expression', 'Input checksums', 'Expression value checksum']
+function formulaCells(expression?: NodalExpression) {
+  return [expression?.text, expression && JSON.stringify(expression.inputs), expression?.value_hash]
+}
+
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
   if (report.kind === 'wall') {
     const data = report.faces
@@ -209,14 +218,15 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
-      `Integral (${report.integral_unit})`, `Mean (${report.source.quantity.unit})`,
+      `Integral (${report.integral_unit})`, `Mean (${report.expression?.unit ?? report.source.quantity.unit})`,
+      ...(report.expression ? formulaHeadings : []),
       ...(report.resultant ? loadReadings(report.resultant).map(([label,,unit]) => label + ' (' + unit + ')') : []),
       ...(report.outward?.mass != null ? ['Net outward mass flow (' + report.outward.mass_unit + ')', 'Density (kg/m³)'] : []),
       ...(report.outward ? ['Net outward rate (' + report.outward.unit + ')'] : []),
       ...(report.port ? ['Outward normal', ...transportReadings(report.port).map(([label,,unit]) => label + ' (' + unit + ')'),
         'Bidirectional flow detected', 'Velocity SHA-256'] : [])],
     rows: [[report.source.evaluation?.field, report.source.evaluation?.name, report.level, report.entities.join(' '),
-      report.measure, report.integral, report.mean,
+      report.measure, report.integral, report.mean, ...(report.expression ? formulaCells(report.expression) : []),
       ...(report.resultant ? loadReadings(report.resultant).map(([,value]) => value) : []),
       ...(report.outward?.mass != null ? [report.outward.mass, report.outward.density_kg_m3] : []),
       ...(report.outward ? [report.outward.value] : []),
@@ -244,6 +254,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
+        ...(report.expression ? formulaHeadings : []),
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
@@ -255,6 +266,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
           sample.source?.evaluation?.checksum] : xyz_m ?? []),
         sample.issue, sample.source?.field_hash,
+        ...(report.expression ? formulaCells(sample.expression) : []),
         ...(report.probes && report.axis === 'time' ? [
           report.probes[i-1]?.difference?.samples[sample.frame].value,
           report.probes[i-1]?.difference?.samples[sample.frame].issue] : []),

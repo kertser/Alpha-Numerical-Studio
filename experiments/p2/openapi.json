@@ -5209,6 +5209,19 @@
             "title": "Entities",
             "type": "array"
           },
+          "expression": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expression"
+          },
           "history_axis": {
             "anyOf": [
               {

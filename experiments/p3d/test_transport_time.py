@@ -4,6 +4,7 @@ import math
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
@@ -99,6 +100,16 @@ def run_transport(tmp_path, kind, dimension):
                     assert row["source"]["evaluation"]["checksum"] == record["hash"]
         if kind == "tds" and dimension == "3D":
             first = result["series"][0]["fields"][0]
+            formula = dict(kind="integral", level="domain", entities=[], revolved=False, history_axis="time",
+                           reduction="mean", expression="2*concentration + value*x/40[mm]", source=source)
+            expression_run = a.call("evaluate-analysis", spec=formula)
+            assert expression_run["expression"]["unit"] == "mol/m^3"
+            for j, row in enumerate(expression_run["samples"], 1):
+                assert row["value"] == pytest.approx(2.5*math.exp(-j/10), rel=.003)
+                field_hash = result["series"][j-1]["fields"][0]["hash"]
+                assert row["expression"]["inputs"] == {"concentration": field_hash, "value": field_hash}
+            with pytest.raises(Error, match="integration-expression"):
+                a.call("evaluate-analysis", spec=dict(formula, expression="value + 1[Pa]"))
             reading = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time", start_m=[.02, .005, .005],
                 source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                             mesh=first["mesh"], checksum=first["hash"], frame=0, field="concentration",
@@ -108,6 +119,15 @@ def run_transport(tmp_path, kind, dimension):
                 [math.exp(-i / 10) for i in range(1, 6)], rel=.003)
             assert reading["time_statistics"]["integral"] == pytest.approx(math.exp(-.1) - math.exp(-.5), rel=.003)
         if kind == "spf":
+            first = next(f for f in result["series"][0]["fields"] if f["name"] == "pressure")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          mesh=first["mesh"], checksum=first["hash"], frame=0, field="pressure",
+                          name="pressure", derived=False)
+            expression = a.call("evaluate-analysis", spec=dict(kind="integral", level="domain", entities=[],
+                revolved=False, expression="pressure+0.5*1000[kg/m^3]*velocity_x^2", source=source))
+            assert expression["mean"] == pytest.approx(1.0005, rel=1e-6)
+            assert expression["expression"]["unit"] == "Pa"
+            assert len(set(expression["expression"]["inputs"].values())) == 2
             trajectory = result["trajectory"]
             assert trajectory["time_s"][0] == pytest.approx(.1)
             assert trajectory["time_s"][-1] == pytest.approx(.5)

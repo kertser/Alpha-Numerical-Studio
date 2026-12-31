@@ -5246,7 +5246,7 @@
     "studio/core/results.py",
     "web/src/IntegralForm.tsx"
    ],
-   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges."
   },
   "node:eval.surfint": {
    "main": {
@@ -5339,7 +5339,7 @@
     "web/src/FacePicker.tsx",
     "web/src/faceMap.ts"
    ],
-   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Graphic face picking for triangular meshes within the preview budget only."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Graphic face picking for triangular meshes within the preview budget only."
   },
   "node:eval.avg": {
    "main": {
@@ -5433,7 +5433,7 @@
     "web/src/FacePicker.tsx",
     "web/src/faceMap.ts"
    ],
-   "limitation": "Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only."
+   "limitation": "Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only."
   },
   "node:eval.max": {
    "main": {
@@ -33281,7 +33281,7 @@
     "studio/engineering/flow_gradients.py",
     "web/src/CellMap.tsx"
    ],
-   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity on selected mesh domains or boundaries, including optional axisymmetric revolution. Arbitrary expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
+   "limitation": "Stationary 3D bar and flow. Native node extrema and single linearized plane only. OpenFOAM native cells at final saved time support grouped dimension-checked scalar expressions, measure-weighted statistics, extremum locations, dynamic and total pressure, and turbulent dynamic viscosity. Named regions, general field derivatives and multi-case reports are open. Native cell queries can be named, reopened and reported with archive provenance. Integrate an archived nodal quantity or a dimension-checked expression on selected mesh domains or boundaries, including optional axisymmetric revolution. Expressions accept the active projection, compatible native fields and mesh coordinates at the selected frame or over a fixed-mesh series. Saved reports retain the exact input checksums. Grouped expression lists and side-specific interface integration remain open. Entity bounds for up to 1024 regions. Direct edge selection for up to 4096 linear or quadratic planar mesh edges. Distribution uses equally weighted nodes, separate from spatial quadrature. Graphic face picking for triangular meshes within the preview budget only. Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. Velocity derivatives require full-rank shared-face stencils. Single-cell location only. Face and threshold isolation remain open."
   },
   "register:L10": {
    "r0": {
