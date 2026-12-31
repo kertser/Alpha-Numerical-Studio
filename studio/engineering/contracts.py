@@ -694,6 +694,7 @@ Point3 = Annotated[list[Coordinate], Field(min_length=3, max_length=3)]
 
 class PlotPlane(Record):
     level: Number | None = None
+    additionalLevels: Annotated[list[Number], Field(min_length=1, max_length=2)] | None = None
     normal: list[Number] = Field(min_length=3, max_length=3)
     position: Annotated[Number, Field(gt=0, lt=1)]
     additional: Annotated[list[Annotated[Number, Field(gt=0, lt=1)]], Field(min_length=1, max_length=2)] | None = None
@@ -706,6 +707,13 @@ def section_positions(position, additional):
     ordered = sorted(positions)
     require(all(b-a > 1e-6 for a, b in zip(ordered, ordered[1:])), "duplicate-section")
     return positions
+
+
+def isosurface_levels(level, additional):
+    levels = [level, *(additional or ())]
+    require(all(value is not None and math.isfinite(value) for value in levels) and
+            len(set(map(float, levels))) == len(levels), "invalid-isosurface")
+    return levels
 
 
 class Deformation(Record):

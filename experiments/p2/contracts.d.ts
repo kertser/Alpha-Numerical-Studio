@@ -1194,6 +1194,7 @@ export type Station = number;
 export type Limits = "symmetric" | [number | number, number | number] | null;
 export type Palette = "Viridis" | "Cividis" | "Classic Studio" | "Blue–red";
 export type Additional = [number | number] | [number | number, number | number] | null;
+export type Additionallevels = [number | number] | [number | number, number | number] | null;
 export type Contours = 0 | 8;
 export type Level2 = number | null;
 /**
@@ -2679,6 +2680,7 @@ export interface PlotFlow {
 }
 export interface PlotPlane {
   additional?: Additional;
+  additionalLevels?: Additionallevels;
   contours: Contours;
   level?: Level2;
   normal: Normal;

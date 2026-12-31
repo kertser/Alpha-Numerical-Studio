@@ -1,6 +1,8 @@
 """Project display history must never advance the solver input revision."""
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author
@@ -18,6 +20,10 @@ CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale
     (dict(camera=dict(CAMERA, position=[0, 0, 0])), "invalid-plot-camera"),
     (dict(camera=dict(CAMERA, position=[0, 0, 1])), "invalid-plot-camera"),
     (dict(plane=dict(normal=[1,0,0], position=.5, contours=8, outline=True, level=300)), "invalid-isosurface"),
+    (dict(plane=dict(normal=[1,0,0], position=.5, contours=0, outline=True, level=300, additionalLevels=[300])),
+     "invalid-isosurface"),
+    (dict(plane=dict(normal=[1,0,0], position=.5, contours=0, outline=True, additionalLevels=[310])),
+     "invalid-isosurface"),
     (dict(limits=[1, 1]), "invalid-range"),
     (dict(limits=[2**54, 2**54+1]), "invalid-range"),
     (dict(limits=[-1e308, 1e308]), "invalid-range"),
@@ -27,6 +33,30 @@ CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale
 def test_invalid_display(options, reason):
     with pytest.raises(Error, match=reason):
         validate(PlotDisplay(**options))
+
+
+def test_isosurfaces_keep_levels_areas_and_mesh_associations():
+    from web.projections import isosurfaces, parallel_sections
+
+    points = np.vstack((np.zeros(3), np.eye(3)))
+    grid = SimpleNamespace(celltypes=[10], cell_connectivity=np.arange(4), cell_data={"dom": [7]})
+    topology = SimpleNamespace(bulk_grid=lambda: grid, nodes=points, scale=1., order=1)
+    values = 290 + 40 * points[:, 0]
+    levels = [300, 320, 310]
+    xyz, tri, domains, scalars, surfaces = isosurfaces(topology, values, [1, 0, 0], .5, levels, None)
+    offsets = (np.array(levels) - 290) / 40
+    np.testing.assert_array_equal(domains, [7, 7, 7])
+    np.testing.assert_array_equal(scalars[tri], np.repeat(np.array(levels)[:, None], 3, axis=1))
+    np.testing.assert_allclose(xyz[tri, 0], np.repeat(offsets[:, None], 3, axis=1))
+    np.testing.assert_allclose([row["area"] for row in surfaces], (1-offsets)**2/2)
+    assert [row["triangles"] for row in surfaces] == [1, 1, 1]
+    with pytest.raises(Error, match="invalid-isosurface"):
+        isosurfaces(topology, values, [1, 0, 0], .5, [300, 330], None)
+
+    section_points, section_tri, _, _, sections = parallel_sections(topology, values, [1, 0, 0], offsets, None)
+    np.testing.assert_allclose(section_points[section_tri, 0], xyz[tri, 0])
+    np.testing.assert_allclose([row["area"] for row in sections], [row["area"] for row in surfaces])
+    assert [row["position"] for row in sections] == list(offsets)
 
 
 def check_history(path):

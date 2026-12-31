@@ -15,14 +15,17 @@ function labels(scene: Manifest, frame: Frame, title: string) {
   const number = (value: number) => Number(value.toPrecision(6)).toString()
   const view = scene.mirrored ? 'Axisymmetric mirror' :
     scene.optical ? 'Optical surface' :
-    scene.cut ? scene.cut.level == null ? 'Cut plane' : 'Isosurface' : 'Surface'
+    scene.cut ? scene.cut.level == null ? 'Cut plane' : scene.cut.additionalLevels ? 'Isosurfaces' : 'Isosurface' : 'Surface'
   const context = [view]
   if (scene.section && scene.cut?.level == null && scene.cut) {
     const length = Math.hypot(...scene.cut.normal)
     const orientation = scene.cut.normal.map(value => number(value / length)).join(', ')
     context.push('Unit normal (' + orientation + '), offset ' + number(scene.section.offset) + ' m')
   }
-  if (scene.cut?.level != null && quantity) context.push('Level ' + number(scene.cut.level) + ' ' + quantity.unit)
+  if (scene.cut?.level != null && quantity) {
+    const levels = [scene.cut.level, ...(scene.cut.additionalLevels ?? [])]
+    context.push((levels.length > 1 ? 'Levels ' : 'Level ') + levels.map(number).join(', ') + ' ' + quantity.unit)
+  }
   if (quantity && 'time_s' in quantity) context.push('Time ' + number(quantity.time_s) + ' s')
   if (quantity && 'frequency_Hz' in quantity && quantity.frequency_Hz !== undefined)
     context.push(number(quantity.frequency_Hz) + ' Hz')

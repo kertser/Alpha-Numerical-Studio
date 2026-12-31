@@ -162,6 +162,10 @@ export function explain(e: unknown) {
     return 'Apply the range again to refresh the selection.'
   if (p?.error === 'invalid-face-topology')
     return 'The archive has no valid physical faces in this part of the mesh.'
+  if (p?.error === 'invalid-isosurface')
+    return 'Choose distinct levels inside the nodal range of the displayed three-dimensional field.'
+  if (p?.error === 'empty-section')
+    return 'The selected plane or level does not intersect the displayed domain. Choose another value.'
   if (p?.error === 'face-reference-geometry')
     return 'The reference must use the same CAD component and topology.'
   if (p?.error === 'openfoam-check-mesh-unavailable')

@@ -1263,13 +1263,14 @@ def record_flexure(rows):
 def record_isosurfaces(rows):
     for key in ("node:plot.isosurface", "register:L6"):
         rows[key].update(
-            state="Partially qualified", ui="Results > Isosurface > Apply level",
+            state="Partially qualified", ui="Results > Isosurface",
             implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx",
                             "web/src/ProjectPlot.tsx", "studio/engineering/plots.py"],
-            scientific="experiments/p3b2/test_projection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate",
-            interaction="experiments/p3d/design-review/cold-plate-isotherm.png",
-            limitation="One interior scalar level on a verified nodal volume. Linear tet4 or eight subcells "
-                       "per tet10, no higher-order reconstruction. Area refers to the displayed triangles.")
+            scientific="experiments/p3b2/test_projection.py and experiments/p3d/test_engineering_tutorials.py::test_cold_plate "
+                       "and experiments/p3d/test_plots.py::test_isosurfaces_keep_levels_areas_and_mesh_associations",
+            interaction="experiments/p3d/design-review/cold-plate-isotherm.png and experiments/p3d/design-review/cold-plate-isotherms.png",
+            limitation="Up to three interior levels of a single archived nodal scalar on fixed tetrahedra. "
+                       "Linear tet4 or eight subcells per tet10. Area refers to the displayed triangles.")
 
 
 def record_bulk_loss(rows):

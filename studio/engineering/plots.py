@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from . import fields, jobs
-from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, section_positions
+from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, isosurface_levels, section_positions
 from .storage import event
 
 
@@ -27,8 +27,9 @@ def validate(display):
             if display.plane.additional is not None:
                 require(display.plane.level is None and display.flow is None, "invalid-plane")
                 section_positions(display.plane.position, display.plane.additional)
-            if display.plane.level is not None:
-                require(not display.plane.contours and math.isfinite(display.plane.level), "invalid-isosurface")
+            if display.plane.level is not None or display.plane.additionalLevels:
+                require(not display.plane.contours, "invalid-isosurface")
+                isosurface_levels(display.plane.level, display.plane.additionalLevels)
             length = math.sqrt(sum(float(x) ** 2 for x in display.plane.normal))
             require(math.isfinite(length) and length > 1e-12, "invalid-plane")
         limits = display.limits
@@ -68,6 +69,7 @@ def saved_definition(db, project, plot, version):
 
 def plot_summary(plot, version, address, display):
     representation = ("Volume rendering" if display.get("volume") else
+                      "Isosurfaces" if (display.get("plane") or {}).get("additionalLevels") else
                       "Isosurface" if (display.get("plane") or {}).get("level") is not None else
                       "Parallel sections" if (display.get("plane") or {}).get("additional") else
                       "Section" if display.get("plane") else "Deformed surface" if display.get("deformation") else "Surface")
@@ -117,10 +119,13 @@ def execute(db, cmd):
         require(topo.sdim == 3 and fields.fixed_snapshot(source) and
                 (fluid is not None or source["quantity"]["selection"] == "all domains"), "invalid-plane")
     if cmd.display.plane and cmd.display.plane.level is not None:
+        additional = cmd.display.plane.additionalLevels
+        levels = isosurface_levels(cmd.display.plane.level, additional)
         scoped = (values[np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[fluid]]))]
                   if fluid is not None else values)
         require(topo.sdim == 3 and (fluid is not None or source["quantity"]["selection"] == "all domains") and
-                scoped.min() < cmd.display.plane.level < scoped.max(), "invalid-isosurface")
+                (not additional or fields.fixed_snapshot(source)) and
+                scoped.min() < min(levels) <= max(levels) < scoped.max(), "invalid-isosurface")
     if cmd.display.divisions or cmd.display.flow:
         section = cmd.display.plane
         dimension = record["dimension"]

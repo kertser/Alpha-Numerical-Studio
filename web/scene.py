@@ -16,15 +16,16 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
-from .projections import QUALITY_MODES, cut, isolines, metrics, parallel_sections
+from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, parallel_sections
 from .volume import sample_volume
 from pydantic import Field
 from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics,
-                                          section_positions)
+                                          isosurface_levels, section_positions)
 
 
 class Cut(Record):
     level: float | None = None
+    additionalLevels: list[float] | None = Field(default=None, min_length=1, max_length=2)
     normal: list[float] = Field(min_length=3, max_length=3)
     position: float = Field(gt=0, lt=1)
     additional: list[float] | None = Field(default=None, min_length=1, max_length=2)
@@ -231,6 +232,10 @@ def render_data(service: Service, request: Scene) -> bytes:
         require(request.cut.level is None and all(0 < position < 1 for position in request.cut.additional)
                 and not request.metric, "invalid-plane")
         positions = section_positions(request.cut.position, request.cut.additional)
+    levels = None
+    if request.cut and request.cut.additionalLevels is not None:
+        require(not (multiple or request.metric or request.cut.contours), "invalid-isosurface")
+        levels = isosurface_levels(request.cut.level, request.cut.additionalLevels)
     if request.difference:
         require(request.evaluation and not (request.optical or request.deformation or request.mirrored or
                 request.planar_flux or request.planar_velocity or request.sweep_review), "invalid-projection")
@@ -402,6 +407,8 @@ def render_data(service: Service, request: Scene) -> bytes:
             info["volumeGrid"], *volume_arrays = sample_volume(topo, temp, request.volume)
         if multiple:
             require(source and topo.sdim == 3 and fixed_snapshot(source), "invalid-plane")
+        if levels:
+            require(source and topo.sdim == 3 and fixed_snapshot(source), "invalid-isosurface")
         if request.cut and not source:
             require(request.cut.level is None and not request.cut.contours and not request.cut.outline and topo.sdim == 3,
                     "invalid-mesh-section")
@@ -474,6 +481,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                     xyz, tri, face, temp, info["sections"] = parallel_sections(topo, temp, c.normal, positions, region)
                     info["section"] = {key: value for key, value in info["sections"][0].items()
                                        if key not in ("triangles", "position")}
+                elif levels:
+                    xyz, tri, face, temp, info["isosurfaces"] = isosurfaces(topo, temp, c.normal, c.position, levels, region)
+                    info["section"] = {key: value for key, value in info["isosurfaces"][0].items() if key != "triangles"}
                 else:
                     xyz, tri, face, temp, info["section"], *overlay = cut(
                         topo, temp, c.normal, c.position, level=c.level, vectors=vectors, domain=region)
@@ -595,7 +605,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                     world="m", representation=(("Detector triangles" if request.optical.detector is not None else
                                                "Exterior optical triangles") if request.optical else
                                                   ("Native quality section" if request.metric else "Mesh section") if mesh_section else
-                                                  ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
+                                                  (("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
+                                                   + ("s" if levels else ""))
                                                   if request.cut and request.cut.level is not None else
                                                   "Scalar volume grid" if request.volume is not None else
                                                   "Parallel sections" if multiple else

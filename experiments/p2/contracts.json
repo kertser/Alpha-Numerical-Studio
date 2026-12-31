@@ -8750,6 +8750,30 @@
           "default": null,
           "title": "Additional"
         },
+        "additionalLevels": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Additionallevels"
+        },
         "contours": {
           "enum": [
             0,

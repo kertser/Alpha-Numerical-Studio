@@ -28,7 +28,15 @@ export type Geometry = {
   boundaries: number
   terminals: { ref: Entity; bounds_m: number[] }[]
 }
-export type Cut = { level?: number | null; normal: number[]; position: number; additional?: number[] | null; contours: number; outline: boolean }
+export type Cut = {
+  level?: number | null
+  additionalLevels?: number[] | null
+  normal: number[]
+  position: number
+  additional?: number[] | null
+  contours: number
+  outline: boolean
+}
 export type VolumeResolution = 32 | 48 | 64
 export type VolumeStyle = { opacity: number; floor: number }
 type VolumeGrid = {
@@ -264,6 +272,7 @@ export type Manifest = Geometry &
     }
     section?: Section
     sections?: (Section & { position: number; triangles: number })[]
+    isosurfaces?: { level: number; area: number; triangles: number }[]
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
@@ -455,6 +464,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     (m.cut &&
       ((!s && m.metric && !isQuality(m.metric)) ||
         m.cut.level !== expected.cut?.level ||
+        String(m.cut.additionalLevels ?? '') !== String(expected.cut?.additionalLevels ?? '') ||
         String(m.cut.additional ?? '') !== String(expected.cut?.additional ?? '') ||
         (m.cut.level != null && (!s || !m.volumeRange || !Number.isFinite(m.cut.level) ||
           !m.section || m.section.level !== m.cut.level || !(m.section.area > 0) || !Number.isFinite(m.section.area) ||
@@ -495,6 +505,17 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         slices.reduce((sum, slice) => sum + slice.triangles, 0) !== c)
       throw Error('Section identity mismatch')
   } else if (m.sections !== undefined) throw Error('Unexpected section metadata')
+  if (m.cut?.additionalLevels) {
+    const levels = [m.cut.level, ...m.cut.additionalLevels]
+    const surfaces = m.isosurfaces
+    const range = m.volumeRange
+    if (!range || !m.section || !surfaces || surfaces.length !== levels.length || levels.length < 2 || levels.length > 3 ||
+        new Set(levels).size !== levels.length || surfaces[0].area !== m.section.area ||
+        surfaces.some(({ level, area, triangles }, index) => level !== levels[index] || !(range[0] < level && level < range[1]) ||
+          !Number.isFinite(area) || area <= 0 || !Number.isSafeInteger(triangles) || triangles < 1) ||
+        surfaces.reduce((sum, surface) => sum + surface.triangles, 0) !== c)
+      throw Error('Isosurface identity mismatch')
+  } else if (m.isosurfaces !== undefined) throw Error('Unexpected isosurface metadata')
   if (
     s &&
     (s.run !== m.run ||

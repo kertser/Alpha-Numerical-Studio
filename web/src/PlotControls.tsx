@@ -138,11 +138,20 @@ export function PlotControls({
   }
   const bounds = manifest?.volumeRange
   const [levelText, editLevel] = useState<string>()
+  const [otherLevelTexts, editOtherLevels] = useState<string[]>()
+  const extraLevels = otherLevelTexts ?? layer.cut?.additionalLevels?.map(String) ?? []
   const nativeUnit = displayUnit(field?.unit || 'K')
-  function drawLevel(level: number) {
-    if (!Number.isFinite(level) || (bounds && !(bounds[0] < level && level < bounds[1])))
-      return notify('Enter a level strictly inside the nodal range.')
-    apply({ ...draft, level, additional: undefined, contours: 0, outline: iso == null || !!layer.cut?.outline })
+  const levelValue = (text: string) => text.trim() ? Number(text) : NaN
+  function drawLevels(level: number, others: number[]) {
+    apply({ ...draft, level, additionalLevels: others.length ? others : undefined,
+      additional: undefined, contours: 0, outline: iso == null || !!layer.cut?.outline })
+  }
+  function addLevel() {
+    if (!bounds) return
+    const entered = [Number(levelText ?? iso), ...extraLevels.map(levelValue)]
+    const knots = [...bounds, ...entered.filter(value => bounds[0] < value && value < bounds[1])].sort((a,b) => a-b)
+    const largest = knots.slice(1).reduce((index, end, i) => end - knots[i] > knots[index+1] - knots[index] ? i : index, 0)
+    editOtherLevels([...extraLevels, String(knots[largest]/2 + knots[largest+1]/2)])
   }
   const [offsetText, enterOffset] = useState<string>()
   const span = layer.cut?.normal.join() === draft.normal.join() ? s?.span_m : undefined
@@ -163,8 +172,7 @@ export function PlotControls({
     if (
       !c ||
       typeof c.position !== 'number' ||
-      Object.keys(c).some((k) => !['normal', 'position', 'additional', 'contours', 'outline', 'level'].includes(k)) ||
-      (c.level !== undefined && (!Number.isFinite(c.level) || c.contours !== 0)) ||
+      Object.keys(c).some((k) => !['normal', 'position', 'additional', 'contours', 'outline', 'level', 'additionalLevels'].includes(k)) ||
       !Array.isArray(c.normal) ||
       c.normal.length !== 3 ||
       !c.normal.every(Number.isFinite) ||
@@ -175,6 +183,22 @@ export function PlotControls({
     ) {
       notify('Choose a finite, nonzero normal and an interior position.')
       return
+    }
+    if (c.level != null || c.additionalLevels != null) {
+      if (c.level == null || c.contours !== 0 || c.additional || (c.additionalLevels != null &&
+          (!canAddSection || !Array.isArray(c.additionalLevels) || c.additionalLevels.length < 1 || c.additionalLevels.length > 2))) {
+        notify('Choose up to three levels on a fixed mesh.')
+        return
+      }
+      const levels = [c.level, ...(c.additionalLevels ?? [])]
+      if (levels.some(level => !Number.isFinite(level) || (bounds && !(bounds[0] < level && level < bounds[1])))) {
+        notify('Enter each level strictly inside the nodal range.')
+        return
+      }
+      if (new Set(levels).size !== levels.length) {
+        notify('Enter distinct isosurface levels.')
+        return
+      }
     }
     if (c.additional != null) {
       if (!canAddSection || c.level != null || !Array.isArray(c.additional) || c.additional.length < 1 || c.additional.length > 2 ||
@@ -191,6 +215,7 @@ export function PlotControls({
     notify('')
     enterOffset(undefined)
     editLevel(undefined)
+    editOtherLevels(undefined)
     change(c)
     update({ cut: c, scale })
   }
@@ -198,10 +223,12 @@ export function PlotControls({
     try {
       const data = await readScene(await client.scene(layer), layer)
       const velocity = data.m.cut && data.velocity
-      const series = data.m.sections
+      const isosurfaces = data.m.isosurfaces
+      const series = isosurfaces ?? data.m.sections
       let section = 0, end = series?.[0].triangles ?? 0
       const rows = [
-        (series ? 'section,offset_m,' : '') + 'triangle,domain,corner,x_m,y_m,z_m,' +
+        (isosurfaces ? 'isosurface,level,area_m2,field_sha256,mesh_sha256,' : series ? 'section,offset_m,' : '') +
+          'triangle,domain,corner,x_m,y_m,z_m,' +
           (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit) +
           (velocity ? ',vx_m_s,vy_m_s,vz_m_s' : ''),
       ]
@@ -209,7 +236,9 @@ export function PlotControls({
         const triangle = Math.floor(i / 3)
         if (series && triangle === end) end += series[++section].triangles
         rows.push([
-            ...(series ? [section + 1, series[section].offset] : []),
+            ...(isosurfaces ? [section + 1, isosurfaces[section].level, isosurfaces[section].area,
+              data.m.source!.field_hash, data.m.source!.mesh_hash]
+              : data.m.sections ? [section + 1, data.m.sections[section].offset] : []),
             triangle + 1,
             data.faces[triangle],
             (i % 3) + 1,
@@ -268,13 +297,14 @@ export function PlotControls({
                 >
                   Surface
                 </button>
-                <button aria-pressed={!!layer.cut && iso == null} onClick={() => apply({ ...defaultCut, level: undefined })}>
+                <button aria-pressed={!!layer.cut && iso == null}
+                  onClick={() => apply({ ...defaultCut, level: undefined, additionalLevels: undefined })}>
                   Cut plane
                 </button>
                 {bounds && (
                   <button aria-pressed={iso != null} disabled={bounds[0] === bounds[1]}
                     title={bounds[0] === bounds[1] ? 'The field is constant' : 'Show an equal-value surface inside this volume'}
-                    onClick={() => drawLevel(iso ?? bounds[0] / 2 + bounds[1] / 2)}>
+                    onClick={() => drawLevels(iso ?? bounds[0] / 2 + bounds[1] / 2, layer.cut?.additionalLevels ?? [])}>
                     Isosurface
                   </button>
                 )}
@@ -332,7 +362,7 @@ export function PlotControls({
                         new Blob([saveView(layer, style)], {
                           type: 'application/json',
                         }),
-                        'solution-cut-r' + layer.revision + '.json',
+                        (iso != null ? 'solution-isosurface-r' : 'solution-cut-r') + layer.revision + '.json',
                       )
                     }
                   >
@@ -468,16 +498,30 @@ export function PlotControls({
           </div>}
           {layer.cut && iso != null && (
             <>
-              <form className="row wrap" onSubmit={event => {
+              <form className="row wrap" aria-label="Isosurface levels" onSubmit={event => {
                 event.preventDefault()
-                drawLevel(levelText === undefined ? iso : levelText.trim() ? Number(levelText) : NaN)
+                drawLevels(levelText === undefined ? iso : levelValue(levelText), extraLevels.map(levelValue))
               }}>
                 <label>
                   Level ({nativeUnit})
                   <input type="number" step="any" required className="iso-value"
                     value={levelText ?? iso} onChange={e => { editLevel(e.target.value); notify('') }} />
                 </label>
-                <button type="submit">Apply level</button>
+                {extraLevels.map((text, index) => <div className="row" key={index}>
+                  <label>
+                    Level {index + 2} ({nativeUnit})
+                    <input type="number" step="any" required className="iso-value" value={text}
+                      onChange={({ currentTarget }) => {
+                        editOtherLevels(extraLevels.map((value, i) => i === index ? currentTarget.value : value))
+                        notify('')
+                      }} />
+                  </label>
+                  <button type="button" aria-label={'Remove level ' + (index + 2)}
+                    onClick={() => editOtherLevels(extraLevels.filter((_, i) => i !== index))}>Remove</button>
+                </div>)}
+                {canAddSection && extraLevels.length < 2 && <button type="button" disabled={!bounds}
+                  onClick={addLevel}>Add level</button>}
+                <button type="submit">{extraLevels.length ? 'Apply levels' : 'Apply level'}</button>
                 <label>
                   <input type="checkbox" checked={layer.cut.outline}
                     onChange={e => update({ cut: { ...layer.cut!, outline: e.target.checked } })} />
@@ -487,11 +531,16 @@ export function PlotControls({
               </form>
               {s && bounds && (
                 <output>
-                  {title} · {temperature(iso)} {displayUnit(unit)}　Area {displayUnits.number(s.area)} m²　· Nodal range{' '}
+                  {title}{!manifest?.isosurfaces && <> · {temperature(iso)} {displayUnit(unit)}　Area {displayUnits.number(s.area)} m²</>} · Nodal range{' '}
                   {bounds.map(displayUnits.number).join(' to ')} {nativeUnit} ·{' '}
-                  {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'} · Shaded
+                  {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
                 </output>
               )}
+              {manifest?.isosurfaces && <div className="row wrap" aria-label="Isosurface areas">
+                {manifest.isosurfaces.map(surface => <output key={surface.level}>
+                  {temperature(surface.level)} {displayUnit(unit)} · {displayUnits.number(surface.area)} m²
+                </output>)}
+              </div>}
             </>
           )}
           {layer.cut && iso == null && (

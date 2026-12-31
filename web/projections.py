@@ -153,16 +153,28 @@ def isolines(xyz, temp, tri, count):
 
 def parallel_sections(topo, values, normal, positions, domain):
     """Build all sections on one nodal field, retaining each plane's own measure."""
+    def planes():
+        for position in positions:
+            *geometry, stats = cut(topo, values, normal, position, domain=domain)
+            yield (*geometry, dict(stats, position=position))
+    return combine_surfaces(planes())
+
+
+def isosurfaces(topo, values, normal, position, levels, domain):
+    """Extract distinct levels from the same verified nodal projection."""
+    return combine_surfaces(cut(topo, values, normal, position, level=level, domain=domain) for level in levels)
+
+
+def combine_surfaces(surfaces):
     vertices, triangles, domains, scalars, sections = [], [], [], [], []
     point_count = 0
-    for position in positions:
-        xyz, tri, owners, temp, stats = cut(topo, values, normal, position, domain=domain)
+    for xyz, tri, owners, temp, stats in surfaces:
         require(point_count + len(xyz) <= 250000, "scene-limit")
         vertices.append(xyz)
         triangles.append(tri + point_count)
         domains.append(owners)
         scalars.append(temp)
-        sections.append(dict(stats, position=position, triangles=len(tri)))
+        sections.append(dict(stats, triangles=len(tri)))
         point_count += len(xyz)
     return (*map(np.concatenate, (vertices, triangles, domains, scalars)), sections)
 

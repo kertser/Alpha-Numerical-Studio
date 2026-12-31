@@ -102,6 +102,8 @@ export function ProjectPlot({
             position: cut.position,
             additional: cut.additional?.length === 2 ? [cut.additional[0], cut.additional[1]]
               : cut.additional?.length === 1 ? [cut.additional[0]] : undefined,
+            additionalLevels: cut.additionalLevels?.length === 2 ? [cut.additionalLevels[0], cut.additionalLevels[1]]
+              : cut.additionalLevels?.length === 1 ? [cut.additionalLevels[0]] : undefined,
             level: cut.level,
             contours: cut.contours === 8 ? 8 : 0,
             outline: cut.outline,
@@ -175,7 +177,9 @@ export function ProjectPlot({
               <option key={version} value={i}>
                 v{version} ·{' '}
                 {display.title && display.title + ' · '}
-                {display.volume ? 'Volume rendering' : display.plane?.level != null ? 'Isosurface · ' + display.plane.level : display.plane?.additional
+                {display.volume ? 'Volume rendering' : display.plane?.level != null
+                  ? (display.plane.additionalLevels ? 'Isosurfaces · ' : 'Isosurface · ') +
+                    [display.plane.level, ...(display.plane.additionalLevels ?? [])].join(', ') : display.plane?.additional
                   ? 'Parallel sections' : display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
                 {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
                 {display.flow && ' · ' + display.flow.mode}
