@@ -125,7 +125,8 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
           } })}
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
       <DomainOpticalProperties key={report.artifact} client={client} run={job.run} artifact={report.artifact}
-        wavelength={report.optical.wavelengths_nm} />
+        wavelength={report.optical.wavelengths_nm} edges={report.optical.edges_nm}
+        view={optical.medium} update={medium => update({ ...optical, medium })} />
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={optical} update={update} />
       <button type="button" onClick={() => chemistry()}>Analyze photochemistry…</button>

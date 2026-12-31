@@ -15,31 +15,72 @@ from . import optical_search
 from .contracts import Error, OpticalParameters, OpticalSearch, digest, require
 
 
-def archived_trace(blob, *, load_mesh=True):
+def trace_data(blob):
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         entries = [item for item in archive.infolist()
                    if item.filename.startswith("work/") and item.filename.endswith("/result.npz")]
         require(len(entries) == 1 and entries[0].file_size <= 64 << 20, "invalid-optical-archive")
-        optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])), load_mesh=load_mesh)
+        return archive.read(entries[0])
+
+
+def archived_trace(blob, *, load_mesh=True):
+    optical = OpticalResult.load(io.BytesIO(trace_data(blob)), load_mesh=load_mesh)
     optical.validate_physical()
     return optical
 
 
+def domain_absorption(scores, balance, domains, volumes):
+    """Group the extensive tallies within each native batch before estimating uncertainty."""
+    require(scores.ndim == 3 and scores.shape[:2] == balance.shape and scores.shape[-1:] == domains.shape
+            and domains.shape == volumes.shape and np.isfinite(volumes).all() and np.all(volumes > 0)
+            and np.all(scores >= 0), "invalid-optical-archive")
+    labels, indices = np.unique(domains, return_inverse=True)
+    volume = np.bincount(indices, weights=volumes)
+    grouped = np.array([[np.bincount(indices, weights=band, minlength=len(labels)) for band in batch]
+                        for batch in scores])
+    require(np.allclose(grouped.sum(axis=-1), balance, rtol=1e-8, atol=0), "invalid-optical-archive")
+    combined = grouped.sum(axis=1)
+    band_mean = grouped.mean(axis=0)
+    mean = combined.mean(axis=0)
+    if len(scores) > 1:
+        band_se = grouped.std(axis=0, ddof=1) / math.sqrt(len(scores))
+        se = combined.std(axis=0, ddof=1) / math.sqrt(len(scores))
+    else:
+        band_se = se = None
+    return {int(domain): dict(volume_m3=float(volume[i]), mean_W=float(mean[i]), band_W=band_mean[:, i].tolist(),
+                              se_W=float(se[i]) if se is not None else None,
+                              band_se_W=band_se[:, i].tolist() if band_se is not None else None)
+            for i, domain in enumerate(labels)}
+
+
 def medium_spectra(blob):
-    """Evaluate the archived media on the exact trace wavelengths."""
+    """Read coefficients and volume tallies on the exact archived mesh and wavelengths."""
     try:
-        result = archived_trace(blob, load_mesh=False)
+        data = trace_data(blob)
+        result = OpticalResult.load(io.BytesIO(data), load_mesh=False)
+        result.validate_physical()
+        # The archived cell mapping and vertices suffice for volumes. No
+        # adjacency, point locator or reconstructed VTK mesh is needed.
+        with np.load(io.BytesIO(data), allow_pickle=False) as saved:
+            domains, points, tetrahedra = saved["domains"], saved["points"], saved["tetrahedra"]
+        require(tetrahedra.ndim == 2 and tetrahedra.shape == (len(domains), 4)
+                and points.ndim == 2 and points.shape[1] == 3 and np.all(tetrahedra >= 0)
+                and np.all(tetrahedra < len(points)), "invalid-optical-archive")
+        vertices = points[tetrahedra]
+        volumes = np.abs(np.linalg.det(vertices[:, 1:] - vertices[:, :1])) / 6
+        power = domain_absorption(result.scores[..., 1], result.balances[..., 2], domains, volumes)
         records = result.metadata["case"]["materials"]
         losses = result.metadata["case"].get("metadata", {}).get("domain_loss", {})
-        require(records, "invalid-optical-archive")
+        require(records and set(map(int, records)) == set(power), "invalid-optical-archive")
         media = []
         for domain in sorted(map(int, records)):
             material = Material(**records[str(domain)])
             media.append(dict(domain=domain, label=material.name, provenance=material.provenance,
                               coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist(),
-                              loss=losses.get(str(domain))))
-        return dict(media=media)
-    except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
+                              loss=losses.get(str(domain)), absorbed=power[domain]))
+        return dict(media=media, emitted_band_W=result.balances[..., 0].mean(axis=0).tolist(),
+                    batches=len(result.scores), result_identity=result.identity())
+    except (IndexError, KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
         raise Error("invalid-optical-archive", reason=str(exc)) from exc
 
 

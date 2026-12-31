@@ -2,6 +2,8 @@ import { DesignForm, readDesign, type DesignOptions, type DesignResult } from '.
 import { useEffect, useState, useMemo } from 'react'
 import { SpectrumChart } from './OpticalSamples'
 import { EngineeringField } from './EngineeringForm'
+import { DomainAbsorption, type AbsorbedSpectrum } from './DomainAbsorption'
+import type { DomainOpticalView } from './opticalGrid'
 import { explain, type Client } from './api'
 import { parseLossRows } from './materials'
 import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contracts'
@@ -432,39 +434,63 @@ type MaterialSpectrum = {
   provenance: string
   loss?: Pick<OpticalLoss, 'quantity' | 'citation'> | null
   coefficients: [number, number, number, number][]
+  absorbed?: AbsorbedSpectrum
 }
-export function DomainOpticalProperties({ client, run, artifact, wavelength }: {
+type MediumReport = { media: MaterialSpectrum[]; emitted_band_W: number[]; result_identity: string; batches: number }
+
+export function DomainOpticalProperties({ client, run, artifact, wavelength, edges, view, update }: {
   client: Client
   run: string
   artifact: string
   wavelength: number[]
+  edges?: number[] | null
+  view?: DomainOpticalView
+  update?: (value: DomainOpticalView) => void
 }) {
-  const [selected, select] = useState('')
-  const [open, setOpen] = useState(false)
-  const [media, setMedia] = useState<MaterialSpectrum[]>()
+  const [local, setLocal] = useState<DomainOpticalView>({})
+  const settings = view ?? local
+  const open = !!settings.open
+  const [report, setReport] = useState<MediumReport>()
   const [issue, setIssue] = useState('')
   const [retry, retryLoad] = useState(0)
+  function patch(change: DomainOpticalView) {
+    if (update) update({ ...settings, ...change })
+    else setLocal({ ...settings, ...change })
+  }
   useEffect(() => {
-    if (!open || media) return
+    if (!open || report) return
     const request = new AbortController()
     setIssue('')
-    client.query<{ media: MaterialSpectrum[] }>({ op: 'optical-media', run, artifact }, request.signal)
-      .then(result => { if (!request.signal.aborted) setMedia(result.media) })
+    client.query<MediumReport>({ op: 'optical-media', run, artifact }, request.signal)
+      .then(result => { if (!request.signal.aborted) setReport(result) })
       .catch(reason => { if (!request.signal.aborted) setIssue(explain(reason)) })
     return () => request.abort()
-  }, [artifact, client, run, open, media, retry])
-  const domain = media?.find(medium => String(medium.domain) === selected) ?? media?.[0]
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+  }, [artifact, client, run, open, report, retry])
+  const domain = report?.media.find(medium => medium.domain === settings.domain) ?? report?.media[0]
+  return <details open={open} onToggle={event => {
+    if (open !== event.currentTarget.open) patch({ open: event.currentTarget.open })
+  }}>
     <summary>Domain optical properties</summary>
     {issue && <p role="alert">{issue} <button type="button" onClick={() => retryLoad(retry + 1)}>Retry</button></p>}
-    {open && !media && !issue && <p role="status">Reading archived material properties…</p>}
-    {domain && media && <><EngineeringField label="Optical domain">
-      <select value={domain.domain} onChange={event => select(event.target.value)}>
-        {media.map(medium => <option key={medium.domain} value={medium.domain}>
+    {open && !report && !issue && <p role="status">Reading archived material properties…</p>}
+    {domain && report && <><EngineeringField label="Optical domain">
+      <select value={domain.domain} onChange={event => patch({ domain: Number(event.target.value) })}>
+        {report.media.map(medium => <option key={medium.domain} value={medium.domain}>
           {medium.label} · Domain {medium.domain}
         </option>)}
       </select>
     </EngineeringField>
+    {domain.absorbed && <EngineeringField label="Domain report">
+      <select value={settings.absorption ? 'absorption' : 'properties'}
+        onChange={event => patch({ absorption: event.target.value === 'absorption' })}>
+        <option value="properties">Optical coefficients</option>
+        <option value="absorption">Volume absorption</option>
+      </select>
+    </EngineeringField>}
+    {settings.absorption && domain.absorbed ?
+      <DomainAbsorption key={domain.domain} run={run} artifact={artifact} identity={report.result_identity} domain={domain.domain}
+        absorbed={domain.absorbed} emitted={report.emitted_band_W} wavelength={wavelength} edges={edges} batches={report.batches}
+        band={settings.band ?? 0} select={band => patch({ band })} /> : <>
     <div className="scientificTable" role="region" aria-label="Domain optical spectrum" tabIndex={0}>
       <table>
         <thead><tr>
@@ -479,6 +505,7 @@ export function DomainOpticalProperties({ client, run, artifact, wavelength }: {
     </div>
     {domain.provenance && <p>Refractive index source · {domain.provenance}</p>}
     {domain.loss && <p>{domain.loss.quantity === 'kappa' ? 'Extinction' : 'Absorption'} source · {domain.loss.citation}</p>}
+    </>}
     </>}
   </details>
 }
@@ -552,7 +579,7 @@ export function OpticalReport({ report, source }: {
           </details>
         </section>
       ))}
-      {source && <DomainOpticalProperties key={source.artifact} {...source} wavelength={report.wavelengths_nm} />}
+      {source && <DomainOpticalProperties key={source.artifact} {...source} wavelength={report.wavelengths_nm} edges={report.edges_nm} />}
       <h4>Ray power balance</h4>
       {report.loss && (
         <p>

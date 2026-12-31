@@ -28,6 +28,13 @@ export type ChemicalVolume = Omit<Volume, 'quantity' | 'band'> & {
   band: null
 }
 
+export type DomainOpticalView = {
+  open?: boolean
+  domain?: number
+  absorption?: boolean
+  band?: number
+}
+
 export type OpticalView = {
   duration_s?: number
   threshold?: number
@@ -36,6 +43,7 @@ export type OpticalView = {
   history?: number | null
   sample?: number
   detector?: number
+  medium?: DomainOpticalView
   profileAxis?: number
   normal: number
   voxel: number[]

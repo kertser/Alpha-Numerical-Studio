@@ -484,6 +484,16 @@ def record_scoped_media_losses(rows):
             "retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open.")
 
 
+def record_domain_absorption(rows):
+    for key in ("node:results.optical", "node:raytrace.report", "register:O4"):
+        row = rows[key]
+        row["implementation"].append("web/src/DomainAbsorption.tsx")
+        row["interaction"] += " and experiments/p3d/design-review/domain-absorption.png"
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_domain_absorption_preserves_covariance_and_native_balance"
+        row["limitation"] += (" Optical domains expose absorbed power, power density, the emitted fraction and "
+                              "standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1908,6 +1918,7 @@ def inventory(main, extended, baseline):
     record_conforming_optical_media(ledger["rows"])
     record_saved_plot_views(ledger["rows"])
     record_scoped_media_losses(ledger["rows"])
+    record_domain_absorption(ledger["rows"])
     return ledger
 
 

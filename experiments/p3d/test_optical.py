@@ -22,6 +22,26 @@ def test_volume_errors_preserve_spatial_covariance():
     assert errors["slices"][1:] == [[0., 0.], [0.]]
 
 
+def test_domain_absorption_preserves_covariance_and_native_balance():
+    from studio.engineering.optical import domain_absorption
+
+    samples = np.array([[[1., 1., 2.], [2., 3., 0.]],
+                        [[2., 2., 0.], [1., 0., 4.]],
+                        [[3., 3., 0.], [0., 1., 2.]]])
+    labels = np.array([1, 7, 7])
+    volumes = np.array([.1, .2, .3])
+    balance = samples.sum(axis=-1)
+    result = domain_absorption(samples, balance, labels, volumes)
+    assert result[1]["mean_W"] == 3. and result[1]["se_W"] == 0.
+    assert result[1]["band_W"] == [2., 1.]
+    np.testing.assert_allclose(result[1]["band_se_W"], [1/np.sqrt(3), 1/np.sqrt(3)])
+    assert result[7]["mean_W"] == 6. and result[7]["se_W"] == 0.
+    assert result[7]["volume_m3"] == .5
+    assert domain_absorption(samples[:1], balance[:1], labels, volumes)[7]["se_W"] is None
+    with pytest.raises(Error, match="invalid-optical-archive"):
+        domain_absorption(samples, balance + 1, labels, volumes)
+
+
 @pytest.mark.parametrize("spectral_loss", [False, True], ids=["constant", "spectral"])
 def test_conforming_optical_media(tmp_path, spectral_loss):
     wavelengths = np.array([450., 550., 650.]) if spectral_loss else np.array([550.])
@@ -99,6 +119,9 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
         np.testing.assert_allclose(selected["coefficients"], np.column_stack(
             (np.full(len(weights), 1.5), absorption, np.zeros((len(weights), 2)))))
         assert all(np.count_nonzero(np.array(row["coefficients"])[:, 1]) == 0 for row in media if row != selected)
+        assert selected["absorbed"]["volume_m3"] == pytest.approx(.01*.012*.012)
+        assert selected["absorbed"]["mean_W"] == pytest.approx(result["balance"]["volume_absorbed_W"], rel=1e-10)
+        assert all(row["absorbed"]["mean_W"] == 0. for row in media if row != selected)
         if spectral_loss:
             assert selected["loss"] == {k: loss[k] for k in ("quantity", "citation")}
             for detector, expected in enumerate((transmitted, reflected)):
