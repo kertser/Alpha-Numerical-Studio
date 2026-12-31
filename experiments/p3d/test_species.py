@@ -10,6 +10,88 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
+def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity):
+    """Dirichlet eigenfunction solution after the two reservoirs are connected."""
+    length = .1
+    rate = velocity / diffusivity
+
+    def steady(positions):
+        return inlet + (outlet-inlet)*np.expm1(rate*positions)/np.expm1(rate*length)
+
+    if time is None:
+        return steady(x)
+    quadrature_points, weights = np.polynomial.legendre.leggauss(96)
+    positions = (quadrature_points + 1)*length/2
+    wavenumbers = np.pi*np.arange(1, 49)/length
+    half_rate = .5*rate
+    modes = np.sin(np.outer(wavenumbers, positions))
+    amplitudes = modes @ (weights*(initial-steady(positions))*np.exp(-half_rate*positions))
+    decay = np.exp(-diffusivity*(wavenumbers**2 + half_rate**2)*time)
+    return steady(x) + np.exp(half_rate*x)*(np.sin(np.outer(x,wavenumbers)) @ (amplitudes*decay))
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_independent_species_with_prescribed_transport_velocity(tmp_path, dimension):
+    with Service.blank(tmp_path / "countercurrent-tracers") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="100[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="100[mm]", d="20[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("tds")
+        a.edit("interface", kind="tds", second_species=True)
+        a.interface("stationary")
+        view = a.science()
+        x_faces = [[row["number"] for row in a.shape["entities"]["boundary"]
+                    if np.allclose([row["bounds"][0], row["bounds"][3]], x, atol=1e-9)] for x in (0, .1)]
+        settings = [(5, 3, 10, 1e-4, .003), (7, 11, 4, 4e-4, -.008)]
+
+        def assign(owner, kind, ids=None, **values):
+            a.edit("assign", kind=kind, build=a.shape["build"], species_interface=owner, numbers=ids or [], fields=values)
+
+        for item, (_, left, right, diffusivity, velocity) in zip(view["species"], settings, strict=True):
+            owner = item["node"]
+            vector = dict(ux=f"{velocity}[m/s]", uy="0")
+            if dimension == "3D":
+                vector["uz"] = "0"
+            assign(owner, "tds.tp", D=f"{diffusivity}[m^2/s]", **vector)
+            for ids, concentration in zip(x_faces, [left, right], strict=True):
+                assign(owner, "tds.conc", ids, c0=str(concentration))
+        a.size("5[mm]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        study = view["study"]
+
+        def verify(job, frame):
+            output = job["result"]["series"][frame] if frame is not None else job["result"]
+            source = output["source"]
+            for record, config in zip(output["fields"], settings, strict=True):
+                query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], frame=frame,
+                             mesh=record["mesh"], field=record["name"], checksum=record["hash"],
+                             name=record["name"], derived=False)
+                z = 0 if dimension == "2D" else .005
+                report = a.call("evaluate-analysis", spec=dict(kind="profile", source=query, count=41,
+                                start_m=[0, .01, z], end_m=[.1, .01, z]))
+                points = report["primary"]["samples"]
+                x = np.array([point["distance_m"] for point in points])
+                numeric = [point["value"] for point in points]
+                expected = channel_reference(x, source["quantity"].get("time_s"), *config)
+                np.testing.assert_allclose(numeric, expected, atol=.023 if frame is not None else .003, rtol=0)
+
+        stationary = run_job(a, "compute", study=study, mesh=mesh["run"])
+        verify(stationary, None)
+        a.edit("change-study", study=study, kind="time")
+        for item, (initial, *_) in zip(view["species"], settings, strict=True):
+            assign(item["node"], "tds.init", c0=str(initial))
+        a.edit("configure-time", study=study, interval="5[s]", outputs=4, substeps=20, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        transient = run_job(a, "compute", study=study, mesh=mesh["run"])
+        for frame in range(4):
+            verify(transient, frame)
+
+
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_independent_dissolved_species(tmp_path, dimension):
     """The same boundary holds different concentrations and the two flux laws use distinct diffusivities."""

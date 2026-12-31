@@ -3005,9 +3005,8 @@ def issues(state, model, refs=None):
             if unsupported:
                 issue(f"{ph.label} supports prescribed concentration, inward flux, symmetry and a source with zero reaction rate constant.",
                       "independent-species-input", node=unsupported)
-            if not transport.meta.get("configured") or variant_of(transport) != "supg" or any(
-                    facts.get(transport.tag, {}).get(key, {}).get("si", 0) != 0 for key in ("ux", "uy", "uz")):
-                issue(f"Set diffusivity with SUPG and zero velocity for {ph.label}.",
+            if not transport.meta.get("configured") or variant_of(transport) != "supg":
+                issue(f"Set diffusivity and a prescribed velocity with SUPG for {ph.label}.",
                       "independent-species-diffusion", node=transport, field="D")
             if not time and not any(n.kind == "tds.conc" for n in active_inputs):
                 issue(f"Prescribe an exterior concentration for {ph.label}.",
@@ -3503,12 +3502,12 @@ def inspect(state, model, db, revision):
     view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     if len(species) == 2:
-        restriction = "Two independent species in one domain, each with its own diffusivity and boundary conditions."
-        view["formulations"]["tds"].update(formulation="Diffusion · SUPG", restriction=restriction)
+        restriction = "Two independent species in one domain, each with its own diffusivity, prescribed velocity and boundary conditions."
+        view["formulations"]["tds"].update(formulation="Advection–diffusion · SUPG", restriction=restriction)
         for entry in view["physics"]:
             if entry["kind"] == "tds":
                 entry.update(studies=["stationary", "time"], dimensions=["2D", "3D"],
-                             formulation="Diffusion · SUPG", description=restriction)
+                             formulation="Advection–diffusion · SUPG", description=restriction)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
         for entry in view["physics"]:

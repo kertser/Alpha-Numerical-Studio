@@ -1947,7 +1947,7 @@ def record_independent_species(rows):
         row["limitation"] += (
             " Two independent species with separate diffusivities, concentration and inward flux conditions "
             "in one planar or 3D Elmer domain. Both concentration fields are archived."
-            " Multispecies convection, migration and coupled reaction laws remain open."
+            " Computed flow for multiple species, migration and coupled reaction laws remain open."
         )
     for key in (*keys, "node:tds.init", "node:tds.reac", "feature:tds.init", "feature:tds.reac"):
         row = rows[key]
@@ -1959,6 +1959,18 @@ def record_independent_species(rows):
             "inward flux and volumetric sources with a zero first-order rate constant. "
             "Time tables and fields carry the species identity."
         )
+
+
+def record_independent_species_convection(rows):
+    for key in ("node:physics.tds", "node:tds.tp", "feature:tds.tp", "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_species.py::test_independent_species_with_prescribed_transport_velocity"
+        row["interaction"] += " and experiments/p3d/design-review/countercurrent-input.png, countercurrent-result.png"
+        row["limitation"] = row["limitation"].replace(
+            " Multispecies convection, migration and coupled reaction laws remain open.",
+            " Computed flow for multiple species, migration and coupled reaction laws remain open.")
+        row["limitation"] += (" The two planar or 3D species accept independently prescribed constant transport velocities "
+                              "in stationary and transient Elmer SUPG. Both native concentration histories retain their separate field identities.")
 
 
 def record_species_comparison(rows):
@@ -2621,6 +2633,7 @@ def inventory(main, extended, baseline):
     record_profile_overlay(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
+    record_independent_species_convection(ledger["rows"])
     return ledger
 
 

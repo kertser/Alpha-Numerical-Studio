@@ -1794,10 +1794,12 @@ export function Science({
                     ×
                   </button>
                 </div>
-                {info.species && spec?.kind.startsWith('tds.') && (
-                  <EngineeringField label="Dissolved species">
-                    <select value={speciesId} disabled={!!form?.node}
-                      title={info.species.find((item) => item.node === speciesId)?.label}
+                {info.species && spec?.kind.startsWith('tds.') && (form?.node ? (
+                  <PropertyFacts rows={info.species.filter((item) => item.node === speciesId)
+                    .map((item) => ['Dissolved species', item.symbol + ' · ' + item.label])} />
+                ) : (
+                  <EngineeringField label="Dissolved species" stacked>
+                    <select value={speciesId}
                       onChange={(e) => {
                       setSpeciesId(e.target.value)
                       dirty(true)
@@ -1808,7 +1810,7 @@ export function Science({
                       ))}
                     </select>
                   </EngineeringField>
-                )}
+                ))}
                 {spec?.kind === 'cd.er' && (
                   <>
                     <label>
@@ -2043,7 +2045,7 @@ export function Science({
                       ? `Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same ${planar ? 'edges' : 'faces'}. The potential gradient drives migration without feedback from the species.`
                       : spec.variant?.startsWith('flow_')
                         ? 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
-                        : info.species ? 'Set the diffusivity for this species. Independent diffusion uses SUPG and zero velocity.'
+                        : info.species ? 'Set the diffusivity and prescribed transport velocity for this species. A zero velocity gives diffusion.'
                           : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}
                   </p>
                 )}
