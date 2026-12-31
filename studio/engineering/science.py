@@ -523,6 +523,19 @@ def has_import(model):
                for node in component.child("geometry").walk())
 
 
+def imported_conduction(model, scope):
+    component = model.component
+    studies = model.studies()
+    imports = [node for node in component.child("geometry").walk() if node.kind == "geom.import"]
+    return (component.get("sdim") == "3D" and not scope.get("assembly") and len(scope["entities"]["domain"]) == 1
+            and all(node.get("file").endswith((".step", ".stp")) for node in imports)
+            and len(studies) == 1 and studies[0].get("backend", "elmer") == "elmer"
+            and [step.kind for step in builder.study_steps(studies[0])] == ["study.stationary"]
+            and not builder.study_sweep(studies[0])
+            and [node.kind for node in builder.physics_nodes(model)] == ["physics.ht"]
+            and not component.child("physics.ht").child("ht.fluid"))
+
+
 def is_assembly(model):
     geom = model.component.child("geometry")
     return geom.child("geom.finalize").get("action") == "none"
@@ -2555,8 +2568,9 @@ def issues(state, model, refs=None):
             issue(f"Enable {node.label} before solving.", "disabled-physics", node=node, command="enable")
         return problems
 
-    if has_import(model) and not (comp.get("sdim") == "3D" and (foam_study(model) or comp.child("physics.optics"))):
-        issue("Use Ray Tracing or a 3D OpenFOAM Foundation flow study to solve on this CAD import.",
+    if has_import(model) and not (comp.get("sdim") == "3D" and
+                                  (foam_study(model) or comp.child("physics.optics") or imported_conduction(model, scope))):
+        issue("Use stationary Heat Transfer in Solids on one 3D STEP body, Ray Tracing or 3D OpenFOAM Foundation for this CAD import.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):

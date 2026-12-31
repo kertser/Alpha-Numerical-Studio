@@ -219,7 +219,7 @@ class Mesher:
     def _has_flow(self) -> bool:
         return any(c.kind == "physics.spf" and c.enabled for c in self.comp.children)
 
-    def run(self, progress=None, *, geometry_builder=GeometryBuilder) -> MeshResult:
+    def run(self, progress=None, *, geometry_builder=GeometryBuilder, optimize_high_order=False) -> MeshResult:
         import gmsh
         t0 = time.time()
         with session("mesh"):
@@ -315,7 +315,7 @@ class Mesher:
             gmsh.option.setNumber("Mesh.Optimize", 1 if mn.get("optimize", True) else 0)
             gmsh.option.setNumber("Mesh.ElementOrder", 1)
             gmsh.option.setNumber("Mesh.SecondOrderLinear", 0)
-            gmsh.option.setNumber("Mesh.HighOrderOptimize", 0)
+            gmsh.option.setNumber("Mesh.HighOrderOptimize", 2 if optimize_high_order else 0)
             lv = levels_for(sd)
             # resolution of narrow regions = approximate number of element layers across a domain's thinnest
             # side (COMSOL reference manual); below 1 it does not force refinement

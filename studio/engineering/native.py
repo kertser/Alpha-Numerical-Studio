@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studio.core import geometry, meshing, project
+from studio.core import geometry, meshing, project, units
 from studio.core.results import Topology
 
 from . import domain, evidence, fields, jobs, meridian, science, formulations, thermal
@@ -85,11 +85,15 @@ def reservation(db, cmd, model, state):
                     inputs=science.evaluate(model), optical=step.meta["optical"],
                     topology=science.current(state, model)["inventory"])
     require(not model.component.child("physics.optics"), "independent-optical-mesh")
-    require(not science.has_import(model), "import-meshing-requires-supported-study")
     common = inputs(model, state)
+    imported = science.has_import(model)
+    if imported:
+        require(science.imported_conduction(model, state["science"]), "import-meshing-requires-supported-study")
+        common["isolated_import"] = True
     if cmd.op == "generate-mesh":
         require(cmd.component == common["component"], "wrong-component")
-        return dict(**common, op="mesh", study=None, profile=None, policy="native Gmsh")
+        return dict(**common, op="mesh", study=None, profile=None,
+                    policy="isolated CAD tetrahedra" if imported else "native Gmsh")
     issues = science.issues(state, model)
     require(not issues, "incomplete-model", diagnostics=issues)
     require(cmd.study == state["ids"][model.studies()[0].tag], "missing-study")
@@ -133,31 +137,43 @@ def validate(mesh):
     return sorted(worst, key=lambda v: v["quality"])[:5]
 
 
-def build(root, model, state, intent, *, remesh=False):
+def build(root, model, state, intent, *, remesh=False, fds=()):
     import gmsh
+    from . import cad
     from .cad_worker import entity
     scope = state["science"]
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     require(all(intent[k] == v for k, v in inputs(model, state).items()), "input-mismatch")
+    imported = science.has_import(model)
+    require(imported == bool(intent.get("isolated_import")), "input-mismatch")
+    if imported:
+        require(not remesh and science.imported_conduction(model, scope), "import-meshing-requires-supported-study")
     if intent["op"] == "mesh" or remesh:
-        mesh = meshing.build_mesh(model)
+        mesh = cad.tetrahedral_mesh(root, state, model, fds, order=2) if imported else meshing.build_mesh(model)
     else:
         require(not science.issues(state, model), "incomplete-model")
         with transaction(root, False) as db:
             row = mesh_row(db, intent["mesh_run"], intent["mesh_key"])
             require(digest(row["artifact"]) == intent["mesh_artifact"], "artifact-mismatch")
             topo = Topology(io.BytesIO(row["artifact"]))
-        geo = geometry.build_geometry(model, display=False)
+            if imported:
+                require(decode(row["intent"]).get("isolated_import") is True, "mesh-import-provenance")
+                cad.assets(db, state)
+        geo = cad.reviewed_geometry(scope, topo) if imported else geometry.build_geometry(model, display=False)
         require(geo.scale == topo.scale and geo.unit == topo.unit, "mesh-units")
         mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd, topo.quality,
                                   topo.point_nodes, geometry=geo, order=topo.order)
         mesh.stats = decode(row["result"])["stats"]
     geo = mesh.geometry
-    groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
-              for level in scope["entities"]}
-    require(digest(groups) == intent["topology"], "stale-topology")
-    if pair := scope.get("assembly"):
-        require(science.qualified_assembly_pair(geo.pairs, groups, geo.sdim, geo.scale) == pair, "stale-topology")
+    if imported:
+        unit = model.component.child("geometry").get("unit")
+        require(mesh.unit == unit and mesh.scale == units.unit_info(unit)[0], "mesh-units")
+    else:
+        groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
+                  for level in scope["entities"]}
+        require(digest(groups) == intent["topology"], "stale-topology")
+        if pair := scope.get("assembly"):
+            require(science.qualified_assembly_pair(geo.pairs, groups, geo.sdim, geo.scale) == pair, "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
     monitored_nodes = set()

@@ -8,6 +8,59 @@ from studio.engineering.service import Service
 from studio.engineering.contracts import Error
 
 
+def test_stationary_conduction_on_reviewed_step(tmp_path):
+    import numpy as np
+
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+
+    cad = tmp_path / "drilled-spreader.step"
+    with geometry.session("STEP fixture") as gmsh:
+        gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
+        occ = gmsh.model.occ
+        bar = occ.addBox(0, 0, 0, 40, 12, 12)
+        bore = occ.addCylinder(0, 6, 6, 40, 0, 0, 2)
+        occ.cut([(3, bar)], [(3, bore)])
+        occ.synchronize()
+        gmsh.write(str(cad))
+
+    with Service.blank(tmp_path / "drilled-spreader") as service:
+        a = Author(service)
+        component = a.edit("component", dimension="3D")
+        a.edit("configure", node=component, fields=dict(unit="mm"))
+        a.insert("import", file=upload(a, cad.read_bytes()))
+        a.prepare()
+        cad.unlink()
+        assert len(a.shape["entities"]["domain"]) == 1
+        a.interface("ht")
+        a.interface("stationary")
+        a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
+        for x, temperature in [(0., 320), (.04, 300)]:
+            face, = (row["number"] for row in a.shape["entities"]["boundary"]
+                     if np.allclose(np.array(row["bounds"])[[0, 3]] * a.shape["scale"], x, atol=1e-9))
+            a.assign("ht.temperature", [face], T0=f"{temperature}[K]")
+        a.assign("mesh.size", hmax="4[mm]", hmin="0.45[mm]", hcurve="0.35")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["intent"]["isolated_import"] and mesh["result"]["asset"]["order"] == 2
+        assert mesh["result"]["asset"]["unit"] == "mm"
+        solved = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        assert solved["intent"]["isolated_import"]
+        result = solved["result"]
+        field = next(row for row in result["fields"] if row["name"] == "temperature")
+        source = dict(run=solved["run"], revision=solved["revision"], artifact=result["source"]["artifact"],
+                      field=field["name"], mesh=field["mesh"], name=field["name"], derived=False, checksum=field["hash"])
+        profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=41,
+                         start_m=[0., .003, .006], end_m=[.04, .003, .006]))
+        samples = profile["primary"]["samples"]
+        np.testing.assert_allclose([row["value"] for row in samples],
+                                   [320-500*row["distance_m"] for row in samples], atol=1e-5, rtol=0)
+        assert result["values"]["volume_mean"] == pytest.approx(310, abs=1e-5)
+        a.edit("change-study", study=view["study"], kind="time")
+        assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
+
+
 @pytest.mark.parametrize(("dimension", "axis", "length", "conductivity"), [
     ("2D", 1, .05, 5.),
     ("3D", 0, .10, 20.),

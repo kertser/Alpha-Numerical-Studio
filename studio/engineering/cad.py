@@ -32,11 +32,11 @@ def assets(db, state):
     return blobs
 
 
-def tetrahedral_mesh(root, state, model, fds):
+def tetrahedral_mesh(root, state, model, fds, *, order=1):
     """Mesh the reviewed CAD in the isolated kernel process used for viewport evaluation."""
     import numpy as np
 
-    from studio.core import geometry, meshing
+    from studio.core import meshing
     from studio.core.results import Topology
 
     scope = state["science"]
@@ -50,7 +50,7 @@ def tetrahedral_mesh(root, state, model, fds):
         cmd = [sys.executable, "-m", "studio.engineering.cad_worker", temp,
                str(result.fileno()), str(progress.fileno())]
         try:
-            completed = subprocess.run(cmd, input=encode([snapshot, {"op": "tetrahedral-mesh"}]).encode(),
+            completed = subprocess.run(cmd, input=encode([snapshot, {"op": "tetrahedral-mesh", "order": order}]).encode(),
                                        pass_fds=(result.fileno(), progress.fileno(), *fds),
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                        timeout=45, env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
@@ -69,12 +69,13 @@ def tetrahedral_mesh(root, state, model, fds):
     require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
     topo = Topology(io.BytesIO(raw[4+size:]))
     groups = scope["entities"]
-    require(topo.sdim == 3 and topo.order == 1 and set(topo.bulk) == {1}
+    require(topo.sdim == 3 and topo.order == order and set(topo.bulk) == {1}
             and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
             and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000
             and np.isfinite(topo.nodes).all() and math.isfinite(topo.scale) and 0 < topo.scale,
             "invalid-cad-mesh")
-    for blocks, family, width in ((topo.bulk, 4, 4), (topo.bnd, 2, 3)):
+    families = ((4, 4), (2, 3)) if order == 1 else ((11, 10), (9, 6))
+    for blocks, (family, width) in zip((topo.bulk, topo.bnd), families, strict=True):
         for entries in blocks.values():
             require(len(entries) == 1, "invalid-cad-mesh")
             kind, conn = entries[0]
@@ -84,19 +85,33 @@ def tetrahedral_mesh(root, state, model, fds):
     cells = len(topo.bulk[1][0][1])
     q = topo.quality.get(1)
     require(q is not None and q.shape == (cells,) and np.isfinite(q).all()
-            and 0 < q.min() <= q.max() <= 1 + 8*np.finfo(float).eps,
+            and q.max() <= 1 + 8*np.finfo(float).eps,
             "invalid-cad-mesh")
+    require(q.min() > 0, "invalid-curved-mesh-quality" if order == 2 else "invalid-cad-mesh",
+            minimum=float(q.min()))
     topo.quality[1] = np.minimum(q, 1.)
+    geo = reviewed_geometry(scope, topo)
+    mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
+                              topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
+    mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=order,
+                      types={"Tetrahedron" if order == 1 else "Tetrahedron 10": cells},
+                      min_quality=float(q.min()), mesher="Gmsh")
+    if order == 2:
+        mesh.stats.update(avg_quality=float(q.mean()), boundary_elements=sum(len(entries[0][1]) for entries in topo.bnd.values()))
+    return mesh
+
+
+def reviewed_geometry(scope, topo):
+    from studio.core import geometry
+
+    groups = scope["entities"]
+    require(digest(groups) == scope["inventory"], "stale-topology")
     geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, tuple(groups["domain"][0]["bounds"]))
     geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
     for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):
         setattr(geo, attr, {level: {item["number"]: item[key] for item in rows} for level, rows in groups.items()})
     geo.named = {name: (item["level"], item["numbers"]) for name, item in scope["named"].items()}
-    mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
-                              topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
-    mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=1, types={"Tetrahedron": cells},
-                      min_quality=float(q.min()), mesher="Gmsh")
-    return mesh
+    return geo
 
 class Evaluator:
     def __init__(self):

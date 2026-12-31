@@ -1677,6 +1677,12 @@ The stationary 80 mm duct passed the same native assertions on both versions wit
 
 Chromium switched the [imported STEP study](design-review/foundation-13-step-study.png) from Foundation 13 to 14 and back. Each commit cleared its applied draft before exposing the saved revision. A page reload preserved the bound version and reopened the archived native boundary measurements, including at a compact viewport, without another solve.
 
+### Stationary Elmer conduction on an imported STEP solid
+
+A single 3D STEP solid can use stationary Heat Transfer in Solids. The isolated CAD worker builds and optimizes curved Tet10 elements. The native handoff checks the inventory, original asset digest, mm units, topology, positive minSICN and archived mesh digest. The solver reads the verified mesh and reviewed geometry inventory from the project. Unsupported studies report their scope in preflight. The existing isolated Tet4 handoff produced the original boundary groups in a separate compatibility check. [Gmsh high-order meshing](https://gmsh.info/doc/texinfo/gmsh.html#Other-mesh-commands)
+
+The [imported control](design-review/step-conduction-import.png) is a 40 mm bar drilled along its axis. Its coarse curvature mesh was rejected for inverted elements. Resolving the bore produced 8,383 quadratic tetrahedra with minimum minSICN 0.26423. The stationary Elmer [solution](design-review/step-conduction-result.png) gave 309.999997 K as the volume mean. The [axial profile](design-review/step-conduction-profile.png) differed from the 320–300 K analytical line by at most 3.04 × 10⁻⁶ K. Outward heat rates were −0.65717033 and +0.65717026 W, against ±0.65716815 W from the CAD area and conductivity. Chromium inspected the import, opened the field and exported the checked profile at widths down to 825 px. Imported transient conduction and multiple Elmer bodies remain open.
+
 ### Orthotropic solid heat conduction
 
 The [material editor](design-review/directional-thermal-material.png) switches between scalar conductivity and a model-aligned orthotropic tensor. It keeps both definitions in the project. The native Elmer material uses a 2 × 2 tensor in a planar solid and a 3 × 3 tensor in a spatial solid. The same tensor determines the native heat-flux result. The current formulation uses positive constant axis values and Cartesian solid domains. [Elmer Models Manual](https://www.nic.funet.fi/pub/sci/physics/elmer/doc/ElmerModelsManual.pdf#page=8)

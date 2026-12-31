@@ -1214,6 +1214,25 @@ def record_cad_authoring(rows):
     rows["register:G4"]["interaction"] = "experiments/p3d/design-review/partition-editor.png, partition-interface.png"
 
 
+def record_step_conduction(rows):
+    source = "experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step"
+    screenshots = ("experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, "
+                   "step-conduction-profile.png")
+    implementation = ["studio/engineering/cad.py", "studio/engineering/cad_worker.py", "studio/engineering/native.py"]
+    scope = ("One imported STEP solid with isolated Gmsh Tet10 meshing and stationary Elmer heat conduction. "
+             "The curved bore, end-face conditions, units and original mesh association survive the native handoff. "
+             "Transient and multi-body imported Elmer studies remain open.")
+    for key, ui in (("node:geom.import", "Geometry > Import"), ("node:mesh.ftet", "Mesh > Generate mesh")):
+        rows[key].update(state="Partially qualified", ui=ui, scientific=source, interaction=screenshots,
+                         implementation=implementation.copy(), limitation=scope)
+    for key in ("register:G7", "node:physics.ht"):
+        row = rows[key]
+        row["scientific"] += " and " + source
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], *implementation]))
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + screenshots
+        row["limitation"] += " " + scope
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2600,6 +2619,7 @@ def inventory(main, extended, baseline):
     record_archived_selection_analysis(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
+    record_step_conduction(ledger["rows"])
     record_composed_selections(ledger["rows"])
     record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])

@@ -208,7 +208,7 @@ def perform(root, run, fds):
             execution["mesh_artifact"] = mesh_result["artifact"]
         elif prepared and not tracing and not foam_run:
             from . import native
-            mesh = native.build(root, model, state, intent)
+            mesh = native.build(root, model, state, intent, fds=fds)
         elif not prepared:
             require(intent["protocol"] == evidence.PROTOCOL and domain.inputs(model) == intent["inputs"],
                     "input-mismatch")

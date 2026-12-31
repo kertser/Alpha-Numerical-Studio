@@ -3468,6 +3468,7 @@ export function Science({
                       <p key={k}>
                         {v === 'invalid-injection'
                           ? 'Check the seed point or choose an inlet with positive inward flow.'
+                          : v === 'invalid-curved-mesh-quality' ? explain({ error: v })
                           : v === 'empty-mode'
                             ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
                             : v === 'openfoam-not-converged'

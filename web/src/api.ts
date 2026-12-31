@@ -149,6 +149,8 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'acoustic-axis-regularity')
     return 'Move the boundary condition away from X = 0. At the symmetry axis, the pressure has zero radial gradient.'
+  if (p?.error === 'invalid-curved-mesh-quality')
+    return 'The curved mesh contains inverted or degenerate elements. Reduce the minimum size or refine the nearby curved boundaries.'
   if (p?.error === 'thermal-time-table' || p?.error === 'species-time-table' || p?.error === 'structural-time-table')
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'

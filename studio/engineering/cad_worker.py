@@ -336,18 +336,20 @@ def main():
             restrict()
         if cmd.get("op") == "tetrahedral-mesh":
             model = domain.model_at(state)
+            order = cmd.get("order", 1)
+            require(order in (1, 2), "invalid-cad-mesh")
 
             def create_builder(model, geom, overrides):
                 gb = Builder(model, geom, overrides)
                 gb.state, gb.ids, gb.imports, gb.failed = state, state["ids"], [], None
                 return gb
 
-            mesh = meshing.Mesher(model).run(geometry_builder=create_builder)
+            mesh = meshing.Mesher(model).run(geometry_builder=create_builder, optimize_high_order=order == 2)
             geo = mesh.geometry
             groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
                       for level in state["science"]["entities"]}
             require(digest(groups) == state["science"]["inventory"], "stale-topology")
-            require(mesh.sdim == 3 and mesh.order == 1 and len(mesh.nodes) <= 100000
+            require(mesh.sdim == 3 and mesh.order == order and len(mesh.nodes) <= 100000
                     and sum(len(c) for items in mesh.bulk.values() for _, c in items) <= 100000,
                     "tetrahedral-mesh-limit")
             buffer = io.BytesIO()
