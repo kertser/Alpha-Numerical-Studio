@@ -3,7 +3,7 @@ import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis,
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
-import type { WallAnalysisReport } from './WallAnalysis'
+import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
@@ -181,7 +181,8 @@ export function lineSummary(report: AnalysisReport) {
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
   if (report.kind === 'wall') {
     const data = report.faces
-    const title = report.quantity === 'y_plus' ? 'Wall y+' : 'Shear magnitude (Pa)'
+    const title = report.quantity === 'shear' ? 'Shear magnitude (Pa)' : report.quantity === 'y_plus' ? 'Wall y+' :
+      wallQuantity[report.quantity] + (report.unit === '1' ? '' : ' ('+report.unit+')')
     if (!data) return {
       headings: ['Boundary', 'Statistic', title],
       rows: Object.entries(report.statistics).map(([key, value]) => [report.boundary, key, value]),
@@ -355,7 +356,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     report.kind === 'distribution' ? '<h2>Nodal statistics</h2>' +
       htmlTable('Nodal statistics', ['Statistic', 'Value'], distributionRows(report), true) :
     report.kind === 'wall' ? `<h2>Wall ${report.boundary}</h2><p>${report.count} faces · ${report.measure} ${escape(report.measure_unit)}</p>` +
-      htmlTable('Wall statistics', ['Statistic', 'Value (' + report.unit + ')'],
+      (report.density_kg_m3 != null ? '<p>Archived density ' + report.density_kg_m3 + ' kg/m³</p>' : '') +
+      (report.reference_speed_m_s != null ? '<p>Reference speed ' + report.reference_speed_m_s + ' m/s · Dynamic pressure ' +
+        report.reference_pressure_Pa + ' Pa</p>' : '') +
+      htmlTable('Wall statistics', ['Statistic', report.unit === '1' ? 'Value' : 'Value (' + report.unit + ')'],
         [['Minimum', report.statistics.minimum], ['Weighted mean', report.statistics.mean], ['Maximum', report.statistics.maximum]], true) :
     lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p>' +
       htmlTable('Line statistics', ['Statistic', ...lines.rows.map(row => row.name)],
@@ -461,6 +465,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
+    if (report.kind === 'wall' && report.density_kg_m3 != null) {
+      origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
+      values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
+    }
     if (report.kind === 'distribution') {
       origin.push('Field', 'Quantity', ...distributionRows(report).map(([k]) => k))
       values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',

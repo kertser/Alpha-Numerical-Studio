@@ -4118,8 +4118,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-profile.png and experiments/p3d/design-review/wall-traction-map.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-profile.png and experiments/p3d/design-review/wall-traction-map.png and experiments/p3d/design-review/wall-friction.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
@@ -4131,7 +4131,7 @@
     "studio/engineering/wall_results.py",
     "web/src/WallAnalysis.tsx"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open. Face-resolved friction velocity uses the archived fluid density. Skin-friction magnitude uses an explicit reference speed. The saved query and exports retain the speed and source, and averages use the native face measures."
   },
   "node:results.tables": {
    "main": {
@@ -18607,8 +18607,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-friction.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18620,9 +18620,11 @@
     "web/src/FlowBackend.tsx",
     "studio/core/backends/openfoam/walls.py",
     "studio/engineering/foam.py",
-    "web/src/WallDiagnostics.tsx"
+    "web/src/WallDiagnostics.tsx",
+    "studio/engineering/wall_results.py",
+    "web/src/WallAnalysis.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open. Face-resolved friction velocity uses the archived fluid density. Skin-friction magnitude uses an explicit reference speed. The saved query and exports retain the speed and source, and averages use the native face measures."
   },
   "node:spf.inlet": {
    "main": {
@@ -23040,8 +23042,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-friction.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -23053,9 +23055,11 @@
     "web/src/FlowBackend.tsx",
     "studio/core/backends/openfoam/walls.py",
     "studio/engineering/foam.py",
-    "web/src/WallDiagnostics.tsx"
+    "web/src/WallDiagnostics.tsx",
+    "studio/engineering/wall_results.py",
+    "web/src/WallAnalysis.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps of the final output. An interactive map supports up to 24,000 faces on a selected wall. Time histories and replay for earlier archives remain open. Face-resolved friction velocity uses the archived fluid density. Skin-friction magnitude uses an explicit reference speed. The saved query and exports retain the speed and source, and averages use the native face measures."
   },
   "feature:spf.inlet": {
    "main": {

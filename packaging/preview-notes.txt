@@ -33,3 +33,5 @@ Add saved spatial views to project reports. Each figure uses the archived field 
 Isolate internal or exterior OpenFOAM faces by an angle or skewness range. Pick a face on the map to see its native cell geometry.
 
 Assign a discrete line spectrum or sampled spectral density to each optical source. Inspect and export the archived source powers by wavelength or band.
+
+Evaluate wall friction velocity and skin-friction magnitude on archived Foundation results. Save the chosen reference speed with the analysis.

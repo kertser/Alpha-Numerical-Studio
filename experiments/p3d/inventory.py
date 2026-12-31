@@ -433,6 +433,18 @@ def record_wall_face_maps(rows):
             "Time histories and replay for earlier archives remain open.")
 
 
+def record_wall_friction(rows):
+    for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/wall_results.py", "web/src/WallAnalysis.tsx"]))
+        row["interaction"] += " and experiments/p3d/design-review/wall-friction.png"
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_rans"
+        row["limitation"] += (" Face-resolved friction velocity uses the archived fluid density. "
+                              "Skin-friction magnitude uses an explicit reference speed. The saved query and exports "
+                              "retain the speed and source, and averages use the native face measures.")
+
+
 def record_illustrated_reports(rows):
     row = rows["node:export.report"]
     row["implementation"] += ["web/src/analysisFigures.tsx", "web/src/AnalysisWorkbench.tsx"]
@@ -1989,6 +2001,7 @@ def inventory(main, extended, baseline):
     record_project_report(ledger["rows"])
     record_native_wall_results(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
+    record_wall_friction(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])
     record_saved_plot_views(ledger["rows"])

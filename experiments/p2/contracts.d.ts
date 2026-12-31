@@ -1252,7 +1252,8 @@ export type Percent = number;
 export type ThroughCell = number | null;
 export type Boundary = number;
 export type Kind10 = "wall";
-export type Quantity3 = "shear" | "y_plus";
+export type Quantity3 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
+export type ReferenceSpeedMS = number | null;
 /**
  * @maxItems 512
  */
@@ -2653,6 +2654,7 @@ export interface WallAnalysis {
   boundary: Boundary;
   kind: Kind10;
   quantity: Quantity3;
+  reference_speed_m_s?: ReferenceSpeedMS;
   source: AnalysisRun;
 }
 export interface IntegralAnalysis {

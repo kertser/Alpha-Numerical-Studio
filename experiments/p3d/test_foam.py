@@ -430,5 +430,26 @@ def test_rans(tmp_path, version, closure):
         control.assert_channel_friction(closure, result, dean_band=dean_band)
         control.assert_first_cell(closure, result)
         control.assert_wall_range(closure, result)
+        if "foamPostProcess" in job["intent"]["profile"]:
+            saved_address = {key: job["result"]["source"][key] for key in ("run", "revision", "artifact")}
+            query = dict(kind="wall", source=saved_address, boundary=2)
+            shear = a.call("evaluate-analysis", spec=dict(query, quantity="shear"))
+            velocity = a.call("evaluate-analysis", spec=dict(query, quantity="friction_velocity"))
+            cf = a.call("evaluate-analysis", spec=dict(query, quantity="skin_friction", reference_speed_m_s=result["ub"]))
+            density = wall["density_kg_m3"]
+            assert velocity["density_kg_m3"] == density and velocity["unit"] == "m/s"
+            assert velocity["face_hash"] == shear["face_hash"] == cf["face_hash"] == wall["face_hash"]
+            assert cf["reference_pressure_Pa"] == pytest.approx(.5*density*result["ub"]**2)
+            u_tau = np.asarray(velocity["faces"]["values"])
+            weights = velocity["faces"]["measure"]
+            np.testing.assert_allclose(u_tau**2*density, shear["faces"]["values"])
+            assert velocity["statistics"]["mean"] == pytest.approx(np.average(u_tau, weights=weights))
+            x = np.asarray(cf["faces"]["centre_m"])[:, 0]
+            developed = (x > control.WIN[0]*control.H) & (x < control.WIN[1]*control.H)
+            skin_cf = np.average(np.asarray(cf["faces"]["values"])[developed], weights=np.asarray(weights)[developed])
+            assert skin_cf == pytest.approx(result["cf_wss"], rel=1e-10)
+            assert skin_cf == pytest.approx(result["cf_dp"], rel=.05)
+            with pytest.raises(Error, match="wall-reference-speed"):
+                a.call("evaluate-analysis", spec=dict(query, quantity="skin_friction"))
     with Service(path) as service:
         assert Author(service).science()["foam"]["distribution"] == grid

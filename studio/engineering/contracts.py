@@ -888,7 +888,8 @@ class WallAnalysis(Record):
     kind: Literal["wall"]
     source: AnalysisRun
     boundary: Annotated[int, Field(ge=1, le=2147483647)]
-    quantity: Literal["shear", "y_plus"]
+    quantity: Literal["shear", "y_plus", "friction_velocity", "skin_friction"]
+    reference_speed_m_s: Annotated[Number, Field(gt=0, le=1e9)] | None = None
 
 
 class DetectorAnalysis(Record):

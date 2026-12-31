@@ -11362,10 +11362,33 @@
         "quantity": {
           "enum": [
             "shear",
-            "y_plus"
+            "y_plus",
+            "friction_velocity",
+            "skin_friction"
           ],
           "title": "Quantity",
           "type": "string"
+        },
+        "reference_speed_m_s": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000000000.0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Speed M S"
         },
         "source": {
           "$ref": "#/$defs/AnalysisRun"
