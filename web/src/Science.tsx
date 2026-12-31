@@ -2770,7 +2770,14 @@ export function Science({
             )}
             {inResults && job?.run === run && job.intent.sweep && raw?.source && (
               <SweepResponse key={job.revision + raw.source.study} client={client} revision={job.revision}
-                study={raw.source.study} run={run} saved={responseView} save={saveResponse} select={select}
+                study={raw.source.study} run={run} frame={displayedFrame} saved={responseView} save={saveResponse}
+                select={(next, source) => {
+                  select(next)
+                  if (source) {
+                    selectFrame({ run: next, frame: source.quantity.frame })
+                    show({ project: client.project, revision: source.revision, run: source.run, artifact: source.artifact, source })
+                  }
+                }}
                 snapshot={info.runs.filter(r => r.rev === job.revision && r.sweep).map(r => r.run+r.status).join()} />
             )}
             {info.ready && area !== 'Results' && (

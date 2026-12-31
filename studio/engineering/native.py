@@ -34,16 +34,21 @@ def reservation(db, cmd, model, state):
         return dose.reserve(db, cmd)
     if cmd.op == "solve-sweep-case":
         from . import sweeps
-        require(sweeps.supported(model), "stationary-elmer-required")
+        require(sweeps.supported(model), "sweep-study-incompatible")
         study = model.studies()[0]
         require(cmd.study == state["ids"][study.tag], "missing-study")
         scope = science.current(state, model)
         trials = sweeps.cases(study.meta.get("sweep", dict(axes=[])))
         require(cmd.case < len(trials), "missing-sweep-case")
         revision, repair = sweeps.get_repair(db, cmd.base, cmd.study, cmd.case)
+        schedule = {}
+        if study.child("study.time"):
+            trial = domain.model_at(state)
+            sweeps.override(trial, trials[cmd.case])
+            schedule["output_schedule"] = science.output_schedule(trial)
         return dict(op="solve", study=cmd.study, profile=jobs.binding()[1], topology=scope["inventory"],
                     component=scope["source"]["component"], policy="Rebuild and remesh the parameter case",
-                    sweep=dict(index=cmd.case, parameters=trials[cmd.case], repair=revision),
+                    sweep=dict(index=cmd.case, parameters=trials[cmd.case], repair=revision), **schedule,
                     **({"case_repair": repair} if repair else {}))
     if cmd.op == "solve-foam" or cmd.op == "generate-mesh" and science.foam_study(model):
         from . import foam

@@ -1495,10 +1495,11 @@ def record_sweep_response(rows):
             implementation=["studio/engineering/sweeps.py", "web/src/SweepPanel.tsx", "web/src/SweepResponse.tsx",
                             "web/src/sweepData.ts"],
             scientific="experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
-            interaction="experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png",
-            limitation="Stationary Elmer study, latest attempt per case at one revision. Converged nodal extrema, "
-                       "temperature averages and archived energy or capacitance only. Arbitrary expressions, "
-                       "adaptive sampling and transient sweeps remain open.")
+            interaction="experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png",
+            limitation="Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature "
+                       "averages, energy and capacitance. Transient Elmer heat compares original frames at common physical "
+                       "times with the submitted schedule for each case. Arbitrary expressions, adaptive sampling and "
+                       "transient multiphysics sweeps remain open.")
 
 
 def record_revolved_cell(rows):

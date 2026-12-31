@@ -1,6 +1,6 @@
 """Bounded case plans and assignment checks for supervised Elmer studies."""
 from itertools import product
-from math import prod
+from math import isclose, isfinite, prod
 from contextlib import ExitStack
 
 from . import domain, modeling
@@ -9,11 +9,16 @@ from .storage import ACTIVE, event, load, transaction
 
 
 def supported(model):
+    from studio.core import builder
     from . import science
 
     studies = model.studies()
-    return bool(studies and model.components() and not science.foam_study(model) and not science.has_import(model)
-                and studies[0].child("study.stationary"))
+    if not studies or not model.components() or science.foam_study(model) or science.has_import(model):
+        return False
+    if studies[0].child("study.stationary"):
+        return True
+    return bool(studies[0].child("study.time") and
+                [node.kind for node in builder.physics_nodes(model)] == ["physics.ht"])
 
 
 def cases(config):
@@ -41,11 +46,15 @@ def override(model, case):
             ]
     values, new_dims = modeling.parameters(model)
     require(all(new_dims[name][0] == old_dims[name][0] for name in case), "sweep-parameter-units")
+    if model.studies()[0].child("study.time"):
+        from .science import sync_times
+
+        sync_times(model)
     return {key: values[key] for key in case}
 
 
 def configure(state, model, change):
-    require(supported(model), "stationary-elmer-required")
+    require(supported(model), "sweep-study-incompatible")
     study = model.studies()[0]
     require(state["ids"][study.tag] == change.study, "missing-study")
     config = change.model_dump(include={"mode", "axes"})
@@ -64,6 +73,8 @@ def prepare(state, intent):
     model = domain.model_at(state)
     expressions = intent["sweep"]["parameters"]
     values = override(model, expressions)
+    if model.studies()[0].child("study.time"):
+        require(science.output_schedule(model) == intent.get("output_schedule"), "input-mismatch")
     geom = science.supported(model)
     modeling.validate(model, None)  # CAD imports are excluded by supported().
     state["model"] = model.to_dict()
@@ -149,7 +160,7 @@ def save_repair(db, command):
 
 def plan(state, study_id):
     model = domain.model_at(state)
-    require(supported(model), "stationary-elmer-required")
+    require(supported(model), "sweep-study-incompatible")
     study = model.studies()[0]
     require(study_id == state["ids"][study.tag], "missing-study")
     return cases(study.meta.get("sweep", dict(axes=[])))
@@ -254,14 +265,16 @@ def advance(root):
 
 
 def response(db, cmd):
-    """Project verified stationary measurements from the newest attempt per pinned case."""
+    """Compare the newest attempts at a shared physical output coordinate."""
     from studio.core import units
-    from . import fields, jobs
+    from . import jobs
 
     _, state = load(db, cmd.revision)
     trials = plan(state, cmd.study)
     require(trials, "missing-sweep-case")
     model = domain.model_at(state)
+    transient = bool(model.studies()[0].child("study.time"))
+    require(transient or cmd.time_s is None, "unexpected-frame")
     config = model.studies()[0].meta["sweep"]
     _, dims = modeling.parameters(model)
     axes = [dict(name=a["name"], unit=units.fmt_dim(dims[a["name"]][0])) for a in config["axes"]]
@@ -273,6 +286,7 @@ def response(db, cmd):
     ):
         latest.setdefault(row["idx"], row)
     points = []
+    archives = []
     identity = digest(state)
     for index, parameters in enumerate(trials):
         attempt = latest.get(index)
@@ -293,26 +307,67 @@ def response(db, cmd):
                 "integrity")
         point.update(status=result["convergence"], si=sweep["si"], artifact=result["source"]["artifact"],
                      repair=sweep.get("repair", 0))
-        if result["convergence"] != "converged":
+        if result["convergence"] != "converged" and not (
+            transient and result["convergence"] == "unknown" and result.get("returncode") == 0
+        ):
             continue
-        metrics = point["measures"]
-        if result.get("values") and result["source"]["quantity"]["field"] == "T":
-            for key, label in (("volume_mean", "Domain mean"), ("nodal_mean", "Nodal mean")):
-                metrics.append(dict(name="Temperature · "+label, unit="K", value=result["values"][key]))
-            point["method"] = result["volume_method"]
-        for field in result["fields"]:
-            name = field["name"]
-            region = fields.selection(field)
-            for component, extrema in result["statistics"][name].items():
-                title = name.replace("_", " ").capitalize()
-                if component != name:
-                    title += " · "+component
-                if region != "all domains":
-                    title += " · "+region
-                for key in ("minimum", "maximum"):
-                    metrics.append(dict(name=title+" · Nodal "+key, unit=field["unit"], value=extrema[key]))
-        for key, unit in (("capacitance_F", "F"), ("capacitance_F_per_m", "F/m"),
-                          ("energy_J", "J"), ("energy_J_per_m", "J/m")):
-            if key in result:
-                metrics.append(dict(name=key.split("_")[0].capitalize(), unit=unit, value=result[key]))
-    return dict(axes=axes, mode=config["mode"], points=points)
+        if transient:
+            frames = result.get("series", ())
+            coordinates = intent.get("output_schedule", {}).get("coordinates", ())
+            require(0 < len(frames) == len(coordinates) <= 64, "frame-mismatch")
+            for frame, (entry, time) in enumerate(zip(frames, coordinates, strict=True)):
+                source = entry["source"]
+                quantity = source["quantity"]
+                require(quantity["study"] == "time" and quantity["field"] == "T" and quantity["frame"] == frame
+                        and quantity["configuration"] == "undeformed" and isfinite(time) and time > 0
+                        and isclose(time, quantity["time_s"], rel_tol=1e-12)
+                        and source["run"] == attempt["run"] and source["artifact"] == point["artifact"]
+                        and source["revision"] == cmd.revision, "frame-mismatch")
+            archives.append((point, dict(zip(coordinates, frames, strict=True))))
+        else:
+            response_measures(point, result)
+    report = dict(axes=axes, mode=config["mode"], points=points)
+    if transient:
+        counts = {}
+        for coordinate in sorted(t for _, frames in archives for t in frames):
+            # Match the numerical tolerance used when admitting native output times.
+            if counts and isclose(last := next(reversed(counts)), coordinate, rel_tol=1e-12):
+                counts[last] += 1
+            else:
+                counts[coordinate] = 1
+        selected = cmd.time_s if cmd.time_s is not None else max(counts, key=lambda t: (counts[t], t), default=None)
+        if selected is not None:
+            selected = next((time for time in counts if isclose(time, selected, rel_tol=1e-12)), None)
+            require(selected is not None, "missing-sweep-frame")
+            for point, frames in archives:
+                entry = next((entry for time, entry in frames.items() if isclose(time, selected, rel_tol=1e-12)), None)
+                if entry:
+                    point["source"] = entry["source"]
+                    response_measures(point, entry)
+        report.update(coordinates_s=list(counts), time_s=selected)
+    return report
+
+
+def response_measures(point, result):
+    from . import fields
+
+    metrics = point["measures"]
+    if result.get("values") and result["source"]["quantity"]["field"] == "T":
+        for key, label in (("volume_mean", "Domain mean"), ("nodal_mean", "Nodal mean")):
+            metrics.append(dict(name="Temperature · "+label, unit="K", value=result["values"][key]))
+        point["method"] = result["volume_method"]
+    for field in result["fields"]:
+        name = field["name"]
+        region = fields.selection(field)
+        for component, extrema in result["statistics"][name].items():
+            title = name.replace("_", " ").capitalize()
+            if component != name:
+                title += " · "+component
+            if region != "all domains":
+                title += " · "+region
+            for key in ("minimum", "maximum"):
+                metrics.append(dict(name=title+" · Nodal "+key, unit=field["unit"], value=extrema[key]))
+    for key, unit in (("capacitance_F", "F"), ("capacitance_F_per_m", "F/m"),
+                      ("energy_J", "J"), ("energy_J_per_m", "J/m")):
+        if key in result:
+            metrics.append(dict(name=key.split("_")[0].capitalize(), unit=unit, value=result[key]))

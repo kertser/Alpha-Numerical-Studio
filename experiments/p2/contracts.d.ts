@@ -1024,6 +1024,7 @@ export type Op74 = "sweep-response";
 export type Project39 = string;
 export type Revision2 = number;
 export type Study17 = string;
+export type TimeS1 = number | null;
 export type Version39 = 1;
 export type Op75 = "sweep-review";
 export type Project40 = string;
@@ -1571,7 +1572,7 @@ export type LoadFactor = number | null;
 export type Mode5 = number | null;
 export type Phase = string | null;
 export type Species1 = string | null;
-export type TimeS1 = number | null;
+export type TimeS2 = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
@@ -1602,7 +1603,7 @@ export type Order = number;
 export type Owner1 = string | null;
 export type PreviousMesh = string | null;
 export type Regions1 = number[];
-export type TimeS2 = number | null;
+export type TimeS3 = number | null;
 export type Unit10 = string;
 export type Version69 = 1;
 
@@ -2429,6 +2430,7 @@ export interface SweepResponse {
   project: Project39;
   revision: Revision2;
   study: Study17;
+  time_s?: TimeS1;
   version: Version39;
 }
 export interface SweepReview {
@@ -3217,7 +3219,7 @@ export interface Axes2 {
   mode?: Mode5;
   phase?: Phase;
   species?: Species1;
-  time_s?: TimeS1;
+  time_s?: TimeS2;
 }
 /**
  * Native topology references. The NPZ carries grouped Gmsh connectivity.
@@ -3237,7 +3239,7 @@ export interface MeshTopology {
   owner?: Owner1;
   previous_mesh?: PreviousMesh;
   regions: Regions1;
-  time_s?: TimeS2;
+  time_s?: TimeS3;
   unit: Unit10;
   version: Version69;
 }

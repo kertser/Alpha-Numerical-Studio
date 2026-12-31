@@ -3,25 +3,28 @@ import { type Client, download, explain } from './api'
 import { describe, XYChart } from './ScientificChart'
 import { EngineeringField, PropertySection } from './EngineeringForm'
 import { key, slices, sweepCSV, type ResponseData, type SweepView } from './sweepData'
+import type { FieldSource } from './scene'
 
-export function SweepResponse({ client, revision, study, run, snapshot, saved, save, select }: {
+export function SweepResponse({ client, revision, study, run, frame, snapshot, saved, save, select }: {
   client: Client; revision: number; study: string; run: string; snapshot: string
-  saved?: SweepView; save: (view: SweepView) => void; select: (run: string) => void
+  frame?: number; saved?: SweepView; save: (view: SweepView) => void; select: (run: string, source?: FieldSource) => void
 }) {
   const view: SweepView = saved?.revision === revision && saved.study === study ? saved : { revision, study, open: false }
   const [data, load] = useState<ResponseData>()
   const [error, fail] = useState('')
+  const [busy, wait] = useState(false)
   const [retry, refresh] = useState(0)
   useEffect(() => {
     if (!view.open) return
     const request = new AbortController()
-    load(undefined)
     fail('')
-    client.query<ResponseData>({ op: 'sweep-response', revision, study }, request.signal)
+    wait(true)
+    client.query<ResponseData>({ op: 'sweep-response', revision, study, time_s: view.time_s }, request.signal)
       .then(result => { if (!request.signal.aborted) load(result) })
       .catch(e => { if (!request.signal.aborted) fail(explain(e)) })
+      .finally(() => { if (!request.signal.aborted) wait(false) })
     return () => request.abort()
-  }, [view.open, client, revision, study, retry, snapshot])
+  }, [view.open, view.time_s, client, revision, study, retry, snapshot])
   const metrics = [...new Map(data?.points.flatMap(p => p.measures.map(m => [key(m), m] as const))).values()]
   const measure = metrics.find(m => key(m) === view.metric) ?? metrics[0]
   const axis = data?.axes.find(a => a.name === view.axis) ?? (view.axis === '' ? undefined : data?.axes[0])
@@ -37,10 +40,19 @@ export function SweepResponse({ client, revision, study, run, snapshot, saved, s
     <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
       {view.open ? 'Hide response' : 'Compare sweep cases'}
     </button>
-    {view.open && (error ? <p role="alert">{error} <button onClick={() => refresh(retry+1)}>Retry</button></p>
+    {view.open && (error ? <p role="alert">{error} {view.time_s != null
+      ? <button onClick={() => save({ ...view, time_s: undefined })}>Use available output</button>
+      : <button onClick={() => refresh(retry+1)}>Retry</button>}</p>
       : !data ? <p role="status">Checking archived solutions…</p>
       : <>
         <p>Revision {revision} · {data.mode === 'paired' ? 'Paired parameters' : 'Cartesian product'} · Latest attempt per case</p>
+        {!!data.coordinates_s?.length && <EngineeringField label="Comparison time" stacked
+          hint="Use original outputs at the same physical time in every case.">
+          <select value={view.time_s ?? data.time_s ?? ''} onChange={e => save({ ...view, time_s: Number(e.target.value) })}>
+            {data.coordinates_s.map(t => <option key={t} value={t}>{describe(t)} s</option>)}
+          </select>
+        </EngineeringField>}
+        {busy && <p role="status">Updating archived response…</p>}
         {measure && selected ? <>
           <div className="engineering-form">
             <EngineeringField label="Response" stacked>
@@ -65,18 +77,22 @@ export function SweepResponse({ client, revision, study, run, snapshot, saved, s
             <XYChart key={JSON.stringify([axis,group.label,key(measure)])} label="Sweep response"
               series={[{ label: measure.name, samples: rows }]} active={active} select={choose} logarithmic={false}
               markSamples separateMarkers unit={measure.unit} argument={axis?.name ?? 'Case'} argumentUnit={axis?.unit ?? '#'} />
-              : <p>Only one converged value in this selection.</p>}
+              : <p>Only one archived value in this selection.</p>}
           <output className="profile-value">
             Case {selected.point.index+1} · {Object.entries(selected.point.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
             {' → '}{describe(selected.value)} {measure.unit}
           </output>
-          {measure.name === 'Temperature · Domain mean' && <small>{selected.point.method}</small>}
+          <div className="row wrap">
+            {measure.name === 'Temperature · Domain mean' && <small>{selected.point.method}</small>}
+            {rows.some(row => row.point.status === 'unknown') && <small>Solver convergence is unverified for some archived values.</small>}
+          </div>
           <div className="row">
-            <button disabled={selected.point.run === run} onClick={() => select(selected.point.run!)}>Open case {selected.point.index+1}</button>
-            <button onClick={() => download(new Blob([sweepCSV(data,view,measure,client.project)], { type:'text/csv' }),
+            <button disabled={busy || selected.point.run === run && (!selected.point.source || selected.point.source.quantity.frame === frame)}
+              onClick={() => select(selected.point.run!, selected.point.source)}>Open case {selected.point.index+1}</button>
+            <button disabled={busy} onClick={() => download(new Blob([sweepCSV(data,view,measure,client.project)], { type:'text/csv' }),
               'sweep-r' + revision + '.csv')}>Export all cases CSV</button>
           </div>
-        </> : <p>No converged measurements available.</p>}
+        </> : <p>No measurements available at this output.</p>}
         <details>
           <summary>All cases · {count} of {data.points.length} with values</summary>
           <ol className="response-cases">
@@ -84,8 +100,9 @@ export function SweepResponse({ client, revision, study, run, snapshot, saved, s
               const m = measure && p.measures.find(m => key(m) === key(measure))
               return <li key={p.index}>
                 {Object.entries(p.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
-                {m ? <button onClick={() => save({ ...view, index:p.index })}>{describe(m.value)} {m.unit}</button> :
-                  <small>{p.status === 'converged' ? 'Quantity unavailable' : p.status}</small>}
+                {m ? <button disabled={busy} onClick={() => save({ ...view, index:p.index })}>{describe(m.value)} {m.unit}</button> :
+                  <small>{p.status === 'converged' || p.status === 'unknown' && data.coordinates_s ? data.coordinates_s && !p.source
+                    ? 'No saved output at this time' : 'Quantity unavailable' : p.status}</small>}
               </li>
             })}
           </ol>

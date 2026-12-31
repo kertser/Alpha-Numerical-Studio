@@ -12,6 +12,54 @@ from studio.engineering.sweeps import queue_state
 from web.scene import Scene, render_data
 
 
+def test_transient_heat_sweep_compares_physical_time(tmp_path):
+    path = tmp_path/"heat-sweep"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("ht")
+        a.insert("rectangle", w="10[mm]", h="10[mm]")
+        a.edit("parameters", rows=[dict(name="heater", expr="2e6[W/m^3]"), dict(name="period", expr="0.05[s]")])
+        a.prepare()
+        a.assign("material", [1], rho="1000", Cp="1000", k="10")
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", [1], Q0="heater")
+        a.size("4[mm]")
+        a.interface("time")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="period", outputs=4, substeps=2, bdf="2")
+        axes = [dict(name="heater", values=["2e6[W/m^3]", "4e6[W/m^3]"]),
+                dict(name="period", values=["0.05[s]", "0.1[s]"])]
+        with pytest.raises(Error, match="time-range"):
+            a.edit("configure-sweep", study=study, mode="paired", axes=[dict(name="period", values=["-0.1[s]"])])
+        a.edit("configure-sweep", study=study, mode="paired", axes=axes)
+        revision = a.base
+        original = a.call("snapshot")["model_hash"]
+        assert a.science()["sweep"]["transient"]
+        for index, step in enumerate((.05, .1)):
+            job = run_job(a, "solve-sweep-case", study=study, case=index)
+            assert job["intent"]["output_schedule"]["coordinates"] == pytest.approx([step*i for i in range(1, 5)])
+            output = job["result"]
+            assert output["convergence"] in ("converged", "unknown") and output["returncode"] == 0
+            for i, frame in enumerate(output["series"], 1):
+                assert frame["source"]["quantity"]["time_s"] == pytest.approx(i*step)
+                assert frame["values"]["volume_mean"] == pytest.approx(300.+2*(index+1)*i*step, abs=1e-6)
+        assert a.call("snapshot")["model_hash"] == original
+        assert a.science()["time"]["seconds"] == .05
+    with Service(path) as service:
+        a = Author(service)
+        default = a.call("sweep-response", study=study, revision=revision)
+        assert default["time_s"] == pytest.approx(.2)
+        assert default["coordinates_s"] == pytest.approx([.05, .1, .15, .2, .3, .4])
+        common = a.call("sweep-response", study=study, revision=revision, time_s=.1)["points"]
+        assert [point["source"]["quantity"]["frame"] for point in common] == [1, 0]
+        assert [point["measures"][0]["value"] for point in common] == pytest.approx([300.2, 300.4])
+        early = a.call("sweep-response", study=study, revision=revision, time_s=.05)["points"]
+        assert early[0]["measures"] and early[1]["measures"] == [] and "source" not in early[1]
+        with pytest.raises(Error, match="missing-sweep-frame"):
+            a.call("sweep-response", study=study, revision=revision, time_s=.08)
+
+
 def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
     root = tmp_path / "sweep"
     with Service.blank(root) as service:

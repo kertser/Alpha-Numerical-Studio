@@ -11393,6 +11393,26 @@
           "title": "Study",
           "type": "string"
         },
+        "time_s": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time S"
+        },
         "version": {
           "const": 1,
           "title": "Version",

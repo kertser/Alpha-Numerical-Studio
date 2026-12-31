@@ -3021,8 +3021,10 @@ def inspect(state, model, db, revision):
     comp = model.component if model.components() else None
     from . import sweeps
     if sweeps.supported(model):
-        config = model.studies()[0].meta.get("sweep", dict(mode="paired", axes=[]))
-        view["sweep"] = dict(config, cases=sweeps.cases(config), queue=sweeps.queue_state(db))
+        study = model.studies()[0]
+        config = study.meta.get("sweep", dict(mode="paired", axes=[]))
+        view["sweep"] = dict(config, cases=sweeps.cases(config), queue=sweeps.queue_state(db),
+                             transient=bool(study.child("study.time")))
         case_runs = {r["run"]: r for r in db.execute(
             "SELECT run,json_extract(intent,'$.sweep') AS sweep,"
             "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence,"

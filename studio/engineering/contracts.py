@@ -1200,6 +1200,7 @@ class SweepResponse(Request):
     op: Literal["sweep-response"]
     revision: Revision
     study: Id
+    time_s: Annotated[Number, Field(gt=0)] | None = None
 
 
 class SweepReview(Request):

@@ -1,16 +1,20 @@
+import type { FieldSource } from './scene'
+
 export type Measure = { name: string; unit: string; value: number }
 export type Case = {
   index: number; parameters: Record<string, string>; si?: Record<string, number>
   status: string; run?: string; repair?: number; artifact?: string; method?: string
+  source?: FieldSource
   measures: Measure[]
 }
 export type ResponseData = {
   axes: { name: string; unit: string }[]
   mode: 'cartesian' | 'paired'
   points: Case[]
+  coordinates_s?: number[]; time_s?: number | null
 }
 export type SweepView = {
-  revision: number; study: string; metric?: string; axis?: string; index?: number; open: boolean
+  revision: number; study: string; metric?: string; axis?: string; index?: number; open: boolean; time_s?: number
 }
 
 export function key(m: Measure) {
@@ -44,10 +48,15 @@ export function sweepCSV(data: ResponseData, view: SweepView, measure: Measure, 
     return '"' + text.replaceAll('"', '""') + '"'
   }
   const header = ['project','revision','study','case','run','artifact','repair','status',
+    ...(data.coordinates_s ? ['comparison time (s)', 'archived time (s)', 'frame', 'field hash'] : []),
     ...data.axes.flatMap(a => [a.name + ' expression', a.name + ' (' + a.unit + ')']),
     measure.name + ' (' + measure.unit + ')','temperature averaging method']
-  return [header, ...data.points.map(p => [project, view.revision, view.study, p.index+1, p.run, p.artifact,
-    p.repair, p.status, ...data.axes.flatMap(a => [p.parameters[a.name], p.si?.[a.name]]),
-    p.measures.find(m => key(m) === key(measure))?.value, p.method,
-  ])].map(row => row.map(cell).join(',')).join('\r\n')
+  return [header, ...data.points.map(p => {
+    const selected = p.source?.quantity
+    return [project, view.revision, view.study, p.index+1, p.run, p.artifact, p.repair, p.status,
+      ...(data.coordinates_s ? [data.time_s ?? undefined, selected?.study === 'time' ? selected.time_s : undefined,
+        selected?.frame, p.source?.field_hash] : []),
+      ...data.axes.flatMap(a => [p.parameters[a.name], p.si?.[a.name]]),
+      p.measures.find(m => key(m) === key(measure))?.value, p.method]
+  })].map(row => row.map(cell).join(',')).join('\r\n')
 }

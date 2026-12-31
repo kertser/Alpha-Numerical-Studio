@@ -249,7 +249,7 @@ def reserve(root, db, command, state, stack, *, retry_of=None):
             projected = solve_model(model)
             if scope := solve_scope(model, projected, state["ids"]):
                 spec["solve_scope"] = scope
-            if schedule := output_schedule(projected):
+            if "output_schedule" not in spec and (schedule := output_schedule(projected)):
                 spec["output_schedule"] = schedule
     else:
         require(command.study == state["ids"][model.studies()[0].tag], "missing-study")

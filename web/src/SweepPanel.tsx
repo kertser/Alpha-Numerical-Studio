@@ -5,6 +5,7 @@ import type { SymbolRow } from './Expressions'
 
 export type Sweep = Pick<ConfigureSweep, 'mode' | 'axes'> & {
   cases: Record<string, string>[]
+  transient?: boolean
   queue?: {
     study: string
     revision: number
@@ -109,7 +110,8 @@ export function SweepPanel({
         <p>Add a global parameter before configuring a sweep.</p>
       ) : (
         <>
-          <p>Each case rebuilds the geometry and mesh. Changed assignments are flagged for review.</p>
+          <p>Each case rebuilds the geometry and mesh. Changed assignments are flagged for review.
+            {plan.transient && ' Each case records its own time schedule.'}</p>
           <fieldset disabled={disabled}>
             <legend>Case definitions</legend>
             <label className="row">
