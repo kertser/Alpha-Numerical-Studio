@@ -33,6 +33,13 @@ TIME_TABLE_FIELDS = {
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
+    ("solid.bload", "Fx"): "X traction",
+    ("solid.bload", "Fy"): "Y traction",
+    ("solid.bload", "Fz"): "Z traction",
+    ("solid.bload", "Ftx"): "X total force",
+    ("solid.bload", "Fty"): "Y total force",
+    ("solid.bload", "Ftz"): "Z total force",
+    ("solid.bload", "p"): "Pressure",
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
@@ -2197,7 +2204,8 @@ def time_table(model, expression, kind, key, unit, env):
         return None
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
-    require(table is not None, "thermal-time-table" if kind.startswith("ht.") else "species-time-table", field=key)
+    category = {"ht": "thermal", "tds": "species", "solid": "structural"}[kind.split(".", 1)[0]]
+    require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
     if kind == "ht.temperature" or (kind, key) in (("ht.heatflux", "h"), ("ht.heatflux", "Text"), ("ht.radiation", "Tamb")):
@@ -2751,6 +2759,15 @@ def issues(state, model, refs=None):
         if e and group.isdisjoint(constrained["ec"]):
             problems.append(f"Set an electrical reference on connected domains {sorted(group)}")
     if route == "solid" or expansion:
+        solid = comp.child("physics.solid")
+        time = study.child("study.time") if study else None
+        facts = evaluate(model)
+        tables = time_tables(solid, facts)
+        end = time.meta["seconds"] * time.meta["outputs"] if time else None
+        check_time_coverage(tables, end, "structural", issue)
+        if tables and time and time.meta.get("sine_frequency"):
+            issue("Clear the study's sine frequency to apply the boundary load time table.",
+                  "structural-time-excitation", node=study, field="sine_frequency")
         if "solid.damp" in kinds and not (harmonic or transient):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
@@ -2828,8 +2845,7 @@ def issues(state, model, refs=None):
             else:
                 if kinds - {"material", "solid.fixed", "solid.bload"}:
                     problems.append("Use fixed faces and boundary loads for this analysis.")
-                facts = evaluate(model)
-                if not any(value["si"] for n in comp.walk() if n.kind == "solid.bload" and n.meta.get("assignment")
+                if not any(value.get("si", 0) for n in comp.walk() if n.kind == "solid.bload" and n.meta.get("assignment")
                            for value in facts[n.tag].values()):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
@@ -3212,7 +3228,7 @@ ROADMAP = (
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
-    ("Structural Mechanics", "General structural load histories", "Planned", "Arbitrary load histories beyond the supported dynamic excitations."),
+    ("Structural Mechanics", "Prescribed motion in transient studies", "Planned", "Time-dependent motion of boundary supports."),
     ("Structural Mechanics", "Inelastic material laws", "Planned", "Plasticity and irreversible deformation."),
     ("Structural Mechanics", "Contact", "Planned", "Separation, sliding and friction between surfaces."),
     ("Structural Mechanics", "Fracture Mechanics", "Planned", "Crack-tip fields and propagation criteria."),

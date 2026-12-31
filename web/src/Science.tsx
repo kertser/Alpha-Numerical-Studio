@@ -335,6 +335,7 @@ export type Job = {
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
     heat_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
+    load_schedules?: SubmittedSchedule[]
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
@@ -719,11 +720,12 @@ export function Science({
 
   const [form, edit] = useState<{ spec: Spec; node?: string }>()
   useEffect(() => {
-    if (!context.field || !form?.node || context.node !== form.node) return
+    const studyField = context.area === 'Study' && context.field === 'sine_frequency'
+    if (!context.field || (!studyField && (!form?.node || context.node !== form.node))) return
     const control = document.getElementById('input-' + context.field)
     control?.focus({ preventScroll: true })
     control?.scrollIntoView({ block: 'nearest' })
-  }, [context.field, context.node, form?.node])
+  }, [context.area, context.field, context.node, form?.node])
   const mapped = info.rows?.some((row) => row.kind === 'mesh.mapped')
   const boundaryLayers = info.rows?.some((row) => row.kind === 'mesh.bl')
   const triangleLabel = mapped
@@ -837,8 +839,9 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
-      'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key)
+    const structuralLoad = kind === 'solid.bload' && !planar
+    if ((!structuralLoad && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
+      'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
@@ -3135,14 +3138,15 @@ export function Science({
                           <label>
                             Sinusoidal drive (Hz)
                             <input
+                              id="input-sine_frequency"
                               name="drive"
                               defaultValue={info.time.sine_frequency || ''}
-                              placeholder="Constant load"
+                              placeholder="Optional"
                             />
                           </label>
                           <small>
-                            Leave blank for constant loads. Otherwise all boundary loads are multiplied by
-                            sin(2πft). Save more than two samples per cycle.
+                            Leave blank for constant loads or time tables. Enter a frequency to scale all
+                            constant boundary loads by sin(2πft). Save more than two samples per cycle.
                           </small>
                         </>
                       ) : info.time.integrator ? (
@@ -3597,6 +3601,8 @@ export function Science({
                       artifact={result.source?.artifact} format={format} />
                     <SubmittedSchedules title="Submitted species schedules" kind="species" schedules={result.species_schedules}
                       artifact={result.source?.artifact} format={format} />
+                    <SubmittedSchedules title="Submitted load schedules" kind="load" schedules={result.load_schedules}
+                      artifact={result.source?.artifact} format={format} />
                     {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
                       <p key={m.label}>
@@ -4029,7 +4035,7 @@ function includeKnots(plot: Plot, knots?: Plot): Plot {
 }
 
 function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
-  title: string; kind: 'heat' | 'species'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
+  title: string; kind: 'heat' | 'species' | 'load'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
 }) {
   if (!schedules?.length) return null
   return <PropertySection title={title}>

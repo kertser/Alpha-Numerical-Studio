@@ -6,10 +6,70 @@ import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.core.results import Solution
-from studio.engineering.contracts import Error
+from studio.engineering.contracts import Error, digest
 from studio.engineering.service import Service
 from tests.test_solid_dynamics import F1, exact_tip, tip
 from web.scene import Scene, render_data
+
+
+@pytest.mark.parametrize("variant,key,unit,gain", [
+    ("total", "Ftx", "N", 1.),
+    ("force", "Fx", "N/m^2", 1 / .02**2),
+    ("pressure", "p", "Pa", -1 / .02**2),
+])
+def test_transient_structural_force_table(tmp_path, variant, key, unit, gain):
+    """Before the reflected wave returns, tip velocity is traction divided by rho*c."""
+    with Service.blank(tmp_path / "ramped-rod") as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="400[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]")
+        a.assign("solid.fixed", [1])
+        a.interface("stationary")
+        times = np.array([0., .0042, .0084, .012])
+        forces = np.array([0., .12, .07, -.03])
+        values = forces * gain
+        a.edit("define", kind="func.interp", name="driveLoad", argument="time", argument_unit="s", output_unit=unit,
+               table=[dict(x=f"{t}[s]", y=f"{value}[{unit}]") for t, value in zip(times, values, strict=True)])
+        other_components = {f"{key[:-1]}{axis}": "0" for axis in "yz"} if key.endswith("x") else {}
+        a.edit("assign", kind="solid.bload", build=a.shape["build"], numbers=[6], variant=variant,
+               fields={key: "driveLoad(t)", **other_components})
+        study = a.science()["study"]
+
+        def diagnostics():
+            return [ref["code"] for ref in a.science()["issue_refs"].values()]
+
+        assert "structural-time-study" in diagnostics()
+        a.edit("change-study", study=study, kind="time")
+        settings = dict(study=study, interval="3[ms]", outputs=4, substeps=6)
+        a.edit("configure-dynamics", **dict(settings, outputs=5))
+        assert "structural-time-coverage" in diagnostics()
+        a.edit("configure-dynamics", **settings, sine_frequency="20[Hz]")
+        assert "structural-time-excitation" in diagnostics()
+        a.edit("configure-dynamics", **settings)
+        a.size("25[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        schedule, = job["result"]["load_schedules"]
+        assert schedule["unit"] == unit and schedule["entities"] == [6]
+        np.testing.assert_allclose(schedule["samples"], np.column_stack((times, values)))
+        assert schedule["checksum"] == digest({key: value for key, value in schedule.items() if key != "checksum"})
+        for frame, result in enumerate(job["result"]["series"]):
+            t = result["source"]["quantity"]["time_s"]
+            t_eval = np.r_[times[times < t], t]
+            integral = np.trapezoid(np.interp(t_eval, times, forces), t_eval)
+            expected = integral / (.02**2 * 1000 * 50)
+            record = next(f for f in result["fields"] if f["name"] == "displacement")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          mesh=record["mesh"], checksum=record["hash"], field="displacement", name="x", frame=frame, derived=False)
+            report = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=3,
+                            start_m=[.4, 0, .01], end_m=[.4, .02, .01]))
+            measured = [point["value"] for point in report["primary"]["samples"]]
+            print(t, expected, measured, flush=True)
+            np.testing.assert_allclose(measured, expected, atol=1.2e-6, rtol=0)
 
 
 def test_forced_rod(tmp_path):

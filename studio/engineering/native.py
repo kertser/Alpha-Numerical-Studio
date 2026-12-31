@@ -351,7 +351,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     step = harmonic or modal or timed
     if timed:
         species = science.dissolved_species(model)
-        for kind, channel in (("ht", "heat_schedules"), ("tds", "species_schedules")):
+        for kind, channel in (("ht", "heat_schedules"), ("tds", "species_schedules"), ("solid", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
                 for node, key, law in science.time_tables(interface, intent["inputs"]):

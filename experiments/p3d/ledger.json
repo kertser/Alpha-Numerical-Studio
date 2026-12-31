@@ -2670,8 +2670,8 @@
    },
    "state": "Partially qualified",
    "ui": "Definitions > Functions > Evaluate saved function",
-   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature and experiments/p3d/test_thermal_schedule.py::test_transient_radiative_ambient_and_emissivity",
-   "interaction": "experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png and experiments/p3d/design-review/thermal-radiation-editor.png, thermal-radiation-results.png",
+   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature and experiments/p3d/test_thermal_schedule.py::test_transient_radiative_ambient_and_emissivity and experiments/p3d/test_dynamics.py::test_transient_structural_force_table",
+   "interaction": "experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png and experiments/p3d/design-review/thermal-radiation-editor.png, thermal-radiation-results.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png",
    "implementation": [
     "studio/engineering/definitions.py",
     "web/src/Science.tsx",
@@ -2681,7 +2681,7 @@
     "web/src/tutorialAnalysis.ts",
     "studio/engineering/science.py"
    ],
-   "limitation": "One scalar argument with global parameters. No recursive expressions. Up to 64 strictly ordered knots. No extrapolation. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids. Idealized surface-to-ambient radiation in fixed planar, axisymmetric and 3D solids, including native transient emissivity and ambient temperature tables. Radiative exchange between surfaces and participating media remain open."
+   "limitation": "One scalar argument with global parameters. No recursive expressions. Up to 64 strictly ordered knots. No extrapolation. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids. Idealized surface-to-ambient radiation in fixed planar, axisymmetric and 3D solids, including native transient emissivity and ambient temperature tables. Radiative exchange between surfaces and participating media remain open. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open."
   },
   "node:component": {
    "main": {
@@ -3486,14 +3486,13 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create time-dependent study",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py and experiments/p3d/test_transient_species.py and experiments/p3d/test_domain_monitor.py, test_transient.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_species.py::test_independent_species_with_prescribed_transport_velocity and experiments/p3d/test_species.py::test_two_species_advected_by_computed_flow",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/output-profiles.png, foil-monitor.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/boundary-heat-setup.png, boundary-heat-analysis.png and experiments/p3d/design-review/countercurrent-input.png, countercurrent-result.png and experiments/p3d/design-review/common-flow-input.png, common-flow-result.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_dynamics.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_motion.py and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_study_change.py and experiments/p3d/test_transient_species.py and experiments/p3d/test_domain_monitor.py, test_transient.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_species.py::test_independent_species_with_prescribed_transport_velocity and experiments/p3d/test_species.py::test_two_species_advected_by_computed_flow and experiments/p3d/test_dynamics.py::test_transient_structural_force_table",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht or dynamics or decay or web/qualify-authoring.mjs PROJECT motion and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/switch-study.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/output-profiles.png, foil-monitor.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/boundary-heat-setup.png, boundary-heat-analysis.png and experiments/p3d/design-review/countercurrent-input.png, countercurrent-result.png and experiments/p3d/design-review/common-flow-input.png, common-flow-result.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png",
    "implementation": [
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "studio/engineering/science.py",
     "web/src/OutputSchedule.tsx",
     "web/src/ProfileLocator.tsx",
     "tools/tutorial_models.py",
@@ -3504,7 +3503,7 @@
     "web/src/DomainMonitor.tsx",
     "web/src/BoundaryHeatMonitor.tsx"
    ],
-   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Whole-domain scalar monitoring at each solver step for supported fixed-mesh planar and 3D serial Elmer studies. Frame presets preserve time integration. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Fixed 3D solids recover velocity and acceleration from qualified saved displacement windows and support derived frame playback. Scientific and UI replay in experiments/p3d/test_dynamics.py and experiments/p3d/design-review/structural-time-history.png. Up to four disjoint prescribed-temperature groups retain native signed heat reactions at every fixed heat solver step. Archived rate and energy reopen without adding field frames. The two planar or 3D species accept independently prescribed constant transport velocities in stationary and transient Elmer SUPG. Both native concentration histories retain their separate field identities. Two neutral species use a shared computed Elmer velocity in one 3D domain. Stationary and BDF2 laminar plug flow checked against independent profiles. Turbulent, OpenFOAM and planar multispecies flow remain open."
+   "limitation": "3D conduction BDF or fixed solid Bossak. Uniform grid, 64 outputs. 512 BDF or 600 solid steps. Native displacement and stress. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Also planar time-dependent primary electrode motion without remeshing. Study shows the committed schedule and a submitted run retains its schedule. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Change between stationary and transient steps within compatible Elmer formulations with no active sweep. Restore controls for the same interfaces. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Whole-domain scalar monitoring at each solver step for supported fixed-mesh planar and 3D serial Elmer studies. Frame presets preserve time integration. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Fixed 3D solids recover velocity and acceleration from qualified saved displacement windows and support derived frame playback. Scientific and UI replay in experiments/p3d/test_dynamics.py and experiments/p3d/design-review/structural-time-history.png. Up to four disjoint prescribed-temperature groups retain native signed heat reactions at every fixed heat solver step. Archived rate and energy reopen without adding field frames. The two planar or 3D species accept independently prescribed constant transport velocities in stationary and transient Elmer SUPG. Both native concentration histories retain their separate field identities. Two neutral species use a shared computed Elmer velocity in one 3D domain. Stationary and BDF2 laminar plug flow checked against independent profiles. Turbulent, OpenFOAM and planar multispecies flow remain open. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open."
   },
   "node:study.eigen": {
    "main": {
@@ -15214,18 +15213,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Conditions or Loads and Sources > Boundary Load and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py",
-   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review and experiments/p3d/design-review/adapter-hoop.png",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_dynamics.py::test_transient_structural_force_table",
+   "interaction": "web/qualify-authoring.mjs web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "web/src/physicsSymbols.ts",
-    "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/native.py"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Stationary axisymmetric small strain, isotropic single domain, no torsion."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Stationary axisymmetric small strain, isotropic single domain, no torsion. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open."
   },
   "node:solid.spring": {
    "main": {
@@ -15736,25 +15735,23 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_traction.py, test_features.py::test_bar_controls and experiments/p3d/test_strain.py::test_principal_stress_axes_follow_the_tensor_and_resolve_repeated_values",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/bracket-resultant.png and experiments/p3d/design-review/extremum-principal-axis.png",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_traction.py, test_features.py::test_bar_controls and experiments/p3d/test_strain.py::test_principal_stress_axes_follow_the_tensor_and_resolve_repeated_values and experiments/p3d/test_dynamics.py::test_transient_structural_force_table",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/bracket-resultant.png and experiments/p3d/design-review/extremum-principal-axis.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "web/src/PhysicsPicker.tsx",
-    "studio/engineering/fields.py",
     "web/src/Dataset.tsx",
     "studio/engineering/strain.py",
     "studio/engineering/gradients.py",
     "studio/engineering/traction.py",
     "studio/engineering/quadrature.py",
     "web/src/IntegralForm.tsx",
-    "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "studio/engineering/native.py"
    ],
-   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Exterior stress resultants estimate loads on one stationary small-strain simplex domain. Constraint reactions require independent verification. Cartesian 3D principal stress extrema expose axes where the selected eigenvalue is separated."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Exterior stress resultants estimate loads on one stationary small-strain simplex domain. Constraint reactions require independent verification. Cartesian 3D principal stress extrema expose axes where the selected eigenvalue is separated. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open."
   },
   "node:plate.lemm": {
    "main": {
@@ -21805,17 +21802,17 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Solid Mechanics > solid.bload and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png",
+   "scientific": "experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py and experiments/p3d/test_dynamics.py::test_transient_structural_force_table",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/native.py"
    ],
-   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion."
+   "limitation": "Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open."
   },
   "feature:solid.spring": {
    "main": {

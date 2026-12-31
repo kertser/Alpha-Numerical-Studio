@@ -1991,6 +1991,18 @@ def record_two_species_computed_flow(rows):
                               "Turbulent, OpenFOAM and planar multispecies flow remain open.")
 
 
+def record_structural_load_tables(rows):
+    for key in ("node:physics.solid", "node:solid.bload", "feature:solid.bload", "node:study.time", "node:func.interp"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_dynamics.py::test_transient_structural_force_table"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png")
+        row["limitation"] += (" Independent time tables for Cartesian surface traction, total force and normal pressure "
+                              "on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. "
+                              "Prescribed support motion and changing meshes remain open.")
+
+
 def record_species_comparison(rows):
     for key in ("node:physics.tds", "register:L8"):
         row = rows[key]
@@ -2653,6 +2665,7 @@ def inventory(main, extended, baseline):
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])
     record_two_species_computed_flow(ledger["rows"])
+    record_structural_load_tables(ledger["rows"])
     return ledger
 
 
