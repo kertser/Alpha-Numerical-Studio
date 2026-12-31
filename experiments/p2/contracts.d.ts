@@ -368,6 +368,27 @@ export type Grade1 = string;
 export type IndexNm =
   | [[number | number, number | number], [number | number, number | number], ...[number | number, number | number][]]
   | null;
+export type Citation3 = string;
+export type Quantity = "absorption_per_m" | "kappa";
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesNm = [
+  [number | number, number | number],
+  [number | number, number | number],
+  ...[number | number, number | number][]
+];
+export type Citation4 = string;
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesNm1 = [
+  [number | number, number | number],
+  [number | number, number | number],
+  ...[number | number, number | number][]
+];
 export type Name4 = string;
 export type Dissipation = number | null;
 export type Intensity1 = number | null;
@@ -474,27 +495,6 @@ export type Kind2 =
   | "es.scharge"
   | "es.terminal";
 export type Library = string | null;
-export type Citation3 = string;
-export type Quantity = "absorption_per_m" | "kappa";
-/**
- * @minItems 2
- * @maxItems 4096
- */
-export type SamplesNm = [
-  [number | number, number | number],
-  [number | number, number | number],
-  ...[number | number, number | number][]
-];
-export type Citation4 = string;
-/**
- * @minItems 2
- * @maxItems 4096
- */
-export type SamplesNm1 = [
-  [number | number, number | number],
-  [number | number, number | number],
-  ...[number | number, number | number][]
-];
 export type Named = string | null;
 export type Node9 = string | null;
 /**
@@ -2013,8 +2013,19 @@ export interface PersonalCard {
   conditions: Conditions1;
   grade: Grade1;
   index_nm?: IndexNm;
+  medium_loss?: OpticalLoss | null;
+  medium_scattering?: SpectralCoefficientTable | null;
   name: Name4;
   properties: Properties;
+}
+export interface OpticalLoss {
+  citation: Citation3;
+  quantity: Quantity;
+  samples_nm: SamplesNm;
+}
+export interface SpectralCoefficientTable {
+  citation: Citation4;
+  samples_nm: SamplesNm1;
 }
 export interface Properties {
   /**
@@ -2032,15 +2043,6 @@ export interface InletTurbulence {
   method: Method1;
   speed_m_s?: SpeedMS;
   viscosity_ratio?: ViscosityRatio;
-}
-export interface OpticalLoss {
-  citation: Citation3;
-  quantity: Quantity;
-  samples_nm: SamplesNm;
-}
-export interface SpectralCoefficientTable {
-  citation: Citation4;
-  samples_nm: SamplesNm1;
 }
 export interface RayTable {
   exterior: Exterior;

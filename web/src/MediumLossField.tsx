@@ -47,16 +47,17 @@ export function scatteringInput(value: ScatteringDraft): SpectralCoefficientTabl
   return { citation, samples_nm: parseLossRows(value.text, 'scattering coefficient') }
 }
 
-export function MediumScatteringField({ value, change }: {
+export function MediumScatteringField({ value, change, library = false }: {
   value: ScatteringDraft
   change: (value: ScatteringDraft) => void
+  library?: boolean
 }) {
   const { rows, issue } = value.tabulated ? preview(value.text, 'scattering coefficient') : {}
   return <>
     <EngineeringField label="Scattering coefficient">
       <select value={value.tabulated ? 'spectrum' : 'constant'}
         onChange={event => change({ ...value, tabulated: event.target.value === 'spectrum' })}>
-        <option value="constant">Constant μₛ</option>
+        <option value="constant">{library ? 'Omit scattering table' : 'Constant μₛ'}</option>
         <option value="spectrum">Spectrum μₛ(λ)</option>
       </select>
     </EngineeringField>
@@ -78,7 +79,9 @@ export function MediumScatteringField({ value, change }: {
   </>
 }
 
-export function MediumLossField({ value, change }: { value: MediumLossDraft; change: (value: MediumLossDraft) => void }) {
+export function MediumLossField({ value, change, library = false }: {
+  value: MediumLossDraft; change: (value: MediumLossDraft) => void; library?: boolean
+}) {
   const mode = value.mode
   const draft = mode !== 'constant' ? value.tables[mode] ?? { citation: '', text: '' } : undefined
   const { rows, issue } = preview(draft?.text ?? '')
@@ -89,7 +92,7 @@ export function MediumLossField({ value, change }: { value: MediumLossDraft; cha
   return <>
     <EngineeringField label="Bulk attenuation">
       <select value={mode} onChange={event => change({ ...value, mode: event.target.value as MediumLossDraft['mode'] })}>
-        <option value="constant">Constant absorption</option>
+        <option value="constant">{library ? 'Omit absorption table' : 'Constant absorption'}</option>
         <option value="absorption_per_m">Absorption spectrum · μₐ</option>
         <option value="kappa">Extinction spectrum · κ</option>
       </select>

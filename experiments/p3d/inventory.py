@@ -1499,6 +1499,21 @@ def record_personal_indices(rows):
             " Absorption remains a study input. Legacy multi-property imports remain reference data.")).strip()
 
 
+def record_personal_medium_spectra(rows):
+    for key in ("node:optics.medium", "node:materials", "register:O1", "register:O2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([
+            *row["implementation"], "studio/engineering/contracts.py", "web/src/MediumLossField.tsx",
+        ]))
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_personal_medium_keeps_spectral_coefficients_and_provenance"
+        row["interaction"] += " and experiments/p3d/design-review/library-spectra-card.png, library-spectra-archive.png"
+        row["limitation"] = row["limitation"].replace(
+            " Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input.",
+            " Personal dispersion and independent scattering tables can be assigned to optical media. "
+            "Personal absorption or imaginary index tables apply to selected optical domains. "
+            "The background absorption spectrum belongs to the Study. Assignment preserves the independent sources and samples.")
+
+
 def record_particle_motion(rows):
     for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -2587,6 +2602,7 @@ def inventory(main, extended, baseline):
     record_cartesian_grids(ledger["rows"])
     record_editor_return(ledger["rows"])
     record_profile_overlay(ledger["rows"])
+    record_personal_medium_spectra(ledger["rows"])
     return ledger
 
 

@@ -1278,7 +1278,16 @@ def assign(state, model, scope, change, node):
         spec["level"] = change.target_level or (node.get("scope") if node else "domain")
     if kind == "mesh.size" and "hgrad" not in fields:
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
-    if kind == "optics.medium" and change.medium_scattering is not None and "scattering" not in fields:
+    medium_loss = change.medium_loss
+    medium_scattering = change.medium_scattering
+    if change.index_card:
+        if "medium_loss" not in change.model_fields_set:
+            medium_loss = change.index_card.medium_loss
+        if "medium_scattering" not in change.model_fields_set:
+            medium_scattering = change.index_card.medium_scattering
+    if kind == "optics.medium" and medium_loss is not None and "absorption" not in fields:
+        fields = dict(fields, absorption=node.get("absorption", "0") if node else "0")
+    if kind == "optics.medium" and medium_scattering is not None and "scattering" not in fields:
         fields = dict(fields, scattering=node.get("scattering", "0") if node else "0")
     if kind == "acpr.imp":
         for key in ("Z", "Zimag") if change.acoustic_impedance else ("Zimag",):
@@ -1297,9 +1306,9 @@ def assign(state, model, scope, change, node):
     require(kind == "material" or "conductivity_orientation" not in change.model_fields_set,
             "unsupported-conductivity-orientation")
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
-    require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
+    require(medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
             "unsupported-medium-loss")
-    require(kind == "optics.medium" or change.medium_scattering is None, "unsupported-medium-scattering")
+    require(kind == "optics.medium" or medium_scattering is None, "unsupported-medium-scattering")
     require(kind == "acpr.imp" or change.acoustic_impedance is None, "unsupported-impedance-table")
     if change.index_card is not None:
         require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
@@ -1449,9 +1458,9 @@ def assign(state, model, scope, change, node):
             from . import optical
             optical.set_index(node, change.library, change.index_card)
             optical.set_phase(node, change.volume_phase)
-            optical.set_medium_loss(node, change.medium_loss)
-            if "medium_scattering" in change.model_fields_set:
-                optical.set_medium_scattering(node, change.medium_scattering)
+            optical.set_medium_loss(node, medium_loss)
+            if medium_scattering is not None or "medium_scattering" in change.model_fields_set:
+                optical.set_medium_scattering(node, medium_scattering)
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)

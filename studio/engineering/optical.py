@@ -414,28 +414,36 @@ def set_phase(node, phase):
     node.props.update(phase=phase.law, phase_table=json.dumps(phase.table) if phase.table else "")
 
 
-def set_medium_loss(node, loss):
-    if loss is None:
-        node.meta.pop("medium_loss", None)
-        return
+def medium_loss_record(loss):
     require(loss.citation.strip(), "invalid-optical-loss")
     table = loss.model_dump()
     absorption_samples(table, [row[0] for row in loss.samples_nm])
-    node.meta["medium_loss"] = table
+    return table
 
 
-def set_medium_scattering(node, table):
+def medium_scattering_record(table):
     from studio.core.optics import spectral
 
-    if table is None:
-        node.meta.pop("medium_scattering", None)
-        return
     require(table.citation.strip(), "invalid-optical-scattering")
     try:
         spectral(table.samples_nm, [row[0] for row in table.samples_nm], "Scattering coefficient")
     except ValueError as exc:
         raise Error("invalid-optical-scattering", reason=str(exc)) from exc
-    node.meta["medium_scattering"] = table.model_dump()
+    return table.model_dump()
+
+
+def set_medium_loss(node, loss):
+    if loss is None:
+        node.meta.pop("medium_loss", None)
+    else:
+        node.meta["medium_loss"] = medium_loss_record(loss)
+
+
+def set_medium_scattering(node, table):
+    if table is None:
+        node.meta.pop("medium_scattering", None)
+    else:
+        node.meta["medium_scattering"] = medium_scattering_record(table)
 
 
 def set_index(node, name, card=None):
@@ -448,7 +456,7 @@ def set_index(node, name, card=None):
         node.props.update(n=table, provenance=card.citation)
         node.meta["dispersion"] = dict(name=card.name, provenance=card.citation,
                                        wavelength=[card.index_nm[0][0], card.index_nm[-1][0]],
-                                       digest=digest(table), index_card=card.model_dump())
+                                       digest=digest(table), index_card=card.model_dump(exclude_none=True))
     elif name is None:
         node.meta.pop("dispersion", None)
         node.props["provenance"] = ""

@@ -8416,6 +8416,28 @@
             "default": null,
             "title": "Index Nm"
           },
+          "medium_loss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpticalLoss"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "medium_scattering": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralCoefficientTable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "name": {
             "maxLength": 80,
             "minLength": 1,

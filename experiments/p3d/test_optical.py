@@ -102,6 +102,78 @@ def test_spectral_scattering_in_conforming_media(tmp_path):
         np.testing.assert_allclose(rows[insert["citation"]][:, 1:3], [[.5, 0], [.5, 10], [.5, 20]])
 
 
+def test_personal_medium_keeps_spectral_coefficients_and_provenance(tmp_path, monkeypatch):
+    from studio.engineering import personal
+    from studio.engineering.optical import archived_trace
+
+    monkeypatch.setattr(personal.Path, "home", staticmethod(lambda: tmp_path / "personal"))
+    loss = dict(quantity="absorption_per_m", citation="Synthetic absorption measurement",
+                samples_nm=[[450, 5], [650, 15]])
+    scatter = dict(citation="Synthetic scattering measurement", samples_nm=[[450, 0], [550, 0], [650, 8]])
+    card = dict(name="Calibrated insert", grade="Optical control", conditions="293.15 K", citation="Synthetic refractometry",
+                properties={}, index_nm=[[450, 1], [650, 1]], medium_loss=loss, medium_scattering=scatter)
+    path = tmp_path / "library-insert"
+    with Service.blank(path) as service:
+        a = Author(service)
+        with pytest.raises(Error, match="optical-material-range"):
+            a.call("save-materials", previous=0,
+                   cards=[dict(card, medium_loss=dict(loss, samples_nm=[[660, 1], [670, 2]]))])
+        with pytest.raises(Error, match="invalid-optical-scattering"):
+            a.call("save-materials", previous=0, cards=[dict(card, medium_scattering=dict(scatter, samples_nm=[[0, 1], [650, 2]]))])
+        a.call("save-materials", previous=0, cards=[card])
+        snapshot, = a.call("personal-materials")["cards"]
+        assert snapshot == card
+        a.interface("optics")
+        a.interface("raytrace")
+        blocks = [a.insert("block", x=f"{x}[mm]", w="50[mm]", d="20[mm]", h="20[mm]") for x in (0, 50)]
+        a.insert("union", input=blocks, interior=True)
+        a.prepare()
+        shape = a.shape
+        domain, = [d["number"] for d in shape["entities"]["domain"] if d["bounds"][3] > .09]
+        inlet, = [f["number"] for f in shape["entities"]["boundary"] if f["bounds"][3] < 1e-9]
+        outlet, = [f["number"] for f in shape["entities"]["boundary"] if f["bounds"][0] > .099]
+        medium = dict(kind="optics.medium", build=shape["build"], fields={"g": "0"})
+        with pytest.raises(Error, match="unsupported-medium-loss"):
+            a.edit("assign", **medium, index_card=snapshot)
+        a.assign("optics.medium", n="1", g="0", scattering="0[1/m]")
+        body = dict(medium, variant="domain_override", numbers=[domain], index_card=snapshot)
+        node = a.edit("assign", **body)
+        a.assign("optics.surfsrc", [inlet], power="1[W]")
+        a.assign("optics.detector", [outlet])
+        study = a.science()["study"]
+        a.edit("configure-optics", study=study, packets=24000, batches=12, seed=5, threads=2, mesh_size=5, grid=[10, 2, 2],
+               lines=[dict(wavelength_nm=w, weight=1, absorption_per_m=0) for w in (550, 650)])
+        a.call("save-materials", previous=1, cards=[])
+
+    with Service(path) as service:
+        a = Author(service)
+        a.shape = shape
+        row = next(row for row in a.science()["rows"] if row["node"] == node)
+        assert row["dispersion"]["index_card"] == card
+        assert row["medium_loss"] == loss and row["medium_scattering"] == scatter
+        assert not a.science()["diagnostics"]
+        job = run_job(a, "trace-rays", study=study)
+        result = job["result"]
+        artifact = result["artifact"]
+        trace = archived_trace(service.artifact(dict(version=1, project=service.project, run=job["run"],
+                                                       artifact=artifact)), load_mesh=False)
+        for band, coefficient in enumerate((10, 23)):
+            direct, = [entry for entry in trace.paths(band=band) if entry["ends"] == "escaped" and entry["events"] == 1]
+            expected = np.exp(-.05 * coefficient)
+            assert direct["fraction_of_emitted"] == pytest.approx(expected, abs=.012)
+        assert result["optical"]["balance"]["closure_W"] == pytest.approx(0., abs=1e-9)
+        bands = a.call("optical-spectrum", run=job["run"], artifact=artifact, detector=0)["band_W"]
+        assert bands[0] == pytest.approx(.5*np.exp(-.5), rel=5e-9)
+        constants = dict(body, fields=dict(g="0", absorption="0[1/m]", scattering="0[1/m]"))
+        a.edit("assign", **constants, node=node, medium_loss=None, medium_scattering=None)
+        row = next(row for row in a.science()["rows"] if row["node"] == node)
+        assert row["medium_loss"] is None and row["medium_scattering"] is None
+        report = a.call("optical-media", run=job["run"], artifact=artifact)
+        insert, = [record for record in report["media"] if record.get("scattering_source") == scatter["citation"]]
+        assert insert["loss"] == {key: loss[key] for key in ("quantity", "citation")}
+        np.testing.assert_allclose(insert["coefficients"], [[1, 10, 0, 0], [1, 15, 8, 0]])
+
+
 def test_independent_source_spectra(tmp_path):
     path = tmp_path / "spectral-emitters"
     lines = dict(interpretation="lines", reference="full", citation="Two-line reference emitter",

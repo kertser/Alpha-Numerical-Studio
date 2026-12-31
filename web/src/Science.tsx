@@ -1167,9 +1167,13 @@ export function Science({
           op: 'assign',
           kind: spec.kind,
           volume_phase,
-          medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
-            ? mediumLossInput(mediumLoss) : undefined,
-          medium_scattering: spec.kind === 'optics.medium' ? scatteringInput(scattering) : undefined,
+          medium_loss: spec.kind === 'optics.medium'
+            ? spec.variant === 'domain_override'
+              ? opticalChoice?.indexCard?.medium_loss ?? mediumLossInput(mediumLoss) ?? null
+              : null
+            : undefined,
+          medium_scattering: spec.kind === 'optics.medium'
+            ? opticalChoice?.indexCard?.medium_scattering ?? scatteringInput(scattering) : undefined,
           acoustic_impedance,
           source_spectrum: spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc'
             ? emitterSpectrum(sourceSpectrum) : undefined,
@@ -2479,11 +2483,14 @@ export function Science({
                             indexSnapshot={indexCard}
                             savedSource={lib}
                             opticalAssignment
+                            allowOpticalLoss={spec.variant === 'domain_override'}
                             disabled={locked || converting}
                             domains={spec.variant === 'domain_override' ? numbers || 'Select domains' : info.domains.join(', ')}
                             scopeIssue=""
                             choose={(choice, apply) => {
                               setIndexCard(choice.indexCard)
+                              if (choice.indexCard?.medium_loss) changeMediumLoss(initialMediumLoss(choice.indexCard.medium_loss))
+                              if (choice.indexCard?.medium_scattering) changeScattering(initialScattering(choice.indexCard.medium_scattering))
                               source(choice.library)
                               dirty(true)
                               if (apply) save(choice)

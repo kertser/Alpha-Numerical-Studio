@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { download, type Client, explain } from './api'
 import { OpticalSamples, SpectrumChart } from './OpticalSamples'
+import { initialMediumLoss, initialScattering, MediumLossField, MediumScatteringField, mediumLossInput, scatteringInput } from './MediumLossField'
 import { personal as personalOptics } from './optical'
 import {
   asChoice,
@@ -30,6 +31,7 @@ import {
   temperatureSamples,
   editable,
   engineeringCards,
+  exchangeSchema,
   extra,
   importDrafts,
   missing,
@@ -38,7 +40,6 @@ import {
   opticalCard,
   parseDraft,
   parseIndexRows,
-  schema,
   searchText,
   type Card,
   type Choice,
@@ -70,6 +71,7 @@ type Props = {
   addCustom?: boolean
   autoOpen?: boolean
   opticalAssignment?: boolean
+  allowOpticalLoss?: boolean
   disabled: boolean
   choose: (choice: Choice, apply: boolean, domains?: number[], focusField?: string) => boolean
 }
@@ -203,6 +205,7 @@ function Details({
   const spectrum = card.spectrum
   const optical = !!(spectrum || card.dispersion)
   const [propertyGroup, showGroup] = useState(optical ? 'Optical' : 'Overview')
+  const [spectralProperty, selectSpectrum] = useState('index')
   const constants = !spectrum && !card.temperatureFits?.length && propertyGroup === 'Overview'
   const [temperatureFit, selectFit] = useState(0)
   const fit = card.temperatureFits?.[temperatureFit]
@@ -348,7 +351,18 @@ function Details({
         Object.entries(spectrum.properties).map(([k, v]) => (
           <OpticalSamples key={card.id + ':' + k} title={k} text={v} />
         ))}
-      {propertyGroup !== 'Optical' ? null : card.indexCurve ? (
+      {propertyGroup === 'Optical' && (card.medium_loss || card.medium_scattering) && (
+        <EngineeringField label="Spectral property" stacked>
+          <select value={spectralProperty} onChange={event => selectSpectrum(event.target.value)}>
+            <option value="index">Refractive index n</option>
+            {card.medium_loss && <option value="absorption">
+              {card.medium_loss.quantity === 'kappa' ? 'Imaginary index κ' : 'Absorption μₐ'}
+            </option>}
+            {card.medium_scattering && <option value="scattering">Scattering μₛ</option>}
+          </select>
+        </EngineeringField>
+      )}
+      {propertyGroup !== 'Optical' || spectralProperty !== 'index' ? null : card.indexCurve ? (
         <>
           {compareControl}
           <SpectrumChart
@@ -362,6 +376,24 @@ function Details({
       ) : card.dispersion && !card.wavelength ? (
         <p>Refractive index n · {card.dispersion}</p>
       ) : null}
+      {propertyGroup === 'Optical' && spectralProperty === 'absorption' && card.medium_loss && (
+        <>
+          <SpectrumChart samples={{ columns: ['loss'], rows: card.medium_loss.samples_nm }} unit="nm"
+            property={card.medium_loss.quantity === 'kappa' ? { label: 'Imaginary index κ', unit: '1' } :
+              { label: 'Absorption μₐ', unit: '1/m' }} ariaLabel="Material absorption spectrum"
+            fileName="material-absorption.csv" sampleLabel="Linear between samples" />
+          <PropertyFacts rows={[[card.medium_loss.quantity === 'kappa' ? 'Imaginary index source' : 'Absorption source',
+            card.medium_loss.citation]]} />
+        </>
+      )}
+      {propertyGroup === 'Optical' && spectralProperty === 'scattering' && card.medium_scattering && (
+        <>
+          <SpectrumChart samples={{ columns: ['scattering'], rows: card.medium_scattering.samples_nm }} unit="nm"
+            property={{ label: 'Scattering μₛ', unit: '1/m' }} ariaLabel="Material scattering spectrum"
+            fileName="material-scattering.csv" sampleLabel="Linear between samples" />
+          <PropertyFacts rows={[[ 'Scattering source', card.medium_scattering.citation ]]} />
+        </>
+      )}
       {card.optical && (
         <p>
           {card.optical} {card.wavelength && card.wavelength.join('–') + ' nm'}
@@ -436,6 +468,7 @@ function Library({
   client,
   addCustom,
   opticalAssignment,
+  allowOpticalLoss,
   info,
   fields,
   current,
@@ -475,6 +508,8 @@ function Library({
     }
   }, [client])
   const [table, setTable] = useState('')
+  const [loss, editLoss] = useState(() => initialMediumLoss())
+  const [scattering, editScattering] = useState(() => initialScattering())
   const [editing, edit] = useState<Draft>()
   const [original, remember] = useState('')
   const [failure, report] = useState('')
@@ -556,7 +591,7 @@ function Library({
     }
     return [...counts].sort(([a], [b]) => a.localeCompare(b))
   }, [cards, hidden])
-  const readyIndex = (c: Card) => !!(c.index_nm || (
+  const readyIndex = (c: Card) => (!c.medium_loss || allowOpticalLoss) && !!(c.index_nm || (
     !c.spectrum && !c.refs &&
     (c.id.startsWith('studio:') || c.id.startsWith('index:')) &&
     Object.hasOwn(info.indices || {}, c.name)
@@ -612,7 +647,7 @@ function Library({
       return delta || a.name.localeCompare(b.name)
     })
   }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic, heatAxes,
-    opticalAssignment, info.indices])
+    opticalAssignment, allowOpticalLoss, info.indices])
   const item = list.find((c) => c.id === selected)
   const [evaluation, setEvaluation] = useState('')
   const [evaluated, setEvaluated] = useState<string[]>()
@@ -626,6 +661,7 @@ function Library({
       : 'Choose at least one eligible domain.'
     : scopeIssue
   const opticalReady = !!(opticalAssignment && item && readyIndex(item))
+  const missingOpticalDomain = opticalAssignment && item?.medium_loss && !allowOpticalLoss
   const fits = item ? applicableFits(item, fields) : []
   const fitFields = fields.filter((field) => fits.some((fit) => fit.key === field.key))
   const requiredFits = fitFields.filter((field) => required.includes(field.key))
@@ -755,6 +791,8 @@ function Library({
   function add(from?: Card, modify = false) {
     report('')
     setTable(from?.index_nm?.map(row => row.join('\t')).join('\n') ?? '')
+    editLoss(initialMediumLoss(from?.medium_loss))
+    editScattering(initialScattering(from?.medium_scattering))
     remember(modify && from ? from.name : '')
     edit(
       from
@@ -775,13 +813,14 @@ function Library({
   }, [])
   function exportDrafts(entries: Draft[]) {
     download(
-      new Blob([JSON.stringify({ schema: entries.some(e => e.index_nm) ? 'studio.materials/2' : schema, entries }, null, 2)], { type: 'application/json' }),
+      new Blob([JSON.stringify({ schema: exchangeSchema(entries), entries }, null, 2)], { type: 'application/json' }),
       'studio-materials.json',
     )
   }
   function save(persist = false) {
     try {
-      const next = parseDraft({ ...editing, index_nm: parseIndexRows(table) }, [...fields, ...extra.filter((p) => p.key === 'mu')])
+      const next = parseDraft({ ...editing, index_nm: parseIndexRows(table), medium_loss: mediumLossInput(loss),
+        medium_scattering: scatteringInput(scattering) }, [...fields, ...extra.filter((p) => p.key === 'mu')])
       const rest = drafts.filter((d) => d.name !== original)
       if (rest.length >= 500 || rest.some((d) => d.name.toLowerCase() === next.name.toLowerCase()))
         throw Error('Choose a unique name. Limit 500 personal materials.')
@@ -1043,6 +1082,11 @@ function Library({
               </label>
               <p id="indexHelp">Paste two columns from a spreadsheet or CSV without headings. Use increasing
                 wavelengths in nm and a decimal point. Linear interpolation only, with no extrapolation.</p>
+              <details open={loss.mode !== 'constant' || scattering.tabulated || undefined}>
+                <summary>Spectral absorption and scattering</summary>
+                <MediumLossField value={loss} change={editLoss} library />
+                <MediumScatteringField value={scattering} change={editScattering} library />
+              </details>
               {fields.map((p) => (
                 <label key={p.key}>
                   {p.label} · {p.unit}
@@ -1239,8 +1283,10 @@ function Library({
           <small>
             {editing
               ? 'Save to your personal library on this server.'
-              : opticalReady
-                ? 'Set absorption in the Ray Tracing study.'
+              : missingOpticalDomain
+                ? 'Select an optical domain to apply this absorption table.'
+                : opticalReady
+                ? 'The assignment saves a copy of the selected material data.'
                 : !item
                   ? 'Select a material.'
                   : !selectable

@@ -7,6 +7,7 @@ import sqlite3
 
 from .contracts import decode, encode, require
 from .science import PROPS
+from .optical import medium_loss_record, medium_scattering_record
 
 
 def validate(entries):
@@ -18,6 +19,15 @@ def validate(entries):
         if card.index_nm:
             require(all(a[0] < b[0] for a, b in zip(card.index_nm, card.index_nm[1:])),
                     "increasing-wavelengths")
+        if card.medium_loss or card.medium_scattering:
+            require(card.index_nm is not None, "invalid-optical-index")
+            ranges = [card.index_nm]
+            if card.medium_loss:
+                ranges.append(medium_loss_record(card.medium_loss)["samples_nm"])
+            if card.medium_scattering:
+                ranges.append(medium_scattering_record(card.medium_scattering)["samples_nm"])
+            require(max(rows[0][0] for rows in ranges) <= min(rows[-1][0] for rows in ranges),
+                    "optical-material-range")
         for key, text in card.properties.items():
             require(key in PROPS["material"] and
                     re.fullmatch(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", text), "invalid-property")

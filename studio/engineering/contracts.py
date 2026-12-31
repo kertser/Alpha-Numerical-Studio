@@ -583,6 +583,8 @@ class PersonalCard(Record):
     properties: dict[Key, Annotated[str, Field(max_length=60)]]
     index_nm: Annotated[list[Annotated[list[Annotated[int | float, Field(gt=0, le=1e12)]], Field(min_length=2, max_length=2)]],
                         Field(min_length=2, max_length=4096)] | None = None
+    medium_loss: OpticalLoss | None = None
+    medium_scattering: SpectralCoefficientTable | None = None
 
 
 class ConductivityOrientation(Record):

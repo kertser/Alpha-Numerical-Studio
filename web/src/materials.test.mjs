@@ -8,6 +8,7 @@ import {
   opticalCard,
   customCard,
   engineeringCards,
+  exchangeSchema,
   importDrafts,
   missing,
   nativeCards,
@@ -133,6 +134,25 @@ test('personal material exchange is bounded, atomic and cannot grant preset trus
   ]) {
     assert.throws(() => parseDraft({ ...draft, properties }, inputs))
   }
+})
+
+test('optical card exchange preserves independent sources and the shared wavelength range', async () => {
+  const index = { name: 'Calibrated glass', grade: '', conditions: '', citation: 'Refractometry',
+    properties: {}, index_nm: [[450, 1.55], [650, 1.51]] }
+  const card = { ...index,
+    medium_loss: { quantity: 'kappa', citation: 'Absorption measurement', samples_nm: [[500, 0], [700, 1e-7]] },
+    medium_scattering: { citation: 'Scattering measurement', samples_nm: [[425, 2], [600, 1]] },
+  }
+  const format = exchangeSchema([card])
+  assert.equal(format, 'studio.materials/3')
+  assert.equal(exchangeSchema([index]), 'studio.materials/2')
+  const [restored] = await importDrafts(new File([JSON.stringify({ schema: format, entries: [card] })], 'optical.json'), inputs, [])
+  assert.deepEqual(restored, card)
+  assert.deepEqual(customCard(restored).wavelength, [500, 600])
+  assert.throws(() => parseDraft({ ...card, index_nm: undefined }, inputs), /refractive index table/)
+  assert.throws(() => parseDraft({ ...card, medium_scattering: { ...card.medium_scattering,
+    samples_nm: [[425, 0], [475, 1]] } }, inputs), /shared wavelength range/)
+  assert.throws(() => parseDraft({ ...card, medium_scattering: { ...card.medium_scattering, citation: '' } }, inputs), /source/)
 })
 
 test('optical tables retain every wavelength sample and reject unknown formats', async () => {
