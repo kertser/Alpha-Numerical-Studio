@@ -230,6 +230,7 @@ const art: Record<string, LucideIcon> = {
   mirror: FlipHorizontal,
   scale: Scaling,
   array: Grid3X3,
+  partition: ScanLine,
   import: FileInput,
   boxsel: Scan,
 }
@@ -239,7 +240,7 @@ export function symbol(kind: string) {
 }
 function family(kind: string) {
   const k = kind.split('.')[1]
-  if (/^(difference|intersection|union)$/.test(k)) return 'Boolean operations'
+  if (/^(difference|intersection|partition|union)$/.test(k)) return 'Boolean operations'
   if (/^(move|copy|mirror|rotate|scale|array)$/.test(k)) return 'Transform'
   if (/^(extrude|revolve|workplane|tosolid)$/.test(k)) return 'Planes & profiles'
   if (/fillet|chamfer/.test(k)) return 'Finish'

@@ -57,15 +57,15 @@ def _layers_note():
 
 GEOM3D = ["geom.block", "geom.sphere", "geom.cylinder", "geom.cone", "geom.torus", "geom.ellipsoid",
           "geom.workplane", "geom.extrude", "geom.revolve", "geom.union", "geom.difference",
-          "geom.intersection", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
+          "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
           "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel"]
 GEOM2D = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
           "geom.union", "geom.difference",
-          "geom.intersection", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
+          "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
           "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel"]
 WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
             "geom.union", "geom.difference",
-            "geom.intersection", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
+            "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
             "geom.chamfer2d"]
 
 
@@ -220,6 +220,10 @@ register(NodeType("geom.difference", "Difference", "dif", "difference", props=[
 register(NodeType("geom.intersection", "Intersection", "int", "intersection", props=[
     Prop("input", "Input objects:", "objects", [], section="Intersection"),
     Prop("keep", "Keep input objects", "bool", False, section="Intersection")]))
+register(NodeType("geom.partition", "Partition", "prt", "partition", props=[
+    Prop("input", "Objects to partition:", "objects", [], section="Partition"),
+    Prop("tools", "Cutting faces or curves:", "objects", [], section="Partition")],
+    description="Split solids with work-plane faces or planar regions with curves. The pieces share conforming interfaces."))
 
 # ---- transforms
 _vec3 = lambda sec, pre="", d=("0", "0", "0"), unit="LEN": [  # noqa: E731
@@ -720,6 +724,8 @@ class GeometryBuilder:
             for o in dts[1:]:
                 cur, _ = occ.intersect(cur, [o])
             self.objects[f.tag] = cur
+        elif k == "geom.partition":
+            self._partition(occ, f)
         elif k in ("geom.move", "geom.copy"):
             keep = True if k == "geom.copy" else f.get("keep", False)
             names, dts = self._input(f, keep=keep)
@@ -813,6 +819,33 @@ class GeometryBuilder:
             self.selections.append(f)
         else:
             raise GeometryError(f"Unsupported geometry feature {k}")
+
+    def _partition(self, occ, feature):
+        import gmsh
+
+        _, bodies = self._input(feature)
+        _, cutters = self._input(feature, "tools")
+        dimension = self.sdim
+        if not all(d == dimension for d, _ in bodies) or not all(d == dimension - 1 for d, _ in cutters):
+            raise GeometryError(f"{feature.label}: choose solids with cutting faces, or planar regions with cutting curves")
+        measures = [occ.getMass(d, tag) for d, tag in bodies]
+        pieces, mapping = occ.fragment(bodies, cutters)
+        body_parts = [sorted({tuple(part) for part in group if part[0] == dimension})
+                      for group in mapping[:len(bodies)]]
+        if len(body_parts) != len(bodies) or not any(len(group) > 1 for group in body_parts):
+            raise GeometryError(f"{feature.label}: the tools do not divide any selected object into separate domains")
+        for measure, group in zip(measures, body_parts, strict=True):
+            if not group or not math.isclose(sum(occ.getMass(*part) for part in group), measure, rel_tol=1e-8):
+                raise GeometryError(f"{feature.label}: the resulting domains do not preserve the original object measure")
+        domains = sorted({part for group in body_parts for part in group})
+        occ.synchronize()
+        boundary = set(gmsh.model.getBoundary(domains, combined=False, oriented=False))
+        cutter_parts = {tuple(part) for group in mapping[len(bodies):] for part in group
+                        if part[0] == dimension - 1}
+        outside = (cutter_parts | {tuple(part) for part in pieces if part[0] == dimension - 1}) - boundary
+        if outside:
+            occ.remove(sorted(outside), recursive=True)
+        self.objects[feature.tag] = domains
 
     # what a repair may change of the imported measure (volume, or area for a surface model) and still be a repair
     HEAL_RTOL = 1e-3

@@ -1110,6 +1110,31 @@ def record_boundary_layers(rows):
                                 "and show the true element edges. Triangle aspect ratio is unavailable on mixed meshes.")
 
 
+def record_cad_authoring(rows):
+    evidence = {
+        "G1": ("Build geometry", "experiments/p3b1/test_cad.py::test_independent",
+               "Build through an operation or finalize the geometry. Earlier verified CAD packets remain available after a failed build."),
+        "G2": ("Create feature > Primitives & curves", "experiments/p3b1/test_cad.py::test_plane_selection",
+               "Verified parametric rectangles, cylinders and blocks, with polygons used by editable engineering lessons. Full primitive-by-primitive numerical coverage remains open."),
+        "G3": ("Create feature > Planes & profiles", "experiments/p3b1/test_cad.py::test_reference",
+               "Verified work planes parallel to selected native faces, planar profiles and their extrusions. Broader revolution qualification remains open."),
+        "G4": ("Geometry > Boolean operations > Partition", "experiments/p3b1/test_cad.py::test_partition_preserves_domains_and_trims_cutting_tools and ::test_independent",
+               "Verified Boolean difference and native partition of planar regions with curves or solids with work-plane faces. Shared interfaces, original measure and explicit assignment review are checked. Broader Boolean and imported cutter qualification remains open."),
+        "G5": ("Create feature > Transform", "experiments/p3b1/test_cad.py::test_independent and ::test_reference",
+               "Verified move and copy in native construction, with identity and dependency guards. Broader array, reflection and transform qualification remains open."),
+        "G6": ("Create feature > Finish", "experiments/p3b1/test_cad.py::test_edge_guard and ::test_reference",
+               "Verified 3D fillet and chamfer, stale edge rejection and planar fillets in the work-plane reference. Broader corner coverage remains open."),
+        "G7": ("Create feature > Import", "experiments/p3b2/test_cad_transfer.py::test_exchange_formats",
+               "STEP, IGES and BREP use bounded file exchange. Real imported STEP ducts have been reused in Foundation 13 and 14. General imported assembly repair remains open."),
+    }
+    for key, (ui, scientific, limitation) in evidence.items():
+        rows["register:"+key].update(state="Partially qualified", ui=ui, scientific=scientific,
+                                     implementation=["studio/core/geometry.py", "studio/engineering/cad_worker.py",
+                                                     "studio/engineering/modeling.py", "web/src/CadStudio.tsx"],
+                                     limitation=limitation)
+    rows["register:G4"]["interaction"] = "experiments/p3d/design-review/partition-editor.png, partition-interface.png"
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -2230,6 +2255,7 @@ def inventory(main, extended, baseline):
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
     record_boundary_layers(ledger["rows"])
+    record_cad_authoring(ledger["rows"])
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])

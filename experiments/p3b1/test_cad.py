@@ -18,6 +18,43 @@ def near(x, y):
     np.testing.assert_allclose(x, y, rtol=1e-10, atol=1e-12)
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_partition_preserves_domains_and_trims_cutting_tools(tmp_path, dimension):
+    with Service.blank(tmp_path/"partition") as service:
+        e = Editor(service)
+        e.edit("component", dimension=dimension)
+        if dimension == "3D":
+            body = e.insert("block", w="100[mm]", d="20[mm]", h="10[mm]")
+            cutter = e.insert("workplane", plane="yz", offset="35[mm]")
+            e.insert("rectangle", cutter, x="-4[mm]", y="-5[mm]", w="28[mm]", h="20[mm]")
+            volumes = [.000007, .000013]
+            interface = .0002
+        else:
+            body = e.insert("rectangle", w="100[mm]", h="20[mm]")
+            cutter = e.insert("paramcurve", npts=2, ctype="polyline",
+                              xexpr="35[mm]", yexpr="-10[mm]+s*40[mm]")
+            volumes = [.0007, .0013]
+            interface = .02
+        partition = e.insert("partition", input=[body], tools=[cutter])
+        scene = e.build()
+        domains = scene["entities"]["domain"]
+        interior, = [edge for edge in scene["entities"]["boundary"] if len(edge["up"]) == 2]
+        assert all(edge["up"] for edge in scene["entities"]["boundary"])
+        assert all(domain["owners"] == [partition] for domain in domains)
+        assert scene["entities"]["object"][0]["down"] == [1, 2]
+        near([domain["measure"] for domain in domains], volumes)
+        near(interior["measure"], interface)
+        centre = scene["metrics"]["boundary"][interior["number"]-1]["centroid"]
+        near(centre[0], 0.035)
+        if dimension == "3D":
+            e.edit("configure", node=cutter, fields=dict(plane="yz",offset="110[mm]"))
+        else:
+            e.edit("configure", node=cutter, fields=dict(xexpr="110[mm]"))
+        with pytest.raises(Error, match="geometry-failed") as failure:
+            e.build()
+        assert "do not divide" in failure.value.details["reason"]
+
+
 def busbar(e):
     e.edit("component", dimension="3D")
     e.edit("parameters", rows=[dict(name=k, expr=v) for k, v, _ in tutorial_busbar.PARAMS])

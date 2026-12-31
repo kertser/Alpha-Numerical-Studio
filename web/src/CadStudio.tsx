@@ -1538,7 +1538,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   )
   const problem = evaluation?.error
   const evalErrors = evaluation?.data?.issues
-  const boolean = ['geom.difference', 'geom.union', 'geom.intersection'].includes(actual)
+  const partition = actual === 'geom.partition'
+  const boolean = partition || ['geom.difference', 'geom.union', 'geom.intersection'].includes(actual)
   const readyOperands =
     live && !!scene && scene.target === prev?.node && scene.component === geom?.component
   function operands(k: string): string[] {
@@ -1550,7 +1551,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (refs.some((id) => !valid.some((o) => o.id === id)))
       return issue('This object is unavailable in the current sequence.')
     if (
-      actual === 'geom.difference' &&
+      (actual === 'geom.difference' || partition) &&
       refs.some((id) => operands(k === 'input' ? 'tools' : 'input').includes(id))
     )
       return issue('Remove the object from the other group before reassigning it.')
@@ -1574,7 +1575,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const marks = new Map<string, string>()
   if (boolean)
     for (const id of operands('input')) marks.set(id, actual === 'geom.difference' ? 'Base' : 'Input')
-  if (actual === 'geom.difference') for (const id of operands('tools')) marks.set(id, 'Tool')
+  if (actual === 'geom.difference' || partition)
+    for (const id of operands('tools')) marks.set(id, partition ? 'Cutter' : 'Tool')
   function facesFor(ids: string[]) {
     if (!scene) return []
     return viewIds(
@@ -3442,7 +3444,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             {role
               ? replacement
                 ? 'Select a replacement.'
-                : 'Select objects in the view or tree.'
+                : partition && role === 'tools'
+                  ? 'Select a work plane or curve in the Model Builder.'
+                  : 'Select objects in the view or tree.'
               : 'Choose a group to pick operands.'}{' '}
             {preview
               ? 'Input preview · before operation'
@@ -3516,10 +3520,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                             <label htmlFor={'cad-' + p.key}>
                               {boolean && p.editor === 'objects'
                                 ? p.key === 'tools'
-                                  ? 'Subtract · tools'
+                                  ? partition ? 'Cutting faces or curves' : 'Subtract · tools'
                                   : actual === 'geom.difference'
                                     ? 'Cut from · base objects'
-                                    : 'Input objects'
+                                    : partition ? 'Objects to partition' : 'Input objects'
                                 : p.label}{' '}
                               <small>
                                 {p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit}
@@ -3538,7 +3542,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                                       <MousePointer2 />
                                       Pick{' '}
                                       {p.key === 'tools'
-                                        ? 'tools'
+                                        ? partition ? 'cutters' : 'tools'
                                         : actual === 'geom.difference'
                                           ? 'base'
                                           : 'inputs'}

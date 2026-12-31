@@ -16,7 +16,7 @@ from .storage import load, save
 # Positive admission independent of future additions to the native registry.
 FEATURES = {"geom."+k for k in (
     "block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
-    "workplane extrude revolve union difference intersection move copy rotate mirror scale array "
+    "workplane extrude revolve union difference intersection partition move copy rotate mirror scale array "
     "fillet2d chamfer2d fillet3d chamfer3d import boxsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
 CONFIGURABLE = FEATURES | {"geometry", "geom.finalize", "pair.identity"}
@@ -237,7 +237,7 @@ def validate(model, db):
         if n.kind == "geom.array":
             counts = [n.get(k) for k in ("nx", "ny", "nz")]
             require(min(counts) > 0 and math.prod(counts) <= 128, "array-limit")
-        if n.kind == "geom.difference":
+        if n.kind in ("geom.difference", "geom.partition"):
             require(not set(n.get("input")) & set(n.get("tools")), "overlap")
         if n.kind == "geom.boxsel":
             require(n.get("level") in geometry.levels_for(space_dim(model.component_of(n))), "level")
