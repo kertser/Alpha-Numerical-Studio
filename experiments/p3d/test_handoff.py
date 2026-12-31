@@ -213,6 +213,54 @@ def test_two_material_bar(tmp_path):
             assert stats["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-4)
 
 
+def test_linear_elasticity_on_imported_step_domains(tmp_path):
+    import numpy as np
+
+    from experiments.p3b1.test_cad import upload
+    from experiments.p3b1.test_imports import fixture
+
+    path = tmp_path / "coupled-coupons.step"
+    cad = fixture(path, "touching")
+    with Service.blank(tmp_path / "coupled-coupons") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("import", file=upload(a, cad))
+        a.prepare()
+        a.interface("solid")
+        a.interface("stationary")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        left, right = [row["number"] for row in domains]
+        faces = a.shape["entities"]["boundary"]
+        shared, = [row for row in faces if set(row["up"]) == {left, right}]
+        assert shared["measure"] == pytest.approx(16e-6)
+        a.assign("material", [left], E="100[GPa]", nu="0", rho="7800")
+        a.assign("material", [right], E="200[GPa]", nu="0", rho="7800")
+        start, end = [next(row["number"] for row in faces if np.allclose(row["bounds"][::3], x, atol=1e-9))
+                      for x in (0., .008)]
+        a.assign("solid.fixed", [start])
+        a.edit("assign", kind="solid.bload", build=a.shape["build"], variant="total", numbers=[end],
+               fields=dict(Ftx="16[N]", Fty="0", Ftz="0"))
+        a.size("1.5[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["intent"]["isolated_import"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        field = next(row for row in result["fields"] if row["name"] == "displacement")
+        source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                      field=field["name"], name="x", derived=False, checksum=field["hash"], mesh=field["mesh"])
+        report = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=33,
+                        start_m=[0., .002, .002], end_m=[.008, .002, .002]))
+        samples = report["primary"]["samples"]
+        expected = np.interp([row["distance_m"] for row in samples], [0., .004, .008], [0., 4e-8, 6e-8])
+        np.testing.assert_allclose([row["value"] for row in samples], expected, atol=1e-12, rtol=0)
+        for extremum in ("minimum", "maximum"):
+            assert result["statistics"]["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-5)
+        a.edit("change-study", study=view["study"], kind="time")
+        assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
+
+
 def test_translation_suggestions_require_one_common_exterior_match():
     from studio.engineering.science import boundary_preview
 

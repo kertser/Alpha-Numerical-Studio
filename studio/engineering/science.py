@@ -523,18 +523,24 @@ def has_import(model):
                for node in component.child("geometry").walk())
 
 
-def imported_conduction(model, scope):
+def imported_elmer_study(model, scope):
     component = model.component
     studies = model.studies()
     imports = [node for node in component.child("geometry").walk() if node.kind == "geom.import"]
-    return (component.get("sdim") == "3D" and not scope.get("assembly") and len(tuple(connected_domains(scope))) == 1
+    if not (component.get("sdim") == "3D" and not scope.get("assembly") and len(tuple(connected_domains(scope))) == 1
             and all(len(face["up"]) <= 2 for face in scope["entities"]["boundary"])
             and all(node.get("file").endswith((".step", ".stp")) for node in imports)
             and len(studies) == 1 and studies[0].get("backend", "elmer") == "elmer"
-            and [step.kind for step in builder.study_steps(studies[0])] in (["study.stationary"], ["study.time"])
-            and not builder.study_sweep(studies[0])
-            and [node.kind for node in builder.physics_nodes(model)] == ["physics.ht"]
-            and not component.child("physics.ht").child("ht.fluid"))
+            and not builder.study_sweep(studies[0])):
+        return False
+    interfaces = builder.physics_nodes(model)
+    steps = [step.kind for step in builder.study_steps(studies[0])]
+    if len(interfaces) != 1:
+        return False
+    physics, = interfaces
+    if physics.kind == "physics.ht":
+        return steps in (["study.stationary"], ["study.time"]) and not physics.child("ht.fluid")
+    return physics.kind == "physics.solid" and steps == ["study.stationary"] and not physics.get("nlgeom")
 
 
 def is_assembly(model):
@@ -2570,8 +2576,9 @@ def issues(state, model, refs=None):
         return problems
 
     if has_import(model) and not (comp.get("sdim") == "3D" and
-                                  (foam_study(model) or comp.child("physics.optics") or imported_conduction(model, scope))):
-        issue("Use Elmer Heat Transfer in Solids on conforming 3D STEP solids, Ray Tracing or 3D OpenFOAM Foundation for this CAD import.",
+                                  (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
+        issue("For conforming 3D STEP solids, use Elmer heat conduction or stationary linear elasticity. "
+              "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):

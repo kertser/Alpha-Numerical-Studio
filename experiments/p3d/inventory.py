@@ -1222,7 +1222,7 @@ def record_step_conduction(rows):
     implementation = ["studio/engineering/cad.py", "studio/engineering/cad_worker.py", "studio/engineering/native.py"]
     scope = ("Connected imported STEP solids with isolated Gmsh Tet10 meshing and stationary or time-dependent Elmer heat conduction. "
              "Verified curved bore, shared material interface, physical inputs and pinned mesh reuse across study types. "
-             "Imported contact assemblies and other Elmer physics remain open.")
+             "Imported contact assemblies and coupled Elmer physics remain open.")
     for key, ui in (("node:geom.import", "Geometry > Import"), ("node:mesh.ftet", "Mesh > Generate mesh")):
         rows[key].update(state="Partially qualified", ui=ui, scientific=source, interaction=screenshots,
                          implementation=implementation.copy(), limitation=scope)
@@ -1232,6 +1232,18 @@ def record_step_conduction(rows):
         row["implementation"] = list(dict.fromkeys([*row["implementation"], *implementation]))
         row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + screenshots
         row["limitation"] += " " + scope
+
+
+def record_step_elasticity(rows):
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.solid", "node:solid.bload"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/cad.py", "studio/engineering/native.py"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png")
+        row["limitation"] += (" Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. "
+                              "Verified two bonded solids, a total force on the native end face and archived displacement. "
+                              "Imported transient elasticity and finite deformation remain open.")
 
 
 def record_composed_selections(rows):
@@ -2621,6 +2633,7 @@ def inventory(main, extended, baseline):
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
     record_step_conduction(ledger["rows"])
+    record_step_elasticity(ledger["rows"])
     record_composed_selections(ledger["rows"])
     record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])

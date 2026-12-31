@@ -88,7 +88,7 @@ def reservation(db, cmd, model, state):
     common = inputs(model, state)
     imported = science.has_import(model)
     if imported:
-        require(science.imported_conduction(model, state["science"]), "import-meshing-requires-supported-study")
+        require(science.imported_elmer_study(model, state["science"]), "import-meshing-requires-supported-study")
         common["isolated_import"] = True
     if cmd.op == "generate-mesh":
         require(cmd.component == common["component"], "wrong-component")
@@ -147,7 +147,7 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
     imported = science.has_import(model)
     require(imported == bool(intent.get("isolated_import")), "input-mismatch")
     if imported:
-        require(not remesh and science.imported_conduction(model, scope), "import-meshing-requires-supported-study")
+        require(not remesh and science.imported_elmer_study(model, scope), "import-meshing-requires-supported-study")
     if intent["op"] == "mesh" or remesh:
         mesh = cad.tetrahedral_mesh(root, state, model, fds, order=2) if imported else meshing.build_mesh(model)
     else:
