@@ -18,7 +18,7 @@ from studio.engineering.storage import load
 
 from .projections import QUALITY_MODES, cut, isolines, metrics
 from pydantic import Field
-from studio.engineering.contracts import Record, Deformation, Key, NodalStatistics
+from studio.engineering.contracts import AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics
 
 
 class Cut(Record):
@@ -47,6 +47,7 @@ class Scene(Scope):
     optical: OpticalSurface | None = None
     frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
+    difference: AnalysisField | None = None
     deformation: Deformation | None = None
     mirrored: bool = False
     planar_velocity: bool = False
@@ -217,6 +218,9 @@ def optical_surface(blob, report, spec, info):
 
 def render_data(service: Service, request: Scene) -> bytes:
     require(request.project == service.project, "forbidden")
+    if request.difference:
+        require(request.evaluation and not (request.optical or request.deformation or request.mirrored or
+                request.planar_flux or request.planar_velocity or request.sweep_review), "invalid-projection")
     if request.mirrored:
         require(request.run and request.artifact and not request.build and not request.optical and
                 request.worst is None and not request.metric and not request.deformation and not request.cut,
@@ -295,18 +299,29 @@ def render_data(service: Service, request: Scene) -> bytes:
         lines = np.concatenate((tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]))
     elif job:
         require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
-        blob = service.artifact(dict(address, artifact=request.artifact))
+        blob = None if request.difference else service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
             from studio.engineering.fields import frame_result, shape_field
             frame = frame_result(job["result"], request.frame)
             source = frame["source"]
-            if source["quantity"].get("configuration") != "moving":
+            if not request.difference and source["quantity"].get("configuration") != "moving":
                 deformation_field = shape_field(frame)
                 if deformation_field:
                     info["deformationField"] = deformation_field["name"]
             require(source["artifact"] == request.artifact and source["run"] == request.run
                     and source["attempt"] == job["attempt"], "artifact-mismatch")
-            if request.evaluation or request.frame is not None:
+            if request.difference:
+                from studio.engineering import analyses
+
+                spec = DifferenceAnalysis(kind="field-difference", reference=request.difference,
+                    source=AnalysisField(run=request.run, revision=request.revision, artifact=request.artifact,
+                                         mesh=source["mesh_hash"], frame=request.frame, **request.evaluation.model_dump()))
+                with service.tx(False) as db:
+                    primary, reference = analyses.inputs(db, spec, request.project)
+                topo, temp, report = analyses.difference(spec, request.project, primary, reference)
+                source = dict(report["source"], field_hash=report["difference_hash"],
+                              difference=request.difference.model_dump(exclude_none=True))
+            elif request.evaluation or request.frame is not None:
                 from studio.engineering.fields import projection
                 selected = request.evaluation
                 if not selected:
@@ -336,7 +351,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                       name=record["name"], derived=False)
                         break
         else:
-            require(not request.evaluation and request.frame is None, "missing-solution")
+            require(not request.evaluation and not request.difference and request.frame is None, "missing-solution")
             topo = Topology(io.BytesIO(blob))
             if job["result"].get("asset", {}).get("frame"):
                 info["meshFrame"] = job["result"]["asset"]["frame"]
@@ -499,7 +514,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             or evaluation.field in ("velocity", "displacement", *PLANAR_FLUX) and evaluation.name in ("Magnitude", "y")) if evaluation else (
         source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",
                                                    "potential", "terminal_potential", "displacement_norm"})
-    if (source and scope and info.get("surface") == "domain" and even
+    if (source and scope and info.get("surface") == "domain" and even and not request.difference
             and fixed_snapshot(source)
             and domain.model_at(state).component.get("sdim") == "2Daxi"):
         require(xyz[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")

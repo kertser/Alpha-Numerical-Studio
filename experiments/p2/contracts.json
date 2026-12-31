@@ -156,6 +156,11 @@
           "default": null,
           "title": "Before Run"
         },
+        "identical_mesh": {
+          "default": false,
+          "title": "Identical Mesh",
+          "type": "boolean"
+        },
         "op": {
           "const": "analysis-references",
           "title": "Op",
@@ -3603,6 +3608,29 @@
       "title": "DetectorAnalysis",
       "type": "object"
     },
+    "DifferenceAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "field-difference",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/AnalysisField"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "reference"
+      ],
+      "title": "DifferenceAnalysis",
+      "type": "object"
+    },
     "Directivity": {
       "additionalProperties": false,
       "properties": {
@@ -4017,6 +4045,7 @@
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
+              "field-difference": "#/$defs/DifferenceAnalysis",
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "particle-trace": "#/$defs/ParticleAnalysis",
@@ -4057,6 +4086,9 @@
             },
             {
               "$ref": "#/$defs/ParticleAnalysis"
+            },
+            {
+              "$ref": "#/$defs/DifferenceAnalysis"
             }
           ],
           "title": "Spec"
@@ -10007,6 +10039,7 @@
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
+              "field-difference": "#/$defs/DifferenceAnalysis",
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "particle-trace": "#/$defs/ParticleAnalysis",
@@ -10047,6 +10080,9 @@
             },
             {
               "$ref": "#/$defs/ParticleAnalysis"
+            },
+            {
+              "$ref": "#/$defs/DifferenceAnalysis"
             }
           ],
           "title": "Spec"

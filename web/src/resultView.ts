@@ -86,6 +86,7 @@ export function compareField(saved: ResultView | undefined, layer: Layer): Resul
       old.deformation || layer.deformation || old.mirrored || layer.mirrored) return
   const style = saved?.style
   return { layer: { ...layer, cut: old.cut }, camera: saved?.camera,
-    style: style && { palette: style.palette, axes: style.axes, edges: style.edges,
+    style: style && { ...(from.difference || to.difference ? {} : {palette: style.palette}),
+      axes: style.axes, edges: style.edges,
       divisions: style.divisions, flow: style.flow } }
 }

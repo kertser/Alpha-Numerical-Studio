@@ -4621,7 +4621,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   return (
     <LessonActions.Provider value={scientific?.area === 'Results' ? lessonSlot : null}>
     <ProfileLink source={analysisDock?.visible && !parkedAnalysis && !layout.hidden.includes('data') &&
-      !asset?.deformation && !asset?.cut ? asset?.source ?? undefined : undefined}>
+      !asset?.deformation && !asset?.cut && !asset?.source?.difference ? asset?.source ?? undefined : undefined}>
     <Workbench
       popup={popup}
       menu={menu}

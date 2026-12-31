@@ -72,14 +72,14 @@ export function PlotControls({
   const [message, notify] = useState('')
   const displayUnits = useDisplay()
   const field = layer.source?.quantity
-  const thermal = !field || field.field === 'T' || field.unit === 'K'
+  const thermal = !layer.source?.difference && (!field || field.field === 'T' || field.unit === 'K')
   const title = fieldTitle(layer.source)
-  const unit = thermal ? displayUnits.unit : field.unit
+  const unit = thermal ? displayUnits.unit : field?.unit ?? 'K'
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined
   const quadrilateral = manifest?.elementFamily === 'quad4' || manifest?.elementFamily === 'quad9'
-  const plotField = layer.mirrored ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
+  const plotField = layer.mirrored || layer.source?.difference ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
   const anchor = useRef<number | null>(null)

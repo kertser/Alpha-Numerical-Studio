@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error
+from studio.engineering.contracts import Error, digest
+from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 from tools.tutorial_models import TUTORIALS, author
 
@@ -233,6 +234,7 @@ def test_laminated_spreader(tmp_path):
         tabs = next(row for row in view["rows"] if row["label"] == "Cooling tabs")
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
         extrema = []
+        archives = []
         for direction in ("original", "exchanged"):
             if direction == "exchanged":
                 values = dict(material["values"])
@@ -257,7 +259,23 @@ def test_laminated_spreader(tmp_path):
             assert all(value is not None for value in samples)
             assert samples[0] > samples[-1]
             extrema.append(result["statistics"]["temperature"]["temperature"]["maximum"])
+            with solution_archive(service.artifact(dict(version=1, project=service.project, run=job["run"],
+                                                        artifact=source["artifact"])), result["source"]) as solution:
+                archives.append((source, solution.evaluate("T", 0)))
         assert extrema[1] - extrema[0] > 5.
+        (primary, original), (reference, exchanged) = archives
+        assert primary["mesh"] == reference["mesh"]
+        candidates = a.call("analysis-references", source=primary, identical_mesh=True)["references"]
+        assert [candidate["source"] for candidate in candidates] == [reference]
+        spec = dict(kind="field-difference", source=primary, reference=reference)
+        difference = a.call("evaluate-analysis", spec=spec)
+        numerical = exchanged - original
+        assert difference["difference_hash"] == digest(numerical.astype("<f8").tobytes())
+        assert difference["count"] == len(numerical)
+        assert difference["minimum"]["value"] == numerical.min()
+        assert difference["maximum"]["value"] == numerical.max()
+        with pytest.raises(Error, match="analysis-field-unavailable"):
+            a.call("evaluate-analysis", spec=dict(spec, reference=dict(reference, mesh="0"*64)))
         print("Laminated spreader peak temperatures (K):", extrema)
 
 

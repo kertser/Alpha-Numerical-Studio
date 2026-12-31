@@ -776,6 +776,13 @@ def record_saved_plot_views(rows):
     for key in ("node:plot.isosurface", "register:L3", "register:L5", "register:L6"):
         rows[key]["interaction"] += " and " + evidence
         rows[key]["limitation"] += " Supported views can be opened from the project list with their saved camera."
+    for key in ("node:plot.surface", "node:plot.slice"):
+        row = rows[key]
+        row["ui"] += " and Fields & probes > Field difference"
+        row["implementation"].extend(["studio/engineering/analyses.py", "web/scene.py"])
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader"
+        row["interaction"] += " and experiments/p3d/design-review/laminated-spreader-difference.png"
+        row["limitation"] += " Signed nodal differences require the exact shared Cartesian mesh and physical basis."
 
 
 def record_mesh_rebuild_reference(rows):

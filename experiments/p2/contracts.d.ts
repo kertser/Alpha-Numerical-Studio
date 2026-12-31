@@ -1209,6 +1209,7 @@ export type Op89 = "analyses";
 export type Project54 = string;
 export type Version55 = 1;
 export type BeforeRun = string | null;
+export type IdenticalMesh = boolean;
 export type Op90 = "analysis-references";
 export type Project55 = string;
 export type Artifact14 = string;
@@ -1233,7 +1234,8 @@ export type Spec =
   | PhotochemicalAnalysis
   | DistributionAnalysis
   | ThermalReactionAnalysis
-  | ParticleAnalysis;
+  | ParticleAnalysis
+  | DifferenceAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1334,6 +1336,7 @@ export type Kind15 = "thermal-reaction";
 export type Quantity5 = "power" | "energy";
 export type Kind16 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
+export type Kind17 = "field-difference";
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1350,7 +1353,8 @@ export type Spec1 =
   | PhotochemicalAnalysis
   | DistributionAnalysis
   | ThermalReactionAnalysis
-  | ParticleAnalysis;
+  | ParticleAnalysis
+  | DifferenceAnalysis;
 export type Title1 = string;
 export type Version58 = 1;
 export type Analysis2 = string;
@@ -1399,7 +1403,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind17 = string;
+export type Kind18 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1467,7 +1471,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind18 = string;
+export type Kind19 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1547,7 +1551,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind19 = string;
+export type Kind20 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2647,6 +2651,7 @@ export interface Analyses {
 }
 export interface AnalysisReferences {
   before_run?: BeforeRun;
+  identical_mesh?: IdenticalMesh;
   op: Op90;
   project: Project55;
   source: AnalysisField;
@@ -2800,6 +2805,11 @@ export interface ParticleAnalysis {
   release: Release1;
   source: AnalysisRun;
 }
+export interface DifferenceAnalysis {
+  kind: Kind17;
+  reference: AnalysisField;
+  source: AnalysisField;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -2871,7 +2881,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind17;
+  kind: Kind18;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3007,7 +3017,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind18;
+  kind: Kind19;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -3148,7 +3158,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind19;
+  kind: Kind20;
   title: Title3;
 }
 export interface CadEvaluation {

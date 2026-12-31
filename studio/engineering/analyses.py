@@ -3,8 +3,10 @@ from contextlib import suppress
 import math
 import time
 
+import numpy as np
+
 from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, ThermalReactionAnalysis, WallAnalysis,
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -66,7 +68,11 @@ def comparison_frame(quantity):
     return quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz")
 
 
-def comparison_basis(db, result, intent, address):
+DIFFERENCE_FIELDS = frozenset(("temperature", "displacement", "stress", "small_strain", "deflection",
+                               "velocity", "concentration"))
+
+
+def comparison_basis(db, result, intent, address, *, identical_mesh=False):
     source, field = descriptor(result, address)
     quantity = source["quantity"]
     # Only quantities with a shared physical reference can be compared here.
@@ -87,6 +93,11 @@ def comparison_basis(db, result, intent, address):
     require(component_id and field.get("component") == component_id, "analysis-comparison-basis")
     component = domain.resolve(model, state["ids"], component_id)
     require(component.kind == "component", "analysis-comparison-basis")
+    if identical_mesh:
+        require(field["name"] in DIFFERENCE_FIELDS and fields.fixed_snapshot(source)
+                and field["association"] == "point" and fields.selection(field) == "all domains"
+                and field["coordinates"] == "Cartesian" and component.get("sdim") in ("2D", "3D"),
+                "analysis-comparison-basis")
     solid = component.child("physics.solid")
     fluid_scope = None
     if fluid:
@@ -103,12 +114,12 @@ def comparison_basis(db, result, intent, address):
                            component.get("sdim"), (solid.get("nlgeom"), solid.get("plane")) if solid else None),
                 field=(field["name"], field["unit"], field["association"], field.get("layout"),
                        tuple(field["components"])),
-                fluid_scope=fluid_scope)
+                fluid_scope=fluid_scope, mesh=address.mesh if identical_mesh else None)
 
 
 def references(db, cmd):
     result, _, intent = verified_run(db, cmd.source, cmd.project)
-    basis = comparison_basis(db, result, intent, cmd.source)
+    basis = comparison_basis(db, result, intent, cmd.source, identical_mesh=cmd.identical_mesh)
     found = []
     # Keep working sets small when comparison metadata requires recovering a
     # field. Page by stable run identity so new solves do not shift the list.
@@ -151,7 +162,7 @@ def references(db, cmd):
                                         mesh=source["mesh_hash"], field=field["name"], checksum=field["hash"],
                                         name=cmd.source.name, derived=cmd.source.derived,
                                         frame=quantity["frame"] if other_result.get("series") else None)
-                if comparison_basis(db, other_result, other_intent, address) == basis:
+                if comparison_basis(db, other_result, other_intent, address, identical_mesh=cmd.identical_mesh) == basis:
                     found.append(dict(source=address.model_dump(exclude_none=True),
                                       requested=other_intent.get("requested"), case=other_intent.get("sweep")))
                     break
@@ -210,6 +221,14 @@ def inputs(db, spec, project):
             chemical_profiles(spec, result["optical"])
         return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
+    if isinstance(spec, DifferenceAnalysis):
+        reference = verified_run(db, spec.reference, project)
+        require(spec.source.run != spec.reference.run and spec.source.name == spec.reference.name
+                and spec.source.derived == spec.reference.derived and
+                comparison_basis(db, primary[0], primary[2], spec.source, identical_mesh=True) ==
+                comparison_basis(db, reference[0], reference[2], spec.reference, identical_mesh=True),
+                "analysis-comparison-basis")
+        return primary[:2], reference[:2]
     if isinstance(spec, ParticleAnalysis):
         return particle_inputs(db, spec, *primary), None
     if isinstance(spec, FoamFlowAnalysis):
@@ -329,7 +348,34 @@ def drop_profile(profile, field):
         profile["line_statistics"] = stats
 
 
+def difference(spec, project, primary, reference):
+    def column(address, archive):
+        cmd = NodalStatistics(version=1, project=project, op="nodal-statistics",
+                              **address.model_dump(exclude={"name", "derived"}))
+        return fields.projection(cmd, *archive, address)
+
+    topo, a, source = column(spec.source, primary)
+    other, b, against = column(spec.reference, reference)
+    xyz = topo.nodes * topo.scale
+    require(np.array_equal(xyz, other.nodes * other.scale), "mesh-mismatch")
+    with np.errstate(over="ignore", invalid="ignore"):
+        values = b - a
+    require(np.isfinite(values).all(), "field-mismatch")
+
+    def extreme(node):
+        return dict(node=int(node), xyz_m=xyz[node].tolist(), a=float(a[node]), b=float(b[node]),
+                    value=float(values[node]))
+
+    report = dict(kind="field-difference", source=source, reference=against,
+                  difference_hash=digest(values.astype("<f8").tobytes()), count=len(values),
+                  minimum=extreme(values.argmin()), maximum=extreme(values.argmax()),
+                  method="B − A at identical archived nodes. Extrema are nodal and use the first node on ties.")
+    return topo, values, report
+
+
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, DifferenceAnalysis):
+        return difference(spec, project, primary, reference)[2]
     if isinstance(spec, ParticleAnalysis):
         result, blob, model, release, velocities = primary
         with fields.solution_archive(blob, result["source"]) as solution:

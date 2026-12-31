@@ -9,7 +9,7 @@ import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
 import { ParticleMotion, readMotion } from './ParticleMotion'
 import { ParticleResults, type Tracking } from './ParticleResults'
-import type { FieldSource, ParticlePath, NodeLocation } from './scene'
+import { fieldTitle, type FieldSource, type ParticlePath, type NodeLocation } from './scene'
 import { useEffect, useRef, useState } from 'react'
 import type { Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
@@ -305,6 +305,7 @@ export type Dataset = {
   exterior?: { tag: string; label: string; scattered?: boolean; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
     dimension?: number
+    coordinates?: string
     regions?: number[]
     layout?: string
     hash: string
@@ -363,12 +364,14 @@ function Locations({
   plotted, shortcuts,
   onAnalyze,
   historyAxis,
+  dataset,
 }: Address &
   Plot & {
     field: Field
     choices?: string[]
     onAnalyze?: (draft: AnalysisDraft) => void
     historyAxis?: 'time' | 'frequency'
+    dataset?: FieldSource
   }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [bounds, setBounds] = useState<FieldBounds>()
@@ -384,7 +387,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(profile?: 'line' | 'arc' | 'plot') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -401,9 +404,10 @@ function Locations({
       showPorts(result.ports)
       allowIntegration(result.integration)
       setBounds(result.bounds_m)
-      if (profile === 'plot') plot(result.statistics[name].source)
-      else if (profile && result.bounds_m) {
-        openProfile(profile, result.bounds_m, name, result.statistics[name])
+      if (action === 'plot') plot(result.statistics[name].source)
+      else if (action === 'difference') openDifference(name, result.statistics[name])
+      else if (action && result.bounds_m) {
+        openProfile(action, result.bounds_m, name, result.statistics[name])
       }
     } catch (e) {
       if (!controller.signal.aborted) fail(explain(e))
@@ -436,8 +440,19 @@ function Locations({
       },
     })
   }
+  function openDifference(name: string, measurement: Measure) {
+    if (measurement.source.quantity.selection !== 'all domains') return fail('Choose a field defined on all mesh domains.')
+    onAnalyze?.({ title: fieldTitle(measurement.source) + ' · Field difference',
+      spec: { kind: 'field-difference', source: { run, artifact, revision, mesh: field.mesh,
+        checksum: field.hash, field: field.name, frame: field.axes ? field.frame : undefined,
+        name, derived: measurement.derived } } })
+  }
   const names = statistics ? Object.keys(statistics) : choices
   const metric = statistics?.[selected]
+  const canCompare = dataset?.quantity.configuration === 'undeformed' &&
+    ['stationary', 'time'].includes(dataset.quantity.study) && field.coordinates === 'Cartesian' &&
+    field.association === 'point' && !field.layout?.startsWith('Elmer fluid domain') &&
+    ['temperature', 'displacement', 'stress', 'small_strain', 'deflection', 'velocity', 'concentration'].includes(field.name)
   const item = { field: fieldIdentity(field), name: selected }
   const pinned = shortcuts?.fieldPreferences.pinned.some(x => sameChoice(x, item))
   const ends = ['minimum', 'maximum'] as const
@@ -566,6 +581,8 @@ function Locations({
               {shape === 'arc' ? 'Circular profile…' : 'Line profile…'}
             </button>
           ))}
+          {canCompare && <button type="button" disabled={busy}
+            onClick={() => metric ? openDifference(selected, metric) : void evaluate('difference')}>Field difference…</button>}
         </div>
       )}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
@@ -962,7 +979,8 @@ export function DatasetView({
       {(workbench ? (active ? [active] : []) : fields)?.map((field) => (
         <details key={field.name + '/' + field.frame} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
-          <Locations choices={workbench ? data.quantity_names?.[field.name] : undefined} {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
+          <Locations dataset={data.source} choices={workbench ? data.quantity_names?.[field.name] : undefined}
+            {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
           {workbench && (
             <PropertyFacts
               rows={[

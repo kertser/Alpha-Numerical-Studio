@@ -20,7 +20,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, ProfileAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -45,8 +45,9 @@ type ResponseView = {
 }
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
-export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
-type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' }> |
+type DifferenceDraft = Omit<DifferenceAnalysis, 'reference'> & { reference?: AnalysisField | null }
+export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec | DifferenceDraft; title: string; report?: AnalysisReport; scope?: IntegrationScope }
+type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'field-difference' }> | DifferenceDraft |
   (Omit<CellAnalysis, 'expressions'> & { expressions: string[] }) | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
@@ -54,6 +55,7 @@ type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'field-difference') return 'Field difference'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return 'Nodal distribution'
@@ -76,6 +78,7 @@ function analysisName(spec: DraftSpec) {
 }
 
 function validated(spec: DraftSpec): AnalysisSpec | undefined {
+  if (spec.kind === 'field-difference') return spec.reference ? { ...spec, reference: spec.reference } : undefined
   if (spec.kind === 'foam-flow') {
     const [first, ...rest] = spec.boundaries
     return first && rest.length < 64 ? { ...spec, boundaries: [first, ...rest] } : undefined
@@ -448,7 +451,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   current.current = input
   const changed = !!input && (input.title !== original.current?.title ||
     JSON.stringify(input.spec) !== JSON.stringify(original.current?.spec))
-  const field = input?.spec.kind === 'profile' && !input.spec.exterior_tag && !input.spec.history_axis ? input.spec.source : undefined
+  const difference = input?.spec.kind === 'field-difference' ? input.spec : undefined
+  const identicalMesh = !!difference
+  const field = difference?.source ?? (input?.spec.kind === 'profile' && !input.spec.exterior_tag && !input.spec.history_axis
+    ? input.spec.source : undefined)
   const fieldKey = field && JSON.stringify(field)
 
   function open(draft?: Input) {
@@ -524,7 +530,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setFinding(true)
     setReferenceIssue('')
     client.query<{ references: Reference[]; primary_case?: Reference['case']; before_run?: string }>(
-      { op: 'analysis-references', source: JSON.parse(key), ...(before_run && { before_run }) }, controller.signal)
+      { op: 'analysis-references', source: JSON.parse(key), ...(identicalMesh && { identical_mesh: true }),
+        ...(before_run && { before_run }) }, controller.signal)
       .then(response => {
         if (controller.signal.aborted) return
         setReferences(old => before_run ? [...(old ?? []), ...response.references] : response.references)
@@ -547,7 +554,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     setFinding(false)
     if (fieldKey) findReferences(fieldKey)
     return () => referenceRequest.current?.abort()
-  }, [client, fieldKey])
+  }, [client, fieldKey, identicalMesh])
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -561,7 +568,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     event.preventDefault()
     if (!input || busy) return
     const spec = validated(input.spec)
-    if (!spec) return setIssue('Enter one to eight expressions.')
+    if (!spec) return setIssue(input.spec.kind === 'field-difference' ? 'Select Solution B.' : 'Enter one to eight expressions.')
     if (spec.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
     evaluate(input, spec)
   }
@@ -640,6 +647,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
+  const displayField = (lines ?? difference)?.source
   const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
     input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
@@ -649,11 +657,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     if (report?.kind !== 'particle-trace') return
     return () => previewParticle?.(report.source)
   }, [report])
-  const emptySelection = input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
+  const emptySelection = difference ? !difference.reference : input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
     : input?.spec.kind === 'integral' && (input.spec.level === 'boundary' || input.spec.magnetic_force === true) && !input.spec.entities.length
   const exportable = input && validated(input.spec)
   const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'total_pressure' ? 'total pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
-  const currentReference = lines?.reference
+  const currentReference = difference?.reference ?? lines?.reference
   const available = currentReference && !references?.some((r) => r.source.run === currentReference.run)
     ? [...(references || []), { source: currentReference }] : references || []
   const referenceEntry = available.find((entry) => entry.source.run === currentReference?.run)
@@ -706,10 +714,27 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     onChange={(event) => setInput({ ...input, title: event.target.value })} />
                 </EngineeringField>
                 <PropertyFacts rows={[[
-                  lines?.reference ? 'Source A' : 'Dataset', lines && primaryCase
-                    ? sourceName(lines.source, { source: lines.source, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
-                ], ...(lines ? [['Source quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
-                {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
+                  difference ? 'Solution A' : lines?.reference ? 'Source A' : 'Dataset', field && primaryCase
+                    ? sourceName(field, { source: field, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
+                ], ...(displayField ? [['Source quantity', [fieldLabel(displayField.field),
+                  !lines?.phasor && displayField.field !== displayField.name && displayField.name]
+                  .filter(Boolean).join(' · ')] as [string, string]] : [])]} />
+                {difference ? <>
+                  <EngineeringField label="Solution B" stacked hint="The map shows B − A at each node of the shared mesh.">
+                    <select required value={currentReference?.run || ''} disabled={!available.length}
+                      onChange={event => change({ ...difference,
+                        reference: available.find(entry => entry.source.run === event.target.value)?.source })}>
+                      <option value="">{finding ? 'Finding matching solutions…' : available.length
+                        ? 'Select a solution…' : 'No compatible solution in this archive range'}</option>
+                      {available.map(entry => <option key={entry.source.run} value={entry.source.run}>
+                        {sourceName(entry.source, entry)} · {entry.source.run.slice(0, 8)}
+                      </option>)}
+                    </select>
+                  </EngineeringField>
+                  {fieldKey && olderRun && <button type="button" disabled={finding}
+                    onClick={() => findReferences(fieldKey, olderRun)}>Find older comparison solutions</button>}
+                  {referenceIssue && <small>{referenceIssue}</small>}
+                </> : input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
@@ -910,7 +935,8 @@ function integralReading(value: number, unit: string) {
 }
 
 function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortSignal) {
-  if (report.kind === 'integral' || report.kind === 'magnetic-force' || report.kind === 'profile' && report.primary.samples.length < 2)
+  if (report.kind === 'integral' || report.kind === 'magnetic-force' || report.kind === 'field-difference' ||
+      report.kind === 'profile' && report.primary.samples.length < 2)
     return Promise.resolve([])
   const profile = spec.kind === 'profile' ? spec : undefined
   const ignore = () => {}
@@ -943,6 +969,23 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
+  if (report.kind === 'field-difference') {
+    const evaluation = report.reference.evaluation
+    const source = evaluation && { ...report.source, field_hash: report.difference_hash, difference: {
+      ...evaluation, run: report.reference.run, revision: report.reference.revision,
+      artifact: report.reference.artifact, mesh: report.reference.mesh_hash,
+      frame: report.reference.quantity.study === 'stationary' ? undefined : report.reference.quantity.frame,
+    } }
+    return <>
+      <div className="analysis-report-header"><h3>Field difference · {fieldTitle(report.source)}</h3>
+        {source && <button type="button" onClick={() => showFrame(source)}>Show B − A map</button>}{exports}
+      </div>
+      <p>{report.count.toLocaleString()} nodes · {report.method}</p>
+      <PropertyFacts rows={[['Solution A', `Revision ${report.source.revision} · ${report.source.run.slice(0, 8)}`],
+        ['Solution B', `Revision ${report.reference.revision} · ${report.reference.run.slice(0, 8)}`]]} />
+      <NumericalTable table={resultTable(report)} />
+    </>
+  }
   const log = responseView.scale?.values === true
   if (report.kind === 'particle-trace') return <>
     <div className="analysis-report-header"><h3>Trajectories</h3>{exports}</div>
@@ -1324,7 +1367,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
 }
 
 function NumericalTable({ table, active, choose }: {
-  table: ReturnType<typeof resultTable>; active?: number; choose: (index: number) => void
+  table: ReturnType<typeof resultTable>; active?: number; choose?: (index: number) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -1346,7 +1389,7 @@ function NumericalTable({ table, active, choose }: {
         <tbody>
           {table.rows.map((row, index) => (
             <tr key={index} aria-current={index === active ? 'true' : undefined}>
-              <th scope="row">{active !== undefined ? <button type="button" onClick={() => choose(index)}>{show(row[0])}</button> : show(row[0])}</th>
+              <th scope="row">{active !== undefined && choose ? <button type="button" onClick={() => choose(index)}>{show(row[0])}</button> : show(row[0])}</th>
               {row.slice(1).map((value, column) => <td key={column}>{show(value)}</td>)}
             </tr>
           ))}

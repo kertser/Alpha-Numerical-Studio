@@ -1,5 +1,5 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
@@ -7,7 +7,7 @@ import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 import type { Tracking } from './ParticleResults'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
-  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -95,6 +95,13 @@ export type ParticleAnalysisReport = {
   velocity_frames: { frame: number; hash: string; time_s?: number }[]
 }
 
+export type DifferenceReport = {
+  kind: 'field-difference'; source: FieldSource; reference: FieldSource; method: string
+  difference_hash: string; count: number
+  minimum: DifferenceExtreme; maximum: DifferenceExtreme
+}
+type DifferenceExtreme = { value: number; a: number; b: number; node: number; xyz_m: number[] }
+
 export type SeriesReport = {
   kind: 'series'
   probes?: (Pick<SeriesReport, 'xyz_m' | 'samples' | 'time_statistics'> & {
@@ -159,6 +166,7 @@ export type DirectivityReport = {
 export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
+  | DifferenceReport
   | WallAnalysisReport
   | ParticleAnalysisReport
   | { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
@@ -212,6 +220,14 @@ function formulaCells(expression?: NodalExpression) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'field-difference') {
+    const unit = report.source.quantity.unit
+    return { headings: ['Extremum', 'Node', 'X (m)', 'Y (m)', 'Z (m)', `A (${unit})`, `B (${unit})`, `B − A (${unit})`],
+      rows: ['minimum', 'maximum'].map(end => {
+        const point = end === 'minimum' ? report.minimum : report.maximum
+        return [end, point.node, ...point.xyz_m, point.a, point.b, point.value]
+      }) }
+  }
   if (report.kind === 'particle-trace') {
     const { tracking } = report
     const tracks = 'tracks' in tracking ? tracking.tracks : [tracking]
@@ -368,6 +384,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 }
 
 function sources(report: AnalysisReport) {
+  if (report.kind === 'field-difference') return [report.source, report.reference]
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
       report.kind === 'magnetic-force' || report.kind === 'particle-trace') return [report.source]
@@ -375,6 +392,7 @@ function sources(report: AnalysisReport) {
 }
 
 function method(report: AnalysisReport) {
+  if (report.kind === 'field-difference') return report.method + ' ' + report.count + ' nodes.'
   if (report.kind === 'detector') return report.label + ' · ' + report.measurement + '. Total ' +
     report.total + ' ' + report.unit + '. Optical standard error ' + report.standard_error + ' ' + report.unit + '. ' + report.method
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
@@ -452,8 +470,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       return `<li><span aria-hidden="true" style="border-top:2px ${pattern} ${colour}"></span>${escape(item.label)}</li>`
     }).join('') + '</ul>' : '') + '</figure>').join('')
   const table = htmlTable('Numerical data', headings, rows)
+  const difference = report.kind === 'field-difference'
+    ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>` : ''
   const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
-    `<h2>Source</h2><ul>${provenance}</ul><details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
+    `<h2>Source</h2><ul>${provenance}</ul>${difference}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
 }
 
@@ -560,6 +580,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       origin.push('Field', 'Quantity', ...distributionRows(report).map(([k]) => k))
       values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
         ...distributionRows(report).map(([,v]) => v))
+    }
+    if (report.kind === 'field-difference') {
+      origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
+      values.push(report.source.mesh_hash, report.difference_hash, report.count)
     }
     if (report.kind === 'profile') {
       if (report.primary.drop && report.reference?.drop) {

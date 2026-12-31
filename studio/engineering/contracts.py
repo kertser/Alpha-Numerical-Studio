@@ -888,6 +888,12 @@ class DistributionAnalysis(Record):
     threshold: Number | None = None
 
 
+class DifferenceAnalysis(Record):
+    kind: Literal["field-difference"]
+    source: AnalysisField
+    reference: AnalysisField
+
+
 class FoamFlowAnalysis(Record):
     kind: Literal["foam-flow"]
     source: AnalysisRun
@@ -961,7 +967,7 @@ class ParticleAnalysis(Record):
 
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
-                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis,
+                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis,
                          Field(discriminator="kind")]
 
 
@@ -973,6 +979,7 @@ class AnalysisReferences(Request):
     op: Literal["analysis-references"]
     source: AnalysisField
     before_run: Id | None = None
+    identical_mesh: bool = False
 
 
 class EvaluateAnalysis(Request):

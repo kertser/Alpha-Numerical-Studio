@@ -1374,7 +1374,8 @@ export function Science({
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
   const elmerBalance = series ? series[frame].elmer_balance : result?.elmer_balance
   const frameTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
-  const plotted = displayedRun === run ? plottedField(displayedSource, result?.source, result?.fields) : undefined
+  const plotted = displayedRun === run && !displayedSource?.difference
+    ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
   const cellPressure = result?.foam?.pressure_Pa
@@ -4060,6 +4061,7 @@ export function AssetView({
   const wholeMeshPose = useRef<Camera | undefined>(undefined)
   const initialAppearance = (): Style => ({
     ...initialStyle, mode: layer.source || isQuality(restore?.layer.metric ?? layer.metric) ? 'Temperature' : 'Mesh',
+    ...(layer.source?.difference && { palette: 'Blue–red', centerK: 0, limits: 'symmetric' }),
     ...restore?.style,
   })
   const [style, setStyle] = useState<Style>(initialAppearance)
@@ -4148,7 +4150,7 @@ export function AssetView({
         meshReference={meshReference}
         pinMesh={pinMesh && (reference => pinMesh(reference && { ...reference, camera: camera.current }))}
         key={quantity}
-        playback={series && display.source && <FramePlayer frames={series} active={display.source}
+        playback={series && display.source && !display.source.difference && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           limits={limits => setStyle(current => ({...current, limits}))} />}
         client={client}
@@ -4247,7 +4249,7 @@ export function AssetView({
           if (display.source) setPose(c)
         }}
         clearLocation={clearLocation}
-        analyzePoint={display.source && evaluation ? (start_m, end_m) => {
+        analyzePoint={display.source && !display.source.difference && evaluation ? (start_m, end_m) => {
           const source = display.source!
           const { run, artifact, revision, mesh_hash, quantity } = source
           onAnalyze({

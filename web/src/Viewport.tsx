@@ -273,7 +273,7 @@ export function Viewport(props: Props) {
   const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
   const field = layer.source?.quantity
-  const thermal = !layer.optical && (!field || field.field === 'T' || field.unit === 'K')
+  const thermal = !layer.optical && !layer.source?.difference && (!field || field.field === 'T' || field.unit === 'K')
   const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux',
     detector: 'Detector-weighted flux' }[layer.optical.quantity]
     : fieldTitle(layer.source)
@@ -892,7 +892,8 @@ export function Viewport(props: Props) {
             {field?.study === 'eigen' && ' · ' + modeLabel(field)}
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
             {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
-            {layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
+            {layer.source?.difference ? ' · Shared archived mesh' :
+              layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
             {mode && frame?.flow === null && ' · Vector overlay unavailable on this mesh'}
             {mode && frame?.flow && (
               frame.flow.mode === 'arrows'

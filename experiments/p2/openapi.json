@@ -157,6 +157,11 @@
             "default": null,
             "title": "Before Run"
           },
+          "identical_mesh": {
+            "default": false,
+            "title": "Identical Mesh",
+            "type": "boolean"
+          },
           "op": {
             "const": "analysis-references",
             "title": "Op",
@@ -3604,6 +3609,29 @@
         "title": "DetectorAnalysis",
         "type": "object"
       },
+      "DifferenceAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "field-difference",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/AnalysisField"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisField"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "reference"
+        ],
+        "title": "DifferenceAnalysis",
+        "type": "object"
+      },
       "Directivity": {
         "additionalProperties": false,
         "properties": {
@@ -4018,6 +4046,7 @@
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
+                "field-difference": "#/components/schemas/DifferenceAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
@@ -4058,6 +4087,9 @@
               },
               {
                 "$ref": "#/components/schemas/ParticleAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/DifferenceAnalysis"
               }
             ],
             "title": "Spec"
@@ -10008,6 +10040,7 @@
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
+                "field-difference": "#/components/schemas/DifferenceAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
@@ -10048,6 +10081,9 @@
               },
               {
                 "$ref": "#/components/schemas/ParticleAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/DifferenceAnalysis"
               }
             ],
             "title": "Spec"

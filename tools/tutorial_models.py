@@ -566,8 +566,9 @@ TUTORIALS = {
          "Check that the line stays above the connector relief.",
          "In Materials exchange the two directional values. Keep the film coefficient and the heater flux fixed. "
          "Apply the material and solve on the same mesh.",
-         "Open Heater to upper tab for the second solution and compare the two solutions along this line. "
-         "Check the heater temperature and the hotter-to-cooler direction before changing the geometry."),
+         "Compare the two solutions along Heater to upper tab. Then choose the original Temperature dataset "
+         "in Fields & probes, open Field difference and choose the exchanged solution as B. The map peaks "
+         "near the heater at about 9.8 K and shows a slight decrease near part of the cooling tabs."),
         "laminated-spreader", "Intermediate", "Engineering tutorials",
     ),
     "bracket": Tutorial(

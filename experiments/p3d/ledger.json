@@ -6578,15 +6578,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results tree > Saved plots",
-   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
-   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "ui": "Results tree > Saved plots and Fields & probes > Field difference",
+   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52 and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/laminated-spreader-difference.png",
    "implementation": [
     "studio/engineering/plots.py",
     "web/src/ProjectPlot.tsx",
-    "web/src/SavedPlotList.tsx"
+    "web/src/SavedPlotList.tsx",
+    "studio/engineering/analyses.py",
+    "web/scene.py"
    ],
-   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open. Signed nodal differences require the exact shared Cartesian mesh and physical basis."
   },
   "node:plot.volume": {
    "main": {
@@ -7028,15 +7030,17 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results tree > Saved plots",
-   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
-   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "ui": "Results tree > Saved plots and Fields & probes > Field difference",
+   "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52 and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/laminated-spreader-difference.png",
    "implementation": [
     "studio/engineering/plots.py",
     "web/src/ProjectPlot.tsx",
-    "web/src/SavedPlotList.tsx"
+    "web/src/SavedPlotList.tsx",
+    "studio/engineering/analyses.py",
+    "web/scene.py"
    ],
-   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open. Signed nodal differences require the exact shared Cartesian mesh and physical basis."
   },
   "node:plot.multislice": {
    "main": {

@@ -129,8 +129,9 @@ export type FieldSource = (
   | (Omit<Source, 'quantity'> & {
       quantity: NativeQuantity | NodalQuantity | TimedQuantity | HarmonicQuantity | ModalQuantity
     })
-) & { evaluation?: Evaluation }
-export function fieldTitle(source?: FieldSource | null) {
+) & { evaluation?: Evaluation; difference?: import('../../experiments/p2/contracts').AnalysisField }
+export function fieldTitle(source?: FieldSource | null): string {
+  if (source?.difference) return fieldTitle({ ...source, difference: undefined }) + ' · B − A'
   const e = source?.evaluation
   if (e?.field === 'vorticity') return 'Vorticity · ' + e.name
   if (e?.field === 'vorticity_theta') return 'Azimuthal vorticity · θ about +Y'
@@ -463,6 +464,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.study !== expected.source?.study ||
       s.mesh_hash !== expected.source?.mesh_hash ||
       s.field_hash !== expected.source?.field_hash ||
+      differenceIdentity(s.difference) !== differenceIdentity(expected.source?.difference) ||
       s.quantity.field !== expected.source?.quantity.field ||
       s.quantity.unit !== expected.source.quantity.unit ||
       (s.quantity.field === 'nodal'
@@ -733,7 +735,12 @@ export type FrameRequest = { id: string; index: number; accept: (frame: Frame) =
 // Frame changes within a series intentionally keep the same plot controls.
 export function plotQuantity(source?: FieldSource | null) {
   const e = source?.evaluation
-  return JSON.stringify([source?.quantity.field, e?.field, e?.name, e?.derived])
+  return JSON.stringify([source?.quantity.field, e?.field, e?.name, e?.derived, differenceIdentity(source?.difference)])
+}
+
+function differenceIdentity(source?: FieldSource['difference']) {
+  return source && JSON.stringify([source.run, source.artifact, source.revision, source.frame ?? null,
+    source.mesh, source.field, source.checksum, source.name, source.derived])
 }
 
 export function sameQuantity(shown?: FieldSource | null, wanted?: FieldSource | null) {
@@ -748,5 +755,6 @@ export function sceneKey(layer: Layer) {
   return JSON.stringify([
     layer.source?.quantity.frame, layer.source?.field_hash, layer.source?.quantity.field, layer.cut, layer.metric,
     layer.optical, layer.mirrored, layer.qualityBins, layer.deformation, layer.source?.evaluation,
+    differenceIdentity(layer.source?.difference),
   ]) + (layer.build || layer.run || 'cad' + layer.revision)
 }
