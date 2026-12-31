@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 from studio.core import project
-from studio.core.backends.openfoam import blocks, case, dicts
+from studio.core.backends.openfoam import blocks, case, dicts, walls
 from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
@@ -89,6 +89,8 @@ def binding(version, processes=1, *, tetrahedral=False):
                           environment=digest(Path(inst.bashrc).read_bytes()),
                           **({"checkMesh": digest(Path(health["check_mesh"]).read_bytes())}
                              if health.get("check_mesh") else {}),
+                          **({"foamPostProcess": digest(Path(health["post_process"]).read_bytes())}
+                             if health.get("post_process") else {}),
                           **parallel)
     except OSError as exc:
         raise Error("openfoam-runtime-unavailable") from exc
@@ -141,6 +143,7 @@ def prepare(root, model, state, fds):
     from .cad_worker import entity
     study = model.studies()[0]
     study.meta["foam_inspect_mesh"] = True
+    study.meta["foam_wall_diagnostics"] = True
     scope = state["science"]
     require(scope["kernel"] == gmsh.__version__, "kernel-changed")
     mesh = model.component.child("mesh")
@@ -274,6 +277,20 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     if diagnostics := mesh_check_summary(root/"log.checkMesh"):
         report["mesh_check"] = diagnostics
     conditions = report.pop("boundaries")
+    wall_status = report.pop("wall_diagnostics", None)
+    if wall_status is not None:
+        wall = dict(status=wall_status, time_directory=last.name)
+        if wall_status == "computed":
+            try:
+                summary, faces = walls.inspect(pm, conditions, last, sol.sdim, report["rho"], turbulence != "laminar")
+            except (ValueError, OSError):
+                wall["status"] = "invalid-wall-data"
+            else:
+                face_archive = path/"wall-faces.npz"
+                np.savez_compressed(face_archive, **faces)
+                wall = dict(summary, utility_hash=intent["profile"]["foamPostProcess"],
+                            face_hash=digest(face_archive.read_bytes()))
+        report["wall"] = wall
     if (last/"phi").is_file():
         report["flow_balance"] = boundary_flow(pm, conditions, last, pressure, sol.sdim, report["rho"])
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}

@@ -18,6 +18,7 @@ import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation } from './CellEvaluation'
+import { WallDiagnostics, type WallReport } from './WallDiagnostics'
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowFormulation, FlowSettings, foamClosureLabels, type FoamSettings, type FlowDraft } from './FlowBackend'
@@ -282,6 +283,7 @@ export type Job = {
       max_speed_m_s: number
       pressure_Pa: number[]
       flow_balance?: FlowBalanceReport
+      wall?: WallReport
     }
     optical?: TraceReport
     dose?: DoseReport
@@ -3130,7 +3132,7 @@ export function Science({
                     {result.elmer_balance && <FlowBalance key={job.run} report={result.elmer_balance} transient={false}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.foam && (
-                      <PropertySection title="OpenFOAM cell results" id={resultAnchor + '-values'}>
+                      <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
                         <h4>
                           OpenFOAM {result.foam.version} · {result.foam.cells} cells ·{' '}
                           {result.foam.iterations} {series ? 'time steps' : 'iterations'}
@@ -3171,6 +3173,9 @@ export function Science({
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
                           <FlowBalance key={`balance-${job.run}`} report={{ ...result.foam.flow_balance, density_kg_m3: result.foam.rho }} transient={!!series}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact} />
+                        )}
+                        {inResults && result.foam.wall && result.source && (
+                          <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series} />
                         )}
                       </PropertySection>
                     )}

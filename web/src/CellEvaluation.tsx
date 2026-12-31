@@ -2,6 +2,7 @@ import { displayUnit } from './fieldCatalogue'
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
+import { BinnedChart } from './ScientificChart'
 import type { FieldSource } from './scene'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import type { CellReport } from './analysisReport'
@@ -199,16 +200,12 @@ function MeshDistribution({ histogram, name, entity, unit = '' }: {
 }) {
   const [share, setShare] = useState(false)
   const { edges, counts } = histogram
-  const maximum = Math.max(...counts)
   const total = counts.reduce((sum, count) => sum + count, 0)
-  const width = 204 / counts.length
   const countLabel = entity === 'cell' ? 'Cell count' : 'Face count'
   const shareLabel = `Share of valid ${entity}s`
   const axis = share ? shareLabel : countLabel
   const histogramLabel = entity === 'cell' ? 'Cell edge ratio' : name
   const amount = (count: number) => share ? format(100 * count / total) + '%' : format(count)
-  const edge = (index: number) => measure(edges[index]) + unit
-  const uniform = counts.length === 1
   return (
     <details>
       <summary>{name} distribution</summary>
@@ -218,41 +215,8 @@ function MeshDistribution({ histogram, name, entity, unit = '' }: {
           <option value="share">{shareLabel}</option>
         </select>
       </EngineeringField>
-      <figure className="profile-chart">
-        <figcaption>{axis} · {format(total)} valid {entity}s</figcaption>
-        <svg viewBox="0 0 270 124" role="img" aria-label={`${histogramLabel} histogram. ${axis} by ${name.toLowerCase()}.`}>
-          <path d="M54 17 V98 H258" fill="none" stroke="var(--stroke)" />
-          <text textAnchor="end" x="50" y="21" fill="var(--muted)" fontSize="11">{amount(maximum)}</text>
-          <text textAnchor="end" x="50" y="102" fill="var(--muted)" fontSize="11">0</text>
-          {counts.map((count, index) => (
-            <rect key={index} x={54 + index * width + 1} y={98 - 78 * count / maximum}
-              width={width - 2} height={78 * count / maximum} fill="var(--chart-ink)">
-              <title>{edge(index)}–{edge(index + 1)} · {amount(count)}</title>
-            </rect>
-          ))}
-          {uniform ? (
-            <text textAnchor="middle" x="156" y="115" fill="var(--muted)" fontSize="11">
-              {edges[0] !== edges[1] && '≈'}{edge(0)}
-            </text>
-          ) : (
-            <>
-              <text x="54" y="115" fill="var(--muted)" fontSize="11">{edge(0)}</text>
-              <text textAnchor="end" x="258" y="115" fill="var(--muted)" fontSize="11">{edge(counts.length)}</text>
-            </>
-          )}
-        </svg>
-      </figure>
-      <details>
-        <summary>Bin values</summary>
-        <div className="analysis-table">
-          <table>
-            <thead><tr><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">{axis}</th></tr></thead>
-            <tbody>{counts.map((count, index) => <tr key={index}>
-              <td>{edges[index]}{unit}</td><td>{edges[index + 1]}{unit}</td><td>{amount(count)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </details>
+      <BinnedChart edges={edges} heights={counts} ordinate={axis} quantity={histogramLabel} edgeUnit={unit}
+        caption={`${axis} · ${format(total)} valid ${entity}s`} formatEdge={value => measure(value) + unit} formatHeight={amount} />
     </details>
   )
 }

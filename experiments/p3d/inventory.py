@@ -402,6 +402,22 @@ def record_project_report(rows):
                    "Report version history and embedded figures remain open.")
 
 
+def record_native_wall_results(rows):
+    modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
+               "web/src/WallDiagnostics.tsx"]
+    for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall",
+                "file:app/core/backends/openfoam/runner.py", "file:app/core/backends/openfoam/dicts.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + modules))
+        row["scientific"] += (" and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, "
+                              "::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct")
+        row["interaction"] += " and experiments/p3d/design-review/native-wall-yplus.png"
+        row["limitation"] += (" Native Foundation 13 and 14 post-processing reads the final converged flow fields. "
+                              "No-slip wall traction and RANS y+ retain the native face association. "
+                              "Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. "
+                              "Wall maps, time histories and replay for earlier archives remain open.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1794,6 +1810,7 @@ def inventory(main, extended, baseline):
     record_fluid_scope_results(ledger["rows"])
     record_result_figure(ledger["rows"])
     record_project_report(ledger["rows"])
+    record_native_wall_results(ledger["rows"])
     return ledger
 
 

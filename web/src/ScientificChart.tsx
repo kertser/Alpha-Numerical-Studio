@@ -9,6 +9,56 @@ export const reading = (value: number, unit: string) =>
 const inset = { x: 76, y: 16, right: 12, bottom: 28 }
 const identity = (value: number) => value
 
+export function BinnedChart({ edges, heights, ordinate, quantity, caption, edgeUnit = '', formatEdge, formatHeight }: {
+  edges: number[]
+  heights: number[]
+  ordinate: string
+  quantity: string
+  caption: string
+  edgeUnit?: string
+  formatEdge: (value: number) => string
+  formatHeight: (value: number) => string
+}) {
+  const maximum = Math.max(...heights)
+  const width = 204 / heights.length
+  return <>
+    <figure className="profile-chart">
+      <figcaption>{caption}</figcaption>
+      <svg viewBox="0 0 270 124" role="img" aria-label={`${quantity} histogram. ${ordinate}.`}>
+        <path d="M54 17 V98 H258" fill="none" stroke="var(--stroke)" />
+        <text textAnchor="end" x="50" y="21" fill="var(--muted)" fontSize="11">{formatHeight(maximum)}</text>
+        <text textAnchor="end" x="50" y="102" fill="var(--muted)" fontSize="11">0</text>
+        {heights.map((value, index) => {
+          const height = maximum > 0 ? 78 * value / maximum : 0
+          return <rect key={index} x={54 + index * width + 1} y={98 - height}
+            width={width - 2} height={height} fill="var(--chart-ink)">
+            <title>{formatEdge(edges[index])}–{formatEdge(edges[index + 1])} · {formatHeight(value)}</title>
+          </rect>
+        })}
+        {edges[0] === edges.at(-1) ? (
+          <text textAnchor="middle" x="156" y="115" fill="var(--muted)" fontSize="11">{formatEdge(edges[0])}</text>
+        ) : (
+          <>
+            <text x="54" y="115" fill="var(--muted)" fontSize="11">{formatEdge(edges[0])}</text>
+            <text textAnchor="end" x="258" y="115" fill="var(--muted)" fontSize="11">{formatEdge(edges.at(-1)!)}</text>
+          </>
+        )}
+      </svg>
+    </figure>
+    <details>
+      <summary>Bin values</summary>
+      <div className="analysis-table">
+        <table>
+          <thead><tr><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">{ordinate}</th></tr></thead>
+          <tbody>{heights.map((value, index) => <tr key={index}>
+            <td>{edges[index]}{edgeUnit}</td><td>{edges[index + 1]}{edgeUnit}</td><td>{formatHeight(value)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+  </>
+}
+
 function tickLabels(ticks: number[]) {
   let precision = 4
   let labels = ticks.map((value) => value.toPrecision(precision))

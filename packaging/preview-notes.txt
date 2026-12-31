@@ -7,3 +7,5 @@ Inspect fluid-only vorticity, shear rate, divergence, Q and mechanical pressure 
 Export a result figure from Graphics options with its colour scale, units, cut or deformation settings and the source revision. The original viewport PNG is still available.
 
 Assemble a project report from saved Engineering Analyses. Reports retain the selected analysis versions and section order. Export their data, methods and source revisions to one HTML file.
+
+Inspect wall shear and RANS y⁺ from the native final OpenFOAM Foundation 13 or 14 result. Select a no-slip wall, view its weighted distribution and export a CSV summary with the archived source identity.

@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -467,11 +468,16 @@ class FoamStudy:
                                   "iteration changed " + ", ".join(f"{k} by {v:.3g}" for k, v in rs.change.items()))
         outputs = output_dirs(case, P)
         status, diagnostics = judge_foam(rs, P, outputs, step.label, executable=executable)
+        wall_diagnostics = None
+        if status == "converged" and P.physics == "spf" and r.study.meta.get("foam_wall_diagnostics"):
+            wall_diagnostics = self._wall_diagnostics(case, P, outputs[-1][1], logs, job, total, step)
         if status != "failed":
             conv = Converter(P, pm, specs, topo, pmap)
             for i, (_t, tdir) in enumerate(outputs, 1):
                 conv.write_vtu(conv.convert_time(tdir), os.path.join(folder, "results", f"case_t{i:04d}.vtu"))
         meta = self._meta(P, step, layout, pm, rs, status, diagnostics, combo, val, pname, vi, si, t_start)
+        if wall_diagnostics is not None:
+            meta["foam"]["wall_diagnostics"] = wall_diagnostics
         meta.update({"mesh_stats": topo.stats, "comp": comp.tag, "xrefs": {}})
         write_solution_meta(folder, meta)
         with open(os.path.join(folder, "model.json"), "w") as f:
@@ -491,6 +497,23 @@ class FoamStudy:
         self.job += 1
         r.emit("progress", (self.job / total, "Done"))
 
+    def _wall_diagnostics(self, case, P, time_dir, logs, job, total, step):
+        if not any(kind == "wall" for kind, _ in P.bcs.values()):
+            return "no-walls"
+        post = self.runtime.get("post_process")
+        if not post:
+            return "tool-unavailable"
+        functions = "(wallShearStress yPlus)" if P.turbulence else "(wallShearStress)"
+        at = os.path.basename(time_dir)
+        command = (f"{shlex.quote(post)} -solver incompressibleFluid -time {shlex.quote(at)} "
+                   f"-funcs {shlex.quote(functions)}")
+        self.r.emit("progress", (job / total, "Evaluating native wall quantities"))
+        verdict = self._run(command, case, logs, job, total, step)
+        if verdict.returncode == 0 and verdict.ended and not verdict.fatal and verdict.time == at:
+            return "computed"
+        self.r.emit("warning", f"{step.label}: OpenFOAM wall post-processing did not complete.")
+        return "postprocess-failed"
+
     def _run(self, command, case, logs, job, total, step, P: FoamPlan | None = None) -> FoamRunState:
         from ...study_runner import StudyCancelled
         r = self.r
@@ -505,7 +528,8 @@ class FoamStudy:
         r._proc = self.proc
         r._killer = self.kill
         t0 = time.time()
-        with open(os.path.join(case, f"log.{command.split()[0]}"), "w", errors="replace") as logf:
+        tool_name = os.path.basename(shlex.split(command)[0])
+        with open(os.path.join(case, f"log.{tool_name}"), "w", errors="replace") as logf:
             for line in self.proc.stdout:
                 line = line.rstrip("\n")
                 logf.write(line + "\n")

@@ -51,6 +51,20 @@ def test_foam_channel(tmp_path, version):
         assert .012 <= balance["pressure_drop_Pa"] <= .014
         assert abs(balance["net_outward"]) < 1e-10
         assert [row["outward"] for row in balance["boundaries"]] == pytest.approx([-1e-5, 1e-5])
+        if "foamPostProcess" in job["intent"]["profile"]:
+            wall = info["wall"]
+            assert wall["status"] == "available" and wall["measure_unit"] == "m"
+            assert wall["utility_hash"] == job["intent"]["profile"]["foamPostProcess"]
+            assert wall["time_directory"] == info["time_directory"]
+            assert [row["boundary"] for row in wall["boundaries"]] == [2, 3]
+            for row in wall["boundaries"]:
+                assert row["measure"] == pytest.approx(.1)
+                assert row["faces"] == 200 and "y_plus" not in row
+                expected_shear = 6 * .001002 * .001 / .01
+                assert row["shear_Pa"]["minimum"] == pytest.approx(expected_shear, rel=.04)
+                assert row["mean_traction_Pa"][0] < 0
+                assert row["mean_traction_Pa"][1:] == pytest.approx([0, 0], abs=1e-13)
+                assert sum(row["shear_Pa"]["area_histogram"]["fractions"]) == pytest.approx(1)
         assert all("reconstruction" in f["layout"] for f in result["fields"])
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
@@ -64,6 +78,15 @@ def test_foam_channel(tmp_path, version):
             with np.load(io.BytesIO(raw)) as cells:
                 np.testing.assert_allclose(cells["pressure_Pa"], cells["kinematic_pressure_m2_s2"]*998.2)
                 assert cells["velocity_m_s"].shape == (4000,3)
+            if info.get("wall", {}).get("status") == "available":
+                raw_faces = archive.read("work/std1/sol_0_0/wall-faces.npz")
+                assert digest(raw_faces) == info["wall"]["face_hash"]
+                with np.load(io.BytesIO(raw_faces)) as faces:
+                    assert faces["vertices_m"].shape == (400, 4, 3)
+                    assert np.unique(faces["native_face"]).size == 400
+                    downstream = faces["centre_m"][:,0] >= .08
+                    assert -faces["traction_Pa"][downstream,0].mean() == pytest.approx(expected_shear, rel=.04)
+                    np.testing.assert_allclose(faces["traction_Pa"][:,0], faces["kinematic_stress_m2_s2"][:,0]*998.2)
         evaluated = a.call("cell-evaluation", run=job["run"], revision=job["revision"],
                            artifact=source["artifact"], expressions=["ux", "rho*ux", "p+speed", "1/0"])
         assert evaluated["association"] == "cell"
@@ -169,6 +192,10 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         assert result["criteria"]["pressure_correctors"] == 3
         assert result["criteria"]["nonorthogonal"] == 1
         assert result["foam"]["iterations"] == 15
+        if "foamPostProcess" in job["intent"]["profile"]:
+            wall = result["foam"]["wall"]
+            assert wall["status"] == "available" and float(wall["time_directory"]) == 3.
+            assert wall["measure_unit"] == "m"
         entries = result["series"]
         assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]
         source = result["source"]
@@ -227,6 +254,12 @@ def test_foundation_14_imported_step_duct(tmp_path):
         assert abs(balance["net_outward"]) < 1e-10
         rate = np.pi * .005**2 * .001
         assert sorted(row["outward"] for row in balance["boundaries"]) == pytest.approx([-rate, rate], rel=.03)
+        if "foamPostProcess" in job["intent"]["profile"]:
+            wall = result["foam"]["wall"]
+            assert wall["status"] == "available" and wall["measure_unit"] == "m^2"
+            assert len(wall["boundaries"]) == 1
+            assert wall["boundaries"][0]["measure"] == pytest.approx(2*np.pi*.005*.08, rel=.02)
+            assert wall["boundaries"][0]["mean_traction_Pa"][0] < 0
         trajectory = result["trajectory"]
         assert trajectory["summary"]["termination_status"] == "outlet"
         assert trajectory["rtd"]["mean"] == pytest.approx(35., rel=.15)
@@ -328,6 +361,13 @@ def test_rans(tmp_path, version, closure):
         assert report["cells"] == control.NX*control.NY and report["closure"] == closure
         assert report["version"] == version
         assert report["turbulence"]["k_m2_s2"][1] > 0
+        if "foamPostProcess" in job["intent"]["profile"]:
+            wall = report["wall"]
+            assert wall["status"] == "available"
+            for row in wall["boundaries"]:
+                assert 30 <= row["y_plus"]["mean"] <= 65
+                assert sum(row["y_plus"]["area_histogram"]["fractions"]) == pytest.approx(1)
+                assert row["shear_Pa"]["mean"] > 0
         folder = path/job["attempt"]/"std1"/"sol_0_0"
         result = control.measure_channel(foam.installation(version)[0], str(folder), closure, nu)
         # Allow the realizable closure its measured wall-function bias relative to an empirical correlation.

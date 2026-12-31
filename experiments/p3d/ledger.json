@@ -4118,15 +4118,18 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/native-wall-yplus.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
-    "studio/engineering/fields.py"
+    "studio/engineering/fields.py",
+    "studio/core/backends/openfoam/walls.py",
+    "studio/engineering/foam.py",
+    "web/src/WallDiagnostics.tsx"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Wall maps, time histories and replay for earlier archives remain open."
   },
   "node:results.tables": {
    "main": {
@@ -18586,8 +18589,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -18596,9 +18599,12 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "studio/engineering/meridian.py",
-    "web/src/FlowBackend.tsx"
+    "web/src/FlowBackend.tsx",
+    "studio/core/backends/openfoam/walls.py",
+    "studio/engineering/foam.py",
+    "web/src/WallDiagnostics.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Wall maps, time histories and replay for earlier archives remain open."
   },
   "node:spf.inlet": {
    "main": {
@@ -23016,8 +23022,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Single-Phase Flow > Flow formulation and Axisymmetric flow > Results > Boundary flow and pressure",
-   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png",
+   "scientific": "experiments/p3d/test_flow.py experiments/p3d/test_flow.py and experiments/p3d/test_meridian.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
+   "interaction": "web/qualify-authoring.mjs PROJECT k-epsilon and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/native-wall-yplus.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -23026,9 +23032,12 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
     "studio/engineering/meridian.py",
-    "web/src/FlowBackend.tsx"
+    "web/src/FlowBackend.tsx",
+    "studio/core/backends/openfoam/walls.py",
+    "studio/engineering/foam.py",
+    "web/src/WallDiagnostics.tsx"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Wall maps, time histories and replay for earlier archives remain open."
   },
   "feature:spf.inlet": {
    "main": {
@@ -24219,17 +24228,19 @@
    },
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
-   "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
+   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke and experiments/p3d/design-review/native-wall-yplus.png",
    "implementation": [
     "studio/core/backends/openfoam/dicts.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
     "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/core/backends/openfoam/walls.py",
+    "web/src/WallDiagnostics.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Wall maps, time histories and replay for earlier archives remain open."
   },
   "file:app/core/backends/openfoam/install.py": {
    "main": {
@@ -24291,17 +24302,19 @@
    },
    "state": "Partially qualified",
    "ui": "Stationary planar flow > Study > Use OpenFOAM",
-   "scientific": "experiments/p3d/test_foam.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
+   "scientific": "experiments/p3d/test_foam.py and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct",
+   "interaction": "web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke and experiments/p3d/design-review/native-wall-yplus.png",
    "implementation": [
     "studio/core/backends/openfoam/runner.py",
     "studio/engineering/foam.py",
     "studio/engineering/worker.py",
     "web/src/FlowBackend.tsx",
     "web/src/Science.tsx",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/core/backends/openfoam/walls.py",
+    "web/src/WallDiagnostics.tsx"
    ],
-   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified."
+   "limitation": "Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified. Native Foundation 13 and 14 post-processing reads the final converged flow fields. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Wall maps, time histories and replay for earlier archives remain open."
   },
   "file:app/core/builder.py": {
    "main": {

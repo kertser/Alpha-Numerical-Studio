@@ -187,3 +187,22 @@ def scalar_patches(path: str) -> Iterator[tuple[str, str, float | np.ndarray | N
         else:
             value = None
         yield name, kind[1], value
+
+
+def vector_patch_values(text: str) -> Iterator[tuple[str, np.ndarray]]:
+    """Read explicit uniform or per-face vectors in a Studio-generated patch field."""
+    _, found, boundary = text.partition("boundaryField")
+    if not found:
+        raise ValueError("OpenFOAM field has no boundary data")
+    vector = r"\(\s*(" + _NUM.pattern + r")\s+(" + _NUM.pattern + r")\s+(" + _NUM.pattern + r")\s*\)"
+    for name, body in re.findall(r"\b(bnd\d+)\s*\{([^{}]*)\}", boundary):
+        uniform = re.search(r"\bvalue\s+uniform\s+" + vector + r"\s*;", body)
+        if uniform:
+            yield name, np.asarray(uniform.groups(), dtype=float)
+            continue
+        listed = re.search(r"\bvalue\s+nonuniform\s+List<vector>\s+(\d+)\s*\((.*)\)\s*;", body, re.S)
+        if listed:
+            values = np.asarray(re.findall(vector, listed[2]), dtype=float).reshape(-1, 3)
+            if len(values) != int(listed[1]) or re.sub(vector, "", listed[2]).strip():
+                raise ValueError(f"Patch {name} has incomplete vector values")
+            yield name, values
