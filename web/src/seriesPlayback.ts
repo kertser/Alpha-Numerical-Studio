@@ -1,5 +1,6 @@
 import type { Dataset } from './Dataset'
 import type { FieldSource } from './scene'
+import { chartScale } from './fieldCatalogue.ts'
 
 export type SavedFrame = Dataset & {
   source: FieldSource
@@ -78,7 +79,7 @@ export function playback(frames: SavedFrame[], active: FieldSource) {
   let previous = -Infinity,
     minimum = Infinity,
     maximum = -Infinity
-  const labels: string[] = []
+  const coordinates: number[] = []
   for (const [index, frame] of frames.entries()) {
     const source = frame.source
     const quantity = source.quantity
@@ -102,7 +103,7 @@ export function playback(frames: SavedFrame[], active: FieldSource) {
     )
       return
     previous = axis
-    labels.push(Number(axis.toPrecision(10)) + (q.study === 'time' ? ' s' : ' Hz'))
+    coordinates.push(axis)
     const range = bounds(frame)
     if (!range || range[0] > range[1]) minimum = NaN
     else {
@@ -112,5 +113,7 @@ export function playback(frames: SavedFrame[], active: FieldSource) {
   }
   const limits: [number, number] | undefined =
     minimum < maximum && Number.isFinite(maximum - minimum) ? [minimum, maximum] : undefined
+  const [unit, gain] = q.study === 'time' ? chartScale('s', previous) : ['Hz', 1] as const
+  const labels = coordinates.map(value => `${Number((value * gain).toPrecision(10))} ${unit}`)
   return { labels, limits }
 }

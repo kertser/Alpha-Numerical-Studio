@@ -6,7 +6,7 @@ type FigureOptions = {
   title: string
   temperatureUnit?: string
   temperature?: (kelvin: number) => string
-  fixedLimits: boolean
+  legendPeak?: number
   axes: boolean
   volumeCrop?: VolumeCropBounds | null
   annotation?: NodeLocation
@@ -151,8 +151,7 @@ export async function exportPlotFigure(image: Blob, scene: Manifest, frame: Fram
       const { minimum, maximum, center, palette, dataMin, dataMax } = frame.scalar
       const source = scene.source
       const unit = source?.quantity.unit ?? 'W/m²'
-      const peak = options.fixedLimits || source?.quantity.study === 'stationary'
-        ? Math.max(Math.abs(minimum), Math.abs(maximum)) : 0
+      const peak = options.legendPeak ?? Math.max(Math.abs(minimum), Math.abs(maximum))
       const [legendUnit, factor] = options.temperatureUnit
         ? [options.temperatureUnit, 1] : chartScale(unit, peak, source?.evaluation?.field)
       const format = options.temperature ?? ((value: number) => Number((value * factor).toPrecision(6)).toString())

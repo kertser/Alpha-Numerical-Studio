@@ -45,8 +45,8 @@ import {
   type Progress,
 } from './SolverPanel'
 import { FramePlayer } from './FramePlayer'
-import { selectedFrames, type SavedFrame } from './seriesPlayback'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { playback, selectedFrames, type SavedFrame } from './seriesPlayback'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
 import { conductivityAxes, editable, overrides, planarConductivityAxes, type Choice, type NativeCard, type Property } from './materials'
@@ -4375,6 +4375,13 @@ export function AssetView({
   // Keep the canvas and VTK session for this archive. Reset the plot controls
   // and references before accepting any frames for a different quantity.
   const quantity = plotQuantity(layer.source)
+  const sequence = useMemo(() => {
+    const source = display.source
+    if (!series || !source || source.difference || source.temporal) return
+    const frames = selectedFrames(series, source)
+    const timeline = playback(frames, source)
+    if (timeline) return {frames, timeline}
+  }, [series, display.source])
   const previousQuantity = useRef(quantity)
   useLayoutEffect(() => {
     if (quantity === previousQuantity.current) return
@@ -4412,7 +4419,7 @@ export function AssetView({
         meshReference={meshReference}
         pinMesh={pinMesh && (reference => pinMesh(reference && { ...reference, camera: camera.current }))}
         key={quantity}
-        playback={series && display.source && !display.source.difference && !display.source.temporal && !display.volume && <FramePlayer frames={series} active={display.source}
+        playback={sequence && display.source && !display.volume && <FramePlayer frames={sequence.frames} series={sequence.timeline} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           options={animation} remember={saveAnimation}
           limits={limits => setStyle(current => ({...current, limits}))} />}
@@ -4513,6 +4520,7 @@ export function AssetView({
         selected={ids}
         onScene={report}
         requestFrame={requestFrame}
+        seriesLimits={sequence?.timeline.limits}
         onPick={(_, hits, intent) => choose(combine(ids, hits, intent))}
         inspectOwner={owner}
         describeOwner={(id) => id.slice(0, 8)}

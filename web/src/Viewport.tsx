@@ -254,6 +254,7 @@ type Props = {
   onScene: (m: Manifest) => void
   onRenderFailure?: (message: string) => void
   requestFrame?: FrameRequest
+  seriesLimits?: [number, number]
   onPick: (m: Manifest, ids: number[], intent: Intent, reveal?: boolean) => void
   inspectOwner: (id: string) => void
   describeOwner: (id: string) => string
@@ -538,10 +539,10 @@ export function Viewport(props: Props) {
   )
   const mode = style.mode === 'Temperature' && record
   const values = loaded ? frame?.scalar : undefined
-  // Frame-local auto ranges keep the base unit during playback. A fixed
-  // series range can share one engineering scale across every frame.
+  // Use one unit for the archive even when each frame has its own color range.
   const peak = values && (field?.study === 'stationary' || Array.isArray(style.limits))
-    ? Math.max(Math.abs(values.minimum), Math.abs(values.maximum)) : 0
+    ? Math.max(Math.abs(values.minimum), Math.abs(values.maximum))
+    : props.seriesLimits ? Math.max(...props.seriesLimits.map(Math.abs)) : 0
   const [legendUnit, multiplier] = chartScale(unit, peak, layer.source?.evaluation?.field)
   const tick = thermal ? displayUnits.temperature : (x: number) => String(Number((x * multiplier).toPrecision(6)))
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
@@ -661,7 +662,7 @@ export function Viewport(props: Props) {
             figure.current = { id, key: sceneKey(layer), options: {
               title, temperatureUnit: thermal ? displayUnits.unit : undefined,
               temperature: thermal ? displayUnits.temperature : undefined,
-              fixedLimits: Array.isArray(style.limits), axes: style.axes,
+              axes: style.axes, legendPeak: peak,
               volumeCrop: style.volumeStyle?.crop,
               annotation: style.nodeLocation,
             } }

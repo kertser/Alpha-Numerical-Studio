@@ -113,7 +113,7 @@ export function animatedPng(images: Uint8Array[], timing: number | number[], rep
   return new Blob(output, { type: 'image/png' })
 }
 
-export async function labelledFrame(frame: Frame, title: string, unit: string, axis: string) {
+export async function labelledFrame(frame: Frame, title: string, [unit, gain]: [string, number], axis: string) {
   const scale = frame.scalar
   if (!scale || !frame.png) throw Error('The renderer did not provide a scalar frame.')
   const image = await createImageBitmap(frame.png)
@@ -141,9 +141,9 @@ export async function labelledFrame(frame: Frame, title: string, unit: string, a
   ctx.fillStyle = gradient
   ctx.fillRect(15, canvas.height - 40, width - 30, 10)
   ctx.fillStyle = '#162b40'
-  ctx.fillText(String(Number(scale.maximum.toPrecision(6))), width - 15, canvas.height - 10)
+  ctx.fillText(String(Number((scale.maximum * gain).toPrecision(6))), width - 15, canvas.height - 10)
   ctx.textAlign = 'left'
-  ctx.fillText(String(Number(scale.minimum.toPrecision(6))), 15, canvas.height - 10)
+  ctx.fillText(String(Number((scale.minimum * gain).toPrecision(6))), 15, canvas.height - 10)
   ctx.textAlign = 'center'
   ctx.fillText(unit, width / 2, canvas.height - 10)
   return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())

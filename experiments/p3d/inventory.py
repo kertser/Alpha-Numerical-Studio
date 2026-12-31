@@ -240,11 +240,14 @@ def record_playback(rows):
         rows[key].update(
             state="Partially qualified", ui="Results > Saved frames > Export animation",
             implementation=["web/src/FramePlayer.tsx", "web/src/seriesPlayback.ts", "web/src/Viewport.tsx",
-                            "web/src/render.worker.ts", "web/src/animationPng.ts"],
+                            "web/src/render.worker.ts", "web/src/animationPng.ts", "web/src/figureExport.ts"],
             scientific="web/src/seriesPlayback.test.mjs and web/src/animationPng.test.mjs",
-            interaction="experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png and experiments/p3d/design-review/animation-clip-options.png",
+            interaction=("experiments/p3d/design-review/time-playback.png and frequency-playback.png, "
+                         "animation-clip-options.png, transient-engineering-scale.png and transient-engineering-figure.png"),
             limitation="APNG uses the graphics view size with a saved frame range, stride and uniform or simulation-proportional timing. "
-                       "Metadata retains exact frame checksums and dwell times. Arbitrary dimensions, automatic deformation scaling and video codecs remain open.")
+                       "The player uses one engineering time unit and scalar unit per sequence. Metadata retains the SI source, "
+                       "display scale, exact frame checksums and dwell times. Arbitrary dimensions, automatic deformation scaling "
+                       "and video codecs remain open.")
 
 
 def record_conforming_electrical(rows):

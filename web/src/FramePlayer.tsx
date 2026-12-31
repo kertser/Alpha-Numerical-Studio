@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Repeat2, Download, Square } from 'lucide-react'
-import { playback, selectedFrames, type SavedFrame } from './seriesPlayback'
+import type { playback, SavedFrame } from './seriesPlayback'
 import { fieldTitle, plotQuantity, type FieldSource, type FrameRequest, type Layer, type Style } from './scene'
 import { animatedPng, animationPlan, labelledFrame, type AnimationSettings } from './animationPng'
+import { chartScale } from './fieldCatalogue'
 import { EngineeringDialog, EngineeringField } from './EngineeringForm'
 import { download } from './api'
 
 type Props = {
   frames: SavedFrame[]
+  series: NonNullable<ReturnType<typeof playback>>
   active: FieldSource
   layer: Layer
   style: Style
@@ -21,7 +23,8 @@ type Props = {
 }
 
 export function FramePlayer({
-  frames: raw,
+  frames,
+  series,
   active,
   loaded,
   fixed,
@@ -36,12 +39,10 @@ export function FramePlayer({
   const [playing, play] = useState(false)
   const [repeat, loop] = useState(false)
   const [delay, pace] = useState(500)
-  const frames = useMemo(() => selectedFrames(raw, active), [raw, active])
-  const series = useMemo(() => playback(frames, active), [frames, active])
   const index = active.quantity.frame
   const last = frames.length - 1
   useEffect(() => {
-    if (!playing || !series || !loaded) return
+    if (!playing || !loaded) return
     if (index === last && !repeat) {
       play(false)
       return
@@ -72,6 +73,7 @@ export function FramePlayer({
     dialog.current.showModal()
   }, [!!draft])
   const [failure, fail] = useState('')
+  const bounds = Array.isArray(style.limits) ? style.limits : series.limits
   const signature = JSON.stringify([
     active.run,
     plotQuantity(active),
@@ -84,10 +86,11 @@ export function FramePlayer({
     style.palette,
     style.centerK,
     style.flow,
+    bounds,
   ])
   useEffect(() => {
     if (!batch) return
-    if (!series || batch.plan.frames[batch.images.length] !== index || signature !== batch.signature) {
+    if (batch.plan.frames[batch.images.length] !== index || signature !== batch.signature) {
       record(undefined)
       fail('The view changed. Start the export again.')
       return
@@ -124,10 +127,12 @@ export function FramePlayer({
             )
             if ((batch.camera && batch.camera !== camera) || frame.highlights || frame.pathPoints)
               throw Error('Keep the same camera and clear highlights and trajectories before exporting.')
+            const peak = bounds ? Math.max(...bounds.map(Math.abs)) : 0
+            const scale = chartScale(active.quantity.unit, peak, active.evaluation?.field)
             const image = await labelledFrame(
               frame,
               fieldTitle(active),
-              active.quantity.unit,
+              scale,
               series.labels[index],
             )
             if (!live) return
@@ -146,6 +151,7 @@ export function FramePlayer({
                 palette: scalar?.palette,
                 center: scalar?.center,
                 limits: fixed && [scalar?.minimum, scalar?.maximum],
+                legend: {unit: scale[0], scale_from_si: scale[1]},
                 camera: frame.camera,
                 cut: layer.cut,
                 deformation: layer.deformation,
@@ -172,7 +178,6 @@ export function FramePlayer({
       capture(undefined)
     }
   }, [batch, index, loaded, fixed, signature, series, frames, active, change, capture])
-  if (!series) return null
   const simulationTime = active.quantity.study === 'time'
   function closeExport() {
     dialog.current?.close()
@@ -183,7 +188,7 @@ export function FramePlayer({
     try {
       const plan = animationPlan(settings, frames.map(({ source }) =>
         source.quantity.study === 'time' ? source.quantity.time_s : undefined))
-      if (!fixed && series?.limits) limits(series.limits)
+      if (!fixed && series.limits) limits(series.limits)
       remember(settings)
       closeExport()
       record({ returnTo: index, signature, size: 0, images: [], plan, options: settings })

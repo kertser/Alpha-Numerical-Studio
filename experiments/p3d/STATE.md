@@ -1827,6 +1827,8 @@ The [animation export](design-review/animation-clip-options.png) chooses a range
 
 Chromium exported the 50, 150 and 200 ms heat frames using a 500 ms mean hold and proportional timing. The APNG contained exactly three frames with 667, 333 and 500 ms dwells. The original 100 ms view returned after export and the settings reopened at 825 px. Resize and incomplete-frame checks reject a partial file. The export used the existing solution and graphics resolution.
 
+The [structural playback](design-review/transient-engineering-scale.png) uses milliseconds for the saved times and micrometres for the colour legend. The unit follows the complete checked series even when the colour limits adapt per frame. A manual range controls the printed legend when applied. The [PNG](design-review/transient-engineering-figure.png) carries the active scale, while APNG metadata records the display factor and the exact SI frames. Chromium advanced from 3 to 6 ms, checked changes to the tick values and exported the 3, 9 and 12 ms frames. Reopening at 825 px retained the selected frame and clip settings.
+
 ### Forked instrument mount
 
 The [31st engineering tutorial](design-review/instrument-fork-gallery.png) uses an original parametric, chamfered fork with two clamped feet, narrow rails and an instrument pad. The nine-frequency Elmer study uses a transverse end traction of 1.2 kPa on linear isotropic aluminium with Rayleigh damping. The thumbnail is calculated peak elastic von Mises stress at 485 Hz on the upper face. The lesson links to the simpler axial verification model.

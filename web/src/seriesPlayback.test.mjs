@@ -32,6 +32,12 @@ test('playback follows actual output times and the extrema over the entire serie
   delete frames[1].statistics
   assert.equal(playback(frames, frames[2].source).limits, undefined)
 })
+test('short output histories use one engineering time unit without changing the source coordinates', () => {
+  const frames = [0, 1, 2].map(frame)
+  frames.forEach((row, i) => { row.source.quantity.time_s = [0.0005, 0.003, 0.012][i] })
+  assert.deepEqual(playback(frames, frames[0].source).labels, ['0.5 ms', '3 ms', '12 ms'])
+  assert.equal(frames[0].source.quantity.time_s, .0005)
+})
 test('playback does not mix evaluations, runs, incomplete sequences or nonincreasing axes', () => {
   const a = frame(0),
     b = frame(1)

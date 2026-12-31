@@ -38,7 +38,6 @@ export async function captureReportPlot(client: Client, view: ResultView, signal
         }
         void exportPlotFigure(frame.png, manifest, frame, {
           title: fieldTitle(layer.source),
-          fixedLimits: Array.isArray(style.limits),
           axes: style.axes,
           volumeCrop: style.volumeStyle?.crop,
           annotation: view.annotation,
