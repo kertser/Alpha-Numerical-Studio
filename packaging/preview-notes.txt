@@ -39,3 +39,5 @@ Evaluate wall friction velocity and skin-friction magnitude on archived Foundati
 The staggered-pin coolant insert lesson compares hydraulic loss and wall friction on two native meshes. It includes an editable tapered passage, five parametric pins and ready-to-open cell and wall views.
 
 Open local sizing from a compatible 3D OpenFOAM wall. The scoped size applies while the rest of the mesh uses its automatic settings.
+
+Pin a native mesh and compare the share of faces in the same quality range after refinement. The range and reference are saved with the project, and CSV includes both archive identities.

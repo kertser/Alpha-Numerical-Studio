@@ -153,6 +153,8 @@ export function explain(e: unknown) {
     return 'Apply the range again to refresh the selection.'
   if (p?.error === 'invalid-face-topology')
     return 'The archive has no valid physical faces in this part of the mesh.'
+  if (p?.error === 'face-reference-geometry')
+    return 'The reference must use the same CAD component and topology.'
   if (p?.error === 'conjugate-fluid-domain')
     return 'Select one fluid domain in a model with connected solid domains.'
   if (p?.error === 'conjugate-no-particles')

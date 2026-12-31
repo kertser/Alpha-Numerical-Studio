@@ -1,4 +1,4 @@
-import { isQuality, type MeshComparisonReference } from './meshQuality'
+import { isQuality, type MeshComparisonReference, type NativeMeshReference } from './meshQuality'
 import { XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
@@ -359,6 +359,8 @@ type Props = {
   actions: Action[]
   navigate: (id: string, field?: string) => void
   sizeNativeWall: (boundary: number) => void
+  nativeMeshReference?: NativeMeshReference
+  pinNativeMesh: (reference?: NativeMeshReference) => void
   pick: (level: Target | 'object', ids: number[]) => void
   reviewed: boolean
   building: boolean
@@ -587,6 +589,7 @@ export function Science({
   actions,
   navigate,
   sizeNativeWall,
+  nativeMeshReference, pinNativeMesh,
   pick,
   reviewed,
   building,
@@ -3235,7 +3238,12 @@ export function Science({
                         </p>
                         {result.source && (
                           <CellEvaluation key={`cells-${result.source.run}`} client={client} source={result.source}
-                            qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze} />
+                            qualityOnly={area === 'Mesh'} onAnalyze={onAnalyze}
+                            meshComparison={job.intent.topology && job.intent.component ? {
+                              current: { run: job.run, revision: job.revision, artifact: result.source.artifact,
+                                topology: job.intent.topology, component: job.intent.component },
+                              reference: nativeMeshReference, pin: pinNativeMesh,
+                            } : undefined} />
                         )}
                         {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
                           <FlowBalance key={`balance-${job.run}`} report={{ ...result.foam.flow_balance, density_kg_m3: result.foam.rho }} transient={!!series}

@@ -5555,6 +5555,17 @@
             "title": "Project",
             "type": "string"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "region": {
             "enum": [
               "internal",

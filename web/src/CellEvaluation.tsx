@@ -8,6 +8,7 @@ import { MeshFaceRange } from './MeshFaceRange'
 import type { FieldSource } from './scene'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import type { CellReport } from './analysisReport'
+import type { NativeMeshComparison } from './meshQuality'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
 type Distribution = { edges: number[]; counts: number[] }
@@ -105,7 +106,7 @@ function evaluationFacts(row: Row): [string, string][] {
   return rows
 }
 
-function CellMeshQuality({ client, report }: { client: Client; report: Report }) {
+function CellMeshQuality({ client, report, comparison }: { client: Client; report: Report; comparison?: NativeMeshComparison }) {
   if (!report.mesh_quality) return null
   const { measure_range, measure_basis, edge_ratio, check_mesh, internal_faces, boundary_faces } = report.mesh_quality
   const angle = check_mesh?.nonorthogonality
@@ -149,14 +150,14 @@ function CellMeshQuality({ client, report }: { client: Client; report: Report })
         ]} />
       ) : <small>OpenFOAM checkMesh diagnostics are unavailable for this archive.</small>}
       {edge_ratio.histogram && <MeshDistribution histogram={edge_ratio.histogram} name="Edge ratio" entity="cell" />}
-      {internal_faces && <FaceSection client={client} faces={internal_faces} source={report.source} />}
-      {boundary_faces && <FaceSection client={client} faces={boundary_faces} source={report.source} boundary />}
+      {internal_faces && <FaceSection client={client} faces={internal_faces} source={report.source} comparison={comparison} />}
+      {boundary_faces && <FaceSection client={client} faces={boundary_faces} source={report.source} comparison={comparison} boundary />}
     </>
   )
 }
 
-function FaceSection({ client, faces, source, boundary = false }: {
-  client: Client; faces: FaceQuality; source: FieldSource; boundary?: boolean
+function FaceSection({ client, faces, source, comparison, boundary = false }: {
+  client: Client; faces: FaceQuality; source: FieldSource; boundary?: boolean; comparison?: NativeMeshComparison
 }) {
   const title = boundary ? 'Boundary face quality' : 'Internal face quality'
   return (
@@ -167,13 +168,13 @@ function FaceSection({ client, faces, source, boundary = false }: {
           <p>{format(faces.count!)} {boundary ? 'exterior faces' : 'shared faces'} from the archived cell connectivity.
             {boundary && faces.angle?.geometry?.planar && ' Empty extrusion caps are excluded.'}</p>
           {faces.angle && <FaceMeasure client={client} boundary={boundary} kind="angle"
-            metric={faces.angle} unit="°" source={source}
+            metric={faces.angle} unit="°" source={source} comparison={comparison}
             name={boundary ? 'Boundary alignment angle' : 'Non-orthogonality'}
             description={boundary
               ? 'Angle between the outward normal and the line from the cell centre to the face centre.'
               : 'Angle between the face normal and the line joining the two cell centres.'} />}
           {faces.skewness && <FaceMeasure client={client} boundary={boundary} kind="skewness"
-            metric={faces.skewness} unit="" source={source}
+            metric={faces.skewness} unit="" source={source} comparison={comparison}
             name={boundary ? 'Boundary skewness' : 'Skewness'}
             description={boundary
               ? 'Tangential offset of the projected cell centre from the face centre, normalized by the local face scale.'
@@ -184,9 +185,10 @@ function FaceSection({ client, faces, source, boundary = false }: {
   )
 }
 
-function FaceMeasure({ client, metric, name, unit, description, source, boundary, kind }: {
+function FaceMeasure({ client, metric, name, unit, description, source, boundary, kind, comparison }: {
   client: Client; metric: FaceMetric; name: string; unit: string; description: string; source: FieldSource
   boundary: boolean; kind: 'angle' | 'skewness'
+  comparison?: NativeMeshComparison
 }) {
   const [inspecting, inspect] = useState(false)
   const [isolating, isolate] = useState(false)
@@ -210,7 +212,7 @@ function FaceMeasure({ client, metric, name, unit, description, source, boundary
           run={source.run} revision={source.revision} close={() => inspect(false)} />
       )}
       {isolating && metric.p95 !== undefined && <MeshFaceRange client={client} source={source} name={name}
-        unit={unit} metric={kind} boundary={boundary} initial={metric.p95} close={() => isolate(false)} />}
+        unit={unit} metric={kind} boundary={boundary} initial={metric.p95} comparison={comparison} close={() => isolate(false)} />}
       {metric.histogram && <MeshDistribution histogram={metric.histogram} name={name} entity="face" unit={unit} />}
     </details>
   )
@@ -246,11 +248,13 @@ export function CellEvaluation({
   client,
   source,
   qualityOnly = false,
+  meshComparison,
   onAnalyze,
 }: {
   client: Client
   source: FieldSource
   qualityOnly?: boolean
+  meshComparison?: NativeMeshComparison
   onAnalyze?: (draft: AnalysisDraft) => void
 }) {
   const [open, show] = useState(false)
@@ -355,11 +359,11 @@ export function CellEvaluation({
         })}>Locate worst edge ratio</button>}
       {report?.mesh_quality &&
         (qualityOnly ? (
-          <CellMeshQuality client={client} report={report} />
+          <CellMeshQuality client={client} report={report} comparison={meshComparison} />
         ) : (
           <details>
             <summary>Cell mesh quality</summary>
-            <CellMeshQuality client={client} report={report} />
+            <CellMeshQuality client={client} report={report} comparison={meshComparison} />
           </details>
         ))}
       {!qualityOnly && stale && !!report?.rows.length && <p>Evaluate to update these results.</p>}

@@ -12,22 +12,49 @@ export const qualityNames = {
 export type QualityMetric = keyof typeof qualityNames
 export const isQuality = (id?: string): id is QualityMetric => !!id && Object.hasOwn(qualityNames, id)
 
-export type MeshComparisonReference = {
+export type MeshArchiveReference = {
   run: string
   revision: number
   artifact: string
   topology: string
   component: string
+}
+export type MeshComparisonReference = MeshArchiveReference & {
   metric: QualityMetric
   cut?: Cut
   camera?: Camera
 }
 
+export type NativeFaceFilter = {
+  region: 'internal' | 'boundary'
+  metric: 'angle' | 'skewness'
+  minimum: number
+  maximum: number | null
+}
+export type NativeMeshReference = MeshArchiveReference & { filter?: NativeFaceFilter }
+export type NativeMeshComparison = {
+  current: MeshArchiveReference
+  reference?: NativeMeshReference
+  pin: (reference?: NativeMeshReference) => void
+}
+
+function validMeshAddress(saved: MeshArchiveReference, revision: number) {
+  return /^[a-f0-9]{32}$/.test(saved.run) && /^[a-f0-9]{64}$/.test(saved.artifact) &&
+    /^[a-f0-9]{64}$/.test(saved.topology) && /^[a-f0-9]{32}$/.test(saved.component) &&
+    Number.isSafeInteger(saved.revision) && saved.revision >= 1 && saved.revision <= revision
+}
+
+export function restoreNativeMeshReference(saved: NativeMeshReference | undefined, revision: number): NativeMeshReference | undefined {
+  if (!saved || !validMeshAddress(saved, revision)) return
+  const { run, artifact, topology, component, filter } = saved
+  const valid = filter && ['internal','boundary'].includes(filter.region) && ['angle','skewness'].includes(filter.metric)
+    && Number.isFinite(filter.minimum) && filter.minimum >= 0 &&
+      (filter.maximum === null || Number.isFinite(filter.maximum) && filter.maximum >= filter.minimum)
+  return { run, revision: saved.revision, artifact, topology, component, filter: valid ? filter : undefined }
+}
+
 export function restoreMeshReference(saved: MeshComparisonReference | undefined, revision: number): MeshComparisonReference | undefined {
-  if (!saved || !/^[a-f0-9]{32}$/.test(saved.run) || !/^[a-f0-9]{64}$/.test(saved.artifact) ||
-      !/^[a-f0-9]{64}$/.test(saved.topology) || !/^[a-f0-9]{32}$/.test(saved.component) ||
-      !Number.isSafeInteger(saved.revision) || saved.revision < 1 || saved.revision > revision ||
-      !isQuality(saved.metric)) return
+  if (!saved || !validMeshAddress(saved, revision) || !isQuality(saved.metric)) return
   const cut = saved.cut
   if (cut && (!Array.isArray(cut.normal) || cut.normal.length !== 3 || !cut.normal.every(Number.isFinite) ||
       Math.hypot(...cut.normal) < 1e-12 || !(cut.position > 0 && cut.position < 1) || cut.level != null)) return

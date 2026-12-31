@@ -65,3 +65,9 @@
   display: inline-grid;
   place-items: center;
 }
+.face-range-comparison {
+  display: grid;
+  gap: .4rem;
+  padding-block-end: .35rem;
+  border-block-end: 1px solid var(--line);
+}

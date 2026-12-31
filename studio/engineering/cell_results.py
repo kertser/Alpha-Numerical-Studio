@@ -114,7 +114,7 @@ def _face_quality(data, centers, *, adjacency=None):
     return internal, boundary
 
 
-def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None, *, selection=None):
+def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None, *, selection=None, summary=False):
     boundary = second is None
     if not len(first):
         return dict(unavailable="No physical boundary faces." if boundary else "This mesh has no shared internal faces.")
@@ -176,6 +176,10 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
         if selection.maximum is not None:
             matches &= values <= selection.maximum
         indices = np.flatnonzero(matches)
+        population = dict(count=len(indices), undefined=int(len(values) - valid.sum()), total=len(values),
+                          planar=not linear)
+        if summary:
+            return population
         start = selection.page * FACE_PAGE_SIZE
         require(start < len(indices) or selection.page == 0, "invalid-face-page")
         ranked = indices[np.argsort(-values[indices], kind="stable")]
@@ -184,8 +188,7 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
             i = selection.inspect
             require(i in page, "invalid-face-selection")
             return dict(geometry=geometry_at(i, adjacent_at(i)))
-        report = dict(count=len(indices), undefined=int(len(values) - valid.sum()), total=len(values),
-                      page=selection.page, page_size=FACE_PAGE_SIZE, planar=not linear,
+        report = dict(population, page=selection.page, page_size=FACE_PAGE_SIZE,
                       bounds_m=[xyz.min(axis=0).tolist(), xyz.max(axis=0).tolist()],
                       faces=[dict(face=int(i), cells=adjacent_at(i), value=float(values[i]),
                                   vertices_m=nodes[i].tolist() if linear else
@@ -274,7 +277,7 @@ def _centres(data, count):
     return centers
 
 
-def face_range(result, blob, selection):
+def face_range(result, blob, selection, *, summary=False):
     """Isolate an inclusive range of recovered faces without reading the fluid fields."""
     require(selection.maximum is None or selection.maximum >= selection.minimum, "invalid-face-range")
     with _sealed_data(result, blob) as data:
@@ -289,7 +292,7 @@ def face_range(result, blob, selection):
             first, second = singles, None
         require(len(first), "invalid-face-topology")
         measured = _face_metrics(data["points_m"], centers, cells, faces, first, per_cell, linear, second,
-                                 selection=selection)
+                                 selection=selection, summary=summary)
     return dict(source=result["source"], cell_hash=foam["cell_hash"], **measured)
 
 

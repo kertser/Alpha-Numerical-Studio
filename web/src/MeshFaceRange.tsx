@@ -1,26 +1,33 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { explain, type Client } from './api'
+import { download, explain, type Client, type Problem } from './api'
 import { EngineeringDialog, EngineeringField, PropertyFacts } from './EngineeringForm'
 import { chartScale } from './fieldCatalogue'
 import { FaceProjection, MeshFaceInspector, projectFacePoint, type FaceGeometry,
   type FacePoint, type FaceView } from './MeshFaceInspector'
 import type { FieldSource } from './scene'
+import type { NativeFaceFilter, NativeMeshComparison } from './meshQuality'
 import { describe } from './ScientificChart'
 import './mesh-face-range.css'
 
 type Bounds = [FacePoint, FacePoint]
 type Face = { face: number; cells: number[]; value: number; vertices_m: (FacePoint | [number, number])[] }
-type Report = {
+type FacePopulation = {
   count: number
   total: number
   undefined: number
+  cell_hash: string
+  source: Pick<FieldSource, 'run' | 'revision' | 'artifact'>
+}
+type Report = FacePopulation & {
   page: number
   page_size: number
   planar: boolean
   bounds_m: Bounds
   selection_bounds_m?: Bounds
   faces: Face[]
+  reference?: FacePopulation
+  reference_issue?: Problem
 }
 type Range = { minimum: number; maximum: number | null; page: number }
 type Target = { face: number; path: Path2D; depth: number }
@@ -136,7 +143,7 @@ function MeshFaceMap({ report, view, fit, active, choose, name }: {
   </figure>
 }
 
-export function MeshFaceRange({ client, source, name, unit, metric, boundary, initial, close }: {
+export function MeshFaceRange({ client, source, name, unit, metric, boundary, initial, comparison, close }: {
   client: Client
   source: FieldSource
   name: string
@@ -144,14 +151,19 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
   metric: 'angle' | 'skewness'
   boundary: boolean
   initial: number
+  comparison?: NativeMeshComparison
   close: () => void
 }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const inspectButton = useRef<HTMLButtonElement>(null)
-  const [minimum, setMinimum] = useState(String(initial))
-  const [maximum, setMaximum] = useState('')
-  const [range, setRange] = useState<Range>({ minimum: initial, maximum: null, page: 0 })
+  const region = boundary ? 'boundary' : 'internal'
+  const pinned = comparison?.reference
+  const compatible = pinned && pinned.topology === comparison?.current.topology && pinned.component === comparison.current.component
+  const filter = compatible && pinned.filter?.region === region && pinned.filter.metric === metric ? pinned.filter : undefined
+  const [range, setRange] = useState<Range>({ minimum: filter?.minimum ?? initial, maximum: filter?.maximum ?? null, page: 0 })
+  const [minimum, setMinimum] = useState(String(range.minimum))
+  const [maximum, setMaximum] = useState(range.maximum === null ? '' : String(range.maximum))
   const [result, setResult] = useState<{ report: Report; range: Range }>()
   const [view, setView] = useState<FaceView>('iso')
   const [active, select] = useState<number>()
@@ -161,12 +173,15 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
   const [requested, inspect] = useState<number>()
   const [geometry, setGeometry] = useState<FaceGeometry>()
   const { run, revision, artifact } = source
-  const region = boundary ? 'boundary' : 'internal'
+  const reference = compatible && pinned.run !== run ? pinned : undefined
+  const { run: comparisonRun, artifact: comparisonArtifact, revision: comparisonRevision } = reference ?? {}
   useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => {
     const abort = new AbortController()
     setBusy(true)
-    client.query<Report>({ op: 'mesh-face-range', run, revision, artifact, region, metric, ...range }, abort.signal)
+    client.query<Report>({ op: 'mesh-face-range', run, revision, artifact, region, metric, ...range,
+      reference: comparisonRun && comparisonArtifact && comparisonRevision
+        ? { run: comparisonRun, artifact: comparisonArtifact, revision: comparisonRevision } : undefined }, abort.signal)
       .then(report => {
         if (abort.signal.aborted) return
         setResult({ report, range })
@@ -175,7 +190,7 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
       .catch(reason => { if (!abort.signal.aborted) setError(explain(reason)) })
       .finally(() => { if (!abort.signal.aborted) setBusy(false) })
     return () => abort.abort()
-  }, [client, run, revision, artifact, region, metric, range])
+  }, [client, run, revision, artifact, region, metric, range, comparisonRun, comparisonArtifact, comparisonRevision])
 
   useEffect(() => {
     if (requested === undefined || !result) return
@@ -200,6 +215,19 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
   const chosenView = report?.planar ? 'xy' : view
   const first = report ? report.page * report.page_size : 0
   const last = first + (report?.faces.length ?? 0)
+  const pin = (address: NativeMeshComparison['current'], applied: Range) => comparison?.pin({
+    ...address, filter: { region, metric, minimum: applied.minimum, maximum: applied.maximum } satisfies NativeFaceFilter,
+  })
+
+  function exportComparison() {
+    if (!result || !report?.reference) return
+    const headings = 'role,run,revision,artifact,cell_sha256,region,metric,minimum,maximum,total,undefined,selected'
+    const rows = [report, report.reference].map((row,i) => [i ? 'reference' : 'displayed', row.source.run,
+      row.source.revision, row.source.artifact, row.cell_hash, region, metric, result.range.minimum,
+      result.range.maximum, row.total, row.undefined, row.count].join(','))
+    download(new Blob([headings, '\r\n', rows.join('\r\n'), '\r\n'], {type:'text/csv'}),
+      run+'-face-range-comparison.csv')
+  }
   return <EngineeringDialog ref={dialog} aria-labelledby={id} className="mesh-face-range"
     onCancel={event => { event.preventDefault(); dismiss() }}>
     <header className="property-header">
@@ -216,7 +244,9 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
           return
         }
         setError('')
-        setRange({ minimum: low, maximum: high, page: 0 })
+        const next = { minimum: low, maximum: high, page: 0 }
+        if (compatible) pin(pinned, next)
+        setRange(next)
       }}>
         <EngineeringField label={'Minimum' + (unit ? ' ('+unit+')' : '')}>
           <input type="number" min="0" step="any" required value={minimum}
@@ -236,6 +266,21 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
       {report && result && <small>Inclusive range {describe(result.range.minimum)+unit} to {
         (result.range.maximum === null ? 'unbounded' : describe(result.range.maximum)+unit)}
         {' · Solution r'+revision+' · '+run.slice(0,8)}</small>}
+      {comparison && <section className="face-range-comparison" aria-label="Native mesh comparison">
+        <div className="face-range-actions">
+          <button type="button" disabled={busy || !result || requested !== undefined}
+            onClick={() => result && pin(comparison.current, result.range)}>
+            {pinned?.run === run ? 'Update sizing reference' : pinned ? 'Replace sizing reference' : 'Use as sizing reference'}
+          </button>
+          {pinned && <button type="button" onClick={() => comparison.pin()}>Clear reference</button>}
+          {!!report?.reference && <button type="button" disabled={busy} onClick={exportComparison}>Export range comparison CSV</button>}
+        </div>
+        {pinned && <small>Sizing reference · Solution r{pinned.revision} · {pinned.run.slice(0,8)}
+          {!compatible && ' · Choose a solution with the same CAD component and topology.'}</small>}
+        {report?.reference_issue && <p role="status">{['analysis-source-unavailable','analysis-source-changed']
+          .includes(report.reference_issue.error) ? 'Check the reference solution and its archived revision.' : explain(report.reference_issue)}</p>}
+        {report?.reference && <FaceComparison displayed={report} reference={report.reference} />}
+      </section>}
       {report?.faces.length && chosen ? <>
         <div className="face-range-controls">
           {!report.planar && <FaceProjection view={view} choose={setView} />}
@@ -273,4 +318,19 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
         close={() => { setGeometry(undefined); inspect(undefined); requestAnimationFrame(() => inspectButton.current?.focus()) }} />}
     </div>
   </EngineeringDialog>
+}
+
+function FaceComparison({ displayed, reference }: { displayed: FacePopulation; reference: FacePopulation }) {
+  const valid = (row: FacePopulation) => row.total-row.undefined
+  const fraction = (row: FacePopulation) => valid(row) > 0 ? 100*row.count/valid(row) : null
+  const count = (row: FacePopulation) => row.count.toLocaleString() + ' of ' + valid(row).toLocaleString() +
+    ' valid faces' + (fraction(row) === null ? '' : ' · ' + describe(fraction(row)!) + '%')
+  const before = fraction(reference), after = fraction(displayed)
+  const difference = before === null || after === null ? null : after-before
+  return <PropertyFacts rows={[
+    ['Displayed solution r'+displayed.source.revision, count(displayed)],
+    ['Reference solution r'+reference.source.revision, count(reference)],
+    ...(difference === null ? [] : [['Change in selected share',
+      (difference > 0 ? '+' : '')+describe(difference)+' percentage points'] as [string, string]]),
+  ]} />
 }

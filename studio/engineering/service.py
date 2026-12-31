@@ -194,6 +194,19 @@ class Service(Workspace):
                 require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
                 diffusion_state = None
+                face_reference = None
+                face_reference_issue = None
+                if isinstance(cmd, contracts.MeshFaceRange) and cmd.reference:
+                    from .analyses import verified_run
+                    try:
+                        reference, blob, other = verified_run(db, cmd.reference, cmd.project)
+                        intent = decode(row["intent"])
+                        require(intent.get("topology") and intent.get("component") and
+                                intent["topology"] == other.get("topology") and intent["component"] == other.get("component"),
+                                "face-reference-geometry")
+                        face_reference = reference, blob
+                    except contracts.Error as exc:
+                        face_reference_issue = exc.payload()
                 if isinstance(cmd, contracts.NodalStatistics) and cmd.field == "concentration":
                     intent = decode(row["intent"])
                     if not intent.get("sweep"):
@@ -206,7 +219,17 @@ class Service(Workspace):
                 return evaluate(result, row["artifact"], cmd.expressions)
             if isinstance(cmd, contracts.MeshFaceRange):
                 from .cell_results import face_range
-                return face_range(result, row["artifact"], cmd)
+                measured = face_range(result, row["artifact"], cmd)
+                if face_reference:
+                    try:
+                        compared = face_range(*face_reference, cmd, summary=True)
+                        require(compared["planar"] == measured.get("planar", compared["planar"]), "face-reference-geometry")
+                        measured["reference"] = compared
+                    except contracts.Error as exc:
+                        face_reference_issue = exc.payload()
+                if face_reference_issue:
+                    measured["reference_issue"] = face_reference_issue
+                return measured
             if isinstance(cmd, contracts.SpatialSamples):
                 from .fields import spatial_samples
                 return spatial_samples(cmd, result, row["artifact"])

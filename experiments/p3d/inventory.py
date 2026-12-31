@@ -796,6 +796,16 @@ def record_native_wall_refinement(rows):
         "Automatic global sizing honors scoped sizes. A native pre-solve mesh check and automatic before/after reference remain open.")
 
 
+def record_native_face_comparison(rows):
+    row = rows["register:M3"]
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pin_insert"
+    row["interaction"] += " and experiments/p3d/design-review/native-face-comparison.png"
+    row["limitation"] = row["limitation"].replace(
+        "A native pre-solve mesh check and automatic before/after reference remain open.",
+        "The project retains one compatible native reference and its last applied physical range. "
+        "CSV includes both exact face populations. A native pre-solve mesh check and automatic opening remain open.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -2006,6 +2016,7 @@ def inventory(main, extended, baseline):
     record_native_face_inspector(ledger["rows"])
     record_native_face_ranges(ledger["rows"])
     record_native_wall_refinement(ledger["rows"])
+    record_native_face_comparison(ledger["rows"])
     record_mesh_rebuild_reference(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])

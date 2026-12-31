@@ -771,6 +771,12 @@ class CellEvaluation(Request):
     expressions: Annotated[list[Expression], Field(max_length=8)] = Field(default_factory=list)
 
 
+class AnalysisRun(Record):
+    run: Id
+    revision: Revision
+    artifact: Hash
+
+
 class MeshFaceRange(Request):
     op: Literal["mesh-face-range"]
     run: Id
@@ -782,12 +788,7 @@ class MeshFaceRange(Request):
     maximum: Annotated[Number, Field(ge=0)] | None = None
     page: Annotated[int, Field(ge=0, le=400)] = 0
     inspect: Annotated[int, Field(ge=0, lt=600000)] | None = None
-
-
-class AnalysisRun(Record):
-    run: Id
-    revision: Revision
-    artifact: Hash
+    reference: AnalysisRun | None = None
 
 
 class AnalysisField(AnalysisRun):

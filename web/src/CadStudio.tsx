@@ -79,7 +79,7 @@ import {
 import type { ParticleView } from './particleView'
 import type { Tracking } from './ParticleResults'
 import { compareField, restoreResult, type ResultView } from './resultView'
-import { restoreMeshReference, type MeshComparisonReference } from './meshQuality'
+import { restoreMeshReference, restoreNativeMeshReference, type MeshComparisonReference, type NativeMeshReference } from './meshQuality'
 import type { Layer } from './scene'
 import { CommandGroup, Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
@@ -173,6 +173,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         edges: boolean
         result?: ResultView
         meshReference?: MeshComparisonReference
+        nativeMeshReference?: NativeMeshReference
         showResult?: boolean
         reportRun?: string
         fieldPreferences?: FieldPreferences
@@ -208,6 +209,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
   const [meshReference, pinMesh] = useState(() => restoreMeshReference(stored?.meshReference, initial.revision))
+  const [nativeMeshReference, pinNativeMesh] = useState(() => restoreNativeMeshReference(stored?.nativeMeshReference, initial.revision))
   const [meshFollow, followMesh] = useState<{ run: string; navigation: number }>()
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
@@ -900,7 +902,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         snap.nodes.some((n) => n.kind === 'component' && n.node === k),
       ),
     )
-    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible, analysis, circuitView, responseView, lesson: lesson ?? stored?.lesson }
+    const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible,
+      analysis, circuitView, responseView, nativeMeshReference, lesson: lesson ?? stored?.lesson }
     const payload = JSON.stringify({
       ...common,
       cadDisplay: {
@@ -947,6 +950,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     asset,
     lastResult,
     meshReference,
+    nativeMeshReference,
     optical, doseView, fieldPreferences, particleView,
     reportJob?.run,
     scientific?.area,
@@ -4939,6 +4943,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 plotVersion={plotVersion}
                 openSavedPlot={openSavedPlot}
                 circuitView={circuitView} saveCircuit={saveCircuit}
+                nativeMeshReference={nativeMeshReference} pinNativeMesh={pinNativeMesh}
                 responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}

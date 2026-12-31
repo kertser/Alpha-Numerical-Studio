@@ -1084,11 +1084,14 @@ export type Minimum = number;
 export type Op84 = "mesh-face-range";
 export type Page = number;
 export type Project49 = string;
-export type Region = "internal" | "boundary";
+export type Artifact10 = string;
 export type Revision8 = number;
 export type Run15 = string;
+export type Region = "internal" | "boundary";
+export type Revision9 = number;
+export type Run16 = string;
 export type Version49 = 1;
-export type Artifact10 = string;
+export type Artifact11 = string;
 export type Before = number | null;
 export type Checksum4 = string;
 export type Derived1 = boolean;
@@ -1098,10 +1101,10 @@ export type Mesh4 = string;
 export type Name9 = string;
 export type Op85 = "plot-history";
 export type Project50 = string;
-export type Revision9 = number;
-export type Run16 = string;
+export type Revision10 = number;
+export type Run17 = string;
 export type Version50 = 1;
-export type Artifact11 = string;
+export type Artifact12 = string;
 export type Checksum5 = string;
 export type Derived2 = boolean;
 export type Axes1 = boolean | null;
@@ -1155,8 +1158,8 @@ export type Name10 = string;
 export type Op86 = "save-plot";
 export type Previous2 = number;
 export type Project51 = string;
-export type Revision10 = number;
-export type Run17 = string;
+export type Revision11 = number;
+export type Run18 = string;
 export type Version51 = 1;
 export type Before1 = number | null;
 export type Plot = string;
@@ -1170,15 +1173,15 @@ export type Version54 = 1;
 export type BeforeRun = string | null;
 export type Op89 = "analysis-references";
 export type Project54 = string;
-export type Artifact12 = string;
+export type Artifact13 = string;
 export type Checksum7 = string;
 export type Derived3 = boolean;
 export type Field7 = string;
 export type Frame6 = number | null;
 export type Mesh6 = string;
 export type Name11 = string;
-export type Revision11 = number;
-export type Run18 = string;
+export type Revision12 = number;
+export type Run19 = string;
 export type Version55 = 1;
 export type Op90 = "evaluate-analysis";
 export type Project55 = string;
@@ -1194,9 +1197,6 @@ export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
 export type Response = "transmission" | "responsivity" | "quantum_efficiency";
-export type Artifact13 = string;
-export type Revision12 = number;
-export type Run19 = string;
 export type Spectrum = string;
 export type UseBandCentres = boolean;
 export type Plane = "xy" | "yz" | "zx";
@@ -2457,13 +2457,19 @@ export interface MeshFaceRange {
   op: Op84;
   page?: Page;
   project: Project49;
+  reference?: AnalysisRun | null;
   region: Region;
-  revision: Revision8;
-  run: Run15;
+  revision: Revision9;
+  run: Run16;
   version: Version49;
 }
-export interface PlotHistory {
+export interface AnalysisRun {
   artifact: Artifact10;
+  revision: Revision8;
+  run: Run15;
+}
+export interface PlotHistory {
+  artifact: Artifact11;
   before?: Before;
   checksum: Checksum4;
   derived: Derived1;
@@ -2473,12 +2479,12 @@ export interface PlotHistory {
   name: Name9;
   op: Op85;
   project: Project50;
-  revision: Revision9;
-  run: Run16;
+  revision: Revision10;
+  run: Run17;
   version: Version50;
 }
 export interface SavePlot {
-  artifact: Artifact11;
+  artifact: Artifact12;
   checksum: Checksum5;
   derived: Derived2;
   display: PlotDisplay;
@@ -2490,8 +2496,8 @@ export interface SavePlot {
   op: Op86;
   previous: Previous2;
   project: Project51;
-  revision: Revision10;
-  run: Run17;
+  revision: Revision11;
+  run: Run18;
   version: Version51;
 }
 export interface PlotDisplay {
@@ -2559,15 +2565,15 @@ export interface AnalysisReferences {
   version: Version55;
 }
 export interface AnalysisField {
-  artifact: Artifact12;
+  artifact: Artifact13;
   checksum: Checksum7;
   derived: Derived3;
   field: Field7;
   frame?: Frame6;
   mesh: Mesh6;
   name: Name11;
-  revision: Revision11;
-  run: Run18;
+  revision: Revision12;
+  run: Run19;
 }
 export interface EvaluateAnalysis {
   op: Op90;
@@ -2583,11 +2589,6 @@ export interface DetectorAnalysis {
   source: AnalysisRun;
   spectrum: Spectrum;
   use_band_centres: UseBandCentres;
-}
-export interface AnalysisRun {
-  artifact: Artifact13;
-  revision: Revision12;
-  run: Run19;
 }
 export interface ProfileAnalysis {
   arc?: ProfileArc | null;

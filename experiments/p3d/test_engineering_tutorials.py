@@ -874,6 +874,7 @@ def test_pin_insert(tmp_path):
         pytest.skip("OpenFOAM Foundation 14 is not installed")
     folder = tmp_path / "pin-insert"
     values = []
+    sources = []
     with Service.blank(folder) as service:
         author(service, "pin-insert")
         a = Author(service)
@@ -891,6 +892,7 @@ def test_pin_insert(tmp_path):
                                        [-2.16e-7, 2.16e-7], rtol=1e-6)
             assert abs(balance["net_outward"]) < 1e-12
             address = {k: result["source"][k] for k in ("run", "revision", "artifact")}
+            sources.append(address)
             cut = a.call("evaluate-analysis", spec=dict(kind="cells", source=address, expressions=["speed", "p"],
                          view=dict(index=0, normal=2, percent=50, palette="Viridis", edges=False)))["cells"]
             assert cut["section"]["polygons"] and cut["rows"][0]["maximum"]["value"] > .006
@@ -904,6 +906,17 @@ def test_pin_insert(tmp_path):
             triangulated_area = np.linalg.norm(np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0]), axis=1).sum()/2
             assert wall["measure"] == pytest.approx(triangulated_area, rel=1e-12)
             values.append((report["cells"], balance["pressure_drop_Pa"], friction["statistics"]["mean"]))
+        selection = dict(region="internal", metric="skewness", minimum=.5, maximum=.8)
+        displayed = a.call("mesh-face-range", **sources[1], **selection, reference=sources[0])
+        fine_mesh = a.call("mesh-face-range", **sources[0], **selection)
+        assert displayed["reference"]["cell_hash"] == fine_mesh["cell_hash"]
+        assert displayed["reference"]["count"] == fine_mesh["count"]
+        assert displayed["reference"]["total"] == fine_mesh["total"]
+        assert "faces" not in displayed["reference"]
+        invalid = a.call("mesh-face-range", **sources[1], **selection,
+                         reference=dict(sources[0], artifact="f"*64))
+        assert invalid["reference_issue"]["error"] == "analysis-source-changed"
+        assert invalid["count"] == displayed["count"]
     fine, coarse = values
     assert 0 < coarse[0] < fine[0] < 20000
     np.testing.assert_allclose([fine[1], coarse[1]], [.21192, .18950], rtol=.045)
