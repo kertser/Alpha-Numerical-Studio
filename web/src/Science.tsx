@@ -817,8 +817,8 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text', 'tds.conc/c0', 'tds.flux/N0',
-      'tds.reac/R0'].includes(kind + '/' + key)
+    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
+      'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key)
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))

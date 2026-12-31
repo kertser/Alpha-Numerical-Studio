@@ -28,6 +28,8 @@ TIME_TABLE_FIELDS = {
     ("ht.heatflux", "q0"): "Inward heat flux",
     ("ht.heatflux", "h"): "Heat transfer coefficient",
     ("ht.heatflux", "Text"): "External temperature",
+    ("ht.radiation", "Tamb"): "Radiative ambient temperature",
+    ("ht.radiation", "eps"): "Surface emissivity",
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
@@ -2178,8 +2180,10 @@ def time_table(model, expression, kind, key, unit, env):
     require(table is not None, "thermal-time-table" if kind.startswith("ht.") else "species-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
-    if kind == "ht.temperature" or kind == "ht.heatflux" and key in ("h", "Text"):
+    if kind == "ht.temperature" or (kind, key) in (("ht.heatflux", "h"), ("ht.heatflux", "Text"), ("ht.radiation", "Tamb")):
         require(min(values) > 0, "nonpositive", field=key)
+    if kind == "ht.radiation" and key == "eps":
+        require(0 <= min(values) <= max(values) <= 1, "range", field=key)
     if kind == "tds.conc":
         require(min(values) >= 0, "negative-concentration", field=key)
     return dict(unit=unit, variable="t", samples=[[time, value] for time, value in zip(times, values, strict=True)],
@@ -2686,7 +2690,7 @@ def issues(state, model, refs=None):
                 assigned[number] = n
             elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd", "dg.pnmv") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"
-                                         or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"]["si"] > 0):
+                                         or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"].get("si", 0) > 0):
                 constrained[key[0]].update(items[number-1]["up"])
     required = material_keys(model)
     electrical = "sigma" in required and (e or comp.child("physics.cd"))

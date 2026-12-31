@@ -1827,7 +1827,7 @@ def record_thermal_schedules(rows):
             "experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png")
         row["limitation"] += (" Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux "
                               "and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. "
-                              "Analytic time inputs, radiation time controls and additional "
+                              "Analytic time inputs and additional "
                               "geometry-specific qualification remain open.")
 
 
@@ -1839,6 +1839,19 @@ def record_thermal_film(rows):
         row["limitation"] += (" Piecewise-linear schedules for positive film coefficient and external absolute "
                               "temperature. Qualified against one-dimensional transient conduction in planar, "
                               "axisymmetric and 3D solids.")
+
+
+def record_thermal_radiation(rows):
+    for key in ("node:physics.ht", "node:func.interp", "node:ht.radiation", "feature:ht.radiation"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([
+            *row["implementation"], "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx",
+        ]))
+        row["scientific"] += " and experiments/p3d/test_thermal_schedule.py::test_transient_radiative_ambient_and_emissivity"
+        row["interaction"] += " and experiments/p3d/design-review/thermal-radiation-editor.png, thermal-radiation-results.png"
+        row["limitation"] += (" Idealized surface-to-ambient radiation in fixed planar, axisymmetric and 3D solids, "
+                              "including native transient emissivity and ambient temperature tables. "
+                              "Radiative exchange between surfaces and participating media remain open.")
 
 
 def record_species_schedules(rows):
@@ -2536,6 +2549,7 @@ def inventory(main, extended, baseline):
     record_thermal_contact(ledger["rows"])
     record_thermal_schedules(ledger["rows"])
     record_thermal_film(ledger["rows"])
+    record_thermal_radiation(ledger["rows"])
     record_species_schedules(ledger["rows"])
     record_independent_species(ledger["rows"])
     record_species_comparison(ledger["rows"])
