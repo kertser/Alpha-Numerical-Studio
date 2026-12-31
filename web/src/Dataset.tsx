@@ -1028,6 +1028,10 @@ export function DatasetView({
             Peak phasor from the pressure gradient, exp(+iωt). Magnitude is the complex vector norm.
             Check mesh sensitivity near edges.
           </p>}
+          {['solid_velocity_phasor', 'solid_acceleration_phasor'].includes(field.name) && <p>
+            {field.name === 'solid_velocity_phasor' ? 'v = iωU' : 'a = −ω²U'} from archived displacement, exp(+iωt).
+            Vector peak and RMS cover one full cycle. Use a component for phase.
+          </p>}
           {['active_intensity', 'reactive_intensity'].includes(field.name) && <p>
             {field.name === 'active_intensity' ? 'Real' : 'Imaginary'} part of ½ p v*.
             Select a signed component to check direction. Magnitude has no sign.

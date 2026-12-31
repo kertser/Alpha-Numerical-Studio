@@ -138,7 +138,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
         probe_index: reset ? undefined : spec.probe_index, probe_view: reset ? undefined : spec.probe_view })
     }
     const electromagnetic = magneticVector(spec.source.field)
-    const vector = electromagnetic || spec.source.field === 'displacement_phasor' || spec.source.field === 'acoustic_velocity'
+    const vector = electromagnetic || ['displacement_phasor', 'solid_velocity_phasor', 'solid_acceleration_phasor',
+      'acoustic_velocity'].includes(spec.source.field)
     const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
       [`Re ${axis}`, `Im ${axis}`, `${axis} amplitude`].includes(spec.source.name)
     ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
@@ -162,7 +163,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </div>}
       {harmonic && <>
         <EngineeringField label="Point response" hint={spec.phasor
-          ? 'Interpolate the complex field first. Peak phasor convention Re(U exp(+iωt)).'
+          ? 'Interpolate the complex field first. Peak phasor convention Re(q exp(+iωt)).'
           : 'Interpolate the selected nodal quantity.'}>
           <select value={spec.phasor ?? ''} onChange={(event) => {
             const phasor = (event.target.value || undefined) as ProfileAnalysis['phasor']

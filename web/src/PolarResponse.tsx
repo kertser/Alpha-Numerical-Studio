@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Profile, SeriesReport } from './analysisReport'
+import { displayUnit } from './fieldCatalogue'
 import { describe, reading } from './ScientificChart'
 import { pickPhasor, polarPoints } from './phasorPlot'
 
@@ -8,7 +9,7 @@ type Cursor = {active: number; select: (index: number) => void}
 export function PolarResponse({ report, active, select }: {
   report: SeriesReport; active: number; select: (index: number) => void
 }) {
-  const unit = report.source.quantity.unit
+  const unit = displayUnit(report.source.quantity.unit)
   const sample = report.samples[active]
   const value = sample.complex
   const title = [report.phasor_axis?.toUpperCase(), 'Peak amplitude', '(' + unit + ')'].filter(Boolean).join(' ')
@@ -21,7 +22,7 @@ export function PolarResponse({ report, active, select }: {
 }
 
 export function PolarProfile({ profile, active, select }: Cursor & {profile: Profile}) {
-  const unit = profile.source.quantity.unit
+  const unit = displayUnit(profile.source.quantity.unit)
   const { value, angle_deg } = profile.samples[active]
   const samples = profile.samples.map(({ value, angle_deg }) => {
     if (value === null || angle_deg === undefined) return {}

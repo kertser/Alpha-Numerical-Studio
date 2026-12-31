@@ -83,7 +83,7 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
 } & (
     | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
     | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
-    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'W/m^2' }
+    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' }
     | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
@@ -488,6 +488,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             (s.quantity.unit !== '1' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||
           (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||
+          (s.evaluation.field === 'solid_velocity_phasor' && (s.quantity.unit !== 'm/s' || s.quantity.study !== 'freq')) ||
+          ((s.quantity.unit === 'm/s^2') !== (s.evaluation.field === 'solid_acceleration_phasor')) ||
+          (s.evaluation.field === 'solid_acceleration_phasor' && s.quantity.study !== 'freq') ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
           (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
           ![
@@ -501,7 +504,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'W/m^3',
             'W/m^2',
             'Pa',
-            'm/s',
+            'm/s', 'm/s^2',
             'm^2/s^2',
             'm^2/s^3',
             '1/s',
@@ -548,9 +551,10 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               !((s.evaluation.field === 'sound_level' && s.evaluation.name === 'Sound pressure level') ||
                 (s.evaluation.field === 'scattered_level' && s.evaluation.name === 'Scattered sound pressure level'))
             : !['m', 'Pa', 'Wb/m'].includes(s.quantity.unit) &&
-              ((['m/s', 'W/m^2'].includes(s.quantity.unit) && !s.evaluation?.derived) ||
+              ((['m/s', 'm/s^2', 'W/m^2'].includes(s.quantity.unit) && !s.evaluation?.derived) ||
               !['W/m^3:eddy_loss', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
-                'm/s:acoustic_velocity', 'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
+                'm/s:acoustic_velocity', 'm/s:solid_velocity_phasor', 'm/s^2:solid_acceleration_phasor',
+                'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
                 'A/m^2:current_density_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||

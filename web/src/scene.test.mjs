@@ -105,6 +105,19 @@ test('closed surfaces can have triangles without any feature lines', async () =>
   await assert.rejects(readScene(packet({ lines: -1 }), layer), /identity/)
 })
 
+test('harmonic structural kinematics bind the projected array and physical units', async () => {
+  for (const [field, unit] of [['solid_velocity_phasor', 'm/s'], ['solid_acceleration_phasor', 'm/s^2']]) {
+    const evaluation = { field, name: 'Peak vector norm', derived: true, checksum: 'sealed' }
+    const quantity = { ...source.quantity, study: 'freq', field: 'nodal', unit, frame: 1, frequency_Hz: 100 }
+    const layer = { ...ref, source: { ...source, quantity, evaluation } }
+    await readScene(packet(layer), layer)
+    for (const change of [{ field: 'velocity' }, { derived: false }]) {
+      const incomplete = { ...ref, source: { ...layer.source, evaluation: { ...evaluation, ...change } } }
+      await assert.rejects(readScene(packet(incomplete), incomplete), /Field source mismatch/)
+    }
+  }
+})
+
 test('domain potentials reject triangles outside the solved region', async () => {
   const region = (id) => ({
     ...ref,

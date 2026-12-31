@@ -42,14 +42,19 @@ ACOUSTIC_VECTORS = {
     "active_intensity": ("acpr.I", "W/m^2", XYZ),
     "reactive_intensity": ("acpr.Q", "W/m^2", XYZ),
 }
-PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity"}
+HARMONIC_KINEMATICS = {
+    "solid_velocity_phasor": ("solid.v", "m/s", VECTOR_PARTS),
+    "solid_acceleration_phasor": ("solid.a", "m/s^2", VECTOR_PARTS),
+}
+HARMONIC_FORMULA = {"solid_velocity_phasor": "v = iωU", "solid_acceleration_phasor": "a = −ω²U"}
+PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity", *HARMONIC_KINEMATICS}
 SCATTERING = {
     "incident_phasor": ("acpr.p_i", "Pa", ["Real", "Imaginary"]),
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -102,6 +107,29 @@ def require_native_order(points, nodes, scale):
     require(span > 0 and np.all(np.abs(points/scale - nodes) <= tolerance), "field-mismatch")
 
 
+def displacement_phasor(sol, frame):
+    parts = ("displacement", "displacement im")
+    # Solution normalizes version-specific HarmonicMode1 suffixes.
+    arrays = sol.arrays(frame)
+    require(sol.kind == "study.freq" and all(k in arrays and
+            arrays[k].shape == (len(sol.topo.nodes), 3) and arrays[k].dtype == np.float64
+            for k in parts), "field-mismatch")
+    return np.column_stack([arrays[k] for k in parts])
+
+
+def harmonic_kinematics(displacement, frequency):
+    """Time derivatives of Re[U exp(i angular_frequency t)] at a saved frequency."""
+    require(np.isfinite(frequency) and frequency > 0, "field-mismatch")
+    omega = 2 * np.pi * frequency
+    with np.errstate(over="ignore", invalid="ignore"):
+        velocity = omega * np.concatenate((-displacement[:, 3:], displacement[:, :3]), axis=1)
+        acceleration = -(omega * omega) * displacement
+    layout = "From archived displacement · exp(iωt)"
+    require(np.isfinite(velocity).all() and np.isfinite(acceleration).all(), "field-mismatch")
+    return {name: (value, layout + " · " + HARMONIC_FORMULA[name])
+            for name, value in zip(HARMONIC_KINEMATICS, (velocity, acceleration), strict=True)}
+
+
 def field_record(sol, name, component, frame=0, *, with_array=False):
     import pyvista as pv
 
@@ -136,6 +164,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = SCATTERING[name][1]
     elif name in ACOUSTIC_VECTORS:
         observed = ACOUSTIC_VECTORS[name][1]
+    elif name in HARMONIC_KINEMATICS:
+        observed = HARMONIC_KINEMATICS[name][1]
     elif name in EM_VECTORS:
         from studio.core.results import CATALOG
         _, stem, observed = EM_VECTORS[name]
@@ -265,14 +295,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             if name == "scattered_level":
                 array = 20 * np.log10(np.maximum(np.hypot(*array.T) / np.sqrt(2), 1e-30) / 20e-6)
     elif name == "displacement_phasor":
-        parts = ("displacement", "displacement im")
-        # Solution normalizes version-specific HarmonicMode1 suffixes.
-        arrays = sol.arrays(frame)
-        require(sol.kind == "study.freq" and all(k in arrays and
-                arrays[k].shape == (len(grid.points), 3) and arrays[k].dtype == np.float64
-                for k in parts), "field-mismatch")
         layout = "Elmer displacement and displacement im"
-        array = np.column_stack([arrays[k] for k in parts])
+        array = displacement_phasor(sol, frame)
+    elif name in HARMONIC_KINEMATICS:
+        require(sol.sdim == 3 and sol.meta.get("physics") == ["solid"] and not sol.moving, "field-mismatch")
+        array, layout = harmonic_kinematics(displacement_phasor(sol, frame), sol.frames[frame].value)[name]
     elif name == "stress" and sol.meta.get("plane_thermal"):
         require(sol.sdim == 2 and not sol.meta.get("axi")
                 and set(sol.meta["physics"]) == {"ht", "solid"}, "field-mismatch")
@@ -817,10 +844,12 @@ def series_catalogue(result, blob, seal):
         solute = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"tds", "spf"}
         require(len(sol.frames) == len(frames) and (heat or solute or sol.kind == "study.freq"), "field-mismatch")
         acoustic = sol.meta.get("physics") == ["acpr"]
-        if not heat and not solute and not acoustic and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+        harmonic_solid = sol.kind == "study.freq" and sol.sdim == 3 and sol.meta.get("physics") == ["solid"] and not sol.moving
+        if not heat and not solute and not acoustic and not harmonic_solid and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
-            origin = "concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else "az_phasor"
+            origin = ("concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else
+                      "displacement_phasor" if harmonic_solid else "az_phasor")
             base = next((f for f in entry["fields"] if f["name"] == origin), None)
             if not base:
                 return []
@@ -842,6 +871,11 @@ def series_catalogue(result, blob, seal):
                     pressure = sol.arrays(index)["pressure wave"][:, :2]
                     validate(base, pressure, len(sol.topo.nodes))
                     require(base["axes"]["frequency_Hz"] == sol.frames[index].value, "field-mismatch")
+            elif harmonic_solid:
+                displacement = displacement_phasor(sol, index)
+                validate(base, displacement, len(sol.topo.nodes))
+                require(base["axes"]["frequency_Hz"] == sol.frames[index].value, "field-mismatch")
+                vectors = harmonic_kinematics(displacement, sol.frames[index].value)
             else:
                 vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), stem + " re, im")
                            for key, (_, stem, _) in EM_VECTORS.items()}
@@ -885,6 +919,8 @@ def quantity_names(record):
         return strain.invariants(components) + components
     if key == "stress":
         return STRESS_MEASURES + components
+    if key in HARMONIC_KINEMATICS:
+        return ["Peak vector norm", "Vector RMS", *(axis+" amplitude" for axis in XYZ), *components]
     if key in PHASOR_VECTORS:
         return ["Magnitude", *(axis+" amplitude" for axis in XYZ), *components]
     if components == XYZ or key in PHASOR_SCALARS:
@@ -928,7 +964,19 @@ def nodal_columns(record, values, xyz):
     elif record["name"] in PHASOR_SCALARS:
         derived["Magnitude"] = np.hypot(values[:, 0], values[:, 1])
     elif record["name"] in PHASOR_VECTORS:
-        derived["Magnitude"] = np.hypot.reduce(values, axis=1)
+        if record["name"] in HARMONIC_KINEMATICS:
+            real, imaginary = values[:, :3], values[:, 3:]
+            # Largest singular value of the two quadrature vectors.
+            norm = np.hypot.reduce(values, axis=1)
+            scale = np.where(norm > 0, norm, 1)
+            real, imaginary = real/scale[:, None], imaginary/scale[:, None]
+            rr = np.einsum("ij,ij->i", real, real)
+            ii = np.einsum("ij,ij->i", imaginary, imaginary)
+            ri = np.einsum("ij,ij->i", real, imaginary)
+            derived["Peak vector norm"] = norm * np.sqrt((rr + ii + np.hypot(rr-ii, 2*ri))/2)
+            derived["Vector RMS"] = norm / np.sqrt(2)
+        else:
+            derived["Magnitude"] = np.hypot.reduce(values, axis=1)
         for i, axis in enumerate(XYZ):
             derived[axis+" amplitude"] = np.hypot(values[:, i], values[:, i+3])
     elif names == XYZ:
@@ -938,7 +986,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] == "electrolyte_heat"
+        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] in HARMONIC_KINEMATICS or record["name"] == "electrolyte_heat"
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -1180,6 +1228,9 @@ def nodal_method(derived, field):
         quantity = {"active_intensity": "Re(p v*)/2", "reactive_intensity": "Im(p v*)/2",
                     "acoustic_velocity": "v = i∇p/(ρω)"}[field]
         return f"{quantity} at nodes from recovered pressure gradients, exp(+iωt). Interpolate on original elements."
+    if field in HARMONIC_KINEMATICS:
+        return (HARMONIC_FORMULA[field] + " from archived displacement, exp(+iωt). "
+                "Vector peak and RMS are evaluated across a harmonic cycle at each node, then interpolated.")
 
     return ("Nodal invariant interpolated on original elements" if derived else
             "Nodal interpolation on original elements")
@@ -1321,9 +1372,11 @@ def point_history(spec, result, blob):
         report["probes"] = [dict(xyz_m=xyz, **trace(rows)) for xyz, rows in zip(points[1:], histories[1:], strict=True)]
     if spec.phasor:
         recovery = "Nodal v = i∇p/(ρω). " if spec.source.field == "acoustic_velocity" else ""
+        if spec.source.field in HARMONIC_KINEMATICS:
+            recovery = HARMONIC_FORMULA[spec.source.field] + " from archived displacement. "
         report.update(phasor=spec.phasor, phasor_axis=spec.phasor_axis,
                       method=recovery + "Interpolate real and imaginary components before reduction. "
-                             "Peak phasors Re(U exp(+iωt)), principal phase in degrees. "
+                             "Peak phasors Re(q exp(+iωt)), principal phase in degrees. "
                              "RMS = amplitude / √2.")
     if spec.probes_m and spec.history_axis == "time":
         for probe in report["probes"]:

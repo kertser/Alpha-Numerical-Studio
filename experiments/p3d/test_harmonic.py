@@ -43,7 +43,7 @@ def test_rod(tmp_path):
         result = a.call("run", run=job["run"])["result"]
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
         for i, (row, f) in enumerate(zip(result["series"], FREQS, strict=True)):
-            field, = row["fields"]
+            field = next(record for record in row["fields"] if record["name"] == "displacement_phasor")
             assert field["axes"]["frequency_Hz"] == pytest.approx(f)
             query = dict(**addr, mesh=field["mesh"], field="displacement_phasor", checksum=field["hash"])
             stats = a.call("nodal-statistics", **query, frame=i)
@@ -62,6 +62,26 @@ def test_rod(tmp_path):
                     a.call("evaluate-analysis", spec=dict(spec, phasor_axis=None))
                 with pytest.raises(Error, match="analysis-phasor-source"):
                     a.call("evaluate-analysis", spec=dict(spec, phasor=None, phasor_axis=None))
+                for key, unit, derivative in (
+                    ("solid_velocity_phasor", "m/s", lambda w: 1j*w),
+                    ("solid_acceleration_phasor", "m/s^2", lambda w: -w*w),
+                ):
+                    record = next(r for r in row["fields"] if r["name"] == key)
+                    assert record["unit"] == unit
+                    assert record["mesh"] == field["mesh"] and record["native"] == field["native"]
+                    source = dict(spec["source"], field=key, checksum=record["hash"], name="Peak vector norm")
+                    motion = a.call("evaluate-analysis", spec=dict(spec, source=source))
+                    for entry, hz, saved in zip(motion["samples"], FREQS, result["series"], strict=True):
+                        expected = derivative(2*np.pi*hz)*exact_tip(hz, ALPHA, BETA)
+                        compare = entry["complex"]
+                        assert abs(compare["real"]+1j*compare["imaginary"]-expected) <= 2e-4*abs(expected)
+                        assert compare["rms"] == pytest.approx(abs(expected)/np.sqrt(2), rel=2e-4)
+                        assert np.angle(np.exp(1j*np.radians(compare["phase"]-np.angle(expected, deg=True))),
+                                        deg=True) == pytest.approx(0, abs=.02)
+                        assert entry["source"]["evaluation"]["checksum"] == next(
+                            d["hash"] for d in saved["fields"] if d["name"] == key)
+                    sample = a.call("spatial-samples", **source, start_m=spec["start_m"])["samples"][0]
+                    assert sample["value"] == pytest.approx(motion["samples"][0]["complex"]["amplitude"], rel=1e-9)
             tips = []
             for start in range(0, stats["total"], 1024):
                 samples = a.call("native-samples", **query, frame=i, start=start,
@@ -88,3 +108,15 @@ def test_complex_reading():
     assert pair["amplitude"] == 5.
     assert pair["rms"] == pytest.approx(5 / np.sqrt(2))
     assert pair["phase"] == pytest.approx(126.86989764584402)
+
+
+def test_motion_vector_peak():
+    from studio.engineering.fields import POINT, nodal_columns
+
+    key = "solid_acceleration_phasor"
+    record = dict(name=key, components=POINT[key][2])
+    # Circular motion has constant norm. A line has a larger peak than its RMS.
+    arrays = np.array([[3., 0., 0., 0., -3., 0.], [0., 0., -3., 0., 0., 4.], [0.]*6])
+    values = {name: column for name, column, _ in nodal_columns(record, arrays, np.zeros((3, 3)))}
+    np.testing.assert_allclose(values["Peak vector norm"], [3., 5., 0.])
+    np.testing.assert_allclose(values["Vector RMS"], [3., 5./np.sqrt(2), 0.])
