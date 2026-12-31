@@ -4,6 +4,7 @@ import { captureAnalysisFigures, readAnalysisFigures } from './analysisFigures'
 import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
+import { CartesianGridForm, CartesianGridView, type GridView } from './CartesianGrid'
 import { CellDistribution, CellDistributionChart } from './CellDistribution'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
@@ -45,18 +46,20 @@ type ResponseView = {
   setScale: (axis: 'values' | 'frequency', enabled: boolean) => void
 }
 
-export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
+type SavedView = { section?: SectionView; film?: FilmView; grid?: GridView }
+export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & SavedView & { evaluated: boolean }
 type DifferenceDraft = Omit<DifferenceAnalysis, 'reference'> & { reference?: AnalysisField | null }
 type CellDraft = Omit<CellAnalysis, 'expressions'> & { expressions: string[] }
 export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec | DifferenceDraft; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'field-difference' }> | DifferenceDraft |
   CellDraft | FoamFlowDraft
-type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
+type Input = Omit<AnalysisDraft, 'spec'> & SavedView & { spec: DraftSpec }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'cartesian-grid') return 'Cartesian sampling grid'
   if (spec.kind === 'field-difference') return 'Field difference'
   if (spec.kind === 'temporal-field') return 'Time statistics map'
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
@@ -88,9 +91,21 @@ function validated(spec: DraftSpec): AnalysisSpec | undefined {
     return first && rest.length < 64 ? { ...spec, boundaries: [first, ...rest] } : undefined
   }
   if (spec.kind === 'integral' && spec.moment_origin_m?.some(x => !Number.isFinite(x))) return
+  if (spec.kind === 'cartesian-grid') {
+    const valid = spec.counts.every((count, i) => Number.isInteger(count) && count >= 1 && count <= 65 &&
+      Number.isFinite(spec.minimum_m[i]) && Number.isFinite(spec.maximum_m[i]) &&
+      (count === 1 ? spec.minimum_m[i] === spec.maximum_m[i] : spec.minimum_m[i] < spec.maximum_m[i]))
+    if (!valid || spec.counts.reduce((n, count) => n * count, 1) > 16384) return
+  }
   if (spec.kind !== 'cells') return spec
   const [first, ...rest] = spec.expressions
   return first && rest.length < 8 ? { ...spec, expressions: [first, ...rest] } : undefined
+}
+
+function invalidInputs(spec: DraftSpec) {
+  if (spec.kind === 'field-difference') return 'Select Solution B.'
+  if (spec.kind === 'cartesian-grid') return 'Enter increasing bounds and use at most 16,384 grid points.'
+  return 'Enter one to eight expressions.'
 }
 
 function sourceTime(entry?: Reference) {
@@ -149,6 +164,9 @@ function failureText(reason: unknown) {
     'analysis-curve-expression': 'Check the offsets. Use s, constants and real dimensionless expressions in the selected unit.',
     'analysis-polyline': 'Use distinct consecutive vertices and include at least one sample per vertex.',
     'analysis-comparison-basis': 'Comparison requires the same quantity, study, frame and physical reference.',
+    'analysis-grid-range': 'Set increasing bounds on at least two axes and use up to 16,384 points.',
+    'analysis-grid-source': 'Choose a nodal field on a fixed Cartesian mesh.',
+    'analysis-grid-plane': 'For a planar solution, sample an XY grid at Z = 0.',
     'analysis-field-unavailable': 'This field is unavailable in the selected archive.',
     'analysis-series-unavailable': 'The selected solution has fewer than two saved frames.',
     'analysis-series-axis': 'The saved frame times or frequencies are missing or out of order.',
@@ -492,12 +510,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     }
   }
 
-  function bookmark(saved: SavedAnalysis, evaluated: boolean, section?: SectionView, film?: FilmView): AnalysisBookmark {
-    return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(section), film: restoreFilm(film) }
+  function bookmark(saved: SavedAnalysis, evaluated: boolean, view?: SavedView): AnalysisBookmark {
+    return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(view?.section),
+      film: restoreFilm(view?.film), grid: view?.grid }
   }
 
-  function reopen(saved: SavedAnalysis, evaluated: boolean, section?: SectionView, film?: FilmView) {
-    const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(section), film: restoreFilm(film) }
+  function reopen(saved: SavedAnalysis, evaluated: boolean, view?: SavedView) {
+    const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(view?.section),
+      film: restoreFilm(view?.film), grid: view?.grid }
     open(draft)
     if (evaluated) evaluate(draft, saved.spec)
   }
@@ -532,7 +552,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     // Preferences carry no query, field data or paths. Verify the exact saved
     // version in this project's catalogue before requesting archived samples.
     const saved = index.find(entry => entry.analysis === target.analysis && entry.version === target.version)
-    if (saved) reopen(saved, target.evaluated === true, target.section, target.film)
+    if (saved) reopen(saved, target.evaluated === true, target)
     else {
       remember(undefined)
       setNotice('The previous analysis changed or was removed. Choose a saved analysis.')
@@ -584,7 +604,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     event.preventDefault()
     if (!input || busy) return
     const spec = validated(input.spec)
-    if (!spec) return setIssue(input.spec.kind === 'field-difference' ? 'Select Solution B.' : 'Enter one to eight expressions.')
+    if (!spec) return setIssue(invalidInputs(input.spec))
     if (spec.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
     evaluate(input, spec)
   }
@@ -599,7 +619,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         if (!controller.signal.aborted) {
           setInput({ ...draft, report })
           if (draft.saved && JSON.stringify(draft.saved.spec) === JSON.stringify(spec))
-            remember(bookmark(draft.saved, true, draft.section, draft.film))
+            remember(bookmark(draft.saved, true, draft))
           reveal(value => value + 1)
         }
       })
@@ -621,7 +641,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   async function write(remove = false, next?: AnalysisDraft, copy = false) {
     if (!input || busy) return
     const spec = validated(input.spec)
-    if (!remove && !spec) return setIssue('Enter one to eight expressions.')
+    if (!remove && !spec) return setIssue(invalidInputs(input.spec))
     if (!remove && spec?.kind === 'profile' && spec.arc && spec.arc.radius_m <= 0) return setIssue('Radius must be positive.')
     const target = copy ? undefined : input.saved
     const previous = target?.version ?? 0
@@ -648,7 +668,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
         setInput(canonical)
-        await remember(bookmark(saved, !!canonical.report, canonical.section, canonical.film), true)
+        await remember(bookmark(saved, !!canonical.report, canonical), true)
         if (next) switchTo(next.saved?.analysis === saved.analysis ? canonical : next)
         setNotice(copy ? 'Copy saved. Editing ' + saved.title + '.' : 'Analysis saved.')
       }
@@ -758,7 +778,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   {fieldKey && olderRun && <button type="button" disabled={finding}
                     onClick={() => findReferences(fieldKey, olderRun)}>Find older comparison solutions</button>}
                   {referenceIssue && <small>{referenceIssue}</small>}
-                </> : input.spec.kind === 'temporal-field' ? <TemporalFieldForm client={client} spec={input.spec} change={change} /> :
+                </> : input.spec.kind === 'cartesian-grid' ? <CartesianGridForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'temporal-field' ? <TemporalFieldForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'streamlines' ? <StreamlineForm key={epoch} spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
@@ -862,13 +883,17 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                         else setInput({ ...input, spec, report: { kind: 'cells', cells: { ...report.cells, distribution: undefined } } })
                       }} />
                   </>}
+                  grid={input.grid} selectGrid={grid => {
+                    setInput({ ...input, grid })
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, { grid }))
+                  }}
                   film={input.film} selectFilm={film => {
                     setInput({ ...input, film })
-                    if (input.saved && !changed) remember(bookmark(input.saved, true, undefined, film))
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, { film }))
                   }}
                   section={input.section} selectSection={section => {
                     setInput({ ...input, section })
-                    if (input.saved && !changed) remember(bookmark(input.saved, true, section))
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, { section }))
                   }} changePlot={plot => {
                   if (busy || !lines?.arc || report.kind !== 'profile') return
                   const arc = { ...lines.arc, plot }
@@ -1152,11 +1177,12 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
     }} />, signal)
 }
 
-function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm,
+function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm, grid, selectGrid,
   particlePath, previewParticle, inspectStreamline }: {
   cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
+  grid?: GridView; selectGrid?: (view: GridView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: ShowFrame
@@ -1170,6 +1196,10 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   if (report.kind === 'streamlines') return <StreamlineResult report={report} showFrame={exports ? showFrame : undefined}
     exports={exports} inspect={inspectStreamline} />
+  if (report.kind === 'cartesian-grid') return <>
+    <div className="analysis-report-header"><h3>{fieldTitle(report.source)} · Sampled grid</h3>{exports}</div>
+    <CartesianGridView report={report} view={grid} update={selectGrid} />
+  </>
   if (report.kind === 'temporal-field') return <>
     <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>
       <button type="button" onClick={() => showFrame(report.source)}>Show time statistics map</button>{exports}

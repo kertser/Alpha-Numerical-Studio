@@ -1,5 +1,5 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, CartesianGridAnalysis, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
@@ -7,7 +7,7 @@ import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 import type { Tracking } from './ParticleResults'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
-  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -210,6 +210,7 @@ export type AnalysisReport =
   | DistributionReport
   | DifferenceReport
   | TemporalFieldReport
+  | CartesianGridReport
   | StreamlineReport
   | WallAnalysisReport
   | ParticleAnalysisReport
@@ -228,6 +229,12 @@ export type AnalysisReport =
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
       coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
+
+export type CartesianGridReport = {
+  kind: 'cartesian-grid'; source: FieldSource; method: string; sample_hash: string
+  axes_m: [number[], number[], number[]]; values: (number | null)[]; inside: number
+  minimum: number | null; maximum: number | null
+}
 
 export type StreamlineReport = {
   kind: 'streamlines'; source: FieldSource; method: string; streamline_hash: string
@@ -270,6 +277,14 @@ function formulaCells(expression?: NodalExpression) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'cartesian-grid') {
+    const [x, y, z] = report.axes_m
+    return { headings: ['X (m)', 'Y (m)', 'Z (m)', `Value (${report.source.quantity.unit})`, 'Status'],
+      rows: x.flatMap((a, i) => y.flatMap((b, j) => z.map((c, k) => {
+        const value = report.values[(i * y.length + j) * z.length + k]
+        return [a, b, c, value, value === null ? 'Outside field' : 'Sampled']
+      }))) }
+  }
   if (report.kind === 'streamlines') return {
     headings: ['Seed', 'Signed arc length (m)', 'X (m)', 'Y (m)', 'Z (m)', 'Speed (m/s)'],
     rows: report.lines.flatMap(line => line.samples.map(point => [
@@ -458,7 +473,7 @@ function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
       report.kind === 'magnetic-force' || report.kind === 'particle-trace' || report.kind === 'streamlines' ||
-      report.kind === 'temporal-field') return [report.source]
+      report.kind === 'temporal-field' || report.kind === 'cartesian-grid') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -472,7 +487,7 @@ function method(report: AnalysisReport) {
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
       report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force' ||
-      report.kind === 'particle-trace' || report.kind === 'streamlines') return report.method
+      report.kind === 'particle-trace' || report.kind === 'streamlines' || report.kind === 'cartesian-grid') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -548,7 +563,8 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
   const table = htmlTable('Numerical data', headings, rows)
   const difference = report.kind === 'field-difference'
     ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>`
-    : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>` : ''
+    : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>`
+    : report.kind === 'cartesian-grid' ? `<p>Sampled grid SHA-256 <code>${escape(report.sample_hash)}</code></p>` : ''
   const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
     report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) :
     report.kind === 'cells' && report.cells.window ? htmlTable('Archived native frames', ['Frame', 'Time (s)', 'Output directory', 'Native cells SHA-256'],
@@ -694,6 +710,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     if (report.kind === 'field-difference') {
       origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
       values.push(report.source.mesh_hash, report.difference_hash, report.count)
+    }
+    if (report.kind === 'cartesian-grid') {
+      origin.push('Mesh SHA-256', 'Sampled grid SHA-256', 'Coverage', 'Query JSON')
+      values.push(report.source.mesh_hash, report.sample_hash, `${report.inside}/${report.values.length}`, JSON.stringify(spec))
     }
     if (report.kind === 'temporal-field') {
       origin.push('Mesh SHA-256', 'Temporal field SHA-256', 'Duration (s)', 'Archived frames JSON', 'Query JSON')

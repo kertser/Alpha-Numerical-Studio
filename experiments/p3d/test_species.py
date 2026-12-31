@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error
+from studio.engineering.contracts import Error, digest
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
@@ -76,6 +76,20 @@ def test_independent_dissolved_species(tmp_path, dimension):
             integrated = a.call("evaluate-analysis", spec=dict(
                 kind="integral", source=src, revolved=False, level="domain", entities=[]))
             assert integrated["mean"] == pytest.approx(intercept+.05*slope, abs=1e-8)
+        spatial = dimension == "3D"
+        grid_spec = dict(kind="cartesian-grid", dimension=3 if spatial else 2, source=src,
+                         minimum_m=[-.01, -.005, -.0025 if spatial else 0],
+                         maximum_m=[.11, .025, .0125 if spatial else 0], counts=[7, 4, 4 if spatial else 1])
+        sampled = a.call("evaluate-analysis", spec=grid_spec)
+        axis_x, axis_y, axis_z = sampled["axes_m"]
+        expected = [7-10*x if 0 <= x <= .1 and 0 <= y <= .02 and 0 <= z <= .01 else None
+                    for x in axis_x for y in axis_y for z in axis_z]
+        assert sampled["inside"] == (20 if spatial else 10)
+        for observed, wanted in zip(sampled["values"], expected, strict=True):
+            assert observed is None if wanted is None else observed == pytest.approx(wanted, abs=1e-8)
+        assert sampled["sample_hash"] == digest({"axes_m": sampled["axes_m"], "values": sampled["values"]})
+        with pytest.raises(Error, match="analysis-grid-range"):
+            a.call("evaluate-analysis", spec=dict(grid_spec, counts=[65, 65, 65]))
         if dimension == "2D":
             a.edit("disable", node=first)
             assert a.science()["solve_scope"]["active_id"] == second

@@ -2253,6 +2253,84 @@
       "title": "CancelBuild",
       "type": "object"
     },
+    "CartesianGridAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "items": {
+            "maximum": 65,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Counts",
+          "type": "array"
+        },
+        "dimension": {
+          "enum": [
+            2,
+            3
+          ],
+          "title": "Dimension",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "cartesian-grid",
+          "title": "Kind",
+          "type": "string"
+        },
+        "maximum_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Maximum M",
+          "type": "array"
+        },
+        "minimum_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Minimum M",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "dimension",
+        "minimum_m",
+        "maximum_m",
+        "counts"
+      ],
+      "title": "CartesianGridAnalysis",
+      "type": "object"
+    },
     "CellAnalysis": {
       "additionalProperties": false,
       "properties": {
@@ -4310,6 +4388,7 @@
         "spec": {
           "discriminator": {
             "mapping": {
+              "cartesian-grid": "#/$defs/CartesianGridAnalysis",
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
@@ -4365,6 +4444,9 @@
             },
             {
               "$ref": "#/$defs/TemporalFieldAnalysis"
+            },
+            {
+              "$ref": "#/$defs/CartesianGridAnalysis"
             }
           ],
           "title": "Spec"
@@ -10547,6 +10629,7 @@
         "spec": {
           "discriminator": {
             "mapping": {
+              "cartesian-grid": "#/$defs/CartesianGridAnalysis",
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
               "distribution": "#/$defs/DistributionAnalysis",
@@ -10602,6 +10685,9 @@
             },
             {
               "$ref": "#/$defs/TemporalFieldAnalysis"
+            },
+            {
+              "$ref": "#/$defs/CartesianGridAnalysis"
             }
           ],
           "title": "Spec"

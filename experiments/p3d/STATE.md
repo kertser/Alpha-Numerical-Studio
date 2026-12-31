@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-355 partial and 427 pending entries include discovery leads. Function-level
+358 partial and 424 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -1688,6 +1688,12 @@ Fields & probes opens a saved analysis that subtracts the selected nodal scalar 
 The [laminated spreader difference](design-review/laminated-spreader-difference.png) has 2,336 nodes. The minimum is −0.082677 K and the maximum is +9.773205 K. Both were verified against the original solved temperature arrays. A 3D bar sweep with a 20 K change at one end gives 10 K at its midplane and 20 K at the end. A third result with a different bar length is excluded. Chromium verified candidate selection, both extrema, CSV provenance, the zero-centred map and reopening at 825 px. The graphical checks reused the existing archives.
 
 The [second-species comparison](design-review/species-difference-compact.png) matches the authored interface ID in both saved revisions. Increasing its prescribed 3D inlet concentration by 1.5 mol/m³ shifts all 512 nodes by 1.5 mol/m³ within 10⁻⁸ mol/m³ on the same mesh. The archived paired and isolated solutions give an exact zero difference for the same species. The reference list and direct query reject the reused symbol `c` when it belongs to a different interface after deletion. Chromium saved the c2 analysis, exported both source IDs and the difference checksum, and reopened its map at 825 px.
+
+### Cartesian sampling grids
+
+Fields & probes can sample a fixed Cartesian solution on an orthogonal plane or through a volume. Bounds are editable in physical units and each axis has its own sample count. Every value is interpolated on the original elements. Points outside the available field are stored as empty and shown in grey. The volume view changes slice orientation and position on the same evaluated grid. Grid data, source and sample digests are available as CSV, JSON and HTML with a figure. The saved query restores the source, bounds and counts, and Workbench remembers the current slice and selected sample. Reusable arbitrary plot group datasets, moving grids and native cell quantities remain open.
+
+The existing 2D and 3D diffusion archives cover 10 of 28 and 20 of 112 test locations, respectively. Each valid sample follows the independent analytical concentration profile within 10⁻⁸ mol/m³, and all other locations are empty. The [cassette plane](design-review/cartesian-grid-plane.png) contains 399 valid points out of 625. Chromium inspected the plane and the [3D sampling grid](design-review/cartesian-grid-volume.png), exported each figure and dataset, restored the selected Y slice on reload and checked the 825 px layout. These graphical checks reused sealed solutions.
 
 ### Parallel scalar sections
 

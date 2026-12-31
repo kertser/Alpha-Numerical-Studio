@@ -963,6 +963,15 @@ class TemporalFieldAnalysis(Record):
     window: TemporalWindow
 
 
+class CartesianGridAnalysis(Record):
+    kind: Literal["cartesian-grid"]
+    source: AnalysisField
+    dimension: Literal[2, 3]
+    minimum_m: Point3
+    maximum_m: Point3
+    counts: Annotated[list[Annotated[int, Field(ge=1, le=65)]], Field(min_length=3, max_length=3)]
+
+
 class FoamFlowAnalysis(Record):
     kind: Literal["foam-flow"]
     source: AnalysisRun
@@ -1057,7 +1066,7 @@ class StreamlineAnalysis(Record):
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
-                         StreamlineAnalysis | TemporalFieldAnalysis,
+                         StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis,
                          Field(discriminator="kind")]
 
 

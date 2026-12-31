@@ -4894,10 +4894,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Fields & probes > Cartesian grid",
+   "scientific": "experiments/p3d/test_species.py::test_independent_dissolved_species",
+   "interaction": "experiments/p3d/design-review/cartesian-grid-plane.png, cartesian-grid-volume.png",
+   "implementation": [
+    "studio/engineering/cartesian_grid.py",
+    "studio/engineering/analyses.py",
+    "web/src/CartesianGrid.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Regular orthogonal grids in fixed Cartesian finite-element solutions. Native nodal interpolation and explicit missing samples. Grid queries and the current saved slice are recoverable. CSV, JSON and HTML retain mesh, quantity and sample provenance. Reusable datasets for arbitrary plot groups, moving meshes and native cell quantities remain open."
   },
   "node:dset.grid2d": {
    "main": {
@@ -5002,10 +5009,17 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Fields & probes > Cartesian grid",
+   "scientific": "experiments/p3d/test_species.py::test_independent_dissolved_species",
+   "interaction": "experiments/p3d/design-review/cartesian-grid-plane.png, cartesian-grid-volume.png",
+   "implementation": [
+    "studio/engineering/cartesian_grid.py",
+    "studio/engineering/analyses.py",
+    "web/src/CartesianGrid.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Regular orthogonal grids in fixed Cartesian finite-element solutions. Native nodal interpolation and explicit missing samples. Grid queries and the current saved slice are recoverable. CSV, JSON and HTML retain mesh, quantity and sample provenance. Reusable datasets for arbitrary plot groups, moving meshes and native cell quantities remain open."
   },
   "node:dset.paramcurve": {
    "main": {
@@ -33268,10 +33282,17 @@
      "dset.revolution"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Fields & probes > Cartesian grid",
+   "scientific": "experiments/p3d/test_species.py::test_independent_dissolved_species",
+   "interaction": "experiments/p3d/design-review/cartesian-grid-plane.png, cartesian-grid-volume.png",
+   "implementation": [
+    "studio/engineering/cartesian_grid.py",
+    "studio/engineering/analyses.py",
+    "web/src/CartesianGrid.tsx",
+    "web/src/analysisReport.ts"
+   ],
+   "limitation": "Regular orthogonal grids in fixed Cartesian finite-element solutions. Native nodal interpolation and explicit missing samples. Grid queries and the current saved slice are recoverable. CSV, JSON and HTML retain mesh, quantity and sample provenance. Reusable datasets for arbitrary plot groups, moving meshes and native cell quantities remain open."
   },
   "register:L3": {
    "r0": {

@@ -450,3 +450,50 @@
 .history-probe > button {
   margin-block-end: var(--gap);
 }
+
+.cartesian-grid-axis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 8px;
+}
+.cartesian-grid-axis input {
+  width: 100%;
+}
+.cartesian-grid-view {
+  min-width: 0;
+  max-width: 700px;
+}
+.cartesian-grid-view canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line, #b8c5d2);
+}
+.cartesian-grid-view figure {
+  margin: 8px 0;
+}
+.cartesian-grid-view figcaption {
+  margin-bottom: 6px;
+}
+.grid-view-controls,
+.grid-axis-range,
+.grid-colour-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.grid-axis-range,
+.grid-colour-legend {
+  justify-content: space-between;
+  margin: 7px 0;
+}
+.grid-colour-legend span:nth-child(2) {
+  flex: 1;
+  min-width: 48px;
+  height: 10px;
+}
+.cartesian-grid-view output {
+  display: block;
+  margin: 8px 0;
+}

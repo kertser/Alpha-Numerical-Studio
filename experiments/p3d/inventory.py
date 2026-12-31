@@ -1888,6 +1888,22 @@ def record_species_comparison(rows):
                               "The second species supports signed nodal differences on an identical Cartesian mesh.")
 
 
+def record_cartesian_grids(rows):
+    for key in ("register:L2", "node:dset.grid2d", "node:dset.grid3d"):
+        rows[key].update(
+            state="Partially qualified",
+            ui="Results > Fields & probes > Cartesian grid",
+            implementation=["studio/engineering/cartesian_grid.py", "studio/engineering/analyses.py",
+                            "web/src/CartesianGrid.tsx", "web/src/analysisReport.ts"],
+            scientific="experiments/p3d/test_species.py::test_independent_dissolved_species",
+            interaction="experiments/p3d/design-review/cartesian-grid-plane.png, cartesian-grid-volume.png",
+            limitation="Regular orthogonal grids in fixed Cartesian finite-element solutions. "
+                       "Native nodal interpolation and explicit missing samples. Grid queries and the current "
+                       "saved slice are recoverable. CSV, JSON and HTML retain mesh, quantity and sample provenance. "
+                       "Reusable datasets for arbitrary plot groups, moving meshes and native cell quantities remain open.",
+        )
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2512,6 +2528,7 @@ def inventory(main, extended, baseline):
     record_species_schedules(ledger["rows"])
     record_independent_species(ledger["rows"])
     record_species_comparison(ledger["rows"])
+    record_cartesian_grids(ledger["rows"])
     return ledger
 
 

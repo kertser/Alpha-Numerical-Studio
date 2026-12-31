@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, streamlines, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
+from .contracts import (AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -284,6 +284,11 @@ def inputs(db, spec, project):
             require(spec.distribution.index < len(spec.expressions), "invalid-cell-selection")
         return primary[:2], None
     source, record = descriptor(primary[0], spec.source)
+    if isinstance(spec, CartesianGridAnalysis):
+        from .cartesian_grid import axes_for
+        axes_for(spec, source, record)
+        require(not primary[0].get("motion"), "analysis-grid-source")
+        return primary[:2], None
     if isinstance(spec, TemporalFieldAnalysis):
         from .temporal_field import window_records
         window_records(spec, primary[0], source, record)
@@ -425,6 +430,9 @@ def evaluate(spec, project, primary, reference):
     if isinstance(spec, TemporalFieldAnalysis):
         from .temporal_field import evaluate as temporal_field
         return temporal_field(spec, *primary)[2]
+    if isinstance(spec, CartesianGridAnalysis):
+        from .cartesian_grid import evaluate as cartesian_grid
+        return cartesian_grid(spec, project, *primary)
     if isinstance(spec, StreamlineAnalysis):
         return streamlines.evaluate(spec, project, *primary)
     if isinstance(spec, ParticleAnalysis):

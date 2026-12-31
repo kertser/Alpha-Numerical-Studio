@@ -397,7 +397,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution' | 'temporal' | 'integral') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution' | 'temporal' | 'integral' | 'grid') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -419,6 +419,9 @@ function Locations({
       else if (action === 'distribution') openDistribution(name, result.statistics[name])
       else if (action === 'temporal') openTemporal(name, result.statistics[name])
       else if (action === 'integral') openIntegral(name, result.statistics[name], result.integration)
+      else if (action === 'grid') {
+        if (result.bounds_m) openGrid(result.bounds_m, name, result.statistics[name])
+      }
       else if (action === 'streamlines') {
         if (result.bounds_m) openStreamlines(result.bounds_m)
       }
@@ -441,6 +444,27 @@ function Locations({
         source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
           frame: field.axes ? field.frame : undefined, name, derived: measurement.derived },
       },
+    })
+  }
+  function openGrid(extent: FieldBounds, name: string, measurement: Measure) {
+    const dimension = field.dimension
+    if (dimension !== 2 && dimension !== 3) return
+    const clean = (value: number, axis: number) => {
+      const rounded = Number(value.toPrecision(14))
+      const span = extent[1][axis] - extent[0][axis]
+      return Math.abs(rounded - value) <= span * 1e-12 ? rounded : value
+    }
+    const minimum_m: FieldBounds[0] = [clean(extent[0][0], 0), clean(extent[0][1], 1), clean(extent[0][2], 2)]
+    const maximum_m: FieldBounds[1] = [clean(extent[1][0], 0), clean(extent[1][1], 1), clean(extent[1][2], 2)]
+    const samples = (i: number) => (dimension === 2 && i === 2) || minimum_m[i] === maximum_m[i] ? 1 :
+      dimension === 2 ? 25 : 13
+    const counts: [number, number, number] = [samples(0), samples(1), samples(2)]
+    if (counts.filter(n => n > 1).length < 2) return fail('Choose a field with a nonzero extent along two axes.')
+    onAnalyze?.({
+      title: fieldTitle(measurement.source) + ' · Cartesian grid',
+      spec: { kind: 'cartesian-grid', dimension, minimum_m, maximum_m, counts,
+        source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+          frame: field.axes ? field.frame : undefined, name, derived: measurement.derived } },
     })
   }
   function openProfile(shape: 'line' | 'arc', extent: FieldBounds, name: string, measurement: Measure) {
@@ -655,6 +679,9 @@ function Locations({
           onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>
         {(!statistics || scope) && <button type="button" disabled={busy}
           onClick={() => metric ? openIntegral(selected, metric, scope) : void evaluate('integral')}>Integral and mean…</button>}
+        {field.association === 'point' && field.coordinates === 'Cartesian' &&
+          dataset?.quantity.configuration === 'undeformed' && <button type="button" disabled={busy}
+            onClick={() => metric && bounds ? openGrid(bounds, selected, metric) : void evaluate('grid')}>Cartesian grid…</button>}
         {(timeFrames ?? 0) > 1 && dataset?.quantity.configuration === 'undeformed' &&
           field.coordinates === 'Cartesian' && <button type="button" disabled={busy}
             onClick={() => metric ? openTemporal(selected, metric) : void evaluate('temporal')}>Time statistics map…</button>}

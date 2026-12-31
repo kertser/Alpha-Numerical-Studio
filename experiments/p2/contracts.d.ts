@@ -1275,7 +1275,8 @@ export type Spec =
   | ParticleAnalysis
   | DifferenceAnalysis
   | StreamlineAnalysis
-  | TemporalFieldAnalysis;
+  | TemporalFieldAnalysis
+  | CartesianGridAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1400,6 +1401,23 @@ export type MaximumLengthM = number;
  */
 export type StartM2 = [number | number, number | number, number | number];
 export type Kind19 = "temporal-field";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Counts = [number, number, number];
+export type Dimension2 = 2 | 3;
+export type Kind20 = "cartesian-grid";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type MaximumM = [number | number, number | number, number | number];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type MinimumM = [number | number, number | number, number | number];
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1419,7 +1437,8 @@ export type Spec1 =
   | ParticleAnalysis
   | DifferenceAnalysis
   | StreamlineAnalysis
-  | TemporalFieldAnalysis;
+  | TemporalFieldAnalysis
+  | CartesianGridAnalysis;
 export type Title1 = string;
 export type Version58 = 1;
 export type Analysis2 = string;
@@ -1468,7 +1487,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind20 = string;
+export type Kind21 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1533,10 +1552,10 @@ export type Revision17 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
-export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
+export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind21 = string;
+export type Kind22 = string;
 export type Label2 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1574,7 +1593,7 @@ export type Entities2 = CadEntity[];
 export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build8 = string;
 export type Component5 = string;
-export type Dimension3 = 2 | 3;
+export type Dimension4 = 2 | 3;
 export type Final1 = boolean;
 export type Asset = string;
 export type Bodies = number;
@@ -1611,7 +1630,7 @@ export type Unit6 = string;
 export type Id1 = string;
 export type Label3 = string;
 export type Choices2 = CadOption[];
-export type Dimension4 = string;
+export type Dimension5 = string;
 export type Editor = string;
 export type Help = string;
 export type Key23 = string;
@@ -1620,7 +1639,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind22 = string;
+export type Kind23 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -1643,7 +1662,7 @@ export type TimeS3 = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
-export type Dimension5 = 2 | 3;
+export type Dimension6 = 2 | 3;
 export type Dtype1 = "float64" | "complex128";
 export type Frame11 = number;
 export type Hash1 = string;
@@ -2949,6 +2968,14 @@ export interface TemporalFieldAnalysis {
   source: AnalysisField;
   window: TemporalWindow;
 }
+export interface CartesianGridAnalysis {
+  counts: Counts;
+  dimension: Dimension2;
+  kind: Kind20;
+  maximum_m: MaximumM;
+  minimum_m: MinimumM;
+  source: AnalysisField;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -3020,7 +3047,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind20;
+  kind: Kind21;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3153,10 +3180,10 @@ export interface Lineage {
 export interface CadNode {
   component: Component3;
   construction: Construction;
-  dimension: Dimension2;
+  dimension: Dimension3;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind21;
+  kind: Kind22;
   label: Label2;
   node: Node15;
   operands: Operands;
@@ -3212,7 +3239,7 @@ export interface CadSet {
 export interface CadBuild {
   build: Build8;
   component: Component5;
-  dimension: Dimension3;
+  dimension: Dimension4;
   entities: Entities3;
   final: Final1;
   frames: Frames;
@@ -3289,7 +3316,7 @@ export interface CadLibrary {
 }
 export interface CadField {
   choices: Choices2;
-  dimension: Dimension4;
+  dimension: Dimension5;
   editor: Editor;
   help: Help;
   key: Key23;
@@ -3303,7 +3330,7 @@ export interface CadOption {
   label: Label3;
 }
 export interface CadKind {
-  kind: Kind22;
+  kind: Kind23;
   title: Title3;
 }
 export interface CadEvaluation {
@@ -3337,7 +3364,7 @@ export interface NativeField {
   component: Component6;
   components: Components1;
   coordinates: Coordinates;
-  dimension: Dimension5;
+  dimension: Dimension6;
   dtype: Dtype1;
   frame: Frame11;
   hash: Hash1;
