@@ -22,9 +22,10 @@ type Bands = {
   axis?: number[]
 }
 
-function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate, chemistry }: {
+function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate, chemistry, showMap }: {
   chemistry: (ids: number[], lesson?: boolean) => void
   calibrate: () => void
+  showMap: () => void
   index: number; select: (index: number) => void
   client: Client; run: string; artifact: string; report: TraceReport
 }) {
@@ -59,6 +60,7 @@ function DetectorSpectrum({ client, run, artifact, report, index, select, calibr
     <div className="report-tools">
       <h3>Detector spectrum</h3>
       {data?.measurement !== 'net' && <button type="button" disabled={!data} onClick={calibrate}>Apply calibration…</button>}
+      <button type="button" disabled={!data} onClick={showMap}>Show detector map</button>
       <button type="button" disabled={!data} onClick={csv}>Export spectrum CSV</button>
     </div>
     <EngineeringField label="Detector">
@@ -126,12 +128,14 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
       <button type="button" aria-pressed={!optical.surface} onClick={() => update({ ...optical, surface: undefined })}>Spectrum & volume</button>
       <button type="button" aria-pressed={!!optical.surface} onClick={() => update({ ...optical, surface: optical.surface || 'incident' })}>Surface & rays</button>
     </nav>}
-    {report.optical && optical.surface && <OpticalSurface analyze={chemistry} client={client} current={current} job={job} artifact={report.artifact}
+    {report.optical && optical.surface && <OpticalSurface key={optical.surface === 'detector' ? 'detector' : 'exterior'}
+      analyze={chemistry} client={client} current={current} job={job} artifact={report.artifact}
       report={report.optical} view={optical} update={update} />}
     {report.optical && !optical.surface && <>
       {report.optical.search && <DesignReport key={job.run} search={report.optical.search} run={job.run} artifact={report.artifact} />}
       {!!report.optical.detectors.length &&
         <DetectorSpectrum chemistry={chemistry} index={optical.detector ?? 0} select={detector => update({ ...optical, detector })}
+          showMap={() => update({ ...optical, surface: 'detector' })}
           calibrate={() => analyze({ title: 'Detector ' + ((optical.detector ?? 0) + 1) + ' signal', spec: {
             kind: 'detector', source: { run: job.run, revision: job.revision, artifact: report.artifact! },
             detector: optical.detector ?? 0, response: 'responsivity', spectrum: '', profile_source: '',

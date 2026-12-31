@@ -39,6 +39,7 @@ export type OpticalView = {
   duration_s?: number
   threshold?: number
   appearance?: import('./resultView').ResultAppearance
+  detectorAppearance?: import('./resultView').ResultAppearance
   surface?: import('./scene').OpticalMap['quantity']
   history?: number | null
   sample?: number
@@ -95,7 +96,8 @@ export function restoreOpticalView(input: OpticalView | undefined, bands: number
     input.paths.page < 0 || input.paths.page > 312 || (input.paths.band !== null &&
       (!Number.isInteger(input.paths.band) || input.paths.band < 0 || input.paths.band >= bands))))
     input = { ...input, paths: undefined }
-  if ((input.surface !== undefined && !['incident', 'escaped', 'absorbed'].includes(input.surface)) ||
+  if ((input.surface !== undefined && !['incident', 'escaped', 'absorbed', 'detector'].includes(input.surface)) ||
+    (input.surface === 'detector' && !detectors) ||
     (input.sample !== undefined && (!Number.isSafeInteger(input.sample) || input.sample < 0)) ||
     (input.history != null && (!Number.isSafeInteger(input.history) || input.history < 0))) {
     return { ...input, surface: undefined, history: null, sample: 0, detector: undefined }

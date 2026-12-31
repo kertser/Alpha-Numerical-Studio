@@ -1410,15 +1410,8 @@ class OpticalResult:
             raise ValueError("Optical field requested outside its valid spatial domain.")
         return self.values(quantity, band)[cells]
 
-    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None, *, spectrum=False):
-        """Non-perturbing surface tally, W.
-
-        measurement: "escaped" (power transmitted out of the model, default), "incident" (two-sided arrivals,
-        repeat visits included), "entered" (power transmitted into the model from the ambient), or with a reference ``axis``: "forward"/"backward" (power transmitted
-        across the faces along/against the axis) and "net" (forward - backward). Response is a
-        dimensionless per-band efficiency (or A/W for photocurrent, explicitly labelled by caller).
-        """
-        measurement = measurement or ("escaped" if escaped_only else "incident")
+    def detector_faces(self, labels, response, measurement, axis):
+        """Original detector face IDs and oriented power samples before response weighting."""
         mask = np.isin(self.mesh.face_labels, labels)
         if not mask.any() or not set(labels).issubset(set(self.mesh.face_labels)):
             raise ValueError("Detector refers to absent boundary labels.")
@@ -1428,24 +1421,34 @@ class OpticalResult:
         if measurement in ("escaped", "incident", "entered"):
             if measurement == "entered" and self.surfaces.shape[-1] < 6:
                 raise ValueError("This result has no ambient re-entry tallies; recompute it.")
-            per_face = self.surfaces[:, :, :, {"escaped": 2, "incident": 0, "entered": 5}[measurement]]
+            per_face = self.surfaces[..., {"escaped": 2, "incident": 0, "entered": 5}[measurement]][..., mask]
         elif measurement in ("forward", "backward", "net"):
             if self.surfaces.shape[-1] < 5:
                 raise ValueError("This result has no directional surface tallies; recompute it.")
-            sign = self.mesh.crossing_sign(axis, mask)
-            exterior = np.zeros(len(self.mesh.faces), bool)
-            exterior[self.mesh.face_ids[self.mesh.neighbours < 0]] = True
-            low_high, high_low = self.surfaces[..., 3], self.surfaces[..., 4]
+            sign = self.mesh.crossing_sign(axis, mask)[mask]
+            exterior = np.isin(np.flatnonzero(mask), self.mesh.face_ids[self.mesh.neighbours < 0])
+            low_high, high_low = self.surfaces[..., 3][..., mask], self.surfaces[..., 4][..., mask]
             # Exterior faces: escape leaves along the owner's outward normal; ambient re-entry comes back.
-            low_high = np.where(exterior, self.surfaces[..., 2], low_high)
+            low_high = np.where(exterior, self.surfaces[..., 2][..., mask], low_high)
             if self.surfaces.shape[-1] > 5:
-                high_low = np.where(exterior, self.surfaces[..., 5], high_low)
+                high_low = np.where(exterior, self.surfaces[..., 5][..., mask], high_low)
             forward = np.where(sign > 0, low_high, high_low)
             backward = np.where(sign > 0, high_low, low_high)
             per_face = {"forward": forward, "backward": backward, "net": forward-backward}[measurement]
         else:
             raise ValueError(f"Unknown detector measurement: {measurement}")
-        resolved = per_face[:, :, mask].sum(axis=2) * r
+        return np.flatnonzero(mask), per_face, r
+
+    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None, *, spectrum=False):
+        """Surface tally of incident, escaped, entering or directional power.
+
+        Directional measurements use the reference axis for forward, backward
+        and net transmission. Response is dimensionless per band, or A/W for
+        photocurrent when the caller explicitly uses that unit.
+        """
+        measurement = measurement or ("escaped" if escaped_only else "incident")
+        faces, per_face, r = self.detector_faces(labels, response, measurement, axis)
+        resolved = per_face.sum(axis=2) * r
         if spectrum:
             # Keep the batch dimension until after the band reduction. A
             # broadband error must include correlations between wavelengths.
@@ -1454,7 +1457,7 @@ class OpticalResult:
                     if len(resolved) > 1 else [None] * len(r)}
         batch = resolved.sum(axis=1)
         return {"power": float(batch.mean()), "standard_error": float(batch.std(ddof=1)/np.sqrt(len(batch)))
-                if len(batch) > 1 else None, "area_m2": float(self.mesh.face_areas[mask].sum()),
+                if len(batch) > 1 else None, "area_m2": float(self.mesh.face_areas[faces].sum()),
                 "measurement": {"escaped": "escaped power", "incident": "two-sided incident crossings",
                                 "entered": "power entering from the ambient",
                                 "forward": "transmitted along axis", "backward": "transmitted against axis",

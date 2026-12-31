@@ -9,6 +9,7 @@ import { rayDomainEvent, rayEvents, rayProfile, type OpticalView, type RayIntera
 import type { TraceReport } from './OpticalStudy'
 import type { Job } from './Science'
 import { OpticalPaths } from './OpticalPaths'
+import { csvCell } from './analysisReport'
 
 const fmt = (n: number) => Number(n.toPrecision(6))
 
@@ -20,18 +21,25 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
   analyze: (ids: number[]) => void
   client: Client; current: number; job: Job; artifact: string; view: OpticalView; update: (view: OpticalView) => void; report: TraceReport
 }) {
-  const [initial] = useState(() => restoreAppearance(view.appearance ?? {}))
+  const isDetector = view.surface === 'detector'
+  const appearanceKey = isDetector ? 'detectorAppearance' : 'appearance'
+  const [initial] = useState(() => restoreAppearance(view[appearanceKey] ?? {}))
   const [style, setStyle] = useState<Style>({ ...initialStyle, mode: 'Temperature', edges: false, ...initial.style })
   const [selected, choose] = useState<number[]>([])
   const [manifest, setManifest] = useState<Manifest>()
   const epoch = useRef(0)
   const camera = useRef<Camera | undefined>(initial.camera)
   const rayBand = manifest?.opticalTotal?.rayBand ?? Math.max(0, report.emitted_W.findIndex(w => w > 0))
-  const canTrace = view.band === null || view.band === rayBand
+  const canTrace = !isDetector && (view.band === null || view.band === rayBand)
   const history = canTrace ? view.history ?? null : null
-  const optical: OpticalMap = { quantity: view.surface ?? 'incident', band: view.band, history }
+  const optical: OpticalMap = { quantity: view.surface ?? 'incident', band: view.band, history,
+    detector: isDetector ? view.detector ?? 0 : null }
   const scene = sameMap(manifest?.optical, optical) ? manifest : undefined
   const totals = scene?.opticalTotal
+  const detector = totals?.detector
+  const magnitude = detector?.measurement === 'net' ? detector.maxAbs : 0
+  const scale: Partial<Style> = magnitude > 0 && !style.limits
+    ? { palette: style.palette ?? 'Blue–red', centerK: style.centerK ?? 0, limits: [-magnitude, magnitude] } : {}
   const ray = scene?.ray
   const interactions = scene?.rayInteractions
   const opticalDistance = view.rayDistance === 'optical' && !!interactions
@@ -52,6 +60,20 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
   const next = marks.find(i => i > sample)
   const jump = interactions ? 'interaction' : 'turn'
   function selectSample(i: number) { update({ ...view, sample: i }) }
+  function resetScale() {
+    setStyle(previous => ({...previous, limits: undefined, centerK: undefined, mode: 'Temperature'}))
+  }
+  function exportDetector() {
+    if (!detector || !scene?.radiantBoundaries) return
+    const header = ['run','artifact','detector','label','measurement','axis_x','axis_y','axis_z',
+      'wavelength_nm','band_min_nm','band_max_nm','boundary','area_m2','integrated_W','mean_W_m2']
+    const rows = scene.radiantBoundaries.map(row => [job.run, artifact, optical.detector, detector.label, detector.measurement,
+      ...detector.axis, view.band === null ? null : report.wavelengths_nm[view.band],
+      view.band === null ? null : report.edges_nm?.[view.band], view.band === null ? null : report.edges_nm?.[view.band+1],
+      row.id, row.area, row.power, row.power/row.area])
+    const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], {type:'text/csv'}), `${job.run}-detector-surface.csv`)
+  }
   function saveRay() {
     if (!ray || history === null) return
     const csv = ray.map((p, i) => {
@@ -70,33 +92,46 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
   }
   return <section aria-label="Optical surface">
     <div className="report-tools">
-      <label>Exterior tally{' '}
+      <label>Surface tally{' '}
         <select value={optical.quantity} onChange={e => {
-          setStyle(s => ({ ...s, limits: undefined, centerK: undefined, mode: 'Temperature' }))
+          resetScale()
+          choose([])
           update({ ...view, surface: e.target.value as OpticalMap['quantity'] })
         }}>
           <option value="incident">Incident irradiance</option>
           <option value="absorbed">Absorbed flux</option>
           <option value="escaped">Escaping flux</option>
+          {!!report.detectors.length && <option value="detector">Archived detector</option>}
         </select>
       </label>
+      {isDetector && <label>Detector map{' '}
+        <select value={optical.detector ?? 0} onChange={e => {
+          resetScale()
+          choose([])
+          update({...view, detector: Number(e.target.value)})
+        }}>
+          {report.detectors.map(({label}, index) => <option key={index} value={index}>{label}</option>)}
+        </select>
+      </label>}
       <label>Spectrum{' '}
-        <select value={view.band ?? ''} onChange={e => update({ ...view,
-          band: e.target.value === '' ? null : Number(e.target.value) })}>
+        <select value={view.band ?? ''} onChange={e => {
+          resetScale()
+          update({ ...view, band: e.target.value === '' ? null : Number(e.target.value) })
+        }}>
           <option value="">All bands</option>
           {report.wavelengths_nm.map((w, i) => <option key={i} value={i}>
             {report.edges_nm ? fmt(report.edges_nm[i]) + '–' + fmt(report.edges_nm[i+1]) : fmt(w)} nm
           </option>)}
         </select>
       </label>
-      <label>Saved ray{' '}
+      {!isDetector && <label>Saved ray{' '}
         <select value={history ?? ''} disabled={!canTrace || (!manifest?.opticalTotal?.histories && history === null)}
           onChange={e => update({ ...view, history: e.target.value === '' ? null : Number(e.target.value), sample: 0 })}>
           <option value="">None</option>
           {Array.from({ length: manifest?.opticalTotal?.histories ?? 0 }, (_, i) =>
             <option key={i} value={i}>Ray {i + 1}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
     {!canTrace && !!manifest?.opticalTotal?.histories && <p>
       Saved rays are available at {fmt(report.wavelengths_nm[rayBand])} nm.{' '}
@@ -110,12 +145,12 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
           camera.current = value
           const { axes, edges, palette, centerK, limits } = style
           const appearance = { camera: value, style: { axes, edges, palette, centerK, limits } }
-          if (JSON.stringify(appearance) !== JSON.stringify(view.appearance)) update({ ...view, appearance })
+          if (JSON.stringify(appearance) !== JSON.stringify(view[appearanceKey])) update({ ...view, [appearanceKey]: appearance })
         }} onScene={setManifest} selected={selected}
         onPick={(_, hits, intent) => choose(combine(selected, hits, intent))}
         inspectOwner={owner => choose(Object.keys(scene?.owners ?? {}).filter(id => scene?.owners[Number(id)] === owner).map(Number))}
         describeOwner={owner => 'Same feature · ' + owner.slice(0, 8)}
-        style={{ ...style, particlePath: path }} setStyle={setStyle} record
+        style={{ ...style, ...scale, particlePath: path }} setStyle={setStyle} record
         geometry={() => update({ ...view, surface: undefined })} />
     </div>
     {ray && currentRow && <section aria-label="Ray profile">
@@ -170,10 +205,15 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
     </section>}
     </div>
     {totals && <p aria-live="polite">
-      Exterior integral <strong>{fmt(totals.power)} W</strong> · Batch standard error {fmt(totals.error)} W
+      {detector ? 'Detector integral' : 'Exterior integral'} <strong>{fmt(totals.power)} W</strong> · Batch standard error {fmt(totals.error)} W
       {' · '}{scene.triangles} triangles · {fmt(totals.area)} m²
     </p>}
-    {scene?.radiantBoundaries && <div className="report-tools">
+    {detector && <div className="report-tools">
+      <p>{detector.label}{['forward','backward','net'].includes(detector.measurement) &&
+        <> · Reference axis ({detector.axis.map(fmt).join(', ')})</>}</p>
+      <button type="button" onClick={exportDetector}>Export detector CSV</button>
+    </div>}
+    {!isDetector && scene?.radiantBoundaries && <div className="report-tools">
       <button type="button" disabled={!selected.length || selected.length > 128}
         onClick={() => analyze(selected)}>Surface photochemistry…</button>
       {selected.length ? <button onClick={() => choose([])}>Clear selection ({selected.length})</button> :
@@ -182,7 +222,8 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
         'Uses absorbed energy in all bands on the selected boundaries.'}</small>}
     </div>}
     {scene?.radiantBoundaries && <details>
-      <summary>Power by boundary · {scene.radiantBoundaries.length} exterior boundaries</summary>
+      <summary>Power by boundary · {scene.radiantBoundaries.length} {isDetector ? 'detector' : 'exterior'}{' '}
+        {scene.radiantBoundaries.length === 1 ? 'boundary' : 'boundaries'}</summary>
       <div className="report-scroll voxel-table">
         <table>
           <thead><tr><th>Boundary</th><th>Area (m²)</th><th>Mean flux (W/m²)</th><th>Power (W)</th></tr></thead>
@@ -195,9 +236,10 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
         </table>
       </div>
     </details>}
-    <OpticalPaths client={client} run={job.run} artifact={artifact} report={report} view={view.paths}
-      update={paths => update({...view, paths})} />
-    <small>Values are constant on each native triangle. Incident power counts repeated reflections.
-      Stored rays are sampled in the first active band ({fmt(report.wavelengths_nm[rayBand])} nm), drawn through surfaces for inspection.</small>
+    {!isDetector && <OpticalPaths client={client} run={job.run} artifact={artifact} report={report} view={view.paths}
+      update={paths => update({...view, paths})} />}
+    <small>{detector ? 'Each triangle shows the detector response applied to its archived ray crossings, divided by its area.' :
+      <>Values are constant on each native triangle. Incident power counts repeated reflections.
+        Stored rays are sampled in the first active band ({fmt(report.wavelengths_nm[rayBand])} nm), drawn through surfaces for inspection.</>}</small>
   </section>
 }

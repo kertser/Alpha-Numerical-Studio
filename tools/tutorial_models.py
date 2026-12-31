@@ -647,7 +647,8 @@ TUTORIALS = {
         "Index matching reduces collected power to about 0.25 W. Bulk attenuation is set to zero.",
         ("Inspect the Background Optical Medium and the N-BK7 assignment to the lens. Review the lens radius and receiver position in Parameters.",
          "Run Ray Tracing. In Results, inspect Receiver slit in Detector spectrum. Open Domain optical properties and compare the glass index at 450 and 630 nm.",
-         "Select Lens entrance · net +X. It measures the net crossing power on the flat entrance face, including rays that return through it. Compare that power with the receiver slit.",
+         "Select Lens entrance · net +X. It measures net crossing power on the flat entrance face, including returning rays. "
+         "Use Show detector map to inspect the spatial flux at the entrance. Compare the integrated power with the receiver slit.",
          "Open Optical volume and use an XY section halfway through the housing depth. Compare the two bands through the convex face and at the slit.",
          "Open Surface & rays and select Ray 1. Use Next interaction to move through the two refractions. "
          "Switch Distance axis to Optical path. The glass contributes its refractive index times the distance through it. "

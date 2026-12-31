@@ -41,6 +41,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52966903940) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52966899212) passed on f345118. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-f345118fc484366b1c8b8d15382dffff2990cfad) published at 13:24 UTC on 31 December 2026. After the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52968359057) and canonical channel were verified, draft PR #23 advanced to 464fc41 with OpenFOAM boundary histories, per-band exposure modulation, Elmer heat reaction histories, axisymmetric startup and native ray interactions.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52972736415) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52972729094) passed on 464fc41. The [signing workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52974474974) awaits the owner's environment review. The draft remains on that exact candidate.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -1496,6 +1498,8 @@ The 29th [engineering tutorial](design-review/led-condenser-gallery.png) uses or
 The [lens entrance detector](design-review/lens-entrance-spectrum.png) measures signed net transmission through the flat air–glass interface along +X. The N-BK7 run gave 0.92643 W there and 0.82308 W at the slit. With the lens index matched to air, the entrance gave 1 W and the slit 0.24878 W. Directional modes orient crossings by the face normals. The detector axis must cross every selected face.
 
 At the absorbing slab entrance the +X forward and backward powers were 0.9594979 and 0.0275658 W. Taking the opposite reference axis gave −0.9319321 W, matching reflected minus emitted power to 10⁻¹² W. The slab test also checks the neutral effect of the detectors, rejected exterior selections for directional modes, and surface exposure on the two exterior detectors. Chromium reopened the slab and lens detectors, checked signed spectra and exported the reference axis with the exact archived powers.
+
+[Detector surface maps](design-review/interior-detector-map.png) show the archived detector response on its original triangles. Interior detectors use the directional tallies and retain the signed reference axis. The net map uses a zero-centred colour range. Boundary totals and the batch error use the same optical samples as the detector spectrum. Chromium opened the historical absorbing slab from the Detector spectrum, switched to 550 nm and recovered −0.27887462 W over the 144 mm² entrance with a 0.000310664 W batch standard error. Export retains the detector, axis, band, area and signed power. Reopening restored the detector and band. The native regression compares the map integral and error with the spectrum at 550 nm and over all bands. The replay used the original trace.
 
 ### Surface emission into an adjacent medium
 

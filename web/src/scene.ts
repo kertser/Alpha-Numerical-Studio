@@ -188,12 +188,14 @@ export function fieldTitle(source?: FieldSource | null) {
 }
 export type Deformation = { scale: number | 'auto'; phase_deg: number; outline: boolean }
 export type OpticalMap = {
-  quantity: 'incident' | 'absorbed' | 'escaped'
+  quantity: 'incident' | 'absorbed' | 'escaped' | 'detector'
   band: number | null
   history: number | null
+  detector?: number | null
 }
 export function sameMap(x?: OpticalMap, y?: OpticalMap) {
-  return x?.quantity === y?.quantity && x?.band === y?.band && x?.history === y?.history
+  return x?.quantity === y?.quantity && x?.band === y?.band && x?.history === y?.history &&
+    (x?.detector ?? null) === (y?.detector ?? null)
 }
 export type Layer = {
   mirrored?: boolean
@@ -225,7 +227,10 @@ export type Manifest = Geometry &
     sectionVelocity?: { checksum: string; axis: number }
     meridian?: boolean
     mirrorAvailable?: boolean
-    opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number; rayEventSchema?: 1 }
+    opticalTotal?: {
+      area: number; power: number; error: number; histories: number; rayBand: number; samples: number; rayEventSchema?: 1
+      detector?: {label: string; measurement: 'escaped' | 'incident' | 'entered' | 'forward' | 'backward' | 'net'; axis: number[]; maxAbs: number}
+    }
     ray?: number[][]
     rayInteractions?: RayInteraction[]
     radiantBoundaries?: import('./opticalGrid').BoundaryPower[]
@@ -626,7 +631,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   ).join('')
   const count = m.opticalTotal?.samples ?? 0
   const eventSchema = m.opticalTotal?.rayEventSchema
+  const detector = m.opticalTotal?.detector
   if (!Number.isSafeInteger(count) || count < 0 || count > 16384 ||
+      ((m.optical?.quantity === 'detector') !== !!detector) ||
+      (detector && (typeof detector.label !== 'string' || !['escaped', 'incident', 'entered', 'forward', 'backward', 'net'].includes(detector.measurement) ||
+        !Array.isArray(detector.axis) || detector.axis.length !== 3 || !detector.axis.every(Number.isFinite) ||
+        !Number.isFinite(detector.maxAbs) || detector.maxAbs < 0 || count !== 0)) ||
       (eventSchema !== undefined && (eventSchema !== 1 || !m.optical || count < 2)) ||
       (!!m.optical && (m.optical.history !== null) !== (count > 1)) ||
       (m.opticalTotal && (![m.opticalTotal.power, m.opticalTotal.error, m.opticalTotal.area].every(Number.isFinite) ||

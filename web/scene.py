@@ -37,9 +37,10 @@ class Evaluation(Record):
 
 
 class OpticalSurface(Record):
-    quantity: Literal["incident", "absorbed", "escaped"]
+    quantity: Literal["incident", "absorbed", "escaped", "detector"]
     band: int | None = Field(default=None, ge=0)
     history: int | None = Field(default=None, ge=0)
+    detector: int | None = Field(default=None, ge=0, lt=64)
 
 
 class Scene(Scope):
@@ -155,19 +156,31 @@ def outline(xyz, tri, face):
 
 
 def optical_surface(blob, report, spec, info):
-    """One constant W/m² value per exterior triangle. Never smooth across faces."""
+    """One constant W/m² value per native triangle, preserving its tally association."""
     from studio.engineering.optical import archived_trace
     trace = archived_trace(blob)
     mesh = trace.mesh
     require(digest(mesh.points.tobytes()+mesh.tetrahedra.tobytes()) == report["mesh_hash"], "stale-topology")
     require(spec.band is None or spec.band < len(trace.wavelengths_nm), "missing-optical-band")
-    exterior = np.unique(mesh.face_ids[mesh.neighbours < 0])
-    area = mesh.face_areas[exterior]
+    detector = None
+    require((spec.quantity == "detector") == (spec.detector is not None), "missing-detector")
+    if spec.detector is not None:
+        detectors = trace.metadata["case"]["metadata"]["detectors"]
+        require(spec.history is None and spec.detector < len(detectors), "missing-detector")
+        detector = detectors[spec.detector]
+        try:
+            faces, powers, response = trace.detector_faces(detector["boundaries"], detector["response"],
+                                                         detector["measurement"], detector["axis"])
+        except (KeyError, ValueError) as exc:
+            raise Error("invalid-optical-surface") from exc
+        scores = powers * response[None, :, None]
+    else:
+        faces = np.unique(mesh.face_ids[mesh.neighbours < 0])
+        column = ("incident", "absorbed", "escaped").index(spec.quantity)
+        scores = trace.surfaces[..., column][..., faces]
+    area = mesh.face_areas[faces]
     require(0 < len(area) <= 250000//3 and np.all(area > 0), "invalid-optical-surface")
-    column = ("incident", "absorbed", "escaped").index(spec.quantity)
-    scores = trace.surfaces[..., column]
     batches = scores.sum(axis=1) if spec.band is None else scores[:, spec.band]
-    batches = batches[:, exterior]
     total = batches.sum(axis=1)
     require(len(total) > 1 and np.isfinite(batches).all(), "invalid-optical-surface")
     display_band = int(trace.metadata.get("display_ray_band", 0))
@@ -187,13 +200,19 @@ def optical_surface(blob, report, spec, info):
             event_columns = True
     info.update(optical=spec.model_dump(), opticalTotal=dict(
         area=float(area.sum()), power=float(total.mean()), error=float(total.std(ddof=1)/np.sqrt(len(total))),
-        histories=len(trace.histories), rayBand=display_band, samples=len(history)))
+        histories=len(trace.histories) if detector is None else 0, rayBand=display_band, samples=len(history)))
+    if detector is not None:
+        info["opticalTotal"]["detector"] = dict(label=detector["label"], measurement=detector["measurement"],
+                                                  axis=detector["axis"])
     if event_columns:
         info["opticalTotal"]["rayEventSchema"] = 1
-    xyz = mesh.points[mesh.faces[exterior]].reshape(-1, 3)
+    xyz = mesh.points[mesh.faces[faces]].reshape(-1, 3)
     tri = np.arange(len(xyz)).reshape(-1, 3)
-    density = np.repeat(batches.mean(axis=0)/area, 3)
-    return xyz, tri, mesh.face_labels[exterior], density, history
+    face_density = batches.mean(axis=0)/area
+    if detector is not None:
+        info["opticalTotal"]["detector"]["maxAbs"] = float(np.abs(face_density).max())
+    density = np.repeat(face_density, 3)
+    return xyz, tri, mesh.face_labels[faces], density, history
 
 
 def render_data(service: Service, request: Scene) -> bytes:
@@ -531,7 +550,8 @@ def render_data(service: Service, request: Scene) -> bytes:
     require(len(payload) <= 16 << 20, "scene-limit")
     manifest = dict(**info, version=1, run=request.run, artifact=request.artifact, source=source,
                     points=len(xyz), triangles=len(face), lines=len(lines), owners=owners, signatures=signatures,
-                    world="m", representation=("Exterior optical triangles" if request.optical else
+                    world="m", representation=(("Detector triangles" if request.optical.detector is not None else
+                                               "Exterior optical triangles") if request.optical else
                                                   ("Native quality section" if request.metric else "Mesh section") if mesh_section else
                                                   ("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
                                                   if request.cut and request.cut.level is not None else

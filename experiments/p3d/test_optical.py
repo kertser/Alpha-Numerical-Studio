@@ -280,6 +280,7 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
             assert directional["measurement"] == "net" and directional["axis"] == [-1., 0., 0.]
             assert directional["exterior"] is False and directional["boundaries"] == interface
             assert all(value < 0 for value in directional["band_W"])
+            verify_detector_map(service, run, interface, directional, result["detectors"][4])
             assert len(result["exposure"]) == 2
             from studio.engineering.optical import archived_trace
             blob = service.artifact(dict(version=1, project=service.project, run=run["run"],
@@ -293,6 +294,34 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
         a.call("undo", base=a.base, key=uid())
         a.refresh()
         assert next(row for row in a.science()["rows"] if row["node"] == assigned)["selection"]["entities"] == glass
+
+
+def verify_detector_map(service, job, interface, spectrum, detector):
+    import json
+    from web.scene import Scene, render_data
+
+    address = dict(version=1, op="scene", project=service.project, revision=job["revision"],
+                   run=job["run"], artifact=job["result"]["artifact"])
+    for band in (None, 1):
+        packet = render_data(service, Scene(**address, optical=dict(quantity="detector", detector=4, band=band)))
+        header = 4 + int.from_bytes(packet[:4], "little")
+        info = json.loads(packet[4:header])
+        total = info["opticalTotal"]
+        assert total["detector"]["axis"] == [-1., 0., 0.]
+        assert total["detector"]["measurement"] == "net" and total["samples"] == 0
+        assert info["representation"] == "Detector triangles"
+        expected = detector["power"] if band is None else spectrum["band_W"][band]
+        error = detector["standard_error"] if band is None else spectrum["band_se_W"][band]
+        assert total["power"] == pytest.approx(expected, abs=1e-12)
+        assert total["error"] == pytest.approx(error, abs=1e-12)
+        assert total["area"] == pytest.approx(.012**2)
+        count = info["points"]
+        xyz = np.frombuffer(packet, "<f8", count=3*count, offset=header).reshape(-1, 3)
+        np.testing.assert_allclose(xyz[:, 0], .01, atol=1e-12)
+        field = np.frombuffer(packet, "<f8", count=count, offset=header+24*count)
+        assert np.all(field <= 0) and np.any(field < 0)
+        ids = np.frombuffer(packet, "<i4", count=info["triangles"], offset=header+32*count+12*info["triangles"])
+        assert np.unique(ids).tolist() == interface
 
 
 def test_interface_surface_source_chooses_adjacent_medium(tmp_path):
@@ -1098,6 +1127,7 @@ def test_detector_band_covariance(monkeypatch):
                             metadata=dict(case=dict(metadata=meta)), require_resolved=lambda: None, scores=np.ones(4))
     trace.surfaces[:, :, 0, 2] = [[0, 1], [2, 0]] * 2
     trace.detector = OpticalResult.detector.__get__(trace)
+    trace.detector_faces = OpticalResult.detector_faces.__get__(trace)
     monkeypatch.setattr(optical, "archived_trace", lambda blob: trace)
     answer = optical.detector_signal(spec, dict(optical=data), b"")
     assert answer["contributions"] == [.5, .5]

@@ -274,7 +274,8 @@ export function Viewport(props: Props) {
   const { client, layer, current, selected, style, setStyle, record } = props
   const field = layer.source?.quantity
   const thermal = !layer.optical && (!field || field.field === 'T' || field.unit === 'K')
-  const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux' }[layer.optical.quantity]
+  const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux',
+    detector: 'Detector-weighted flux' }[layer.optical.quantity]
     : fieldTitle(layer.source)
   const unit = thermal ? displayUnits.unit : field?.unit ?? 'W/m²'
   const [instance, restart] = useState(0),
