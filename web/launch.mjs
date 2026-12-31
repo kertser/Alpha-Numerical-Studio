@@ -12,7 +12,8 @@ import { createHash, randomUUID } from 'node:crypto'
 export async function publishDownload(download, root) {
   const name = download.suggestedFilename()
   const mesh = /^[0-9a-f]{32}-([0-9a-f]{64})[.]npz$/.exec(name)
-  if (!mesh && !/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
+  const report = /^studio-report-[\p{L}\p{N}_-]{1,52}[.]html$/u.test(name)
+  if (!mesh && !report && !/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
     throw Error('Unsupported filename')
   const folder = join(root, 'exports')
   await mkdir(folder, { recursive: true, mode: 0o700 })

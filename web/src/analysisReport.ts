@@ -374,7 +374,7 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
 }
 
 function htmlDocument(title: string, body: string) {
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>
     body{margin:clamp(1rem,4vw,2rem);color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
     .report-table{max-width:100%;overflow-x:auto;margin:0 0 1rem}
     table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
@@ -425,9 +425,13 @@ export function exportProjectReport(title: string, version: number | undefined, 
     return `<section id="section-${i+1}"><h2>${escape(entry.title)}</h2>${content}</section>`
   }).join('')
   const versionLabel = version ? 'Project report version ' + version : 'Draft report'
-  const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-report'
   download(new Blob([htmlDocument(title, `<p>${versionLabel}</p>${index}${sections}`)], {type:'text/html'}),
-    filename + '.html')
+    reportFilename(title))
+}
+
+function reportFilename(title: string) {
+  const slug = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'analysis'
+  return 'studio-report-' + Array.from(slug).slice(0, 52).join('') + '.html'
 }
 
 export function exportAnalysis(title: string, spec: AnalysisSpec, report: AnalysisReport,
@@ -489,5 +493,5 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     content = htmlDocument(title, htmlAnalysis(spec, report, graphics))
   }
   const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]
-  download(new Blob([content], {type: mime}), `${filename}.${format}`)
+  download(new Blob([content], {type: mime}), format === 'html' ? reportFilename(title) : `${filename}.${format}`)
 }
