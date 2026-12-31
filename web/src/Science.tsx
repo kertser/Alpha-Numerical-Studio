@@ -4072,6 +4072,7 @@ export function AssetView({
     ...restore?.style,
   })
   const [style, setStyle] = useState<Style>(initialAppearance)
+  const [animation, saveAnimation] = useState(restore?.animation)
   const surfaceEdges = useRef(style.edges)
   const [ids, choose] = useState<number[]>([])
   const initialDisplay = (): Layer => {
@@ -4148,8 +4149,8 @@ export function AssetView({
   useEffect(() => {
     if (!display.source || !manifest) return
     const { palette, limits, centerK, axes, edges, divisions, flow } = style
-    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow } })
-  }, [display, manifest, style, poseKey, save])
+    save?.({ layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow }, animation })
+  }, [display, manifest, style, poseKey, save, animation])
   return (
     <>
       <PlotControls
@@ -4159,6 +4160,7 @@ export function AssetView({
         key={quantity}
         playback={series && display.source && !display.source.difference && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
+          options={animation} remember={saveAnimation}
           limits={limits => setStyle(current => ({...current, limits}))} />}
         client={client}
         layer={display}

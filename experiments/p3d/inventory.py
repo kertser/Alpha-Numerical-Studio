@@ -242,9 +242,9 @@ def record_playback(rows):
             implementation=["web/src/FramePlayer.tsx", "web/src/seriesPlayback.ts", "web/src/Viewport.tsx",
                             "web/src/render.worker.ts", "web/src/animationPng.ts"],
             scientific="web/src/seriesPlayback.test.mjs and web/src/animationPng.test.mjs",
-            interaction="experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png",
-            limitation="Primary native field over a complete time or frequency sequence. APNG uses the graphics view size "
-                       "and fixed dwell. No frame subset, arbitrary dimensions, automatic deformation scaling or video codecs.")
+            interaction="experiments/p3d/design-review/time-playback.png and experiments/p3d/design-review/frequency-playback.png and experiments/p3d/design-review/animation-clip-options.png",
+            limitation="APNG uses the graphics view size with a saved frame range, stride and uniform or simulation-proportional timing. "
+                       "Metadata retains exact frame checksums and dwell times. Arbitrary dimensions, automatic deformation scaling and video codecs remain open.")
 
 
 def record_conforming_electrical(rows):

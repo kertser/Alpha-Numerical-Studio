@@ -1605,6 +1605,12 @@ The Cut plane controls add up to two parallel planes on one fixed tetrahedral fi
 
 The [conductive bar replay](design-review/parallel-thermal-sections.png) gives 320 K, 310 K and 300 K at 25, 50 and 75 mm, respectively. Each plane has an area of 0.0002 m². The combined mesh has 282 display triangles and reproduces each separate cut. Chromium corrected a duplicate position, exported all three planes, saved the named plot and reopened it at 825 px. Moving or adding a plane refits the view to include the full stack.
 
+### Archived animation clips
+
+The [animation export](design-review/animation-clip-options.png) chooses a range and stride from the original saved frames. The endpoints are included. Frequency sequences use a fixed dwell. Time sequences can scale each transition in proportion to the archived interval. APNG metadata carries the frame checksums, dwell, camera, cut and colour scale. The workstation restores the frame selected before export and remembers the clip settings with the project view.
+
+Chromium exported the 50, 150 and 200 ms heat frames using a 500 ms mean hold and proportional timing. The APNG contained exactly three frames with 667, 333 and 500 ms dwells. The original 100 ms view returned after export and the settings reopened at 825 px. Resize and incomplete-frame checks reject a partial file. The export used the existing solution and graphics resolution.
+
 ### Forked instrument mount
 
 The [31st engineering tutorial](design-review/instrument-fork-gallery.png) uses an original parametric, chamfered fork with two clamped feet, narrow rails and an instrument pad. The nine-frequency Elmer study uses a transverse end traction of 1.2 kPa on linear isotropic aluminium with Rayleigh damping. The thumbnail is calculated peak elastic von Mises stress at 485 Hz on the upper face. The lesson links to the simpler axial verification model.

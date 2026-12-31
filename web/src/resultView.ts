@@ -2,9 +2,10 @@ import { validFlow } from './flowLines.ts'
 import { validIntervals } from './isolines.ts'
 import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
+import { validAnimationSettings, type AnimationSettings } from './animationPng.ts'
 
 type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow'>
-export type ResultAppearance = { camera?: Camera; style?: ResultStyle }
+export type ResultAppearance = { camera?: Camera; style?: ResultStyle; animation?: AnimationSettings }
 export type ResultView = ResultAppearance & { layer: Layer }
 
 export function restoreResult(
@@ -60,6 +61,7 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
       Number.isFinite(s.limits[1] - s.limits[0]))
   return {
     camera: validCamera ? camera : undefined,
+    ...(validAnimationSettings(saved.animation) ? { animation: saved.animation } : {}),
     style: s && {
       ...(validFlow(s.flow) ? {flow:s.flow} : {}),
       ...(validIntervals(s.divisions) ? { divisions: s.divisions } : {}),
@@ -85,7 +87,7 @@ export function compareField(saved: ResultView | undefined, layer: Layer): Resul
       to.quantity.selection !== 'all domains' || layer.cut || old.cut?.level != null ||
       old.deformation || layer.deformation || old.mirrored || layer.mirrored) return
   const style = saved?.style
-  return { layer: { ...layer, cut: old.cut }, camera: saved?.camera,
+  return { layer: { ...layer, cut: old.cut }, camera: saved?.camera, animation: saved?.animation,
     style: style && { ...(from.difference || to.difference ? {} : {palette: style.palette}),
       axes: style.axes, edges: style.edges,
       divisions: style.divisions, flow: style.flow } }

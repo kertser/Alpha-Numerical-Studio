@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Repeat2, Download, Square } from 'lucide-react'
 import { playback, selectedFrames, type SavedFrame } from './seriesPlayback'
-import { fieldTitle, type FieldSource, type FrameRequest, type Layer, type Style } from './scene'
-import { animatedPng, labelledFrame } from './animationPng'
+import { fieldTitle, plotQuantity, type FieldSource, type FrameRequest, type Layer, type Style } from './scene'
+import { animatedPng, animationPlan, labelledFrame, type AnimationSettings } from './animationPng'
+import { EngineeringDialog, EngineeringField } from './EngineeringForm'
 import { download } from './api'
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   fixed: boolean
   limits: (range: [number, number] | undefined) => void
   change: (source: FieldSource) => void
+  options?: AnimationSettings
+  remember: (settings: AnimationSettings) => void
 }
 
 export function FramePlayer({
@@ -27,6 +30,8 @@ export function FramePlayer({
   capture,
   layer,
   style,
+  options,
+  remember,
 }: Props) {
   const [playing, play] = useState(false)
   const [repeat, loop] = useState(false)
@@ -53,14 +58,23 @@ export function FramePlayer({
   }, [])
   const [batch, record] = useState<{
     images: Uint8Array[]
-    start: number
+    returnTo: number
     signature: string
     camera?: string
     size: number
+    plan: ReturnType<typeof animationPlan>
+    options: AnimationSettings
   }>()
+  const [draft, configure] = useState<AnimationSettings>()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!draft || !dialog.current || dialog.current.open) return
+    dialog.current.showModal()
+  }, [!!draft])
   const [failure, fail] = useState('')
   const signature = JSON.stringify([
     active.run,
+    plotQuantity(active),
     layer.cut,
     layer.deformation,
     style.visible,
@@ -69,10 +83,11 @@ export function FramePlayer({
     style.axes,
     style.palette,
     style.centerK,
+    style.flow,
   ])
   useEffect(() => {
     if (!batch) return
-    if (!series || batch.images.length !== index || signature !== batch.signature) {
+    if (!series || batch.plan.frames[batch.images.length] !== index || signature !== batch.signature) {
       record(undefined)
       fail('The view changed. Start the export again.')
       return
@@ -81,7 +96,7 @@ export function FramePlayer({
     function stop(message: string) {
       fail(message)
       record(undefined)
-      change(frames[batch!.start].source)
+      change(frames[batch!.returnTo].source)
     }
     const timer = setTimeout(
       () => stop('Frame unavailable. Check the graphics view before retrying.'),
@@ -120,12 +135,14 @@ export function FramePlayer({
             if (size > 96 * 1024 * 1024)
               throw Error('Export exceeds 96 MiB. Reduce the view size and try again.')
             const images = [...batch.images, image]
-            if (index === last) {
+            if (images.length === batch.plan.frames.length) {
               const source = JSON.stringify({
                 run: active.run,
                 revision: active.revision,
                 artifact: active.artifact,
-                frames: frames.map((f) => ({ field: f.source.field_hash, quantity: f.source.quantity })),
+                frames: batch.plan.frames.map(i => ({ field: frames[i].source.field_hash, quantity: frames[i].source.quantity })),
+                frame_dwell_ms: batch.plan.delays,
+                timing: batch.options.timing,
                 palette: scalar?.palette,
                 center: scalar?.center,
                 limits: fixed && [scalar?.minimum, scalar?.maximum],
@@ -134,14 +151,14 @@ export function FramePlayer({
                 deformation: layer.deformation,
               })
               download(
-                animatedPng(images, delay, repeat, source),
+                animatedPng(images, batch.plan.delays, batch.options.repeat, source),
                 'studio-r' + active.revision + '-' + active.run + '.png',
               )
               record(undefined)
-              change(frames[batch.start].source)
+              change(frames[batch.returnTo].source)
             } else {
               record({ ...batch, images, camera, size })
-              change(frames[index + 1].source)
+              change(frames[batch.plan.frames[images.length]].source)
             }
           } catch (error) {
             if (live) stop(error instanceof Error ? error.message : 'Animation export failed.')
@@ -154,8 +171,27 @@ export function FramePlayer({
       clearTimeout(timer)
       capture(undefined)
     }
-  }, [batch, index, loaded, fixed, signature, series, frames, active, change, capture, delay, repeat, last])
+  }, [batch, index, loaded, fixed, signature, series, frames, active, change, capture])
   if (!series) return null
+  const simulationTime = active.quantity.study === 'time'
+  function closeExport() {
+    dialog.current?.close()
+    configure(undefined)
+    fail('')
+  }
+  function beginExport(settings: AnimationSettings) {
+    try {
+      const plan = animationPlan(settings, frames.map(({ source }) =>
+        source.quantity.study === 'time' ? source.quantity.time_s : undefined))
+      if (!fixed && series?.limits) limits(series.limits)
+      remember(settings)
+      closeExport()
+      record({ returnTo: index, signature, size: 0, images: [], plan, options: settings })
+      change(frames[plan.frames[0]].source)
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Check the animation range and timing.')
+    }
+  }
   function seek(i: number) {
     play(false)
     change(frames[i].source)
@@ -238,7 +274,7 @@ export function FramePlayer({
         </fieldset>
         <small>{fixed ? 'Fixed scale' : 'Scale per frame'}</small>
         <button
-          title={batch ? 'Cancel export' : 'Export all saved frames as animated PNG'}
+          title={batch ? 'Cancel export' : 'Choose frames and export an animated PNG'}
           aria-label={batch ? 'Cancel export' : 'Export animation'}
           disabled={!batch && (!loaded || !style.visible || layer.deformation?.scale === 'auto')}
           onClick={() => {
@@ -246,18 +282,54 @@ export function FramePlayer({
             fail('')
             if (batch) {
               record(undefined)
-              change(frames[batch.start].source)
+              change(frames[batch.returnTo].source)
             } else {
-              if (!fixed && series.limits) limits(series.limits)
-              record({ start: index, signature, size: 0, images: [] })
-              change(frames[0].source)
+              configure(options && options.last <= last && (simulationTime || options.timing === 'uniform')
+                ? options : { first: 0, last, stride: 1, timing: 'uniform', dwellMs: delay, repeat })
             }
           }}
         >
           {batch ? <Square /> : <Download />}
         </button>
+        {batch && <output role="status">Exporting frame {batch.images.length+1} of {batch.plan.frames.length}</output>}
       </div>
-      {failure && <p role="alert">{failure}</p>}
+      {draft && <EngineeringDialog ref={dialog} className="engineeringDialog" aria-label="Export animation"
+        onCancel={event => { event.preventDefault(); closeExport() }}>
+        <header><h2>Export animation</h2><button type="button" onClick={closeExport}>Cancel</button></header>
+        <form className="review-content engineering-form" onSubmit={event => { event.preventDefault(); beginExport(draft) }}>
+          <EngineeringField label="First frame" stacked>
+            <select value={draft.first} onChange={event => configure({ ...draft, first: Number(event.target.value) })}>
+              {series.labels.map((label, i) => <option key={i} value={i} disabled={i >= draft.last}>{label}</option>)}
+            </select>
+          </EngineeringField>
+          <EngineeringField label="Last frame" stacked>
+            <select value={draft.last} onChange={event => configure({ ...draft, last: Number(event.target.value) })}>
+              {series.labels.map((label, i) => <option key={i} value={i} disabled={i <= draft.first}>{label}</option>)}
+            </select>
+          </EngineeringField>
+          <EngineeringField label="Frame stride" hint="Includes the first and last frames." stacked>
+            <input type="number" required min={1} max={last} step={1}
+              value={Number.isFinite(draft.stride) ? draft.stride : ''}
+              onChange={event => configure({ ...draft, stride: event.target.valueAsNumber })} />
+          </EngineeringField>
+          {simulationTime && <EngineeringField label="Timing" stacked>
+            <select value={draft.timing} onChange={event => configure({ ...draft, timing: event.target.value as AnimationSettings['timing'] })}>
+              <option value="uniform">Same hold for each frame</option>
+              <option value="simulation">Proportional to simulation time</option>
+            </select>
+          </EngineeringField>}
+          <EngineeringField label={draft.timing === 'simulation' ? 'Mean frame hold' : 'Frame hold'} stacked>
+            <select value={draft.dwellMs} onChange={event => configure({ ...draft, dwellMs: Number(event.target.value) })}>
+              {[250, 500, 1000, 2000].map(ms => <option key={ms} value={ms}>{ms/1000} s</option>)}
+            </select>
+          </EngineeringField>
+          <label><input type="checkbox" checked={draft.repeat}
+            onChange={event => configure({ ...draft, repeat: event.target.checked })} /> Loop animation</label>
+          {failure && <p role="alert">{failure}</p>}
+          <div className="engineering-actions"><button type="submit" className="primary">Export APNG</button></div>
+        </form>
+      </EngineeringDialog>}
+      {!draft && failure && <p role="alert">{failure}</p>}
     </>
   )
 }

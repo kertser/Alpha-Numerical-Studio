@@ -1,6 +1,39 @@
 import { transfer } from './colors.ts'
 import type { Frame } from './scene'
 
+export type AnimationSettings = {
+  first: number; last: number; stride: number; dwellMs: number
+  timing: 'uniform' | 'simulation'; repeat: boolean
+}
+
+export function validAnimationSettings(s?: AnimationSettings) {
+  return !!s && [s.first, s.last, s.stride, s.dwellMs].every(Number.isSafeInteger) &&
+    s.first >= 0 && s.last > s.first && s.last < 64 && s.stride > 0 && s.stride < 64 &&
+    [250, 500, 1000, 2000].includes(s.dwellMs) && typeof s.repeat === 'boolean' &&
+    (s.timing === 'uniform' || s.timing === 'simulation')
+}
+
+export function animationPlan(settings: AnimationSettings, times: (number | undefined)[]) {
+  if (!validAnimationSettings(settings) || settings.last >= times.length)
+    throw Error('Choose at least two saved frames and a positive stride.')
+  const frames = []
+  for (let i = settings.first; i < settings.last; i += settings.stride) frames.push(i)
+  frames.push(settings.last)
+  const dwell = settings.dwellMs
+  const delays = frames.map(() => dwell)
+  if (settings.timing === 'simulation') {
+    const coordinates = frames.map(i => times[i] ?? NaN)
+    const interval = (coordinates.at(-1)! - coordinates[0]) / (frames.length-1)
+    if (!Number.isFinite(interval) || !(interval > 0)) throw Error('Simulation timing needs ordered archived times.')
+    for (let i = 0; i < frames.length - 1; i++) {
+      delays[i] = Math.round(dwell * (coordinates[i+1] - coordinates[i]) / interval)
+      if (!Number.isFinite(delays[i]) || delays[i] < 20 || delays[i] > 65535)
+        throw Error('Choose a range and frame hold that keep each transition between 20 ms and 65.535 s.')
+    }
+  }
+  return { frames, delays }
+}
+
 // Full-frame APNG, source replacement, no disposal. Reuse each browser-encoded
 // PNG's deflate stream so no pixels are interpolated between simulation states.
 const numbers = (...values: number[]) => {
@@ -31,8 +64,10 @@ function chunk(name: string, ...parts: Uint8Array[]) {
   return bytes
 }
 
-export function animatedPng(images: Uint8Array[], delay: number, repeat: boolean, source: string) {
-  if (images.length < 2 || !Number.isInteger(delay) || delay < 1 || delay > 65535)
+export function animatedPng(images: Uint8Array[], timing: number | number[], repeat: boolean, source: string) {
+  const delays = typeof timing === 'number' ? images.map(() => timing) : Array.from(timing)
+  if (images.length < 2 || delays.length !== images.length ||
+      delays.some(delay => !Number.isInteger(delay) || delay < 1 || delay > 65535))
     throw Error('Invalid animation duration or frame count.')
   const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
   const output: BlobPart[] = [signature]
@@ -43,6 +78,7 @@ export function animatedPng(images: Uint8Array[], delay: number, repeat: boolean
   output.push(chunk('iTXt', new TextEncoder().encode('Source\0\0\0\0\0' + source)))
   output.push(chunk('acTL', numbers(images.length, repeat ? 0 : 1)))
   for (const [index, image] of images.entries()) {
+    const delay = delays[index]
     if (!signature.every((value, i) => image[i] === value)) throw Error('Invalid PNG signature.')
     if (!header.every((value, i) => image[16 + i] === value))
       throw Error('View changed size. Restart export.')
