@@ -48,6 +48,50 @@ def check_bracket(project):
         assert fixed.sum() > 4 and np.abs(u[fixed]).max() < 1e-10
 
 
+def verify_instrument_fork(editor, job):
+    series = job["result"]["series"]
+    peak = 4
+
+    def sample(field, name, start, frame, **settings):
+        dataset = series[frame]
+        descriptor = next(row for row in dataset["fields"] if row["name"] == field)
+        source = dict(run=job["run"], artifact=dataset["source"]["artifact"], revision=job["revision"],
+                      frame=frame, field=field, name=name, derived=True, mesh=descriptor["mesh"],
+                      checksum=descriptor["hash"])
+        return editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, start_m=start, **settings))
+
+    pad = [.050, 0., .0012]
+    response = dict(history_axis="frequency", phasor="amplitude", phasor_axis="z")
+    motion = sample("displacement_phasor", "z amplitude", pad, peak, **response)["samples"]
+    acceleration = sample("solid_acceleration_phasor", "z amplitude", pad, peak, **response)["samples"]
+    frequencies = [row["coordinate"] for row in motion]
+    assert frequencies == [250, 380, 450, 475, 485, 495, 510, 550, 620]
+    assert max(motion, key=lambda row: row["value"])["frame"] == peak
+    assert motion[peak]["value"] == pytest.approx(80e-6, rel=.08)
+    assert acceleration[peak]["value"] == pytest.approx(739., rel=.08)
+    assert motion[1]["complex"]["phase"] > -10 and motion[-1]["complex"]["phase"] < -165
+    for displacement, derived in zip(motion, acceleration, strict=True):
+        omega = 2*np.pi*displacement["coordinate"]
+        u = displacement["complex"]
+        a = derived["complex"]
+        assert complex(a["real"], a["imaginary"]) == pytest.approx(-omega**2*complex(u["real"], u["imaginary"]), rel=1e-10)
+    stress = sample("elastic_stress_phasor", "Peak elastic von Mises stress", [.0115, .0085, .0024],
+                    peak, end_m=[.032, .0085, .0024], count=65)["primary"]["samples"]
+    assert all(row["value"] is not None for row in stress)
+    assert stress[0]["value"] == pytest.approx(7.55e6, rel=.1)
+    assert stress[-1]["value"] < .65*stress[0]["value"]
+
+
+def test_instrument_fork(tmp_path):
+    with Service.blank(tmp_path/"instrument-fork") as service:
+        author(service, "instrument-fork")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_instrument_fork(editor, job)
+
+
 def check_link(project):
     _, xyz, temp = field(project, "temperature")
     _, _, potential = field(project, "potential")

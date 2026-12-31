@@ -74,6 +74,18 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   foam?: { cell_hash?: string; wall?: WallReport }
 }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'instrument-fork' && historyAxis === 'frequency') {
+    const field = data.fields?.find(f => f.name === 'solid_acceleration_phasor' && f.association === 'point' &&
+      f.dimension === 3 && f.unit === 'm/s^2' && f.axes?.frequency_Hz && f.components.includes('Im z'))
+    if (!field) return
+    return {
+      title: 'Pad acceleration',
+      spec: { kind: 'profile', start_m: [.050, 0, .0012], history_axis: 'frequency',
+        phasor: 'amplitude', phasor_axis: 'z', phasor_view: 'polar',
+        source: { run, artifact, revision, field: field.name, name: 'z amplitude',
+          mesh: field.mesh, checksum: field.hash, frame: field.frame, derived: true } },
+    }
+  }
   if (id === 'ion-throat' && !historyAxis) {
     const c = data.fields?.find(f => f.name === 'concentration' && f.dimension === 2 &&
       f.association === 'point' && f.unit === 'mol/m^3' && !f.axes)
@@ -155,6 +167,25 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'instrument-fork' && spec.kind === 'profile') {
+    const source = spec.source
+    const fields = args[1].fields?.filter(f => f.dimension === 3 && f.association === 'point' &&
+      f.mesh === source.mesh && f.frame === source.frame && f.axes?.frequency_Hz)
+    const displacement = fields?.find(f => f.name === 'displacement_phasor' && f.unit === 'm')
+    const stress = fields?.find(f => f.name === 'elastic_stress_phasor' && f.unit === 'Pa')
+    const lessons = [main]
+    if (displacement) lessons.push({
+      title: 'Pad displacement',
+      spec: { ...spec, phasor_view: undefined,
+        source: { ...source, field: displacement.name, checksum: displacement.hash } },
+    })
+    if (stress) lessons.push({
+      title: 'Rail surface stress',
+      spec: { kind: 'profile', start_m: [.0115, .0085, .0024], end_m: [.032, .0085, .0024], count: 65,
+        source: { ...source, field: stress.name, name: 'Peak elastic von Mises stress', checksum: stress.hash } },
+    })
+    return lessons
+  }
   if (args[0] === 'pin-insert' && spec.kind === 'cells') {
     const wall = args[1].foam?.wall
     const candidates = wall?.status === 'available' && wall.measure_unit === 'm^2' ? wall.boundaries.filter(boundary => {

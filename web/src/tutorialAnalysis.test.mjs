@@ -74,6 +74,27 @@ test('the pin insert resolves the centre wall from the selected archive', () => 
   assert.equal(load([centre, {...centre, boundary:13}]).length, 1)
 })
 
+test('the instrument mount binds acceleration, displacement and stress to the selected harmonic frame', () => {
+  const common = { dimension: 3, association: 'point', mesh: 'grid', frame: 4, axes: { frequency_Hz: 485 } }
+  const acceleration = { ...common, name: 'solid_acceleration_phasor', hash: 'acceleration', unit: 'm/s^2',
+    components: ['Re x', 'Re y', 'Re z', 'Im x', 'Im y', 'Im z'] }
+  const displacement = { ...common, name: 'displacement_phasor', hash: 'displacement', unit: 'm' }
+  const stress = { ...common, name: 'elastic_stress_phasor', hash: 'stress', unit: 'Pa' }
+  const load = (fields, axis = 'frequency') => tutorialAnalyses('instrument-fork', {fields}, 'run', 'archive', 7, axis)
+  const [pad, motion, rail] = load([acceleration, displacement, stress])
+  assert.equal(pad.spec.phasor_axis, 'z')
+  assert.equal(pad.spec.phasor_view, 'polar')
+  assert.equal(pad.spec.source.name, 'z amplitude')
+  assert.equal(pad.spec.source.frame, 4)
+  assert.deepEqual(pad.spec.start_m, motion.spec.start_m)
+  assert.equal(motion.spec.source.checksum, 'displacement')
+  assert.equal(rail.spec.source.checksum, 'stress')
+  assert.equal(rail.spec.source.name, 'Peak elastic von Mises stress')
+  assert.equal(rail.spec.history_axis, undefined)
+  assert.equal(load([acceleration, {...stress, frame: 3}]).length, 1)
+  assert.deepEqual(load([acceleration], 'time'), [])
+})
+
 test('metering sleeve pairs the axial component with pressure on the selected mesh', () => {
   const fields = [{name: 'velocity', mesh: 'grid', hash: 'v', dimension: 2, association: 'point',
     components: ['x', 'y'], unit: 'm/s'}]

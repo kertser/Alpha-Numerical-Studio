@@ -281,7 +281,8 @@ def test_lesson_filters_and_benchmark_links():
     assert lesson_list(engineering, topic="Fluid flow", level="Advanced", duration="≤ 20 min") == ["offset-bend"]
     assert lesson_list(engineering, query="Prandtl") == ["drive-shaft"]
     assert lesson_list(checks, query="species decay") == ["species-decay"]
-    assert set(lesson_list(engineering, topic="Optics")) == {"light-guide", "solar-trough", "flow-cell"}
+    assert set(lesson_list(engineering, topic="Optics")) == {"light-guide", "led-condenser", "solar-trough", "flow-cell"}
+    assert lesson_list(engineering, topic="Mechanics", query="instrument mount") == ["instrument-fork"]
     assert not lesson_list(checks, topic="Particles")
     for key, link in BENCHMARK.items():
         assert any(key in keys and link in keys for keys in TOPICS.values())

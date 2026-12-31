@@ -3620,8 +3620,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create frequency-domain study",
-   "scientific": "experiments/p3d/test_harmonic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "scientific": "experiments/p3d/test_harmonic.py and experiments/p3d/test_engineering_tutorials.py::test_instrument_fork",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq and experiments/p3d/design-review/instrument-fork-response.png and experiments/p3d/design-review/instrument-fork-stress.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",

@@ -18,6 +18,26 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "instrument-fork": Tutorial(
+        "Forked instrument mount", "Solid Mechanics", "Frequency Domain", 18,
+        "Find the first bending resonance of a machined aluminium instrument mount. Two slotted arms "
+        "connect the clamped feet to the instrument pad. A shaker applies a transverse harmonic traction "
+        "at the end face. The pad is modelled as part of the aluminium monolith.",
+        "At the sampled resonance near 485 Hz, expect about 80 µm peak Z displacement and 739 m/s² "
+        "peak Z acceleration at the pad probe. The near-foot rail probe reaches about 7.6 MPa "
+        "peak elastic von Mises stress. The Z phase rotates rapidly across resonance.",
+        ("Inspect the paired arms, chamfered transitions and instrument pad in Geometry. Edit armSpan "
+         "to change the rail length. Check the two clamped feet and the 1.2 kPa transverse end traction.",
+         "Build the mesh and solve the committed nine frequencies. Open Pad acceleration. Evaluate the "
+         "Z response and select Polar amplitude and phase. Move the cursor between 380, 485 and 620 Hz.",
+         "Open Pad displacement on the same archive. Multiply the Z displacement peak by (2πf)² and "
+         "check it against Pad acceleration. Compare the phase change across the same frequencies.",
+         "Open Rail surface stress at the resonance frame and choose Show field. Use Series range for "
+         "a shared scale across frequencies. Compare the near-foot stress with the farther section.",
+         "Increase alphaR to 200 s⁻¹ and solve on the same mesh. Compare the two pad responses and "
+         "check that the 485 Hz acceleration drops to about 418 m/s²."),
+        "instrument-fork", "Intermediate", "Engineering tutorials",
+    ),
     "foil-heater": Tutorial(
         "Serpentine foil heater", "Joule heating", "Time Dependent", 20,
         "Trace the first two seconds after switching on a patterned resistive foil. Five parallel runs "
@@ -800,6 +820,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
+    "instrument-fork": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum",
@@ -813,7 +834,7 @@ BENCHMARK = {
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -863,6 +884,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "instrument-fork": ("solid", .053, .028, .0024),
         "foil-heater": ("ht", .054, .026, None),
         "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
@@ -984,6 +1006,23 @@ def author(service, key):
                  ("divider",0), (5,-4), (0,-4)], plane, "Two branches and contraction")
         named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="depth")),
               "Gas passage")
+    elif key == "instrument-fork":
+        edit("parameters", rows=[dict(name=name, expr=expression) for name, expression in (
+            ("armSpan", "20[mm]"), ("thickness", "2.4[mm]"), ("load", "1.2[kPa]"),
+            ("alphaR", "100[1/s]"), ("betaR", "3e-6[s]"),
+            ("shoulder", "armSpan+18[mm]"), ("rootEnd", "armSpan+13[mm]"),
+            ("tipBevel", "armSpan+31[mm]"), ("tipX", "armSpan+33[mm]"),
+            ("slotEnd", "armSpan+15[mm]"), ("slotBevel", "armSpan+12[mm]"))])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Fork profile")
+        body = outline([(0,-14),(7,-14),(12,-10.5),("rootEnd",-10.5),("shoulder",-12.5),
+                        ("tipBevel",-12.5),("tipX",-10.5),("tipX",10.5),("tipBevel",12.5),
+                        ("shoulder",12.5),("rootEnd",10.5),(12,10.5),(7,14),(0,14)], plane, "Feet and instrument pad")
+        slot = outline([(-1,-6),(10,-6),(13,-7),("slotBevel",-7),("slotEnd",-5),("slotEnd",5),
+                        ("slotBevel",7),(13,7),(10,6),(-1,6)], plane, "Chamfered relief slot")
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[body], tools=[slot])),
+              "Paired fork arms")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="thickness")),
+              "Machined instrument mount")
     elif key == "thermal-flexure":
         edit("parameters", rows=[dict(name="mountT", expr="293.15[K]"), dict(name="railT", expr="333.15[K]"), dict(name="plateDepth", expr="2[mm]"),
                                  dict(name="halfSlot", expr="2[mm]")])
@@ -1307,7 +1346,10 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "led-condenser": "raytrace", "duct": "freq", "silencer": "freq", "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
+                            "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
+                            "led-condenser": "raytrace", "duct": "freq", "silencer": "freq",
+                            "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -1359,6 +1401,9 @@ def author(service, key):
         require(len(left) == 2 and len(right) == 1, "tutorial-topology")
         upper = [f["number"] for f in build["entities"]["boundary"] if f["number"] in left and f["bounds"][1] > 0]
         require(len(upper) == 1, "tutorial-topology")
+    elif key == "instrument-fork":
+        left, right = ends(0), ends(length)
+        require(len(left) == 2 and len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
     elif key == "twin-driver":
         faces = build["entities"]["boundary"]
         pistons = [f["number"] for f in faces if max(abs(f["bounds"][i]-.082) for i in (2,5)) < 1e-8]
@@ -1431,6 +1476,13 @@ def author(service, key):
         assign("tds.conc", upper, c0="tracer")
         assign("tds.conc", [n for n in left if n not in upper], c0="0")
         assign("tds.outflow", right)
+    elif key == "instrument-fork":
+        named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Isotropic aluminium")
+        named(assign("solid.fixed", left), "Clamped feet")
+        named(assign("solid.bload", right, "force", Fx="0", Fy="0", Fz="load"), "Shaker traction")
+        named(assign("solid.damp", [1], alpha="alphaR", beta="betaR"), "Rayleigh damping")
+        edit("configure-frequency", study=study,
+             frequencies=[f"{f}[Hz]" for f in (250, 380, 450, 475, 485, 495, 510, 550, 620)])
     elif key == "thermal-flexure":
         def rail(y):
             faces = [face["number"] for face in build["entities"]["boundary"]
@@ -1709,6 +1761,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
     elif key == "cyclone":
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
+    elif key == "instrument-fork":
+        assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
