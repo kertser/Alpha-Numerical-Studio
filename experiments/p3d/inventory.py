@@ -433,6 +433,15 @@ def record_wall_face_maps(rows):
             "Time histories and replay for earlier archives remain open.")
 
 
+def record_illustrated_reports(rows):
+    row = rows["node:export.report"]
+    row["implementation"] += ["web/src/analysisFigures.tsx", "web/src/AnalysisWorkbench.tsx"]
+    row["interaction"] += " and experiments/p3d/design-review/illustrated-report.png"
+    row["limitation"] = ("Project reports retain up to twelve saved analyses and re-evaluate their original archive sources. "
+                         "HTML includes rendered analysis charts and maps, physical labels, numerical tables and provenance. "
+                         "Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1827,6 +1836,7 @@ def inventory(main, extended, baseline):
     record_project_report(ledger["rows"])
     record_native_wall_results(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
+    record_illustrated_reports(ledger["rows"])
     return ledger
 
 

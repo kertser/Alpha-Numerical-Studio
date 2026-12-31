@@ -1161,6 +1161,8 @@ export type Kind8 = "profile";
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z") | null;
 export type PhasorView = "polar" | null;
+export type Frequency = boolean;
+export type Values1 = boolean;
 export type ProbeIndex = number | null;
 export type ProbeView = "difference" | null;
 export type ProbesM =
@@ -1289,7 +1291,7 @@ export type Minimum1 = number;
 export type NodalMean = number;
 export type VolumeMean = number;
 export type WidthMm = number;
-export type Data1 = Values1[];
+export type Data1 = Values2[];
 export type Id = string;
 export type Linked = true;
 export type Origin = "simulation";
@@ -2483,6 +2485,7 @@ export interface ProfileAnalysis {
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
   phasor_view?: PhasorView;
+  plot_scale?: ProfilePlotScale | null;
   probe_index?: ProbeIndex;
   probe_view?: ProbeView;
   probes_m?: ProbesM;
@@ -2511,6 +2514,10 @@ export interface Directivity {
   axis_deg?: AxisDeg;
   log_frequency?: LogFrequency;
   normalization: Normalization;
+}
+export interface ProfilePlotScale {
+  frequency?: Frequency;
+  values?: Values1;
 }
 export interface CellAnalysis {
   expressions: Expressions2;
@@ -2659,7 +2666,7 @@ export interface Evidence {
   series: Series1;
   source: Source;
   uncertainty: Uncertainty;
-  values: Values1;
+  values: Values2;
   verification: Verification;
 }
 export interface ReportBlock {
@@ -2681,7 +2688,7 @@ export interface Chart {
   series: Series;
   x: X3;
 }
-export interface Values1 {
+export interface Values2 {
   maximum: Maximum1;
   minimum: Minimum1;
   nodal_mean: NodalMean;

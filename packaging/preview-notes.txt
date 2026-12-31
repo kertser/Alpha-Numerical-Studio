@@ -13,3 +13,5 @@ Inspect wall shear and RANS y⁺ from the native final OpenFOAM Foundation 13 or
 Plot archived wall face values along a planar wall or on a rotatable 3D surface. Locate the peak, save the inspection with the project and export the native face readings.
 
 The approved application icon appears in the Manager, Workbench, shortcuts and installers.
+
+HTML reports include charts and maps rendered from the saved analysis. Profile and point-history queries preserve logarithmic axis choices.

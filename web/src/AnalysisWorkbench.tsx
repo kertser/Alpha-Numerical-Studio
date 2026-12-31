@@ -1,5 +1,6 @@
 import { copyTitle } from './analysisTitle'
 import { ProjectReports } from './ProjectReports'
+import { captureAnalysisFigures, readAnalysisFigures } from './analysisFigures'
 import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
@@ -36,6 +37,8 @@ type ResponseView = {
   compare: (view: ChartView) => void
   toggle: (polar: boolean) => void
   disabled: boolean
+  scale?: ProfileAnalysis['plot_scale']
+  setScale: (axis: 'values' | 'frequency', enabled: boolean) => void
 }
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
@@ -761,6 +764,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     setNotice('')
                   },
                   comparison: lines?.comparison_view ?? 'values',
+                  scale: lines?.plot_scale,
+                  setScale: (axis, enabled) => {
+                    if (busy || !lines) return
+                    const scale = { values: false, frequency: false, ...lines.plot_scale, [axis]: enabled }
+                    setInput({ ...input, spec: { ...lines, plot_scale: scale.values || scale.frequency ? scale : undefined } })
+                    setNotice('')
+                  },
                   compare: view => {
                     if (!lines?.reference || busy) return
                     setInput({ ...input, spec: { ...lines, comparison_view: view === 'values' ? undefined : view } })
@@ -785,7 +795,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                       }}>{input.saved ? 'Save changes' : 'Save to project'}</button>}
                     {(['csv', 'json', 'html'] as const).map((type) => (
                       <button key={type} onClick={() => exportAnalysis(input.title, exportable, report, type,
-                        type === 'html' ? answer.current?.querySelector<HTMLCanvasElement>(report.kind === 'photochemistry' && !report.surface ? '.profile-chart canvas' : 'canvas')?.toDataURL('image/png') : undefined)}>
+                        type === 'html' ? readAnalysisFigures(answer.current) : undefined)}>
                         <Download aria-hidden="true" />{type === 'html' ? 'Export report' : `Export ${type.toUpperCase()}`}
                       </button>
                     ))}
@@ -804,7 +814,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
           </>
         )}><p>{input.saved.title}</p></ReviewDialog>
       )}
-      {reportsOpen && <ProjectReports client={client} analyses={index ?? []} close={() => showReports(false)} />}
+      {reportsOpen && <ProjectReports client={client} analyses={index ?? []} close={() => showReports(false)} capture={savedFigures} />}
     </div>
   )
 }
@@ -819,6 +829,24 @@ function integralReading(value: number, unit: string) {
   return reading(value, displayUnit(unit))
 }
 
+function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortSignal) {
+  if (report.kind === 'integral' || report.kind === 'profile' && report.primary.samples.length < 2) return Promise.resolve([])
+  const profile = spec.kind === 'profile' ? spec : undefined
+  const ignore = () => {}
+  return captureAnalysisFigures(<ReportView report={report} exports={null}
+    cells={report.kind === 'cells' && spec.kind === 'cells' && spec.view &&
+      <CellMap report={report.cells} view={spec.view} busy update={ignore} />}
+    showFrame={ignore} changePlot={ignore} selectSection={ignore} selectFilm={ignore}
+    responseView={{
+      comparison: profile?.comparison_view ?? 'values',
+      probe: profile?.probe_index ?? 0,
+      difference: profile?.probe_view === 'difference',
+      polar: profile?.phasor_view === 'polar',
+      scale: profile?.plot_scale,
+      compare: ignore, inspect: ignore, toggle: ignore, setScale: ignore, disabled: true,
+    }} />, signal)
+}
+
 function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm }: {
   cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
@@ -831,7 +859,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
-  const [log, scale] = useState(false)
+  const log = responseView.scale?.values === true
   if (report.kind === 'directivity') {
     const n = report.angles_deg.length
     const columns = report.settings.normalization === 'pressure' ? 7 : 9
@@ -997,7 +1025,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
               </select>
             </label>}
             {chart !== 'polar' && <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
-              onChange={(event) => scale(event.target.checked)} /> Logarithmic scale</label>}
+              onChange={(event) => responseView.setScale('values', event.target.checked)} /> Logarithmic scale</label>}
           </div>
           {chart === 'polar' ? <PolarProfile profile={first} active={current} select={select} /> :
             chart === 'angle' ? <XYChart ordinate={ordinate} label="Angular field profile" argument="Angle" argumentUnit="°"
@@ -1065,8 +1093,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     const anchor = report.samples.findIndex(sample => sample.frame === report.source.quantity.frame && sample.source)
     return anchor >= 0 ? anchor : Math.max(0, report.samples.findIndex(sample => sample.value !== null))
   })
-  const [log, scale] = useState(false)
-  const [logFrequency, scaleFrequency] = useState(false)
+  const log = responseView.scale?.values === true
+  const logFrequency = responseView.scale?.frequency === true
   const argument = report.axis === 'time' ? 'Time' : 'Frequency'
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
@@ -1125,10 +1153,10 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
             <option value="polar">Polar amplitude and phase</option>
           </select>
         </label>}
-        {!polar && <label><input type="checkbox" checked={log && canLog} disabled={!canLog}
-          onChange={(event) => scale(event.target.checked)} /> Logarithmic values</label>}
-        {!polar && canLogFrequency && <label><input type="checkbox" checked={logFrequency}
-          onChange={(event) => scaleFrequency(event.target.checked)} /> Logarithmic frequency</label>}
+        {!polar && <label><input type="checkbox" checked={log && canLog} disabled={!canLog || responseView.disabled}
+          onChange={(event) => responseView.setScale('values', event.target.checked)} /> Logarithmic values</label>}
+        {!polar && canLogFrequency && <label><input type="checkbox" checked={logFrequency} disabled={responseView.disabled}
+          onChange={(event) => responseView.setScale('frequency', event.target.checked)} /> Logarithmic frequency</label>}
       </div>
       {polar ? <PolarResponse report={report} active={index} select={select} /> :
       <XYChart separateMarkers={phase} ordinate={responseName}

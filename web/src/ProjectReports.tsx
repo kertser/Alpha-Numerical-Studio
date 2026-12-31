@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { EngineeringDialog, EngineeringField, PropertySection } from './EngineeringForm'
 import { explain, type Client } from './api'
-import { exportProjectReport, type AnalysisReport, type SavedAnalysis } from './analysisReport'
+import { exportProjectReport, type AnalysisFigure, type AnalysisReport, type AnalysisSpec, type SavedAnalysis } from './analysisReport'
 
 type Section = Pick<SavedAnalysis, 'analysis' | 'version' | 'title' | 'spec'>
 type ReportInfo = { report: string; title: string; version: number; modified: number }
@@ -11,8 +11,9 @@ type ReportIndex = ReportInfo & { count: number }
 
 const sectionKey = (section: Section) => section.analysis + '/' + section.version
 
-export function ProjectReports({ client, analyses, close }: {
+export function ProjectReports({ client, analyses, close, capture }: {
   client: Client; analyses: SavedAnalysis[]; close: () => void
+  capture: (spec: AnalysisSpec, report: AnalysisReport, signal: AbortSignal) => Promise<AnalysisFigure[]>
 }) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -120,20 +121,35 @@ export function ProjectReports({ client, analyses, close }: {
     void run('Evaluating report sections', async signal => {
       const entries: Parameters<typeof exportProjectReport>[2] = []
       let missing = 0
-      for (const section of sections) {
+      let missingFigures = 0
+      for (const [index, section] of sections.entries()) {
+        setOperation(`Preparing section ${index + 1} of ${sections.length}`)
+        let result: AnalysisReport
         try {
-          const result = await client.query<AnalysisReport>({ op:'evaluate-analysis', spec:section.spec }, signal)
-          entries.push({ ...section, result })
+          result = await client.query<AnalysisReport>({ op:'evaluate-analysis', spec:section.spec }, signal)
         } catch (e) {
           if (signal.aborted) return
           missing++
           entries.push({ ...section, issue:explain(e) })
+          continue
         }
+        let graphics: AnalysisFigure[] = []
+        let graphicsUnavailable = false
+        try {
+          graphics = await capture(section.spec, result, signal)
+        } catch {
+          if (signal.aborted) return
+          missingFigures++
+          graphicsUnavailable = true
+        }
+        entries.push({ ...section, result, graphics, graphicsUnavailable })
       }
       if (signal.aborted) return
       exportProjectReport(title.trim(), dirty ? undefined : saved?.version, entries)
-      setStatus(missing ? 'Report exported with ' + missing + ' unavailable ' + (missing === 1 ? 'section.' : 'sections.')
-        : 'Report exported.')
+      const sectionsStatus = missing ? `${missing} unavailable ${missing === 1 ? 'section' : 'sections'}` : ''
+      const figuresStatus = missingFigures ? `graphics unavailable in ${missingFigures} ${missingFigures === 1 ? 'section' : 'sections'}` : ''
+      const issues = [sectionsStatus, figuresStatus].filter(Boolean)
+      setStatus(issues.length ? 'Report exported with ' + issues.join(' and ') + '.' : 'Report exported.')
     })
   }
 

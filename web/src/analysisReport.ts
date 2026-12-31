@@ -150,6 +150,7 @@ export type AnalysisReport =
       coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
 
 type Value = string | number | null | undefined
+export type AnalysisFigure = { png: string; label: string; legend: { label: string; colour: string; pattern: string }[] }
 export function lineSummary(report: AnalysisReport) {
   if (report.kind !== 'profile' || report.primary.samples.length < 2) return
   const unit = report.primary.source.quantity.unit
@@ -320,7 +321,15 @@ const escape = (value: Value) => String(value ?? '—').replace(/[&<>"']/g, (c) 
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!
 ))
 
-function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, chart?: string, subheading = false) {
+function htmlTable(label: string, headings: string[], rows: Value[][], rowHeadings = false) {
+  const header = headings.map(value => `<th scope="col">${escape(value)}</th>`).join('')
+  const data = rows.map(row => '<tr>' + row.map((value, index) => rowHeadings && index === 0
+    ? `<th scope="row">${escape(value)}</th>` : `<td>${escape(value)}</td>`).join('') + '</tr>').join('')
+  return `<div class="report-table" role="region" aria-label="${escape(label)}" tabindex="0">` +
+    `<table><thead><tr>${header}</tr></thead><tbody>${data}</tbody></table></div>`
+}
+
+function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: AnalysisFigure[] = [], subheading = false) {
   const { headings, rows } = resultTable(report)
   const [a, b] = sources(report)
   const lines = lineSummary(report)
@@ -341,45 +350,53 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, chart?: string
     `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
     `Field <code>${escape(s.field_hash)}</code></li>`).join('')
   const summary = report.kind === 'photochemistry' && report.surface ?
-    '<h2>Surface totals</h2><table><tr><th>Boundary</th><th>Area (m²)</th><th>Mean (mol/m²)</th><th>Total (mol)</th><th>SE (mol)</th></tr>' +
-      report.surface.rows.map(r => '<tr>' + [r.boundary, r.area_m2, r.mean_mol_m2, r.total_mol, r.se_mol].map(v =>
-        '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' :
-    report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
-    distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
-    '</table>' : report.kind === 'wall' ? `<h2>Wall ${report.boundary}</h2><p>${report.count} faces · ${report.measure} ${escape(report.measure_unit)}</p>` +
-    '<table>' + Object.entries(report.statistics).map(([name, value]) =>
-      '<tr><th>' + escape(name === 'mean' ? 'Weighted mean' : name) + '</th><td>' + escape(value) + ' ' + report.unit + '</td></tr>').join('') +
-    '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
-    lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
-    lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
-      r.values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' : ''
-  const figure = chart?.startsWith('data:image/png;base64,')
-    ? `<figure><img src="${escape(chart)}" alt="Scientific plot of the reported samples"></figure>` : ''
-  const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
-    rows.map((r) => `<tr>${r.map((value) => `<td>${escape(value)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+    '<h2>Surface totals</h2>' + htmlTable('Surface totals', ['Boundary', 'Area (m²)', 'Mean (mol/m²)', 'Total (mol)', 'SE (mol)'],
+      report.surface.rows.map(row => [row.boundary, row.area_m2, row.mean_mol_m2, row.total_mol, row.se_mol]), true) :
+    report.kind === 'distribution' ? '<h2>Nodal statistics</h2>' +
+      htmlTable('Nodal statistics', ['Statistic', 'Value'], distributionRows(report), true) :
+    report.kind === 'wall' ? `<h2>Wall ${report.boundary}</h2><p>${report.count} faces · ${report.measure} ${escape(report.measure_unit)}</p>` +
+      htmlTable('Wall statistics', ['Statistic', 'Value (' + report.unit + ')'],
+        [['Minimum', report.statistics.minimum], ['Weighted mean', report.statistics.mean], ['Maximum', report.statistics.maximum]], true) :
+    lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p>' +
+      htmlTable('Line statistics', ['Statistic', ...lines.rows.map(row => row.name)],
+        lines.labels.map((label, i) => [label, ...lines.rows.map(row => row.values[i])]), true) : ''
+  const figure = graphics.filter(graphic => graphic.png.startsWith('data:image/png;base64,')).map(({ png, label, legend }) =>
+    `<figure><figcaption>${escape(label)}</figcaption><img src="${escape(png)}" alt="${escape(label)}">` +
+    (legend.length ? '<ul class="curves">' + legend.map(item => {
+      const colour = /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(item.colour) ? item.colour : '#405b7a'
+      const pattern = item.pattern === 'dashed' || item.pattern === 'dotted' ? item.pattern : 'solid'
+      return `<li><span aria-hidden="true" style="border-top:2px ${pattern} ${colour}"></span>${escape(item.label)}</li>`
+    }).join('') + '</ul>' : '') + '</figure>').join('')
+  const table = htmlTable('Numerical data', headings, rows)
   const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
     `<h2>Source</h2><ul>${provenance}</ul><details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
 }
 
 function htmlDocument(title: string, body: string) {
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title><style>
-    body{margin:2rem;color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>
+    body{margin:clamp(1rem,4vw,2rem);color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
+    .report-table{max-width:100%;overflow-x:auto;margin:0 0 1rem}
     table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
     th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
+    figure{margin:1rem 0;max-width:920px;break-inside:avoid}figcaption{font-weight:600}
+    .curves{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;padding:0}.curves span{display:inline-block;width:1.2rem;margin-right:.35rem;vertical-align:middle}
     section{border-block-start:1px solid #d7dfe6;margin-block:1.5rem;padding-block:1rem}pre{white-space:pre-wrap}
-    @media print{h2,h3{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
+    @media print{h2,h3{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}
+      .report-table{overflow:visible}table{width:100%;table-layout:fixed}td,th{overflow-wrap:anywhere}}
     </style><h1>${escape(title)}</h1>${body}</html>`
 }
 
 export function exportProjectReport(title: string, version: number | undefined, entries: {
   title: string; version: number; spec: AnalysisSpec; result?: AnalysisReport; issue?: string
+  graphics?: AnalysisFigure[]; graphicsUnavailable?: boolean
 }[]) {
   const index = '<nav aria-label="Contents"><ol>' + entries.map((entry, i) =>
     `<li><a href="#section-${i+1}">${escape(entry.title)}</a></li>`).join('') + '</ol></nav>'
-  const sections = entries.map(({ title, version, spec, result, issue }, i) =>
+  const sections = entries.map(({ title, version, spec, result, issue, graphics, graphicsUnavailable }, i) =>
     `<section id="section-${i+1}"><h2>${escape(title)}</h2><p>Saved analysis version ${version}</p>` +
-    (result ? htmlAnalysis(spec, result, undefined, true) :
+    (graphicsUnavailable ? '<p>The analysis graphics could not be rendered during export.</p>' : '') +
+    (result ? htmlAnalysis(spec, result, graphics, true) :
       `<p>Result unavailable. ${escape(issue)} Source revision ${spec.source.revision}.</p>`) + '</section>').join('')
   const versionLabel = version ? 'Project report version ' + version : 'Draft report'
   const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-report'
@@ -388,7 +405,7 @@ export function exportProjectReport(title: string, version: number | undefined, 
 }
 
 export function exportAnalysis(title: string, spec: AnalysisSpec, report: AnalysisReport,
-                               format: 'csv' | 'json' | 'html', chart?: string) {
+                               format: 'csv' | 'json' | 'html', graphics?: AnalysisFigure[]) {
   const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-analysis'
   const { headings, rows } = resultTable(report)
   const [a, b] = sources(report)
@@ -443,7 +460,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
-    content = htmlDocument(title, htmlAnalysis(spec, report, chart))
+    content = htmlDocument(title, htmlAnalysis(spec, report, graphics))
   }
   const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]
   download(new Blob([content], {type: mime}), `${filename}.${format}`)

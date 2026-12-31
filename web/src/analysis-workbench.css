@@ -57,6 +57,19 @@
 .analysis-report-header h3 {
   margin: 0;
 }
+.report-figure-capture.analysis-report {
+  position: fixed;
+  left: -1200px;
+  top: 0;
+  width: 920px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-figure-capture .profile-chart canvas {
+  height: 280px;
+}
 .analysis-report-header .engineering-actions {
   margin: 0;
 }

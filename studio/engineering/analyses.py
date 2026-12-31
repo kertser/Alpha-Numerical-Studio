@@ -212,6 +212,8 @@ def inputs(db, spec, project):
                 and not spec.reference and not spec.history_axis and not primary[0].get("sweep"),
                 "exterior-source-required")
     require(not spec.comparison_view or spec.reference is not None, "analysis-comparison-basis")
+    require(not spec.plot_scale or not spec.plot_scale.frequency or spec.history_axis == "frequency",
+            "analysis-series-axis")
     if spec.curve:
         require(not (spec.history_axis or spec.end_m or spec.via_m or spec.arc or spec.exterior_tag),
                 "analysis-curve")

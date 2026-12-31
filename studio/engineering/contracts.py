@@ -774,6 +774,11 @@ class ProfileCurve(Record):
     z: Annotated[str, Field(min_length=1, max_length=160)]
 
 
+class ProfilePlotScale(Record):
+    values: bool = False
+    frequency: bool = False
+
+
 class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
@@ -786,6 +791,7 @@ class ProfileAnalysis(Record):
     phasor: Literal["amplitude", "rms", "phase", "real", "imaginary"] | None = None
     phasor_axis: Literal["x", "y", "z"] | None = None
     phasor_view: Literal["polar"] | None = None
+    plot_scale: ProfilePlotScale | None = None
     arc: ProfileArc | None = None
     curve: ProfileCurve | None = None
     exterior_tag: Key | None = None

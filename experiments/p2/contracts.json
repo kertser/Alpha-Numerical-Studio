@@ -8175,6 +8175,17 @@
           "default": null,
           "title": "Phasor View"
         },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "probe_index": {
           "anyOf": [
             {
@@ -8455,6 +8466,23 @@
         "z"
       ],
       "title": "ProfileCurve",
+      "type": "object"
+    },
+    "ProfilePlotScale": {
+      "additionalProperties": false,
+      "properties": {
+        "frequency": {
+          "default": false,
+          "title": "Frequency",
+          "type": "boolean"
+        },
+        "values": {
+          "default": false,
+          "title": "Values",
+          "type": "boolean"
+        }
+      },
+      "title": "ProfilePlotScale",
       "type": "object"
     },
     "ProjectReports": {

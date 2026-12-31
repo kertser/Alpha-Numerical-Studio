@@ -10059,14 +10059,16 @@
    "state": "Partially qualified",
    "ui": "Results > Engineering Analysis > Saved analyses > Project reports",
    "scientific": "experiments/p3d/test_reports.py",
-   "interaction": "experiments/p3d/design-review/project-report.png",
+   "interaction": "experiments/p3d/design-review/project-report.png and experiments/p3d/design-review/illustrated-report.png",
    "implementation": [
     "studio/engineering/reports.py",
     "studio/engineering/service.py",
     "web/src/ProjectReports.tsx",
-    "web/src/analysisReport.ts"
+    "web/src/analysisReport.ts",
+    "web/src/analysisFigures.tsx",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "Project reports retain ordered snapshots of up to twelve saved analyses. HTML includes evaluated archive data, method, units and original source identity. Report version history and embedded figures remain open."
+   "limitation": "Project reports retain up to twelve saved analyses and re-evaluate their original archive sources. HTML includes rendered analysis charts and maps, physical labels, numerical tables and provenance. Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open."
   },
   "node:geometry": {
    "main": {
