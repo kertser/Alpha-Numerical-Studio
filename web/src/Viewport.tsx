@@ -246,6 +246,7 @@ type Props = {
   layer: Layer
   current: number
   reviewedPick?: boolean
+  selectionCaption?: string
   emitter?: Emission
   eligibleIds?: number[]
   selected: number[]
@@ -706,13 +707,13 @@ export function Viewport(props: Props) {
             >
               <BoxSelect />
             </button>
-            <button
+            {!layer.sweepReview && <button
               title="Selection inspector"
               aria-pressed={list}
               onClick={props.cad?.open ?? (() => showList(!list))}
             >
               <ListChecks /> {count}
-            </button>
+            </button>}
             {props.cad && (
               <>
                 <select
@@ -1379,6 +1380,7 @@ export function Viewport(props: Props) {
             props.cad?.measurement ||
             (props.cad?.operand ? props.cad.operand + ' · select in view or tree' : '') ||
             props.cad?.preview ||
+            props.selectionCaption ||
             (props.cad && boxMode ? 'Window → · Crossing ← · Through all depths' : '') ||
             (props.cad && count
               ? 'Shift adds · Ctrl toggles'
@@ -1392,7 +1394,7 @@ export function Viewport(props: Props) {
                       ? 'Window → · Crossing ← · Through all depths'
                       : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
         </span>}
-        {(!layer.source || pickable) && <button
+        {!layer.sweepReview && (!layer.source || pickable) && <button
           title="Selection inspector and controls"
           onClick={props.cad?.open ?? (() => showList(!list))}
         >

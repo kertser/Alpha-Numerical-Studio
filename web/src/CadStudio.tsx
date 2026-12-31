@@ -58,13 +58,13 @@ import type {
   CadBuild as Build,
   CadLibrary as Library,
 } from '../../experiments/p2/contracts'
-import { download, type Client } from './api'
+import { download, type Client, type Problem } from './api'
 import { uploadCad } from './cadUpload'
 import { readFieldPreferences, type FieldPreferences } from './fieldCatalogue'
 import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
 import { matchesStreamlines, type ParticlePath, type NodeLocation, type StreamlineOverlay } from './scene'
-import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
+import { RepairViewport, refreshRepair, type CaseRepair, type CaseReview } from './SweepRepair'
 import type { FlowDraft } from './FlowBackend'
 import {
   Science,
@@ -277,6 +277,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [caseRun, setCaseRun] = useState<string>()
   const caseRepair = caseRun ? caseDrafts[caseRun] : undefined
   const caseRequest = useRef(0)
+  const caseAnchor = useRef<HTMLElement>(null)
   const [autoPlotRun, setAutoPlotRun] = useState('')
   function inspectRun(id: string) {
     selectRun(id)
@@ -1964,14 +1965,16 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   async function openCaseRepair(run: string) {
     const sequence = ++caseRequest.current
     const navigation = navigationTick.current
+    const anchor = document.activeElement
     try {
       const review = await client.query<CaseReview>({ op: 'sweep-review', run })
       if (sequence !== caseRequest.current || navigation !== navigationTick.current || review.build.revision !== latest.current) return
-      setCaseDrafts((drafts) => drafts[run] ? drafts : {
-        ...drafts, [run]: { review, node: review.rows[0].node, selections: {} },
-      })
+      setCaseDrafts(drafts => ({
+        ...drafts, [run]: drafts[run] ? refreshRepair(drafts[run], review) : { review, node: review.rows[0].node, selections: {} },
+      }))
+      if (anchor instanceof HTMLElement) caseAnchor.current = anchor
       setCaseRun(run)
-      activate('view')
+      activate('inspect')
     } catch (e) {
       if (sequence === caseRequest.current && navigation === navigationTick.current) issue(e)
     }
@@ -1984,6 +1987,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       return next
     })
     setCaseRun((current) => current === run ? undefined : current)
+    if (caseRun === run && scientific?.area === 'Study') {
+      activate('inspect')
+      requestAnimationFrame(() => caseAnchor.current?.focus({ preventScroll: true }))
+    }
   }
   function editCaseRepair(value?: CaseRepair) {
     if (value) setCaseDrafts((drafts) => ({ ...drafts, [value.review.run]: value }))
@@ -2004,7 +2011,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       })
       closeCaseRepair(review.run)
     } catch (e) {
-      issue(e)
+      if ((e as Problem)?.error === 'stale-case-repair') {
+        try {
+          const latestReview = await client.query<CaseReview>({ op: 'sweep-review', run: review.run })
+          const sameGeometry = latestReview.build.packet === review.build.packet && latestReview.build.revision === latest.current
+          if (sameGeometry && latestReview.version > review.version) {
+            setCaseDrafts(drafts => drafts[review.run] ? {
+              ...drafts, [review.run]: refreshRepair(drafts[review.run], latestReview),
+            } : drafts)
+          } else issue(e)
+        } catch (refreshError) {
+          issue(refreshError)
+        }
+      } else issue(e)
     } finally {
       pending.current = false
       send(false)

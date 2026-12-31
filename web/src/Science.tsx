@@ -3175,7 +3175,7 @@ export function Science({
                         </p>
                       )}
                     {caseRepair && <RepairPanel repair={caseRepair} update={editCaseRepair}
-                      save={saveCaseRepair} cancel={() => editCaseRepair()} locked={locked} />}
+                      save={saveCaseRepair} cancel={() => editCaseRepair()} graphics={focusReport} locked={locked} />}
                     {info.sweep && info.study && context.input !== 'solver' && (
                       <SweepPanel
                         plan={info.sweep}
