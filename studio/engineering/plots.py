@@ -48,20 +48,33 @@ def verified_plot(db, cmd):
     return blob, result, topo, values, source
 
 
+def exists(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plot_versions'").fetchone() is not None
+
+
+def saved_definition(db, project, plot, version):
+    require(exists(db), "plot-unavailable")
+    row = db.execute("SELECT address, display FROM plot_versions WHERE plot=? AND version=?", (plot, version)).fetchone()
+    require(row is not None, "plot-unavailable")
+    address = decode(row["address"])
+    require(digest(address) == plot and address["project"] == project, "plot-unavailable")
+    return address, decode(row["display"])
+
+
+def plot_summary(plot, version, address, display):
+    representation = ("Isosurface" if (display.get("plane") or {}).get("level") is not None else
+                      "Section" if display.get("plane") else "Deformed surface" if display.get("deformation") else "Surface")
+    return dict(plot=plot, version=version, title=display.get("title"), run=address["run"],
+                revision=address["revision"], field=address["field"], name=address["name"], representation=representation)
+
+
 def project_plots(db, cmd):
-    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plot_versions'").fetchone()
     if cmd.entry is not None:
-        require(exists, "plot-unavailable")
         plot, version = cmd.entry.plot, cmd.entry.version
-        row = db.execute("SELECT address, display FROM plot_versions WHERE plot=? AND version=?",
-                         (plot, version)).fetchone()
-        require(row is not None, "plot-unavailable")
-        address = decode(row["address"])
-        require(digest(address) == plot and address["project"] == cmd.project, "plot-unavailable")
-        display = decode(row["display"])
+        address, display = saved_definition(db, cmd.project, plot, version)
         _, _, _, _, source = verified_plot(db, PlotAddress(**address))
         return dict(plot=plot, version=version, source=source, display=display)
-    if not exists:
+    if not exists(db):
         return dict(plots=[])
     page_size = 24
     rows = db.execute("""SELECT rowid, plot, version, address, display FROM plot_versions
@@ -69,11 +82,7 @@ def project_plots(db, cmd):
     entries = []
     for row in rows[:page_size]:
         address, display = decode(row["address"]), decode(row["display"])
-        entries.append(dict(plot=row["plot"], version=row["version"], title=display.get("title"), run=address["run"],
-                            revision=address["revision"], field=address["field"], name=address["name"],
-                            representation=("Isosurface" if (display.get("plane") or {}).get("level") is not None else
-                                            "Section" if display.get("plane") else
-                                            "Deformed surface" if display.get("deformation") else "Surface")))
+        entries.append(plot_summary(row["plot"], row["version"], address, display))
     return dict(plots=entries, before=rows[page_size-1]["rowid"] if len(rows) > page_size else None)
 
 

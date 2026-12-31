@@ -9735,7 +9735,14 @@
         },
         "sections": {
           "items": {
-            "$ref": "#/$defs/ReportSection"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ReportSection"
+              },
+              {
+                "$ref": "#/$defs/ProjectPlotReference"
+              }
+            ]
           },
           "maxItems": 12,
           "minItems": 1,

@@ -9736,7 +9736,14 @@
           },
           "sections": {
             "items": {
-              "$ref": "#/components/schemas/ReportSection"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportSection"
+                },
+                {
+                  "$ref": "#/components/schemas/ProjectPlotReference"
+                }
+              ]
             },
             "maxItems": 12,
             "minItems": 1,

@@ -1,0 +1,9 @@
+.report-plot-figure {
+  position: fixed;
+  inset: 0 auto auto -1200px;
+  display: flex;
+  flex-direction: column;
+  width: 920px;
+  height: 580px;
+  pointer-events: none;
+}

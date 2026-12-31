@@ -249,6 +249,7 @@ type Props = {
   selected: number[]
   epoch: { current: number }
   onScene: (m: Manifest) => void
+  onRenderFailure?: (message: string) => void
   requestFrame?: FrameRequest
   onPick: (m: Manifest, ids: number[], intent: Intent, reveal?: boolean) => void
   inspectOwner: (id: string) => void
@@ -341,6 +342,7 @@ export function Viewport(props: Props) {
     function error(s: string) {
       if (/context lost/i.test(s)) countLoss((n) => n + 1)
       latest.current.cad?.prepare()
+      latest.current.onRenderFailure?.(s)
       setFailure(s)
       view.current?.dispose()
     }
@@ -471,7 +473,9 @@ export function Viewport(props: Props) {
       .catch((e) => {
         if (live) {
           latest.current.cad?.prepare()
-          setFailure(explain(e))
+          const message = explain(e)
+          latest.current.onRenderFailure?.(message)
+          setFailure(message)
         }
       })
     return () => {

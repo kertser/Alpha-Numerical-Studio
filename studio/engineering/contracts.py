@@ -943,7 +943,7 @@ class SaveProjectReport(Request):
     report: Id
     previous: Annotated[int, Field(ge=0, lt=2**53-1)]
     title: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
-    sections: Annotated[list[ReportSection], Field(min_length=1, max_length=12)]
+    sections: Annotated[list[ReportSection | ProjectPlotReference], Field(min_length=1, max_length=12)]
 
 
 class RemoveProjectReport(Request):

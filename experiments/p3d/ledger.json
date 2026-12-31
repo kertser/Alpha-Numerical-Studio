@@ -10070,17 +10070,19 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Engineering Analysis > Saved analyses > Project reports",
-   "scientific": "experiments/p3d/test_reports.py",
-   "interaction": "experiments/p3d/design-review/project-report.png and experiments/p3d/design-review/illustrated-report.png",
+   "scientific": "experiments/p3d/test_reports.py and experiments/p3d/test_reports.py::test_project_report_retains_saved_queries",
+   "interaction": "experiments/p3d/design-review/project-report.png and experiments/p3d/design-review/illustrated-report.png and experiments/p3d/design-review/report-with-spatial-views.png",
    "implementation": [
     "studio/engineering/reports.py",
     "studio/engineering/service.py",
     "web/src/ProjectReports.tsx",
     "web/src/analysisReport.ts",
     "web/src/analysisFigures.tsx",
-    "web/src/AnalysisWorkbench.tsx"
+    "web/src/AnalysisWorkbench.tsx",
+    "studio/engineering/plots.py",
+    "web/src/ReportPlotFigure.tsx"
    ],
-   "limitation": "Project reports retain up to twelve saved analyses and re-evaluate their original archive sources. HTML includes rendered analysis charts and maps, physical labels, numerical tables and provenance. Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open."
+   "limitation": "Project reports retain up to twelve saved analyses and re-evaluate their original archive sources. HTML includes rendered analysis charts and maps, physical labels, numerical tables and provenance. Log scales persist in line and point-history queries. Named scalar plot versions render their archived fields, camera, legends and spatial representation in the same report as numerical analyses. Other viewport types and report-version history remain open."
   },
   "node:geometry": {
    "main": {

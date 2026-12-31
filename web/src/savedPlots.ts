@@ -2,6 +2,7 @@ import type { PlotDisplay } from '../../experiments/p2/contracts'
 import type { Client } from './api'
 import type { ResultView } from './resultView'
 import type { FieldSource } from './scene'
+import { fieldLabel } from './fieldCatalogue'
 
 export type PlotReference = { plot: string; version: number }
 export type SavedPlot = PlotReference & {
@@ -11,6 +12,10 @@ export type SavedPlot = PlotReference & {
   field: string
   name: string
   representation: string
+}
+
+export function savedPlotTitle(plot: SavedPlot) {
+  return plot.title || (plot.name === plot.field ? fieldLabel(plot.field) : plot.name)
 }
 
 export async function readSavedPlot(client: Client, entry: PlotReference, signal?: AbortSignal): Promise<ResultView> {

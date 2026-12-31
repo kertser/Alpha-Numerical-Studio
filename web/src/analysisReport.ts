@@ -380,6 +380,7 @@ function htmlDocument(title: string, body: string) {
     table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
     th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
     figure{margin:1rem 0;max-width:920px;break-inside:avoid}figcaption{font-weight:600}
+    nav a{color:#145f68;text-underline-offset:.15em}
     .curves{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;padding:0}.curves span{display:inline-block;width:1.2rem;margin-right:.35rem;vertical-align:middle}
     section{border-block-start:1px solid #d7dfe6;margin-block:1.5rem;padding-block:1rem}pre{white-space:pre-wrap}
     @media print{h2,h3{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}
@@ -387,17 +388,42 @@ function htmlDocument(title: string, body: string) {
     </style><h1>${escape(title)}</h1>${body}</html>`
 }
 
-export function exportProjectReport(title: string, version: number | undefined, entries: {
+type ReportAnalysisEntry = {
   title: string; version: number; spec: AnalysisSpec; result?: AnalysisReport; issue?: string
   graphics?: AnalysisFigure[]; graphicsUnavailable?: boolean
-}[]) {
+}
+type ReportPlotEntry = {
+  title: string; version: number; plot: string; run: string; revision: number; source?: FieldSource
+  image?: string; issue?: string
+}
+
+function htmlPlot(entry: ReportPlotEntry) {
+  const source = entry.source
+  const image = entry.image?.startsWith('data:image/png;base64,')
+    ? `<figure><img src="${escape(entry.image)}" alt="${escape(entry.title)}"></figure>`
+    : `<p>Figure unavailable. ${escape(entry.issue)}</p>`
+  return `<p>Saved plot version ${entry.version}</p>${image}<h3>Source</h3><ul>` +
+    `<li>Run ${escape(entry.run)} · Revision ${entry.revision}${source ? ' · Frame ' + source.quantity.frame : ''}</li>` +
+    (source ? `<li>Artifact <code>${escape(source.artifact)}</code><br>Mesh <code>${escape(source.mesh_hash)}</code><br>` +
+      `Field <code>${escape(source.field_hash)}</code></li>` : '') +
+    `<li>Plot <code>${escape(entry.plot)}</code></li></ul>`
+}
+
+export function exportProjectReport(title: string, version: number | undefined, entries: (ReportAnalysisEntry | ReportPlotEntry)[]) {
   const index = '<nav aria-label="Contents"><ol>' + entries.map((entry, i) =>
     `<li><a href="#section-${i+1}">${escape(entry.title)}</a></li>`).join('') + '</ol></nav>'
-  const sections = entries.map(({ title, version, spec, result, issue, graphics, graphicsUnavailable }, i) =>
-    `<section id="section-${i+1}"><h2>${escape(title)}</h2><p>Saved analysis version ${version}</p>` +
-    (graphicsUnavailable ? '<p>The analysis graphics could not be rendered during export.</p>' : '') +
-    (result ? htmlAnalysis(spec, result, graphics, true) :
-      `<p>Result unavailable. ${escape(issue)} Source revision ${spec.source.revision}.</p>`) + '</section>').join('')
+  const sections = entries.map((entry, i) => {
+    let content: string
+    if ('plot' in entry) content = htmlPlot(entry)
+    else {
+      const { version, spec, result, issue, graphics, graphicsUnavailable } = entry
+      content = `<p>Saved analysis version ${version}</p>` +
+        (graphicsUnavailable ? '<p>The analysis graphics could not be rendered during export.</p>' : '') +
+        (result ? htmlAnalysis(spec, result, graphics, true) :
+          `<p>Result unavailable. ${escape(issue)} Source revision ${spec.source.revision}.</p>`)
+    }
+    return `<section id="section-${i+1}"><h2>${escape(entry.title)}</h2>${content}</section>`
+  }).join('')
   const versionLabel = version ? 'Project report version ' + version : 'Draft report'
   const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-report'
   download(new Blob([htmlDocument(title, `<p>${versionLabel}</p>${index}${sections}`)], {type:'text/html'}),

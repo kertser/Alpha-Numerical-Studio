@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Grid2x2 } from 'lucide-react'
 import { explain, type Client } from './api'
-import { readSavedPlot, type SavedPlot } from './savedPlots'
+import { readSavedPlot, savedPlotTitle, type SavedPlot } from './savedPlots'
 import type { ResultView } from './resultView'
-import { fieldLabel } from './fieldCatalogue'
 
 export function SavedPlotList({ client, refresh, open }: {
   client: Client; refresh: number; open: (view: ResultView) => void
@@ -61,7 +60,7 @@ export function SavedPlotList({ client, refresh, open }: {
         disabled={busy} onClick={() => select(plot)}>
         <Grid2x2 />
         <span>
-          <span>{plot.title || (plot.name === plot.field ? fieldLabel(plot.field) : plot.name)}</span>
+          <span>{savedPlotTitle(plot)}</span>
           <small>{plot.representation} · r{plot.revision} · v{plot.version}</small>
         </span>
       </button>)}

@@ -1,4 +1,4 @@
-"""Project reports keep precise analysis versions over archived results."""
+"""Project reports keep precise plot and analysis versions over archived results."""
 
 import pytest
 
@@ -25,12 +25,19 @@ def test_project_report_retains_saved_queries(tmp_path):
         mean = dict(kind="integral", source=source, level="domain", entities=[], revolved=False)
         author.call("save-analysis", key=uid(), analysis=line_id, previous=0, title="Along the wall", spec=line)
         author.call("save-analysis", key=uid(), analysis=mean_id, previous=0, title="Wall mean", spec=mean)
-        sections = [dict(analysis=line_id, version=1), dict(analysis=mean_id, version=1)]
+        plotted = author.call("save-plot", **source, key=uid(), previous=0,
+                              display=dict(title="Thermal surface", palette="Cividis"))
+        figure = dict(plot=plotted["plot"], version=1)
+        sections = [dict(analysis=line_id, version=1), figure, dict(analysis=mean_id, version=1)]
         request = dict(key=uid(), report=report_id, previous=0, title="Temperature review", sections=sections)
         saved = author.call("save-project-report", **request)
+        assert saved["version"] == 1
         assert author.call("save-project-report", **request) == saved
         with pytest.raises(Error, match="duplicate-report-section"):
             author.call("save-project-report", **dict(request, key=uid(), report=uid(), sections=sections[:1]*2))
+        with pytest.raises(Error, match="plot-unavailable"):
+            author.call("save-project-report", **dict(request, key=uid(), report=uid(), sections=[dict(figure, version=3)]))
+        author.call("save-plot", **source, key=uid(), previous=1, display=dict(title="Changed scale"))
         author.call("save-analysis", key=uid(), analysis=line_id, previous=1, title="Revised path", spec=dict(line, count=17))
         author.call("remove-analysis", key=uid(), analysis=mean_id, previous=1)
         with pytest.raises(Error, match="report-section-changed"):
@@ -43,11 +50,16 @@ def test_project_report_retains_saved_queries(tmp_path):
         author = Author(service)
         reopened = author.call("project-reports", report=report_id)
         assert reopened == saved
-        assert [s["title"] for s in reopened["sections"]] == ["Wall mean", "Along the wall"]
-        assert reopened["sections"][1]["spec"]["count"] == 11
+        assert [s["title"] for s in reopened["sections"]] == ["Wall mean", "Thermal surface", "Along the wall"]
+        section = reopened["sections"][1]
+        assert section["plot"] == plotted["plot"] and section["version"] == 1
+        archived = author.call("project-plots", entry=figure)
+        assert archived["display"] == plotted["display"]
+        assert archived["source"]["artifact"] == source["artifact"]
+        assert reopened["sections"][2]["spec"]["count"] == 11
         reports = author.call("project-reports")["reports"]
-        assert len(reports) == 1 and reports[0]["count"] == 2
-        a, b = [author.call("evaluate-analysis", spec=s["spec"]) for s in reopened["sections"]]
+        assert len(reports) == 1 and reports[0]["count"] == 3
+        a, b = [author.call("evaluate-analysis", spec=s["spec"]) for s in reopened["sections"] if "analysis" in s]
         assert a["mean"] > 290
         assert len(b["primary"]["samples"]) == 11
         author.call("remove-project-report", key=uid(), report=report_id, previous=2)

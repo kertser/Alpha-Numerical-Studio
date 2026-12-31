@@ -3,13 +3,26 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { EngineeringDialog, EngineeringField, PropertySection } from './EngineeringForm'
 import { explain, type Client } from './api'
 import { exportProjectReport, type AnalysisFigure, type AnalysisReport, type AnalysisSpec, type SavedAnalysis } from './analysisReport'
+import { readSavedPlot, savedPlotTitle, type SavedPlot } from './savedPlots'
+import { captureReportPlot } from './ReportPlotFigure'
 
-type Section = Pick<SavedAnalysis, 'analysis' | 'version' | 'title' | 'spec'>
+type Section = Pick<SavedAnalysis, 'analysis' | 'version' | 'title' | 'spec'> | SavedPlot
+type PlotPage = { plots: SavedPlot[]; before?: number | null }
 type ReportInfo = { report: string; title: string; version: number; modified: number }
 type SavedReport = ReportInfo & { sections: Section[] }
 type ReportIndex = ReportInfo & { count: number }
 
-const sectionKey = (section: Section) => section.analysis + '/' + section.version
+const sectionKey = (section: Section) => ('plot' in section ? 'plot/' + section.plot : 'analysis/' + section.analysis) + '/' + section.version
+const sectionTitle = (section: Section) => 'plot' in section ? savedPlotTitle(section) : section.title
+
+function pngData(image: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(image)
+  })
+}
 
 export function ProjectReports({ client, analyses, close, capture }: {
   client: Client; analyses: SavedAnalysis[]; close: () => void
@@ -19,6 +32,8 @@ export function ProjectReports({ client, analyses, close, capture }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef<AbortController | null>(null)
   const [catalogue, setCatalogue] = useState(analyses)
+  const [plots, setPlots] = useState<SavedPlot[]>([])
+  const [beforePlot, setBeforePlot] = useState<number | null>()
   const [index, setIndex] = useState<ReportIndex[]>()
   const [saved, setSaved] = useState<SavedReport>()
   const [title, editTitle] = useState('')
@@ -30,6 +45,7 @@ export function ProjectReports({ client, analyses, close, capture }: {
   const dirty = title !== (saved?.title ?? '') ||
     sections.map(sectionKey).join(',') !== (saved?.sections ?? []).map(sectionKey).join(',')
   const available = catalogue.filter(item => !sections.some(section => sectionKey(section) === sectionKey(item)))
+  const availablePlots = plots.filter(item => !sections.some(section => sectionKey(section) === sectionKey(item)))
 
   function reset(report?: SavedReport) {
     setSaved(report)
@@ -56,13 +72,27 @@ export function ProjectReports({ client, analyses, close, capture }: {
 
   function refresh() {
     return run('Reading project reports', async signal => {
-      const [answer, sources] = await Promise.all([
+      const [answer, sources, page] = await Promise.all([
         client.query<{ reports: ReportIndex[] }>({op:'project-reports'}, signal),
         client.query<{ analyses: SavedAnalysis[] }>({op:'analyses'}, signal),
+        client.query<PlotPage>({op:'project-plots'}, signal),
       ])
       if (!signal.aborted) {
         setIndex(answer.reports)
         setCatalogue(sources.analyses)
+        setPlots(page.plots)
+        setBeforePlot(page.before ?? null)
+      }
+    })
+  }
+
+  function olderPlots() {
+    if (beforePlot == null) return
+    void run('Reading saved plots', async signal => {
+      const page = await client.query<PlotPage>({ op:'project-plots', before:beforePlot }, signal)
+      if (!signal.aborted) {
+        setPlots(current => [...current, ...page.plots])
+        setBeforePlot(page.before ?? null)
       }
     })
   }
@@ -89,7 +119,8 @@ export function ProjectReports({ client, analyses, close, capture }: {
   }
 
   function save() {
-    const [first, ...rest] = sections.map(({analysis,version}) => ({analysis,version}))
+    const [first, ...rest] = sections.map(section => 'plot' in section
+      ? { plot:section.plot, version:section.version } : { analysis:section.analysis, version:section.version })
     if (!first) return
     void run('Saving report', async signal => {
       const answer = await client.query<SavedReport>({
@@ -124,6 +155,21 @@ export function ProjectReports({ client, analyses, close, capture }: {
       let missingFigures = 0
       for (const [index, section] of sections.entries()) {
         setOperation(`Preparing section ${index + 1} of ${sections.length}`)
+        if ('plot' in section) {
+          const title = savedPlotTitle(section)
+          let source
+          try {
+            const view = await readSavedPlot(client, section, signal)
+            source = view.layer.source ?? undefined
+            const image = await pngData(await captureReportPlot(client, view, signal))
+            entries.push({ ...section, title, image, source })
+          } catch (e) {
+            if (signal.aborted) return
+            missingFigures++
+            entries.push({ ...section, title, source, issue:explain(e) })
+          }
+          continue
+        }
         let result: AnalysisReport
         try {
           result = await client.query<AnalysisReport>({ op:'evaluate-analysis', spec:section.spec }, signal)
@@ -189,12 +235,14 @@ export function ProjectReports({ client, analyses, close, capture }: {
       <PropertySection title="Sections">
         {sections.length > 0 && <ol className="project-report-sections">
           {sections.map((section, i) => <li key={sectionKey(section)}>
-            <div><b>{section.title}</b><small>Analysis v{section.version} · Solution r{section.spec.source.revision}</small></div>
-            <button type="button" aria-label={'Move ' + section.title + ' up'} disabled={!i}
+            <div><b>{sectionTitle(section)}</b><small>{'plot' in section
+              ? section.representation + ' v' + section.version + ' · Solution r' + section.revision
+              : 'Analysis v' + section.version + ' · Solution r' + section.spec.source.revision}</small></div>
+            <button type="button" aria-label={'Move ' + sectionTitle(section) + ' up'} disabled={!i}
               onClick={() => move(i, -1)}><ArrowUp /></button>
-            <button type="button" aria-label={'Move ' + section.title + ' down'} disabled={i+1 === sections.length}
+            <button type="button" aria-label={'Move ' + sectionTitle(section) + ' down'} disabled={i+1 === sections.length}
               onClick={() => move(i, 1)}><ArrowDown /></button>
-            <button type="button" aria-label={'Remove ' + section.title + ' from report'}
+            <button type="button" aria-label={'Remove ' + sectionTitle(section) + ' from report'}
               onClick={() => editSections(sections.filter((_, n) => n !== i))}><X /></button>
           </li>)}
         </ol>}
@@ -210,6 +258,19 @@ export function ProjectReports({ client, analyses, close, capture }: {
             </option>)}
           </select>
         </EngineeringField>
+        {(plots.length > 0 || beforePlot != null) && <EngineeringField label="Add saved plot">
+          <select value="" disabled={!availablePlots.length || sections.length === 12} onChange={event => {
+            const item = availablePlots.find(plot => sectionKey(plot) === event.target.value)
+            if (item) editSections([...sections, item])
+          }}>
+            <option value="">{sections.length === 12 ? '12 sections selected' :
+              availablePlots.length ? 'Select plot' : 'No other saved plots'}</option>
+            {availablePlots.map(plot => <option key={sectionKey(plot)} value={sectionKey(plot)}>
+              {savedPlotTitle(plot)} · v{plot.version} · r{plot.revision}
+            </option>)}
+          </select>
+        </EngineeringField>}
+        {beforePlot != null && <button type="button" onClick={olderPlots}>Older plots</button>}
       </PropertySection>
     </fieldset>
     <div className="engineering-actions">

@@ -21,7 +21,7 @@ and full remote regression remain open.
 
 Source CI and Manager packages passed on 802280a, which includes the approved application icon and native wall face analysis. The [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-802280a1d319eeec64e7a634710d1e4c3c07c332) published at 09:09 UTC on 31 December 2026. The canonical channel referenced that exact source before draft PR #23 advanced to 62c9ceb with illustrated reports, conforming optical media, the LED condenser lesson, OpenFOAM face inspection and named plot views.
 
-Source CI and Manager packages passed on 62c9ceb, including the Windows install, Repair, Reinstall and removal smoke test. The [protected Preview](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52938825944) reached owner review.
+Source CI and Manager packages passed on 62c9ceb, including the Windows install, Repair, Reinstall and removal smoke test. The [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-62c9cebe342204e01848a6043a1273cfdbea55e8) published at 09:42 UTC on 31 December 2026. The canonical channel referenced the approved revision before draft PR #23 advanced to 13e55eb with the independent domain spectra and absorption, optical interface detectors and emitters, and the Gmsh rebuild workflow.
 
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
@@ -1374,6 +1374,8 @@ The browser and launcher use square image boxes. Chromium checked the served ass
 Report graphics reuse the Engineering Analysis renderer with a fixed capture width. Legends retain colours and line styles, and captions carry the chart axes and units. Saved profile and history queries retain logarithmic values and frequency scales where the data admit them. Tables allow local horizontal scrolling for wide calculations in narrow browser windows. Individual HTML analysis exports use the same figure assembly.
 
 The [finned plate report](design-review/illustrated-report.png) reopened with the saved logarithmic temperature scale, then exported the 920-pixel temperature curve alongside a mixed outlet integral. Chromium inspected the standalone file at 1,140 and 400 pixels. The duct wall report rendered the saved surface map and included the complete 2,618-face table and face-archive checksum. Both checks used the original solution artifacts.
+
+[Reports with spatial views](design-review/report-with-spatial-views.png) preserve the plot hash and exact version alongside saved analysis sections. The export renders the verified field with its camera, cut, deformation and colour scale using the Workbench VTK pipeline. The finned plate report retained the r52 pressure section with twelve streamlines, the mixed outlet integral and the r51 temperature surface in order. The two rendered figures were 920 × 723 and 920 × 747 pixels. Chromium reopened the report and inspected the HTML at 1120 and 400 pixels. No solve was submitted. The service test checks old plot versions and rejects missing section references.
 
 ### Optical media at conforming interfaces
 

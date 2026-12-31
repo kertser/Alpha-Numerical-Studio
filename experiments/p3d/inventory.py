@@ -442,6 +442,17 @@ def record_illustrated_reports(rows):
                          "Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open.")
 
 
+def record_spatial_report_figures(rows):
+    row = rows["node:export.report"]
+    row["implementation"].extend(["studio/engineering/plots.py", "web/src/ReportPlotFigure.tsx"])
+    row["interaction"] += " and experiments/p3d/design-review/report-with-spatial-views.png"
+    row["scientific"] += " and experiments/p3d/test_reports.py::test_project_report_retains_saved_queries"
+    row["limitation"] = row["limitation"].replace(
+        "Arbitrary viewport figures and report history remain open.",
+        "Named scalar plot versions render their archived fields, camera, legends and spatial representation in the same report "
+        "as numerical analyses. Other viewport types and report-version history remain open.")
+
+
 def record_conforming_optical_media(rows):
     modules = ["studio/core/ray_optics.py", "studio/engineering/optical.py", "studio/engineering/science.py",
                "web/src/ArchivedReport.tsx", "web/src/OpticalStudy.tsx", "tools/tutorial_models.py"]
@@ -1955,6 +1966,7 @@ def inventory(main, extended, baseline):
     record_domain_absorption(ledger["rows"])
     record_interface_detectors(ledger["rows"])
     record_interface_emitters(ledger["rows"])
+    record_spatial_report_figures(ledger["rows"])
     return ledger
 
 

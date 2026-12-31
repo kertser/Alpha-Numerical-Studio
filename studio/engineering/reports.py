@@ -2,7 +2,8 @@
 
 import time
 
-from .contracts import RemoveProjectReport, decode, encode, require
+from .contracts import ProjectPlotReference, RemoveProjectReport, decode, encode, require
+from .plots import plot_summary, saved_definition
 from .storage import event
 
 
@@ -44,16 +45,23 @@ def save(db, cmd):
     if row is None:
         require(db.execute("SELECT COUNT(*) FROM project_reports WHERE active=1").fetchone()[0] < 48,
                 "report-limit")
-    previous = {(item["analysis"], item["version"]): item for item in decode(row["sections"])} if row else {}
-    keys = [(item.analysis, item.version) for item in cmd.sections]
+    previous = {("plot" if "plot" in item else "analysis", item.get("plot") or item.get("analysis"), item["version"]): item
+                for item in decode(row["sections"])} if row else {}
+    keys = [("plot", item.plot, item.version) if isinstance(item, ProjectPlotReference)
+            else ("analysis", item.analysis, item.version) for item in cmd.sections]
     require(len(set(keys)) == len(keys), "duplicate-report-section")
     sections = []
     for key in keys:
         item = previous.get(key)
-        if item is None:
-            analysis = db.execute("SELECT title,spec FROM analyses WHERE id=? AND version=? AND active=1", key).fetchone()
-            require(analysis is not None, "report-section-changed", analysis=key[0], version=key[1])
-            item = dict(analysis=key[0], version=key[1], title=analysis["title"], spec=decode(analysis["spec"]))
+        kind, identifier, section_version = key
+        if item is None and kind == "plot":
+            address, display = saved_definition(db, cmd.project, identifier, section_version)
+            item = plot_summary(identifier, section_version, address, display)
+        elif item is None:
+            analysis = db.execute("SELECT title,spec FROM analyses WHERE id=? AND version=? AND active=1",
+                                  (identifier, section_version)).fetchone()
+            require(analysis is not None, "report-section-changed", analysis=identifier, version=section_version)
+            item = dict(analysis=identifier, version=section_version, title=analysis["title"], spec=decode(analysis["spec"]))
         sections.append(item)
     db.execute("""INSERT INTO project_reports VALUES (?,?,1,?,?,?) ON CONFLICT(id) DO UPDATE SET
                   version=excluded.version,title=excluded.title,sections=excluded.sections,modified=excluded.modified""",

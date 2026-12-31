@@ -1289,7 +1289,7 @@ export type Report1 = string;
  * @minItems 1
  * @maxItems 12
  */
-export type Sections = [ReportSection, ...ReportSection[]];
+export type Sections = [ReportSection | ProjectPlotReference, ...(ReportSection | ProjectPlotReference)[]];
 export type Analysis3 = string;
 export type Version59 = number;
 export type Title2 = string;
