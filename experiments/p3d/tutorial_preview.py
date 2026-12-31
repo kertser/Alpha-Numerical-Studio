@@ -6,6 +6,45 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "cyclone":
+        import pyvista as pv
+        from matplotlib.collections import PolyCollection
+        from matplotlib.tri import Triangulation
+
+        grid = pv.read(solution / "case_t0001.vtu")
+        fluid = grid.extract_cells(grid.celltypes == pv.CellType.QUADRATIC_TETRA)
+        fluid.cell_data.clear()
+        skin = fluid.extract_surface(nonlinear_subdivision=1, algorithm="dataset_surface").triangulate()
+        faces = skin.points[skin.faces.reshape(-1, 4)[:, 1:]]
+        camera = np.array([-.6, -1., .65])
+        camera /= np.linalg.norm(camera)
+        right = np.cross([0, 0, 1], camera)
+        right /= np.linalg.norm(right)
+        projection = np.array([right, np.cross(camera, right)]).T
+        faces = faces[np.argsort(faces.mean(axis=1) @ camera)]
+        normals = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+        lengths = np.linalg.norm(normals, axis=1)
+        normals /= np.maximum(lengths[:, None], np.finfo(float).tiny)
+        shade = .4 + .56 * np.abs(normals @ camera)
+        colors = np.column_stack([.1 + .32*shade, .23 + .42*shade, .32 + .5*shade])
+        figure = Figure(figsize=(2, 1.04), dpi=120, facecolor="#edf2f6")
+        shape = figure.add_axes([.04, .24, .51, .74])
+        shape.add_collection(PolyCollection(faces @ projection, facecolors=colors, edgecolors=colors, linewidths=.25))
+        shape.autoscale_view()
+        shape.set_aspect("equal")
+        shape.set_axis_off()
+
+        section = fluid.slice(normal="y", origin=(0,0,0)).triangulate()
+        x, _, z = section.points.T
+        speed = section.point_data["velocity"][:, 2] * 1e3
+        peak = abs(speed).max()
+        axes = figure.add_axes([.55, .24, .41, .74])
+        axes.set_aspect("equal")
+        axes.set_axis_off()
+        tri = Triangulation(x, z, section.faces.reshape(-1, 4)[:, 1:])
+        plot = axes.tripcolor(tri, speed, cmap="RdBu_r", shading="gouraud", vmin=-peak, vmax=peak)
+        axes.tricontour(tri, speed, levels=[0], colors="#233447", linewidths=.4)
+        return save(figure, plot, -peak, peak, "Axial · mm/s", destination / f"{key}.png")
     if key == "twin-driver":
         import pyvista as pv
         from matplotlib.collections import PolyCollection

@@ -1132,6 +1132,7 @@ export type Plot = "polar" | "angle" | "distance";
 export type RadiusM = number;
 export type StartDeg = number;
 export type StopDeg = number;
+export type Tangential = true | null;
 export type ComparisonView = ("difference" | "relative") | null;
 export type Count5 = number;
 export type Maximum = number;
@@ -2453,6 +2454,7 @@ export interface ProfileArc {
   radius_m: RadiusM;
   start_deg: StartDeg;
   stop_deg: StopDeg;
+  tangential?: Tangential;
 }
 export interface ProfileCurve {
   maximum: Maximum;

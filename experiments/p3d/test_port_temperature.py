@@ -1,8 +1,24 @@
-"""Mixed temperature on straight-sided P1 and P2 end faces."""
+"""Flux-weighted quantities on planar P1 and P2 end faces."""
 import numpy as np
 import pytest
 
 from studio.engineering.fields import port_flux
+
+
+def test_curved_planar_port_preserves_area_and_scalar_flux():
+    # Map the reference triangle through x=u, y=v+0.6*u*v.
+    points = np.array([[0,0,0], [1,0,0], [0,1,0], [.5,0,0],
+                       [.5,.65,0], [0,.5,0], [0,0,-1]])
+    u = points[:, 0]
+    velocity = np.column_stack([np.zeros(len(u)), np.zeros(len(u)), 1+u])
+    reference_moments = np.array([1/((n+1)*(n+2)) for n in range(4)])
+    for order in ([0,1,2,3,4,5], [0,2,1,5,4,3]):
+        report = port_flux(points, [(9, np.array([order]))], 3+u, velocity)
+        assert report["normal"] == "+Z"
+        assert report["outward_m3_s"] == pytest.approx(reference_moments[:3] @ [1, 1.6, .6])
+        exact_flux = reference_moments @ [3, 5.8, 3.4, .6]
+        assert report["flux"] == pytest.approx(exact_flux)
+        assert report["mixed"] == pytest.approx(exact_flux / report["outward_m3_s"])
 
 
 @pytest.mark.parametrize("normal, x, sign", [("+X", 1., 1), ("-X", 0., -1)])
@@ -22,7 +38,7 @@ def test_port_quadrature(normal, x, sign):
         balanced = port_flux(xyz, groups, t, velocity)
         assert balanced["bidirectional"] and balanced["mixed"] is None
         assert port_flux(xyz, groups, t, velocity*0)["mixed"] is None
-    xyz[3, 1] += .01
+    xyz[3, 0] += .01  # A nonplanar port is outside this integration method.
     assert port_flux(xyz, groups, t, velocity) is None
     assert port_flux(xyz, [(2, np.array([[0, 1, 6], [0, 2, 6]]))], t, velocity) is None
 

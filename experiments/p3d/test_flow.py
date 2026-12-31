@@ -177,6 +177,27 @@ def test_planar_poiseuille(tmp_path):
             print("Poiseuille", peak, 1.5*inlet/.01, outlet/inlet, flush=True)
             assert peak == pytest.approx(1.5*inlet/.01, rel=.01)
             assert outlet/inlet == pytest.approx(1, abs=.01)
+        record = next(f for f in result["fields"] if f["name"] == "velocity")
+        address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                       field="velocity", name="x", derived=False, checksum=record["hash"],
+                       mesh=record["mesh"])
+        radius = .003
+        arc = dict(plane="xy", radius_m=radius, start_deg=0, stop_deg=360, tangential=True)
+        query = dict(kind="profile", source=address, start_m=[.05, .006, 0], arc=arc, count=129)
+        profile = a.call("evaluate-analysis", spec=query)["primary"]
+        # Poiseuille u_x=Umax*(1-((y-.005)/.005)^2). Stokes' theorem
+        # integrates -du_x/dy over the displaced disk.
+        developed_peak = 1.5 * inlet / .01
+        gamma = np.pi * radius**2 * (2*developed_peak*.001/.005**2)
+        assert profile["line_statistics"]["integral"] == pytest.approx(gamma, rel=.02)
+        assert profile["samples"][32]["value"] == pytest.approx(-.36*developed_peak, rel=.03)
+        assert profile["samples"][96]["value"] == pytest.approx(.84*developed_peak, rel=.03)
+        clipped = a.call("evaluate-analysis", spec=dict(query, arc=dict(arc, radius_m=.005)))["primary"]
+        assert any(row["value"] is None for row in clipped["samples"])
+        assert any(row["value"] is not None for row in clipped["samples"])
+        assert "line_statistics" not in clipped
+        with pytest.raises(Error, match="analysis-tangential-source"):
+            a.call("evaluate-analysis", spec=dict(query, arc=dict(arc, plane="yz")))
 
 
 def test_flow_switch_requires_review(tmp_path):

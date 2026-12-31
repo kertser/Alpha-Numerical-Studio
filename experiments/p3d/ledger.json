@@ -4115,15 +4115,15 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Add result",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
-   "interaction": "experiments/p3d/design-review/result-navigator.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
   },
   "node:results.tables": {
    "main": {
@@ -6344,8 +6344,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Engineering Analysis > Circle or arc",
-   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
-   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs and experiments/p3d/test_flow.py::test_planar_poiseuille",
+   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/cyclone-circulation.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -6353,7 +6353,7 @@
     "web/src/PolarResponse.tsx",
     "web/src/phasorPlot.ts"
    ],
-   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
+   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
   },
   "node:plot.surface": {
    "main": {
@@ -9680,8 +9680,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Engineering Analysis > Circle or arc",
-   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
-   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png",
+   "scientific": "experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs and experiments/p3d/test_flow.py::test_planar_poiseuille",
+   "interaction": "experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/cyclone-circulation.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -9689,7 +9689,7 @@
     "web/src/PolarResponse.tsx",
     "web/src/phasorPlot.ts"
    ],
-   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
+   "limitation": "Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
   },
   "node:export.image": {
    "main": {
@@ -19222,8 +19222,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics… and Results > Vorticity, shear rate, divergence or Q criterion and Axisymmetric flow > Results > Boundary flow and pressure and Results > Azimuthal vorticity > Velocity overlay",
-   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve and experiments/p3d/test_transient_convection.py and experiments/p3d/test_transient_species.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png",
+   "scientific": "experiments/p3d/test_flow.py and experiments/p3d/test_transport_time.py experiments/p3d/test_flow.py and experiments/p3d/test_foam.py::test_physics_rans_survives_study_settings_and_reopen and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_flow_gradients.py and experiments/p3d/test_meridian.py and experiments/p3d/test_meridian.py::verify_pipe and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_meridian.py, test_flow_gradients.py, test_engineering_tutorials.py::test_metering_sleeve and experiments/p3d/test_transient_convection.py and experiments/p3d/test_transient_species.py and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
+   "interaction": "web/qualify-authoring.mjs PROJECT spf web/qualify-authoring.mjs PROJECT k-epsilon; web/qualify-physics-picker.mjs and web/qualify-authoring.mjs PROJECT sst and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/bend-Q.png and experiments/p3d/design-review/pipe-balance.png and experiments/p3d/design-review/sleeve-curl.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/dynamic-pressure.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/cyclone-gallery.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -19245,7 +19245,7 @@
     "web/src/flowLines.ts",
     "studio/engineering/ion_flux.py"
    ],
-   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection."
+   "limitation": "Stationary Elmer 3D Stokes column and axis-aligned plug flow. See STATE.md. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Stationary planar Elmer Poiseuille and k-epsilon channel only. OpenFOAM laminar and RANS evidence under file:app/core/backends/openfoam/runner.py. Foundation RANS is authored in Physics with legacy Study migration on edit. Explicit stationary coupling dependencies participate in interface lifecycle. Implicit pairs and duplicate interface instances remain open. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Nodal velocity gradients on stationary single-region Cartesian Elmer simplices up to 150000 elements. Axisymmetric stationary Elmer laminar or Stokes, single fluid without swirl. Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow. No-swirl meridional triangles include cylindrical hoop strain. Streamlines on the original half-section only. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Stationary nodal dynamic and total pressure use one constant-density Elmer domain. OpenFOAM retains cell pressure expressions. No elevation or compressibility corrections. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
   },
   "node:acpr.pam": {
    "main": {
@@ -27469,8 +27469,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27486,7 +27486,7 @@
     "web/src/recovery.ts",
     "web/src/RecoveryChart.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
   },
   "node:particle.outlet": {
    "extended": {
@@ -27534,8 +27534,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
-   "scientific": "tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend",
-   "interaction": "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png",
+   "scientific": "tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
+   "interaction": "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/cyclone-gallery.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27546,7 +27546,7 @@
     "web/src/ParticleMotion.tsx",
     "web/src/particleView.ts"
    ],
-   "limitation": "One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points."
+   "limitation": "One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
   },
   "node:results.optical": {
    "extended": {
@@ -31499,8 +31499,8 @@
    },
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
-   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_engineering_tutorials.py::test_drive_shaft and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and tests/test_manager_review_pair.py::test_lesson_filters_and_benchmark_links",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/drive-polar.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png",
+   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_engineering_tutorials.py::test_drive_shaft and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and tests/test_manager_review_pair.py::test_lesson_filters_and_benchmark_links and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/drive-polar.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png and experiments/p3d/design-review/cyclone-gallery.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -31517,7 +31517,7 @@
     "studio/engineering/analyses.py",
     "web/src/ParticleResults.tsx"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Prandtl lesson for a simply connected solid shaft in uniform twist. Gapped yoke uses a linear nonconducting core and a 1 m active length. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Filters group the installed lessons. Linked verification examples check a constituent mechanism only."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Prandtl lesson for a simply connected solid shaft in uniform twist. Gapped yoke uses a linear nonconducting core and a 1 m active length. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Filters group the installed lessons. Linked verification examples check a constituent mechanism only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -33209,8 +33209,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Locate extrema > Engineering Analysis",
-   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs",
-   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/annular-profile.png",
+   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs and experiments/p3d/test_flow.py::test_planar_poiseuille",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/annular-profile.png and experiments/p3d/design-review/cyclone-circulation.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -33222,7 +33222,7 @@
     "web/src/Dataset.tsx",
     "web/src/profileLocation.ts"
    ],
-   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns."
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
   },
   "register:L11": {
    "r0": {
@@ -33471,8 +33471,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
-   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png",
+   "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -33488,7 +33488,7 @@
     "web/src/recovery.ts",
     "web/src/RecoveryChart.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
   },
   "register:O7": {
    "r0": {

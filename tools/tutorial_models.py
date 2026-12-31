@@ -317,6 +317,34 @@ TUTORIALS = {
          "Compare the contact locations and the number of exits."),
         "offset-bend", "Advanced", "Engineering tutorials",
     ),
+    "cyclone": Tutorial(
+        "Swirl and impaction in a cyclone", "Laminar Flow and Particle Tracking", "Stationary", 25,
+        "Follow air through a tangential feed, a tapered chamber and a recessed axial outlet. "
+        "The inlet speed target gives a hydraulic Reynolds number of 80. "
+        "The sealed lower pot represents a closed collection chamber. "
+        "A one-way particle model isolates linear drag and first wall contact.",
+        "At 4 mm above the cone, the inner flow rises and part of the outer flow descends. "
+        "Circulation on the 6 mm ring is about −0.00184 m²/s, clockwise viewed from +Z. "
+        "The nine inertial releases strike a wall. Passive tracers take longer and can still be inside "
+        "at the observation limit. The small release line and first-contact model do not predict collection efficiency.",
+        ("Inspect the CAD sequence. The bore reserves space for the outlet wall. "
+         "The final union adds the inner outlet passage and leaves one connected air domain.",
+         "Check the air properties, 0.25 m/s feed and zero outlet gauge pressure. Build the mesh and solve. "
+         "The study uses an iterative linear solver for this quadratic mesh.",
+         "In Results open Axial velocity across barrel. Near the centre it is about +58 mm/s. "
+         "On the positive-X side flow can descend at about −47 mm/s.",
+         "Open Circulation at 6 mm. Angle increases from +X towards +Y. "
+         "Negative tangential velocity gives negative circulation. Open the 4 mm ring to compare radii.",
+         "Open Signed port flow. Select the rectangular inlet and evaluate. Repeat for the round outlet. "
+         "The inlet is about −4.8 mL/s and the outlet about +4.8 mL/s. The mesh resolves inlet speeds "
+         "from zero at the wall to the prescribed 0.25 m/s. The mean is about 0.20 m/s.",
+         "In the trajectory results choose Compare passive tracers and inspect the terminal states. "
+         "A trajectory that reaches the time limit contributes no outlet arrival. Compare a wall contact "
+         "with an outlet arrival and follow both paths in the graphics.",
+         "Repeat with a 2.1 mm maximum size and 0.38 curvature factor. Compare the signed flux and circulation "
+         "before interpreting differences in particle paths."),
+        "cyclone", "Advanced", "Engineering tutorials",
+    ),
     "gapped-core": Tutorial(
         "Gapped magnetic core", "Magnetic Fields and Electrical Circuit", "Frequency domain", 20,
         "Estimate how a 2 mm gap affects the impedance of a 60-turn winding in a split yoke. A 1 V "
@@ -721,7 +749,7 @@ BENCHMARK = {
     "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
-    "splitter": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
+    "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "oil-heater": "column", "foil-heater": "busbar",
 }
@@ -731,8 +759,8 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell"),
-    "Particles": ("offset-bend", "flow-cell"),
+                   "flow-cell", "cyclone"),
+    "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
@@ -742,7 +770,7 @@ TOPICS = {
     "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
-                        "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend"),
+                        "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone"),
 }
 
 
@@ -790,6 +818,7 @@ def author(service, key):
         "cold-plate": ("spf", .036, .018, .004),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
+        "cyclone": ("spf", .044, .020, .052),
         "gapped-core": ("mf", .1, .1, None),
         "drive-shaft": ("pde", .024, .024, None),
         "flow-cell": ("spf", .04, .02, .006),
@@ -935,6 +964,23 @@ def author(service, key):
                  for x, label in (("-pitch/2", "Left piston"), ("pitch/2", "Right piston"))]
         named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[air], tools=[cabinet,*cones])),
               "Acoustic air volume")
+    elif key == "cyclone":
+        edit("parameters", rows=[dict(name="barrelR", expr="10[mm]"), dict(name="dip", expr="8[mm]"),
+                                 dict(name="inflow", expr="0.25[m/s]")])
+
+        def feature(kind, label, **fields):
+            return named(edit("insert", parent=geom, kind="geom."+kind, fields=fields), label)
+
+        barrel = feature("cylinder", "Barrel", r="barrelR", h="18[mm]")
+        cone = feature("cone", "Conical chamber", r="2.5[mm]", rtop="barrelR", z="-22[mm]", h="22[mm]")
+        pot = feature("cylinder", "Closed collection pot", r="2.5[mm]", z="-26[mm]", h="4[mm]")
+        feed = feature("block", "Tangential feed", x="-22[mm]", y="barrelR-5[mm]",
+                       z="10[mm]", w="22[mm]", d="4[mm]", h="6[mm]")
+        shell = feature("union", "Chamber and feed", input=[barrel, cone, pot, feed], interior=False)
+        bore = feature("cylinder", "Outlet wall envelope", r="4[mm]", z="18[mm]-dip", h="dip+1[mm]")
+        chamber = feature("difference", "Recess for the outlet wall", input=[shell], tools=[bore])
+        outlet = feature("cylinder", "Outlet passage", r="3[mm]", z="18[mm]-dip", h="dip+8[mm]")
+        feature("union", "Continuous air domain", input=[chamber, outlet], interior=False)
     elif key == "offset-bend":
         edit("parameters", rows=[dict(name="offsetY", expr="10[mm]"), dict(name="depth", expr="6[mm]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Duct plan")
@@ -1148,7 +1194,12 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "sleeve-cell":
+    if key == "cyclone":
+        left = ends(-.022)
+        right = [face["number"] for face in build["entities"]["boundary"]
+                 if max(abs(face["bounds"][i] - .026) for i in (2, 5)) < 1e-9]
+        require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "sleeve-cell":
         jacket = ends(.005)
         anode = [e["number"] for e in build["entities"]["boundary"] if e["bounds"][3] < .00499]
         require(len(anode) == 2*len(flank)-1 and len(jacket) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
@@ -1276,6 +1327,15 @@ def author(service, key):
         assign("acpr.swr", sphere, x0="0", y0="0", z0="0")
         assign("acpr.efc", sphere, px="0", py="0", pz="2[m]")
         edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (400, 700, 1000)])
+    elif key == "cyclone":
+        named(assign("material", [1], rho="1.2[kg/m^3]", mu="1.8e-5[Pa*s]"), "Air at constant density")
+        named(assign("spf.inlet", left, U0="inflow"), "Tangential inlet")
+        named(assign("spf.outlet", right, p0="0[Pa]"), "Axial outlet")
+        edit("configure-solver", study=study, interface="spf", linear="iterative", method="BiCGStabl")
+        edit("configure-trace", release=dict(mode="line", first=[-.018, .0055, .013], last=[-.018, .0085, .013],
+                                             count=9, distribution="uniform", pulses=1, seed=0, period=1,
+                                             duration=3, step=.004,
+                                             inertia=dict(relaxation_s=.01, initial_slip_m_s=[0., 0., 0.])))
     elif key == "offset-bend":
         assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
         assign("spf.inlet", left, U0="10[mm/s]")
@@ -1472,7 +1532,9 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if interface != "optics" and key != "flow-cell":
+    if key == "cyclone":
+        assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
+    elif interface != "optics" and key != "flow-cell":
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")

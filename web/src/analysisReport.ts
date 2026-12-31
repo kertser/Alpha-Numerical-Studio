@@ -17,7 +17,8 @@ export type Profile = {
   drop?: { label: string; initial: number }
   elements?: {cell: number; domain: number; value: number}[]
   curve?: ProfileAnalysis['curve']; vertices?: number[]; case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
-export function profileQuantity({ source, drop }: Profile) {
+export function profileQuantity({ source, drop, arc }: Profile) {
+  if (arc?.tangential) return 'Tangential velocity'
   const q = source.quantity
   const name = drop?.label ?? (q.field === 'scattered_pressure_amplitude' ? 'Scattered pressure amplitude' :
     q.field === 'exterior_pressure_amplitude' ? 'Exterior pressure amplitude' :
@@ -161,7 +162,11 @@ export function lineSummary(report: AnalysisReport) {
     Number(norm.toPrecision(7)) + '%.', missing && 'Missing samples prevent totals for the affected curves.']
     .filter(Boolean).join(' ')
   const integrated = unit === '1' ? 'm' : unit.includes('/') ? '(' + unit + ')·m' : unit + '·m'
-  const labels = ['Length (m)', 'Integral (' + integrated + ')',
+  const arc = report.primary.arc
+  const integral = arc?.tangential
+    ? (arc.stop_deg - arc.start_deg === 360 ? 'Circulation (m²/s)' : 'Tangential integral (m²/s)')
+    : 'Integral (' + integrated + ')'
+  const labels = ['Length (m)', integral,
     'Mean (' + unit + ')', 'RMS (' + unit + ')', 'Std. dev. (' + unit + ')',
     'Mean absolute (' + unit + ')', 'Max absolute (' + unit + ')', 'Distance at max absolute (m)']
   const rows = curves.map(([name, v]) => ({
@@ -267,7 +272,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     }
   }
   return {
-    headings: [...coordinates, `Value (${unit})`],
+    headings: [...coordinates, `${arc?.tangential ? 'Tangential velocity' : 'Value'} (${unit})`],
     rows: report.primary.samples.map((r, i) => [...location(r, i), r.value]),
   }
 }

@@ -86,6 +86,7 @@ function failureText(reason: unknown) {
     'exterior-reference-mismatch': 'The reconstructed exterior field differs from the saved complex receiver pressure.',
     'exterior-source-required': 'Select an archived 3D pressure field with a spherical radiation surface and an exterior receiver.',
     'analysis-arc': 'Enter at least three samples and an increasing angular range of at most 360°.',
+    'analysis-tangential-source': 'Choose a Cartesian velocity field and an arc in its plane of definition.',
     'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
@@ -236,6 +237,15 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       </div>}
       <Position unit={unit} key={'start' + orientation} name={curve ? 'Origin' : arc ? 'Centre' : line ? 'Start' : 'Position'} point={spec.start_m} change={(start_m) => change({ ...spec, start_m })} />
       {arc && <>
+        {spec.source.field === 'velocity' && <EngineeringField label="Arc quantity">
+          <select value={arc.tangential ? 'tangent' : 'selected'} onChange={e => change({
+            ...spec, arc: e.target.value === 'tangent' ? { ...arc, tangential: true, plot: 'angle' } :
+              { ...arc, tangential: undefined },
+          })}>
+            <option value="selected">Selected velocity quantity</option>
+            <option value="tangent">Tangential velocity</option>
+          </select>
+        </EngineeringField>}
         <EngineeringField label="Plane" hint={`From +${arc.plane[0]} toward +${arc.plane[1]}. Include both endpoints.`}>
           <select value={arc.plane} onChange={e => change({...spec, arc:{...arc, plane:e.target.value as typeof arc.plane}})}>
             <option value="xy">XY</option><option value="yz">YZ</option><option value="zx">ZX</option>
@@ -636,7 +646,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 <PropertyFacts rows={[[
                   lines?.reference ? 'Source A' : 'Dataset', lines && primaryCase
                     ? sourceName(lines.source, { source: lines.source, case: primaryCase }) : `Solution · Revision ${input.spec.source.revision}`,
-                ], ...(lines ? [['Quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
+                ], ...(lines ? [['Source quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
@@ -911,7 +921,8 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const canLog = !!values.length && values.every((value) => value > 0)
   const current = Math.min(active, table.rows.length - 1)
   const arc = first?.arc
-  const polarAllowed = !comparison && !!values.length && values.every(value => value >= 0)
+  const polarAllowed = !comparison && !!first?.samples.length &&
+    first.samples.every(sample => sample.value !== null && sample.value >= 0)
   const chart = !arc ? 'distance' : arc.plot === 'polar' && !polarAllowed ? 'angle' : arc.plot
   const [graphUnit, factor] = chartScale(sourceUnit, chart === 'polar' ? 0 :
     values.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0), first?.source.evaluation?.field)
@@ -924,7 +935,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   const [lengthUnit, lengthScale] = chartScale('m', first?.samples.at(-1)?.distance_m ?? 0)
   const distance = (value: number) => reading(value * lengthScale, lengthUnit)
   const [differenceUnit, differenceScale] = chartScale(first?.source.quantity.unit ?? '', difference?.max_absolute ?? 0, first?.source.evaluation?.field)
-  const fieldButton = first?.drop ? 'Show source field' : 'Show field'
+  const fieldButton = first?.drop || first?.arc?.tangential ? 'Show source field' : 'Show field'
   const controls = first && <>
     <ShowField source={first.source} label={reference ? fieldButton + ' A' : fieldButton} show={showFrame} />
     {reference && <ShowField source={reference.source} label={fieldButton + ' B'} show={showFrame} />}
@@ -953,7 +964,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
                 <option value="distance">Value vs arc length</option>
               </select>
             </label>}
-            {arc && !polarAllowed && <small>Polar radius requires one nonnegative field with valid samples.</small>}
+            {arc?.plot === 'polar' && !polarAllowed && <small>Polar radius requires one nonnegative field with valid samples.</small>}
             {comparison && <label>Chart
               <select aria-label="Chart" value={view} disabled={responseView.disabled} onChange={(event) => responseView.compare(event.target.value as ChartView)}>
                 <option value="values">A and B</option>

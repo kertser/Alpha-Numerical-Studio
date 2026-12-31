@@ -8348,6 +8348,19 @@
           "ge": -360,
           "le": 720,
           "title": "Stop Deg"
+        },
+        "tangential": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tangential"
         }
       },
       "required": [

@@ -756,6 +756,7 @@ class ProfileArc(Record):
     start_deg: Annotated[Number, Field(ge=-360, le=360)]
     stop_deg: Annotated[Number, Field(ge=-360, le=720)]
     plot: Literal["polar", "angle", "distance"] = "polar"
+    tangential: Literal[True] | None = None
 
 
 class Directivity(Record):

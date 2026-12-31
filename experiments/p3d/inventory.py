@@ -377,6 +377,22 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_cyclone(rows):
+    for key in ("node:pgpolar", "node:plot.polar", "register:L10", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_flow.py::test_planar_poiseuille"
+        row["interaction"] += " and experiments/p3d/design-review/cyclone-circulation.png"
+        row["limitation"] += (" Native Cartesian circular velocity profiles integrate the tangential component "
+                              "as circulation over a full turn. Missing samples omit the integral.")
+    for key in ("node:physics.spf", "node:results.particles", "node:particle.wall",
+                "register:O6", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_cyclone"
+        row["interaction"] += " and experiments/p3d/design-review/cyclone-gallery.png"
+        row["limitation"] += (" The low-Re cyclone compares circulation and signed planar port flux on two meshes. "
+                              "Particle outcomes apply only to the authored line releases and first wall contact.")
+
+
 def record_single_physics(rows):
     for key in ("node:physics.ht", "node:physics.ec", "node:mp.jh", "node:study.time", "node:study.stationary"):
         row = rows[key]
@@ -1718,6 +1734,7 @@ def inventory(main, extended, baseline):
     record_flow_species(ledger["rows"])
     record_domain_monitor(ledger["rows"])
     record_single_physics(ledger["rows"])
+    record_cyclone(ledger["rows"])
     return ledger
 
 

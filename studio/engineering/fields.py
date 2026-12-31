@@ -1498,7 +1498,16 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
 
     with verified_array(cmd, result, blob) as (sol, record, values, source):
         col = selected_column(record, values, sol.topo.nodes, cmd)
-        if exterior:
+        if arc and arc.tangential:
+            require(record["name"] == "velocity" and record["components"] == XYZ
+                    and not sol.meta.get("axi") and (sol.sdim == 3 or arc.plane == "xy"),
+                    "analysis-tangential-source")
+            u, v = (XYZ.index(axis) for axis in arc.plane)
+            components, valid = interpolate(sol, record, values[:, [u, v]], points)
+            theta = np.deg2rad(angles)
+            numeric = -np.sin(theta)*components[:, 0] + np.cos(theta)*components[:, 1]
+            valid &= np.isfinite(numeric)
+        elif exterior:
             numeric = exterior_profile(sol, cmd.frame, *exterior, points)
             valid = np.ones(len(points), dtype=bool)
         else:
@@ -1523,7 +1532,11 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
         if arc:
             for row, angle in zip(rows, angles, strict=True):
                 row["angle_deg"] = float(angle)
-            profile["arc"] = arc.model_dump()
+            profile["arc"] = arc.model_dump(exclude_none=True)
+            if arc.tangential:
+                profile["method"] += (". Velocity projected onto the tangent in the direction of increasing angle. "
+                                      "The integral uses linear interpolation between samples. "
+                                      "Increase angular resolution near walls and gaps.")
             profile["method"] += (f". {arc.plane.upper()} arc, centre {start.tolist()} m, radius {arc.radius_m} m. "
                                   f"Angle from +{arc.plane[0]} toward +{arc.plane[1]}. Distance along arc.")
         if curve:
@@ -1716,8 +1729,8 @@ def integration_scope(sol, record, xyz=None):
 def port_flux(xyz, groups, scalar, velocity):
     """Signed outward flux on a supporting plane of a fixed 3D mesh.
 
-    A tensor 3x3 Gauss rule after the square-to-triangle map integrates
-    products of two P2 fields exactly on straight-sided triangles.
+    Integrate the two interpolated fields with the projected Jacobian
+    of each triangle, including curved P2 edges in the supporting plane.
     """
     if not groups or any(kind not in (2, 9) or not conn.size for kind, conn in groups):
         return
@@ -1747,31 +1760,22 @@ def port_flux(xyz, groups, scalar, velocity):
     axis = int(np.abs(normal).argmax())
     label = (("+" if normal[axis] > 0 else "-")+"XYZ"[axis] if np.linalg.norm(np.delete(normal,axis)) < 1e-12
              else "(" + ", ".join(f"{v:.8g}" for v in normal) + ")")
-    x, w = np.polynomial.legendre.leggauss(3)
-    r, s = np.meshgrid((x+1)/2, (x+1)/2)
-    weights = (np.outer(w, w)*(1-r)/4).ravel()
-    a, b, c = linear = np.array([(1-r)*(1-s), r, (1-r)*s]).reshape(3, -1)
-    quadratic = np.vstack([linear*(2*linear-1), 4*a*b, 4*b*c, 4*c*a])
     total = moment = magnitude = 0.
     reference = float(scalar[selected[0]])
     speed = velocity @ normal
     for kind, cells in groups:
-        shape = linear if kind == 2 else quadratic
+        weights, shape, grad = quadrature.face_rule(kind == 9)
         for start in range(0, len(cells), 4096):
             indices = cells[start:start+4096]
-            p = xyz[indices]
-            if kind == 9:
-                edges = p[:, [1, 2, 0]] - p[:, :3]
-                if np.any(np.linalg.norm(p[:, 3:]-p[:, :3]-.5*edges, axis=2) >
-                          1e-9*np.linalg.norm(edges, axis=2)):
-                    return
-            jac = np.abs(np.cross(p[:, 1]-p[:, 0], p[:, 2]-p[:, 0]) @ normal)
-            if np.any(jac <= 0):
+            points = xyz[indices]
+            tangents = np.einsum("qnk,cnd->cqkd", grad, points - points[:, :1])
+            jac = np.cross(tangents[:, :, 0], tangents[:, :, 1]) @ normal
+            if (jac == 0).any() or np.any(np.signbit(jac) != np.signbit(jac[:, :1])):
                 return
-            rates = (speed[indices] @ shape)*weights*jac[:, None]
+            rates = (speed[indices] @ shape.T)*weights*np.abs(jac)
             magnitude += np.abs(rates).sum()
             total += rates.sum()
-            moment += (rates*((scalar[indices]-reference) @ shape)).sum()
+            moment += (rates*((scalar[indices]-reference) @ shape.T)).sum()
     if not np.isfinite([total, moment, magnitude]).all():
         return
     mean = reference + moment/total if abs(total) > 1e-10*magnitude else None
@@ -1914,11 +1918,11 @@ def integrate(spec, project, result, blob):
         require(load is not None or spec.moment_origin_m is None, "traction-unavailable")
         port = boundary_transport(sol, record, column, spec, result)
         if port and "advective_mol_s" in port:
-            method += (" Signed outward advective molar flow integrates c times normal velocity on straight-sided "
-                       "triangles. The signed mean divides by net volume flow. Diffusion and migration are excluded.")
+            method += (" Signed outward advective molar flow integrates c times normal velocity on planar "
+                       "triangular end faces. The signed mean divides by net volume flow. Diffusion and migration are excluded.")
         elif port:
             method += (" Outward flow and signed flux-weighted temperature integrate the native velocity and "
-                       "temperature on straight-sided triangular end faces. Equivalent to a mixed temperature "
+                       "temperature on planar triangular end faces. Equivalent to a mixed temperature "
                        "for one-way flow with constant density and heat capacity.")
         return dict(kind="integral", method=method, level=spec.level, entities=ids,
                     **({"port": port} if port else {}),

@@ -751,6 +751,51 @@ def test_offset_bend(tmp_path):
         verify_bend(editor, job["run"], job["revision"])
 
 
+def verify_cyclone(editor, job, *, verify_particles=True):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    velocity = next(f for f in result["fields"] if f["name"] == "velocity")
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field="velocity", name="z", derived=False, mesh=velocity["mesh"], checksum=velocity["hash"])
+    profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=81,
+                          start_m=[-.009, 0, .004], end_m=[.009, 0, .004]))["primary"]
+    assert profile["samples"][40]["value"] == pytest.approx(.058, abs=.006)
+    assert profile["samples"][70]["value"] < -.035
+    circles = []
+    for radius in (.004, .006):
+        arc = dict(plane="xy", radius_m=radius, start_deg=0, stop_deg=360, tangential=True)
+        circular = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                               start_m=[0, 0, .004], count=129, arc=arc))["primary"]
+        circles.append(circular["line_statistics"]["integral"])
+    np.testing.assert_allclose(circles, [-.00108, -.00184], rtol=.06)
+    ports = []
+    for kind in ("spf.inlet", "spf.outlet"):
+        boundary = next(row for row in editor.science()["rows"] if row["kind"] == kind)
+        report = editor.call("evaluate-analysis", spec=dict(kind="integral", source=source,
+                             level="boundary", entities=boundary["selection"]["entities"], revolved=False))
+        ports.append(report["outward"]["value"])
+    # No slip at the inlet rim reduces the realised mean below the speed target.
+    assert ports[0] == pytest.approx(-4.81e-6, rel=.02)
+    assert ports[1] == pytest.approx(-ports[0], rel=.002)
+    if verify_particles:
+        assert result["trajectory"]["rtd"]["counts"] == {"wall": 9}
+        passive = editor.call("passive-reference", run=job["run"], revision=job["revision"],
+                              artifact=result["source"]["artifact"])
+        assert passive["rtd"]["counts"]["outlet"] >= 1
+
+
+def test_cyclone(tmp_path):
+    with Service.blank(tmp_path / "cyclone") as service:
+        author(service, "cyclone")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        assert mesh["result"]["stats"]["min_quality"] > .1
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        assert "trajectory" in job["result"]
+        verify_cyclone(editor, job)
+
+
 def verify_twin_driver(editor, job):
     frames = job["result"]["series"]
     frame = frames[-1]

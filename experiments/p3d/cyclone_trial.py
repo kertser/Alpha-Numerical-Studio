@@ -1,44 +1,38 @@
-"""Unqualified cyclone trial outside the gallery.
-
-Reproduce the first mesh and attempt the flow solve with
-python -m experiments.p3d.cyclone_trial .25 2.4
-"""
-import tempfile,sys
+"""Reproduce the cyclone lesson or its refinement and regenerate the preview."""
+from argparse import ArgumentParser
 from pathlib import Path
-from experiments.p3b2.test_science import Author,run_job
+from tempfile import mkdtemp
+
+from experiments.p3b2.test_science import Author, run_job
+from experiments.p3d.test_engineering_tutorials import verify_cyclone
+from experiments.p3d.tutorial_preview import render
+from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
+from tools.tutorial_models import author
 
 
 if __name__ == "__main__":
-    path=Path(tempfile.mkdtemp(prefix="p3d-cyclone-"))/"cyclone"
-    print(path)
-    with Service.blank(path) as s:
-        a=Author(s)
-        a.interface("spf")
-        a.edit("parameters", rows=[dict(name="barrelR",expr="10[mm]"),dict(name="dip",expr="8[mm]"),dict(name="inflow",expr=sys.argv[1]+"[m/s]")])
-        barrel=a.insert("cylinder",r="barrelR",h="18[mm]")
-        cone=a.insert("cone",r="2.5[mm]",rtop="barrelR",z="-22[mm]",h="22[mm]")
-        bin_=a.insert("cylinder",r="2.5[mm]",z="-26[mm]",h="4[mm]")
-        side=a.insert("block",x="-22[mm]",y="barrelR-5[mm]",z="10[mm]",w="22[mm]",d="4[mm]",h="6[mm]")
-        body=a.insert("union",input=[barrel,cone,bin_,side],interior=False)
-        bore=a.insert("cylinder",r="4[mm]",z="18[mm]-dip",h="dip+1[mm]")
-        jacket=a.insert("difference",input=[body],tools=[bore])
-        stem=a.insert("cylinder",r="3[mm]",z="18[mm]-dip",h="dip+8[mm]")
-        a.insert("union",input=[jacket,stem],interior=False)
-        a.prepare()
-        print(len(a.shape["entities"]["domain"]))
-        faces=a.shape["entities"]["boundary"]
-        inlet=[f["number"] for f in faces if abs(f["bounds"][3]+.022)<1e-8]
-        outlet=[f["number"] for f in faces if abs(f["bounds"][2]-.026)<1e-8]
-        print("ports",inlet,outlet)
-        a.interface("stationary")
-        a.assign("material",[1],rho="1.2",mu="1.8e-5[Pa*s]")
-        a.assign("spf.inlet",inlet,U0="inflow")
-        a.assign("spf.outlet",outlet,p0="0[Pa]")
-        a.assign("mesh.size", hmax=sys.argv[2]+"[mm]", hmin=".8[mm]",hcurve=".4")
-        v=a.science()
-        print(v["diagnostics"])
-        m=run_job(a,"generate-mesh",component=v["component"])
-        print(m["result"]["stats"])
-        j=run_job(a,"compute",study=v["study"],mesh=m["run"])
-        print(j['result']['statistics']['pressure'])
+    parser = ArgumentParser()
+    parser.add_argument("--refine", action="store_true")
+    parser.add_argument("--thumbnails", type=Path)
+    args = parser.parse_args()
+    root = Path(mkdtemp(prefix="p3d-cyclone-")) / "cyclone"
+    print(root, flush=True)
+    with Service.blank(root) as service:
+        author(service, "cyclone")
+        editor = Author(service)
+        view = editor.science()
+        if args.refine:
+            editor.edit("configure-trace", release=None)
+            size = next(row for row in view["rows"] if row["kind"] == "mesh.size")
+            editor.edit("assign", kind="mesh.size", node=size["node"], build=view["build"], numbers=[],
+                        fields=dict(hmax="2.1[mm]", hmin="0.8[mm]", hcurve="0.38"))
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        print(mesh["result"]["stats"], flush=True)
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_cyclone(editor, job, verify_particles=not args.refine)
+        if args.thumbnails:
+            source = job["result"]["source"]
+            ref = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(ref), source) as solution:
+                render("cyclone", Path(solution.frames[0].file).parent, args.thumbnails)

@@ -204,6 +204,10 @@ def inputs(db, spec, project):
     if spec.arc:
         require(not spec.history_axis and spec.end_m is None and spec.count >= 3 and
                 0 < spec.arc.stop_deg - spec.arc.start_deg <= 360, "analysis-arc")
+    if spec.arc and spec.arc.tangential:
+        require(not spec.exterior_tag and record["name"] == "velocity"
+                and record["association"] == "point" and record["unit"] == "m/s"
+                and record["components"] == fields.XYZ, "analysis-tangential-source")
     if spec.directivity:
         require(spec.exterior_tag and spec.arc, "exterior-source-required")
         frequencies, _ = fields.series_axis(primary[0], "frequency")

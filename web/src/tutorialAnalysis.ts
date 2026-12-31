@@ -9,6 +9,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['cyclone', { title: 'Axial velocity across barrel', field: 'velocity', quantity: 'z', count: 81,
+    start_m: [-.009, 0, .004], end_m: [.009, 0, .004] }],
   ['sleeve-cell', { title: 'Bath along lands', field: 'temperature', count: 161,
     start_m: [.004, 0, 0], end_m: [.004, .016, 0] }],
   ['oil-heater', { title: 'Cartridge film', field: 'temperature', count: 109,
@@ -132,6 +134,7 @@ export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_has
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
+  if (id === 'cyclone' && (native.dimension !== 3 || native.unit !== 'm/s' || native.axes)) return
   return {
     title,
     spec: {
@@ -146,6 +149,15 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'cyclone' && spec.kind === 'profile') {
+    const source = spec.source
+    return [main, ...[6, 4].map((radius): AnalysisDraft => ({
+      title: 'Circulation at ' + radius + ' mm',
+      spec: { kind: 'profile', source, start_m: [0, 0, .004], count: 129,
+        arc: { plane: 'xy', radius_m: radius / 1000, start_deg: 0, stop_deg: 360, tangential: true, plot: 'angle' } },
+    })), { title: 'Signed port flow',
+      spec: { kind: 'integral', level: 'boundary', entities: [], revolved: false, source } }]
+  }
   if (args[0] === 'foil-heater' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [{ title: 'Compare warm-up',
       spec: { ...spec, probe_index: 1, probes_m: [[.046, .0055, 0], [.003, .003, 0]] } }, main,
