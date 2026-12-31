@@ -11765,10 +11765,40 @@
           "title": "Boundary",
           "type": "integer"
         },
+        "frame": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 64,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "history": {
+          "default": false,
+          "title": "History",
+          "type": "boolean"
+        },
         "kind": {
           "const": "wall",
           "title": "Kind",
           "type": "string"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "quantity": {
           "enum": [

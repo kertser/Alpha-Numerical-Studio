@@ -60,7 +60,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
-  if (spec.kind === 'wall') return wallQuantity[spec.quantity]
+  if (spec.kind === 'wall') return wallQuantity[spec.quantity] + (spec.history ? ' history' : '')
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
   if (spec.exterior_tag && spec.source.field === 'scattered_phasor')
     return spec.directivity ? 'Scattering directivity' : 'Scattered pressure magnitude'
@@ -117,6 +117,8 @@ function failureText(reason: unknown) {
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
+    'wall-history-unavailable': 'The archive has fewer than two native wall outputs.',
+    'wall-frame-unavailable': 'This saved time does not contain native wall data.',
     'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
     'wall-density-unavailable': 'The archived wall data do not include a positive fluid density.',
     'wall-reference-speed': 'Enter a positive reference speed for the skin-friction coefficient.',
@@ -361,7 +363,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
 export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved }: {
   onSaved?: () => void
   client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
-  initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark) => void
+  initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark, persist?: boolean) => void | Promise<unknown>
 }) {
   const restore = useRef(initial)
   const [index, list] = useState<SavedAnalysis[]>()
@@ -604,14 +606,15 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       if (remove && input.saved) {
         await client.query({ op: 'remove-analysis', key, analysis, previous })
         open()
+        await remember(undefined, true)
         setNotice('Analysis removed.')
       } else if (spec) {
         const saved = await client.query<SavedAnalysis>({ op: 'save-analysis', key, analysis,
           previous, title, spec })
         const canonical = { ...input, saved, title: saved.title, spec: saved.spec }
         original.current = canonical
-        remember(bookmark(saved, !!canonical.report, canonical.section, canonical.film))
         setInput(canonical)
+        await remember(bookmark(saved, !!canonical.report, canonical.section, canonical.film), true)
         if (next) switchTo(next.saved?.analysis === saved.analysis ? canonical : next)
         setNotice(copy ? 'Copy saved. Editing ' + saved.title + '.' : 'Analysis saved.')
       }
@@ -627,7 +630,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
   const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
-    input?.spec.kind === 'integral' && input.spec.history_axis ? input.spec : undefined)
+    input?.spec.kind === 'integral' && input.spec.history_axis ||
+    input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
   const emptySelection = input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
@@ -1155,11 +1159,12 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const scope = report.integration
   const native = report.native_flow
   const thermal = report.thermal_reaction
+  const wall = report.native_wall
   const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
     thermal ? 'thermal_reaction' : native ? 'native_flow' : scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
@@ -1169,7 +1174,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = thermal?.label ?? native?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const responseName = wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
   const index = Math.min(active, report.samples.length - 1)
@@ -1197,6 +1202,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       {report.expression && <p><code>{report.expression.text}</code></p>}
       {native && <p>{native.labels.map((label, i) =>
         [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
+      {wall && <p>{[wall.boundary_label, 'Boundary ' + wall.boundary].filter(Boolean).join(' · ')}</p>}
       <div className="analysis-chart-tools">
         {primary.probes && <label>Inspect
           <select value={location} disabled={responseView.disabled}
@@ -1228,7 +1234,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={argumentUnit}
-        label={thermal || native ? 'Archived boundary response' : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
+        label={wall ? 'Archived wall history' : thermal || native ? 'Archived boundary response'
+          : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">Frame
           <input type="range" min={0} max={report.samples.length - 1} value={index}
@@ -1250,6 +1257,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Reference A (m)', delta ? primary.xyz_m?.map(describe).join(', ') ?? '' : ''],
         ['Selection', scope ? (scope.level === 'domain' ? 'Domains ' : 'Boundaries ') + scope.entities.join(', ') : ''],
         ['Prescribed-temperature faces', thermal?.boundaries.join(', ') ?? ''],
+        ['Wall measure', wall ? reading(wall.measure, wall.measure_unit) : ''],
+        ['Reference speed', wall?.reference_speed_m_s ? reading(wall.reference_speed_m_s, 'm/s') : ''],
         ['Measure', scope ? reading(scope.measure, scope.measure_unit) + (scope.revolved ? ' · Full revolution' : '') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],

@@ -38,16 +38,19 @@ export type WallReport = {
   boundaries: WallBoundary[]
   utility_hash: string
   face_hash: string
+  frames?: { frame: number; time_s: number }[]
+  history_issue?: 'limit' | 'postprocess-failed'
 })
 
 function wallName(row: WallBoundary) {
   return row.label ? `${row.label} · Boundary ${row.boundary}` : `Boundary ${row.boundary}`
 }
 
-export function WallDiagnostics({ report, source, transient, onAnalyze, onRefine }: {
+export function WallDiagnostics({ report, source, transient, frame, onAnalyze, onRefine }: {
   report: WallReport
   source: FieldSource
   transient: boolean
+  frame?: number
   onAnalyze?: (draft: AnalysisDraft) => void
   onRefine?: (boundary: number) => void
 }) {
@@ -58,6 +61,7 @@ export function WallDiagnostics({ report, source, transient, onAnalyze, onRefine
     <details><summary>Native wall diagnostics</summary><p>{unavailable[report.status]}</p></details>
   )
   const row = report.boundaries.find(row => String(row.boundary) === wall) ?? report.boundaries[0]
+  const selected = report.frames?.find(output => output.frame === frame)
   const yPlus = quantity === 'y_plus' && !!row.y_plus
   const data = yPlus ? row.y_plus! : row.shear_Pa
   const label = yPlus ? 'Wall y⁺' : 'Wall shear magnitude'
@@ -89,6 +93,9 @@ export function WallDiagnostics({ report, source, transient, onAnalyze, onRefine
     <summary>Native wall diagnostics</summary>
     <div className="engineering-form">
       <p>{reportAt} · No-slip faces</p>
+      {report.history_issue && <small>{report.history_issue === 'limit'
+        ? 'Only the final wall output was archived. The wall and output count exceeded the wall history budget.'
+        : 'The native wall history could not be evaluated. See the solver log for this attempt.'}</small>}
       <EngineeringField label="Wall boundary">
         <select value={row.boundary} onChange={event => setWall(event.target.value)}>
           {report.boundaries.map(row => <option key={row.boundary} value={row.boundary}>{wallName(row)}</option>)}
@@ -118,9 +125,14 @@ export function WallDiagnostics({ report, source, transient, onAnalyze, onRefine
       <div className="property-actions">
         {onAnalyze && <button type="button" onClick={() => onAnalyze({
           title: `${label} · ${wallName(row)}`, evaluateOnOpen: true,
-          spec: { kind: 'wall', boundary: row.boundary, quantity: yPlus ? 'y_plus' : 'shear',
+          spec: { kind: 'wall', boundary: row.boundary, quantity: yPlus ? 'y_plus' : 'shear', frame: selected?.frame,
             source: { run: source.run, revision: source.revision, artifact: source.artifact } },
-        })}>Inspect wall faces</button>}
+        })}>{selected ? `Inspect wall at ${describe(selected.time_s)} s` : 'Inspect wall faces'}</button>}
+        {onAnalyze && (report.frames?.length ?? 0) > 1 && <button type="button" onClick={() => onAnalyze({
+          title: `${label} history · ${wallName(row)}`, evaluateOnOpen: true,
+          spec: { kind: 'wall', boundary: row.boundary, quantity: yPlus ? 'y_plus' : 'shear', history: true,
+            source: { run: source.run, revision: source.revision, artifact: source.artifact } },
+        })}>Plot wall history…</button>}
         {onRefine && <button type="button" onClick={() => onRefine(row.boundary)}>Set local size on this wall…</button>}
         <button type="button" onClick={exportSummary}>Export wall summary CSV</button>
       </div>

@@ -412,9 +412,9 @@ def record_native_wall_results(rows):
         row["scientific"] += (" and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, "
                               "::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct")
         row["interaction"] += " and experiments/p3d/design-review/native-wall-yplus.png"
-        row["limitation"] += (" Native Foundation 13 and 14 post-processing reads the final converged flow fields. "
+        row["limitation"] += (" Native Foundation 13 and 14 post-processing reads converged saved flow fields. "
                               "No-slip wall traction and RANS y+ retain the native face association. "
-                              "Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. "
+                              "Stationary planar channels, MPI transient wall fields and 3D laminar duct evidence. "
                               "Wall maps, time histories and replay for earlier archives remain open.")
 
 
@@ -426,11 +426,13 @@ def record_wall_face_maps(rows):
     for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall",
                 "file:app/core/backends/openfoam/runner.py", "file:app/core/backends/openfoam/dicts.py"):
         row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/native-wall-history.png"
         row["limitation"] = row["limitation"].replace(
             "Wall maps, time histories and replay for earlier archives remain open.",
-            "Saved wall analyses show planar face samples or 3D triangle maps of the final output. "
+            "Saved wall analyses show planar face samples or 3D triangle maps of the chosen output. "
             "An interactive map supports up to 24,000 faces on a selected wall. "
-            "Time histories and replay for earlier archives remain open.")
+            "Weighted histories use per-frame native wall faces and source digests across up to one million face samples. "
+            "Earlier archives retain the final output.")
 
 
 def record_wall_friction(rows):

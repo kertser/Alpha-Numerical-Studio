@@ -238,6 +238,27 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
             wall = result["foam"]["wall"]
             assert wall["status"] == "available" and float(wall["time_directory"]) == 3.
             assert wall["measure_unit"] == "m"
+            assert [entry["time_s"] for entry in wall["frames"]] == [1., 2., 3.]
+            boundary = wall["boundaries"][0]
+            spec = dict(kind="wall", boundary=boundary["boundary"], quantity="shear",
+                        source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"]))
+            history = a.call("evaluate-analysis", spec=dict(spec, history=True))
+            samples = history["samples"]
+            snapshots = [a.call("evaluate-analysis", spec=dict(spec, frame=index)) for index in range(3)]
+            assert [row["coordinate"] for row in samples] == [1., 2., 3.]
+            assert [row["value"] for row in samples] == pytest.approx(
+                [np.average(row["faces"]["values"], weights=row["faces"]["measure"]) for row in snapshots])
+            assert all(row["value"] > 0 for row in samples) and len({row["value"] for row in samples}) == 3
+            assert [row["stress_hash"] for row in snapshots] == [row["native_wall"]["stress_hash"] for row in samples]
+            assert len({row["stress_hash"] for row in snapshots}) == 3
+            assert samples[-1]["value"] == pytest.approx(boundary["shear_Pa"]["mean"])
+            assert history["time_statistics"]["integral"] == pytest.approx(
+                .5*samples[0]["value"] + samples[1]["value"] + .5*samples[2]["value"])
+            friction = a.call("evaluate-analysis", spec=dict(spec, history=True, quantity="friction_velocity"))
+            density = wall["density_kg_m3"]
+            assert [row["value"] for row in friction["samples"]] == pytest.approx([
+                np.average(np.sqrt(np.asarray(row["faces"]["values"])/density), weights=row["faces"]["measure"])
+                for row in snapshots])
         entries = result["series"]
         assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]
         source = result["source"]

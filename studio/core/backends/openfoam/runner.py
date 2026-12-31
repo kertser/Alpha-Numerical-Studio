@@ -473,8 +473,9 @@ class FoamStudy:
         outputs = output_dirs(case, P)
         status, diagnostics = judge_foam(rs, P, outputs, step.label, executable=executable)
         wall_diagnostics = None
+        wall_history = None
         if status == "converged" and P.physics == "spf" and r.study.meta.get("foam_wall_diagnostics"):
-            wall_diagnostics = self._wall_diagnostics(case, P, outputs[-1][1], logs, job, total, step)
+            wall_diagnostics, wall_history = self._wall_diagnostics(case, P, pm, outputs, logs, job, total, step)
         if status != "failed":
             conv = Converter(P, pm, specs, topo, pmap)
             for i, (_t, tdir) in enumerate(outputs, 1):
@@ -482,6 +483,8 @@ class FoamStudy:
         meta = self._meta(P, step, layout, pm, rs, status, diagnostics, combo, val, pname, vi, si, t_start)
         if wall_diagnostics is not None:
             meta["foam"]["wall_diagnostics"] = wall_diagnostics
+        if wall_history is not None:
+            meta["foam"]["wall_history"] = wall_history
         meta.update({"mesh_stats": topo.stats, "comp": comp.tag, "xrefs": {}})
         write_solution_meta(folder, meta)
         with open(os.path.join(folder, "model.json"), "w") as f:
@@ -501,22 +504,36 @@ class FoamStudy:
         self.job += 1
         r.emit("progress", (self.job / total, "Done"))
 
-    def _wall_diagnostics(self, case, P, time_dir, logs, job, total, step):
-        if not any(kind == "wall" for kind, _ in P.bcs.values()):
-            return "no-walls"
+    def _wall_diagnostics(self, case, P, mesh, outputs, logs, job, total, step):
+        no_slip = {f"bnd{boundary}" for boundary, (kind, _) in P.bcs.items() if kind == "wall"}
+        count = sum(patch["nFaces"] for patch in mesh.patches if patch["name"] in no_slip)
+        if not count:
+            return "no-walls", None
         post = self.runtime.get("post_process")
         if not post:
-            return "tool-unavailable"
+            return "tool-unavailable", None
         functions = "(wallShearStress yPlus)" if P.turbulence else "(wallShearStress)"
-        at = os.path.basename(time_dir)
-        command = (f"{shlex.quote(post)} -solver incompressibleFluid -time {shlex.quote(at)} "
-                   f"-funcs {shlex.quote(functions)}")
+        times = [os.path.basename(directory) for _, directory in outputs]
+        last = times[-1:]
+        history = "limit" if len(times) > 1 and count * len(times) > 1_000_000 else None
+
+        def evaluate(selection):
+            command = (f"{shlex.quote(post)} -solver incompressibleFluid -time {shlex.quote(','.join(selection))} "
+                       f"-funcs {shlex.quote(functions)}")
+            verdict = self._run(command, case, logs, job, total, step)
+            return (verdict.returncode == 0 and verdict.ended and not verdict.fatal
+                    and verdict.steps == len(selection) and verdict.time == selection[-1])
+
         self.r.emit("progress", (job / total, "Evaluating native wall quantities"))
-        verdict = self._run(command, case, logs, job, total, step)
-        if verdict.returncode == 0 and verdict.ended and not verdict.fatal and verdict.time == at:
-            return "computed"
+        if len(times) > 1 and history is None:
+            if evaluate(times):
+                return "computed", "computed"
+            history = "postprocess-failed"
+            self.r.emit("warning", f"{step.label}: OpenFOAM wall history did not complete. Trying the final output.")
+        if evaluate(last):
+            return "computed", history
         self.r.emit("warning", f"{step.label}: OpenFOAM wall post-processing did not complete.")
-        return "postprocess-failed"
+        return "postprocess-failed", history
 
     def _run(self, command, case, logs, job, total, step, P: FoamPlan | None = None) -> FoamRunState:
         from ...study_runner import StudyCancelled

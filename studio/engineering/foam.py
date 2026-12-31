@@ -16,11 +16,13 @@ from studio.core.backends.openfoam.polymesh import PolyMesh
 from studio.core.results import Solution, Topology
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
+from studio.core.study_runner import StudyCancelled
 from . import cad, evidence, fields
 from .contracts import Error, digest, encode, require
 
 
 BOUNDARY_FLOW_HISTORY = "work/std1/sol_0_0/boundary-flow.json"
+WALL_FRAME = "wall-frame-{frame:04d}.npz"
 
 
 def installations(manager, config):
@@ -232,6 +234,33 @@ def mesh_check_summary(path):
     return report
 
 
+def archive_wall_history(path, root, solution, mesh, conditions, report, final_faces, turbulent, cancel):
+    frames = []
+    native_fields = ("wallShearStress", "yPlus") if turbulent else ("wallShearStress",)
+    for index, frame in enumerate(solution.frames):
+        if cancel():
+            raise StudyCancelled()
+        output = root/case.time_name(frame.value)
+        try:
+            hashes = {field: digest((output/field).read_bytes()) for field in native_fields}
+            if index == len(solution.frames)-1:
+                require(output.name == report["time_directory"], "frame-mismatch")
+                face_hash = report["face_hash"]
+            else:
+                _, faces = walls.inspect(mesh, conditions, output, solution.sdim, report["density_kg_m3"], turbulent)
+                require(np.array_equal(faces["native_face"], final_faces["native_face"])
+                        and np.array_equal(faces["boundary"], final_faces["boundary"]), "wall-source-mismatch")
+                target = path/WALL_FRAME.format(frame=index)
+                np.savez_compressed(target, **{key: faces[key] for key in ("traction_Pa", "y_plus") if key in faces})
+                face_hash = digest(target.read_bytes())
+        except (ValueError, OSError):
+            continue
+        frames.append(dict(frame=index, time_s=frame.value, time_directory=output.name,
+                           face_hash=face_hash, stress_hash=hashes["wallShearStress"],
+                           **({"y_plus_hash": hashes["yPlus"]} if turbulent else {})))
+    return frames
+
+
 def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
     path = Path(folder)
     sol = Solution(str(path))
@@ -284,6 +313,7 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         report["mesh_check"] = diagnostics
     conditions = report.pop("boundaries")
     wall_status = report.pop("wall_diagnostics", None)
+    wall_history = report.pop("wall_history", None)
     if wall_status is not None:
         wall = dict(status=wall_status, time_directory=last.name)
         if wall_status == "computed":
@@ -296,6 +326,11 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                 np.savez_compressed(face_archive, **faces)
                 wall = dict(summary, utility_hash=intent["profile"]["foamPostProcess"],
                             face_hash=digest(face_archive.read_bytes()))
+                if wall_history == "computed":
+                    wall["frames"] = archive_wall_history(path, root, sol, pm, conditions, wall, faces,
+                                                         turbulence != "laminar", cancel)
+                elif wall_history:
+                    wall["history_issue"] = wall_history
         report["wall"] = wall
     depth, patches = boundary_flow_patches(pm, conditions, sol.sdim)
     if (last/"phi").is_file():

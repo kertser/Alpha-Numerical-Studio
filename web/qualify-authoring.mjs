@@ -1201,7 +1201,9 @@ try {
     await page
       .locator('.legend')
       .getByText(
-        magnet
+        foam
+          ? /^(?:mPa|Pa)$/
+          : magnet
           ? skin || ac
             ? 'Wb/m'
             : 'T'

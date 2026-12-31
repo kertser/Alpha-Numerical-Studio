@@ -31,6 +31,8 @@ export type WallAnalysisReport = {
   measure_unit: 'm' | 'm^2'
   face_hash: string
   utility_hash: string
+  stress_hash?: string
+  y_plus_hash?: string | null
   time_directory: string
   count: number
   axis: 0 | 1 | null
@@ -70,6 +72,18 @@ export function WallAnalysisForm({ client, spec, change }: {
     ? <p role="status">{error}</p> : <small role="status">Opening wall data…</small>
   const wall = report.boundaries.find(row => row.boundary === spec.boundary)
   return <>
+    {!!report.frames?.length && <EngineeringField label="Wall output">
+      <select value={spec.history ? 'history' : spec.frame ?? 'final'} onChange={event => {
+        const output = event.target.value
+        change({ ...spec, history: output === 'history',
+          frame: output === 'final' || output === 'history' ? undefined : Number(output),
+          plot_scale: output === 'history' ? spec.plot_scale : undefined })
+      }}>
+        <option value="final">Final saved output</option>
+        {report.frames.map(frame => <option key={frame.frame} value={frame.frame}>{describe(frame.time_s)} s</option>)}
+        {report.frames.length > 1 && <option value="history">History · weighted mean</option>}
+      </select>
+    </EngineeringField>}
     <EngineeringField label="Wall boundary">
       <select value={spec.boundary} onChange={event => {
         const boundary = Number(event.target.value)
@@ -128,6 +142,7 @@ export function WallAnalysisPlot({ report }: { report: WallAnalysisReport }) {
   return <>
     <PropertyFacts rows={[
       ['Wall', [report.label, `Boundary ${report.boundary}`].filter(Boolean).join(' · ')],
+      ...(report.stress_hash ? [['Saved time', report.time_directory + ' s']] as [string,string][] : []),
       ['Measure', reading(report.measure, measure) + ` · ${report.count} faces`],
       ['Minimum', reading(report.statistics.minimum * scale, unit)],
       ['Weighted mean', reading(report.statistics.mean * scale, unit)],

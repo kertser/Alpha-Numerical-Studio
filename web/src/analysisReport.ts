@@ -95,6 +95,8 @@ export type SeriesReport = {
   xyz_m?: number[]
   expression?: NodalExpression
   native_flow?: { label: string; unit: string; boundaries: number[]; labels: (string | null)[]; checksum: string }
+  native_wall?: { label: string; unit: string; boundary: number; boundary_label: string | null;
+    measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number }
   thermal_reaction?: { label: string; unit: 'W' | 'J'; boundaries: number[] }
   method: string
   integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
@@ -105,6 +107,7 @@ export type SeriesReport = {
     expression?: NodalExpression
     native_time?: string
     native_inputs?: { p: string; phi: string }
+    native_wall?: { face_hash: string; stress_hash: string; y_plus_hash?: string }
     heat_reaction?: { outward_W: number; checksum: string }
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
@@ -257,8 +260,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
-    const unit = report.thermal_reaction?.unit ?? report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
-    const label = report.thermal_reaction?.label ?? report.native_flow?.label ??
+    const wall = report.native_wall
+    const unit = wall?.unit ?? report.thermal_reaction?.unit ?? report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
+    const label = wall?.label ?? report.thermal_reaction?.label ?? report.native_flow?.label ??
       (report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value')
     const probes = [report, ...(report.probes ?? [])]
     const stats = probes.some(p => !!p.time_statistics)
@@ -267,6 +271,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         `${label} (${report.phasor==='phase'?'°':unit})`,
         ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
+            : wall ? ['Wall boundary', 'Wall label', 'Wall measure', 'Measure unit', 'Reference speed (m/s)',
+              'Native time directory', 'Wall faces SHA-256', 'wallShearStress SHA-256', 'yPlus SHA-256', 'foamPostProcess SHA-256']
             : report.thermal_reaction ? ['Boundary IDs', 'Solver reaction (W)', 'Nodal reaction SHA-256'] : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
         ...(report.expression ? formulaHeadings : []),
@@ -281,7 +287,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
           sample.source?.evaluation?.checksum] : report.native_flow ? [report.native_flow.boundaries.join(' '),
             report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,
-            report.native_flow.checksum] : report.thermal_reaction ? [report.thermal_reaction.boundaries.join(' '),
+            report.native_flow.checksum] : wall ? [wall.boundary, wall.boundary_label, wall.measure, wall.measure_unit,
+              wall.reference_speed_m_s, sample.native_time, sample.native_wall?.face_hash, sample.native_wall?.stress_hash,
+              sample.native_wall?.y_plus_hash, wall.utility_hash] : report.thermal_reaction ? [report.thermal_reaction.boundaries.join(' '),
               sample.heat_reaction?.outward_W, sample.heat_reaction?.checksum] : xyz_m ?? []),
         sample.issue, sample.source?.field_hash,
         ...(report.expression ? formulaCells(sample.expression) : []),
@@ -384,6 +392,8 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     : report.kind === 'wall'
     ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision} · Output ${escape(report.time_directory)}<br>` +
       `Artifact <code>${escape(report.source.artifact)}</code><br>Wall faces SHA-256 <code>${escape(report.face_hash)}</code><br>` +
+      (report.stress_hash ? `wallShearStress SHA-256 <code>${escape(report.stress_hash)}</code><br>` : '') +
+      (report.y_plus_hash ? `yPlus SHA-256 <code>${escape(report.y_plus_hash)}</code><br>` : '') +
       `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
     : [a, b].filter((s) => s !== undefined).map((s, i) =>
     `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
@@ -492,7 +502,8 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       'Total (' + report.unit + ')', 'Standard error (' + report.unit + ')', 'Query JSON'] :
       report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
       'Share SHA-256', 'Query JSON'] : report.kind === 'wall' ? ['Method', 'Run', 'Revision', 'Artifact',
-      'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256', 'Query JSON'] :
+      'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256',
+      ...(report.stress_hash ? ['wallShearStress SHA-256', 'yPlus SHA-256'] : []), 'Query JSON'] :
       ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
     const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
@@ -500,7 +511,8 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
       report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] :
       report.kind === 'wall' ? [report.method, report.source.run, report.source.revision, report.source.artifact,
-      report.time_directory, report.face_hash, report.utility_hash, JSON.stringify(spec)] :
+      report.time_directory, report.face_hash, report.utility_hash,
+      ...(report.stress_hash ? [report.stress_hash, report.y_plus_hash] : []), JSON.stringify(spec)] :
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]

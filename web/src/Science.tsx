@@ -3317,6 +3317,7 @@ export function Science({
                         )}
                         {inResults && result.foam.wall && result.source && (
                           <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}
+                            frame={series ? frame : undefined}
                             onAnalyze={onAnalyze}
                             onRefine={!locked && !running && !planar && info.ready && !building && !!info.inventory &&
                               info.solver?.solver === 'openfoam' && job.intent.topology === info.inventory &&

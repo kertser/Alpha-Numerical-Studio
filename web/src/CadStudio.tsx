@@ -181,6 +181,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         doseView?: { run: string; artifact: string; view: DoseView }
         optical?: { run: string; artifact: string; view: OpticalView }
         analysisVisible?: boolean
+        analysisOpenInResults?: boolean
         analysis?: AnalysisBookmark
         lesson?: LessonProgress
         circuitView?: CircuitView
@@ -190,6 +191,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   ).cadDisplay
   const stored = previousDisplay?.project === initial.project ? previousDisplay : undefined
+  const restoreAnalysis = stored?.analysisOpenInResults === true && !!stored.analysisVisible && !!stored.analysis
   const currentPreference = useRef<string | undefined>(undefined)
   const savedPreference = useRef(client.prefs.layout)
   const savingPreference = useRef<{ payload: string; request: Promise<unknown> } | undefined>(undefined)
@@ -233,7 +235,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const numbers = (xs: number[]) => tuple(xs, format)
   const [snap, setSnap] = useState(initial),
     [focus, select] = useState(() => {
-      if (restoredReport || (restored && stored?.showResult !== false)) {
+      if (restoreAnalysis || restoredReport || (restored && stored?.showResult !== false)) {
         const results = initial.nodes.find(n => n.kind === 'results')
         if (results) return results.node
       }
@@ -247,7 +249,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const treeNodes = useMemo(() => snap.nodes.map((entry, i) =>
     i === 0 && entry.label === 'Untitled' ? { ...entry, label: projectTitle } : entry
   ), [snap.nodes, projectTitle])
-  const [scientific, openScience] = useState<Context | undefined>(restoredReport || (restored && stored?.showResult !== false) ? { area: 'Results' } : undefined)
+  const [scientific, openScience] = useState<Context | undefined>(
+    restoreAnalysis || restoredReport || (restored && stored?.showResult !== false) ? { area: 'Results' } : undefined)
   const [hiddenSymbols, hideSymbols] = useState<string[]>([])
   const [showSymbols, setShowSymbols] = useState(true)
   const [symbolDensity, setSymbolDensity] = useState(5)
@@ -296,6 +299,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [analysisDock, setAnalysisDock] = useState<{ visible: boolean; incoming?: AnalysisDraft } | undefined>(
     () => stored?.analysisVisible ? { visible: true } : undefined,
   )
+  function rememberAnalysisBookmark(bookmark?: AnalysisBookmark, persist = false) {
+    rememberAnalysis(bookmark)
+    const payload = currentPreference.current
+    if (!persist || !payload) return
+    const layout = JSON.parse(payload) as { cadDisplay?: { analysis?: AnalysisBookmark; analysisVisible?: boolean;
+      analysisOpenInResults?: boolean } }
+    if (!layout.cadDisplay) return
+    layout.cadDisplay.analysis = bookmark
+    layout.cadDisplay.analysisVisible = analysisDock?.visible
+    layout.cadDisplay.analysisOpenInResults = analysisDock?.visible && scientific?.area === 'Results'
+    const updated = JSON.stringify(layout)
+    if (new TextEncoder().encode(updated).length > 32768) return
+    currentPreference.current = updated
+    return flushPreference().catch(issue)
+  }
   const [draftVersion, resetDraft] = useState(0)
   const [closing, askClose] = useState(false)
   const [removal, removeInput] = useState<{ node: string; label: string; revision: number; effects?: string[] }>()
@@ -353,7 +371,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   const [asset, showAsset] = useState<Layer | undefined>(stored?.showResult === false ? undefined : restored?.layer)
-  const [active, setActive] = useState<Panel>(asset || restoredReport ? 'view' : guide && !client.prefs.layout ? 'help' : 'inspect')
+  const [active, setActive] = useState<Panel>(
+    restoreAnalysis ? 'data' : asset || restoredReport ? 'view' : guide && !client.prefs.layout ? 'help' : 'inspect')
   const [error, fail] = useState(''),
     [logs, log] = useState<string[]>([]),
     [busy, wait] = useState(false),
@@ -916,6 +935,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       ),
     )
     const flowPreference = { project: initial.project, flowDrafts: flowEdits, analysisVisible: analysisDock?.visible,
+      analysisOpenInResults: analysisDock?.visible && scientific?.area === 'Results',
       analysis, circuitView, responseView, nativeMeshReference, lesson: lesson ?? stored?.lesson }
     const payload = JSON.stringify({
       ...common,
@@ -5082,7 +5102,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               <div hidden={!!analysisDock?.visible}>{measurements}</div>
               {analysisDock && <div className="analysis-panel" hidden={!analysisDock.visible}>
                 <AnalysisWorkbench client={client} incoming={analysisDock.incoming}
-                  initial={analysis} remember={rememberAnalysis} onSaved={() => refreshAnalyses(value => value+1)}
+                  initial={analysis} remember={rememberAnalysisBookmark} onSaved={() => refreshAnalyses(value => value+1)}
                   visible={analysisDock.visible && !parkedAnalysis && !layout.hidden.includes('data')}
                   showFrame={(source) => {
                   if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
