@@ -105,6 +105,7 @@ const catalogue = new Map<string, Description>([
   ['displacement_phasor', ['Displacement phasor', 'solid.dispAmp', 'harmonic complex amplitude phase RMS']],
   ['solid_velocity_phasor', ['Structural velocity phasor', 'solid.v', 'harmonic vibration speed complex peak phase RMS']],
   ['solid_acceleration_phasor', ['Structural acceleration phasor', 'solid.a', 'harmonic vibration complex peak phase RMS']],
+  ['elastic_stress_phasor', ['Elastic stress phasor', 'solid.sigma', 'harmonic tensor von Mises complex peak phase RMS']],
   ['kinetic_energy', ['Turbulent kinetic energy', 'spf.k', 'k turbulence']],
   ['dissipation_rate', ['Turbulent dissipation rate', 'spf.ep', 'epsilon ε turbulence']],
   ['phis', ['Electrode potential', 'cd.phis', 'voltage']],

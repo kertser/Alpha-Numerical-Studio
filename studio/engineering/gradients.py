@@ -28,7 +28,8 @@ def recovered_gradient(nodes, cells, values):
     derivatives = shape_gradients(dimension, quadratic)
     if len(derivatives) != cells.shape[1]:
         raise ValueError("Expected a linear or quadratic simplex.")
-    total = np.zeros((len(nodes), min(dimension, values.shape[1]), dimension))
+    total = np.zeros((len(nodes), min(dimension, values.shape[1]), dimension),
+                     dtype=np.result_type(np.float64, values.dtype))
     weights = np.zeros(len(nodes))
     for start in range(0, len(cells), 2048):
         ids = cells[start:start+2048]
@@ -79,6 +80,6 @@ def on_simplices(sol, values, domain=None):
             return None
         if ids is None:
             return gradient
-        padded = np.zeros((len(nodes), *gradient.shape[1:]))
+        padded = np.zeros((len(nodes), *gradient.shape[1:]), dtype=gradient.dtype)
         padded[ids] = gradient
         return padded

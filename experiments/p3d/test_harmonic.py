@@ -1,5 +1,6 @@
 """3D axial response using the legacy damped phasor benchmark and tolerances."""
 import base64
+import cmath
 
 import numpy as np
 import pytest
@@ -7,7 +8,7 @@ import pytest
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error
 from studio.engineering.service import Service
-from tests.test_solid_dynamics import FREQS, F1, ALPHA, BETA, exact_tip
+from tests.test_solid_dynamics import FREQS, F1, ALPHA, BETA, E, F, RHO, exact_tip
 from web.scene import Scene, render_data
 
 
@@ -82,6 +83,26 @@ def test_rod(tmp_path):
                             d["hash"] for d in saved["fields"] if d["name"] == key)
                     sample = a.call("spatial-samples", **source, start_m=spec["start_m"])["samples"][0]
                     assert sample["value"] == pytest.approx(motion["samples"][0]["complex"]["amplitude"], rel=1e-9)
+                stress = next(r for r in row["fields"] if r["name"] == "elastic_stress_phasor")
+                stress_spec = dict(spec, source=dict(spec["source"], field=stress["name"], checksum=stress["hash"],
+                                                    name="Peak elastic von Mises stress"),
+                                   start_m=[.5, .025, .025], phasor_axis="xx")
+                with pytest.raises(Error, match="analysis-phasor-source"):
+                    a.call("evaluate-analysis", spec=dict(stress_spec, phasor_axis="x"))
+                with pytest.raises(Error, match="analysis-phasor-source"):
+                    a.call("evaluate-analysis", spec=dict(spec, phasor_axis="xx"))
+                axial = a.call("evaluate-analysis", spec=stress_spec)["samples"]
+                mises = a.call("evaluate-analysis", spec=dict(stress_spec, phasor=None,
+                               phasor_axis=None, phasor_view=None))["samples"]
+                assert stress["unit"] == "Pa" and stress["native"] == field["native"]
+                for normal, equivalent, hz in zip(axial, mises, FREQS, strict=True):
+                    omega = 2*np.pi*hz
+                    stiffness = 1 + 1j*omega*BETA
+                    k = cmath.sqrt(RHO*(omega**2 - 1j*omega*ALPHA)/(E*stiffness))
+                    exact = F*cmath.cos(.5*k)/(stiffness*cmath.cos(k))
+                    native = complex(normal["complex"]["real"], normal["complex"]["imaginary"])
+                    assert abs(native-exact) <= 4e-4*abs(exact)
+                    assert equivalent["value"] == pytest.approx(abs(exact), rel=4e-4)
             tips = []
             for start in range(0, stats["total"], 1024):
                 samples = a.call("native-samples", **query, frame=i, start=start,
@@ -120,3 +141,25 @@ def test_motion_vector_peak():
     values = {name: column for name, column, _ in nodal_columns(record, arrays, np.zeros((3, 3)))}
     np.testing.assert_allclose(values["Peak vector norm"], [3., 5., 0.])
     np.testing.assert_allclose(values["Vector RMS"], [3., 5./np.sqrt(2), 0.])
+
+
+def test_elastic_equivalent_stress_with_phase_difference():
+    from studio.engineering.harmonic import PEAK, RMS, stress_equivalents
+
+    normal = 100.
+    shear = 80./np.sqrt(3)
+    # Phase-shifted axial and shear stresses never attain their peaks together.
+    packed = np.array([[normal, 0., 0., 0., 0., 0., 0., 0., 0., shear, 0., 0.],
+                       [1e9, 1e9, 1e9, 0., 0., 0., -2e9, -2e9, -2e9, 0., 0., 0.]])
+    values = stress_equivalents(packed)
+    np.testing.assert_allclose(values[PEAK], [100., 0.])
+    np.testing.assert_allclose(values[RMS], [np.sqrt((normal**2 + 3*shear**2)/2), 0.])
+
+    # General phase offsets, using direct evaluation of the physical tensor over a cycle.
+    unaligned = np.array([[40., -7., 25., -12., 23., 20., -2., 44., 9., -53., -1., 21.]])
+    phase = np.linspace(0, 2*np.pi, 65536, endpoint=False)
+    xx, yy, zz, xy, yz, xz = unaligned[0, :6, None]*np.cos(phase) - unaligned[0, 6:, None]*np.sin(phase)
+    reference = ((xx-yy)**2 + (yy-zz)**2 + (zz-xx)**2)/2 + 3*(xy**2 + yz**2 + xz**2)
+    measures = stress_equivalents(unaligned)
+    assert measures[PEAK][0] == pytest.approx(np.sqrt(reference.max()), rel=1e-8)
+    assert measures[RMS][0] == pytest.approx(np.sqrt(reference.mean()))

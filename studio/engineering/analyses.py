@@ -235,9 +235,7 @@ def inputs(db, spec, project):
         require(frequencies[0] > 0, "analysis-series-axis")
     if spec.phasor or spec.phasor_axis or spec.phasor_view:
         require(spec.phasor and spec.history_axis == "frequency" and
-                ((spec.source.field in ("acoustic_phasor", "az_phasor", "incident_phasor", "scattered_phasor") and spec.phasor_axis is None)
-                 or (spec.source.field in fields.PHASOR_VECTORS
-                     and spec.phasor_axis is not None)),
+                spec.phasor_axis in fields.phasor_components(spec.source.field),
                 "analysis-phasor-source")
     if spec.history_axis:
         require(spec.end_m is None and spec.reference is None, "analysis-series-location")

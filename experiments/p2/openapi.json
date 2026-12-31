@@ -8546,7 +8546,13 @@
                 "enum": [
                   "x",
                   "y",
-                  "z"
+                  "z",
+                  "xx",
+                  "yy",
+                  "zz",
+                  "xy",
+                  "yz",
+                  "xz"
                 ],
                 "type": "string"
               },

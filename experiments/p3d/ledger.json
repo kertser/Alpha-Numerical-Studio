@@ -3631,7 +3631,7 @@
     "studio/engineering/science.py",
     "web/src/OutputSchedule.tsx"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Harmonic stress remains open. Study shows the committed schedule and a submitted run retains its schedule."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result. Study shows the committed schedule and a submitted run retains its schedule."
   },
   "node:study.explicit": {
    "main": {
@@ -15465,7 +15465,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Harmonic stress remains open."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result."
   },
   "node:physics.solid": {
    "main": {
@@ -21816,7 +21816,7 @@
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Harmonic stress remains open."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result."
   },
   "feature:plate.lemm": {
    "main": {
@@ -33324,7 +33324,7 @@
     "web/src/Dataset.tsx",
     "web/src/profileLocation.ts"
    ],
-   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. This includes structural displacement, velocity and acceleration on a fixed 3D solid. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. This includes structural displacement, velocity, acceleration and the six elastic stress components on a qualified fixed 3D solid. Peak and RMS von Mises are real cycle metrics. Parameter-response and global plots remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
   },
   "register:L11": {
    "r0": {

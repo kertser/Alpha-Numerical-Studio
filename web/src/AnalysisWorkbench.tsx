@@ -138,12 +138,16 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
         probe_index: reset ? undefined : spec.probe_index, probe_view: reset ? undefined : spec.probe_view })
     }
     const electromagnetic = magneticVector(spec.source.field)
+    const tensor = spec.source.field === 'elastic_stress_phasor'
     const vector = electromagnetic || ['displacement_phasor', 'solid_velocity_phasor', 'solid_acceleration_phasor',
       'acoustic_velocity'].includes(spec.source.field)
-    const component = spec.phasor_axis ?? (['x', 'y', 'z'] as const).find(axis =>
+    const components = tensor ? (['xx', 'yy', 'zz', 'xy', 'yz', 'xz'] as const)
+      : vector ? (['x', 'y', 'z'] as const) : []
+    const component = spec.phasor_axis ?? components.find(axis =>
       [`Re ${axis}`, `Im ${axis}`, `${axis} amplitude`].includes(spec.source.name)
-    ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : 'x')
-    const harmonic = spec.history_axis === 'frequency' && (vector || ['acoustic_phasor', 'az_phasor', 'incident_phasor', 'scattered_phasor'].includes(spec.source.field))
+    ) ?? (spec.source.field === 'current_density_phasor' ? 'z' : components[0])
+    const harmonic = spec.history_axis === 'frequency' && (components.length > 0 ||
+      ['acoustic_phasor', 'az_phasor', 'incident_phasor', 'scattered_phasor'].includes(spec.source.field))
     return <>
       {control}
       <Position unit={unit} name={extra.length ? 'Probe A' : 'Position'} point={spec.start_m}
@@ -167,7 +171,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           : 'Interpolate the selected nodal quantity.'}>
           <select value={spec.phasor ?? ''} onChange={(event) => {
             const phasor = (event.target.value || undefined) as ProfileAnalysis['phasor']
-            change({...spec, phasor, phasor_view: phasor ? spec.phasor_view : undefined, phasor_axis: phasor && vector ? component : undefined})
+            change({...spec, phasor, phasor_view: phasor ? spec.phasor_view : undefined, phasor_axis: phasor ? component : undefined})
           }}>
             <option value="">Selected nodal quantity</option>
             <option value="amplitude">Peak amplitude</option>
@@ -177,9 +181,10 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
             <option value="imaginary">Imaginary part</option>
           </select>
         </EngineeringField>
-        {vector && spec.phasor && <EngineeringField label={spec.source.field === 'displacement_phasor' ? 'Displacement component' : 'Field component'}>
+        {components.length > 0 && spec.phasor && <EngineeringField label={tensor ? 'Stress component' :
+          spec.source.field === 'displacement_phasor' ? 'Displacement component' : 'Field component'}>
           <select value={component} onChange={e=>change({...spec,phasor_axis:e.target.value as ProfileAnalysis['phasor_axis']})}>
-            {['x','y','z'].map(axis=><option key={axis} value={axis}>{axis.toUpperCase()}</option>)}
+            {components.map(axis=><option key={axis} value={axis}>{axis.toUpperCase()}</option>)}
           </select>
         </EngineeringField>}
       </>}

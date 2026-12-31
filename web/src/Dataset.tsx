@@ -1032,6 +1032,11 @@ export function DatasetView({
             {field.name === 'solid_velocity_phasor' ? 'v = iωU' : 'a = −ω²U'} from archived displacement, exp(+iωt).
             Vector peak and RMS cover one full cycle. Use a component for phase.
           </p>}
+          {field.name === 'elastic_stress_phasor' && <p>
+            Small-strain elastic stress from archived displacement and isotropic moduli.
+            The von Mises peak and RMS cover one cycle. The recovered stress excludes the viscous contribution.
+            Check mesh convergence near load and constraint edges.
+          </p>}
           {['active_intensity', 'reactive_intensity'].includes(field.name) && <p>
             {field.name === 'active_intensity' ? 'Real' : 'Imaginary'} part of ½ p v*.
             Select a signed component to check direction. Magnitude has no sign.

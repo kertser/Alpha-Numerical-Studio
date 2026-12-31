@@ -491,6 +491,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.evaluation.field === 'solid_velocity_phasor' && (s.quantity.unit !== 'm/s' || s.quantity.study !== 'freq')) ||
           ((s.quantity.unit === 'm/s^2') !== (s.evaluation.field === 'solid_acceleration_phasor')) ||
           (s.evaluation.field === 'solid_acceleration_phasor' && s.quantity.study !== 'freq') ||
+          (s.evaluation.field === 'elastic_stress_phasor' &&
+            (s.quantity.unit !== 'Pa' || s.quantity.study !== 'freq' || !s.evaluation.derived)) ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
           (s.quantity.unit === '1/s' && !['strain_rate', 'velocity_divergence', 'vorticity', 'vorticity_z', 'vorticity_theta', 'omega'].includes(s.evaluation.field)) ||
           ![
