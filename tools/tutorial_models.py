@@ -478,14 +478,16 @@ TUTORIALS = {
         "vent-panel", "Intermediate", "Engineering tutorials",
     ),
     "flow-cell": Tutorial(
-        "UV flow cell", "Flow, particles and ray optics", "OpenFOAM 14 and spectral tracing", 25,
+        "UV flow cell", "Flow, particles and ray optics", "OpenFOAM 14 and spectral tracing", 35,
         "Estimate radiant exposure in a water-filled flow cell. A central support splits the flow under a UV "
         "window. Compare residence times and the contribution of each wavelength. The optical coefficients "
         "are illustrative. This exercise makes no prediction of chemical or biological response.",
         "In the reference run 15 of 16 particles reached the outlet. One stagnated. The recovered mean was "
         "27.3 s. The lower detector collected 86 mW. At full power the mean outlet exposure was about "
         "5.01 kJ/m², including 2.94 at 254 nm and 2.08 at 280 nm. A small sample illustrates the workflow. "
-        "Check mesh and release convergence before drawing design conclusions.",
+        "Check mesh and release convergence before drawing design conclusions. With the same tracks, the lower "
+        "window gives 4.97 kJ/m² and the 20 s transition gives 4.99 kJ/m². Particle 11 in the plot (ID 10 in CSV) "
+        "changes from 7.22 to 6.57 kJ/m² between the two stationary cases.",
         ("Inspect the paired passages and 6 mm depth. In Study check the 16 flux-weighted inlet releases.",
          "Solve with OpenFOAM Foundation 14. In Results inspect the particle paths and outlet recovery.",
          "In Fields & probes open Tutorial plot · Twin passages. The slice at Z = 3 mm cuts through "
@@ -501,7 +503,12 @@ TUTORIALS = {
          "Switch to 254 nm and check the same threshold. The stopped particle is outside both denominators.",
          "Compare outlet distributions. Select 254 nm and open a particle history. Compare the two curves, then inspect Interval fluence rate. Check the stopped particle separately.",
          "Keep both archives. Set Source power to Time schedule and use 50% at every time. Recalculate exposure "
-         "and check that both bands halve while travel times stay fixed."),
+         "and check that both bands halve while travel times stay fixed.",
+         "Use Undo to restore the flow setup. In Particle radiant exposure select the saved trajectories, choose Lower window "
+         "and apply tutorial illumination. Solve the second ray study on the same geometry and optical mesh.",
+         "Select Upper UV window at 0 s, switch Source power to Interpolate archived optical states, and choose Lower UV window at 20 s. "
+         "Calculate exposure and compare both stationary runs with the transition at identical particle IDs. "
+         "The residence-time distribution remains the same. The two windows illuminate opposite sides of each path."),
         "flow-cell", "Advanced", "Engineering tutorials",
     ),
     "labyrinth": Tutorial(

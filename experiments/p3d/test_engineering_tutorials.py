@@ -832,6 +832,8 @@ def test_flow_cell(tmp_path):
         detector, = report["detectors"]
         assert detector["area_m2"] == pytest.approx(521e-6)
         assert detector["power"] == pytest.approx(.086, abs=.001)
+        upper, = report["sources"]
+        assert upper["label"] == "Upper UV window"
         inputs = dict(flow=flow["run"], optical=light["run"])
         dose = run_job(a, "particle-dose", **inputs)["result"]["dose"]
         obs = dose["observations"]
@@ -849,6 +851,12 @@ def test_flow_cell(tmp_path):
         a.call("model-history", base=a.base, key=uid(), direction="undo")
         a.refresh()
         assert a.science()["study"] == study["study"]
+        assert {item["run"] for item in a.call("dose-inputs")} == set(inputs.values())
+        a.edit("add-ray-analysis", window=dict(window, side="lower"))
+        lower = a.science()
+        assert lower["inventory"] == study["inventory"] and not lower["diagnostics"]
+        assert any(row["label"] == "Lower UV window" for row in lower["rows"])
+        assert any(row["label"] == "Upper window detector" for row in lower["rows"])
         assert {item["run"] for item in a.call("dose-inputs")} == set(inputs.values())
 
 

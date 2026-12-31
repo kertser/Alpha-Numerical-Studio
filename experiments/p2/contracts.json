@@ -12643,6 +12643,15 @@
           "title": "Seed",
           "type": "integer"
         },
+        "side": {
+          "default": "upper",
+          "enum": [
+            "upper",
+            "lower"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
         "threads": {
           "enum": [
             1,

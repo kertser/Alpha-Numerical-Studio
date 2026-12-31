@@ -19,7 +19,9 @@ def candidates(db):
         json_extract(result,'$.optical.wavelengths_nm') AS wavelengths_nm,
         json_extract(result,'$.optical.edges_nm') AS band_edges_nm,
         json_extract(result,'$.optical.mesh_hash') AS mesh_hash,
-        json_extract(result,'$.optical.batches') AS batches
+        json_extract(result,'$.optical.batches') AS batches,
+        CASE WHEN json_array_length(result,'$.optical.sources') = 1
+            THEN json_extract(result,'$.optical.sources[0].label') END AS source_label
         FROM jobs WHERE status='completed' AND op='solve'
         AND (json_type(result,'$.trajectory') = 'object' OR json_type(result,'$.optical') = 'object')
         ORDER BY rowid DESC""")

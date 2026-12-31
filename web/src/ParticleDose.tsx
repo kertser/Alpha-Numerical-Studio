@@ -14,6 +14,7 @@ type Source = {
   run: string; rev: number; kind: 'flow' | 'optical'; topology: string
   wavelengths_nm?: number[]; band_edges_nm?: number[] | null
   mesh_hash?: string | null; batches?: number | null
+  source_label?: string | null
 }
 export type DoseSelection = {
   flow: string; optical: string
@@ -30,6 +31,8 @@ const powerRows = (schedule: NonNullable<PowerSchedule>): PowerRow[] => schedule
 }))
 const bandLabel = (band: number, wavelength: number, edges?: number[] | null) =>
   `${edges ? `${value(edges[band])}–${value(edges[band+1])}` : value(wavelength)} nm`
+const opticalLabel = (source: Source) =>
+  [source.source_label, `Optical revision ${source.rev}`, source.run.slice(0,8)].filter(Boolean).join(' · ')
 type Band = {
   exposure_J_m2: (number | null)[]
   standard_error_J_m2: (number | null)[]
@@ -80,6 +83,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   const [bandDrafts, setBandDrafts] = useState<Record<string, Record<number, BandDraft>>>({})
   const [chosenBand, chooseBand] = useState(0)
   const [frames, editFrames] = useState<FrameDraft[]>([{ optical: '', time: '' }])
+  const [windowSide, chooseWindow] = useState<NonNullable<WindowIllumination['side']>>('upper')
   const power = mode === 'common' ? parsePower(points) : {}
   const [sources, setSources] = useState<Source[]>([])
   const [error, setError] = useState('')
@@ -166,7 +170,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
             <EngineeringField stacked label={mode === 'frames' ? 'Optical field at 0 s' : 'Stationary optical field'}>
               <select value={trace?.run || ''} disabled={!flow} onChange={(e) => choose({ ...selection, optical: e.target.value })}>
                 <option value="">Choose a ray tracing result</option>
-                {traces.map((source) => <option key={source.run} value={source.run}>Optical revision {source.rev} · {source.run.slice(0,8)}</option>)}
+                {traces.map((source) => <option key={source.run} value={source.run}>{opticalLabel(source)}</option>)}
               </select>
             </EngineeringField>
             {trace && <>
@@ -189,7 +193,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
                       i === index ? {...item, optical: event.target.value} : item))}>
                       <option value="">Choose a ray tracing result</option>
                       {compatible.map(source => <option key={source.run} value={source.run}>
-                        Optical revision {source.rev} · {source.run.slice(0, 8)}
+                        {opticalLabel(source)}
                       </option>)}
                     </select>
                   </EngineeringField>
@@ -227,15 +231,21 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
             {!error && flow && !traces.length && <p>Calculate a spectral ray trace on the matching geometry.</p>}
             <button className="primary" type="submit" disabled={!flow || !trace || !!power.error || !!spectralError || !framesValid}>Calculate exposure</button>
           </fieldset>
-          {configureOptics && flow && !traces.length && (
+          {configureOptics && flow && (windowBuild || !traces.length) && (
             flow.topology !== inventory
               ? <p>The current geometry differs from this flow result. Choose a matching flow or restore its geometry.</p>
               : <div>
                 <p>Ray analysis replaces the active flow setup. Undo restores it. Saved flow results remain available.</p>
                 {windowBuild && <>
-                  <p>Illuminate the upper window with 100 mW at 254 and 280 nm. Measure escaping power at the base.</p>
-                  <button className="primary" type="button" disabled={locked} onClick={() => configureOptics({
-                    build: windowBuild, power: '100[mW]', refractive_index: '1.33',
+                  <EngineeringField label="Illuminated window" hint="100 mW at 254 and 280 nm. The opposite window collects escaping power.">
+                    <select value={windowSide} disabled={locked} onChange={event =>
+                      chooseWindow(event.target.value === 'lower' ? 'lower' : 'upper')}>
+                      <option value="upper">Upper window</option>
+                      <option value="lower">Lower window</option>
+                    </select>
+                  </EngineeringField>
+                  <button className={traces.length ? undefined : 'primary'} type="button" disabled={locked} onClick={() => configureOptics({
+                    build: windowBuild, power: '100[mW]', refractive_index: '1.33', side: windowSide,
                     packets: 80000, batches: 8, seed: 12, threads: 2, mesh_size: 2, grid: [20, 10, 3],
                     lines: [
                       { wavelength_nm: 254, weight: .6, absorption_per_m: 30 },

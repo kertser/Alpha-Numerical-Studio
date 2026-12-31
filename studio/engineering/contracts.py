@@ -380,6 +380,7 @@ class WindowIllumination(OpticalParameters):
     build: Hash
     power: Expression
     refractive_index: Expression
+    side: Literal["upper", "lower"] = "upper"
 
 
 class RayAnalysis(Record):

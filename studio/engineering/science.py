@@ -1053,11 +1053,13 @@ def configure_windows(state, model, scope, window):
 
     def apply(kind, numbers, **fields):
         request = Assignment(op="assign", build=window.build, kind=kind, numbers=numbers, fields=fields)
-        assign(state, model, scope, request, None)
+        return assign(state, model, scope, request, None)
 
     apply("optics.medium", [], n=window.refractive_index, scattering="0[1/m]", g="0")
-    apply("optics.surfsrc", face(bounds[5]), power=window.power)
-    apply("optics.detector", face(bounds[2]))
+    entry, exit = (5, 2) if window.side == "upper" else (2, 5)
+    other = "Lower" if window.side == "upper" else "Upper"
+    apply("optics.surfsrc", face(bounds[entry]), power=window.power).label = window.side.capitalize() + " UV window"
+    apply("optics.detector", face(bounds[exit])).label = other + " window detector"
     settings = OpticalParameters.model_validate(window.model_dump(include=set(OpticalParameters.model_fields)))
     optical.configure(model.studies()[0].child("study.raytrace"), settings)
 

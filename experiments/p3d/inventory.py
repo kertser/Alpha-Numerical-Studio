@@ -1472,10 +1472,11 @@ def record_panel(rows):
 def record_flow_cell(rows):
     for key in ("node:results.dose", "node:particle.outlet", "file:tools/dev_manager.py"):
         row = rows[key]
-        row["implementation"] += ["web/src/ExposurePairs.tsx", "studio/core/backends/openfoam/convert.py"]
+        row["implementation"] += ["web/src/ExposurePairs.tsx", "studio/core/backends/openfoam/convert.py", "web/src/ParticleDose.tsx"]
         row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_flow_cell"
-        row["interaction"] += " and experiments/p3d/design-review/pairs-compact.png"
-        row["limitation"] += " The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks."
+        row["interaction"] += " and experiments/p3d/design-review/pairs-compact.png, reactor-bank-editor.png, reactor-bank-reopen.png"
+        row["limitation"] += (" The UV flow cell reuses Foundation 14 trajectories with the stationary upper and lower window fields "
+                              "and their timed transition. Scatter plots require complete recovered tracks.")
 
 
 def record_power_history(rows):

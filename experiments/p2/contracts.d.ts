@@ -678,6 +678,7 @@ export type PathDepth = number;
 export type Power = string;
 export type RefractiveIndex = string;
 export type Seed = number;
+export type Side1 = "upper" | "lower";
 export type Threads = 1 | 2;
 export type Iterations = number;
 export type Op38 = "configure-coupling";
@@ -2064,6 +2065,7 @@ export interface WindowIllumination {
   power: Power;
   refractive_index: RefractiveIndex;
   seed: Seed;
+  side?: Side1;
   threads: Threads;
 }
 export interface StaticExposure {
