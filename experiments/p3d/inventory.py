@@ -1826,13 +1826,12 @@ def record_species_schedules(rows):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/native.py", "web/src/Science.tsx"]))
         row["scientific"] += (" and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration "
-                              "and ::test_axisymmetric_concentration_schedule")
+                              "and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance")
         row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
             "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png")
-        row["limitation"] += (" Physical time tables for prescribed concentration in planar, 3D and axisymmetric Elmer. "
-                              "Inward molar flux and volumetric source qualified on fixed Cartesian meshes. "
-                              "Includes archived SI tables and their digests. Moving domains, electrochemical feedback and "
-                              "axisymmetric natural flux or source tables remain open.")
+        row["limitation"] += (" Physical time tables for prescribed concentration, inward molar flux and volumetric source "
+                              "in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. "
+                              "Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open.")
 
 
 def record_revolved_cell(rows):

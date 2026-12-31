@@ -1749,9 +1749,11 @@ The 228-element 3D bar uses 0.05 s BDF2 time steps. A 16 to 48 kW/m³ ramp and a
 
 ### Transient species schedules
 
-[Physics](design-review/species-schedule-editor.png) can select time tables for prescribed concentration, inward molar flux and volumetric molar source. The input validator checks units, full study-time coverage and nonnegative prescribed concentration. Elmer evaluates the piecewise-linear inputs on its native time axis. [Results](design-review/species-schedule-report.png) shows the submitted tables and exports their values with the schedule and solution digests. Moving meshes, electrochemical coupling and axisymmetric natural flux or volume source schedules remain open.
+[Physics](design-review/species-schedule-editor.png) can select time tables for prescribed concentration, inward molar flux and volumetric molar source. The input validator checks units, full study-time coverage and nonnegative prescribed concentration. Elmer evaluates the piecewise-linear inputs on its native time axis. [Results](design-review/species-schedule-report.png) shows the submitted tables and exports their values with the schedule and solution digests. Moving meshes and electrochemical coupling remain open.
 
 The planar and 3D mass-balance checks start at 1.2 mol/m³. As the domain source ramps from 0.2 to 0.4 mol/(m³·s) and the end flux ramps from 0.01 to 0.03 mol/(m²·s), the mean reaches 2.200375 mol/m³ at 2 s. The continuous balance gives 2.2 mol/m³. The backward-Euler first step followed by BDF2 accounts for the 0.000375 mol/m³ difference. Archived means agree with the discrete balance within 10⁻⁹ mol/m³. A separate prescribed concentration table is reproduced on the selected boundary to within 10⁻⁸ mol/m³ in planar, 3D and axisymmetric models. Chromium checked the assignment dropdown, the 0.7 s concentration knot and checksummed CSV at 825 px.
+
+An axisymmetric annulus with 10 and 30 mm radii and a 20 mm height uses the full 2πr measure. Its outer surface area per volume is 75 m⁻¹. Elmer evaluated two 64-knot schedules for the wall flux and volume source with the correct radial weight. The final volume mean is 2.40046875 mol/m³. All four saved values agree with the discrete balance within 10⁻⁹ mol/m³. Compact MATC functions keep the weighted inputs within Elmer's line limit.
 
 ### Slotted thermal calibration carrier
 

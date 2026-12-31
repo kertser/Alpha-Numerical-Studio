@@ -2989,9 +2989,6 @@ def issues(state, model, refs=None):
                 if comp.child("physics.cd"):
                     issue(f"{node.label} uses a species time table outside the supported electrochemical coupling.",
                           "species-time-coupling", node=node, field=key)
-                if comp.get("sdim") == "2Daxi" and key != "c0":
-                    issue(f"{node.label} requires planar or 3D geometry for a time-dependent molar flux or source.",
-                          "species-time-dimension", node=node, field=key)
         if ph.get("stab") and any(facts[n.tag]["k"]["si"] for n in ph.children
                                   if n.kind == "tds.reac" and n.meta.get("assignment")):
             problems.append("Choose Galerkin in Transport Properties for a first-order reaction.")

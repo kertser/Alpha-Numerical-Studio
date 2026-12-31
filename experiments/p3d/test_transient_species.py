@@ -167,6 +167,42 @@ def test_axisymmetric_concentration_schedule(tmp_path):
                 np.testing.assert_allclose(solution.arrays(index)["concentration"][nodes], expected, atol=1e-8, rtol=0.)
 
 
+def test_axisymmetric_molar_time_tables_preserve_revolved_balance(tmp_path):
+    with Service.blank(tmp_path/"annular-tracer") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x="10[mm]", w="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("tds")
+        a.interface("time")
+        a.assign("tds.tp", D="1e-4[m^2/s]", ux="0", uy="0")
+        a.assign("tds.init", c0="1.2[mol/m^3]")
+        a.size("4[mm]")
+        view = a.science()
+        a.edit("configure-time", study=view["study"], interval="0.5[s]", outputs=4, substeps=10, bdf="2")
+        outer, = [edge["number"] for edge in a.shape["entities"]["boundary"] if np.allclose(edge["bounds"][::3], .03)]
+        for name, unit, base, slope in (("wallFeed", "mol/(m^2*s)", .002, .002), ("volumeFeed", "mol/(m^3*s)", .2, .1)):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s", output_unit=unit,
+                   table=[dict(x=f"{time:.14g}[s]", y=f"{base+slope*time:.14g}[{unit}]") for time in np.linspace(0, 2, 64)])
+        a.assign("tds.flux", [outer], N0="wallFeed(t)")
+        a.assign("tds.reac", [1], k="0", R0="volumeFeed(t)")
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        source = job["result"]["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as solution:
+            assert solution.meta["axi"]
+            for index, frame in enumerate(solution.frames):
+                amount, volume = quadrature.integrate(solution.topo.nodes*solution.scale, solution.topo.bulk[1],
+                                                     solution.arrays(index)["concentration"], True)
+                assert volume == pytest.approx(np.pi*(.03**2-.01**2)*.02)
+                # The wall surface over the annular volume is 75 m^-1.
+                dt = .05
+                time = frame.value
+                start_error = .1875 * dt**2 * (1 - 3.**(-round(time/dt)))
+                assert amount/volume == pytest.approx(1.2 + .35*time + .125*time**2 + start_error, abs=1e-9)
+
+
 @pytest.mark.parametrize("removed", ["spf", "tds"])
 def test_uncouple_flow(tmp_path, removed):
     with Service.blank(tmp_path/"uncoupled") as service:
