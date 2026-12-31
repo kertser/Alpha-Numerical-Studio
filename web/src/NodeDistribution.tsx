@@ -58,16 +58,16 @@ export function DistributionForm({ spec, change }: {
   </>
 }
 
-export function DistributionChart({ report, active, choose }: {
-  report: DistributionReport; active: number; choose: (value: number) => void
+export function IntervalHistogram({ edges, intervals, total, measure, shares, label, accessibleLabel, unit, multiplier,
+  threshold, active, choose }: {
+  edges: number[]; intervals: number[]; total: number; measure: string; shares: boolean; label: string;
+  accessibleLabel: string; unit: string; multiplier: number; threshold?: number | null;
+  active: number; choose: (interval: number) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const { edges, threshold } = report
-  const basis = distributionIntervals(report)
-  const q = report.source.quantity
-  const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)), report.source.evaluation?.field)
+  const selected = Math.max(0, Math.min(active, intervals.length - 1))
   const value = (sample: number) => describe(sample * multiplier)
-  const fraction = (n: number) => describe(n) + ' ' + basis.unit + ' (' + describe(n * 100 / basis.total) + '%)'
+  const fraction = (n: number) => describe(n) + ' ' + measure + ' (' + describe(n * 100 / total) + '%)'
   const left = 54, right = 14
   useEffect(() => {
     const canvas = ref.current
@@ -85,24 +85,23 @@ export function DistributionChart({ report, active, choose }: {
       const bottom = height - 26
       const top = 14
       const span = width - left - right
-      const {intervals, total} = distributionIntervals(report)
-      const counts = report.spatial ? intervals.map(amount => 100 * amount / total) : intervals
+      const counts = shares ? intervals.map(amount => 100 * amount / total) : intervals
       const step = span / counts.length
       const peak = Math.max(...counts)
       ctx.font = '12px system-ui'
       ctx.textAlign = 'right'
       for (let i = 0; i <= 4; i++) {
-        const tick = report.spatial ? i * peak / 4 : Math.round(i * peak / 4)
-        if (!report.spatial && i && tick === Math.round((i - 1) * peak / 4)) continue
+        const tick = shares ? i * peak / 4 : Math.round(i * peak / 4)
+        if (!shares && i && tick === Math.round((i - 1) * peak / 4)) continue
         const y = bottom - (bottom - top) * tick / peak
         ctx.fillStyle = ink('--line')
         ctx.fillRect(left, y, span, 1)
         ctx.fillStyle = ink('--muted')
-        ctx.fillText(report.spatial ? Number(tick.toPrecision(3)) + '%' : String(tick), left - 5, y + 4, left - 6)
+        ctx.fillText(shares ? Number(tick.toPrecision(3)) + '%' : String(tick), left - 5, y + 4, left - 6)
       }
       counts.forEach((v, i) => {
-        ctx.fillStyle = ink(active === i ? '--teal' : '--color-info')
-        ctx.globalAlpha = active === i ? 1 : .6
+        ctx.fillStyle = ink(selected === i ? '--teal' : '--color-info')
+        ctx.globalAlpha = selected === i ? 1 : .6
         ctx.fillRect(left + step * i, bottom, Math.max(1, step - 1), -(bottom - top) * v / peak)
       })
       ctx.globalAlpha = 1
@@ -128,9 +127,35 @@ export function DistributionChart({ report, active, choose }: {
     obs.observe(canvas)
     render()
     return () => obs.disconnect()
-  }, [report, active, multiplier])
-  const interval = '[' + value(edges[active]) + ', ' + value(edges[active + 1]) +
-    (active === basis.intervals.length - 1 ? '] ' : ') ') + unit
+  }, [edges, intervals, total, threshold, shares, selected, multiplier])
+  const interval = '[' + value(edges[selected]) + ', ' + value(edges[selected + 1]) +
+    (selected === intervals.length - 1 ? '] ' : ') ') + unit
+  return <>
+    <figure className="profile-chart">
+      <figcaption>{label} by interval ({unit})</figcaption>
+      <canvas ref={ref} role="img" aria-label={accessibleLabel} onClick={e => {
+        const box = e.currentTarget.getBoundingClientRect()
+        const index = Math.floor((e.clientX - box.left - left) / (box.width - left - right) * intervals.length)
+        if (index >= 0 && index < intervals.length) choose(index)
+      }} />
+    </figure>
+    <label className="analysis-cursor">Interval
+      <input type="range" min={0} max={intervals.length - 1} value={selected} aria-valuetext={interval}
+        onChange={e => choose(e.target.valueAsNumber)} />
+    </label>
+    <output>{interval} · {fraction(intervals[selected])}</output>
+  </>
+}
+
+export function DistributionChart({ report, active, choose }: {
+  report: DistributionReport; active: number; choose: (value: number) => void
+}) {
+  const { edges, threshold } = report
+  const basis = distributionIntervals(report)
+  const q = report.source.quantity
+  const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)), report.source.evaluation?.field)
+  const value = (sample: number) => describe(sample * multiplier)
+  const fraction = (n: number) => describe(n) + ' ' + basis.unit + ' (' + describe(n * 100 / basis.total) + '%)'
   const measureLabel = basis.unit === 'm²' ? 'Area' : 'Volume'
   return <>
     <PropertyFacts rows={[
@@ -147,19 +172,9 @@ export function DistributionChart({ report, active, choose }: {
       ['Below / equal / above', threshold == null ? '' :
         [basis.below!, basis.equal!, basis.above!].map(fraction).join(' / ')],
     ]} />
-    <figure className="profile-chart">
-      <figcaption>{report.spatial ? measureLabel : 'Nodes'} by interval ({unit})</figcaption>
-      <canvas ref={ref} role="img" aria-label={report.spatial ? `${measureLabel} histogram` : 'Nodal histogram'} onClick={e => {
-        const box = e.currentTarget.getBoundingClientRect()
-        const index = Math.floor((e.clientX - box.left - left) / (box.width - left - right) * basis.intervals.length)
-        if (index >= 0 && index < basis.intervals.length) choose(index)
-      }} />
-    </figure>
-    <label className="analysis-cursor">Interval
-      <input type="range" min={0} max={basis.intervals.length - 1} value={active} aria-valuetext={interval}
-        onChange={e => choose(e.target.valueAsNumber)} />
-    </label>
-    <output>{interval} · {fraction(basis.intervals[active])}</output>
+    <IntervalHistogram {...{ edges, active, choose, threshold, unit, multiplier }} intervals={basis.intervals}
+      total={basis.total} measure={basis.unit} shares={!!report.spatial} label={report.spatial ? measureLabel : 'Nodes'}
+      accessibleLabel={report.spatial ? measureLabel + ' histogram' : 'Nodal histogram'} />
     <p>{report.method}</p>
   </>
 }

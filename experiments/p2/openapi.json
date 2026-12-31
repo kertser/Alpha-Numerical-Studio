@@ -2218,6 +2218,17 @@
       "CellAnalysis": {
         "additionalProperties": false,
         "properties": {
+          "distribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "expressions": {
             "items": {
               "maxLength": 160,
@@ -2254,6 +2265,44 @@
           "expressions"
         ],
         "title": "CellAnalysis",
+        "type": "object"
+      },
+      "CellDistribution": {
+        "additionalProperties": false,
+        "properties": {
+          "bins": {
+            "default": 16,
+            "maximum": 64,
+            "minimum": 2,
+            "title": "Bins",
+            "type": "integer"
+          },
+          "index": {
+            "exclusiveMaximum": 8,
+            "minimum": 0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "title": "CellDistribution",
         "type": "object"
       },
       "CellEvaluation": {

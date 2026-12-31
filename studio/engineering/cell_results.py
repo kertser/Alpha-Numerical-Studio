@@ -303,7 +303,24 @@ def mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces,
                 measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area")
 
 
-def evaluate(result, blob, expressions, view=None):
+def cell_distribution(values, measures, selection):
+    """Use the original cell measure, with no interpolation between cell values."""
+    low, high = float(values.min()), float(values.max())
+    fractions = np.linspace(0, 1, selection.bins + 1)
+    # Convex endpoint weights avoid subtracting extreme opposite-signed values.
+    edges = np.unique((1 - fractions)*low + fractions*high) if low < high else np.array([low, high])
+    intervals = np.searchsorted(edges[1:-1], values, side="right")
+    measure = np.bincount(intervals, weights=measures, minlength=len(edges)-1)
+    report = dict(index=selection.index, edges=edges.tolist(), intervals=measure.tolist(),
+                  values_sha256=digest(values.astype("<f8").tobytes()), threshold=selection.threshold)
+    if selection.threshold is not None:
+        limit = selection.threshold
+        report.update(below=float(measures[values < limit].sum()), equal=float(measures[values == limit].sum()),
+                      above=float(measures[values > limit].sum()))
+    return report
+
+
+def evaluate(result, blob, expressions, view=None, distribution=None):
     """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
     with _sealed_data(result, blob) as data:
         foam = result.get("foam_mesh") or result["foam"]
@@ -318,7 +335,7 @@ def evaluate(result, blob, expressions, view=None):
         internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
         quality = mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces)
         if "foam_mesh" in result:
-            require(not expressions and view is None, "native-cell-data-unavailable")
+            require(not expressions and view is None and distribution is None, "native-cell-data-unavailable")
             return dict(source=foam["source"], cell_hash=foam["cell_hash"], planar=planar, association="cell",
                         count=count, mesh_quality=quality, measure_unit=measure_unit)
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
@@ -390,7 +407,7 @@ def evaluate(result, blob, expressions, view=None):
             "These estimates can be one-sided near boundaries. Check mesh sensitivity.")
         if any(re.search(r"\b(curl_[xyz]|vorticity|shear_rate|div_u|rotation_q)\b", e) for e in expressions):
             report["method"] += ". " + report["gradient_method"]
-    for expression in expressions:
+    for index, expression in enumerate(expressions):
         row = dict(expression=expression)
         report["rows"].append(row)
         try:
@@ -423,8 +440,10 @@ def evaluate(result, blob, expressions, view=None):
         ordered = np.argsort(data, kind="stable")
         cumulative = np.cumsum(weights[ordered])
         ranks = np.searchsorted(cumulative, np.asarray(QUANTILES) * cumulative[-1], side="left")
-        if view is not None and len(report["rows"])-1 == view.index:
+        if view is not None and index == view.index:
             report["section"] = cell_section(*geometry, planar, view, data)
+        if distribution is not None and index == distribution.index:
+            report["distribution"] = cell_distribution(data, measures, distribution)
         unit = available[expression][1] if expression in available else units.fmt_dim(dim)
         row.update(unit=unit, integral_unit=units.fmt_dim(dim * units.unit_dims(measure_unit)),
                    weighted_mean=average, weighted_rms=rms, weighted_standard_deviation=spread,

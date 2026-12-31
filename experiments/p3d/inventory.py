@@ -1079,6 +1079,13 @@ def record_cell_sections(rows):
         row["limitation"] += (" Native planar and Cartesian tetrahedral cell sections including extrema and edge ratios. "
                               "Velocity derivatives require full-rank shared-face stencils. Single-cell location only. "
                               "Face and threshold isolation remain open.")
+    row = rows["register:L9"]
+    row["ui"] += " and Cell calculations > Distribution in Analysis"
+    row["implementation"].append("web/src/CellDistribution.tsx")
+    row["scientific"] += " and experiments/p3d/test_cell_distribution.py"
+    row["interaction"] += " and experiments/p3d/design-review/native-cell-distribution.png, native-cell-distribution-compact.png"
+    row["limitation"] += (" The native cell distribution weighs the final archived expression by planar area or cell volume. "
+                          "Threshold shares include exact equality without nodal reconstruction.")
 
 
 def record_velocity_gradients(rows):

@@ -966,9 +966,16 @@ class CellView(Record):
     palette: Literal["Viridis", "Cividis", "Blue–red"]
 
 
+class CellDistribution(Record):
+    index: Annotated[int, Field(ge=0, lt=8)]
+    bins: Annotated[int, Field(ge=2, le=64)] = 16
+    threshold: Number | None = None
+
+
 class CellAnalysis(Record):
     kind: Literal["cells"]
     view: CellView | None = None
+    distribution: CellDistribution | None = None
     source: AnalysisRun
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
 

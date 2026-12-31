@@ -55,6 +55,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Manager packages for 5af55cb](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53011137811) passed. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53011146120) rejected the crop component and helper because their module names differed only by case. The helper now uses the distinct name volumeCropBounds, and the existing browser client suite passes locally. The signed channel continues to serve 7c38d41 until a replacement passes the protected gate.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53011928373) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53011919636) passed on the corrected candidate a3ca358, including the Windows maintenance smoke. The [protected Preview workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53013315777) verified the exact draft head and requested owner approval.
+
 The material editor can stage a library choice over unsaved material values and restore the previous draft directly in Properties. A rejected assignment leaves the attempted card editable. Chromium exercised restoration of an unsaved conductivity tensor after browsing and after a rejected revision, followed by a successful assignment with one new model revision.
 
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
@@ -968,6 +970,10 @@ The polygons summed to 350 mm² for 465 intersections and 1000 mm²
 for 4000 planar cells. Locating maximum shear moved to cell 2066.
 Worst corner edge ratio selected cell 2323 at 2.4291241.
 See design-review/cell-vorticity.png, cell-shear.png and cell-quality.png.
+
+Distribution in Analysis measures the share of the domain in each interval of a native cell expression. Each original cell contributes its whole volume, or its in-plane area for the planar extrusion. A threshold separates strictly lower cells, exact plateaus and strictly higher cells independently of bin boundaries. The saved query retains the expression, interval count and threshold. Exports include the native cell archive and evaluated array checksums. The query applies to the final native output in the selected archived solve.
+
+Independent geometric integration on both Foundation 13 and 14 planar channels reproduced 1,000 mm² and 39.35% below 1 mm/s. The archived Foundation 14 UV cell has 5,942 tetrahedra and 3.126 cm³, with 83.5433% below 2 mm/s. A density threshold at the archived constant assigned the full volume to equality. Chromium checked the histogram, checksummed CSV, illustrated report and reopening at 825 px. [Volume histogram](design-review/native-cell-distribution.png) · [Restored analysis](design-review/native-cell-distribution-compact.png)
 Face isolation, oblique cell planes and cell comparisons remain open.
 
 ### Reading flow before comparing trajectories

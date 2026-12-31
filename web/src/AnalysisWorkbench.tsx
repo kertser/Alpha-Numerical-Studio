@@ -4,6 +4,7 @@ import { captureAnalysisFigures, readAnalysisFigures } from './analysisFigures'
 import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
+import { CellDistribution, CellDistributionChart } from './CellDistribution'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
 import { ParticleReleaseDialog } from './Dataset'
@@ -799,7 +800,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 ) : (
                   <EngineeringField label="Expressions" hint="One expression per line.">
                     <textarea name="expressions" rows={3} required defaultValue={expressions.join('\n')}
-                      spellCheck={false} onChange={(event) => change({ ...input.spec, kind: 'cells', view: undefined,
+                      spellCheck={false} onChange={(event) => change({ ...input.spec, kind: 'cells', view: undefined, distribution: undefined,
                         expressions: event.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
                   </EngineeringField>
                 )}
@@ -832,7 +833,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 <ReportView key={epoch} report={report} showFrame={showFrame}
                   inspectStreamline={inspectStreamline}
                   particlePath={particlePath} previewParticle={previewParticle}
-                  cells={report.kind === 'cells' && exportable.kind === 'cells' &&
+                  cells={report.kind === 'cells' && exportable.kind === 'cells' && <>
                     <CellMap report={report.cells} busy={busy} view={exportable.view} update={view => {
                       if (busy) return
                       const spec = { ...exportable, view }
@@ -845,7 +846,15 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                           { kind: 'cells', cells: { ...report.cells, section: undefined } } })
                         setNotice('')
                       }
-                    }} />}
+                    }} />
+                    <CellDistribution key={exportable.expressions.join('\n')} report={report.cells}
+                      settings={exportable.distribution} busy={busy} apply={distribution => {
+                        if (busy) return
+                        const spec = { ...exportable, distribution }
+                        if (distribution) evaluate({ ...input, spec }, spec)
+                        else setInput({ ...input, spec, report: { kind: 'cells', cells: { ...report.cells, distribution: undefined } } })
+                      }} />
+                  </>}
                   film={input.film} selectFilm={film => {
                     setInput({ ...input, film })
                     if (input.saved && !changed) remember(bookmark(input.saved, true, undefined, film))
@@ -1096,8 +1105,10 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
   const profile = spec.kind === 'profile' ? spec : undefined
   const ignore = () => {}
   return captureAnalysisFigures(<ReportView report={report} exports={null}
-    cells={report.kind === 'cells' && spec.kind === 'cells' && spec.view &&
-      <CellMap report={report.cells} view={spec.view} busy update={ignore} />}
+    cells={report.kind === 'cells' && spec.kind === 'cells' && <>
+      {spec.view && <CellMap report={report.cells} view={spec.view} busy update={ignore} />}
+      {spec.distribution && <CellDistributionChart report={report.cells} />}
+    </>}
     showFrame={ignore} changePlot={ignore} selectSection={ignore} selectFilm={ignore}
     responseView={{
       comparison: profile?.comparison_view ?? 'values',

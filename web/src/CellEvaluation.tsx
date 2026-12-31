@@ -424,13 +424,20 @@ export function CellEvaluation({
               {report.measure_unit}
             </p>
           )}
-          {!qualityOnly && onAnalyze && firstExpression && report.rows.some(r => !r.error) &&
+          {!qualityOnly && onAnalyze && firstExpression && report.rows.some(r => !r.error) && <div className="engineering-actions">
             <button type="button" onClick={() => onAnalyze({
               title: 'OpenFOAM cell map',
               spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
                 expressions: [firstExpression, ...otherExpressions],
                 view: { normal: 2, percent: 50, palette: 'Viridis', index: report.rows.findIndex(r => !r.error), edges: false } },
-            })}>Map in Analysis</button>}
+            })}>Map in Analysis</button>
+            <button type="button" onClick={() => onAnalyze({
+              title: 'OpenFOAM cell distribution', evaluateOnOpen: true,
+              spec: { kind: 'cells', source: { run: source.run, revision: source.revision, artifact: source.artifact },
+                expressions: [firstExpression, ...otherExpressions],
+                distribution: { index: report.rows.findIndex(r => !r.error), bins: 16 } },
+            })}>Distribution in Analysis</button>
+          </div>}
           {report.rows.map((row, i) => (
             <details key={i} open>
               <summary>{row.expression}</summary>

@@ -67,6 +67,12 @@ export type CellRow = {
 }
 export type CellReport = {
   planar?: boolean
+  measure: number
+  measure_unit: 'm^2' | 'm^3'
+  distribution?: {
+    index: number; edges: number[]; intervals: number[]; values_sha256: string;
+    threshold?: number | null; below?: number; equal?: number; above?: number
+  }
   section?: {
     axes: [number, number]
     planar: boolean
@@ -528,9 +534,22 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>` : ''
   const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
     report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) : ''
-  const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
+  const distribution = report.kind === 'cells' && report.cells.distribution ? htmlCellDistribution(report.cells) : ''
+  const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}${distribution}` +
     `<h2>Source</h2><ul>${provenance}</ul>${difference}${window}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
+}
+
+function htmlCellDistribution(report: CellReport) {
+  const histogram = report.distribution!
+  const row = report.rows[histogram.index]
+  const unit = report.measure_unit === 'm^2' ? 'm²' : 'm³'
+  const limit = histogram.threshold == null ? '' : '<p>Threshold ' + escape(histogram.threshold) + ' ' + escape(row.unit) +
+    ' · Below / equal / above ' + [histogram.below, histogram.equal, histogram.above].map(escape).join(' / ') + ' ' + unit + '</p>'
+  return '<h2>Native cell distribution</h2><p>' + escape(row.expression) + ' · Cell field SHA-256 <code>' +
+    escape(histogram.values_sha256) + '</code></p>' + limit + htmlTable('Native cell intervals',
+    [`Lower (${row.unit})`, `Upper (${row.unit})`, `Measure (${unit})`, 'Share (%)'],
+    histogram.intervals.map((amount, i) => [histogram.edges[i], histogram.edges[i+1], amount, 100*amount/report.measure]))
 }
 
 function htmlDocument(title: string, body: string) {

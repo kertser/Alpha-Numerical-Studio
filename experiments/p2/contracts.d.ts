@@ -1307,6 +1307,9 @@ export type StartM1 = [number | number, number | number, number | number];
 export type ViaM =
   | [[number | number, number | number, number | number], ...[number | number, number | number, number | number][]]
   | null;
+export type Bins = number;
+export type Index = number;
+export type Threshold = number | null;
 /**
  * @minItems 1
  * @maxItems 8
@@ -1314,7 +1317,7 @@ export type ViaM =
 export type Expressions2 = [string, ...string[]];
 export type Kind9 = "cells";
 export type Edges1 = boolean;
-export type Index = number;
+export type Index1 = number;
 export type Normal1 = 0 | 1 | 2;
 export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
 export type Percent = number;
@@ -1354,10 +1357,10 @@ export type Reaction = string;
 export type Species = string;
 export type Spectrum1 = string;
 export type UseBandCentres1 = boolean;
-export type Bins = number;
+export type Bins1 = number;
 export type Domains = [number, ...number[]] | null;
 export type Kind14 = "distribution";
-export type Threshold = number | null;
+export type Threshold1 = number | null;
 export type Unit1 = string;
 export type Weight1 = "spatial" | null;
 export type Kind15 = "thermal-reaction";
@@ -2810,14 +2813,20 @@ export interface ProfilePlotScale {
   values?: Values1;
 }
 export interface CellAnalysis {
+  distribution?: CellDistribution | null;
   expressions: Expressions2;
   kind: Kind9;
   source: AnalysisRun;
   view?: CellView | null;
 }
+export interface CellDistribution {
+  bins?: Bins;
+  index: Index;
+  threshold?: Threshold;
+}
 export interface CellView {
   edges: Edges1;
-  index: Index;
+  index: Index1;
   normal: Normal1;
   palette: Palette1;
   percent: Percent;
@@ -2867,11 +2876,11 @@ export interface PhotochemicalAnalysis {
   use_band_centres: UseBandCentres1;
 }
 export interface DistributionAnalysis {
-  bins: Bins;
+  bins: Bins1;
   domains?: Domains;
   kind: Kind14;
   source: AnalysisField;
-  threshold?: Threshold;
+  threshold?: Threshold1;
   unit: Unit1;
   weight?: Weight1;
 }
