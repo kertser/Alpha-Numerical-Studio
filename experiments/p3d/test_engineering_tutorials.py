@@ -1932,6 +1932,40 @@ def test_foil_heater(tmp_path):
         verify_foil_probes(Author(service), saved)
 
 
+def verify_gel_cassette(editor, job):
+    result = job["result"]
+    frames = result["series"]
+    assert [frame["source"]["quantity"]["time_s"] for frame in frames] == list(range(1800, 10801, 1800))
+    assert result["mesh"]["domains"] == 1
+    assert len(editor.science()["targets"]["boundary"]) == 24
+    schedules = {entry["species"]: entry for entry in result["species_schedules"]}
+    assert schedules["c"]["label"] == "Left tracer bath"
+    assert schedules["c2"]["label"] == "Right tracer bath"
+    assert set(schedules["c"]["entities"]).isdisjoint(schedules["c2"]["entities"])
+    address = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
+    for field, expected, port_x, input_values in (
+            ("concentration", .223906, 0, [1]*6),
+            ("concentration_c2", .026673, .009, [.8, .8, 0, 0, 0, 0])):
+        record = next(f for f in frames[0]["fields"] if f["name"] == field)
+        source = dict(address, field=field, name=field, derived=False, frame=0,
+                      mesh=record["mesh"], checksum=record["hash"])
+        report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, history_axis="time",
+                             start_m=[.00435, .00025, 0], probes_m=[[port_x, 0, 0]], probe_index=1))
+        values = [sample["value"] for sample in report["samples"]]
+        assert values == sorted(values)
+        assert values[-1] == pytest.approx(expected, abs=2e-4)
+        assert [sample["value"] for sample in report["probes"][0]["samples"]] == pytest.approx(input_values, abs=1e-8)
+
+
+def test_gel_cassette(tmp_path):
+    with Service.blank(tmp_path/"cassette") as service:
+        author(service, "gel-cassette")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])["run"]
+        verify_gel_cassette(editor, run_job(editor, "compute", study=view["study"], mesh=mesh))
+
+
 def verify_sensor_carrier(editor, job):
     result = job["result"]
     frames = result["series"]

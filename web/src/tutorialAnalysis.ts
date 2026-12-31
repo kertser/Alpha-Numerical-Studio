@@ -60,6 +60,8 @@ const templates = new Map<string, Template>([
     history_axis: 'frequency', phasor: 'amplitude', start_m: [.58, 0, 0] }],
   ['species-decay', { title: 'Centre concentration', field: 'concentration',
     history_axis: 'time', start_m: [.02, .005, .005] }],
+  ['gel-cassette', { title: 'Tracer c at the observation neck', field: 'concentration',
+    history_axis: 'time', start_m: [.00435, .00025, 0] }],
   ['wall', { title: 'Wall temperature', field: 'temperature',
     start_m: [0, .005, .005], end_m: [.1, .005, .005] }],
   ['nonlinear-wall', { title: 'Nonlinear wall temperature', field: 'temperature',
@@ -171,6 +173,7 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
+  if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
   if (id === 'cyclone' && (native.dimension !== 3 || native.unit !== 'm/s' || native.axes)) return
   return {
@@ -267,6 +270,17 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'sensor-carrier' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[0, 0, .0015], [.028, .008, .0015]] } }]
+  }
+  if (args[0] === 'gel-cassette' && spec.kind === 'profile') {
+    const second = args[1].fields?.find(f => f.name === 'concentration_c2' && f.unit === 'mol/m^3' &&
+      f.dimension === 2 && f.association === 'point' && f.mesh === spec.source.mesh &&
+      f.frame === spec.source.frame && f.axes?.time_s != null)
+    const first = { ...main, spec: { ...spec, probes_m: [[.002, 0, 0], [.007, 0, 0]] as typeof spec.probes_m } }
+    if (!second) return [first]
+    return [first, {
+      title: 'Tracer c2 at the observation neck',
+      spec: { ...first.spec, source: { ...spec.source, field: second.name, name: second.name, checksum: second.hash } },
+    }]
   }
   if (args[0] === 'vent-panel' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]

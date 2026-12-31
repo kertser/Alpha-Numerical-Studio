@@ -1561,6 +1561,18 @@ def record_sensor_carrier(rows):
                               "Sensor contact resistance and temperature-dependent material properties are outside that lesson.")
 
 
+def record_gel_cassette(rows):
+    for key in ("node:physics.tds", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] = (row["scientific"] or "") + " and experiments/p3d/test_engineering_tutorials.py::test_gel_cassette"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/gel-cassette-gallery.png, gel-cassette-field.png, gel-cassette-profiles.png")
+        row["limitation"] += (" The hydrogel cassette lesson resolves two independent transients with "
+                              "separate prescribed inputs in one fixed-depth planar gel cavity. The given diffusivities "
+                              "are illustrative. The model assumes zero velocity and no coupled chemistry.")
+
+
 def record_interval_rates(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -2479,6 +2491,7 @@ def inventory(main, extended, baseline):
     record_axisymmetric_acoustics(ledger["rows"])
     record_lined_silencer(ledger["rows"])
     record_sensor_carrier(ledger["rows"])
+    record_gel_cassette(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])

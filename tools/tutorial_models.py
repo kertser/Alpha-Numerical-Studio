@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "gel-cassette": Tutorial(
+        "Two-tracer hydrogel cassette", "Chemical Species Transport", "Time Dependent", 18,
+        "Estimate when two soluble tracers reach an observation window in a molded hydrogel cassette. "
+        "Two tapered reservoirs feed an offset neck. The planar section assumes uniform depth, "
+        "constant diffusivities and a stationary gel. Each tracer is introduced from its own port.",
+        "The left tracer is maintained at 1 mol/m³ after 600 s. The right bath holds 0.8 mol/m³ "
+        "from 1200 to 3600 s and is washed out by 5400 s. After 3 h, expect about "
+        "0.224 mol/m³ of c and 0.0267 mol/m³ of c2 at the observation neck. The local c2 concentration "
+        "continues to rise over the saved outputs after its bath has been cleared.",
+        ("Inspect the tapered reservoirs, the offset neck and the two narrow dosing ports. "
+         "neckHalf sets half the width of the observation passage.",
+         "Open leftBath and rightBath in Definitions. Compare the sustained left input with the right "
+         "pulse. In Physics check each tracer diffusivity and verify that the opposite port has zero flux.",
+         "Build the mesh and solve through 10 800 s. Open Tracer c at the observation neck and "
+         "Tracer c2 at the observation neck in Results and compare their time histories.",
+         "At 3600 s select Concentration · c2 in Fields & probes and plot the field. Seek to 7200 s. "
+         "Compare the field with the archived rightBath table after washout.",
+         "Increase neckHalf from 0.45 to 0.65 mm. Build all and review both port assignments before "
+         "remeshing. Compare both tracer histories at the same physical neck probe. "
+         "The wider neck gives about 0.212 mol/m³ of c and 0.0246 mol/m³ of c2 at 3 h."),
+        "gel-cassette", "Intermediate", "Engineering tutorials",
+    ),
     "sensor-carrier": Tutorial(
         "Slotted thermal calibration carrier", "Heat Transfer in Solids", "Time Dependent", 18,
         "Measure how quickly a machined aluminium carrier passes a calibration cycle to its sensor seat. "
@@ -960,7 +982,7 @@ BENCHMARK = {
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
-    "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall",
+    "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
 }
 
 TOPICS = {
@@ -977,7 +999,7 @@ TOPICS = {
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell"),
-    "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat"),
+    "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat", "gel-cassette"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
@@ -1017,6 +1039,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "gel-cassette": ("tds", .009, .0026, None),
         "lined-silencer": ("acpr", .38, .052, None),
         "sensor-carrier": ("ht", .056, .024, .003),
         "instrument-fork": ("solid", .053, .028, .0024),
@@ -1083,7 +1106,21 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "sleeve-cell":
+    if key == "gel-cassette":
+        edit("configure", node=geom, fields={"unit": "mm"})
+        edit("parameters", rows=[dict(name="neckHalf", expr="0.45[mm]"),
+                                 dict(name="neckLo", expr="0.25[mm]-neckHalf"),
+                                 dict(name="neckHi", expr="0.25[mm]+neckHalf"),
+                                 dict(name="fastD", expr="8e-10[m^2/s]"),
+                                 dict(name="slowD", expr="3e-10[m^2/s]")])
+        lower, upper = "neckLo", "neckHi"
+        points = [(0, -.45), (.75, -.45), (1.36, -1.25), (2.75, -1.25), (3.35, -.8),
+                  (3.8, lower), (4.9, lower), (5.65, -1.15), (7.2, -1.15), (8.05, -.70),
+                  (8.4, -.45), (9, -.45), (9, .45), (8.4, .45), (8.05, .78),
+                  (7.2, 1.23), (5.65, 1.23), (4.9, upper), (3.8, upper), (3.35, .95),
+                  (2.75, 1.35), (1.36, 1.35), (.75, .45), (0, .45)]
+        outline([(str(x), str(y)) for x, y in points], title="Gel cavity and tapered dosing ports")
+    elif key == "sleeve-cell":
         edit("parameters", rows=[dict(name="gap", expr="1.2[mm]"), dict(name="landR", expr="5[mm]-gap"),
                                  dict(name="bevelR", expr="landR-0.2[mm]"), dict(name="rootR", expr="2.4[mm]"),
                                  dict(name="drive", expr="0.7[V]"), dict(name="jacketT", expr="298.15[K]")])
@@ -1541,6 +1578,8 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
+    if key == "gel-cassette":
+        edit("interface", kind="tds", second_species=True)
     if key == "sleeve-cell":
         edit("interface", kind="ht")
         edit("interface", kind="mp.ech")
@@ -1560,7 +1599,7 @@ def author(service, key):
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
-                            "lined-silencer": "freq",
+                            "lined-silencer": "freq", "gel-cassette": "time",
                             "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
@@ -1568,7 +1607,10 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "conjugate-plate":
+    if key == "gel-cassette":
+        left, right = ends(0), ends(length*1000)
+        require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "conjugate-plate":
         domains = build["entities"]["domain"]
         water = [d["number"] for d in domains if d["bounds"][5] > .0039]
         solid = [d["number"] for d in domains if d["number"] not in water]
@@ -1890,6 +1932,24 @@ def author(service, key):
         assign("material", [1], E="100[GPa]", nu="0", rho="7800")
         assign("solid.fixed", left)
         assign("solid.bload", right, "force", Fx="1[MPa]", Fy="0", Fz="0")
+    elif key == "gel-cassette":
+        species = call("science", base=call("snapshot")["revision"])["species"]
+        for item, port, diffusivity, bath, table in zip(species, (left, right), ("fastD", "slowD"),
+                ("leftBath", "rightBath"), (((0, 0), (600, 1), (10800, 1)),
+                                           ((0, 0), (1200, .8), (3600, .8), (5400, 0), (10800, 0))),
+                strict=True):
+            owner = item["node"]
+            edit("define", kind="func.interp", name=bath, argument="time", argument_unit="s", output_unit="mol/m^3",
+                 table=[dict(x=f"{time}[s]", y=f"{value}[mol/m^3]") for time, value in table])
+            for kind, numbers, fields in (
+                    ("tds.tp", [], dict(D=diffusivity, ux="0", uy="0")),
+                    ("tds.init", [], dict(c0="0[mol/m^3]")),
+                    ("tds.conc", port, dict(c0=f"{bath}(t)"))):
+                node = edit("assign", kind=kind, build=build["build"], species_interface=owner,
+                            numbers=numbers, fields=fields)
+                if kind == "tds.conc":
+                    named(node, "Left tracer bath" if bath == "leftBath" else "Right tracer bath")
+        edit("configure-time", study=study, interval="1800[s]", outputs=6, substeps=15, bdf="2")
     elif key == "labyrinth":
         assign("tds.tp", [], "galerkin", D="1e-5[m^2/s]", ux="0", uy="0")
         assign("tds.conc", left, c0="1[mol/m^3]")
@@ -2034,6 +2094,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
     elif key == "instrument-fork":
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
+    elif key == "gel-cassette":
+        assign("mesh.size", [], hmax="0.25[mm]", hmin="0.125[mm]", hcurve="0.2")
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
