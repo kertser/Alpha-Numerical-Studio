@@ -706,6 +706,20 @@ def record_directional_conductivity(rows):
                               "The native heat-flux output uses the same tensor. Arbitrary rotation and thermal contact remain open.")
 
 
+def record_rotated_conductivity(rows):
+    for key in ("node:material", "node:physics.ht", "node:ht.solid", "feature:ht.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["web/src/HeatOrientation.tsx"]
+        row["scientific"] += " and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux"
+        row["interaction"] += " and experiments/p3d/design-review/rotated-conductivity.png"
+        row["limitation"] = row["limitation"].replace(
+            "Cartesian solid conduction supports diagonal heat conductivity aligned with the component axes. "
+            "The native heat-flux output uses the same tensor. Arbitrary rotation and thermal contact remain open.",
+            "Cartesian solids use positive constant principal conductivities and a constant orientation per material assignment. "
+            "Planar solids rotate about Z. Spatial solids rotate about fixed X, Y and Z axes in that order. "
+            "Native temperature and flux use the same rotated tensor. Thermal contact and varying material frames remain open.")
+
+
 def record_laminated_spreader(rows):
     for key in ("node:material", "node:physics.ht", "node:results.derived", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -2104,6 +2118,7 @@ def inventory(main, extended, baseline):
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
     record_directional_conductivity(ledger["rows"])
+    record_rotated_conductivity(ledger["rows"])
     record_laminated_spreader(ledger["rows"])
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])

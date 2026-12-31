@@ -83,6 +83,67 @@ def test_directional_heat_conductivity(tmp_path, dimension, axis, length, conduc
                 assert probe["primary"]["samples"][0]["value"] == pytest.approx(expected, abs=.03)
 
 
+@pytest.mark.parametrize(("dimension", "angles", "flux"), [
+    ("2D", {"z_deg": 45}, (2500., 1500., 0.)),
+    ("3D", {"y_deg": 30., "z_deg": 45.}, (2050., 1050., -900.*math.sqrt(1.5))),
+])
+def test_rotated_orthotropic_heat_flux(tmp_path, dimension, angles, flux):
+    import numpy as np
+
+    from studio.engineering.fields import solution_archive
+
+    project = tmp_path / "rotated-heat"
+    planar = dimension == "2D"
+    lengths = (.1, .05, .02)
+    values = dict(kxx="20[W/(m*K)]", kyy="5[W/(m*K)]", rho="1000", Cp="800")
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if planar:
+            a.insert("rectangle", w="100[mm]", h="50[mm]")
+        else:
+            a.insert("block", w="100[mm]", d="50[mm]", h="20[mm]")
+            values["kzz"] = "2[W/(m*K)]"
+        a.prepare()
+        a.interface("ht")
+        a.interface("stationary")
+        assignment = dict(kind="material", build=a.shape["build"], numbers=[1], fields=values, conductivity_mode="directional")
+        if planar:
+            with pytest.raises(Error, match="unsupported-conductivity-orientation"):
+                a.edit("assign", **assignment, conductivity_orientation=dict(x_deg=30., z_deg=45.))
+        material = a.edit("assign", **assignment, conductivity_orientation=angles)
+        # Older callers can edit the existing material without resetting its axes.
+        a.edit("assign", **dict(assignment, fields=dict(values, Cp="801")), node=material)
+        for axis, extent in enumerate(lengths[:2] if planar else lengths):
+            for coordinate, sign in ((0., 1), (extent, -1)):
+                target, = [face["number"] for face in a.shape["entities"]["boundary"]
+                           if all(abs(face["bounds"][i] - coordinate) < 1e-9 for i in (axis, axis+3))]
+                if axis == 0:
+                    a.assign("ht.temperature", [target], T0=f"{300+sign*10}[K]")
+                else:
+                    a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=[target],
+                           variant="general", fields=dict(q0=f"{sign*flux[axis]}[W/m^2]"))
+        a.size("12[mm]")
+        view = a.science()
+        assert not view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", mesh=mesh, study=view["study"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        address = dict(version=1, project=service.project, run=job["run"], artifact=result["source"]["artifact"])
+        with solution_archive(service.artifact(address), result["source"]) as solution:
+            native = solution.arrays(0)
+            np.testing.assert_allclose(native["temperature"], 310 - 200*solution.topo.nodes[:, 0], atol=2e-7)
+            vector = native["temperature flux"]
+            np.testing.assert_allclose(vector, np.broadcast_to(flux, vector.shape), atol=2e-5)
+    with Service(project) as service:
+        a = Author(service)
+        orientation = next(row["conductivity_orientation"] for row in a.science()["rows"] if row["node"] == material)
+        assert orientation == {"x_deg": 0., "y_deg": 0., "z_deg": 0.} | angles
+        a.edit("assign", **assignment, node=material, conductivity_orientation=None)
+        assert next(row["conductivity_orientation"] for row in a.science()["rows"] if row["node"] == material) is None
+
+
 def test_conjugate_heat_transfer(tmp_path):
     import json
     import numpy as np

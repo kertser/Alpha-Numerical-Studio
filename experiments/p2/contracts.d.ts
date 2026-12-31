@@ -351,6 +351,9 @@ export type ThicknessNm = number;
  */
 export type Layers = OpticalLayer[];
 export type ConductivityMode = ("isotropic" | "directional") | null;
+export type XDeg = number;
+export type YDeg = number;
+export type ZDeg = number;
 export type Acknowledged = boolean;
 export type Citation1 = string;
 export type Conditions = string;
@@ -1871,6 +1874,7 @@ export interface Assignment {
   build: Build3;
   coating?: OpticalCoating | null;
   conductivity_mode?: ConductivityMode;
+  conductivity_orientation?: ConductivityOrientation | null;
   custom?: MaterialOrigin | null;
   electrode?: Electrode;
   emitting_domain?: EmittingDomain;
@@ -1910,6 +1914,11 @@ export interface OpticalLayer {
   k: K;
   n: N;
   thickness_nm: ThicknessNm;
+}
+export interface ConductivityOrientation {
+  x_deg?: XDeg;
+  y_deg?: YDeg;
+  z_deg?: ZDeg;
 }
 /**
  * Descriptive user-supplied attribution. Never used to look up or trust values.

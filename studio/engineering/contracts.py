@@ -581,6 +581,12 @@ class PersonalCard(Record):
                         Field(min_length=2, max_length=4096)] | None = None
 
 
+class ConductivityOrientation(Record):
+    x_deg: Annotated[int | float, Field(ge=-360, le=360)] = 0
+    y_deg: Annotated[int | float, Field(ge=-360, le=360)] = 0
+    z_deg: Annotated[int | float, Field(ge=-360, le=360)] = 0
+
+
 class Assignment(Record):
     inlet_turbulence: InletTurbulence | None = None
     electrode: Id | None = None
@@ -620,6 +626,7 @@ class Assignment(Record):
     library: Label | None = None
     custom: MaterialOrigin | None = None
     conductivity_mode: Literal["isotropic", "directional"] | None = None
+    conductivity_orientation: ConductivityOrientation | None = None
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
     medium_loss: OpticalLoss | None = None

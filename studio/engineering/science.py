@@ -1145,6 +1145,8 @@ def assign(state, model, scope, change, node):
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
     require(kind == "material" or change.conductivity_mode is None, "unsupported-conductivity-mode")
+    require(kind == "material" or "conductivity_orientation" not in change.model_fields_set,
+            "unsupported-conductivity-orientation")
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
     require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
             "unsupported-medium-loss")
@@ -1189,6 +1191,15 @@ def assign(state, model, scope, change, node):
             node.meta["conductivity_mode"] = change.conductivity_mode
         elif not same:
             node.meta.pop("conductivity_mode", None)
+        if "conductivity_orientation" in change.model_fields_set:
+            orientation = change.conductivity_orientation
+            if orientation and any(orientation.model_dump().values()):
+                require(comp.get("sdim") == "3D" or
+                        (comp.get("sdim") == "2D" and not (orientation.x_deg or orientation.y_deg)),
+                        "unsupported-conductivity-orientation")
+                node.meta["conductivity_orientation"] = orientation.model_dump()
+            else:
+                node.meta.pop("conductivity_orientation", None)
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
             node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
@@ -2417,6 +2428,11 @@ def issues(state, model, refs=None):
             issue(f"Domain {i} needs isotropic conductivity for its current heat-transfer formulation.",
                   "unsupported-directional-conductivity", node=node, field=materials.DIRECTIONAL_CONDUCTIVITY[0],
                   selection=dict(level="domain", entities=[i]))
+        if directional and comp.get("sdim") == "2D" and any(
+                node.meta.get("conductivity_orientation", {}).get(f"{axis}_deg", 0) for axis in "xy"):
+            issue(f"Domain {i} requires rotation about Z for its planar conductivity.",
+                  "unsupported-conductivity-orientation", node=node, field=materials.DIRECTIONAL_CONDUCTIVITY[0],
+                  selection=dict(level="domain", entities=[i]))
         missing = [k for k in needs if not values.get(k) and
                    not (conjugate and k == "mu" and i not in fluid)]
         if missing:
@@ -3362,6 +3378,7 @@ def inspect(state, model, db, revision):
                          medium_loss=n.meta.get("medium_loss"), medium_scattering=n.meta.get("medium_scattering"),
                          acoustic_impedance=n.meta.get("acoustic_impedance"),
                          conductivity_mode=n.meta.get("conductivity_mode"),
+                         conductivity_orientation=n.meta.get("conductivity_orientation"),
                          source_spectrum=n.meta.get("source_spectrum"),
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,

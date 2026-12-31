@@ -364,6 +364,17 @@
           "default": null,
           "title": "Conductivity Mode"
         },
+        "conductivity_orientation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConductivityOrientation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "custom": {
           "anyOf": [
             {
@@ -2844,6 +2855,55 @@
         "mesh"
       ],
       "title": "Compute",
+      "type": "object"
+    },
+    "ConductivityOrientation": {
+      "additionalProperties": false,
+      "properties": {
+        "x_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": -360,
+          "le": 360,
+          "title": "X Deg"
+        },
+        "y_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": -360,
+          "le": 360,
+          "title": "Y Deg"
+        },
+        "z_deg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 0,
+          "ge": -360,
+          "le": 360,
+          "title": "Z Deg"
+        }
+      },
+      "title": "ConductivityOrientation",
       "type": "object"
     },
     "Configure": {

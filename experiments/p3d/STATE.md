@@ -451,7 +451,7 @@ files, tests and registry entries. A row count is not a workflow count.
 
 | Workflow | Executable coverage | Remaining scope |
 | --- | --- | --- |
-| Heat | Native stationary and transient conduction, prescribed advection, radiative balance, temperature-dependent conductivity and model-aligned orthotropic solid conduction | General thermal contact, rotation of material axes and other temperature-dependent properties |
+| Heat | Native stationary and transient conduction, prescribed advection, radiative balance, temperature-dependent conductivity and oriented orthotropic solid conduction | General thermal contact, spatially varying material orientation and other temperature-dependent properties |
 | Structures | Native elasticity, plane stress/strain, plates, finite deformation, modes, buckling, harmonic and transient controls | General shell/beam, contact and constitutive coverage |
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
@@ -1585,13 +1585,17 @@ Chromium switched the [imported STEP study](design-review/foundation-13-step-stu
 
 The [material editor](design-review/directional-thermal-material.png) switches between scalar conductivity and a model-aligned orthotropic tensor. It keeps both definitions in the project. The native Elmer material uses a 2 × 2 tensor in a planar solid and a 3 × 3 tensor in a spatial solid. The same tensor determines the native heat-flux result. The current formulation uses positive constant axis values and Cartesian solid domains. [Elmer Models Manual](https://www.nic.funet.fi/pub/sci/physics/elmer/doc/ElmerModelsManual.pdf#page=8)
 
+[Material axes](design-review/rotated-conductivity.png) now accept a fixed orientation for each Cartesian solid material assignment. Planar models rotate about component Z. Spatial models rotate about fixed component X, Y and Z, in that order, using the right-hand convention. Elmer receives the symmetric tensor formed by rotating the principal values. The material draft and committed revision retain the angles as well as the principal values. [Elmer conductivity tensor input](https://elmerfem.org/elmerice/wiki/lib/exe/fetch.php?media=courses%3A2020%3A2020_11_elmersif.pdf#page=7)
+
+The 45° planar control returns (2500, 1500) W/m² with a linear 200 K/m temperature gradient. The spatial control uses 30° about Y followed by 45° about Z and gives (2050, 1050, −1102.27038) W/m². Both native vector fields match the imposed solution within 2 × 10⁻⁵ W/m². Chromium rejected an out-of-range value, restored the unsaved −45° rotation after browsing the library, then reopened the saved 90° assignment at 825 px. The numerical scope is constant positive principal conductivities and a constant orientation.
+
 With a 20 K difference, the 50 mm planar model returned 2,000 W/m² along Y for kᵧᵧ = 5 W/(m·K). The 100 mm spatial model returned 4,000 W/m² along X for kₓₓ = 20 W/(m·K). The transverse heat-flux components were zero to within 0.00001 W/m². The planar BDF2 run reused the mesh and matched the analytical Fourier series at its midpoint within 0.014 K at 50, 100 and 150 s. Workbench retained the inactive scalar and directional values when switching modes and reopening the project. The rendered property panel was also checked at compact width.
 
 ### Laminated heat spreader
 
 The [33rd engineering tutorial](design-review/laminated-spreader-gallery.png) has an editable power-module contact, a chamfered laminate and two cooling tabs around a parameterized connector relief. The gallery thumbnail uses the solved temperature field. The model delivers 24 W/m through its heater edge and loses the same heat at two tabs. Their mean temperature matches 318.15 K for both material orientations.
 
-The original 25 and 5 W/(m·K) directional values give a peak of 320.889 K. Exchanging X and Y gives 330.598 K on the same mesh. The [tutorial plot](design-review/laminated-spreader-comparison.png) compares both solutions at all 81 common positions along the upper branch. Chromium opened the guide, selected the archived solutions and exported the comparison. Native Manager rendered the card at regular and compact widths.
+The original 25 and 5 W/(m·K) directional values give a peak of 320.889 K. Rotating the material by 90° about Z gives 330.598 K on the same mesh. The [tutorial plot](design-review/laminated-spreader-comparison.png) compares both solutions at all 81 common positions along the upper branch. Chromium opened the guide, selected the archived solutions and exported the comparison. Native Manager rendered the card at regular and compact widths.
 
 ### Signed field differences
 

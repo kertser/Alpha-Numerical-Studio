@@ -14,9 +14,9 @@ DIRECTIONAL_CONDUCTIVITY = ("kxx", "kyy", "kzz")
 MATPROPS = {
     "rho": ("Density", "ρ", "kg/m^3", "Density", "Basic"),
     "k": ("Thermal conductivity", "k", "W/(m*K)", "Heat Conductivity", "Basic"),
-    "kxx": ("Thermal conductivity along X", "kₓₓ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
-    "kyy": ("Thermal conductivity along Y", "kᵧᵧ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
-    "kzz": ("Thermal conductivity along Z", "kzz", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kxx": ("Thermal conductivity along material X", "kₓₓ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kyy": ("Thermal conductivity along material Y", "kᵧᵧ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kzz": ("Thermal conductivity along material Z", "kzz", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
     "Cp": ("Heat capacity at constant pressure", "Cₚ", "J/(kg*K)", "Heat Capacity", "Basic"),
     "E": ("Young's modulus", "E", "Pa", "Youngs Modulus", "Young's modulus and Poisson's ratio"),
     "nu": ("Poisson's ratio", "ν", "1", "Poisson Ratio", "Young's modulus and Poisson's ratio"),
@@ -36,6 +36,36 @@ def directional_conductivity(node):
     values = node.get("values") or {}
     return node.meta.get("conductivity_mode") == "directional" or any(
         values.get(key) for key in DIRECTIONAL_CONDUCTIVITY)
+
+
+def conductivity_tensor(diagonal, orientation):
+    """Rotate principal conductivities about the fixed component X, Y and Z axes in that order."""
+    from math import cos, isfinite, radians, sin
+
+    import numpy as np
+
+    angles = [orientation.get(f"{axis}_deg", 0.) for axis in "xyz"]
+    if not all(isinstance(angle, (float, int)) and isfinite(angle) and abs(angle) <= 360 for angle in angles):
+        raise ValueError("Use material rotation angles between −360° and 360°.")
+    dimension = len(diagonal)
+    if dimension == 2 and any(angles[:2]):
+        raise ValueError("Planar material conductivity can rotate only about the component Z axis.")
+    if not any(angles):
+        return np.diag(diagonal)
+    def cosine_sine(angle):
+        if angle % 90 == 0:
+            return ((1., 0.), (0., 1.), (-1., 0.), (0., -1.))[int(angle // 90) % 4]
+        return cos(radians(angle)), sin(radians(angle))
+
+    (cx, sx), (cy, sy), (cz, sz) = map(cosine_sine, angles)
+    rx = np.array(((1, 0, 0), (0, cx, -sx), (0, sx, cx)))
+    ry = np.array(((cy, 0, sy), (0, 1, 0), (-sy, 0, cy)))
+    rz = np.array(((cz, -sz, 0), (sz, cz, 0), (0, 0, 1)))
+    rotation = (rz @ ry @ rx)[:dimension, :dimension]
+    tensor = (rotation * diagonal) @ rotation.T
+    if not np.isfinite(tensor).all():
+        raise ValueError("The rotated conductivity tensor must contain finite values.")
+    return tensor
 
 
 # name: (category, values, rgb color, note)

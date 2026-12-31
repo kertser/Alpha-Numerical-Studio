@@ -170,6 +170,8 @@ export function explain(e: unknown) {
     return 'Use a constant conductivity or combine Electric Currents and Heat Transfer with Joule heating.'
   if (p?.error === 'electrical-conductivity-temperature-table')
     return 'Choose an interpolation table in K and S/m from Definitions and enter its name followed by (T).'
+  if (p?.error === 'unsupported-conductivity-orientation')
+    return 'Use rotation about Z for planar solid heat transfer or component X, Y and Z for spatial solid heat transfer.'
   if (p?.error === 'job-ownership-unverified' || p?.error === 'attempt-mismatch')
     return 'Studio could not verify this attempt. Reconnect to the workstation and refresh Jobs.'
   if (p?.error === 'retry-settings-changed')

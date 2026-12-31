@@ -235,12 +235,11 @@ def test_laminated_spreader(tmp_path):
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
         extrema = []
         archives = []
-        for direction in ("original", "exchanged"):
-            if direction == "exchanged":
-                values = dict(material["values"])
-                values["kxx"], values["kyy"] = values["kyy"], values["kxx"]
+        for direction in ("original", "rotated"):
+            if direction == "rotated":
                 a.edit("assign", kind="material", node=material["node"], build=view["build"],
-                       numbers=[1], fields=values, conductivity_mode="directional")
+                       numbers=[1], fields=material["values"], conductivity_mode="directional",
+                       conductivity_orientation=dict(z_deg=90))
             job = run_job(a, "compute", study=view["study"], mesh=mesh)
             result = job["result"]
             assert result["convergence"] == "converged"

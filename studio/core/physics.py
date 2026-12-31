@@ -167,7 +167,7 @@ def vec_props(prefix, label, unit, section, defaults=("0", "0", "0"), names=("x"
 
 # =========================================================================== Heat Transfer
 def _ht_solid(n, ctx, d):
-    from .materials import DIRECTIONAL_CONDUCTIVITY, directional_conductivity
+    from .materials import DIRECTIONAL_CONDUCTIVITY, conductivity_tensor, directional_conductivity
     from .sif import SifError, SifValue, fmt_num
 
     material = ctx.material_for(d) if n.get("k_src", "mat") == "mat" else None
@@ -182,8 +182,11 @@ def _ht_solid(n, ctx, d):
         diagonal = [float(value.text.removeprefix("Real ")) for value in values]
         if not all(math.isfinite(k) and k > 0 for k in diagonal):
             raise SifError("Directional heat conductivity must be positive along each axis.")
-        matrix = " ".join(fmt_num(k if row == column else 0.)
-                          for row, k in enumerate(diagonal) for column in range(ctx.sdim))
+        try:
+            tensor = conductivity_tensor(diagonal, material.meta.get("conductivity_orientation", {}))
+        except ValueError as exc:
+            raise SifError(str(exc)) from exc
+        matrix = " ".join(fmt_num(k) for k in tensor.ravel())
         conductivity = {f"Heat Conductivity({ctx.sdim},{ctx.sdim})": SifValue("Real " + matrix)}
     return {**conductivity, "Density": ctx.matval(n, "rho", d), "Heat Capacity": ctx.matval(n, "Cp", d)}
 

@@ -49,6 +49,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 
 import { MaterialLibrary } from './MaterialLibrary'
 import { conductivityAxes, editable, overrides, planarConductivityAxes, type Choice, type NativeCard, type Property } from './materials'
+import { HeatOrientation, orientationDraft, orientationInput } from './HeatOrientation'
 import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
@@ -107,6 +108,7 @@ type Input = {
   medium_scattering?: Assignment['medium_scattering']
   acoustic_impedance?: Assignment['acoustic_impedance']
   conductivity_mode?: Assignment['conductivity_mode']
+  conductivity_orientation?: Assignment['conductivity_orientation']
   source_spectrum?: Assignment['source_spectrum']
   emitting_domain?: number | null
   coating?: OpticalCoating | null
@@ -715,6 +717,7 @@ export function Science({
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
   const [heatConductivity, setHeatConductivity] = useState<Assignment['conductivity_mode']>()
+  const [heatOrientation, setHeatOrientation] = useState(() => orientationDraft())
   const [lib, source] = useState('')
   const [indexCard, setIndexCard] = useState<Choice['indexCard']>()
   const [custom, origin] = useState<Choice['custom']>()
@@ -723,6 +726,7 @@ export function Science({
     library: typeof lib
     custom: typeof custom
     conductivity: typeof heatConductivity
+    orientation: typeof heatOrientation
     display: typeof display
     rendered: typeof rendered
     written: typeof written.current
@@ -828,7 +832,7 @@ export function Science({
       : directionalHeat ? 'isotropic' : undefined
     const ids = apply ? target ?? (named ? [] : parseIds(numbers, info.domains)) : undefined
     if (materialDraftChanged) keepPreviousMaterial({
-      inputs, library: lib, custom, conductivity: heatConductivity, display, rendered, written: written.current,
+      inputs, library: lib, custom, conductivity: heatConductivity, orientation: heatOrientation, display, rendered, written: written.current,
       numbers, named, selected: level === 'domain' ? picked : [],
     })
     fail('')
@@ -836,6 +840,7 @@ export function Science({
     source(choice.library)
     origin(choice.custom)
     setHeatConductivity(mode)
+    setHeatOrientation(orientationDraft())
     type(fields)
     if (target) {
       name('')
@@ -854,6 +859,7 @@ export function Science({
         fields: overrides(fields, baseline(choice.library)),
         custom: choice.custom,
         conductivity_mode: mode,
+        conductivity_orientation: null,
         library: choice.library || null,
         named: target ? null : named || null,
         repair_named: !named && !target && repair ? saved?.review?.named : undefined,
@@ -868,6 +874,7 @@ export function Science({
     source(previousMaterial.library)
     origin(previousMaterial.custom)
     setHeatConductivity(previousMaterial.conductivity)
+    setHeatOrientation(previousMaterial.orientation)
     units(previousMaterial.display)
     renderValues(previousMaterial.rendered)
     written.current = previousMaterial.written
@@ -936,6 +943,7 @@ export function Science({
     )
     source(library)
     setHeatConductivity(row?.conductivity_mode ?? undefined)
+    setHeatOrientation(orientationDraft(row?.conductivity_orientation))
     setIndexCard(row?.dispersion?.index_card)
     origin(row?.source?.custom)
     setRepair(false)
@@ -1067,7 +1075,8 @@ export function Science({
         if (spec.variant === 'conjugate' && (named ? info.named[named]?.numbers.length : ids.length) !== 1)
           return fail('Select one fluid domain.')
         if (spec.kind === 'material' && directionalHeat && heatAxes.some(key => !inputs[key]?.trim()))
-          return fail(planar ? 'Enter the thermal conductivity along X and Y.' : 'Enter the thermal conductivity along X, Y and Z.')
+          return fail(planar ? 'Enter thermal conductivity along the material X and Y axes.' :
+            'Enter thermal conductivity along the material X, Y and Z axes.')
         const acoustic_impedance = spec.kind === 'acpr.imp' ? impedanceInput(impedance) : undefined
         const fields = Object.fromEntries(
           Object.entries(inputs)
@@ -1108,6 +1117,7 @@ export function Science({
           fields: spec.kind === 'material' ? overrides(fields, baseline(lib)) : fields,
           conductivity_mode: spec.kind === 'material' ? heatConductivity ??
             (directionalHeat ? 'directional' : undefined) : undefined,
+          conductivity_orientation: spec.kind === 'material' && !axial ? orientationInput(heatOrientation, planar) : undefined,
           custom,
           library: selectedIndex ? null : selectedLibrary || null,
           index_card: selectedIndex,
@@ -2324,7 +2334,7 @@ export function Science({
                     <fieldset className="engineering-form" disabled={converting}>
                       {spec.kind === 'material' && (modelMaterialKeys.includes('k') || directionalHeat) && (
                         <EngineeringField label="Thermal conductivity"
-                          hint={directionalHeat ? 'Use positive, constant values along the component axes.' : undefined}>
+                          hint={directionalHeat ? 'Use positive, constant values along the material axes.' : undefined}>
                           <select value={directionalHeat ? 'directional' : 'isotropic'} onChange={event => {
                             setHeatConductivity(event.target.value === 'directional' ? 'directional' : 'isotropic')
                             dirty(true)
@@ -2334,6 +2344,9 @@ export function Science({
                           </select>
                         </EngineeringField>
                       )}
+                      {spec.kind === 'material' && directionalHeat && !axial &&
+                        <HeatOrientation planar={planar} draft={heatOrientation}
+                          change={value => { setHeatOrientation(value); dirty(true) }} />}
                       {spec.kind === 'solid.bload' && spec.variant !== 'pressure' && (
                         <div className="loadFrame">
                           <strong>Global coordinates</strong>

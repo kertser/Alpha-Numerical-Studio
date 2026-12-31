@@ -564,10 +564,11 @@ TUTORIALS = {
         ("Inspect connectorClearance, the two cooling tabs and the material’s X and Y conductivities.",
          "Build the mesh and solve. View Temperature and open Tutorial plot · Heater to upper tab. "
          "Check that the line stays above the connector relief.",
-         "In Materials exchange the two directional values. Keep the film coefficient and the heater flux fixed. "
+         "In Materials open Material axes and set the rotation about component Z to 90°. Keep the two "
+         "conductivities, the film coefficient and the heater flux fixed. "
          "Apply the material and solve on the same mesh.",
          "Compare the two solutions along Heater to upper tab. Then choose the original Temperature dataset "
-         "in Fields & probes, open Field difference and choose the exchanged solution as B. The map peaks "
+         "in Fields & probes, open Field difference and choose the rotated solution as B. The map peaks "
          "near the heater at about 9.8 K and shows a slight decrease near part of the cooling tabs."),
         "laminated-spreader", "Intermediate", "Engineering tutorials",
     ),
