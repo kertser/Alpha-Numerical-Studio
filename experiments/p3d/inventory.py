@@ -706,6 +706,16 @@ def record_directional_conductivity(rows):
                               "The native heat-flux output uses the same tensor. Arbitrary rotation and thermal contact remain open.")
 
 
+def record_laminated_spreader(rows):
+    for key in ("node:material", "node:physics.ht", "node:results.derived", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader"
+        row["interaction"] += " and experiments/p3d/design-review/laminated-spreader-gallery.png"
+        row["limitation"] += " The laminated spreader lesson compares two material orientations on the same mesh."
+
+
 def record_heat_advection(rows):
     for key in ("node:physics.ht", "node:mp.nitf"):
         row = rows[key]
@@ -2046,6 +2056,7 @@ def inventory(main, extended, baseline):
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
     record_directional_conductivity(ledger["rows"])
+    record_laminated_spreader(ledger["rows"])
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])

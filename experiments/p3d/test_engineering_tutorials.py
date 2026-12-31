@@ -224,6 +224,43 @@ def test_engineering_lesson(tmp_path, key, check):
         check(project)
 
 
+def test_laminated_spreader(tmp_path):
+    with Service.blank(tmp_path/"laminated-spreader") as service:
+        author(service, "laminated-spreader")
+        a = Author(service)
+        view = a.science()
+        material = next(row for row in view["rows"] if row["kind"] == "material")
+        tabs = next(row for row in view["rows"] if row["label"] == "Cooling tabs")
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        extrema = []
+        for direction in ("original", "exchanged"):
+            if direction == "exchanged":
+                values = dict(material["values"])
+                values["kxx"], values["kyy"] = values["kyy"], values["kxx"]
+                a.edit("assign", kind="material", node=material["node"], build=view["build"],
+                       numbers=[1], fields=values, conductivity_mode="directional")
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            temperature = next(record for record in result["fields"] if record["name"] == "temperature")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          mesh=temperature["mesh"], field=temperature["name"], name=temperature["name"],
+                          checksum=temperature["hash"], derived=False)
+            mean = a.call("evaluate-analysis", spec=dict(kind="integral", source=source, level="boundary",
+                                                        entities=tabs["selection"]["entities"],
+                                                        revolved=False))
+            assert mean["measure"] == pytest.approx(.012)
+            assert mean["mean"] == pytest.approx(318.15, abs=.025)
+            profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=81,
+                                                           start_m=[0, .006, 0], end_m=[.048, .006, 0]))["primary"]
+            samples = [row["value"] for row in profile["samples"]]
+            assert all(value is not None for value in samples)
+            assert samples[0] > samples[-1]
+            extrema.append(result["statistics"]["temperature"]["temperature"]["maximum"])
+        assert extrema[1] - extrema[0] > 5.
+        print("Laminated spreader peak temperatures (K):", extrema)
+
+
 def test_offset_light_guide(tmp_path):
     """Two neutral spectral bands, independent detector and energy balance checks."""
     with Service.blank(tmp_path/"light-guide") as service:

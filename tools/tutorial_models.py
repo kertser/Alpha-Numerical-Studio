@@ -553,6 +553,23 @@ TUTORIALS = {
          "Increase finHeight to 32 mm, rebuild and check boundary selections. Compare base temperatures."),
         "heat-sink", "Intermediate", "Engineering tutorials",
     ),
+    "laminated-spreader": Tutorial(
+        "Laminated heat spreader", "Heat Transfer", "Stationary", 18,
+        "Spread heat from a power module to two cooling tabs separated by a connector relief. "
+        "The planar model uses illustrative effective laminate conductivities aligned with the component axes. "
+        "The broad faces are insulated.",
+        "The heater supplies 24 W per metre. The two tabs have a combined length of 12 mm and an "
+        "80 W/(m²·K) film coefficient. Their length-weighted mean is 318.15 K. "
+        "The peak rises from about 320.9 K to 330.6 K when the low-conductivity axis points toward the tabs.",
+        ("Inspect connectorClearance, the two cooling tabs and the material’s X and Y conductivities.",
+         "Build the mesh and solve. View Temperature and open Tutorial plot · Heater to upper tab. "
+         "Check that the line stays above the connector relief.",
+         "In Materials exchange the two directional values. Keep the film coefficient and the heater flux fixed. "
+         "Apply the material and solve on the same mesh.",
+         "Open Heater to upper tab for the second solution and compare the two solutions along this line. "
+         "Check the heater temperature and the hotter-to-cooler direction before changing the geometry."),
+        "laminated-spreader", "Intermediate", "Engineering tutorials",
+    ),
     "bracket": Tutorial(
         "Lightened support bracket", "Solid Mechanics", "Stationary", 18,
         "Estimate deflection of a tapered steel side plate with two clamped mounting holes and a relief bore. "
@@ -871,11 +888,12 @@ BENCHMARK = {
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
+    "laminated-spreader": "wall",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
-                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate"),
+                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
@@ -951,6 +969,7 @@ def author(service, key):
         "bushing": ("es", .04, .18, None),
         "copper-link": ("ht", .14, .04, None),
         "heat-sink": ("ht", .08, .032, None),
+        "laminated-spreader": ("ht", .048, .024, None),
         "bracket": ("solid", .12, .08, None),
         "silencer": ("acpr", .6, .12, None),
         "wall": ("ht", .1, .01, .01),
@@ -1365,6 +1384,18 @@ def author(service, key):
         for x in range(70, 0, -20):
             points.extend([(x+1, 6), (x+1, "tip"), (x-1, "tip"), (x-1, 6)])
         outline([*points, (0, 6)], title="Base and cooling fins")
+    elif key == "laminated-spreader":
+        edit("parameters", rows=[
+            dict(name="connectorClearance", expr="8[mm]"),
+            dict(name="slotHalf", expr="connectorClearance/2"),
+            dict(name="railLength", expr="48[mm]"),
+            dict(name="heaterFlux", expr="1500[W/m^2]"),
+            dict(name="tabFilm", expr="80[W/(m^2*K)]"),
+        ])
+        outline([(0, -8), (8, -8), (12, -12), (40, -12), ("railLength", -10),
+                 ("railLength", "-slotHalf"), (35, "-slotHalf"), (33, 0), (35, "slotHalf"),
+                 ("railLength", "slotHalf"), ("railLength", 10), (40, 12), (12, 12), (8, 8), (0, 8)],
+                title="Tabbed laminate with connector relief")
     elif key == "bracket":
         edit("parameters", rows=[dict(name="reliefRadius", expr="12[mm]")])
         plate = outline([(0, 0), (24, 0), (102, 30), (120, 30), (120, 50), (102, 50), (24, 80), (0, 80)], title="Tapered side plate")
@@ -1483,7 +1514,8 @@ def author(service, key):
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
     else:
         left, right = ends(0), ends(length)
-        require(len(left) == 1 and len(right) == (2 if key == "splitter" else 1), "tutorial-topology")
+        require(len(left) == 1 and len(right) == (2 if key in ("splitter", "laminated-spreader") else 1),
+                "tutorial-topology")
 
     def assign(kind, numbers, variant=None, library=None, **fields):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
@@ -1671,6 +1703,12 @@ def author(service, key):
         assign("ht.heatflux", base, "general", q0="6000[W/m^2]")
         assign("ht.heatflux", [e["number"] for e in edges if e["number"] not in base],
                "convective", h="40[W/(m^2*K)]", Text="293.15[K]")
+    elif key == "laminated-spreader":
+        named(edit("assign", kind="material", build=build["build"], numbers=[1], conductivity_mode="directional",
+                   fields=dict(kxx="25[W/(m*K)]", kyy="5[W/(m*K)]", rho="1700[kg/m^3]", Cp="850[J/(kg*K)]")),
+              "Illustrative conductive laminate")
+        named(assign("ht.heatflux", left, "general", q0="heaterFlux"), "Power module contact")
+        named(assign("ht.heatflux", right, "convective", h="tabFilm", Text="293.15[K]"), "Cooling tabs")
     elif key == "bracket":
         edit("configure-solid", kinematics="plane-stress")
         fixed = [edge["number"] for edge in build["entities"]["boundary"]
@@ -1847,7 +1885,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
-                "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
+                "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "bracket": .002,
+                "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])
