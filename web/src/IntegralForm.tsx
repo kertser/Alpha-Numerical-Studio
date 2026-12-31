@@ -174,11 +174,12 @@ export function IntegralForm({
     scope.edges_m ? <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> : null
   const allDomains = level === 'domain' && !magnetic && !entities.length
   const acousticPower = (field === 'active_intensity' || field === 'reactive_intensity') && level === 'boundary'
+  const powerAvailable = acousticPower && (!scope.axisymmetric || spec.revolved)
   return (
     <>
       <p>
         {fieldLabel(field)}
-        {field !== source.name && ' · ' + source.name} · {scope.dimension}D
+        {spec.reduction !== 'outward' && field !== source.name && ' · ' + source.name} · {scope.dimension}D
       </p>
       {scope.magnetic_domains?.length && level === 'domain' ? <EngineeringField label="Operation"
         hint={magnetic ? 'Choose bodies surrounded by source-free air or vacuum.' : undefined}>
@@ -237,13 +238,15 @@ export function IntegralForm({
           <option value="">Selected frame</option>
           <option value="mean">Spatial mean over {scope.history_axis}</option>
           <option value="integral">Spatial integral over {scope.history_axis}</option>
-          {acousticPower && !spec.expression && scope.history_axis === 'frequency' &&
+          {powerAvailable && !spec.expression && scope.history_axis === 'frequency' &&
             <option value="outward">Outward acoustic power over frequency</option>}
         </select>
       </EngineeringField>}
       {acousticPower && !spec.expression && !spec.history_axis &&
-        <small>Outward power integrates the full intensity vector over the selected exterior.
-          {field === 'active_intensity' ? ' Positive values leave the domain.' : ' Reactive power is the quadrature component.'}</small>}
+        <small>{powerAvailable ? <>
+          Outward power integrates the full intensity vector over the selected exterior.
+          {field === 'active_intensity' ? ' Positive values leave the domain.' : ' Reactive power is the quadrature component.'}
+        </> : 'Enable revolution to calculate outward acoustic power in watts.'}</small>}
       {!spec.expression && !spec.history_axis && level === 'boundary' && field === 'stress' && (
         scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
           <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
@@ -290,7 +293,8 @@ export function IntegralForm({
           <input
             type="checkbox"
             checked={spec.revolved}
-            onChange={(e) => change({ ...spec, revolved: e.target.checked, moment_origin_m: undefined })}
+            onChange={(e) => change({ ...spec, revolved: e.target.checked, moment_origin_m: undefined,
+              reduction: !e.target.checked && spec.reduction === 'outward' ? 'integral' : spec.reduction })}
           />{' '}
           Revolve around the symmetry axis (2πr)
         </label>
@@ -332,7 +336,8 @@ export function IntegralForm({
       </div>
       {list.length > 256 && <small>First 256 matches. Filter by number to narrow the list.</small>}
       <small>IDs refer to the archived mesh. {level === 'boundary' &&
-        'Boundary totals include every selected face or edge, including internal interfaces.'}</small>
+        (spec.reduction === 'outward' ? 'Select exterior faces or edges for outward power.' :
+          'Boundary totals include every selected face or edge, including internal interfaces.')}</small>
     </>
   )
 }

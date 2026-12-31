@@ -1133,6 +1133,8 @@ export function DatasetView({
             {field.name === 'active_intensity' ? 'Real' : 'Imaginary'} part of ½ p v*.
             Select a signed component to check direction. Magnitude has no sign.
           </p>}
+          {['acoustic_velocity', 'active_intensity', 'reactive_intensity'].includes(field.name) &&
+            field.layout && <p>{field.layout}</p>}
           {magneticVector(field.name) && (
             <p>Elmer averages these nodal vectors across material interfaces. Check mesh sensitivity near gaps
               and corners. Magnitude is the complex vector norm. Use a component for amplitude or phase.</p>

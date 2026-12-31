@@ -931,7 +931,7 @@ def conjugate_heat(comp):
     return node if node and node.meta.get("conjugate") else None
 
 
-AXISYMMETRIC = ("solid", "spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
+AXISYMMETRIC = ("solid", "spf", "tds", "pde", "ec", "es", "mf", "ht", "cd", "acpr")
 MIGRATION_EXCLUDED = (*SOLID_ELECTRODE, "cd.es", "cd.er", "cd.ncd", "cd.source", "dg.pnmv",
                       "tds.esc", "tds.reac", "tds.flux", "tds.outflow")
 
@@ -972,6 +972,7 @@ def add_interface(model, kind):
     if model.component.get("sdim") == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
+                or (active == ["acpr"] and kind == "freq")
                 or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
@@ -1206,6 +1207,8 @@ def assign(state, model, scope, change, node):
                 default = next(p["initial"] for p in spec["fields"] if p["key"] == key)
                 fields = dict(fields, **{key: node.get(key, default) if node else default})
     selected = members(state, scope, change, spec["level"], variant)
+    if model.component.get("sdim") == "2Daxi" and kind.startswith("acpr.") and spec["level"] == "boundary":
+        require(not ({item["number"] for item in selected} & acoustic_axis_edges(scope)), "acoustic-axis-regularity")
     if change.variant == "conjugate":
         require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
                 "conjugate-fluid-domain")
@@ -2332,6 +2335,12 @@ def negative_radius(bounds):
     return bounds[0] < -32*math.ulp(max(map(abs, bounds)))
 
 
+def acoustic_axis_edges(scope):
+    edges = scope["entities"]["boundary"]
+    tolerance = 32 * math.ulp(max((abs(edge["bounds"][3]) for edge in edges), default=0.))
+    return {edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (0, 3)) <= tolerance}
+
+
 def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
@@ -2700,6 +2709,12 @@ def issues(state, model, refs=None):
         if model.studies() and not harmonic:
             problems.append("Pressure acoustics requires a frequency-domain study.")
         surfaces = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
+        if comp.get("sdim") == "2Daxi":
+            axis = acoustic_axis_edges(scope)
+            for surface in surfaces:
+                if surface.selection.level == "boundary" and axis.intersection(surface.selection.entities):
+                    issue(f"Move {surface.label} off the symmetry axis. The pressure has zero radial gradient at X = 0.",
+                          "acoustic-axis-regularity", node=surface, field="selection")
         if harmonic:
             for n in surfaces:
                 if table := n.meta.get("acoustic_impedance"):
@@ -3302,7 +3317,12 @@ def inspect(state, model, db, revision):
             view["formulations"][key]["restriction"] = formulations.ROUTES[key].restriction + " X is radius."
         label = "Axisymmetric magnetic fields · azimuthal vector potential"
         view["formulations"]["mf"].update(formulation=label, boundaries=[])
+        acoustic = ("Axisymmetric pressure waves without azimuthal variation. X is radius and Y is axial. "
+                    "Leave the axis at X = 0 free for regularity. Power integrates over a full revolution.")
+        view["formulations"]["acpr"].update(formulation="Axisymmetric Helmholtz pressure waves", restriction=acoustic)
         for entry in view["physics"]:
+            if entry["kind"] == "acpr":
+                entry.update(formulation="Axisymmetric Helmholtz pressure waves", description=acoustic)
             if entry["kind"] == "mf":
                 entry.update(studies=["stationary"], formulation=label,
                              features=[f for f in entry["features"] if f["kind"] not in AXIAL_EXCLUDED])

@@ -1445,7 +1445,9 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const outward = report.source.evaluation?.field === 'reactive_intensity' ? 'Reactive' : 'Active'
+  const responseName = wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
+    (scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
   const index = Math.min(active, report.samples.length - 1)

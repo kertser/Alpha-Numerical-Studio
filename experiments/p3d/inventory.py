@@ -1411,6 +1411,19 @@ def record_acoustic_vectors(rows):
         row["limitation"] += " Particle velocity and complex intensity use recovered nodal gradients in one Cartesian fluid of constant density."
 
 
+def record_axisymmetric_acoustics(rows):
+    for key in ("node:physics.acpr", "node:acpr.pressure", "node:acpr.hard", "node:acpr.imp", "register:P7"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_acoustics.py::test_axisymmetric_pressure_and_revolved_complex_power"
+        row["interaction"] = " and ".join(filter(None, [row["interaction"],
+            "experiments/p3d/design-review/axisymmetric-acoustic-power.png"]))
+        row["limitation"] = row["limitation"].replace("one Cartesian fluid", "one homogeneous fluid")
+        row["limitation"] += (" Axisymmetric pressure without azimuthal variation supports prescribed pressure, "
+                              "regularity at the axis and complex impedance on physical boundaries. "
+                              "Recovered velocity and outward power use the original meridian and full revolution. "
+                              "Axisymmetric exterior radiation and azimuthal modes remain open.")
+
+
 def record_interval_rates(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -2262,6 +2275,7 @@ def inventory(main, extended, baseline):
     record_spatial_report_figures(ledger["rows"])
     record_acoustic_sweep(ledger["rows"])
     record_sweep_probe(ledger["rows"])
+    record_axisymmetric_acoustics(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])

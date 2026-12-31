@@ -659,7 +659,7 @@ def acoustic_vectors(sol, frame):
     density = getattr(sol, "acoustic_density", None)
     frequency = sol.frames[frame].value
     if (not density or sol.meta.get("physics") != ["acpr"] or sol.kind != "study.freq"
-            or sol.meta.get("axi") or len(sol.topo.bulk) != 1 or not np.isfinite(frequency) or frequency <= 0):
+            or len(sol.topo.bulk) != 1 or not np.isfinite(frequency) or frequency <= 0):
         return {}
     wave = sol.arrays(frame).get("pressure wave")
     if wave is None or wave.ndim != 2 or wave.shape[1] < 2:
@@ -670,11 +670,17 @@ def acoustic_vectors(sol, frame):
     gradient = grid.compute_derivative(scalars="wave", gradient="grad").point_data["grad"]
     if gradient.shape != (len(wave), 6) or not np.isfinite(gradient).all():
         return {}
+    if sol.meta.get("axi"):
+        # The scalar pressure is independent of azimuth and smooth at r = 0.
+        radius = grid.points[:, 0]
+        gradient[:, [2, 5]] = 0.
+        gradient[np.abs(radius) <= 32*np.spacing(np.max(np.abs(radius))), 0::3] = 0.
     v = 1j * (gradient[:, :3] + 1j * gradient[:, 3:]) / (2 * np.pi * frequency * density)
     intensity = 0.5 * (wave[:, 0] + 1j * wave[:, 1])[:, None] * v.conj()
     if not np.isfinite(v).all() or not np.isfinite(intensity).all():
         return {}
-    method = f"Recovered nodal pressure gradient, density {density:g} kg/m³"
+    axes = " · X radial, Y axial, no azimuthal velocity" if sol.meta.get("axi") else ""
+    method = f"Recovered nodal pressure gradient, density {density:g} kg/m³" + axes
     return {"acoustic_velocity": (np.column_stack([v.real, v.imag]), method),
             "active_intensity": (intensity.real.copy(), method),
             "reactive_intensity": (intensity.imag.copy(), method)}
@@ -2082,12 +2088,12 @@ def boundary_transport(sol, record, column, spec, result):
 
 
 def acoustic_flux(sol, record, xyz, faces, revolved):
-    if (sol.kind != "study.freq" or sol.moving or sol.meta.get("axi") or revolved
+    if (sol.kind != "study.freq" or sol.moving or bool(sol.meta.get("axi")) != revolved
             or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
         return
     bulk = next(iter(sol.topo.bulk.values()))
     if sol.sdim == 2:
-        return "W/m", lambda vectors: meridian.outward_flux(xyz, bulk, faces, vectors, False)
+        return ("W" if revolved else "W/m"), lambda vectors: meridian.outward_flux(xyz, bulk, faces, vectors, revolved)
     if sol.sdim == 3:
         weights = quadrature.outward_weights(xyz, bulk, faces)
         if weights is not None:
@@ -2187,7 +2193,9 @@ def integrate(spec, project, result, blob):
             method = ("Outward acoustic power integrates the recovered intensity vector dotted with the native exterior normal. "
                       + ("Positive active power leaves the acoustic domain." if record["name"] == "active_intensity"
                          else "Reactive power is the imaginary component of complex acoustic power."))
-            if sol.sdim == 2:
+            if spec.revolved:
+                method += " The selected meridional edges are integrated over the full 2πr revolution."
+            elif sol.sdim == 2:
                 method += " Values are per metre of out-of-plane depth."
             return integration_history(spec, result, sol, record, original, source, integrate_frame, method, ids,
                                        size, measure_unit, power_unit, outward=evaluate, anchor_array=array)

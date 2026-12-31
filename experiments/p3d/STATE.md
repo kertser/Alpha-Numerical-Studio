@@ -1499,6 +1499,12 @@ Integral and mean can integrate active or reactive intensity against native exte
 
 The impedance duct recovers complex outward power within 0.6% relative L² over three frequencies, including a purely reactive termination. The 3D matched duct gives active power within 0.4% of the analytical plane-wave value. On the coarse spherical archive at 500 Hz, the recovered-gradient integral gives 1.2760 µW versus 1.1941 µW inferred independently from the exterior pressure. Curved-surface power needs further gradient-recovery and mesh qualification.
 
+### Axisymmetric pressure acoustics
+
+The frequency-domain Helmholtz route uses the original meridian with X radial and Y axial. An edge at X = 0 retains the regularity condition. On the closed-cylinder verification at 280 Hz, pressure follows J₀(kr)/J₀(kR) and differs by at most 1.99 × 10⁻⁷ Pa from the analytical curve. The pressure at the axis is 1.415543 Pa. The recovered velocity has zero radial component at the axis and zero azimuthal component throughout. [Elmer Helmholtz implementation](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/HelmholtzSolve.F90) · [NIST Bessel functions](https://dlmf.nist.gov/10.2)
+
+The annular verification uses an axial wave and a passive complex impedance at the annular outlet of 0.13194689 m². The relative pressure errors at 280 Hz and 420 Hz are below 2 × 10⁻⁶. Active power is 112.215 and 129.427 µW. Reactive power is −22.862 and 29.858 µW. The Results integral projects the recovered intensity onto the outward edge normal and includes 2πr at quadrature points. Chromium selected the axial outlet, exported the original frequencies in watts and [reopened the saved graph](design-review/axisymmetric-acoustic-power.png). The recovered vectors and rates are qualified for one homogeneous fluid. Exterior radiation and azimuthal modes remain open.
+
 ### Native OpenFOAM boundary histories
 
 The worker seals signed boundary flux and area-mean static pressure for every available saved time. Three-dimensional models report volume flow. Planar models divide by the actual extrusion depth. The source pressure and flux checksums and native time directory travel with each sample. Existing archives with only final boundary values still show that final table.

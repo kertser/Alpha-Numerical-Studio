@@ -1,5 +1,6 @@
 """Planar control and 3D extrusion of tests/test_pipeline.py::test_acoustic_duct."""
 import base64
+from math import factorial
 
 import numpy as np
 import pytest
@@ -8,6 +9,103 @@ from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
+
+
+def test_axisymmetric_pressure_and_revolved_complex_power(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    frequencies = [280, 420]
+    rho, speed = 1.204, 343.2
+    length, inner, outer = .55, .08, .22
+    with Service.blank(tmp_path / "annular-duct") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x=f"{inner}[m]", w=f"{outer-inner}[m]", h=f"{length}[m]")
+        a.prepare()
+        assert any(row["kind"] == "acpr" for row in a.science()["physics"])
+        a.interface("acpr")
+        a.interface("freq")
+        a.assign("material", [1], library="Air")
+        edges = a.shape["entities"]["boundary"]
+        inlet, = [edge["number"] for edge in edges if np.allclose(edge["bounds"][1::3], 0., atol=1e-8)]
+        outlet, = [edge["number"] for edge in edges if np.allclose(edge["bounds"][1::3], length, atol=1e-8)]
+        a.assign("acpr.pressure", [inlet], p0="1[Pa]")
+        expected_power = []
+        impedances = [540-110j, 390+90j]
+        samples = [[f, z.real, z.imag] for f, z in zip(frequencies, impedances, strict=True)]
+        a.edit("assign", kind="acpr.imp", build=a.shape["build"], numbers=[outlet],
+               acoustic_impedance=dict(citation="Analytical passive axial termination", samples_hz=samples))
+        a.size("20[mm]")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        source = job["result"]["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as solution:
+            axial = solution.topo.nodes[:, 1] * solution.scale
+            for frame, (f, z) in enumerate(zip(frequencies, impedances, strict=True)):
+                k = 2*np.pi*f/speed
+                reflected = (z-rho*speed)/(z+rho*speed)*np.exp(-2j*k*length)
+                expected = (np.exp(-1j*k*axial) + reflected*np.exp(1j*k*axial))/(1+reflected)
+                exit_pressure = (np.exp(-1j*k*length) + reflected*np.exp(1j*k*length))/(1+reflected)
+                expected_power.append(.5*np.pi*(outer**2-inner**2)*abs(exit_pressure)**2/z.conjugate())
+                pressure = solution.arrays(frame)["pressure wave"]
+                observed = pressure[:, 0] + 1j*pressure[:, 1]
+                assert np.linalg.norm(observed-expected)/np.linalg.norm(expected) < 1e-3
+        for field, expected in (("active_intensity", np.real(expected_power)), ("reactive_intensity", np.imag(expected_power))):
+            record, = [row for row in job["result"]["series"][0]["fields"] if row["name"] == field]
+            spec = dict(kind="integral", level="boundary", entities=[outlet], revolved=True,
+                        source=dict(run=job["run"], revision=job["revision"], frame=0, artifact=source["artifact"],
+                                    field=field, checksum=record["hash"], mesh=record["mesh"], name="x", derived=True))
+            result = a.call("evaluate-analysis", spec=dict(spec, history_axis="frequency", reduction="outward"))
+            assert result["integration"]["unit"] == "W"
+            measured = [row["value"] for row in result["samples"]]
+            np.testing.assert_allclose(measured, expected, rtol=.012, atol=0.)
+            inward = a.call("evaluate-analysis", spec=dict(spec, entities=[inlet]))
+            if field == "active_intensity":
+                assert inward["outward"]["value"] == pytest.approx(-expected[0], rel=.012)
+
+    with Service.blank(tmp_path / "closed-cylinder") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", w=f"{outer}[m]", h="60[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("freq")
+        a.assign("material", [1], library="Air")
+        axis, = [edge["number"] for edge in a.shape["entities"]["boundary"] if np.allclose(edge["bounds"][::3], 0., atol=1e-8)]
+        outer_edge, = [edge["number"] for edge in a.shape["entities"]["boundary"] if np.allclose(edge["bounds"][::3], outer, atol=1e-8)]
+        with pytest.raises(Error, match="acoustic-axis-regularity"):
+            a.assign("acpr.pressure", [axis], p0="1[Pa]")
+        a.assign("acpr.pressure", [outer_edge], p0="1[Pa]")
+        a.size("12[mm]")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=["280[Hz]"])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        source = job["result"]["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as solution:
+            r = solution.topo.nodes[:, 0] * solution.scale
+            k = 2*np.pi*frequencies[0]/speed
+            # The regular radial solution is J0(kr)/J0(kR). At kr < 1.2 the
+            # first nine terms of the convergent J0 and J1 series suffice.
+            j0 = [(-1)**m/factorial(m)**2 for m in range(9)]
+            j1 = [(-1)**m/(factorial(m)*factorial(m+1)) for m in range(9)]
+            polyval = np.polynomial.polynomial.polyval
+            boundary = polyval((k*outer/2)**2, j0)
+            pressure, phase = solution.arrays(0)["pressure wave"].T[:2]
+            np.testing.assert_allclose(pressure, polyval((k*r/2)**2, j0)/boundary, atol=8e-5, rtol=0.)
+            np.testing.assert_allclose(phase, 0., atol=1e-10, rtol=0.)
+            from studio.engineering.fields import acoustic_vectors
+            velocity, _ = acoustic_vectors(solution, 0)["acoustic_velocity"]
+            np.testing.assert_array_equal(velocity[r == 0, 0], 0.)
+            np.testing.assert_array_equal(velocity[r == 0, 3], 0.)
+            reference = -k*r*polyval((k*r/2)**2, j1)/(2*rho*speed*boundary)
+            assert np.linalg.norm(velocity[:, 3]-reference)/np.linalg.norm(reference) < .012
 
 
 def test_frequency_dependent_impedance(tmp_path):
