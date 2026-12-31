@@ -1932,6 +1932,39 @@ def test_foil_heater(tmp_path):
         verify_foil_probes(Author(service), saved)
 
 
+def verify_sensor_carrier(editor, job):
+    result = job["result"]
+    frames = result["series"]
+    assert [entry["source"]["quantity"]["time_s"] for entry in frames] == list(range(5, 111, 5))
+    record = next(field for field in frames[0]["fields"] if field["name"] == "temperature")
+    address = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
+    source = dict(**address, field="temperature", name="temperature", derived=False, frame=0,
+                  mesh=record["mesh"], checksum=record["hash"])
+    report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, history_axis="time",
+        start_m=[.048, 0, .006], probes_m=[[0., 0, .0015], [.028, .008, .0015], [.028, 0, .0015]], probe_index=1))
+    jaw, rail, opening = report["probes"]
+    assert jaw["samples"][9]["value"] == pytest.approx(343.15, abs=1e-8)
+    assert rail["samples"][9]["value"] == pytest.approx(332.46, abs=.10)
+    assert all(sample["issue"] == "Outside the field" for sample in opening["samples"])
+    peak = max(report["samples"], key=lambda row: row["value"])
+    assert peak["coordinate"] == 55 and peak["value"] == pytest.approx(330.75, abs=.10)
+    assert report["samples"][-1]["value"] == pytest.approx(297.95, abs=.10)
+    monitor, = result["heat_monitors"]
+    heat = editor.call("evaluate-analysis", spec=dict(kind="thermal-reaction", source=address,
+                       monitor=monitor["tag"], quantity="power"))
+    assert monitor["label"] == "Controlled jaw" and heat["heat_monitor"]["rate_unit"] == "W"
+    assert len(heat["samples"]) == 66 and heat["samples"][0]["value"] < 0 < heat["samples"][-1]["value"]
+
+
+def test_sensor_carrier(tmp_path):
+    with Service.blank(tmp_path/"carrier") as service:
+        author(service, "sensor-carrier")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])["run"]
+        verify_sensor_carrier(editor, run_job(editor, "compute", study=view["study"], mesh=mesh))
+
+
 def compare_foil_probes(editor, job):
     from studio.engineering.contracts import Error, uid
 

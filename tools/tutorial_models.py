@@ -18,6 +18,26 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "sensor-carrier": Tutorial(
+        "Slotted thermal calibration carrier", "Heat Transfer in Solids", "Time Dependent", 18,
+        "Measure how quickly a machined aluminium carrier passes a calibration cycle to its sensor seat. "
+        "A slotted plate conducts around a cable clearance, while its surfaces lose heat to still air. "
+        "The heated jaw is prescribed and the unloaded seat measures the temperature of the carrier.",
+        "At 50 s the jaw is at 343.15 K and the seat is near 329.35 K. The seat reaches about 330.75 K at the "
+        "55 s saved frame and remains near 297.95 K at 110 s. The heat rate at the jaw reverses during cooldown.",
+        ("Inspect the tapered plate, rounded cable opening and raised seat. The plate thickness is "
+         "3 mm. The cable opening width is twice slotHalf.",
+         "Open jawCycle in Definitions. Inspect the rise to 343.15 K, the hold from 15 to 50 s, and "
+         "the return to 293.15 K at 65 s. Open Controlled jaw and check that it uses this table.",
+         "Build the mesh and solve. Open Seat and jaw temperatures in Results. Probe A is the seat, B is the jaw "
+         "and C is on the side rail. Compare A and B at 50 s. Locate the peak at the seat and choose Show selected frame.",
+         "Open Boundary heat monitors and choose Analyze Controlled jaw. Follow the sign change as the carrier "
+         "returns heat to the cooling jaw. Compare the sample spacing with the saved temperature frames.",
+         "Set peakJaw to 328.15 K and solve on the same mesh. The peak seat temperature rise above "
+         "ambient scales with the prescribed temperature rise for these constant material and film properties. "
+         "Expect a peak near 319.47 K."),
+        "sensor-carrier", "Intermediate", "Engineering tutorials",
+    ),
     "lined-silencer": Tutorial(
         "Tapered lined silencer", "Pressure Acoustics", "Axisymmetric frequency domain", 15,
         "Estimate power absorbed by a cylindrical liner inside a reducer–expander silencer. "
@@ -940,12 +960,13 @@ BENCHMARK = {
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
-    "laminated-spreader": "wall", "clamped-thermal-joint": "wall",
+    "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
-                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader", "clamped-thermal-joint"),
+                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
+                      "clamped-thermal-joint", "sensor-carrier"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
@@ -997,6 +1018,7 @@ def author(service, key):
 
     recipes = {
         "lined-silencer": ("acpr", .38, .052, None),
+        "sensor-carrier": ("ht", .056, .024, .003),
         "instrument-fork": ("solid", .053, .028, .0024),
         "foil-heater": ("ht", .054, .026, None),
         "sleeve-cell": ("cd", .016, .005, None),
@@ -1450,6 +1472,28 @@ def author(service, key):
                  ("railLength", "-slotHalf"), (35, "-slotHalf"), (33, 0), (35, "slotHalf"),
                  ("railLength", "slotHalf"), ("railLength", 10), (40, 12), (12, 12), (8, 8), (0, 8)],
                 title="Tabbed laminate with connector relief")
+    elif key == "sensor-carrier":
+        edit("parameters", rows=[dict(name="slotHalf", expr="3[mm]"),
+                                 dict(name="plateThickness", expr="3[mm]"),
+                                 dict(name="ambient", expr="293.15[K]"),
+                                 dict(name="peakJaw", expr="343.15[K]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Carrier plan")
+        outline([(0,-6), (8,-6), (14,-12), (40,-12), (51,-8), (56,-4), (56,4), (51,8),
+                 (40,12), (14,12), (8,6), (0,6)], plane, "Tapered plate profile")
+        plate = named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="plateThickness")),
+                      "Carrier plate")
+        web = edit("insert", parent=geom, kind="geom.block", fields=dict(x="18[mm]", y="-slotHalf", z="-1[mm]",
+                   w="19[mm]", d="2*slotHalf", h="plateThickness+2[mm]"))
+        caps = [edit("insert", parent=geom, kind="geom.cylinder",
+                     fields=dict(x=f"{x}[mm]", z="-1[mm]", r="slotHalf", h="plateThickness+2[mm]")) for x in (18,37)]
+        tool = named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[web, *caps], interior=False)),
+                     "Rounded cable opening tool")
+        slotted = named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=[tool])),
+                        "Slotted carrier")
+        seat = named(edit("insert", parent=geom, kind="geom.cylinder",
+                          fields=dict(x="48[mm]", z="plateThickness", r="4[mm]", h="4[mm]")), "Sensor seat")
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[slotted, seat], interior=False)),
+              "Machined carrier")
     elif key == "clamped-thermal-joint":
         edit("parameters", rows=[dict(name="jointHalf", expr="4[mm]"),
                                  dict(name="jointResistance", expr="0.0002[m^2*K/W]")])
@@ -1517,7 +1561,7 @@ def author(service, key):
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq",
-                            "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
+                            "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -1790,6 +1834,16 @@ def author(service, key):
               "Illustrative conductive laminate")
         named(assign("ht.heatflux", left, "general", q0="heaterFlux"), "Power module contact")
         named(assign("ht.heatflux", right, "convective", h="tabFilm", Text="293.15[K]"), "Cooling tabs")
+    elif key == "sensor-carrier":
+        assign("material", [1], k="167[W/(m*K)]", rho="2700[kg/m^3]", Cp="896[J/(kg*K)]")
+        assign("ht.init", [], T0="ambient")
+        edit("define", kind="func.interp", name="jawCycle", argument="time", argument_unit="s", output_unit="K",
+             table=[dict(x=f"{time}[s]", y=value) for time, value in (
+                 (0,"ambient"), (15,"peakJaw"), (50,"peakJaw"), (65,"ambient"), (110,"ambient"))])
+        jaw = named(assign("ht.temperature", left, T0="jawCycle(t)"), "Controlled jaw")
+        exposed = [face["number"] for face in build["entities"]["boundary"] if face["number"] not in left]
+        named(assign("ht.heatflux", exposed, "convective", h="12[W/(m^2*K)]", Text="ambient"), "Still-air film")
+        edit("configure-time", study=study, interval="5[s]", outputs=22, substeps=3, bdf="2", heat_monitors=[jaw])
     elif key == "clamped-thermal-joint":
         pair = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity")
         edit("configure", node=pair, fields=dict(rth="jointResistance"))
@@ -1983,7 +2037,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "copper-link": .0015}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "sensor-carrier": .003}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

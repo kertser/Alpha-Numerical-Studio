@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['sensor-carrier', { title: 'Seat and jaw temperatures', field: 'temperature', history_axis: 'time',
+    start_m: [.048, 0, .006] }],
   ['clamped-thermal-joint', { title: 'Spreader temperature', field: 'temperature', count: 81,
     start_m: [0, 0, 0], end_m: [.0299, 0, 0] }],
   ['laminated-spreader', { title: 'Heater to upper tab', field: 'temperature', count: 81,
@@ -168,6 +170,7 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
+  if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
   if (id === 'cyclone' && (native.dimension !== 3 || native.unit !== 'm/s' || native.axes)) return
   return {
@@ -261,6 +264,9 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
         { title: 'Foil power', spec: { kind: 'integral', source, level: 'domain', entities: [], revolved: false } })
     }
     return list
+  }
+  if (args[0] === 'sensor-carrier' && spec.kind === 'profile') {
+    return [{ ...main, spec: { ...spec, probes_m: [[0, 0, .0015], [.028, .008, .0015]] } }]
   }
   if (args[0] === 'vent-panel' && spec.kind === 'profile') {
     const list: AnalysisDraft[] = [main]
