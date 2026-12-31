@@ -56,7 +56,7 @@ export function PlotControls({
   setFlow: (value?: FlowStyle) => void
   divisions?: number
   setDivisions: (value?: number) => void
-  style: Scale & Pick<Style, 'axes' | 'edges'>
+  style: Scale & Pick<Style, 'axes' | 'edges' | 'nodeLocation'>
   volumeStyle?: Style['volumeStyle']
   setVolumeStyle: (style: NonNullable<Style['volumeStyle']>) => void
   camera?: Camera

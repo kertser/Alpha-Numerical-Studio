@@ -314,6 +314,7 @@ export type Camera = {
 }
 export type NodeLocation = {
   end: 'minimum' | 'maximum'; value: number; node: number; xyz_m: number[]
+  label?: string
   principal_axis?: [number, number, number] | null
 }
 export type ParticlePath = { reveal?: boolean; run: string; particle: number; points: number[][]; sample: number }

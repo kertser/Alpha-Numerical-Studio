@@ -79,6 +79,7 @@ import {
 import type { ParticleView } from './particleView'
 import type { Tracking } from './ParticleResults'
 import { compareField, restoreResult, type ResultView } from './resultView'
+import { readSavedPlot } from './savedPlots'
 import { restoreMeshReference, restoreNativeMeshReference, type MeshComparisonReference, type NativeMeshReference } from './meshQuality'
 import type { Layer } from './scene'
 import { CommandGroup, Workbench } from './Workbench'
@@ -397,6 +398,21 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   const [asset, showAsset] = useState<Layer | undefined>(stored?.showResult === false ? undefined : restored?.layer)
+  useEffect(() => {
+    if (!restored?.annotationRef) return
+    const request = new AbortController()
+    const navigation = navigationTick.current
+    void readSavedPlot(client, restored.annotationRef, request.signal).then(view => {
+      const { layer, annotation } = view
+      if (request.signal.aborted || navigation !== navigationTick.current || !annotation ||
+          layer.run !== restored.layer.run || layer.artifact !== restored.layer.artifact ||
+          !sameQuantity(layer.source, restored.layer.source)) return
+      saveResult(current => current?.layer === restored.layer ? { ...current, annotation } : current)
+    }).catch(error => {
+      if (!request.signal.aborted && navigation === navigationTick.current) issue(error)
+    })
+    return () => request.abort()
+  }, [client, restored])
   const [active, setActive] = useState<Panel>(
     restoreAnalysis ? 'data' : asset || restoredReport ? 'view' : guide && !client.prefs.layout ? 'help' : 'inspect')
   const [error, fail] = useState(''),

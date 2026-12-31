@@ -766,6 +766,12 @@ class PlotVolume(Record):
     crop: Annotated[list[Coordinate], Field(min_length=6, max_length=6)] | None = None
 
 
+class PlotAnnotation(Record):
+    end: Literal["minimum", "maximum"]
+    node: Annotated[int, Field(ge=0, lt=2**31)]
+    label: Annotated[str, Field(min_length=1, max_length=60, pattern=r"^[^\x00-\x1f]+$")] | None = None
+
+
 class PlotDisplay(Record):
     divisions: Literal[4, 8, 12, 20] | None = None
     flow: PlotFlow | None = None
@@ -779,6 +785,7 @@ class PlotDisplay(Record):
     camera: PlotCamera | None = None
     axes: bool | None = None
     edges: bool | None = None
+    annotation: PlotAnnotation | None = None
 
 
 class PlotAddress(FieldAddress):

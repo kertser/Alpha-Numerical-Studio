@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author
-from studio.engineering.contracts import Error, PlotDisplay, section_planes, uid
-from studio.engineering.plots import validate
+from studio.engineering.contracts import Error, PlotAnnotation, PlotDisplay, section_planes, uid
+from studio.engineering.plots import validate, verified_annotation
 from studio.engineering.service import Service
 
 
@@ -33,10 +33,25 @@ CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale
                      contours=0, outline=True)), "duplicate-section"),
     (dict(plane=dict(normal=[1, 0, 0], position=.25, additional=[.75], additionalNormals=[None, None],
                      contours=0, outline=True)), "invalid-plane"),
+    (dict(annotation=dict(end="maximum", node=1), volume=dict(resolution=32)), "invalid-plot-annotation"),
 ])
 def test_invalid_display(options, reason):
     with pytest.raises(Error, match=reason):
         validate(PlotDisplay(**options))
+
+
+def test_saved_extremum_annotation_resolves_exact_mesh_and_first_tied_node():
+    topology = SimpleNamespace(nodes=np.array([[0., 0., 0.], [2., 1., 0.], [2., 1., 1.]]), scale=1e-3)
+    values = np.array([290., 310., 310.])
+    source = dict(quantity=dict(study="time", configuration="undeformed", selection="all domains"))
+    note = PlotAnnotation(end="maximum", node=1, label="Outlet temperature")
+    assert verified_annotation(note, topology, values, source) == dict(
+        end="maximum", node=1, label="Outlet temperature", value=310., xyz_m=[.002, .001, 0.],
+    )
+    with pytest.raises(Error, match="invalid-plot-annotation"):
+        verified_annotation(note.model_copy(update=dict(node=2)), topology, values, source)
+    with pytest.raises(Error, match="invalid-plot-annotation"):
+        verified_annotation(note, topology, values, dict(quantity=dict(source["quantity"], selection="domain 1")))
 
 
 def test_isosurfaces_keep_levels_areas_and_mesh_associations():

@@ -26,7 +26,7 @@ export async function captureReportPlot(client: Client, view: ResultView, signal
   const abort = () => fail(signal.reason)
   signal.addEventListener('abort', abort, { once: true })
   const timer = setTimeout(() => fail(Error('The archived viewport could not render.')), 30000)
-  const style = { ...initialStyle, mode: 'Temperature' as const, ...view.style }
+  const style = { ...initialStyle, mode: 'Temperature' as const, ...view.style, nodeLocation: view.annotation }
   try {
     const request: FrameRequest = {
       id: 'report-' + crypto.randomUUID(),
@@ -41,6 +41,7 @@ export async function captureReportPlot(client: Client, view: ResultView, signal
           fixedLimits: Array.isArray(style.limits),
           axes: style.axes,
           volumeCrop: style.volumeStyle?.crop,
+          annotation: view.annotation,
         }).then(accept, fail)
       },
     }

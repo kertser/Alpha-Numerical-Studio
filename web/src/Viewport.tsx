@@ -663,6 +663,7 @@ export function Viewport(props: Props) {
               temperature: thermal ? displayUnits.temperature : undefined,
               fixedLimits: Array.isArray(style.limits), axes: style.axes,
               volumeCrop: style.volumeStyle?.crop,
+              annotation: style.nodeLocation,
             } }
             warn('')
             send({ snapshot: true, captureId: id })
@@ -935,7 +936,7 @@ export function Viewport(props: Props) {
           </div>}
           {style.nodeLocation && mode && <button type="button" className="clear-location"
             onClick={props.clearLocation} title={'Clear projected node marker · XYZ (m) ' + style.nodeLocation.xyz_m.map(x => Number(x.toPrecision(7))).join(', ')}>
-            {style.nodeLocation.end === 'minimum' ? 'Min' : 'Max'} · Node {style.nodeLocation.node} · {
+            {style.nodeLocation.label || (style.nodeLocation.end === 'minimum' ? 'Min' : 'Max')} · Node {style.nodeLocation.node} · {
               tick(style.nodeLocation.value)} {legendUnit} ×
           </button>}
           {props.cad?.empty && <strong>All surfaces hidden · use Show all</strong>}

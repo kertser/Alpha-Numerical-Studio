@@ -159,15 +159,17 @@ export function ProjectReports({ client, analyses, close, capture }: {
         if ('plot' in section) {
           const title = savedPlotTitle(section)
           let source
+          let annotation
           try {
             const view = await readSavedPlot(client, section, signal)
             source = view.layer.source ?? undefined
+            annotation = view.annotation
             const image = await pngData(await captureReportPlot(client, view, signal))
-            entries.push({ ...section, title, image, source })
+            entries.push({ ...section, title, image, source, annotation })
           } catch (e) {
             if (signal.aborted) return
             missingFigures++
-            entries.push({ ...section, title, source, issue:explain(e) })
+            entries.push({ ...section, title, source, annotation, issue:explain(e) })
           }
           continue
         }

@@ -626,6 +626,7 @@ type ReportAnalysisEntry = {
 type ReportPlotEntry = {
   title: string; version: number; plot: string; run: string; revision: number; source?: FieldSource
   image?: string; issue?: string
+  annotation?: import('./scene').NodeLocation
 }
 
 function htmlPlot(entry: ReportPlotEntry) {
@@ -633,7 +634,10 @@ function htmlPlot(entry: ReportPlotEntry) {
   const image = entry.image?.startsWith('data:image/png;base64,')
     ? `<figure><img src="${escape(entry.image)}" alt="${escape(entry.title)}"></figure>`
     : `<p>Figure unavailable. ${escape(entry.issue)}</p>`
-  return `<p>Saved plot version ${entry.version}</p>${image}<h3>Source</h3><ul>` +
+  const point = entry.annotation
+  const note = point ? `<p>${escape(point.label || (point.end === 'minimum' ? 'Minimum' : 'Maximum'))} · Node ${point.node} · ` +
+    `${point.value} ${escape(source?.quantity.unit)} · XYZ (m) ${escape(point.xyz_m.join(', '))}</p>` : ''
+  return `<p>Saved plot version ${entry.version}</p>${image}${note}<h3>Source</h3><ul>` +
     `<li>Run ${escape(entry.run)} · Revision ${entry.revision}${source ? ' · Frame ' + source.quantity.frame : ''}</li>` +
     (source ? `<li>Artifact <code>${escape(source.artifact)}</code><br>Mesh <code>${escape(source.mesh_hash)}</code><br>` +
       `Field <code>${escape(source.field_hash)}</code></li>` : '') +

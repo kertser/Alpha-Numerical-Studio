@@ -1,13 +1,17 @@
 import { validFlow } from './flowLines.ts'
 import { validIntervals } from './isolines.ts'
 import { maps } from './colors.ts'
-import type { Camera, Layer, Style } from './scene'
+import type { Camera, Layer, NodeLocation, Style } from './scene'
 import { validAnimationSettings, type AnimationSettings } from './animationPng.ts'
 import { validVolumeCrop } from './volumeCropBounds.ts'
 
 type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow' | 'volumeStyle'>
 export type ResultAppearance = { camera?: Camera; style?: ResultStyle; animation?: AnimationSettings }
-export type ResultView = ResultAppearance & { layer: Layer }
+export type ResultView = ResultAppearance & {
+  layer: Layer
+  annotation?: NodeLocation
+  annotationRef?: { plot: string; version: number }
+}
 
 export function restoreResult(
   saved: ResultView | undefined,
@@ -31,7 +35,10 @@ export function restoreResult(
     layer.source.run !== layer.run
   )
     return
-  return { layer, ...restoreAppearance(saved) }
+  const ref = saved.annotationRef
+  const annotationRef = ref && typeof ref.plot === 'string' && /^[a-f0-9]{64}$/.test(ref.plot) &&
+    Number.isSafeInteger(ref.version) && ref.version > 0 ? { plot: ref.plot, version: ref.version } : undefined
+  return { layer, ...restoreAppearance(saved), annotationRef }
 }
 
 export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearance {

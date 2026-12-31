@@ -1,5 +1,5 @@
-import type { Frame, Manifest, VolumeCropBounds } from './scene'
-import { chartScale } from './fieldCatalogue'
+import type { Frame, Manifest, NodeLocation, VolumeCropBounds } from './scene'
+import { chartScale, displayUnit } from './fieldCatalogue'
 import { transfer } from './colors'
 
 type FigureOptions = {
@@ -9,6 +9,7 @@ type FigureOptions = {
   fixedLimits: boolean
   axes: boolean
   volumeCrop?: VolumeCropBounds | null
+  annotation?: NodeLocation
 }
 
 function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
@@ -18,6 +19,13 @@ function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
     scene.optical ? 'Optical surface' : scene.volumeGrid ? 'Volume rendering' :
     scene.cut ? scene.cut.level == null ? scene.sections ? 'Sections' : 'Cut plane' : scene.cut.additionalLevels ? 'Isosurfaces' : 'Isosurface' : 'Surface'
   const context = [view]
+  if (options.annotation && frame.nodeCursor?.[2] === options.annotation.node) {
+    const point = options.annotation
+    const reading = options.temperature?.(point.value) ?? number(point.value)
+    const unit = options.temperatureUnit ?? displayUnit(quantity?.unit ?? '1')
+    const title = point.label || (point.end === 'minimum' ? 'Minimum' : 'Maximum')
+    context.push(`${title} · Node ${point.node} · ${reading} ${unit}`)
+  }
   if (scene.volumeGrid) {
     context.push(scene.volumeGrid.dimensions.join(' × ') + ' samples')
     if (options.volumeCrop) {
@@ -106,6 +114,21 @@ export async function exportPlotFigure(image: Blob, scene: Manifest, frame: Fram
     ctx.fillStyle = '#eaf0f5'
     ctx.fillRect(0, viewportTop, width, bitmap.height)
     ctx.drawImage(bitmap, (width - bitmap.width)/2, viewportTop)
+    if (options.annotation && frame.nodeCursor?.[2] === options.annotation.node) {
+      const [u, v] = frame.nodeCursor
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+        const x = (width - bitmap.width)/2 + u*bitmap.width
+        const y = viewportTop + v*bitmap.height
+        ctx.beginPath()
+        ctx.arc(x, y, 5.5*scale, 0, Math.PI*2)
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 4*scale
+        ctx.stroke()
+        ctx.strokeStyle = '#172d41'
+        ctx.lineWidth = 2*scale
+        ctx.stroke()
+      }
+    }
     if (options.axes) {
       const length = Math.max(...frame.axis.map(axis => Math.hypot(...axis)))
       if (length > 0 && Number.isFinite(length)) {

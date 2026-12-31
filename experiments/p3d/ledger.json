@@ -4086,7 +4086,7 @@
    "state": "Partially qualified",
    "ui": "Results > Add result",
    "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and archive replay of experiments/p3d/test_thermal_schedule.py::test_transient_radiative_ambient_and_emissivity",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png and experiments/p3d/design-review/scientific-figure.png and experiments/p3d/design-review/return-result.png and experiments/p3d/design-review/time-profiles-chart.png, time-profiles-compact.png",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png and experiments/p3d/design-review/scientific-figure.png and experiments/p3d/design-review/return-result.png and experiments/p3d/design-review/time-profiles-chart.png, time-profiles-compact.png and experiments/p3d/design-review/extremum-saved.png and extremum-export.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
@@ -4100,7 +4100,7 @@
     "studio/engineering/temporal_field.py",
     "web/src/analysisReport.ts"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Back to plot restores the archived frame, camera and cut after inspecting an input. A profile can overlay two to four saved times of the same nodal quantity on one fixed Cartesian mesh. Original element interpolation preserves gaps outside the field and exact per-frame checksums. Moving, revolved and scoped domains are outside the overlay path."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Back to plot restores the archived frame, camera and cut after inspecting an input. A profile can overlay two to four saved times of the same nodal quantity on one fixed Cartesian mesh. Original element interpolation preserves gaps outside the field and exact per-frame checksums. Moving, revolved and scoped domains are outside the overlay path. One named minimum or maximum on the native nodal surface is bound to its exact field and frame. PNG and report export include the marker and value. Free spatial annotations and annotations on derived geometry remain open."
   },
   "node:results.datasets": {
    "main": {
@@ -6633,7 +6633,7 @@
    "state": "Partially qualified",
    "ui": "Results tree > Saved plots and Fields & probes > Field difference",
    "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52 and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader",
-   "interaction": "experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/laminated-spreader-difference.png",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/laminated-spreader-difference.png and experiments/p3d/design-review/extremum-saved.png and extremum-export.png",
    "implementation": [
     "studio/engineering/plots.py",
     "web/src/ProjectPlot.tsx",
@@ -6641,7 +6641,7 @@
     "studio/engineering/analyses.py",
     "web/scene.py"
    ],
-   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open. Signed nodal differences require the exact shared Cartesian mesh and physical basis."
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open. Signed nodal differences require the exact shared Cartesian mesh and physical basis. One named minimum or maximum on the native nodal surface is bound to its exact field and frame. PNG and report export include the marker and value. Free spatial annotations and annotations on derived geometry remain open."
   },
   "node:plot.volume": {
    "main": {
@@ -8322,10 +8322,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Locate extrema > Plot options > Include extremum annotation",
+   "scientific": "experiments/p3d/test_plots.py::test_saved_extremum_annotation_resolves_exact_mesh_and_first_tied_node",
+   "interaction": "experiments/p3d/design-review/extremum-saved.png and extremum-export.png",
+   "implementation": [
+    "studio/engineering/plots.py",
+    "web/src/ProjectPlot.tsx",
+    "web/src/figureExport.ts"
+   ],
+   "limitation": "One named minimum or maximum on the native nodal surface is bound to its exact field and frame. PNG and report export include the marker and value. Free spatial annotations and annotations on derived geometry remain open."
   },
   "node:plot.deform": {
    "main": {
@@ -33379,13 +33385,13 @@
    "state": "Partially qualified",
    "ui": "Results tree > Saved plots",
    "scientific": "experiments/p3d/test_plots.py and archived finned plate r51–r52",
-   "interaction": "experiments/p3d/design-review/saved-plot-views.png",
+   "interaction": "experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/extremum-saved.png and extremum-export.png",
    "implementation": [
     "studio/engineering/plots.py",
     "web/src/ProjectPlot.tsx",
     "web/src/SavedPlotList.tsx"
    ],
-   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open."
+   "limitation": "Independent named nodal scalar views retain the exact source, camera and scale. Multi-layer plot groups, arbitrary line and volume rendering, and editable annotations remain open. One named minimum or maximum on the native nodal surface is bound to its exact field and frame. PNG and report export include the marker and value. Free spatial annotations and annotations on derived geometry remain open."
   },
   "register:L5": {
    "r0": {

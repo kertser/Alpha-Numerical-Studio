@@ -1169,6 +1169,9 @@ export type Version51 = 1;
 export type Artifact13 = string;
 export type Checksum5 = string;
 export type Derived2 = boolean;
+export type End1 = "minimum" | "maximum";
+export type Label1 = string | null;
+export type Node15 = number;
 export type Axes1 = boolean | null;
 export type Angle = number;
 export type Fitspan = [number | number, number | number] | null;
@@ -1361,7 +1364,7 @@ export type MomentOriginM = [number | number, number | number, number | number] 
 export type Reduction = ("mean" | "integral" | "outward") | null;
 export type Revolved = boolean;
 export type Checksum8 = string;
-export type Label1 = string;
+export type Label2 = string;
 /**
  * @minItems 1
  * @maxItems 64
@@ -1557,8 +1560,8 @@ export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind22 = string;
-export type Label2 = string;
-export type Node15 = string;
+export type Label3 = string;
+export type Node16 = string;
 export type Parent1 = string | null;
 export type Bounds1 = number[];
 export type Down = number[];
@@ -1601,7 +1604,7 @@ export type Bodies = number;
 export type Heal = boolean;
 export type Measure1 = number;
 export type Messages = string[];
-export type Node16 = string;
+export type Node17 = string;
 export type Tolerance3 = number;
 export type Unit5 = string;
 export type Imports = CadImport[];
@@ -1629,13 +1632,13 @@ export type Target3 = string;
 export type Topology2 = string;
 export type Unit6 = string;
 export type Id1 = string;
-export type Label3 = string;
+export type Label4 = string;
 export type Choices2 = CadOption[];
 export type Dimension5 = string;
 export type Editor = string;
 export type Help = string;
 export type Key23 = string;
-export type Label4 = string;
+export type Label5 = string;
 export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
@@ -1643,13 +1646,13 @@ export type Fields3 = CadField[];
 export type Kind23 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
-export type Node17 = string;
+export type Node18 = string;
 export type Revision21 = number;
 export type Unit8 = string;
 export type Value1 = number;
 export type Revision22 = number;
 export type Attempt6 = string;
-export type Node18 = string | null;
+export type Node19 = string | null;
 export type Revision23 = number;
 export type Stage = "starting" | "feature" | "import" | "topology" | "tessellation" | "validation" | "encoding";
 export type Alias = string;
@@ -2709,6 +2712,7 @@ export interface SavePlot {
   version: Version52;
 }
 export interface PlotDisplay {
+  annotation?: PlotAnnotation | null;
   axes?: Axes1;
   camera?: PlotCamera | null;
   center?: Center;
@@ -2721,6 +2725,11 @@ export interface PlotDisplay {
   plane?: PlotPlane | null;
   title?: Title;
   volume?: PlotVolume | null;
+}
+export interface PlotAnnotation {
+  end: End1;
+  label?: Label1;
+  node: Node15;
 }
 export interface PlotCamera {
   angle: Angle;
@@ -2910,7 +2919,7 @@ export interface IntegralAnalysis {
 }
 export interface ArchivedSelection {
   checksum: Checksum8;
-  label: Label1;
+  label: Label2;
 }
 export interface FoamFlowAnalysis {
   boundaries: Boundaries;
@@ -3188,8 +3197,8 @@ export interface CadNode {
   editable: Editable;
   enabled: Enabled;
   kind: Kind22;
-  label: Label2;
-  node: Node15;
+  label: Label3;
+  node: Node16;
   operands: Operands;
   parent: Parent1;
   support: CadSupport | null;
@@ -3277,7 +3286,7 @@ export interface CadImport {
   heal: Heal;
   measure: Measure1;
   messages: Messages;
-  node: Node16;
+  node: Node17;
   tolerance: Tolerance3;
   unit: Unit5;
 }
@@ -3315,7 +3324,7 @@ export interface Smooth {
 export interface CadLibrary {
   fields: Fields3;
   kinds: Kinds;
-  node: Node17;
+  node: Node18;
   revision: Revision21;
 }
 export interface CadField {
@@ -3324,14 +3333,14 @@ export interface CadField {
   editor: Editor;
   help: Help;
   key: Key23;
-  label: Label4;
+  label: Label5;
   section: Section;
   unit: Unit7;
   value: Value;
 }
 export interface CadOption {
   id: Id1;
-  label: Label3;
+  label: Label4;
 }
 export interface CadKind {
   kind: Kind23;
@@ -3354,7 +3363,7 @@ export interface CadQuantity {
 }
 export interface CadActivity {
   attempt: Attempt6;
-  node?: Node18;
+  node?: Node19;
   revision: Revision23;
   stage: Stage;
 }

@@ -68,7 +68,7 @@ import type {
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
 import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
-import { fieldTitle, modeLabel, plotQuantity, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
+import { fieldTitle, modeLabel, plotQuantity, sameQuantity, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 
@@ -4318,6 +4318,13 @@ export function AssetView({
     return restore?.layer ?? layer
   }
   const [display, project] = useState(initialDisplay)
+  const [clearedLocation, clearSavedLocation] = useState<import('./scene').NodeLocation>()
+  const matchingView = restore && restore.layer.run === display.run && restore.layer.artifact === display.artifact &&
+    sameQuantity(restore.layer.source, display.source) ? restore : undefined
+  const savedLocation = matchingView?.annotation
+  const location = nodeLocation ?? savedLocation
+  const marker = location !== clearedLocation && !display.cut && !display.volume && !display.deformation && !display.mirrored
+    ? location : undefined
   const surfacePose = useRef<Camera | undefined>(undefined)
   const [manifest, report] = useState<Manifest>()
   const [pose, setPose] = useState(restore?.camera)
@@ -4379,11 +4386,13 @@ export function AssetView({
   }
   function snapshotView(): ResultView {
     const { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle } = style
-    return { layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle }, animation }
+    return { layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle },
+      animation, annotation: marker,
+      annotationRef: marker === savedLocation && !clearedLocation ? matchingView?.annotationRef : undefined }
   }
   useEffect(() => {
     if (display.source && manifest) save?.(snapshotView())
-  }, [display, manifest, style, poseKey, save, animation])
+  }, [display, manifest, style, poseKey, save, animation, marker, matchingView?.annotationRef, clearedLocation])
   return (
     <>
       <PlotControls
@@ -4401,7 +4410,7 @@ export function AssetView({
         openSavedPlot={openSavedPlot}
         savedPlotChanged={savedPlotChanged}
         manifest={manifest}
-        style={style}
+        style={{ ...style, nodeLocation: marker }}
         flow={style.flow}
         setFlow={flow => setStyle(current => ({ ...current, flow }))}
         volumeStyle={style.volumeStyle}
@@ -4500,7 +4509,7 @@ export function AssetView({
           if (display.source) setPose(c)
           else rememberMesh?.(snapshotView())
         }}
-        clearLocation={clearLocation}
+        clearLocation={() => { clearSavedLocation(location); clearLocation() }}
         analyzePoint={display.source && !display.source.difference && !display.source.temporal && evaluation ? (start_m, end_m) => {
           const source = display.source!
           const { run, artifact, revision, mesh_hash, quantity } = source
@@ -4516,8 +4525,7 @@ export function AssetView({
           })
         } : undefined}
         style={{ ...style, particlePath, streamlines: display.cut || display.volume || display.deformation || display.mirrored
-          ? undefined : streamlines, nodeLocation:
-          display.cut || display.volume || display.deformation || display.mirrored ? undefined : nodeLocation }}
+          ? undefined : streamlines, nodeLocation: marker }}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}
         geometry={close}

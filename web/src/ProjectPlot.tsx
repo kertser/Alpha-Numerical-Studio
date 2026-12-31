@@ -28,7 +28,7 @@ export function ProjectPlot({
   evaluation: Evaluation
   layer: Layer
   vectorHash?: string
-  style: Scale & Pick<Style, 'axes' | 'edges' | 'volumeStyle'> & { divisions?: number; flow?: FlowStyle }
+  style: Scale & Pick<Style, 'axes' | 'edges' | 'volumeStyle' | 'nodeLocation'> & { divisions?: number; flow?: FlowStyle }
   ready: boolean
   camera?: Camera
   changed: () => void
@@ -44,6 +44,15 @@ export function ProjectPlot({
   const [history, setHistory] = useState<Entry[]>([])
   const [plot, identify] = useState('')
   const [title, label] = useState('')
+  const [annotation, setAnnotation] = useState('')
+  const [keepAnnotation, includeAnnotation] = useState(true)
+  const marker = source?.quantity.selection === 'all domains' &&
+    (source.quantity.study === 'stationary' || source.quantity.study === 'time') &&
+    source.quantity.configuration === 'undeformed' ? style.nodeLocation : undefined
+  useEffect(() => {
+    setAnnotation(marker?.label ?? '')
+    includeAnnotation(true)
+  }, [marker])
   const [index, select] = useState(-1)
   const [busy, wait] = useState(true)
   const [message, notify] = useState('')
@@ -94,6 +103,7 @@ export function ProjectPlot({
       } : undefined,
       axes: style.axes,
       edges: style.edges,
+      annotation: marker && keepAnnotation ? { end: marker.end, node: marker.node, label: annotation.trim() || undefined } : undefined,
       deformation: layer.deformation,
       volume: layer.volume ? { resolution: layer.volume, ...style.volumeStyle } : undefined,
       plane: cut
@@ -155,6 +165,14 @@ export function ProjectPlot({
         <input type="text" value={title} onChange={event => label(event.target.value)} maxLength={120}
           placeholder="Optional" />
       </label>
+      {marker && <>
+        <label><input type="checkbox" checked={keepAnnotation}
+          onChange={event => includeAnnotation(event.target.checked)} /> Include extremum annotation</label>
+        {keepAnnotation && <label>
+          Annotation label
+          <input value={annotation} onChange={event => setAnnotation(event.target.value)} maxLength={60} />
+        </label>}
+      </>}
       <button
         disabled={busy || !ready || failed}
         title={

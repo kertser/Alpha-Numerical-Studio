@@ -1032,6 +1032,23 @@ def record_profile_overlay(rows):
                               "Moving, revolved and scoped domains are outside the overlay path.")
 
 
+def record_plot_annotations(rows):
+    screenshot = "experiments/p3d/design-review/extremum-saved.png and extremum-export.png"
+    scope = (" One named minimum or maximum on the native nodal surface is bound to its exact field and frame. "
+             "PNG and report export include the marker and value. Free spatial annotations and annotations on derived geometry remain open.")
+    rows["node:plot.annotation"].update(
+        state="Partially qualified", ui="Results > Locate extrema > Plot options > Include extremum annotation",
+        scientific="experiments/p3d/test_plots.py::test_saved_extremum_annotation_resolves_exact_mesh_and_first_tied_node",
+        interaction=screenshot,
+        implementation=["studio/engineering/plots.py", "web/src/ProjectPlot.tsx", "web/src/figureExport.ts"],
+        limitation=scope.strip(),
+    )
+    for key in ("node:results", "node:plot.surface", "register:L4"):
+        row = rows[key]
+        row["interaction"] += " and " + screenshot
+        row["limitation"] += scope
+
+
 def record_meridian_heat(rows):
     row = rows["node:mp.nitf"]
     row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
@@ -2603,6 +2620,7 @@ def inventory(main, extended, baseline):
     record_editor_return(ledger["rows"])
     record_profile_overlay(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
+    record_plot_annotations(ledger["rows"])
     return ledger
 
 

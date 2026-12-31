@@ -1282,6 +1282,11 @@ progress {
   color: var(--heading);
   background: var(--tint);
   padding-inline: var(--gap);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .node-cursor {
   border-radius: 2px;

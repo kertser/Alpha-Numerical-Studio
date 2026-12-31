@@ -8604,6 +8604,46 @@
         "title": "PhotochemicalAnalysis",
         "type": "object"
       },
+      "PlotAnnotation": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "enum": [
+              "minimum",
+              "maximum"
+            ],
+            "title": "End",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "node": {
+            "exclusiveMaximum": 2147483648,
+            "minimum": 0,
+            "title": "Node",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "end",
+          "node"
+        ],
+        "title": "PlotAnnotation",
+        "type": "object"
+      },
       "PlotCamera": {
         "additionalProperties": false,
         "properties": {
@@ -8732,6 +8772,17 @@
       "PlotDisplay": {
         "additionalProperties": false,
         "properties": {
+          "annotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlotAnnotation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "axes": {
             "anyOf": [
               {

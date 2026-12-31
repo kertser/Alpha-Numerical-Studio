@@ -4,7 +4,8 @@ import math
 import numpy as np
 
 from . import fields, jobs
-from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, isosurface_levels, section_planes
+from .contracts import (NodalStatistics, PlotAddress, PlotAnnotation, PlotHistory, decode, digest, encode, require,
+                        isosurface_levels, section_planes)
 from .storage import event
 
 
@@ -14,6 +15,7 @@ def validate(display):
     require(not (display.plane and display.deformation), "invalid-deformation")
     require(not (display.plane and (display.divisions or (display.flow and display.plane.level is not None))), "invalid-plane")
     require(not (display.deformation and display.flow), "invalid-deformation")
+    require(not (display.annotation and (display.plane or display.volume or display.deformation)), "invalid-plot-annotation")
     if display.title is not None:
         require(display.title.strip() and display.title.isprintable(), "invalid-plot-title")
     if display.volume and (crop := display.volume.crop):
@@ -57,6 +59,15 @@ def verified_plot(db, cmd):
     return blob, result, topo, values, source
 
 
+def verified_annotation(annotation, topo, values, source):
+    require(fields.fixed_snapshot(source) and source["quantity"]["selection"] == "all domains", "invalid-plot-annotation")
+    index = int(values.argmin() if annotation.end == "minimum" else values.argmax())
+    require(annotation.node == index and (annotation.label is None or annotation.label.strip() and annotation.label.isprintable()),
+            "invalid-plot-annotation")
+    return dict(annotation.model_dump(exclude_none=True), value=float(values[index]),
+                xyz_m=(topo.nodes[index] * topo.scale).tolist())
+
+
 def exists(db):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plot_versions'").fetchone() is not None
 
@@ -85,8 +96,11 @@ def project_plots(db, cmd):
     if cmd.entry is not None:
         plot, version = cmd.entry.plot, cmd.entry.version
         address, display = saved_definition(db, cmd.project, plot, version)
-        _, _, _, _, source = verified_plot(db, PlotAddress(**address))
-        return dict(plot=plot, version=version, source=source, display=display)
+        _, _, topo, values, source = verified_plot(db, PlotAddress(**address))
+        reply = dict(plot=plot, version=version, source=source, display=display)
+        if annotation := display.get("annotation"):
+            reply["annotation"] = verified_annotation(PlotAnnotation.model_validate(annotation), topo, values, source)
+        return reply
     if not exists(db):
         return dict(plots=[])
     page_size = 24
@@ -113,6 +127,8 @@ def execute(db, cmd):
     current = db.execute("SELECT MAX(version) FROM plot_versions WHERE plot=?", (plot,)).fetchone()[0] or 0
     require(current == cmd.previous, "stale-plot", current=current)
     blob, result, topo, values, source = verified_plot(db, cmd)
+    if cmd.display.annotation:
+        verified_annotation(cmd.display.annotation, topo, values, source)
     frame = fields.frame_result(result, cmd.frame)
     record = next(item for item in frame["fields"] if item["name"] == cmd.field)
     fluid = record["regions"][0] if fields.is_fluid_field(record) else None

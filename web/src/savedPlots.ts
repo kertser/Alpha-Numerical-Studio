@@ -1,7 +1,7 @@
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import type { Client } from './api'
 import type { ResultView } from './resultView'
-import type { FieldSource } from './scene'
+import type { FieldSource, NodeLocation } from './scene'
 import { fieldLabel } from './fieldCatalogue'
 
 export type PlotReference = { plot: string; version: number }
@@ -19,11 +19,15 @@ export function savedPlotTitle(plot: SavedPlot) {
 }
 
 export async function readSavedPlot(client: Client, entry: PlotReference, signal?: AbortSignal): Promise<ResultView> {
-  const { source, display } = await client.query<PlotReference & { source: FieldSource; display: PlotDisplay }>({
+  const { source, display, annotation } = await client.query<PlotReference & {
+    source: FieldSource; display: PlotDisplay; annotation?: NodeLocation
+  }>({
     op: 'project-plots', entry: { plot: entry.plot, version: entry.version },
   }, signal)
   const { plane, volume, deformation, palette, center, limits, divisions, flow, camera, axes, edges } = display
   return {
+    annotation,
+    annotationRef: annotation ? { plot: entry.plot, version: entry.version } : undefined,
     layer: {
       project: source.project, revision: source.revision, run: source.run, artifact: source.artifact, source,
       cut: plane ? { ...plane, level: plane.level ?? undefined } : undefined,
