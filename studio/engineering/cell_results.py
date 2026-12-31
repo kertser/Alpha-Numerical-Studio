@@ -22,6 +22,7 @@ SCALARS = {
 }
 CELL_DATA = "work/std1/sol_0_0/cells.npz"
 QUANTILES = (0.05, 0.5, 0.95)
+FACE_PAGE_SIZE = 1200
 
 
 def _geometry(data, centers):
@@ -77,7 +78,7 @@ def _distribution(values):
                 undefined=len(values)-len(valid)), largest
 
 
-def _face_quality(data, centers, *, adjacency=None):
+def _physical_faces(data):
     """Recover internal and exterior faces from the sealed native cell connectivity."""
     linear = "tetrahedra" in data
     cells = data["tetrahedra" if linear else "hexahedra"]
@@ -90,26 +91,35 @@ def _face_quality(data, centers, *, adjacency=None):
     starts = np.r_[0, np.flatnonzero(np.any(keys[1:] != keys[:-1], axis=1))+1]
     counts = np.diff(np.r_[starts, len(keys)])
     if np.any(counts > 2):
-        issue = dict(unavailable="More than two cells use a face.")
-        return issue, issue
-    xyz = data["points_m"]
+        return None
     pairs = starts[counts == 2]
     singles = order[starts[counts == 1]]
     if not linear:
         # Planar Foundation cases have two empty extrusion caps per cell.
         singles = singles[singles % len(face_slots) >= 2]
+    return cells, faces, len(face_slots), linear, order[pairs], order[pairs+1], singles
+
+
+def _face_quality(data, centers, *, adjacency=None):
+    topology = _physical_faces(data)
+    if topology is None:
+        issue = dict(unavailable="More than two cells use a face.")
+        return issue, issue
+    cells, faces, per_cell, linear, first, second, singles = topology
     if adjacency is not None:
-        adjacency.extend([order[pairs] // len(face_slots), order[pairs+1] // len(face_slots)])
-    internal = _face_metrics(xyz, centers, cells, faces, order[pairs], len(face_slots), linear, order[pairs+1])
-    boundary = _face_metrics(xyz, centers, cells, faces, singles, len(face_slots), linear)
+        adjacency.extend([first // per_cell, second // per_cell])
+    xyz = data["points_m"]
+    internal = _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second)
+    boundary = _face_metrics(xyz, centers, cells, faces, singles, per_cell, linear)
     return internal, boundary
 
 
-def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None):
+def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None, *, selection=None):
     boundary = second is None
     if not len(first):
         return dict(unavailable="No physical boundary faces." if boundary else "This mesh has no shared internal faces.")
     owner = first // per_cell
+    neighbour = None if boundary else second // per_cell
     nodes = xyz[faces[first]]
     face_centres = nodes.mean(axis=1)
     local = nodes - nodes[:, :1]
@@ -122,7 +132,6 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
     if boundary:
         between = delta
     else:
-        neighbour = second // per_cell
         between = centers[neighbour] - centers[owner]
     sine = np.linalg.norm(np.cross(normals, between), axis=1)
     cosine = np.einsum("ij,ij->i", normals, between)
@@ -144,25 +153,57 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
         reference = np.maximum(minimum, np.abs(projected).max(axis=1))
         skew = magnitude / reference
 
+    def adjacent_at(index):
+        adjacent = [int(owner[index])]
+        if neighbour is not None:
+            adjacent.append(int(neighbour[index]))
+        return adjacent
+
+    def geometry_at(index, adjacent):
+        normal = normals[index]
+        intersection_at = centers[adjacent[0]] + intersection[index]
+        return dict(planar=not linear, face_m=nodes[index].tolist(), centre_m=face_centres[index].tolist(),
+                    unit_normal=(normal / np.linalg.norm(normal)).tolist(),
+                    cells=[dict(cell=i, centre_m=centers[i].tolist(), vertices_m=xyz[cells[i]].tolist()) for i in adjacent],
+                    intersection_m=intersection_at.tolist() if np.isfinite(intersection_at).all() else None,
+                    offset_m=float(magnitude[index]) if np.isfinite(magnitude[index]) else None,
+                    reference_m=float(reference[index]) if np.isfinite(reference[index]) else None)
+
+    if selection is not None:
+        values = angles if selection.metric == "angle" else skew
+        valid = np.isfinite(values)
+        matches = valid & (values >= selection.minimum)
+        if selection.maximum is not None:
+            matches &= values <= selection.maximum
+        indices = np.flatnonzero(matches)
+        start = selection.page * FACE_PAGE_SIZE
+        require(start < len(indices) or selection.page == 0, "invalid-face-page")
+        ranked = indices[np.argsort(-values[indices], kind="stable")]
+        page = ranked[start:start + FACE_PAGE_SIZE]
+        if selection.inspect is not None:
+            i = selection.inspect
+            require(i in page, "invalid-face-selection")
+            return dict(geometry=geometry_at(i, adjacent_at(i)))
+        report = dict(count=len(indices), undefined=int(len(values) - valid.sum()), total=len(values),
+                      page=selection.page, page_size=FACE_PAGE_SIZE, planar=not linear,
+                      bounds_m=[xyz.min(axis=0).tolist(), xyz.max(axis=0).tolist()],
+                      faces=[dict(face=int(i), cells=adjacent_at(i), value=float(values[i]),
+                                  vertices_m=nodes[i].tolist() if linear else
+                                  np.unique(nodes[i, :, :2], axis=0).tolist()) for i in page])
+        if len(indices):
+            selected = nodes[indices].reshape(-1, 3)
+            report["selection_bounds_m"] = [selected.min(axis=0).tolist(), selected.max(axis=0).tolist()]
+        return report
+
     metrics = dict(count=len(first))
     for key, values in (("angle", angles), ("skewness", skew)):
         result, largest = _distribution(values)
         if largest is not None:
             centre = face_centres[largest]
-            adjacent = [int(owner[largest])]
-            if not boundary:
-                adjacent.append(int(neighbour[largest]))
+            adjacent = adjacent_at(largest)
             result.update(mean=float(values[np.isfinite(values)].mean()), cells=adjacent,
                           xyz_m=centre.tolist() if linear else [float(centre[0]), float(centre[1]), 0.])
-            normal = normals[largest]
-            intersection_at = centers[adjacent[0]] + intersection[largest]
-            result["geometry"] = dict(planar=not linear, face_m=nodes[largest].tolist(), centre_m=centre.tolist(),
-                                      unit_normal=(normal / np.linalg.norm(normal)).tolist(),
-                                      cells=[dict(cell=i, centre_m=centers[i].tolist(),
-                                                  vertices_m=xyz[cells[i]].tolist()) for i in adjacent],
-                                      intersection_m=(intersection_at.tolist() if np.isfinite(intersection_at).all() else None),
-                                      offset_m=float(magnitude[largest]) if np.isfinite(magnitude[largest]) else None,
-                                      reference_m=float(reference[largest]) if np.isfinite(reference[largest]) else None)
+            result["geometry"] = geometry_at(largest, adjacent)
         metrics[key] = result
     return metrics
 
@@ -215,8 +256,7 @@ def cell_section(xyz, cells, planar, view, values):
     return section
 
 
-def evaluate(result, blob, expressions, view=None):
-    """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
+def _sealed_data(result, blob):
     foam = result.get("foam", {})
     require("cell_hash" in foam, "native-cell-data-unavailable")
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
@@ -224,11 +264,41 @@ def evaluate(result, blob, expressions, view=None):
                 "native-cell-data-unavailable")
         raw = archive.read(CELL_DATA)
     require(digest(raw) == foam["cell_hash"], "field-mismatch")
-    with np.load(io.BytesIO(raw), allow_pickle=False) as data:
-        centers = data["centres_m"]
+    return np.load(io.BytesIO(raw), allow_pickle=False)
+
+
+def _centres(data, count):
+    centers = data["centres_m"]
+    require(0 < count <= 100000 and centers.shape == (count, 3)
+            and np.isfinite(centers).all(), "invalid-cell-geometry")
+    return centers
+
+
+def face_range(result, blob, selection):
+    """Isolate an inclusive range of recovered faces without reading the fluid fields."""
+    require(selection.maximum is None or selection.maximum >= selection.minimum, "invalid-face-range")
+    with _sealed_data(result, blob) as data:
+        foam = result["foam"]
+        centers = _centres(data, foam["cells"])
+        measures, _, _, _ = _geometry(data, centers)
+        require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
+        topology = _physical_faces(data)
+        require(topology is not None, "invalid-face-topology")
+        cells, faces, per_cell, linear, first, second, singles = topology
+        if selection.region == "boundary":
+            first, second = singles, None
+        require(len(first), "invalid-face-topology")
+        measured = _face_metrics(data["points_m"], centers, cells, faces, first, per_cell, linear, second,
+                                 selection=selection)
+    return dict(source=result["source"], cell_hash=foam["cell_hash"], **measured)
+
+
+def evaluate(result, blob, expressions, view=None):
+    """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
+    with _sealed_data(result, blob) as data:
+        foam = result["foam"]
         count = foam["cells"]
-        require(0 < count <= 100000 and centers.shape == (count, 3)
-                and np.isfinite(centers).all(), "invalid-cell-geometry")
+        centers = _centres(data, count)
         measures, measure_unit, method, lengths = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
         planar = measure_unit == "m^2"

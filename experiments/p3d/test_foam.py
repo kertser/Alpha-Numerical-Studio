@@ -104,6 +104,17 @@ def test_foam_channel(tmp_path, version):
         assert face["maximum"] == pytest.approx(0., abs=1e-8)
         assert face["geometry"]["planar"]
         assert len(face["geometry"]["cells"]) == 2
+        face_query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                          metric="angle", minimum=0., maximum=1e-7)
+        internal = a.call("mesh-face-range", **face_query, region="internal")
+        next_page = a.call("mesh-face-range", **face_query, region="internal", page=1)
+        assert internal["count"] == next_page["count"] == 7780
+        assert internal["cell_hash"] == info["cell_hash"]
+        assert len(internal["faces"]) == internal["page_size"] == len(next_page["faces"])
+        assert {row["face"] for row in internal["faces"]}.isdisjoint(row["face"] for row in next_page["faces"])
+        outside = a.call("mesh-face-range", **face_query, region="boundary")
+        assert outside["count"] == 440 and all(len(row["cells"]) == 1 for row in outside["faces"])
+        assert all(np.shape(row["vertices_m"]) == (2, 2) for row in outside["faces"])
         ux, momentum, mismatch, undefined = evaluated["rows"]
         assert ux["weighted_mean"] == pytest.approx(.001, rel=.02)
         assert momentum["weighted_mean"] == pytest.approx(998.2*ux["weighted_mean"])
@@ -294,6 +305,20 @@ def test_foundation_14_imported_step_duct(tmp_path):
             assert np.linalg.norm(normal) == pytest.approx(1.)
             assert np.dot(intersection - centre, normal) == pytest.approx(0., abs=1e-14)
             assert np.linalg.norm(intersection - centre) / geometry["reference_m"] == pytest.approx(metric["maximum"])
+            # Both range bounds are inclusive and use the full precision metric.
+            query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                         region="internal" if neighbours == 2 else "boundary", metric="skewness",
+                         minimum=metric["maximum"], maximum=metric["maximum"])
+            isolated = a.call("mesh-face-range", **query)
+            assert isolated["count"] >= 1 and len(isolated["faces"]) == isolated["count"]
+            picked = isolated["faces"][0]
+            assert picked["cells"] == metric["cells"] and picked["value"] == metric["maximum"]
+            assert picked["vertices_m"] == geometry["face_m"]
+            assert a.call("mesh-face-range", **query, inspect=picked["face"])["geometry"] == geometry
+            none = a.call("mesh-face-range", **dict(query, minimum=metric["maximum"]+1, maximum=None))
+            assert none["count"] == 0 and not none["faces"] and "selection_bounds_m" not in none
+            with pytest.raises(Error, match="invalid-face-range"):
+                a.call("mesh-face-range", **dict(query, minimum=metric["maximum"]+1))
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         blob = service.artifact(addr)
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:

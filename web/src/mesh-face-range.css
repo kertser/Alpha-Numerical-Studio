@@ -1,0 +1,67 @@
+.mesh-face-range {
+  width: min(840px, calc(100vw - 2rem));
+}
+.mesh-face-range > .property-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+.face-range-controls, .face-range-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  align-items: start;
+}
+.face-range-controls > .engineering-field {
+  flex: 1 1 10rem;
+  max-width: 20rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .3rem;
+}
+.face-range-controls .engineering-control > select,
+.face-range-controls .engineering-control > input {
+  width: 100%;
+}
+.face-range-controls > button {
+  margin-top: 1.5rem;
+}
+.mesh-face-map {
+  margin: 0;
+  min-width: 0;
+}
+.mesh-face-map canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 800 / 350;
+  background: var(--canvas);
+  border: 1px solid var(--stroke);
+}
+.mesh-face-map figcaption, .face-range-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  margin-top: .35rem;
+}
+.mesh-face-map figcaption span::before {
+  display: inline-block;
+  content: '';
+  width: 1rem;
+  margin-inline-end: .35rem;
+  vertical-align: middle;
+  border-top: 2px solid var(--input-ink);
+}
+.mesh-face-map figcaption span:nth-child(2)::before {
+  border-color: var(--warning-ink);
+}
+.mesh-face-map figcaption span:nth-child(3)::before {
+  border-top: 2px dashed var(--control-stroke);
+}
+.face-range-pages button {
+  display: inline-grid;
+  place-items: center;
+}

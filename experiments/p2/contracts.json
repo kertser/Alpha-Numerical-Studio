@@ -2331,6 +2331,7 @@
           "inertial-reference": "#/$defs/InertialReference",
           "library": "#/$defs/Library",
           "mesh": "#/$defs/Submit",
+          "mesh-face-range": "#/$defs/MeshFaceRange",
           "model-commit": "#/$defs/ModelCommit",
           "model-history": "#/$defs/ModelHistory",
           "model-preview": "#/$defs/ModelPreview",
@@ -2519,6 +2520,9 @@
         },
         {
           "$ref": "#/$defs/CellEvaluation"
+        },
+        {
+          "$ref": "#/$defs/MeshFaceRange"
         },
         {
           "$ref": "#/$defs/PlotHistory"
@@ -5458,6 +5462,124 @@
         "component"
       ],
       "title": "MeshAsset",
+      "type": "object"
+    },
+    "MeshFaceRange": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "inspect": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 600000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inspect"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "metric": {
+          "enum": [
+            "angle",
+            "skewness"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "ge": 0,
+          "title": "Minimum"
+        },
+        "op": {
+          "const": "mesh-face-range",
+          "title": "Op",
+          "type": "string"
+        },
+        "page": {
+          "default": 0,
+          "maximum": 400,
+          "minimum": 0,
+          "title": "Page",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "region": {
+          "enum": [
+            "internal",
+            "boundary"
+          ],
+          "title": "Region",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "revision",
+        "artifact",
+        "region",
+        "metric",
+        "minimum"
+      ],
+      "title": "MeshFaceRange",
       "type": "object"
     },
     "MeshTopology": {

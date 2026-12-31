@@ -147,6 +147,12 @@ export function explain(e: unknown) {
     return 'This report changed in another window. Refresh the list and reopen it before saving.'
   if (p?.error === 'report-section-changed')
     return 'A selected analysis changed or was removed. Refresh the analysis catalogue before saving the report.'
+  if (p?.error === 'invalid-face-range')
+    return 'Enter an upper bound greater than or equal to the lower bound.'
+  if (p?.error === 'invalid-face-page' || p?.error === 'invalid-face-selection')
+    return 'Apply the range again to refresh the selection.'
+  if (p?.error === 'invalid-face-topology')
+    return 'The archive has no valid physical faces in this part of the mesh.'
   if (p?.error === 'conjugate-fluid-domain')
     return 'Select one fluid domain in a model with connected solid domains.'
   if (p?.error === 'conjugate-no-particles')

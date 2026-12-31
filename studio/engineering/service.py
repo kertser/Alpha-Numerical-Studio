@@ -185,7 +185,8 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.SpatialSamples, contracts.CellEvaluation)):
+        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.SpatialSamples,
+                            contracts.CellEvaluation, contracts.MeshFaceRange)):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
@@ -203,6 +204,9 @@ class Service(Workspace):
             if isinstance(cmd, contracts.CellEvaluation):
                 from .cell_results import evaluate
                 return evaluate(result, row["artifact"], cmd.expressions)
+            if isinstance(cmd, contracts.MeshFaceRange):
+                from .cell_results import face_range
+                return face_range(result, row["artifact"], cmd)
             if isinstance(cmd, contracts.SpatialSamples):
                 from .fields import spatial_samples
                 return spatial_samples(cmd, result, row["artifact"])

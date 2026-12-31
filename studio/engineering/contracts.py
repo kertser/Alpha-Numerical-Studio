@@ -761,6 +761,19 @@ class CellEvaluation(Request):
     expressions: Annotated[list[Expression], Field(max_length=8)] = Field(default_factory=list)
 
 
+class MeshFaceRange(Request):
+    op: Literal["mesh-face-range"]
+    run: Id
+    revision: Revision
+    artifact: Hash
+    region: Literal["internal", "boundary"]
+    metric: Literal["angle", "skewness"]
+    minimum: Annotated[Number, Field(ge=0)]
+    maximum: Annotated[Number, Field(ge=0)] | None = None
+    page: Annotated[int, Field(ge=0, le=400)] = 0
+    inspect: Annotated[int, Field(ge=0, lt=600000)] | None = None
+
+
 class AnalysisRun(Record):
     run: Id
     revision: Revision
@@ -1197,7 +1210,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot, ProjectPlots,
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, MeshFaceRange, PlotHistory, SavePlot, ProjectPlots,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
                                       ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference],
                                 Field(discriminator="op")])

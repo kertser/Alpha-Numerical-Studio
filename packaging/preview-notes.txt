@@ -29,3 +29,5 @@ Set an absorption or extinction spectrum for each optical medium. Review absorbe
 Choose the emitting domain for a source on a shared optical face. Archived traces identify the source side and its boundary IDs.
 
 Add saved spatial views to project reports. Each figure uses the archived field with its saved camera, section, colour scale and display settings.
+
+Isolate internal or exterior OpenFOAM faces by an angle or skewness range. Pick a face on the map to see its native cell geometry.

@@ -7,7 +7,7 @@
 
 export type Engineering =
   | Command
-  | Artifact15
+  | Artifact16
   | Event
   | Evidence
   | CadSnapshot
@@ -66,6 +66,7 @@ export type Command =
   | NodalStatistics
   | SpatialSamples
   | CellEvaluation
+  | MeshFaceRange
   | PlotHistory
   | SavePlot
   | ProjectPlots
@@ -1068,6 +1069,18 @@ export type Revision7 = number;
 export type Run14 = string;
 export type Version48 = 1;
 export type Artifact9 = string;
+export type Inspect = number | null;
+export type Maximum = number | null;
+export type Metric = "angle" | "skewness";
+export type Minimum = number;
+export type Op84 = "mesh-face-range";
+export type Page = number;
+export type Project49 = string;
+export type Region = "internal" | "boundary";
+export type Revision8 = number;
+export type Run15 = string;
+export type Version49 = 1;
+export type Artifact10 = string;
 export type Before = number | null;
 export type Checksum4 = string;
 export type Derived1 = boolean;
@@ -1075,12 +1088,12 @@ export type Field5 = string;
 export type Frame4 = number | null;
 export type Mesh4 = string;
 export type Name9 = string;
-export type Op84 = "plot-history";
-export type Project49 = string;
-export type Revision8 = number;
-export type Run15 = string;
-export type Version49 = 1;
-export type Artifact10 = string;
+export type Op85 = "plot-history";
+export type Project50 = string;
+export type Revision9 = number;
+export type Run16 = string;
+export type Version50 = 1;
+export type Artifact11 = string;
 export type Checksum5 = string;
 export type Derived2 = boolean;
 export type Axes1 = boolean | null;
@@ -1131,36 +1144,36 @@ export type Frame5 = number | null;
 export type Key17 = string;
 export type Mesh5 = string;
 export type Name10 = string;
-export type Op85 = "save-plot";
+export type Op86 = "save-plot";
 export type Previous2 = number;
-export type Project50 = string;
-export type Revision9 = number;
-export type Run16 = string;
-export type Version50 = 1;
+export type Project51 = string;
+export type Revision10 = number;
+export type Run17 = string;
+export type Version51 = 1;
 export type Before1 = number | null;
 export type Plot = string;
-export type Version51 = number;
-export type Op86 = "project-plots";
-export type Project51 = string;
-export type Version52 = 1;
-export type Op87 = "analyses";
+export type Version52 = number;
+export type Op87 = "project-plots";
 export type Project52 = string;
 export type Version53 = 1;
-export type BeforeRun = string | null;
-export type Op88 = "analysis-references";
+export type Op88 = "analyses";
 export type Project53 = string;
-export type Artifact11 = string;
+export type Version54 = 1;
+export type BeforeRun = string | null;
+export type Op89 = "analysis-references";
+export type Project54 = string;
+export type Artifact12 = string;
 export type Checksum7 = string;
 export type Derived3 = boolean;
 export type Field7 = string;
 export type Frame6 = number | null;
 export type Mesh6 = string;
 export type Name11 = string;
-export type Revision10 = number;
-export type Run17 = string;
-export type Version54 = 1;
-export type Op89 = "evaluate-analysis";
-export type Project54 = string;
+export type Revision11 = number;
+export type Run18 = string;
+export type Version55 = 1;
+export type Op90 = "evaluate-analysis";
+export type Project55 = string;
 export type Spec =
   | DetectorAnalysis
   | ProfileAnalysis
@@ -1173,9 +1186,9 @@ export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
 export type Response = "transmission" | "responsivity" | "quantum_efficiency";
-export type Artifact12 = string;
-export type Revision11 = number;
-export type Run18 = string;
+export type Artifact13 = string;
+export type Revision12 = number;
+export type Run19 = string;
 export type Spectrum = string;
 export type UseBandCentres = boolean;
 export type Plane = "xy" | "yz" | "zx";
@@ -1186,8 +1199,8 @@ export type StopDeg = number;
 export type Tangential = true | null;
 export type ComparisonView = ("difference" | "relative") | null;
 export type Count5 = number;
-export type Maximum = number;
-export type Minimum = number;
+export type Maximum1 = number;
+export type Minimum1 = number;
 export type Unit = "m" | "mm" | "um";
 export type X2 = string;
 export type Y2 = string;
@@ -1254,12 +1267,12 @@ export type Bins = number;
 export type Kind13 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
-export type Version55 = 1;
+export type Version56 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
-export type Op90 = "save-analysis";
+export type Op91 = "save-analysis";
 export type Previous3 = number;
-export type Project55 = string;
+export type Project56 = string;
 export type Spec1 =
   | DetectorAnalysis
   | ProfileAnalysis
@@ -1269,21 +1282,21 @@ export type Spec1 =
   | PhotochemicalAnalysis
   | DistributionAnalysis;
 export type Title1 = string;
-export type Version56 = 1;
+export type Version57 = 1;
 export type Analysis2 = string;
 export type Key19 = string;
-export type Op91 = "remove-analysis";
+export type Op92 = "remove-analysis";
 export type Previous4 = number;
-export type Project56 = string;
-export type Version57 = 1;
-export type Op92 = "project-reports";
 export type Project57 = string;
-export type Report = string | null;
 export type Version58 = 1;
-export type Key20 = string;
-export type Op93 = "save-project-report";
-export type Previous5 = number;
+export type Op93 = "project-reports";
 export type Project58 = string;
+export type Report = string | null;
+export type Version59 = 1;
+export type Key20 = string;
+export type Op94 = "save-project-report";
+export type Previous5 = number;
+export type Project59 = string;
 export type Report1 = string;
 /**
  * @minItems 1
@@ -1291,44 +1304,44 @@ export type Report1 = string;
  */
 export type Sections = [ReportSection | ProjectPlotReference, ...(ReportSection | ProjectPlotReference)[]];
 export type Analysis3 = string;
-export type Version59 = number;
+export type Version60 = number;
 export type Title2 = string;
-export type Version60 = 1;
-export type Key21 = string;
-export type Op94 = "remove-project-report";
-export type Previous6 = number;
-export type Project59 = string;
-export type Report2 = string;
 export type Version61 = 1;
-export type Artifact13 = string;
-export type Op95 = "passive-reference";
+export type Key21 = string;
+export type Op95 = "remove-project-report";
+export type Previous6 = number;
 export type Project60 = string;
-export type Revision12 = number;
-export type Run19 = string;
+export type Report2 = string;
 export type Version62 = 1;
 export type Artifact14 = string;
-export type Op96 = "inertial-reference";
+export type Op96 = "passive-reference";
 export type Project61 = string;
 export type Revision13 = number;
 export type Run20 = string;
 export type Version63 = 1;
-export type Artifact16 = string;
+export type Artifact15 = string;
+export type Op97 = "inertial-reference";
 export type Project62 = string;
+export type Revision14 = number;
 export type Run21 = string;
 export type Version64 = 1;
+export type Artifact17 = string;
+export type Project63 = string;
+export type Run22 = string;
+export type Version65 = 1;
 export type Kind14 = string;
 export type Producer = "owner" | "worker" | "agent";
-export type Project63 = string;
+export type Project64 = string;
 export type Seq = number;
 export type Time = number;
-export type Version65 = 1;
+export type Version66 = 1;
 export type Caption = string;
 export type Interpolation = "none";
 export type Scale2 = "linear";
 export type Series = ("volume_mean" | "nodal_mean" | "maximum" | "minimum")[];
 export type X3 = "width_mm";
-export type Maximum1 = number;
-export type Minimum1 = number;
+export type Maximum2 = number;
+export type Minimum2 = number;
 export type NodalMean = number;
 export type VolumeMean = number;
 export type WidthMm = number;
@@ -1336,13 +1349,13 @@ export type Data1 = Values2[];
 export type Id = string;
 export type Linked = true;
 export type Origin = "simulation";
-export type Revision14 = number;
-export type Artifact17 = string;
+export type Revision15 = number;
+export type Artifact18 = string;
 export type Attempt5 = string;
 export type FieldHash = string;
 export type InputHash = string;
 export type MeshHash = string;
-export type Project64 = string;
+export type Project65 = string;
 export type Association1 = "point";
 export type Components = 1;
 export type Configuration = "undeformed";
@@ -1353,8 +1366,8 @@ export type Selection = "all domains";
 export type Step3 = 0;
 export type Study19 = "stationary";
 export type Unit2 = "K";
-export type Revision15 = number;
-export type Run22 = string;
+export type Revision16 = number;
+export type Run23 = string;
 export type Study20 = string;
 export type Status = "draft";
 export type Columns = ("width_mm" | "volume_mean" | "nodal_mean" | "maximum" | "minimum")[];
@@ -1376,8 +1389,8 @@ export type CanUndo = boolean;
 export type Capability = "cad-v1";
 export type Historical = boolean | null;
 export type Hash = string;
-export type Project65 = string;
-export type Revision16 = number;
+export type Project66 = string;
+export type Revision17 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
@@ -1400,8 +1413,8 @@ export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
 export type Build7 = string;
 export type Component4 = string;
-export type Project66 = string;
-export type Revision17 = number;
+export type Project67 = string;
+export type Revision18 = number;
 export type Target2 = string;
 export type Topology1 = string;
 export type Tag = string;
@@ -1416,8 +1429,8 @@ export type Si = number;
 export type Symbols = string[];
 export type Unit4 = string;
 export type Parameters1 = CadParameter[];
-export type Project67 = string;
-export type Revision18 = number;
+export type Project68 = string;
+export type Revision19 = number;
 export type Entities2 = CadEntity[];
 export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build8 = string;
@@ -1446,8 +1459,8 @@ export type Level6 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
 export type Prefix1 = string;
-export type Project68 = string;
-export type Revision19 = number;
+export type Project69 = string;
+export type Revision20 = number;
 export type Scale3 = number;
 export type Target3 = string;
 export type Topology2 = string;
@@ -1468,13 +1481,13 @@ export type Kind16 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
-export type Revision20 = number;
+export type Revision21 = number;
 export type Unit8 = string;
 export type Value1 = number;
-export type Revision21 = number;
+export type Revision22 = number;
 export type Attempt6 = string;
 export type Node18 = string | null;
-export type Revision22 = number;
+export type Revision23 = number;
 export type Stage = "starting" | "feature" | "import" | "topology" | "tessellation" | "validation" | "encoding";
 export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
@@ -1499,7 +1512,7 @@ export type Regions = number[];
 export type Study21 = string;
 export type TransferFrom = string | null;
 export type Unit9 = string;
-export type Version66 = 1;
+export type Version67 = 1;
 export type Component7 = string;
 export type Edges2 = string | null;
 export type Elements = number;
@@ -1516,7 +1529,7 @@ export type PreviousMesh = string | null;
 export type Regions1 = number[];
 export type TimeS2 = number | null;
 export type Unit10 = string;
-export type Version67 = 1;
+export type Version68 = 1;
 
 export interface History {
   op: Op;
@@ -2419,8 +2432,22 @@ export interface CellEvaluation {
   run: Run14;
   version: Version48;
 }
-export interface PlotHistory {
+export interface MeshFaceRange {
   artifact: Artifact9;
+  inspect?: Inspect;
+  maximum?: Maximum;
+  metric: Metric;
+  minimum: Minimum;
+  op: Op84;
+  page?: Page;
+  project: Project49;
+  region: Region;
+  revision: Revision8;
+  run: Run15;
+  version: Version49;
+}
+export interface PlotHistory {
+  artifact: Artifact10;
   before?: Before;
   checksum: Checksum4;
   derived: Derived1;
@@ -2428,14 +2455,14 @@ export interface PlotHistory {
   frame?: Frame4;
   mesh: Mesh4;
   name: Name9;
-  op: Op84;
-  project: Project49;
-  revision: Revision8;
-  run: Run15;
-  version: Version49;
+  op: Op85;
+  project: Project50;
+  revision: Revision9;
+  run: Run16;
+  version: Version50;
 }
 export interface SavePlot {
-  artifact: Artifact10;
+  artifact: Artifact11;
   checksum: Checksum5;
   derived: Derived2;
   display: PlotDisplay;
@@ -2444,12 +2471,12 @@ export interface SavePlot {
   key: Key17;
   mesh: Mesh5;
   name: Name10;
-  op: Op85;
+  op: Op86;
   previous: Previous2;
-  project: Project50;
-  revision: Revision9;
-  run: Run16;
-  version: Version50;
+  project: Project51;
+  revision: Revision10;
+  run: Run17;
+  version: Version51;
 }
 export interface PlotDisplay {
   axes?: Axes1;
@@ -2495,42 +2522,42 @@ export interface PlotPlane {
 export interface ProjectPlots {
   before?: Before1;
   entry?: ProjectPlotReference | null;
-  op: Op86;
-  project: Project51;
-  version: Version52;
-}
-export interface ProjectPlotReference {
-  plot: Plot;
-  version: Version51;
-}
-export interface Analyses {
   op: Op87;
   project: Project52;
   version: Version53;
 }
-export interface AnalysisReferences {
-  before_run?: BeforeRun;
+export interface ProjectPlotReference {
+  plot: Plot;
+  version: Version52;
+}
+export interface Analyses {
   op: Op88;
   project: Project53;
-  source: AnalysisField;
   version: Version54;
 }
+export interface AnalysisReferences {
+  before_run?: BeforeRun;
+  op: Op89;
+  project: Project54;
+  source: AnalysisField;
+  version: Version55;
+}
 export interface AnalysisField {
-  artifact: Artifact11;
+  artifact: Artifact12;
   checksum: Checksum7;
   derived: Derived3;
   field: Field7;
   frame?: Frame6;
   mesh: Mesh6;
   name: Name11;
-  revision: Revision10;
-  run: Run17;
+  revision: Revision11;
+  run: Run18;
 }
 export interface EvaluateAnalysis {
-  op: Op89;
-  project: Project54;
+  op: Op90;
+  project: Project55;
   spec: Spec;
-  version: Version55;
+  version: Version56;
 }
 export interface DetectorAnalysis {
   detector: Detector2;
@@ -2542,9 +2569,9 @@ export interface DetectorAnalysis {
   use_band_centres: UseBandCentres;
 }
 export interface AnalysisRun {
-  artifact: Artifact12;
-  revision: Revision11;
-  run: Run18;
+  artifact: Artifact13;
+  revision: Revision12;
+  run: Run19;
 }
 export interface ProfileAnalysis {
   arc?: ProfileArc | null;
@@ -2577,8 +2604,8 @@ export interface ProfileArc {
   tangential?: Tangential;
 }
 export interface ProfileCurve {
-  maximum: Maximum;
-  minimum: Minimum;
+  maximum: Maximum1;
+  minimum: Minimum1;
   unit: Unit;
   x: X2;
   y: Y2;
@@ -2644,80 +2671,80 @@ export interface DistributionAnalysis {
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
-  op: Op90;
+  op: Op91;
   previous: Previous3;
-  project: Project55;
+  project: Project56;
   spec: Spec1;
   title: Title1;
-  version: Version56;
+  version: Version57;
 }
 export interface RemoveAnalysis {
   analysis: Analysis2;
   key: Key19;
-  op: Op91;
+  op: Op92;
   previous: Previous4;
-  project: Project56;
-  version: Version57;
+  project: Project57;
+  version: Version58;
 }
 export interface ProjectReports {
-  op: Op92;
-  project: Project57;
+  op: Op93;
+  project: Project58;
   report?: Report;
-  version: Version58;
+  version: Version59;
 }
 export interface SaveProjectReport {
   key: Key20;
-  op: Op93;
+  op: Op94;
   previous: Previous5;
-  project: Project58;
+  project: Project59;
   report: Report1;
   sections: Sections;
   title: Title2;
-  version: Version60;
+  version: Version61;
 }
 export interface ReportSection {
   analysis: Analysis3;
-  version: Version59;
+  version: Version60;
 }
 export interface RemoveProjectReport {
   key: Key21;
-  op: Op94;
-  previous: Previous6;
-  project: Project59;
-  report: Report2;
-  version: Version61;
-}
-export interface PassiveReference {
-  artifact: Artifact13;
   op: Op95;
+  previous: Previous6;
   project: Project60;
-  revision: Revision12;
-  run: Run19;
+  report: Report2;
   version: Version62;
 }
-export interface InertialReference {
+export interface PassiveReference {
   artifact: Artifact14;
-  inertia: ParticleInertia;
   op: Op96;
   project: Project61;
   revision: Revision13;
   run: Run20;
   version: Version63;
 }
-export interface Artifact15 {
-  artifact: Artifact16;
+export interface InertialReference {
+  artifact: Artifact15;
+  inertia: ParticleInertia;
+  op: Op97;
   project: Project62;
+  revision: Revision14;
   run: Run21;
   version: Version64;
+}
+export interface Artifact16 {
+  artifact: Artifact17;
+  project: Project63;
+  run: Run22;
+  version: Version65;
 }
 export interface Event {
   data: Data;
   kind: Kind14;
   producer: Producer;
-  project: Project63;
+  project: Project64;
   seq: Seq;
   time: Time;
-  version: Version65;
+  version: Version66;
 }
 export interface Data {
   [k: string]: unknown;
@@ -2750,7 +2777,7 @@ export interface ReportBlock {
   id: Id;
   linked: Linked;
   origin: Origin;
-  revision: Revision14;
+  revision: Revision15;
   source: Source;
   status: Status;
   table: Table2;
@@ -2763,22 +2790,22 @@ export interface Chart {
   x: X3;
 }
 export interface Values2 {
-  maximum: Maximum1;
-  minimum: Minimum1;
+  maximum: Maximum2;
+  minimum: Minimum2;
   nodal_mean: NodalMean;
   volume_mean: VolumeMean;
   width_mm: WidthMm;
 }
 export interface Source {
-  artifact: Artifact17;
+  artifact: Artifact18;
   attempt: Attempt5;
   field_hash: FieldHash;
   input_hash: InputHash;
   mesh_hash: MeshHash;
-  project: Project64;
+  project: Project65;
   quantity: Quantity4;
-  revision: Revision15;
-  run: Run22;
+  revision: Revision16;
+  run: Run23;
   study: Study20;
 }
 export interface Quantity4 {
@@ -2833,14 +2860,14 @@ export interface CadSnapshot {
   model_hash: ModelHash;
   nodes: Nodes1;
   parameters: Parameters1;
-  project: Project67;
-  revision: Revision18;
+  project: Project68;
+  revision: Revision19;
   selections: Selections1;
 }
 export interface Lineage {
   hash: Hash;
-  project: Project65;
-  revision: Revision16;
+  project: Project66;
+  revision: Revision17;
 }
 export interface CadNode {
   component: Component3;
@@ -2880,8 +2907,8 @@ export interface CadEntity {
 export interface CadSource {
   build: Build7;
   component: Component4;
-  project: Project66;
-  revision: Revision17;
+  project: Project67;
+  revision: Revision18;
   target: Target2;
   topology: Topology1;
 }
@@ -2917,8 +2944,8 @@ export interface CadBuild {
   named: Named1;
   packet: Packet;
   prefix: Prefix1;
-  project: Project68;
-  revision: Revision19;
+  project: Project69;
+  revision: Revision20;
   scale: Scale3;
   smooth?: Smooth;
   target: Target3;
@@ -2971,7 +2998,7 @@ export interface CadLibrary {
   fields: Fields3;
   kinds: Kinds;
   node: Node17;
-  revision: Revision20;
+  revision: Revision21;
 }
 export interface CadField {
   choices: Choices2;
@@ -2995,7 +3022,7 @@ export interface CadKind {
 export interface CadEvaluation {
   issues: Issues;
   quantities: Quantities;
-  revision: Revision21;
+  revision: Revision22;
 }
 export interface Issues {
   [k: string]: string;
@@ -3010,7 +3037,7 @@ export interface CadQuantity {
 export interface CadActivity {
   attempt: Attempt6;
   node?: Node18;
-  revision: Revision22;
+  revision: Revision23;
   stage: Stage;
 }
 /**
@@ -3035,7 +3062,7 @@ export interface NativeField {
   study: Study21;
   transfer_from?: TransferFrom;
   unit: Unit9;
-  version: Version66;
+  version: Version67;
 }
 /**
  * Optional identities absent from the single stationary frame.
@@ -3068,5 +3095,5 @@ export interface MeshTopology {
   regions: Regions1;
   time_s?: TimeS2;
   unit: Unit10;
-  version: Version67;
+  version: Version68;
 }
