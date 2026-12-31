@@ -18,6 +18,24 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "pulse-latch": Tutorial(
+        "Pulse-loaded cantilever latch", "Solid Mechanics", "Time Dependent", 18,
+        "Estimate the release-tab travel and ring-down of a machined spring latch after a short actuator pulse. "
+        "The tapered aluminium latch has two mounting bores and an offset nose. The model treats the mounting "
+        "bores as fixed and represents energy loss with illustrative Rayleigh damping.",
+        "At the 0.4 ms saved frame, the tab is about 83 µm downward. The ligament moves about 19 µm and the "
+        "mounting pad less than 1 µm. The tab reverses direction around the end of the pulse and is still moving after the load vanishes.",
+        ("Inspect the bores, the narrow ligament and the offset load face. sheet sets the thickness.",
+         "Open actuatorPulse in Definitions. The force rises to 2 N in 0.3 ms, holds to 0.5 ms and vanishes at 0.8 ms. "
+         "Check that Actuator pulse uses Z total force and both bores have fixed constraints.",
+         "Build the mesh and solve to 3.2 ms. Open Latch travel and choose the largest downward excursion. "
+         "Compare the load tab, flexure and mounting pad at that time. Use Show selected frame and inspect the deformed shape.",
+         "Open Submitted load schedules and compare the latest nonzero force with Latch travel during ring-down. "
+         "The motion continues after the end of the applied load.",
+         "Set pulsePeak to 1 N and solve on the same mesh. Compare each probe at the same time. "
+         "The linear model gives half the original displacement."),
+        "pulse-latch", "Intermediate", "Engineering tutorials",
+    ),
     "gel-cassette": Tutorial(
         "Two-tracer hydrogel cassette", "Chemical Species Transport", "Time Dependent", 18,
         "Estimate when two soluble tracers reach an observation window in a molded hydrogel cassette. "
@@ -973,7 +991,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
-    "instrument-fork": "axial",
+    "instrument-fork": "axial", "pulse-latch": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
@@ -989,7 +1007,7 @@ TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1039,6 +1057,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "pulse-latch": ("solid", .044, .018, .0022),
         "gel-cassette": ("tds", .009, .0026, None),
         "lined-silencer": ("acpr", .38, .052, None),
         "sensor-carrier": ("ht", .056, .024, .003),
@@ -1106,7 +1125,18 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "gel-cassette":
+    if key == "pulse-latch":
+        edit("parameters", rows=[dict(name="sheet", expr=f"{depth}[m]"), dict(name="boreR", expr="1.7[mm]"),
+                                 dict(name="pulsePeak", expr="2[N]")])
+        plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Latch blank profile")
+        blank = outline([(0,-9),(10,-9),(15,-4),(25,-4),(31,-1),(37,-1),(40,-3),(44,-3),
+                         (44,3),(40,6),(33,6),(27,3),(15,3),(10,9),(0,9)], plane, "Pad, ligament and offset latch tab")
+        holes = [named(edit("insert", parent=plane, kind="geom.circle",
+                            fields=dict(x="5[mm]", y=f"{y}[mm]", r="boreR")), label)
+                 for y, label in ((-5.25, "Lower mounting bore"), (5.25, "Upper mounting bore"))]
+        named(edit("insert", parent=plane, kind="geom.difference", fields=dict(input=[blank], tools=holes)), "Drilled blank")
+        named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="sheet")), "Cantilever latch")
+    elif key == "gel-cassette":
         edit("configure", node=geom, fields={"unit": "mm"})
         edit("parameters", rows=[dict(name="neckHalf", expr="0.45[mm]"),
                                  dict(name="neckLo", expr="0.25[mm]-neckHalf"),
@@ -1599,7 +1629,7 @@ def author(service, key):
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
-                            "lined-silencer": "freq", "gel-cassette": "time",
+                            "lined-silencer": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
@@ -1737,6 +1767,20 @@ def author(service, key):
         assign("tds.conc", upper, c0="tracer")
         assign("tds.conc", [n for n in left if n not in upper], c0="0")
         assign("tds.outflow", right)
+    elif key == "pulse-latch":
+        bores = [face["number"] for face in build["entities"]["boundary"]
+                 if .0032 <= face["bounds"][0] and face["bounds"][3] <= .0068
+                 and max(abs(face["bounds"][1]), abs(face["bounds"][4])) <= .007
+                 and face["bounds"][5] - face["bounds"][2] > .002]
+        require(len(bores) == 8 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
+        named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Isotropic aluminium")
+        named(assign("solid.fixed", bores), "Fixed mounting bores")
+        named(assign("solid.damp", [1], alpha="180[1/s]", beta="2e-6[s]"), "Rayleigh damping")
+        edit("define", kind="func.interp", name="actuatorPulse", argument="time", argument_unit="s", output_unit="N",
+             table=[dict(x=f"{time}[ms]", y=value) for time, value in (
+                 (0, "0[N]"), (.3, "-pulsePeak"), (.5, "-pulsePeak"), (.8, "0[N]"), (3.2, "0[N]"))])
+        named(assign("solid.bload", right, "total", Ftx="0", Fty="0", Ftz="actuatorPulse(t)"), "Actuator pulse")
+        edit("configure-dynamics", study=study, interval="0.2[ms]", outputs=16, substeps=4)
     elif key == "instrument-fork":
         named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Isotropic aluminium")
         named(assign("solid.fixed", left), "Clamped feet")
@@ -2092,6 +2136,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
     elif key == "cyclone":
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
+    elif key == "pulse-latch":
+        assign("mesh.size", [], hmax="2.8[mm]", hmin="1.4[mm]", hcurve="0.35")
     elif key == "instrument-fork":
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif key == "gel-cassette":

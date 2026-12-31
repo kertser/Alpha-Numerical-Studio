@@ -1841,6 +1841,12 @@ At the 485 Hz sampled resonance the pad probe reached 79.60 µm displacement and
 
 A 400 mm elastic bar with wave speed 50 m/s tests equivalent force, traction and inward-pressure histories. At four outputs before the reflected wave returns, the largest difference from the integrated wave-impedance reference is 0.082 μm. The final analytical displacement is 36.15 μm. Each [submitted schedule](design-review/structural-load-archive.png) retains its original physical unit, face, time knots and digest. Chromium inspected the 4.2 ms knot, verified the CSV with the solution and schedule digests and checked the compact layout. The current route covers 3D linear elasticity with fixed supports. Transient prescribed motion, body-force histories and nonlinear dynamics remain open.
 
+### Pulse-loaded cantilever latch
+
+The [engineering tutorial](design-review/pulse-latch-gallery.png) uses an original 44 mm tapered latch with two drilled mounting bores, an offset ligament and a chamfered load tab. The editable force table moves from 0 to −2 N in 0.3 ms and returns to zero at 0.8 ms. Fixed bore surfaces represent the fasteners. The two bores retain the cylindrical surface area from the CAD model. The thumbnail uses the signed native displacement on the upper face at the largest saved downward travel.
+
+The 1,190-tetrahedron solution gives −83.345 μm at the tab, −19.337 μm in the ligament and −0.353 μm near the pad at 0.4 ms. The tab reaches +50.531 μm at 1.6 ms after the force stops. A 2,135-tetrahedron check at half the load gives −41.874 μm at the tab. The scaled peak differs by 0.404 μm, and the largest difference over all 16 saved frames is 4.43 μm. Chromium exercised the [field](design-review/pulse-latch-field.png), five guide steps and the [three-probe history and CSV](design-review/pulse-latch-probes.png) at widths down to 825 px. Linux Tk displayed the lesson in Mechanics at 1230 × 690 and 860 × 540.
+
 ### Transient structural velocity and acceleration
 
 Fixed 3D solids recover velocity and acceleration from saved nodal displacements in metres. At interior frames the local polynomial uses up to five times. Near the ends it uses a quadratic to limit amplification. Two outputs yield a secant velocity. The method handles unequal times and rejects ill-conditioned windows. Nodal fields and components retain the digest of the corresponding recorded motion frame.

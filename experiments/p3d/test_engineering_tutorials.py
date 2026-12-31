@@ -94,6 +94,44 @@ def test_instrument_fork(tmp_path):
         verify_instrument_fork(editor, job)
 
 
+def verify_pulse_latch(editor, job):
+    result = job["result"]
+    frames = result["series"]
+    assert len(frames) == 16
+    data = frames[0]
+    field = next(f for f in data["fields"] if f["name"] == "displacement")
+    source = dict(run=job["run"], revision=job["revision"], artifact=data["source"]["artifact"],
+                  field=field["name"], mesh=field["mesh"], checksum=field["hash"], frame=0, name="z", derived=False)
+    report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, history_axis="time",
+                         start_m=[.042, .001, .0011], probes_m=[[.023, -.0005, .0011], [.008, 0, .0011]]))
+    tab = report["samples"]
+    minimum = min(tab, key=lambda point: point["value"])
+    assert minimum["coordinate"] == pytest.approx(.0004)
+    assert minimum["value"] == pytest.approx(-83.34e-6, rel=.04)
+    assert tab[7]["value"] == pytest.approx(50.53e-6, rel=.04)
+    flexure, pad = report["probes"]
+    assert flexure["samples"][1]["value"] == pytest.approx(-19.34e-6, rel=.04)
+    assert abs(pad["samples"][1]["value"]) < 1e-6
+    pulse, = result["load_schedules"]
+    assert pulse["label"] == "Actuator pulse" and pulse["field"] == "Z total force" and pulse["unit"] == "N"
+    np.testing.assert_allclose(pulse["samples"], [[0, 0], [.0003, -2], [.0005, -2], [.0008, 0], [.0032, 0]])
+    assert all(point["value"] is not None for item in [report, flexure, pad] for point in item["samples"])
+
+
+def test_pulse_latch(tmp_path):
+    with Service.blank(tmp_path / "pulse-latch") as service:
+        author(service, "pulse-latch")
+        editor = Author(service)
+        view = editor.science()
+        fixed = next(row for row in view["rows"] if row["label"] == "Fixed mounting bores")
+        shape = editor.build()
+        numbers = fixed["selection"]["entities"]
+        bore_area = sum(shape["entities"]["boundary"][number-1]["measure"] for number in numbers)
+        assert bore_area == pytest.approx(4*np.pi*.0017*.0022, rel=1e-6)
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        verify_pulse_latch(editor, run_job(editor, "compute", study=view["study"], mesh=mesh["run"]))
+
+
 def check_link(project):
     _, xyz, temp = field(project, "temperature")
     _, _, potential = field(project, "potential")

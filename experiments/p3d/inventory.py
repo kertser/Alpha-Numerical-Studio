@@ -1643,6 +1643,18 @@ def record_gel_cassette(rows):
                               "are illustrative. The model assumes zero velocity and no coupled chemistry.")
 
 
+def record_pulse_latch(rows):
+    for key in ("node:physics.solid", "node:solid.bload", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pulse_latch"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/pulse-latch-gallery.png, pulse-latch-field.png, pulse-latch-probes.png")
+        row["limitation"] += (" The editable cantilever latch has two fixed mounting bores and a signed actuator force history. "
+                              "Three archived probes expose motion at the tab, ligament and mounting pad. The lesson uses "
+                              "linear elasticity and illustrative damping with fixed constraints.")
+
+
 def record_interval_rates(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -2652,6 +2664,7 @@ def inventory(main, extended, baseline):
     record_lined_silencer(ledger["rows"])
     record_sensor_carrier(ledger["rows"])
     record_gel_cassette(ledger["rows"])
+    record_pulse_latch(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])
