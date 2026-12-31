@@ -4,7 +4,7 @@ import { EngineeringField } from './EngineeringForm'
 
 type Point = ProfileAnalysis['start_m']
 const powers = { m: 0, mm: 3, µm: 6 }
-type LengthUnit = keyof typeof powers
+export type LengthUnit = keyof typeof powers
 
 // Shift a decimal exponent instead of rounding a dimensional input twice.
 // The displayed unit never rewrites stored points or expression units.
@@ -14,10 +14,15 @@ export function lengthValue(value: number, unit: LengthUnit, toSI = false) {
   return Number(coefficient + 'e' + (Number(exponent) + (toSI ? -1 : 1) * powers[unit]))
 }
 
-export function useCoordinateUnit(valid: boolean) {
-  const [unit, setUnit] = useState<LengthUnit>('m')
+export function useCoordinateUnit(valid: boolean, saved?: LengthUnit, remember?: (unit: LengthUnit) => void) {
+  const [local, setUnit] = useState<LengthUnit>('m')
+  const unit = saved && Object.hasOwn(powers, saved) ? saved : local
   const control = <EngineeringField label="Coordinate unit">
-    <select value={unit} disabled={!valid} onChange={e => setUnit(e.target.value as LengthUnit)}>
+    <select value={unit} disabled={!valid} onChange={event => {
+      const next = event.target.value as LengthUnit
+      setUnit(next)
+      remember?.(next)
+    }}>
       {Object.keys(powers).map(key => <option key={key}>{key}</option>)}
     </select>
   </EngineeringField>

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { type Client, download, explain } from './api'
 import { describe, XYChart } from './ScientificChart'
 import { EngineeringField, PropertySection } from './EngineeringForm'
-import { key, slices, sweepCSV, type ResponseData, type SweepView } from './sweepData'
+import { key, slices, sweepCSV, type Measure, type ResponseData, type SweepView } from './sweepData'
 import type { FieldSource } from './scene'
 import { chartScale, displayUnit } from './fieldCatalogue'
+import { SweepProbe } from './SweepProbe'
 
 export function SweepResponse({ client, revision, study, run, frame, snapshot, saved, save, select }: {
   client: Client; revision: number; study: string; run: string; snapshot: string
@@ -21,14 +22,17 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
     fail('')
     wait(true)
     client.query<ResponseData>({ op: 'sweep-response', revision, study, time_s: view.time_s,
-      frequency_Hz: view.frequency_Hz }, request.signal)
+      frequency_Hz: view.frequency_Hz, probe: view.probe }, request.signal)
       .then(result => { if (!request.signal.aborted) load(result) })
       .catch(e => { if (!request.signal.aborted) fail(explain(e)) })
       .finally(() => { if (!request.signal.aborted) wait(false) })
     return () => request.abort()
-  }, [view.open, view.time_s, view.frequency_Hz, client, revision, study, retry, snapshot])
-  const metrics = [...new Map(data?.points.flatMap(p => p.measures.map(m => [key(m), m] as const))).values()]
-  const measure = metrics.find(m => key(m) === view.metric) ?? metrics[0]
+  }, [view.open, view.time_s, view.frequency_Hz, view.probe, client, revision, study, retry, snapshot])
+  const metrics = new Map<string, Pick<Measure, 'name' | 'unit'>>(
+    data?.points.flatMap(p => p.measures.map(m => [key(m), m] as const)))
+  if (data?.probe_measure) metrics.set(key(data.probe_measure), data.probe_measure)
+  const measure = (view.metric && metrics.get(view.metric)) || data?.probe_measure || metrics.values().next().value
+  const probeSelected = !!measure && !!data?.probe_measure && key(measure) === key(data.probe_measure)
   const axis = data?.axes.find(a => a.name === view.axis) ?? (view.axis === '' ? undefined : data?.axes[0])
   const groups = data && measure ? slices(data, axis?.name ?? '', key(measure)) : []
   const index = view.index ?? data?.points.find(p => p.run === run)?.index
@@ -43,11 +47,16 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
   const [timeUnit, timeScale] = chartScale('s', data?.coordinates_s?.at(-1) ?? 0)
   const [frequencyUnit, frequencyScale] = (data?.frequencies_Hz?.at(-1) ?? 0) >= 1000 ? ['kHz', .001] as const : ['Hz', 1] as const
   const comparisonKind = data?.frequencies_Hz ? 'frequency' : data?.coordinates_s ? 'time' : undefined
+  function exportCases() {
+    if (data && measure) download(new Blob([sweepCSV(data, view, measure, client.project)], { type: 'text/csv' }),
+      'sweep-r' + revision + '.csv')
+  }
   return <PropertySection title="Parametric response">
     <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
       {view.open ? 'Hide response' : 'Compare sweep cases'}
     </button>
-    {view.open && (error ? <p role="alert">{error} {view.time_s != null || view.frequency_Hz != null
+    {view.open && (error ? <p role="alert">{error} {view.probe &&
+      <button onClick={() => save({...view, probe: undefined, metric: undefined})}>Clear point</button>} {view.time_s != null || view.frequency_Hz != null
       ? <button onClick={() => save({ ...view, time_s: undefined, frequency_Hz: undefined })}>Use available output</button>
       : <button onClick={() => refresh(retry+1)}>Retry</button>}</p>
       : !data ? <p role="status">Checking archived solutions…</p>
@@ -66,11 +75,15 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           </select>
         </EngineeringField>}
         {busy && <p role="status">Updating archived response…</p>}
+        {!!data.probe_fields?.length && <SweepProbe key={JSON.stringify([revision, study])}
+          fields={data.probe_fields} applied={view.probe} busy={busy}
+          savedUnit={view.probe_unit} rememberUnit={probe_unit => save({...view, probe_unit})}
+          apply={probe => save({...view, probe, metric: undefined})} />}
         {measure && selected ? <>
           <div className="engineering-form">
             <EngineeringField label="Response" stacked>
               <select value={key(measure)} onChange={e => save({ ...view, metric: e.target.value })}>
-                {metrics.map(m => <option key={key(m)} value={key(m)}>{m.name} ({displayUnit(m.unit)})</option>)}
+                {[...metrics.values()].map(m => <option key={key(m)} value={key(m)}>{m.name} ({displayUnit(m.unit)})</option>)}
               </select>
             </EngineeringField>
             <EngineeringField label="Horizontal axis" stacked>
@@ -104,10 +117,12 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           <div className="row">
             <button disabled={busy || selected.point.run === run && (!selected.point.source || selected.point.source.quantity.frame === frame)}
               onClick={() => select(selected.point.run!, selected.point.source)}>Open case {selected.point.index+1}</button>
-            <button disabled={busy} onClick={() => download(new Blob([sweepCSV(data,view,measure,client.project)], { type:'text/csv' }),
-              'sweep-r' + revision + '.csv')}>Export all cases CSV</button>
+            <button disabled={busy} onClick={exportCases}>Export all cases CSV</button>
           </div>
-        </> : <p>No measurements available at this output.</p>}
+        </> : <>
+          <p>{probeSelected ? 'No cases have a value at this point.' : 'No measurements available at this output.'}</p>
+          {probeSelected && <button disabled={busy} onClick={exportCases}>Export all cases CSV</button>}
+        </>}
         <details>
           <summary>All cases · {sampled.length} of {data.points.length} with values</summary>
           <ol className="response-cases">
@@ -116,9 +131,11 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
               return <li key={p.index}>
                 {Object.entries(p.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
                 {m ? <button disabled={busy} onClick={() => save({ ...view, index:p.index })}>{describe(m.value*valueScale)} {valueUnit}</button> :
-                  <small>{p.status === 'converged' || p.status === 'unknown' && comparisonKind
-                    ? !p.source && comparisonKind ? 'No saved output at this ' + comparisonKind : 'Quantity unavailable'
-                    : p.status}</small>}
+                  <small>{probeSelected && p.probe_issue === 'outside-mesh' ? 'Point outside this mesh' :
+                    probeSelected && p.probe_issue === 'field-unavailable' ? 'Probe field unavailable' :
+                    p.status === 'converged' || p.status === 'unknown' && comparisonKind
+                      ? !p.source && comparisonKind ? 'No saved output at this ' + comparisonKind : 'Quantity unavailable'
+                      : p.status}</small>}
               </li>
             })}
           </ol>

@@ -277,6 +277,22 @@ def test_silencer_chamber_sweep(tmp_path):
         assert [point["parameters"]["chamberHalfHeight"] for point in report["points"]] == ["60[mm]", "40[mm]"]
         assert [point["repair"] for point in report["points"]] == [0, 1]
         assert all(point["measures"] for point in report["points"])
+        probe = dict(field="acoustic_phasor", quantity="amplitude", xyz_m=[.58, 0., 0.])
+        address = dict(study=study, revision=a.base, frequency_Hz=286)
+        probed = a.call("sweep-response", **address, probe=probe)
+        for expected, point in zip(measurements, probed["points"], strict=True):
+            value = point["measures"][-1]
+            assert value["name"] == "Acoustic pressure · amplitude · Point probe" and value["unit"] == "Pa"
+            assert value["value"] == pytest.approx(expected, rel=1e-3)
+            result = a.call("run", run=point["run"])["result"]["series"][2]
+            assert point["probe_checksum"] == result["fields"][0]["hash"]
+            assert point["probe_mesh"] == result["source"]["mesh_hash"]
+        outside = a.call("sweep-response", **address, probe=dict(probe, xyz_m=[.3, .055, 0.]))["points"]
+        assert outside[0]["measures"][-1]["name"].endswith(" · Point probe")
+        assert outside[1]["probe_issue"] == "outside-mesh"
+        assert all(not value["name"].endswith(" · Point probe") for value in outside[1]["measures"])
+        with pytest.raises(Error, match="sweep-probe-plane"):
+            a.call("sweep-response", **address, probe=dict(probe, xyz_m=[.3, 0., .005]))
         print("Silencer outlet amplitudes at 286 Hz (Pa):", measurements)
 
 

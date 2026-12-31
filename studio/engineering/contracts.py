@@ -1221,12 +1221,19 @@ class SolveSweepCase(Write):
     case: Annotated[int, Field(ge=0, lt=32)]
 
 
+class SweepPointProbe(Record):
+    xyz_m: Point3
+    field: Key
+    quantity: Literal["value", "magnitude", "x", "y", "z", "amplitude", "rms"]
+
+
 class SweepResponse(Request):
     op: Literal["sweep-response"]
     revision: Revision
     study: Id
     time_s: Annotated[Number, Field(gt=0)] | None = None
     frequency_Hz: Annotated[Number, Field(gt=0)] | None = None
+    probe: SweepPointProbe | None = None
 
 
 class SweepReview(Request):

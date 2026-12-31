@@ -11590,6 +11590,54 @@
       "title": "SweepAxis",
       "type": "object"
     },
+    "SweepPointProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "quantity": {
+          "enum": [
+            "value",
+            "magnitude",
+            "x",
+            "y",
+            "z",
+            "amplitude",
+            "rms"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "xyz_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Xyz M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "xyz_m",
+        "field",
+        "quantity"
+      ],
+      "title": "SweepPointProbe",
+      "type": "object"
+    },
     "SweepResponse": {
       "additionalProperties": false,
       "properties": {
@@ -11617,6 +11665,17 @@
           "const": "sweep-response",
           "title": "Op",
           "type": "string"
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SweepPointProbe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "project": {
           "pattern": "^[a-f0-9]{32}$",

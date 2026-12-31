@@ -1558,6 +1558,16 @@ def record_acoustic_sweep(rows):
                               "outlet amplitude against a plane-wave transfer model.")
 
 
+def record_sweep_probe(rows):
+    for key in ("node:study.sweep", "node:plot.globalgraph", "node:physics.acpr", "register:P7"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/sweep_probe.py", "web/src/SweepProbe.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/sweep-point-response.png"
+        row["limitation"] += (" One physical probe is evaluated on each available fixed Cartesian case mesh. "
+                              "Uses native nodal scalar fields, Cartesian vectors and acoustic phasors across "
+                              "shared archived outputs. Exports preserve gaps outside the once-selected location.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2162,6 +2172,7 @@ def inventory(main, extended, baseline):
     record_independent_source_spectra(ledger["rows"])
     record_spatial_report_figures(ledger["rows"])
     record_acoustic_sweep(ledger["rows"])
+    record_sweep_probe(ledger["rows"])
     return ledger
 
 

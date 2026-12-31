@@ -314,6 +314,7 @@ def response(db, cmd):
     ):
         latest.setdefault(row["idx"], row)
     points = []
+    probe_fields = {}
     archives = []
     identity = digest(state)
     for index, parameters in enumerate(trials):
@@ -367,7 +368,7 @@ def response(db, cmd):
                     archive_means[requested] = (mean, monitor["measure"])
             archives.append((point, dict(zip(coordinates, frames, strict=True)), archive_means))
         else:
-            response_measures(point, result)
+            response_measures(point, result, probe_fields)
     report = dict(axes=axes, mode=config["mode"], points=points)
     if study_kind:
         counts = {}
@@ -386,17 +387,19 @@ def response(db, cmd):
                 time = next((time for time in frames if isclose(time, selected, rel_tol=1e-12)), None)
                 if time is not None:
                     point["source"] = frames[time]["source"]
-                    response_measures(point, frames[time])
+                    response_measures(point, frames[time], probe_fields)
                     if means:
                         mean, measure = means[time]
                         point["measures"].insert(0, dict(name="Concentration · Domain mean", unit="mol/m^3", value=mean))
                         point["method"] = "Archived Elmer domain monitor · " + measure + "-weighted mean"
         report.update({coordinate_list: list(counts), coordinate_key: selected})
+    report["probe_fields"] = (sorted(probe_fields.values(), key=lambda item: item["field"])
+                              if model.component.get("sdim") != "2Daxi" else [])
     return report
 
 
-def response_measures(point, result):
-    from . import fields
+def response_measures(point, result, probe_fields):
+    from . import fields, sweep_probe
 
     metrics = point["measures"]
     if result.get("values") and result["source"]["quantity"]["field"] == "T":
@@ -410,6 +413,8 @@ def response_measures(point, result):
         for name, value in response.items():
             metrics.append(dict(name="Acoustic pressure · "+name, unit="Pa", value=value))
     for field in result["fields"]:
+        if candidate := sweep_probe.choice(field):
+            probe_fields[candidate["field"]] = candidate
         name = field["name"]
         region = fields.selection(field)
         for component, extrema in result["statistics"][name].items():

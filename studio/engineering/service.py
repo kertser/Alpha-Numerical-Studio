@@ -305,9 +305,14 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.SweepReview, contracts.SweepResponse)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
-                if isinstance(cmd, contracts.SweepResponse):
-                    return sweeps.response(db, cmd)
-                return sweeps.review(db, cmd.run)[0]
+                if isinstance(cmd, contracts.SweepReview):
+                    return sweeps.review(db, cmd.run)[0]
+                response = sweeps.response(db, cmd)
+            if cmd.probe:
+                from . import sweep_probe
+
+                return sweep_probe.evaluate(self, cmd, response)
+            return response
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:

@@ -1025,6 +1025,13 @@ export type Study16 = string;
 export type Version38 = 1;
 export type FrequencyHz = number | null;
 export type Op74 = "sweep-response";
+export type Field2 = string;
+export type Quantity3 = "value" | "magnitude" | "x" | "y" | "z" | "amplitude" | "rms";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type XyzM = [number | number, number | number, number | number];
 export type Project39 = string;
 export type Revision2 = number;
 export type Study17 = string;
@@ -1070,7 +1077,7 @@ export type Version45 = 1;
 export type Artifact6 = string;
 export type Checksum1 = string;
 export type Count3 = number;
-export type Field2 = string;
+export type Field3 = string;
 export type Frame1 = number | null;
 export type Mesh1 = string;
 export type Op81 = "native-samples";
@@ -1082,7 +1089,7 @@ export type Version46 = 1;
 export type Artifact7 = string;
 export type BoundaryMap = boolean;
 export type Checksum2 = string;
-export type Field3 = string;
+export type Field4 = string;
 export type Frame2 = number | null;
 export type Mesh2 = string;
 export type Op82 = "nodal-statistics";
@@ -1095,7 +1102,7 @@ export type Checksum3 = string;
 export type Count4 = number;
 export type Derived = boolean;
 export type EndM = [number | number, number | number, number | number] | null;
-export type Field4 = string;
+export type Field5 = string;
 export type Frame3 = number | null;
 export type Mesh3 = string;
 export type Name8 = string;
@@ -1138,7 +1145,7 @@ export type Artifact12 = string;
 export type Before = number | null;
 export type Checksum4 = string;
 export type Derived1 = boolean;
-export type Field5 = string;
+export type Field6 = string;
 export type Frame4 = number | null;
 export type Mesh4 = string;
 export type Name9 = string;
@@ -1197,7 +1204,7 @@ export type Title = string | null;
 export type Floor = number;
 export type Opacity = number;
 export type Resolution = 32 | 48 | 64;
-export type Field6 = string;
+export type Field7 = string;
 export type Frame5 = number | null;
 export type Key17 = string;
 export type Mesh5 = string;
@@ -1224,7 +1231,7 @@ export type Project55 = string;
 export type Artifact14 = string;
 export type Checksum7 = string;
 export type Derived3 = boolean;
-export type Field7 = string;
+export type Field8 = string;
 export type Frame6 = number | null;
 export type Mesh6 = string;
 export type Name11 = string;
@@ -1307,7 +1314,7 @@ export type Boundary = number;
 export type Frame7 = number | null;
 export type History1 = boolean;
 export type Kind10 = "wall";
-export type Quantity3 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
+export type Quantity4 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
 export type ReferenceSpeedMS = number | null;
 /**
  * @maxItems 512
@@ -1327,7 +1334,7 @@ export type Revolved = boolean;
  */
 export type Boundaries = [number, ...number[]];
 export type Kind12 = "foam-flow";
-export type Quantity4 = "flow" | "pressure" | "pressure-drop";
+export type Quantity5 = "flow" | "pressure" | "pressure-drop";
 export type Boundaries1 = [number, ...number[]] | null;
 export type Conditions2 = string;
 export type DurationS2 = number;
@@ -1343,7 +1350,7 @@ export type Kind14 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
 export type Kind15 = "thermal-reaction";
-export type Quantity5 = "power" | "energy";
+export type Quantity6 = "power" | "energy";
 export type Kind16 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
 export type Kind17 = "field-difference";
@@ -1455,7 +1462,7 @@ export type Association1 = "point";
 export type Components = 1;
 export type Configuration = "undeformed";
 export type Dtype = "float64";
-export type Field8 = "T";
+export type Field9 = "T";
 export type Frame8 = 0;
 export type Selection = "all domains";
 export type Step3 = 0;
@@ -2453,11 +2460,17 @@ export interface SolveSweepCase {
 export interface SweepResponse {
   frequency_Hz?: FrequencyHz;
   op: Op74;
+  probe?: SweepPointProbe | null;
   project: Project39;
   revision: Revision2;
   study: Study17;
   time_s?: TimeS1;
   version: Version39;
+}
+export interface SweepPointProbe {
+  field: Field2;
+  quantity: Quantity3;
+  xyz_m: XyzM;
 }
 export interface SweepReview {
   op: Op75;
@@ -2520,7 +2533,7 @@ export interface NativeSamples {
   artifact: Artifact6;
   checksum: Checksum1;
   count: Count3;
-  field: Field2;
+  field: Field3;
   frame?: Frame1;
   mesh: Mesh1;
   op: Op81;
@@ -2534,7 +2547,7 @@ export interface NodalStatistics {
   artifact: Artifact7;
   boundary_map?: BoundaryMap;
   checksum: Checksum2;
-  field: Field3;
+  field: Field4;
   frame?: Frame2;
   mesh: Mesh2;
   op: Op82;
@@ -2549,7 +2562,7 @@ export interface SpatialSamples {
   count?: Count4;
   derived: Derived;
   end_m?: EndM;
-  field: Field4;
+  field: Field5;
   frame?: Frame3;
   mesh: Mesh3;
   name: Name8;
@@ -2594,7 +2607,7 @@ export interface PlotHistory {
   before?: Before;
   checksum: Checksum4;
   derived: Derived1;
-  field: Field5;
+  field: Field6;
   frame?: Frame4;
   mesh: Mesh4;
   name: Name9;
@@ -2609,7 +2622,7 @@ export interface SavePlot {
   checksum: Checksum5;
   derived: Derived2;
   display: PlotDisplay;
-  field: Field6;
+  field: Field7;
   frame?: Frame5;
   key: Key17;
   mesh: Mesh5;
@@ -2697,7 +2710,7 @@ export interface AnalysisField {
   artifact: Artifact14;
   checksum: Checksum7;
   derived: Derived3;
-  field: Field7;
+  field: Field8;
   frame?: Frame6;
   mesh: Mesh6;
   name: Name11;
@@ -2786,7 +2799,7 @@ export interface WallAnalysis {
   history?: History1;
   kind: Kind10;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity3;
+  quantity: Quantity4;
   reference_speed_m_s?: ReferenceSpeedMS;
   source: AnalysisRun;
 }
@@ -2807,7 +2820,7 @@ export interface FoamFlowAnalysis {
   boundaries: Boundaries;
   kind: Kind12;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity4;
+  quantity: Quantity5;
   source: AnalysisRun;
 }
 export interface PhotochemicalAnalysis {
@@ -2833,7 +2846,7 @@ export interface DistributionAnalysis {
 export interface ThermalReactionAnalysis {
   kind: Kind15;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity5;
+  quantity: Quantity6;
   source: AnalysisRun;
 }
 export interface ParticleAnalysis {
@@ -2990,17 +3003,17 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project66;
-  quantity: Quantity6;
+  quantity: Quantity7;
   revision: Revision16;
   run: Run24;
   study: Study20;
 }
-export interface Quantity6 {
+export interface Quantity7 {
   association: Association1;
   components: Components;
   configuration: Configuration;
   dtype: Dtype;
-  field: Field8;
+  field: Field9;
   frame: Frame8;
   selection: Selection;
   step: Step3;

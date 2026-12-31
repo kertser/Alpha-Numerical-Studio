@@ -147,6 +147,9 @@ const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'missing-sweep-frame') return 'The latest cases have no archived output at this time or frequency.'
+  if (p?.error === 'sweep-probe-plane') return 'Use Z = 0 for a probe in planar case geometry.'
+  if (p?.error === 'sweep-probe-field') return 'Choose a probe field and quantity available in the archived cases.'
+  if (p?.error === 'sweep-probe-source') return 'Select a saved field on fixed Cartesian case geometry.'
   if (p?.error === 'sweep-study-incompatible')
     return 'Sweep on fixed native geometry supports stationary Elmer, transient heat and species, 3D linear structures, and frequency-domain pressure acoustics.'
   if (p?.error === 'stale-report')

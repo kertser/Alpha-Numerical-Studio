@@ -606,7 +606,8 @@ TUTORIALS = {
          "then assign Air to the duct, Pressure to the left edge and Plane Wave Radiation to the right edge. "
          "Save case assignments and run that case again.",
          "In Results compare the nodal pressure-amplitude minima at 286 Hz. They show the standing-wave lows "
-         "across the whole duct. Use Outlet pressure response in each case to compare the outlet amplitudes."),
+         "across the whole duct. Open Compare at a point, choose Acoustic pressure amplitude and enter "
+         "X = 580 mm, Y = 0 to compare the outlet amplitudes across the cases."),
         "silencer", "Intermediate", "Engineering tutorials",
     ),
     "copper-link": Tutorial(
