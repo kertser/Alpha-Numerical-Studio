@@ -1023,6 +1023,7 @@ export type Op73 = "solve-sweep-case";
 export type Project38 = string;
 export type Study16 = string;
 export type Version38 = 1;
+export type FrequencyHz = number | null;
 export type Op74 = "sweep-response";
 export type Project39 = string;
 export type Revision2 = number;
@@ -1585,7 +1586,7 @@ export type Revision23 = number;
 export type Stage = "starting" | "feature" | "import" | "topology" | "tessellation" | "validation" | "encoding";
 export type Alias = string;
 export type Association2 = "point" | "cell" | "face" | "integration-point" | "particle" | "quadrature" | "global";
-export type FrequencyHz = number | null;
+export type FrequencyHz1 = number | null;
 export type LoadFactor = number | null;
 export type Mode5 = number | null;
 export type Phase = string | null;
@@ -2450,6 +2451,7 @@ export interface SolveSweepCase {
   version: Version38;
 }
 export interface SweepResponse {
+  frequency_Hz?: FrequencyHz;
   op: Op74;
   project: Project39;
   revision: Revision2;
@@ -3253,7 +3255,7 @@ export interface NativeField {
  * Optional identities absent from the single stationary frame.
  */
 export interface Axes2 {
-  frequency_Hz?: FrequencyHz;
+  frequency_Hz?: FrequencyHz1;
   load_factor?: LoadFactor;
   mode?: Mode5;
   phase?: Phase;

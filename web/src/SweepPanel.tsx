@@ -6,6 +6,7 @@ import type { SymbolRow } from './Expressions'
 export type Sweep = Pick<ConfigureSweep, 'mode' | 'axes'> & {
   cases: Record<string, string>[]
   transient?: boolean
+  harmonic?: boolean
   queue?: {
     study: string
     revision: number
@@ -111,7 +112,8 @@ export function SweepPanel({
       ) : (
         <>
           <p>Each case rebuilds the geometry and mesh. Changed assignments are flagged for review.
-            {plan.transient && ' Each case records its own time schedule.'}</p>
+            {plan.transient && ' Each case records its own time schedule.'}
+            {plan.harmonic && ' Each case records its own frequencies.'}</p>
           <fieldset disabled={disabled}>
             <legend>Case definitions</legend>
             <label className="row">

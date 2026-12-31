@@ -1226,6 +1226,7 @@ class SweepResponse(Request):
     revision: Revision
     study: Id
     time_s: Annotated[Number, Field(gt=0)] | None = None
+    frequency_Hz: Annotated[Number, Field(gt=0)] | None = None
 
 
 class SweepReview(Request):

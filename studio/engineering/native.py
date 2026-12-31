@@ -42,7 +42,7 @@ def reservation(db, cmd, model, state):
         require(cmd.case < len(trials), "missing-sweep-case")
         revision, repair = sweeps.get_repair(db, cmd.base, cmd.study, cmd.case)
         schedule = {}
-        if study.child("study.time"):
+        if sweeps.series_quantity(model):
             trial = domain.model_at(state)
             sweeps.override(trial, trials[cmd.case])
             schedule["output_schedule"] = science.output_schedule(trial)
@@ -467,6 +467,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
+            if intent.get("sweep") and primary == "displacement_phasor":
+                from .harmonic import cycle_norm
+
+                peak, _ = cycle_norm(array[:, :3], array[:, 3:])
+                entry["harmonic_displacement"] = {
+                    **{axis+" amplitude · Nodal maximum": float(amplitude.max())
+                       for axis, amplitude in zip("xyz", np.hypot(array[:, :3], array[:, 3:]).T, strict=True)},
+                    "Cycle peak vector norm · Nodal maximum": float(peak.max()),
+                }
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
             if ring_basis:

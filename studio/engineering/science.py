@@ -3040,7 +3040,7 @@ def inspect(state, model, db, revision):
         study = model.studies()[0]
         config = study.meta.get("sweep", dict(mode="paired", axes=[]))
         view["sweep"] = dict(config, cases=sweeps.cases(config), queue=sweeps.queue_state(db),
-                             transient=bool(study.child("study.time")))
+                             transient=bool(study.child("study.time")), harmonic=bool(study.child("study.freq")))
         case_runs = {r["run"]: r for r in db.execute(
             "SELECT run,json_extract(intent,'$.sweep') AS sweep,"
             "CASE WHEN status='completed' THEN json_extract(result,'$.convergence') END AS convergence,"

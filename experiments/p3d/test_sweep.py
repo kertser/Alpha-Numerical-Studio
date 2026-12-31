@@ -139,6 +139,60 @@ def test_transient_solid_sweep_compares_physical_time(tmp_path):
         assert early[0]["measures"] and early[1]["measures"] == [] and "source" not in early[1]
 
 
+def test_harmonic_solid_sweep_compares_shared_frequency(tmp_path):
+    from tests.test_solid_dynamics import ALPHA, BETA, exact_tip
+
+    path = tmp_path/"harmonic-sweep"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.interface("solid")
+        a.insert("block", w="1[m]", d="50[mm]", h="50[mm]")
+        a.edit("parameters", rows=[dict(name="probeFrequency", expr="600[Hz]"),
+                                    dict(name="traction", expr="1[MPa]")])
+        a.prepare()
+        a.assign("material", [1], E="200[GPa]", nu="0", rho="7850")
+        a.assign("solid.fixed", [1])
+        a.assign("solid.bload", [6], Fx="traction", Fy="0", Fz="0")
+        a.assign("solid.damp", [1], alpha=f"{ALPHA}[1/s]", beta=f"{BETA}[s]")
+        a.size("50[mm]")
+        a.interface("freq")
+        study = a.science()["study"]
+        a.edit("configure-frequency", study=study, frequencies=["probeFrequency", "1[kHz]"])
+        with pytest.raises(Error, match="invalid-frequencies"):
+            a.edit("configure-sweep", study=study, mode="paired",
+                   axes=[dict(name="probeFrequency", values=["1000[Hz]"])])
+        a.edit("configure-sweep", study=study, mode="paired", axes=[
+            dict(name="traction", values=["1[MPa]", "2[MPa]"]),
+            dict(name="probeFrequency", values=["600[Hz]", "800[Hz]"]),
+        ])
+        revision = a.base
+        original = a.call("snapshot")["model_hash"]
+        for index, hz in enumerate((600., 800.)):
+            job = run_job(a, "solve-sweep-case", study=study, case=index)
+            assert job["intent"]["output_schedule"] == dict(kind="frequency", coordinates=[hz, 1000.])
+            assert job["result"]["returncode"] == 0
+        assert a.call("snapshot")["model_hash"] == original
+    with Service(path) as service:
+        a = Author(service)
+        shared = a.call("sweep-response", study=study, revision=revision)
+        assert shared["frequencies_Hz"] == [600., 800., 1000.]
+        assert shared["frequency_Hz"] == 1000.
+        for factor, point in enumerate(shared["points"], 1):
+            assert point["source"]["quantity"]["frame"] == 1
+            assert point["source"]["quantity"]["frequency_Hz"] == 1000.
+            metrics = {measure["name"]: measure["value"] for measure in point["measures"]}
+            expected = factor * abs(exact_tip(1000., ALPHA, BETA))
+            for name in ("x amplitude", "Cycle peak vector norm"):
+                assert metrics[f"Displacement · {name} · Nodal maximum"] == pytest.approx(expected, rel=5e-4)
+        partial = a.call("sweep-response", study=study, revision=revision, frequency_Hz=600)["points"]
+        assert partial[0]["source"]["quantity"]["frame"] == 0 and partial[0]["measures"]
+        assert not partial[1]["measures"] and "source" not in partial[1]
+        with pytest.raises(Error, match="missing-sweep-frame"):
+            a.call("sweep-response", study=study, revision=revision, frequency_Hz=700)
+        with pytest.raises(Error, match="unexpected-frame"):
+            a.call("sweep-response", study=study, revision=revision, time_s=.1)
+
+
 def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):
     root = tmp_path / "sweep"
     with Service.blank(root) as service:

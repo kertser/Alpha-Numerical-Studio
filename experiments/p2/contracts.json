@@ -11593,6 +11593,26 @@
     "SweepResponse": {
       "additionalProperties": false,
       "properties": {
+        "frequency_Hz": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frequency Hz"
+        },
         "op": {
           "const": "sweep-response",
           "title": "Op",

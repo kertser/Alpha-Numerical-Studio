@@ -8,17 +8,22 @@ from .contracts import Error, SolveSweepCase, decode, digest, encode, require, u
 from .storage import ACTIVE, event, load, transaction
 
 
-def time_quantity(model):
+def series_quantity(model):
     from studio.core import builder
 
-    step = model.studies()[0].child("study.time")
-    if step and "motion" not in step.meta:
-        interfaces = tuple(node.kind for node in builder.physics_nodes(model))
-        if interfaces == ("physics.solid",):
-            component = model.component
-            if component.get("sdim") == "3D" and not component.child("physics.solid").get("nlgeom"):
-                return "displacement_norm"
-        return {("physics.ht",): "T", ("physics.tds",): "concentration"}.get(interfaces)
+    study = model.studies()[0]
+    component = model.component
+    interfaces = tuple(node.kind for node in builder.physics_nodes(model))
+    linear_solid = (interfaces == ("physics.solid",) and component.get("sdim") == "3D"
+                    and not component.child("physics.solid").get("nlgeom"))
+    if study.child("study.freq") and linear_solid:
+        return "freq", "displacement_amplitude"
+    if (step := study.child("study.time")) and "motion" not in step.meta:
+        field = "displacement_norm" if linear_solid else {
+            ("physics.ht",): "T", ("physics.tds",): "concentration",
+        }.get(interfaces)
+        if field:
+            return "time", field
 
 
 def supported(model):
@@ -29,7 +34,7 @@ def supported(model):
         return False
     if studies[0].child("study.stationary"):
         return True
-    return time_quantity(model) is not None
+    return series_quantity(model) is not None
 
 
 def cases(config):
@@ -57,10 +62,12 @@ def override(model, case):
             ]
     values, new_dims = modeling.parameters(model)
     require(all(new_dims[name][0] == old_dims[name][0] for name in case), "sweep-parameter-units")
-    if model.studies()[0].child("study.time"):
-        from .science import sync_times
-
+    from .science import sync_frequencies, sync_times
+    study = model.studies()[0]
+    if study.child("study.time"):
         sync_times(model)
+    elif study.child("study.freq"):
+        sync_frequencies(model)
     return {key: values[key] for key in case}
 
 
@@ -84,7 +91,7 @@ def prepare(state, intent):
     model = domain.model_at(state)
     expressions = intent["sweep"]["parameters"]
     values = override(model, expressions)
-    if model.studies()[0].child("study.time"):
+    if series_quantity(model):
         require(science.output_schedule(model) == intent.get("output_schedule"), "input-mismatch")
     geom = science.supported(model)
     modeling.validate(model, None)  # CAD imports are excluded by supported().
@@ -284,9 +291,11 @@ def response(db, cmd):
     trials = plan(state, cmd.study)
     require(trials, "missing-sweep-case")
     model = domain.model_at(state)
-    time_field = time_quantity(model)
-    transient = time_field is not None
-    require(transient or cmd.time_s is None, "unexpected-frame")
+    study_kind, series_field = series_quantity(model) or (None, None)
+    require((cmd.time_s is None or study_kind == "time") and (cmd.frequency_Hz is None or study_kind == "freq"),
+            "unexpected-frame")
+    coordinate_key = "frequency_Hz" if study_kind == "freq" else "time_s"
+    coordinate_list = "frequencies_Hz" if study_kind == "freq" else "coordinates_s"
     config = model.studies()[0].meta["sweep"]
     _, dims = modeling.parameters(model)
     axes = []
@@ -324,25 +333,27 @@ def response(db, cmd):
         point.update(status=result["convergence"], si=sweep["si"], artifact=result["source"]["artifact"],
                      repair=sweep.get("repair", 0))
         if result["convergence"] != "converged" and not (
-            transient and result["convergence"] == "unknown" and result.get("returncode") == 0
+            study_kind and result["convergence"] == "unknown" and result.get("returncode") == 0
         ):
             continue
-        if transient:
+        if study_kind:
             frames = result.get("series", ())
-            coordinates = intent.get("output_schedule", {}).get("coordinates", ())
-            require(0 < len(frames) == len(coordinates) <= 64, "frame-mismatch")
-            for frame, (entry, time) in enumerate(zip(frames, coordinates, strict=True)):
+            schedule = intent.get("output_schedule", {})
+            coordinates = schedule.get("coordinates", ())
+            require(schedule.get("kind") == ("frequency" if study_kind == "freq" else "time")
+                    and 0 < len(frames) == len(coordinates) <= 64, "frame-mismatch")
+            for frame, (entry, stamp) in enumerate(zip(frames, coordinates, strict=True)):
                 source = entry["source"]
                 quantity = source["quantity"]
-                require(quantity["study"] == "time" and quantity["field"] == time_field and quantity["frame"] == frame
-                        and quantity["configuration"] == "undeformed" and isfinite(time) and time > 0
-                        and isclose(time, quantity["time_s"], rel_tol=1e-12)
+                require(quantity["study"] == study_kind and quantity["field"] == series_field and quantity["frame"] == frame
+                        and quantity["configuration"] == "undeformed" and isfinite(stamp) and stamp > 0
+                        and isclose(stamp, quantity[coordinate_key], rel_tol=1e-12)
                         and source["run"] == attempt["run"] and source["artifact"] == point["artifact"]
                         and source["revision"] == cmd.revision, "frame-mismatch")
-            monitor = intent["output_schedule"].get("monitor")
+            monitor = schedule.get("monitor")
             history = result.get("domain_history")
             archive_means = None
-            if time_field == "concentration" and monitor and history:
+            if series_field == "concentration" and monitor and history:
                 require(monitor["field"] == "concentration" and monitor["unit"] == "mol/m^3"
                         and monitor["measure"] in ("area", "volume") and len(history) == monitor["count"]
                         and len(history) % len(coordinates) == 0, "monitor-mismatch")
@@ -355,15 +366,16 @@ def response(db, cmd):
         else:
             response_measures(point, result)
     report = dict(axes=axes, mode=config["mode"], points=points)
-    if transient:
+    if study_kind:
         counts = {}
         for coordinate in sorted(t for _, frames, _ in archives for t in frames):
-            # Match the numerical tolerance used when admitting native output times.
+            # Match the numerical tolerance used when admitting native output coordinates.
             if counts and isclose(last := next(reversed(counts)), coordinate, rel_tol=1e-12):
                 counts[last] += 1
             else:
                 counts[coordinate] = 1
-        selected = cmd.time_s if cmd.time_s is not None else max(counts, key=lambda t: (counts[t], t), default=None)
+        requested = getattr(cmd, coordinate_key)
+        selected = requested if requested is not None else max(counts, key=lambda t: (counts[t], t), default=None)
         if selected is not None:
             selected = next((time for time in counts if isclose(time, selected, rel_tol=1e-12)), None)
             require(selected is not None, "missing-sweep-frame")
@@ -376,7 +388,7 @@ def response(db, cmd):
                         mean, measure = means[time]
                         point["measures"].insert(0, dict(name="Concentration · Domain mean", unit="mol/m^3", value=mean))
                         point["method"] = "Archived Elmer domain monitor · " + measure + "-weighted mean"
-        report.update(coordinates_s=list(counts), time_s=selected)
+        report.update({coordinate_list: list(counts), coordinate_key: selected})
     return report
 
 
@@ -388,6 +400,9 @@ def response_measures(point, result):
         for key, label in (("volume_mean", "Domain mean"), ("nodal_mean", "Nodal mean")):
             metrics.append(dict(name="Temperature · "+label, unit="K", value=result["values"][key]))
         point["method"] = result["volume_method"]
+    if response := result.get("harmonic_displacement"):
+        for name, value in response.items():
+            metrics.append(dict(name="Displacement · "+name, unit="m", value=value))
     for field in result["fields"]:
         name = field["name"]
         region = fields.selection(field)

@@ -20,12 +20,13 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
     const request = new AbortController()
     fail('')
     wait(true)
-    client.query<ResponseData>({ op: 'sweep-response', revision, study, time_s: view.time_s }, request.signal)
+    client.query<ResponseData>({ op: 'sweep-response', revision, study, time_s: view.time_s,
+      frequency_Hz: view.frequency_Hz }, request.signal)
       .then(result => { if (!request.signal.aborted) load(result) })
       .catch(e => { if (!request.signal.aborted) fail(explain(e)) })
       .finally(() => { if (!request.signal.aborted) wait(false) })
     return () => request.abort()
-  }, [view.open, view.time_s, client, revision, study, retry, snapshot])
+  }, [view.open, view.time_s, view.frequency_Hz, client, revision, study, retry, snapshot])
   const metrics = [...new Map(data?.points.flatMap(p => p.measures.map(m => [key(m), m] as const))).values()]
   const measure = metrics.find(m => key(m) === view.metric) ?? metrics[0]
   const axis = data?.axes.find(a => a.name === view.axis) ?? (view.axis === '' ? undefined : data?.axes[0])
@@ -40,12 +41,14 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
   const [parameterUnit, parameterScale] = chartScale(axis?.unit ?? '#', Math.max(0, ...sampled.map(item => Math.abs(item.coordinate))))
   const [valueUnit, valueScale] = chartScale(measure?.unit ?? '', Math.max(0, ...sampled.map(item => Math.abs(item.value))))
   const [timeUnit, timeScale] = chartScale('s', data?.coordinates_s?.at(-1) ?? 0)
+  const [frequencyUnit, frequencyScale] = (data?.frequencies_Hz?.at(-1) ?? 0) >= 1000 ? ['kHz', .001] as const : ['Hz', 1] as const
+  const comparisonKind = data?.frequencies_Hz ? 'frequency' : data?.coordinates_s ? 'time' : undefined
   return <PropertySection title="Parametric response">
     <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
       {view.open ? 'Hide response' : 'Compare sweep cases'}
     </button>
-    {view.open && (error ? <p role="alert">{error} {view.time_s != null
-      ? <button onClick={() => save({ ...view, time_s: undefined })}>Use available output</button>
+    {view.open && (error ? <p role="alert">{error} {view.time_s != null || view.frequency_Hz != null
+      ? <button onClick={() => save({ ...view, time_s: undefined, frequency_Hz: undefined })}>Use available output</button>
       : <button onClick={() => refresh(retry+1)}>Retry</button>}</p>
       : !data ? <p role="status">Checking archived solutions…</p>
       : <>
@@ -54,6 +57,12 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           hint="Use original outputs at the same physical time in every case.">
           <select value={view.time_s ?? data.time_s ?? ''} onChange={e => save({ ...view, time_s: Number(e.target.value) })}>
             {data.coordinates_s.map(t => <option key={t} value={t}>{describe(t*timeScale)} {timeUnit}</option>)}
+          </select>
+        </EngineeringField>}
+        {!!data.frequencies_Hz?.length && <EngineeringField label="Comparison frequency" stacked
+          hint="Use original outputs at the same physical frequency in every case.">
+          <select value={view.frequency_Hz ?? data.frequency_Hz ?? ''} onChange={e => save({ ...view, frequency_Hz: Number(e.target.value) })}>
+            {data.frequencies_Hz.map(f => <option key={f} value={f}>{describe(f*frequencyScale)} {frequencyUnit}</option>)}
           </select>
         </EngineeringField>}
         {busy && <p role="status">Updating archived response…</p>}
@@ -107,8 +116,9 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
               return <li key={p.index}>
                 {Object.entries(p.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
                 {m ? <button disabled={busy} onClick={() => save({ ...view, index:p.index })}>{describe(m.value*valueScale)} {valueUnit}</button> :
-                  <small>{p.status === 'converged' || p.status === 'unknown' && data.coordinates_s ? data.coordinates_s && !p.source
-                    ? 'No saved output at this time' : 'Quantity unavailable' : p.status}</small>}
+                  <small>{p.status === 'converged' || p.status === 'unknown' && comparisonKind
+                    ? !p.source && comparisonKind ? 'No saved output at this ' + comparisonKind : 'Quantity unavailable'
+                    : p.status}</small>}
               </li>
             })}
           </ol>

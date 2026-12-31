@@ -1536,11 +1536,13 @@ def record_sweep_response(rows):
             implementation=["studio/engineering/sweeps.py", "web/src/SweepPanel.tsx", "web/src/SweepResponse.tsx",
                             "web/src/sweepData.ts"],
             scientific="experiments/p3d/test_sweep.py and experiments/p3d/test_engineering_tutorials.py::test_link_bias_response and web/src/sweepData.test.mjs",
-            interaction="experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png",
+            interaction="experiments/p3d/design-review/bias-response.png and experiments/p3d/design-review/sweep-attempts.png and experiments/p3d/design-review/transient-heat-sweep.png and experiments/p3d/design-review/transient-species-sweep.png and experiments/p3d/design-review/structural-sweep.png and experiments/p3d/design-review/harmonic-sweep.png",
             limitation="Latest attempt per case at one revision. Stationary Elmer exposes converged extrema, temperature "
                        "averages, energy and capacitance. Transient Elmer heat, fixed-mesh single-species transport and "
                        "3D linear solid dynamics compare original frames at common physical times with the submitted "
                        "schedule for each case. Structural responses include native displacement and stress extrema. "
+                       "3D linear elastic frequency studies compare component amplitudes and cycle peak vector norms "
+                       "at shared native frequencies. "
                        "Arbitrary expressions, adaptive sampling and "
                        "transient multiphysics sweeps remain open.")
 

@@ -12,9 +12,11 @@ export type ResponseData = {
   mode: 'cartesian' | 'paired'
   points: Case[]
   coordinates_s?: number[]; time_s?: number | null
+  frequencies_Hz?: number[]; frequency_Hz?: number | null
 }
 export type SweepView = {
-  revision: number; study: string; metric?: string; axis?: string; index?: number; open: boolean; time_s?: number
+  revision: number; study: string; metric?: string; axis?: string; index?: number; open: boolean
+  time_s?: number; frequency_Hz?: number
 }
 
 export function key(m: Measure) {
@@ -49,12 +51,15 @@ export function sweepCSV(data: ResponseData, view: SweepView, measure: Measure, 
   }
   const header = ['project','revision','study','case','run','artifact','repair','status',
     ...(data.coordinates_s ? ['comparison time (s)', 'archived time (s)', 'frame', 'field hash'] : []),
+    ...(data.frequencies_Hz ? ['comparison frequency (Hz)', 'archived frequency (Hz)', 'frame', 'field hash'] : []),
     ...data.axes.flatMap(a => [a.name + ' expression', a.name + ' (' + a.unit + ')']),
     measure.name + ' (' + measure.unit + ')','domain averaging method']
   return [header, ...data.points.map(p => {
     const selected = p.source?.quantity
     return [project, view.revision, view.study, p.index+1, p.run, p.artifact, p.repair, p.status,
       ...(data.coordinates_s ? [data.time_s ?? undefined, selected?.study === 'time' ? selected.time_s : undefined,
+        selected?.frame, p.source?.field_hash] : []),
+      ...(data.frequencies_Hz ? [data.frequency_Hz ?? undefined, selected?.study === 'freq' ? selected.frequency_Hz : undefined,
         selected?.frame, p.source?.field_hash] : []),
       ...data.axes.flatMap(a => [p.parameters[a.name], p.si?.[a.name]]),
       p.measures.find(m => key(m) === key(measure))?.value, p.method]
