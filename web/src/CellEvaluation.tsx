@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { BinnedChart } from './ScientificChart'
+import { MeshFaceInspector, type FaceGeometry } from './MeshFaceInspector'
 import type { FieldSource } from './scene'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 import type { CellReport } from './analysisReport'
@@ -17,6 +18,7 @@ type FaceMetric = {
   cells?: [number] | [number, number]
   xyz_m?: number[]
   histogram?: Distribution
+  geometry?: FaceGeometry
 }
 type FaceQuality = {
   unavailable?: string
@@ -146,26 +148,27 @@ function CellMeshQuality({ report }: { report: Report }) {
         ]} />
       ) : <small>OpenFOAM checkMesh diagnostics are unavailable for this archive.</small>}
       {edge_ratio.histogram && <MeshDistribution histogram={edge_ratio.histogram} name="Edge ratio" entity="cell" />}
-      {internal_faces && <FaceSection faces={internal_faces} />}
-      {boundary_faces && <FaceSection faces={boundary_faces} boundary />}
+      {internal_faces && <FaceSection faces={internal_faces} source={report.source} />}
+      {boundary_faces && <FaceSection faces={boundary_faces} source={report.source} boundary />}
     </>
   )
 }
 
-function FaceSection({ faces, boundary = false }: { faces: FaceQuality; boundary?: boolean }) {
+function FaceSection({ faces, source, boundary = false }: { faces: FaceQuality; source: FieldSource; boundary?: boolean }) {
   const title = boundary ? 'Boundary face quality' : 'Internal face quality'
   return (
     <section aria-label={title}>
       <h4>{title}</h4>
       {faces.unavailable ? <small>{faces.unavailable}</small> : (
         <>
-          <p>{format(faces.count!)} {boundary ? 'exterior faces, excluding empty extrusion caps' : 'shared faces'} from the archived cell connectivity.</p>
-          {faces.angle && <FaceMeasure metric={faces.angle} unit="°"
+          <p>{format(faces.count!)} {boundary ? 'exterior faces' : 'shared faces'} from the archived cell connectivity.
+            {boundary && faces.angle?.geometry?.planar && ' Empty extrusion caps are excluded.'}</p>
+          {faces.angle && <FaceMeasure metric={faces.angle} unit="°" source={source}
             name={boundary ? 'Boundary alignment angle' : 'Non-orthogonality'}
             description={boundary
               ? 'Angle between the outward normal and the line from the cell centre to the face centre.'
               : 'Angle between the face normal and the line joining the two cell centres.'} />}
-          {faces.skewness && <FaceMeasure metric={faces.skewness} unit=""
+          {faces.skewness && <FaceMeasure metric={faces.skewness} unit="" source={source}
             name={boundary ? 'Boundary skewness' : 'Skewness'}
             description={boundary
               ? 'Tangential offset of the projected cell centre from the face centre, normalized by the local face scale.'
@@ -176,9 +179,10 @@ function FaceSection({ faces, boundary = false }: { faces: FaceQuality; boundary
   )
 }
 
-function FaceMeasure({ metric, name, unit, description }: {
-  metric: FaceMetric; name: string; unit: string; description: string
+function FaceMeasure({ metric, name, unit, description, source }: {
+  metric: FaceMetric; name: string; unit: string; description: string; source: FieldSource
 }) {
+  const [inspecting, inspect] = useState(false)
   return (
     <details>
       <summary>{name}</summary>
@@ -190,6 +194,13 @@ function FaceMeasure({ metric, name, unit, description }: {
           `${metric.cells.length === 1 ? 'Cell' : 'Cells'} ${metric.cells.join(' and ')} · (${metric.xyz_m.map(format).join(', ')}) m` : ''],
         ['Undefined', String(metric.undefined)],
       ]} />
+      {metric.geometry && metric.maximum !== undefined && (
+        <button type="button" onClick={() => inspect(true)}>Inspect worst face…</button>
+      )}
+      {inspecting && metric.geometry && metric.maximum !== undefined && (
+        <MeshFaceInspector geometry={metric.geometry} name={name} value={measure(metric.maximum)} unit={unit}
+          run={source.run} revision={source.revision} close={() => inspect(false)} />
+      )}
       {metric.histogram && <MeshDistribution histogram={metric.histogram} name={name} entity="face" unit={unit} />}
     </details>
   )

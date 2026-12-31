@@ -1,0 +1,44 @@
+.mesh-face-inspector {
+  width: min(660px, calc(100vw - 2rem));
+}
+.face-diagram {
+  margin: 0;
+}
+.face-diagram svg {
+  display: block;
+  width: 100%;
+  background: var(--canvas);
+  border: 1px solid var(--stroke);
+}
+.face-diagram text {
+  fill: var(--text);
+  font: 13px system-ui, sans-serif;
+}
+.face-diagram line, .face-diagram path, .face-diagram polygon {
+  vector-effect: non-scaling-stroke;
+}
+.face-neighbourhood { stroke: var(--control-stroke); stroke-width: 1.2; }
+.observed-face { fill: var(--input-bg); fill-opacity: .65; stroke: var(--input-ink); stroke-width: 2.2; }
+.face-normal { color: var(--input-ink); stroke: currentColor; stroke-width: 2; }
+.face-arrow { fill: var(--input-ink); }
+.face-centres { color: var(--color-info); stroke: currentColor; stroke-width: 2; stroke-dasharray: 6 4; }
+.face-offset { color: var(--warning-ink); stroke: currentColor; stroke-width: 2.4; }
+.face-cell-centre { fill: var(--color-info); }
+.face-centre-point { fill: var(--input-ink); }
+.face-offset-point { fill: var(--warning-ink); }
+.face-scale { fill: none; stroke: var(--text); }
+.face-diagram figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+  margin-block: .35rem;
+}
+.face-diagram figcaption span::before {
+  display: inline-block;
+  content: '';
+  width: 1rem;
+  margin-inline-end: .35rem;
+  vertical-align: middle;
+  border-top: 2px solid currentColor;
+}
+.face-diagram figcaption .face-centres::before { border-top-style: dashed; }

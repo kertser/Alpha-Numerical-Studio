@@ -100,12 +100,12 @@ def _face_quality(data, centers, *, adjacency=None):
         singles = singles[singles % len(face_slots) >= 2]
     if adjacency is not None:
         adjacency.extend([order[pairs] // len(face_slots), order[pairs+1] // len(face_slots)])
-    internal = _face_metrics(xyz, centers, faces, order[pairs], len(face_slots), linear, order[pairs+1])
-    boundary = _face_metrics(xyz, centers, faces, singles, len(face_slots), linear)
+    internal = _face_metrics(xyz, centers, cells, faces, order[pairs], len(face_slots), linear, order[pairs+1])
+    boundary = _face_metrics(xyz, centers, cells, faces, singles, len(face_slots), linear)
     return internal, boundary
 
 
-def _face_metrics(xyz, centers, faces, first, per_cell, linear, second=None):
+def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None):
     boundary = second is None
     if not len(first):
         return dict(unavailable="No physical boundary faces." if boundary else "This mesh has no shared internal faces.")
@@ -141,7 +141,8 @@ def _face_metrics(xyz, centers, faces, first, per_cell, linear, second=None):
         unit = np.divide(offset, magnitude[:, None], where=magnitude[:, None] != 0, out=np.zeros_like(offset))
         projected = np.einsum("ijk,ik->ij", nodes - face_centres[:, None], unit)
         minimum = .4 * np.linalg.norm(intersection, axis=1) if boundary else .2 * np.linalg.norm(between, axis=1)
-        skew = magnitude / np.maximum(minimum, np.abs(projected).max(axis=1))
+        reference = np.maximum(minimum, np.abs(projected).max(axis=1))
+        skew = magnitude / reference
 
     metrics = dict(count=len(first))
     for key, values in (("angle", angles), ("skewness", skew)):
@@ -153,6 +154,15 @@ def _face_metrics(xyz, centers, faces, first, per_cell, linear, second=None):
                 adjacent.append(int(neighbour[largest]))
             result.update(mean=float(values[np.isfinite(values)].mean()), cells=adjacent,
                           xyz_m=centre.tolist() if linear else [float(centre[0]), float(centre[1]), 0.])
+            normal = normals[largest]
+            intersection_at = centers[adjacent[0]] + intersection[largest]
+            result["geometry"] = dict(planar=not linear, face_m=nodes[largest].tolist(), centre_m=centre.tolist(),
+                                      unit_normal=(normal / np.linalg.norm(normal)).tolist(),
+                                      cells=[dict(cell=i, centre_m=centers[i].tolist(),
+                                                  vertices_m=xyz[cells[i]].tolist()) for i in adjacent],
+                                      intersection_m=(intersection_at.tolist() if np.isfinite(intersection_at).all() else None),
+                                      offset_m=float(magnitude[largest]) if np.isfinite(magnitude[largest]) else None,
+                                      reference_m=float(reference[largest]) if np.isfinite(reference[largest]) else None)
         metrics[key] = result
     return metrics
 

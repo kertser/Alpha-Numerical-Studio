@@ -100,6 +100,10 @@ def test_foam_channel(tmp_path, version):
         assert evaluated["mesh_quality"]["check_mesh"] == info.get("mesh_check")
         quality = evaluated["mesh_quality"]["edge_ratio"]
         assert sum(quality["histogram"]["counts"]) + quality["undefined"] == info["cells"]
+        face = evaluated["mesh_quality"]["internal_faces"]["angle"]
+        assert face["maximum"] == pytest.approx(0., abs=1e-8)
+        assert face["geometry"]["planar"]
+        assert len(face["geometry"]["cells"]) == 2
         ux, momentum, mismatch, undefined = evaluated["rows"]
         assert ux["weighted_mean"] == pytest.approx(.001, rel=.02)
         assert momentum["weighted_mean"] == pytest.approx(998.2*ux["weighted_mean"])
@@ -270,12 +274,26 @@ def test_foundation_14_imported_step_duct(tmp_path):
                              source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"]))
             mapped = a.call("evaluate-analysis", spec=wall_spec)
             assert mapped["axis"] is None and len(mapped["mesh"]["faces"]) == mapped["count"]
-            assert np.average(mapped["faces"]["values"], weights=mapped["faces"]["measure"]) == +                pytest.approx(mapped["statistics"]["mean"])
+            assert np.average(mapped["faces"]["values"], weights=mapped["faces"]["measure"]) == pytest.approx(
+                mapped["statistics"]["mean"])
         trajectory = result["trajectory"]
         assert trajectory["summary"]["termination_status"] == "outlet"
         assert trajectory["rtd"]["mean"] == pytest.approx(35., rel=.15)
         assert trajectory["position_m"][-1][0] == pytest.approx(.08)
         source = result["source"]
+        evaluated = a.call("cell-evaluation", run=job["run"], revision=job["revision"], artifact=source["artifact"])
+        quality = evaluated["mesh_quality"]
+        for kind, neighbours in (("internal_faces", 2), ("boundary_faces", 1)):
+            metric = quality[kind]["skewness"]
+            geometry = metric["geometry"]
+            assert len(geometry["cells"]) == neighbours and not geometry["planar"]
+            assert [cell["cell"] for cell in geometry["cells"]] == metric["cells"]
+            centre, intersection, normal = map(np.asarray,
+                (geometry["centre_m"], geometry["intersection_m"], geometry["unit_normal"]))
+            np.testing.assert_allclose(np.mean(geometry["face_m"], axis=0), centre)
+            assert np.linalg.norm(normal) == pytest.approx(1.)
+            assert np.dot(intersection - centre, normal) == pytest.approx(0., abs=1e-14)
+            assert np.linalg.norm(intersection - centre) / geometry["reference_m"] == pytest.approx(metric["maximum"])
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         blob = service.artifact(addr)
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:

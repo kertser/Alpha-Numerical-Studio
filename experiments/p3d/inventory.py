@@ -639,6 +639,16 @@ def record_mesh_metrics(rows):
                           "These geometric scores exclude midside nodes and do not replace archived minSICN.")
 
 
+def record_native_face_inspector(rows):
+    row = rows["register:M3"]
+    row["implementation"].extend(["studio/engineering/cell_results.py", "web/src/MeshFaceInspector.tsx"])
+    row["interaction"] += " and experiments/p3d/design-review/native-face-inspector.png"
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_14_imported_step_duct"
+    row["limitation"] = row["limitation"].replace("OpenFOAM spatial isolation remains open.",
+        "OpenFOAM shows the worst internal or exterior face and its adjacent cells on supported native archives. "
+        "Spatial isolation by metric range and the local sizing round trip remain open.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -1846,6 +1856,7 @@ def inventory(main, extended, baseline):
     record_plate_bending(ledger["rows"])
     record_mesh_metrics(ledger["rows"])
     record_mesh_comparison(ledger["rows"])
+    record_native_face_inspector(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
