@@ -584,7 +584,7 @@ class Assignment(Record):
                   "es.init", "es.infinity", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["radiating", "plane_px", "plane_nx", "plane_py", "plane_ny", "plane_pz", "plane_nz",
                      "geometric", "reverse_geometric", "normal_speed", "flux_speed", "mean_speed", "moving_avg_bv", "moving_avg_primary", "moving_pulse_primary", "moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
-                     "exitance", "collimated", "Lambertian", "isotropic", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
+                     "exitance", "collimated", "Lambertian", "isotropic", "background", "domain_override", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "conjugate", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
                      "traction", "force", "total", "pressure", "convective", "general",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",
@@ -1025,6 +1025,12 @@ class OpticalSpectrum(Request):
     detector: Annotated[int, Field(ge=0, lt=64)]
 
 
+class OpticalMedia(Request):
+    op: Literal["optical-media"]
+    run: Id
+    artifact: Hash
+
+
 class PassiveReference(Request, AnalysisRun):
     op: Literal["passive-reference"]
 
@@ -1165,7 +1171,7 @@ class Upload(Base):
 COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview, Commit, Undo,
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
-                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
+                                      Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
                                       ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference],
                                 Field(discriminator="op")])

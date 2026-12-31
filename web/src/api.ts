@@ -213,6 +213,10 @@ export function explain(e: unknown) {
     return 'Remove Gmsh edge distributions before switching to the OpenFOAM block mesh.'
   if (p?.error === 'material-overlap')
     return 'Domains already assigned. Edit the existing material or choose other domains.'
+  if (p?.error === 'optical-medium-overlap')
+    return 'One or more selected domains already have an optical medium. Edit that assignment or choose different domains.'
+  if (p?.error === 'optical-medium-scope')
+    return 'Add a new optical medium to change the scope. The background and domain assignments have separate settings.'
   return p?.error
     ? [
         p.error,

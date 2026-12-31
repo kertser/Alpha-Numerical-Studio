@@ -56,6 +56,8 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 INCIDENT_DIRECTIONS = {"plane_"+s+axis: sign+axis for s, sign in (("p", "+"), ("n", "-")) for axis in "xyz"}
 VARIANTS = {
+    "optics.medium": {"background": PROPS["optics.medium"],
+                      "domain_override": ("n", "absorption", "scattering", "g")},
     "acpr.swr": {"radiating": PROPS["acpr.swr"],
                  **{key: (*PROPS["acpr.swr"], "p0") for key in INCIDENT_DIRECTIONS}},
     "optics.regsrc": {"isotropic": REGION, "collimated": ("power", *REGION_FIELDS),
@@ -125,6 +127,8 @@ def variant_of(node):
         return "reverse_geometric" if node.get("reverse") else "geometric"
     if node.kind == "dg.pnmv":
         return node.meta["speed_law"]
+    if node.kind == "optics.medium":
+        return "domain_override" if node.meta.get("assignment") else "background"
     if node.kind == "optics.regsrc":
         return node.get("angular")
     if node.kind == "optics.surfsrc":
@@ -282,6 +286,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     if kind == "mp.nitf" and variant == "conjugate":
         level = "domain"
+    if kind == "optics.medium" and variant == "domain_override":
+        level = "domain"
     if kind == "mesh.distribution":
         level = "boundary" if planar else "edge"
     nt = node_type("mesh.size" if kind == "local.size" else kind)
@@ -404,6 +410,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
                           mean_speed="Opposite edge · negative mean dissolution speed")
         elif kind in ("optics.surfsrc", "optics.regsrc"):
             labels = dict(nt.prop("angular").choices, exitance="Normal · radiant exitance")
+        elif kind == "optics.medium":
+            labels = dict(background="Background medium", domain_override="Selected domains")
         elif kind == "optics.finish":
             labels = dict(nt.prop("finish").choices)
         elif kind == "optics.detector":
@@ -453,7 +461,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         for key in options:
             spec = descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)
             choice = dict(key=key, label=labels[key], fields=spec["fields"])
-            if kind == "mp.nitf":
+            if kind in ("mp.nitf", "optics.medium"):
                 choice["level"] = spec["level"]
             choices.append(choice)
         result.update(variant=selected, variants=choices)
@@ -1082,7 +1090,8 @@ def assign(state, model, scope, change, node):
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
     if model.component.get("sdim") in ("2D", "2Daxi"):
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    spec = descriptor(kind, change.variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
+    variant = change.variant or (variant_of(node) if node and kind == "optics.medium" else None)
+    spec = descriptor(kind, variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
     if kind == "local.size":
@@ -1201,7 +1210,18 @@ def assign(state, model, scope, change, node):
     else:
         ph = comp.child("physics."+kind.split(".")[0])
         require(ph, "missing-interface")
-        if kind in INITIAL or kind in ("optics.medium", "plate.lemm", "tds.tp", "pde.cfeq"):
+        if kind == "optics.medium":
+            scope_kind = variant or "background"
+            require(not node or variant_of(node) == scope_kind, "optical-medium-scope")
+            if scope_kind == "background":
+                node = ph.child(kind)
+            else:
+                numbers = {item["number"] for item in selected}
+                require(not any(other is not node and other.kind == kind and other.meta.get("assignment")
+                                and numbers.intersection(other.selection.entities) for other in ph.children),
+                        "optical-medium-overlap")
+                node = node or builder.add_feature(model, ph, kind)
+        elif kind in INITIAL or kind in ("plate.lemm", "tds.tp", "pde.cfeq"):
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
@@ -1215,7 +1235,7 @@ def assign(state, model, scope, change, node):
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
-        if kind in VARIANTS:
+        if kind in VARIANTS and kind != "optics.medium":
             choice = change.variant or next(iter(VARIANTS[kind]))
             if kind == "acpr.swr":
                 if choice == "radiating":
@@ -1313,7 +1333,7 @@ def assign(state, model, scope, change, node):
         if kind in ("local.size", "mesh.distribution"):
             sel.level = spec["level"]
         require(sel.level == spec["level"] and (not node.type.selection_locked or
-                kind == "spf.wall" and not node.meta.get("default")), "selection-locked")
+                kind in ("spf.wall", "optics.medium") and not node.meta.get("default")), "selection-locked")
         bind_selection(node, scope, selected, change.repair_named or change.named)
     node.meta["configured"] = True
     return node
@@ -1831,7 +1851,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS)
                 or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped"), "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -1848,7 +1868,7 @@ def expressions(node):
     if kind == "mesh.distribution":
         return dict(n=node.meta["count_expression"], ratio=node.get("ratio"))
     if kind == "optics.medium" and node.meta.get("dispersion"):
-        return {k: node.get(k) for k in ("scattering", "g")}
+        return {k: node.get(k) for k in VARIANTS[kind][variant_of(node)] if k != "n"}
     if kind == "optics.regsrc":
         return dict(power=node.get("power"), **node.meta.get("vectors", {}))
     if kind == "mf.coil" and node.ancestor("component").child("physics.cir"):
@@ -1960,7 +1980,7 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind == "optics.surfsrc" and k == "cone_deg":
                 require(0 < val <= 90, "range", field=k)
-            elif kind == "optics.medium" and k == "scattering":
+            elif kind == "optics.medium" and k in ("scattering", "absorption"):
                 require(val >= 0, "range", field=k)
             elif kind == "optics.medium" and k == "g":
                 require(-1 < val < 1, "range", field=k)
@@ -3258,7 +3278,7 @@ def inspect(state, model, db):
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["coupling"] = stationary_coupling(projected)

@@ -588,6 +588,21 @@ TUTORIALS = {
          "Compare 0° and 180° (about 28.8 and 71.2 mV). Switch to Value vs angle to check the other pairs."),
         "comb-cell", "Intermediate", "Engineering tutorials",
     ),
+    "led-condenser": Tutorial(
+        "Cylindrical LED condenser", "Ray Optics", "Ray tracing", 20,
+        "Focus a two-colour line source through a plano-convex N-BK7 cylindrical lens in a baffled housing. "
+        "The 1 W collimated source represents a pre-collimated LED at 450 and 630 nm. The circular lens surface "
+        "focuses across the slit while retaining the line length.",
+        "The slit receives about 0.823 W on the lesson mesh and 0.843 W on the finer mesh. "
+        "The 450 and 630 nm lines contribute about 0.489 and 0.334 W on the lesson mesh. "
+        "Index matching reduces collected power to about 0.25 W. Bulk attenuation is set to zero.",
+        ("Inspect the Background Optical Medium and the N-BK7 assignment to the lens. Review the lens radius and receiver position in Parameters.",
+         "Run Ray Tracing. In Results, inspect Receiver slit in Detector spectrum. Open Domain optical properties and compare the glass index at 450 and 630 nm.",
+         "Open Optical volume and use an XY section halfway through the housing depth. Compare the two bands through the convex face and at the slit.",
+         "As a reference, choose Vacuum in the lens material library and rerun with the same source and aperture. "
+         "Compare the detected fractions and return to the original archived result."),
+        "led-condenser", "Intermediate", "Engineering tutorials",
+    ),
     "light-guide": Tutorial(
         "Offset LED light guide", "Ray Optics", "Ray tracing", 20,
         "Route a two-colour LED around an obstruction with an air-filled reflective duct. "
@@ -766,6 +781,7 @@ TUTORIALS = {
 BENCHMARK = {
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
+    "led-condenser": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
@@ -780,7 +796,7 @@ TOPICS = {
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
-    "Optics": ("spectrum", "solar-trough", "light-guide", "flow-cell"),
+    "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
@@ -868,6 +884,7 @@ def author(service, key):
         "circuit": ("mf", .2, .2, None),
         "comb-cell": ("cd", .014, .006, None),
         "light-guide": ("optics", .08, .033, .008),
+        "led-condenser": ("optics", .044, .018, .006),
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
@@ -1123,6 +1140,26 @@ def author(service, key):
             fingers.extend([outline(lower, title=f"Lower tooth at {x} mm"),
                             outline(upper, title=f"Upper tooth at {14-x} mm")])
         named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[chamber], tools=fingers)), "Electrolyte")
+    elif key == "led-condenser":
+        edit("parameters", rows=[dict(name="lensRadius", expr="12[mm]"), dict(name="lensVertex", expr="20[mm]"),
+                                 dict(name="receiverX", expr="44[mm]"), dict(name="slitHalf", expr="1.25[mm]"),
+                                 dict(name="depth", expr="6[mm]")])
+        housing_plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Housing plan")
+        outline([(0,-5),(8,-5),(12,-9),(30,-9),("receiverX-5[mm]",-6),("receiverX","-slitHalf"),
+                 ("receiverX","slitHalf"),("receiverX-5[mm]",6),(30,9),(12,9),(8,5),(0,5)],
+                housing_plane, "Baffled light path")
+        housing = named(edit("insert", parent=geom, kind="geom.extrude",
+                             fields=dict(input=[housing_plane], dist="depth")), "Housing air")
+        lens_plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Lens section")
+        circle = named(edit("insert", parent=lens_plane, kind="geom.circle",
+                            fields=dict(r="lensRadius", x="lensVertex-lensRadius", y="0")), "Optical radius")
+        blank = outline([(15,-8), (25,-8), (25,8), (15,8)], lens_plane, "Lens blank and mounting flats")
+        named(edit("insert", parent=lens_plane, kind="geom.intersection", fields=dict(input=[circle, blank])),
+              "Plano-convex cylindrical profile")
+        lens = named(edit("insert", parent=geom, kind="geom.extrude",
+                          fields=dict(input=[lens_plane], dist="depth")), "Optical glass")
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[housing, lens], interior=True)),
+              "Conforming air and glass")
     elif key == "light-guide":
         edit("parameters", rows=[dict(name="rise", expr="20[mm]"),
                                  dict(name="wallReflectance", expr="0.94")])
@@ -1229,7 +1266,7 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
-    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "duct": "freq", "silencer": "freq", "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
+    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq", "spectrum": "raytrace", "light-guide": "raytrace", "led-condenser": "raytrace", "duct": "freq", "silencer": "freq", "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -1573,6 +1610,23 @@ def author(service, key):
         assign("mf.coil", target, N="100", cross_section="4[cm^2]")
         assign("cir.resistor", [], R="10[ohm]")
         assign("cir.vsource", target, V0="1[V]")
+    elif key == "led-condenser":
+        domains = build["entities"]["domain"]
+        lens = [item["number"] for item in domains if item["bounds"][0] > .0149 and item["bounds"][3] < .0201]
+        walls = [face["number"] for face in build["entities"]["boundary"]
+                 if len(face["up"]) == 1 and face["number"] not in right]
+        require(len(lens) == 1 and len(domains) == 2 and walls, "tutorial-topology")
+        named(assign("optics.medium", [], n="1", scattering="0[1/m]", g="0"), "Housing air · background")
+        named(assign("optics.medium", lens, "domain_override", library="N-BK7", absorption="0[1/m]",
+                     scattering="0[1/m]", g="0"), "N-BK7 condenser")
+        named(assign("optics.surfsrc", left, power="1[W]"), "Collimated LED aperture")
+        named(assign("optics.finish", walls, "absorber"), "Black housing")
+        named(assign("optics.detector", right), "Receiver slit")
+        edit("configure-optics", study=study, packets=36000, batches=12, seed=3, threads=2,
+             mesh_size=2, grid=[88, 36, 6], lines=[
+                 dict(wavelength_nm=450, weight=.6, absorption_per_m=0),
+                 dict(wavelength_nm=630, weight=.4, absorption_per_m=0),
+             ])
     elif key == "light-guide":
         walls = [f["number"] for f in build["entities"]["boundary"] if f["number"] not in left + right]
         require(len(walls) == 12, "tutorial-topology")

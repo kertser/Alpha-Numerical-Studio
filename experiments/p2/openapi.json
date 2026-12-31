@@ -593,6 +593,8 @@
                   "collimated",
                   "Lambertian",
                   "isotropic",
+                  "background",
+                  "domain_override",
                   "stranded",
                   "massive",
                   "film_primary",
@@ -2308,6 +2310,7 @@
             "model-preview": "#/components/schemas/ModelPreview",
             "native-samples": "#/components/schemas/NativeSamples",
             "nodal-statistics": "#/components/schemas/NodalStatistics",
+            "optical-media": "#/components/schemas/OpticalMedia",
             "optical-spectrum": "#/components/schemas/OpticalSpectrum",
             "optical-volume": "#/components/schemas/OpticalVolume",
             "particle-dose": "#/components/schemas/ParticleDose",
@@ -2447,6 +2450,9 @@
           },
           {
             "$ref": "#/components/schemas/OpticalSpectrum"
+          },
+          {
+            "$ref": "#/components/schemas/OpticalMedia"
           },
           {
             "$ref": "#/components/schemas/SolveFoam"
@@ -6683,6 +6689,45 @@
           "samples_nm"
         ],
         "title": "OpticalLoss",
+        "type": "object"
+      },
+      "OpticalMedia": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "op": {
+            "const": "optical-media",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "run",
+          "artifact"
+        ],
+        "title": "OpticalMedia",
         "type": "object"
       },
       "OpticalSearch": {

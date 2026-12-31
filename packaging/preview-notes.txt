@@ -15,3 +15,5 @@ Plot archived wall face values along a planar wall or on a rotatable 3D surface.
 The approved application icon appears in the Manager, Workbench, shortcuts and installers.
 
 HTML reports include charts and maps rendered from the saved analysis. Profile and point-history queries preserve logarithmic axis choices.
+
+Assign different optical media to conforming domains with native dielectric interfaces. Inspect archived dispersion and absorption by domain. The cylindrical LED condenser lesson compares a dispersive lens with an index-matched control.

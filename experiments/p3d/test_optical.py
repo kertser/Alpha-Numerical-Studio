@@ -22,6 +22,67 @@ def test_volume_errors_preserve_spatial_covariance():
     assert errors["slices"][1:] == [[0., 0.], [0.]]
 
 
+def test_conforming_optical_media(tmp_path):
+    path = tmp_path/"dielectric-slab"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        boxes = [a.insert("block", x=f"{x}[mm]", w=f"{width}[mm]", d="12[mm]", h="12[mm]")
+                 for x, width in ((0, 10), (10, 10), (20, 20))]
+        a.insert("union", input=boxes, interior=True)
+        a.prepare()
+        glass = [entity["number"] for entity in a.shape["entities"]["domain"]
+                 if np.isclose(entity["bounds"][0], .01)]
+        assert len(glass) == 1 and len(a.shape["entities"]["domain"]) == 3
+
+        def end(x):
+            return [entity["number"] for entity in a.shape["entities"]["boundary"]
+                    if np.allclose([entity["bounds"][0], entity["bounds"][3]], x, rtol=0, atol=1e-9)]
+
+        a.interface("optics")
+        a.interface("raytrace")
+        a.assign("optics.medium", n="1", scattering="0[1/m]", g="0")
+        medium = dict(kind="optics.medium", variant="domain_override", build=a.shape["build"], numbers=glass,
+                      fields=dict(n="1.5", scattering="0[1/m]", absorption="12[1/m]", g="0"))
+        assigned = a.edit("assign", **medium)
+        with pytest.raises(Error, match="optical-medium-overlap"):
+            a.edit("assign", **medium)
+        with pytest.raises(Error, match="optical-medium-scope"):
+            a.edit("assign", kind="optics.medium", variant="background", node=assigned,
+                   build=a.shape["build"], fields=dict(n="1.5", scattering="0[1/m]", g="0"))
+        a.assign("optics.surfsrc", end(0), power="1[W]")
+        a.assign("optics.detector", end(.04))
+        a.assign("optics.detector", end(0))
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        a.edit("configure-optics", study=view["study"], packets=48000, batches=12, seed=4, threads=2,
+               mesh_size=3, grid=[20, 6, 6], lines=[dict(wavelength_nm=550, weight=1, absorption_per_m=0)])
+        run = run_job(a, "trace-rays", study=view["study"])
+    with Service(path) as service:
+        a = Author(service)
+        row = next(row for row in a.science()["rows"] if row["node"] == assigned)
+        assert row["selection"]["entities"] == glass and row["evaluated"]["absorption"]["si"] == 12
+        result = a.call("run", run=run["run"])["result"]["optical"]
+        coefficient = ((1.5 - 1)/(1.5 + 1))**2
+        attenuation = np.exp(-12 * .01)
+        factor = (1-coefficient)**2 / (1-(coefficient*attenuation)**2)
+        transmitted = factor*attenuation
+        reflected = coefficient + factor*coefficient*attenuation**2
+        print("Dielectric slab:", [d["power"] for d in result["detectors"]], result["balance"], flush=True)
+        assert result["detectors"][0]["power"] == pytest.approx(transmitted, abs=.006)
+        assert result["detectors"][1]["power"] == pytest.approx(reflected, abs=.006)
+        assert result["balance"]["volume_absorbed_W"] == pytest.approx(1-transmitted-reflected, abs=.0015)
+        assert abs(result["balance"]["closure_W"]) < 1e-12
+        media = a.call("optical-media", run=run["run"], artifact=run["result"]["artifact"])["media"]
+        assert len(media) == 3
+        assert next(row for row in media if row["domain"] == glass[0])["coefficients"] == [[1.5, 12., 0., 0.]]
+        a.edit("remove-input", node=assigned)
+        assert not any(row["node"] == assigned for row in a.science()["rows"])
+        a.call("undo", base=a.base, key=uid())
+        a.refresh()
+        assert next(row for row in a.science()["rows"] if row["node"] == assigned)["selection"]["entities"] == glass
+
+
 def test_two_lines(tmp_path):
     project = tmp_path/"light"
     with Service.blank(project) as service:

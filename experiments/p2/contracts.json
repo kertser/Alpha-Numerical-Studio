@@ -592,6 +592,8 @@
                 "collimated",
                 "Lambertian",
                 "isotropic",
+                "background",
+                "domain_override",
                 "stranded",
                 "massive",
                 "film_primary",
@@ -2307,6 +2309,7 @@
           "model-preview": "#/$defs/ModelPreview",
           "native-samples": "#/$defs/NativeSamples",
           "nodal-statistics": "#/$defs/NodalStatistics",
+          "optical-media": "#/$defs/OpticalMedia",
           "optical-spectrum": "#/$defs/OpticalSpectrum",
           "optical-volume": "#/$defs/OpticalVolume",
           "particle-dose": "#/$defs/ParticleDose",
@@ -2446,6 +2449,9 @@
         },
         {
           "$ref": "#/$defs/OpticalSpectrum"
+        },
+        {
+          "$ref": "#/$defs/OpticalMedia"
         },
         {
           "$ref": "#/$defs/SolveFoam"
@@ -6682,6 +6688,45 @@
         "samples_nm"
       ],
       "title": "OpticalLoss",
+      "type": "object"
+    },
+    "OpticalMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "op": {
+          "const": "optical-media",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "artifact"
+      ],
+      "title": "OpticalMedia",
       "type": "object"
     },
     "OpticalSearch": {

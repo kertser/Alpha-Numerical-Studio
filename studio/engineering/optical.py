@@ -8,7 +8,7 @@ import sys
 
 import numpy as np
 
-from studio.core.optics import EvaluationGrid, OpticalResult
+from studio.core.optics import EvaluationGrid, Material, OpticalResult
 from studio.core import optical_native, project, ray_optics
 from studio.core.study_runner import StudyCancelled
 from . import optical_search
@@ -23,6 +23,22 @@ def archived_trace(blob, *, load_mesh=True):
         optical = OpticalResult.load(io.BytesIO(archive.read(entries[0])), load_mesh=load_mesh)
     optical.validate_physical()
     return optical
+
+
+def medium_spectra(blob):
+    """Evaluate the archived media on the exact trace wavelengths."""
+    try:
+        result = archived_trace(blob, load_mesh=False)
+        records = result.metadata["case"]["materials"]
+        require(records, "invalid-optical-archive")
+        media = []
+        for domain in sorted(map(int, records)):
+            material = Material(**records[str(domain)])
+            media.append(dict(domain=domain, label=material.name, provenance=material.provenance,
+                              coefficients=material.coefficients(result.wavelengths_nm)[:, :4].tolist()))
+        return dict(media=media)
+    except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise Error("invalid-optical-archive", reason=str(exc)) from exc
 
 
 def volume_errors(batches, shape):
@@ -313,27 +329,48 @@ def set_index(node, name, card=None):
 
 
 def issues(model, study, scope, ids):
+    from .science import connected_domains
+
     comp = model.component
     ph = comp.child("physics.optics")
-    if len(scope["entities"]["domain"]) != 1:
-        yield "Use a single homogeneous optical domain."
-    if not study or not study.child("study.raytrace"):
+    if len(list(connected_domains(scope))) != 1 or any(len(face["up"]) > 2 for face in scope["entities"]["boundary"]):
+        yield "Use one connected optical region with conforming interfaces."
+    step = study and study.child("study.raytrace")
+    if not step:
         yield "Create a Ray Tracing study."
-    if not ph.child("optics.medium").meta.get("configured"):
-        yield "Set the optical medium under Ray Optics."
-    medium = ph.child("optics.medium")
-    if study and medium.meta.get("dispersion"):
+    domains = {item["number"] for item in scope["entities"]["domain"]}
+    background = ph.child("optics.medium")
+    assigned = set()
+    media = []
+    for medium in ph.children:
+        if medium.kind != "optics.medium" or not medium.enabled or not medium.meta.get("assignment"):
+            continue
+        selection = set(medium.selection.entities)
+        if not selection or not selection <= domains:
+            yield f"Select the optical domains for {medium.label}."
+        if assigned.intersection(selection):
+            yield "Assign at most one optical medium override to each domain."
+        assigned.update(selection)
+        media.append(medium)
+    if domains - assigned:
+        if not background.meta.get("configured"):
+            yield "Set the background optical medium for the remaining domains."
+        else:
+            media.append(background)
+    if step:
         from studio.core.optics import spectral
-        data = medium.meta["dispersion"]
-        require(data["digest"] == digest(medium.get("n")), "optical-index-mismatch")
         values = ray_optics._Values(model)
-        wavelengths, _, _ = ray_optics.study_spectrum(values, ray_optics.raytrace_step(study))
-        try:
-            spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
-        except ValueError as exc:
-            yield str(exc)
-    if study:
-        settings = ray_optics.raytrace_step(study).meta["optical"]
+        wavelengths, _, _ = ray_optics.study_spectrum(values, step)
+        for medium in media:
+            data = medium.meta.get("dispersion")
+            if not data:
+                continue
+            require(data["digest"] == digest(medium.get("n")), "optical-index-mismatch")
+            try:
+                spectral(values.spectral(medium.get("n"), data["name"]), wavelengths, data["name"])
+            except ValueError as exc:
+                yield f"{medium.label} · {exc}"
+        settings = step.meta["optical"]
         if settings.get("search"):
             try:
                 optical_search.validate_search(model, ids, OpticalSearch.model_validate(settings["search"]))
@@ -350,9 +387,9 @@ def issues(model, study, scope, ids):
     if not any(n.meta["rays"]["exterior"] == "ambient" for n in files) and any(
             n.kind == "optics.detector" and n.get("measurement") == "entered" for n in ph.children):
         yield "Use an ambient exterior ray table to measure entering power."
-    if study and files:
+    if step and files:
         from studio.core.optics import nearest_ray_bands
-        settings = ray_optics.raytrace_step(study).meta["optical"]
+        settings = step.meta["optical"]
         if settings.get("interval"):
             yield "Use discrete wavelengths for measured rays. Automatic bands require surface or region sources."
         bands = [r["wavelength_nm"] for r in settings["lines"]]
@@ -371,7 +408,7 @@ def issues(model, study, scope, ids):
             if finished.intersection(node.selection.entities):
                 yield "Assign only one optical finish to each face."
             finished.update(node.selection.entities)
-        if node.meta.get("assignment") and not set(node.selection.entities) <= external:
+        if node.meta.get("assignment") and node.selection.level == "boundary" and not set(node.selection.entities) <= external:
             yield "Use exterior faces for optical sources and detectors."
 
 
@@ -392,14 +429,17 @@ def bind(model, inputs, work, ids):
                 output.write(data)
             node.props["file"] = str(path)
         if node.kind == "optics.medium":
-            loss = step.meta["optical"].get("loss")
-            node.props.update(src="user", kappa="", absorption="0")
-            if loss:
-                key = "kappa" if loss["quantity"] == "kappa" else "absorption"
-                node.props[key] = json.dumps(loss["samples_nm"])
-            else:
-                node.props["absorption"] = (json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
-                                            for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
+            node.props.update(src="user", kappa="")
+            # Domain overrides use their own attenuation.
+            if not node.meta.get("assignment"):
+                loss = step.meta["optical"].get("loss")
+                node.props["absorption"] = "0"
+                if loss:
+                    key = "kappa" if loss["quantity"] == "kappa" else "absorption"
+                    node.props[key] = json.dumps(loss["samples_nm"])
+                else:
+                    node.props["absorption"] = (json.dumps([[r["wavelength_nm"], r["absorption_per_m"]]
+                                                for r in lines]) if len(lines)>1 else str(lines[0]["absorption_per_m"]))
         if node.kind in ("optics.surfsrc", "optics.regsrc"):
             if interval:
                 node.props.update(spectrum_mode=interval["interpretation"], power_reference=interval["reference"])

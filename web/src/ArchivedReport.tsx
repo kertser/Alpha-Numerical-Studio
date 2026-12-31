@@ -3,7 +3,7 @@ import type { AnalysisDraft } from './AnalysisWorkbench'
 import { useEffect, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField } from './EngineeringForm'
-import { OpticalReport, type TraceReport } from './OpticalStudy'
+import { DomainOpticalProperties, OpticalReport, type TraceReport } from './OpticalStudy'
 import { ParticleDoseReport } from './ParticleDose'
 import type { Job } from './Science'
 import { OpticalSurface } from './OpticalSurface'
@@ -124,6 +124,8 @@ export function ArchivedReport({ client, current, job, open, view, update, analy
             use_band_centres: false,
           } })}
           report={report.optical} run={job.run} client={client} artifact={report.artifact} />}
+      <DomainOpticalProperties key={report.artifact} client={client} run={job.run} artifact={report.artifact}
+        wavelength={report.optical.wavelengths_nm} />
       <OpticalVolume client={client} run={job.run} artifact={report.artifact} report={report.optical}
         view={optical} update={update} />
       <button type="button" onClick={() => chemistry()}>Analyze photochemistry…</button>

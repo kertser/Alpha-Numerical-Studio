@@ -796,7 +796,9 @@ export function Science({
     if (spec.kind === 'spf.inlet') setInlet(inletDraft(row?.inlet_turbulence))
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
-    const variant = spec.variants?.find((v) => v.key === row?.variant)
+    const requested = row?.variant ?? (spec.kind === 'optics.medium' &&
+      (domains?.length || reviewed && level === 'domain' && picked.length) ? 'domain_override' : undefined)
+    const variant = spec.variants?.find((v) => v.key === requested)
     if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields,
       level: variant.level === null ? undefined : variant.level ?? spec.level }
     if (spec.kind === 'local.size')
@@ -1594,8 +1596,8 @@ export function Science({
                     </p>
                   </>
                 )}
-                {spec?.variants && (
-                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : 'Formulation'}
+                {spec?.variants && (spec.kind !== 'optics.medium' || !form?.node) && (
+                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : spec.kind === 'optics.medium' ? 'Scope' : 'Formulation'}
                     stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
                     <select
                       aria-label="Feature formulation"
@@ -1639,7 +1641,9 @@ export function Science({
                   <p>Select one fluid domain. Heat transfer spans the fluid and all connected solids. The shared walls are no slip and conduct heat.</p>}
                 {spec?.kind === 'optics.medium' && (
                   <p>
-                    Homogeneous medium. Set absorption by wavelength in the Ray Tracing study.
+                    {spec.variant === 'domain_override'
+                      ? 'The index and attenuation apply to the selected domains. Shared faces use Fresnel reflection and refraction.'
+                      : 'The background covers domains without a separate medium. Set its absorption spectrum in the Ray Tracing study.'}
                   </p>
                 )}
                 {spec?.kind === 'optics.raysrc' && (
@@ -2190,7 +2194,7 @@ export function Science({
                             savedSource={lib}
                             opticalAssignment
                             disabled={locked || converting}
-                            domains={info.domains.join(', ')}
+                            domains={spec.variant === 'domain_override' ? numbers || 'Select domains' : info.domains.join(', ')}
                             scopeIssue=""
                             choose={(choice, apply) => {
                               setIndexCard(choice.indexCard)
@@ -3185,7 +3189,8 @@ export function Science({
                         {inResults && <button type="button" onClick={focusReport}>
                           {result.dose ? 'View particle exposure' : 'View optical report'}
                         </button>}
-                        {!inResults && result.optical && <OpticalReport report={result.optical} />}
+                        {!inResults && result.optical && result.artifact &&
+                          <OpticalReport report={result.optical} source={{ client, run: job.run, artifact: result.artifact }} />}
                         {!inResults && result.dose && <ParticleDoseReport key={run} client={client} artifact={result.artifact!} report={result.dose} run={run} open={select} />}
                       </PropertySection>
                     )}

@@ -223,6 +223,37 @@ def test_offset_light_guide(tmp_path):
         assert editor.call("optical-spectrum", **source, detector=0) == spectrum
 
 
+def test_led_condenser(tmp_path):
+    """Compare the editable condenser against its index-matched optical limit."""
+    with Service.blank(tmp_path/"led-condenser") as service:
+        author(service, "led-condenser")
+        editor = Author(service)
+        view = editor.science()
+        study = view["study"]
+        assert len(view["domains"]) == 2
+        job = run_job(editor, "trace-rays", study=study)
+        result = job["result"]["optical"]
+        reading, = result["detectors"]
+        assert reading["area_m2"] == pytest.approx(.0025 * .006)
+        assert .79 < reading["power"] < .86
+        assert abs(result["balance"]["closure_W"]) < 1e-10
+        source = dict(run=job["run"], artifact=job["result"]["artifact"])
+        bands = editor.call("optical-spectrum", **source, detector=0)
+        assert bands["wavelengths_nm"] == [450, 630]
+        assert bands["band_W"] == pytest.approx([.489, .334], abs=.025)
+        optical = editor.call("optical-media", **source)["media"]
+        lens = next(row for row in optical if row["label"] == "N-BK7 condenser")
+        assert lens["coefficients"][0][0] > lens["coefficients"][1][0] > 1.51
+        node = next(row for row in view["rows"] if row["label"] == lens["label"])
+        editor.edit("assign", kind="optics.medium", node=node["node"], variant="domain_override",
+                    build=view["build"], numbers=[lens["domain"]], library="Vacuum",
+                    fields=dict(absorption="0[1/m]", scattering="0[1/m]", g="0"))
+        reference = run_job(editor, "trace-rays", study=study)["result"]["optical"]
+        assert reference["detectors"][0]["power"] == pytest.approx(.25, abs=.007)
+        assert abs(reference["balance"]["closure_W"]) < 1e-10
+        assert editor.call("optical-media", **source)["media"] == optical
+
+
 def check_optical_surface(service, job, reading, spectrum):
     import json
     from studio.engineering.contracts import Error, digest

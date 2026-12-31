@@ -1,6 +1,8 @@
 import { DesignForm, readDesign, type DesignOptions, type DesignResult } from './OpticalDesign'
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { SpectrumChart } from './OpticalSamples'
+import { EngineeringField } from './EngineeringForm'
+import { explain, type Client } from './api'
 import { parseLossRows } from './materials'
 import type { OpticalLoss, OpticalSettings } from '../../experiments/p2/contracts'
 
@@ -222,9 +224,9 @@ export function OpticalStudy({
             </p>
           </fieldset>
         )}
-        <p>Surface and region sources share the spectrum. Absorption applies throughout the medium.</p>
+        <p>Surface and region sources share the spectrum. Domain media use the absorption set in their own editors.</p>
         <label>
-          Medium absorption
+          Background absorption
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
             <option value="lines">Absorption per source sample</option>
             <option value="absorption_per_m">Absorption μₐ (1/m) from table</option>
@@ -424,7 +426,64 @@ export function OpticalStudy({
   )
 }
 
-export function OpticalReport({ report }: { report: TraceReport }) {
+type MaterialSpectrum = {
+  domain: number
+  label: string
+  provenance: string
+  coefficients: [number, number, number, number][]
+}
+export function DomainOpticalProperties({ client, run, artifact, wavelength }: {
+  client: Client
+  run: string
+  artifact: string
+  wavelength: number[]
+}) {
+  const [selected, select] = useState('')
+  const [open, setOpen] = useState(false)
+  const [media, setMedia] = useState<MaterialSpectrum[]>()
+  const [issue, setIssue] = useState('')
+  const [retry, retryLoad] = useState(0)
+  useEffect(() => {
+    if (!open || media) return
+    const request = new AbortController()
+    setIssue('')
+    client.query<{ media: MaterialSpectrum[] }>({ op: 'optical-media', run, artifact }, request.signal)
+      .then(result => { if (!request.signal.aborted) setMedia(result.media) })
+      .catch(reason => { if (!request.signal.aborted) setIssue(explain(reason)) })
+    return () => request.abort()
+  }, [artifact, client, run, open, media, retry])
+  const domain = media?.find(medium => String(medium.domain) === selected) ?? media?.[0]
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Domain optical properties</summary>
+    {issue && <p role="alert">{issue} <button type="button" onClick={() => retryLoad(retry + 1)}>Retry</button></p>}
+    {open && !media && !issue && <p role="status">Reading archived material properties…</p>}
+    {domain && media && <><EngineeringField label="Optical domain">
+      <select value={domain.domain} onChange={event => select(event.target.value)}>
+        {media.map(medium => <option key={medium.domain} value={medium.domain}>
+          {medium.label} · Domain {medium.domain}
+        </option>)}
+      </select>
+    </EngineeringField>
+    <div className="scientificTable" role="region" aria-label="Domain optical spectrum" tabIndex={0}>
+      <table>
+        <thead><tr>
+          <th scope="col">λ (nm)</th><th scope="col">Index n</th>
+          <th scope="col">Abs. μₐ (1/m)</th><th scope="col">Scat. μₛ (1/m)</th><th scope="col">g</th>
+        </tr></thead>
+        <tbody>{domain.coefficients.map((row, index) => <tr key={wavelength[index]}>
+          <th scope="row">{wavelength[index]}</th>
+          {row.map((value, i) => <td key={i}>{Number(value.toPrecision(7))}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <small>{domain.provenance}</small></>}
+  </details>
+}
+
+export function OpticalReport({ report, source }: {
+  report: TraceReport
+  source?: { client: Client; run: string; artifact: string }
+}) {
   const b = report.balance
   const grid = report.fluence_W_m2
   return (
@@ -490,10 +549,11 @@ export function OpticalReport({ report }: { report: TraceReport }) {
           </details>
         </section>
       ))}
+      {source && <DomainOpticalProperties key={source.artifact} {...source} wavelength={report.wavelengths_nm} />}
       <h4>Ray power balance</h4>
       {report.loss && (
         <p>
-          Bulk loss from {report.loss.quantity === 'kappa' ? 'κ' : 'μₐ'} · {report.loss.citation}
+          Background bulk loss from {report.loss.quantity === 'kappa' ? 'κ' : 'μₐ'} · {report.loss.citation}
         </p>
       )}
       {report.wavelengths_nm.map((w, i) => (

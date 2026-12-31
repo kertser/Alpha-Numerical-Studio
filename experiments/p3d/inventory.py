@@ -442,6 +442,34 @@ def record_illustrated_reports(rows):
                          "Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open.")
 
 
+def record_conforming_optical_media(rows):
+    modules = ["studio/core/ray_optics.py", "studio/engineering/optical.py", "studio/engineering/science.py",
+               "web/src/ArchivedReport.tsx", "web/src/OpticalStudy.tsx", "tools/tutorial_models.py"]
+    scientific = ("experiments/p3d/test_optical.py::test_conforming_optical_media and "
+                  "experiments/p3d/test_engineering_tutorials.py::test_led_condenser")
+    interaction = ("experiments/p3d/design-review/led-condenser-results.png and "
+                   "experiments/p3d/design-review/led-condenser-gallery.png and "
+                   "experiments/p3d/design-review/led-condenser-medium.png")
+    limitation = ("Conforming connected 3D domains with one optical background and disjoint material overrides. "
+                  "Native unpolarized Fresnel transport across shared faces. Overrides use scalar attenuation, "
+                  "scattering and catalogue or personal refractive-index data. Background spectral attenuation "
+                  "remains a study setting. Interior source and detector assignment and arbitrary spectral override loss remain open.")
+    for key in ("node:optics.medium", "feature:optics.medium", "node:physics.optics"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + modules))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] = row["limitation"].replace("One homogeneous 3D medium. ", "")
+        row["limitation"] = row["limitation"].replace(
+            "Personal optical assignment covers positive real n in a single homogeneous medium. Absorption remains a study input. ",
+            "Personal optical assignment covers positive real refractive indices. ")
+        row["limitation"] = row["limitation"].replace("Built-in dispersion snapshots, personal optical import pending.", "Built-in and personal dispersion snapshots.")
+        row["limitation"] = row["limitation"].replace(" No ray overlay yet.", "") + " " + limitation
+    rows["file:app/core/ray_optics.py"].update(
+        state="Partially qualified", ui="Ray Optics > Optical Medium > Selected domains and Results > Domain optical properties",
+        implementation=modules, scientific=scientific, interaction=interaction, limitation=limitation)
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1837,6 +1865,7 @@ def inventory(main, extended, baseline):
     record_native_wall_results(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
+    record_conforming_optical_media(ledger["rows"])
     return ledger
 
 
