@@ -1,5 +1,48 @@
 type Description = [string, string, string?]
 
+type ArchiveField = {
+  name: string
+  hash: string
+  mesh: string
+  frame: number
+  unit: string
+}
+
+type PlotSource = {
+  run: string
+  revision: number
+  artifact: string
+  mesh_hash: string
+  quantity: { field: string; frame: number; unit: string }
+  evaluation?: { field: string; checksum: string; name: string }
+}
+
+const nativeField = new Map<string, [field: string, quantity: string]>([
+  ['T', ['temperature', 'temperature']],
+  ['displacement_norm', ['displacement', 'Magnitude']],
+  ['displacement_amplitude', ['displacement_phasor', 'Magnitude']],
+  ['pressure_amplitude', ['acoustic_phasor', 'Magnitude']],
+  ['az_amplitude', ['az_phasor', 'Magnitude']],
+  ['mode_norm', ['mode_shape', 'Magnitude']],
+])
+
+// A native plot may have no postprocessing evaluation. Resolve its catalogue
+// selection without manufacturing a plot address or changing archive evidence.
+export function plottedField(plot: PlotSource | undefined | null, dataset: PlotSource | undefined,
+                              fields: readonly ArchiveField[] | undefined) {
+  if (!plot || !dataset || plot.run !== dataset.run || plot.artifact !== dataset.artifact ||
+      plot.revision !== dataset.revision || plot.mesh_hash !== dataset.mesh_hash ||
+      plot.quantity.frame !== dataset.quantity.frame) return
+  const quantity = plot.quantity.field
+  const [field, name] = plot.evaluation
+    ? [plot.evaluation.field, plot.evaluation.name]
+    : nativeField.get(quantity) ?? [quantity, quantity]
+  const record = fields?.find(item => item.name === field && item.mesh === plot.mesh_hash &&
+    item.frame === plot.quantity.frame && item.unit === plot.quantity.unit &&
+    (!plot.evaluation || plot.evaluation.checksum === item.hash))
+  if (record) return { field, name, checksum: record.hash }
+}
+
 // Aliases aid discovery only. The archive determines units and available components.
 const catalogue = new Map<string, Description>([
   ['electric_field', ['Electric field', 'E', 'electric potential gradient electrostatics']],

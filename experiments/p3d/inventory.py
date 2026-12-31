@@ -377,6 +377,13 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_field_focus(rows):
+    for key in ("node:results", "node:results.datasets", "node:dset.solution"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/result-field-focus.png"
+        row["implementation"].append("web/src/fieldCatalogue.ts")
+
+
 def record_cyclone(rows):
     for key in ("node:pgpolar", "node:plot.polar", "register:L10", "node:results.derived"):
         row = rows[key]
@@ -1735,6 +1742,7 @@ def inventory(main, extended, baseline):
     record_domain_monitor(ledger["rows"])
     record_single_physics(ledger["rows"])
     record_cyclone(ledger["rows"])
+    record_field_focus(ledger["rows"])
     return ledger
 
 

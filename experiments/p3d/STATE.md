@@ -1304,3 +1304,7 @@ The round outlet uses quadratic curved triangular edges in one supporting plane.
 All nine inertial releases contacted a wall on the lesson mesh. The passive replay had five exits within 3 s, three releases still in the domain and one open boundary termination. These are outcomes for the specified injection line. No collection efficiency or dust load is inferred. Chromium checked the original and passive comparison, signed velocity and circulation presets, and reopening the saved circulation. The Manager gallery and the Results view were also inspected at compact widths.
 
 Run `python -m experiments.p3d.cyclone_trial` for the default lesson or pass `--refine` for a flow-only verification on the finer mesh.
+
+### Results field selection
+
+The [field catalogue and Results tree](design-review/result-field-focus.png) follow the active native or evaluated plot for the same archive and frame. Native amplitudes select their corresponding phasor magnitude, and pressure selects pressure even when velocity is the first stored field. Explicit field browsing leaves the viewport unchanged until the user plots a quantity. Animation through frames of the same quantity does not clear the search. Chromium covered the default cyclone pressure, browsing velocity and plotting its signed Z component. The field catalogue test covers amplitude mapping and mismatched archives, frames and checksums.

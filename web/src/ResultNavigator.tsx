@@ -16,7 +16,7 @@ type Props = {
   select: (id: string) => void
   data?: Dataset
   artifact?: string
-  plotted?: FieldSource['evaluation']
+  plotted?: Pick<NonNullable<FieldSource['evaluation']>, 'field' | 'name' | 'checksum'>
   history?: 'time' | 'frequency'
   plot: (source: FieldSource, location?: NodeLocation) => void
   analyze: (draft?: AnalysisDraft) => void
@@ -102,7 +102,7 @@ export function ResultNavigator(props: Props) {
       search('')
       choose(plotted.field)
     }
-  }, [plotted?.field, plotted?.checksum])
+  }, [run, plotted?.field, plotted?.name])
   const [saved, list] = useState<SavedAnalysis[]>([])
   const [issue, fail] = useState('')
   useEffect(() => {

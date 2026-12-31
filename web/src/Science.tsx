@@ -1,7 +1,7 @@
 import { isQuality } from './meshQuality'
 import { XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
-import { fieldIdentity, recordChoice } from './fieldCatalogue'
+import { fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
 import { createPortal } from 'react-dom'
 import { ResultNavigator } from './ResultNavigator'
 import { CircuitResponse } from './CircuitResponse'
@@ -1236,6 +1236,7 @@ export function Science({
   const sampling = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.monitor : undefined
   const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
+  const plotted = displayedRun === run ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
   const cellPressure = result?.foam?.pressure_Pa
@@ -1332,7 +1333,7 @@ export function Science({
       {inResults && resultSlot && createPortal(
         <ResultNavigator rows={archived} run={run} select={select} data={result} artifact={result?.source?.artifact}
           client={client} refresh={analysisVersion} links={resultLinks} focusTools={focusTools} analyze={onAnalyze}
-          plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
+          plotted={plotted}
           history={(series?.length ?? 0) > 1 ? result?.source?.quantity.study === 'time' ? 'time' :
             result?.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
           plot={(source, point) => {
@@ -3317,7 +3318,7 @@ export function Science({
                               result.source?.quantity.study === 'time' ? 'time' :
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
                             key={run}
-                            plotted={displayedRun === run ? displayedSource?.evaluation : undefined}
+                            plotted={plotted}
                             plot={(source, location) => {
                               show({
                                 project: client.project,

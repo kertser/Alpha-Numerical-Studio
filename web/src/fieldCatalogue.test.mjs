@@ -1,6 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chartScale, fieldIdentity, readFieldPreferences, recordChoice, matchesField, fieldLabel, displayUnit } from './fieldCatalogue.ts'
+import { chartScale, fieldIdentity, readFieldPreferences, recordChoice, matchesField, fieldLabel, displayUnit, plottedField } from './fieldCatalogue.ts'
+
+test('native and evaluated plots resolve their field on the displayed archive frame', () => {
+  const address = { run: 'run', revision: 7, artifact: 'artifact', mesh_hash: 'mesh' }
+  const pressure = { ...address, quantity: { field: 'pressure', frame: 2, unit: 'Pa' } }
+  const fields = [
+    { name: 'velocity', hash: 'velocity-hash', mesh: 'mesh', frame: 2, unit: 'm/s' },
+    { name: 'pressure', hash: 'pressure-hash', mesh: 'mesh', frame: 2, unit: 'Pa' },
+  ]
+  assert.deepEqual(plottedField(pressure, pressure, fields),
+    { field: 'pressure', name: 'pressure', checksum: 'pressure-hash' })
+  const velocity = { ...address, quantity: { field: 'nodal', frame: 2, unit: 'm/s' },
+    evaluation: { field: 'velocity', name: 'z', checksum: 'velocity-hash' } }
+  assert.deepEqual(plottedField(velocity, pressure, fields), velocity.evaluation)
+  assert.equal(plottedField({ ...velocity, artifact: 'old' }, pressure, fields), undefined)
+  assert.equal(plottedField({ ...velocity, quantity: { ...velocity.quantity, frame: 1 } }, pressure, fields), undefined)
+  assert.equal(plottedField(velocity, pressure, [{ ...fields[0], hash: 'stale' }]), undefined)
+
+  const acoustic = { ...address, quantity: { field: 'pressure_amplitude', frame: 1, unit: 'Pa' } }
+  assert.deepEqual(plottedField(acoustic, acoustic, [
+    { name: 'acoustic_phasor', hash: 'phasor', mesh: 'mesh', frame: 1, unit: 'Pa' },
+  ]), { field: 'acoustic_phasor', name: 'Magnitude', checksum: 'phasor' })
+})
 
 test('native names, symbols, units and derived quantities find the archived parent field', () => {
   const match = (query, name, unit = '', components = []) =>

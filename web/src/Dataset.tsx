@@ -312,7 +312,8 @@ type DiffusionPorts = {
 }
 type Extremum = { node: number; value: number; xyz_m: number[] }
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
-type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource, location?: NodeLocation) => void; plotted?: FieldSource["evaluation"] }
+type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource, location?: NodeLocation) => void;
+  plotted?: Pick<NonNullable<FieldSource['evaluation']>, 'field' | 'name' | 'checksum'> }
 export function readMeasures({ client, run, artifact, revision }: Address, field: Field, signal: AbortSignal) {
   return client.query<{
     quantities: string[]
@@ -774,7 +775,7 @@ export function DatasetView({
       setAssociation('')
       choose(plotted.field)
     }
-  }, [plotted?.field, plotted?.checksum])
+  }, [plotted?.field, plotted?.name])
   const pendingChoice = useRef<AbortController>(null)
   const [opening, setOpening] = useState(false)
   const [error, fail] = useState('')
