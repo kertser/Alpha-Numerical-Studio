@@ -545,7 +545,8 @@ export function PlotControls({
               {threshold !== undefined && (thermal ? temperature(threshold) + ' ' + displayUnit(unit)
                 : short(threshold*volumeGain) + ' ' + volumeUnit)}
             </label>
-            {volume && <output>{volume.dimensions.join(' × ')} samples · {volume.valid.toLocaleString()} inside mesh</output>}
+            {volume && <output>{manifest?.fluidDomain !== undefined && `Fluid domain ${manifest.fluidDomain} · `}
+              {volume.dimensions.join(' × ')} samples · {volume.valid.toLocaleString()} inside mesh</output>}
             {volume && <VolumeCrop grid={volume} crop={volumeAppearance.crop}
               apply={crop => setVolumeStyle({ ...volumeAppearance, crop })} />}
           </div>}

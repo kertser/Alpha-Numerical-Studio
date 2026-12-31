@@ -133,10 +133,13 @@ def execute(db, cmd):
     record = next(item for item in frame["fields"] if item["name"] == cmd.field)
     fluid = record["regions"][0] if fields.is_fluid_field(record) else None
     if cmd.display.volume:
-        require(fields.volume_mesh_supported(topo) and fields.fixed_snapshot(source)
-                and source["quantity"]["selection"] == "all domains", "volume-unavailable")
+        require(fields.volume_plot_supported(topo, source, fluid), "volume-unavailable")
         if crop := cmd.display.volume.crop:
-            xyz = topo.nodes * topo.scale
+            xyz = topo.nodes
+            if fluid is not None:
+                nodes = np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[fluid]]))
+                xyz = xyz[nodes]
+            xyz = xyz * topo.scale
             require(np.all(np.maximum(xyz.min(axis=0), crop[::2]) < np.minimum(xyz.max(axis=0), crop[1::2])),
                     "invalid-volume-crop")
     if cmd.display.plane and cmd.display.plane.additional:

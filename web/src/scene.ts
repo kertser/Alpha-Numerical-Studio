@@ -751,8 +751,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
   const rayColumns = eventSchema ? 7 : 4
   const rayBytes = rayColumns * 8 * count
   const grid = m.volumeGrid
-  if (grid && (!m.volumeAvailable || !fixedSnapshot(s) || s.quantity.selection !== 'all domains' ||
-      m.cut || m.optical || m.deformation || m.surface === 'domain' || !m.volumeRange ||
+  const volumeSelection = m.fluidDomain === undefined ? 'all domains' : 'domain ' + m.fluidDomain
+  if (grid && (!m.volumeAvailable || !fixedSnapshot(s) || s.quantity.selection !== volumeSelection ||
+      m.cut || m.optical || m.deformation || (m.surface === 'domain') !== (m.fluidDomain !== undefined) || !m.volumeRange ||
       ![grid.dimensions, grid.origin, grid.spacing].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) ||
       !grid.dimensions.every(v => Number.isSafeInteger(v) && v >= 4 && v <= grid.resolution) || grid.spacing.some(v => v <= 0) ||
       grid.minimum !== m.volumeRange[0] || grid.maximum !== m.volumeRange[1])) throw Error('Invalid scalar volume grid')

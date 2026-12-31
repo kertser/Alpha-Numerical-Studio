@@ -837,10 +837,14 @@ def record_saved_plot_views(rows):
     row["limitation"] = sections["limitation"] + " Single-plane and native node extrema workflows are also available."
     rows["node:plot.volume"].update(
         state="Partially qualified", ui="Results > Plot quantity > Volume",
-        scientific="experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
-        interaction="experiments/p3d/design-review/offset-duct-volume.png and offset-duct-volume-crop.png, offset-duct-volume-crop-figure.png",
-        implementation=["web/volume.py", "web/scene.py", "web/src/render.worker.ts", "studio/engineering/plots.py"],
+        scientific=("experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments and "
+                    "experiments/p3d/test_plots.py::test_volume_uses_only_the_archived_fluid_domain"),
+        interaction=("experiments/p3d/design-review/offset-duct-volume.png and offset-duct-volume-crop.png, "
+                     "offset-duct-volume-crop-figure.png and fluid-pressure-volume.png, fluid-pressure-volume-figure.png"),
+        implementation=["web/volume.py", "web/scene.py", "web/src/render.worker.ts", "studio/engineering/plots.py",
+                        "studio/engineering/fields.py"],
         limitation="Masked scalar volume on a fixed tetrahedral solution, with 32–64 samples on the longest axis. "
+                   "Conjugate flow fields use the sealed fluid region and its own bounds and scalar range. "
                    "Named views preserve camera, scale, opacity, lower threshold and Cartesian crop bounds. "
                    "Native cell and moving-mesh volumes remain open.")
 

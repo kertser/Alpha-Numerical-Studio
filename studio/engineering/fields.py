@@ -1148,11 +1148,18 @@ def fixed_snapshot(source):
     return quantity["study"] in ("stationary", "time") and quantity["configuration"] == "undeformed"
 
 
-def volume_mesh_supported(topo):
+def volume_mesh_supported(topo, domain=None):
     element = 4 if topo.order == 1 else 11
-    blocks = [block for group in topo.bulk.values() for block in group]
+    blocks = (topo.bulk.get(domain, ()) if domain is not None else
+              [block for group in topo.bulk.values() for block in group])
     return (topo.sdim == 3 and bool(blocks) and all(kind == element for kind, _ in blocks)
             and sum(len(cells) for _, cells in blocks) <= 100000)
+
+
+def volume_plot_supported(topo, source, fluid_domain=None):
+    selection = "all domains" if fluid_domain is None else f"domain {fluid_domain}"
+    return (fixed_snapshot(source) and source["quantity"]["selection"] == selection
+            and volume_mesh_supported(topo, fluid_domain))
 
 
 def velocity_background(name, dimension):

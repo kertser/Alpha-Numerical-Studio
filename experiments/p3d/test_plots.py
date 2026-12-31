@@ -87,6 +87,37 @@ def test_isosurfaces_keep_levels_areas_and_mesh_associations():
     np.testing.assert_allclose([s["mean"] for s in sections], [300, 300, 295])
 
 
+def test_volume_uses_only_the_archived_fluid_domain():
+    import pyvista as pv
+
+    from studio.engineering.fields import volume_plot_supported
+    from web.volume import sample_volume
+
+    points = np.vstack((np.zeros(3), np.eye(3), np.ones(3)))
+    cells = np.array([[0, 1, 2, 3], [4, 1, 3, 2]])
+    mesh = pv.UnstructuredGrid({10: cells}, points)
+    mesh.cell_data["dom"] = [1, 2]
+    topology = SimpleNamespace(bulk_grid=lambda: mesh, nodes=points, scale=.01, order=1, sdim=3,
+                               bulk={i: [(4, row[None, :])] for i, row in enumerate(cells, 1)})
+    source = dict(quantity=dict(study="time", configuration="undeformed", selection="domain 2"))
+    assert volume_plot_supported(topology, source, 2)
+    assert not volume_plot_supported(topology, source, 1)
+    assert not volume_plot_supported(topology, source)
+    slopes = np.array([2, 4, 6])
+    values = 300 + points @ slopes
+    values[0] = -50
+    grid, scalar, mask = sample_volume(topology, values, 32, 2)
+    assert (grid["minimum"], grid["maximum"]) == (302., 312.)
+    axes = [start + np.arange(n)*dx for start, n, dx in zip(grid["origin"], grid["dimensions"], grid["spacing"], strict=True)]
+    xyz = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3, order="F") / topology.scale
+    apex = (xyz.sum(axis=1) - 1)/2
+    barycentric = np.column_stack((xyz - apex[:, None], apex))
+    np.testing.assert_array_equal(mask[barycentric.min(axis=1) > 1e-8], 255)
+    np.testing.assert_array_equal(mask[barycentric.min(axis=1) < -1e-8], 0)
+    expected = (300 + xyz[mask > 0] @ slopes - grid["minimum"]) / (grid["maximum"]-grid["minimum"])
+    np.testing.assert_allclose(scalar[mask > 0], expected, atol=1e-7, rtol=0)
+
+
 def check_history(path):
     with Service(path) as service:
         a = Author(service)

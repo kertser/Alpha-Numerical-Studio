@@ -7,16 +7,20 @@ from studio.engineering.fields import volume_mesh_supported
 from .projections import SUB
 
 
-def sample_volume(topo, values, resolution):
+def sample_volume(topo, values, resolution, domain=None):
     import pyvista as pv
     from vtkmodules.util.numpy_support import vtk_to_numpy
     from vtkmodules.vtkCommonDataModel import vtkStaticCellLocator
     from vtkmodules.vtkFiltersCore import vtkResampleWithDataSet
 
-    require(volume_mesh_supported(topo), "volume-unavailable")
-    xyz = topo.nodes * topo.scale
+    require(volume_mesh_supported(topo, domain), "volume-unavailable")
+    mesh = topo.bulk_grid()
+    if domain is not None:
+        mesh = mesh.extract_cells(np.flatnonzero(mesh.cell_data["dom"] == domain))
+        values = values[mesh.point_data["vtkOriginalPointIds"]]
+    xyz = mesh.points * topo.scale
     # SUB uses the VTK ordering, including edges that Gmsh numbers differently.
-    cells = topo.bulk_grid().cell_connectivity.reshape(-1, 4 if topo.order == 1 else 10)
+    cells = mesh.cell_connectivity.reshape(-1, 4 if topo.order == 1 else 10)
     if topo.order == 2:
         cells = cells[:, SUB].reshape(-1, 4)
     grid = pv.UnstructuredGrid({10: cells}, xyz)

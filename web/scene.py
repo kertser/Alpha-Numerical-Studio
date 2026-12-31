@@ -10,7 +10,7 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background, volume_mesh_supported
+from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background, volume_plot_supported
 from studio.engineering.contracts import Error, Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -414,12 +414,13 @@ def render_data(service: Service, request: Scene) -> bytes:
             elif types in ({2, 3}, {9, 10}):
                 info["elementFamily"] = "triQuad4" if topo.order == 1 else "triQuad9"
         vector = None
+        fluid_domain = None
         if source and topo.sdim == 3:
             selection = source["quantity"]["selection"]
-            if fixed_snapshot(source) and selection == "all domains" and volume_mesh_supported(topo):
-                info["volumeAvailable"] = True
             fluid_domain = (int(selection.split()[1]) if selection.startswith("domain ") and
                             request.evaluation and request.evaluation.field in FLUID_FIELDS else None)
+            if volume_plot_supported(topo, source, fluid_domain):
+                info["volumeAvailable"] = True
             if request.volume is None and not multiple and fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
                 name = request.evaluation.field if request.evaluation else source["quantity"]["field"]
                 if request.planar_velocity and velocity_background(name, 3):
@@ -433,7 +434,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             info["volumeRange"] = [float(temp.min()), float(temp.max())]
         if request.volume is not None:
             require(info.get("volumeAvailable"), "volume-unavailable")
-            info["volumeGrid"], *volume_arrays = sample_volume(topo, temp, request.volume)
+            info["volumeGrid"], *volume_arrays = sample_volume(topo, temp, request.volume, fluid_domain)
         if multiple:
             require(source and topo.sdim == 3 and fixed_snapshot(source), "invalid-plane")
         if levels:

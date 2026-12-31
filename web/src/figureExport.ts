@@ -27,6 +27,7 @@ function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
     context.push(`${title} · Node ${point.node} · ${reading} ${unit}`)
   }
   if (scene.volumeGrid) {
+    if (scene.fluidDomain !== undefined) context.push('Fluid domain ' + scene.fluidDomain)
     context.push(scene.volumeGrid.dimensions.join(' × ') + ' samples')
     if (options.volumeCrop) {
       const crop = options.volumeCrop
