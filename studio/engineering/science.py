@@ -947,7 +947,30 @@ def coupling_for(interfaces):
 
 
 def compatible(interfaces):
-    return set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))
+    return len(interfaces) == 2 and (
+        set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces)))
+
+
+def dissolved_species(model):
+    return [n for n in builder.physics_nodes(model) if n.kind == "physics.tds"]
+
+
+def can_add_second_species(model):
+    studies = model.studies()
+    return (len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D")
+            and [n.kind for n in builder.physics_nodes(model)] == ["physics.tds"]
+            and not model.component.child("definitions").child("dg.pnmv")
+            and (not studies or len(studies) == 1 and bool(studies[0].child("study.stationary"))))
+
+
+def species_owner(model, ids, ref, node=None):
+    species = dissolved_species(model)
+    require(species, "missing-interface")
+    owner = domain.resolve(model, ids, ref) if ref else node.parent if node else None
+    if owner is None and len(species) == 1:
+        owner = species[0]
+    require(owner in species and (not node or node.parent is owner), "species-interface-required")
+    return owner
 
 
 def material_keys(model):
@@ -1003,6 +1026,8 @@ SECTION_PAIRS = {
 
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
+    if active == ["tds", "tds"]:
+        require(kind == "stationary", "independent-species-stationary-required")
     migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
                  or set(active) == {"cd", "tds"} and kind == "stationary")
     if migration and model.component.get("sdim") != "3D":
@@ -1019,7 +1044,7 @@ def add_interface(model, kind):
                 or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
+        require(coupled or (active in (["ec"], ["es"], ["tds", "tds"]) and kind == "stationary")
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
@@ -1215,6 +1240,7 @@ def assign(state, model, scope, change, node):
         require(kind not in MIGRATION_EXCLUDED and (kind != "tds.tp" or change.variant == "migration"),
                 "migration-boundaries-required")
     require((kind == "cd.er") == bool(change.electrode), "electrode-required")
+    require(kind.startswith("tds.") or not change.species_interface, "unsupported-species-interface")
     if (change.variant or "").startswith("moving_"):
         require(model.component.get("sdim") == "2D", "planar-component-required")
     if kind == "mp.nitf" and change.variant == "boussinesq":
@@ -1388,7 +1414,8 @@ def assign(state, model, scope, change, node):
                 node.selection.sig = {}
         node.props.update(fields)
     else:
-        ph = comp.child("physics."+kind.split(".")[0])
+        ph = (species_owner(model, state["ids"], change.species_interface, node)
+              if kind.startswith("tds.") else comp.child("physics."+kind.split(".")[0]))
         require(ph, "missing-interface")
         if kind == "optics.medium":
             scope_kind = variant or "background"
@@ -1575,7 +1602,8 @@ def physics_lifecycle(model, node):
     mp = model.component.child("multiphysics")
     coupling = coupling_for([n.kind[8:] for n in interfaces])
     transport = {n.kind for n in interfaces} == {"physics.spf", "physics.tds"}
-    if len(interfaces) > 1 and not transport and (not coupling or study and not saved_step
+    species_pair = len(interfaces) == 2 and all(n.kind == "physics.tds" for n in interfaces)
+    if len(interfaces) > 1 and not (transport or species_pair) and (not coupling or study and not saved_step
                                 and not (coupling in ("mp.jh", "mp.nitf") and study.child("study.time"))):
         return None
     if mp and (not coupling or [n.kind for n in mp.children] != [coupling]):
@@ -1595,6 +1623,8 @@ def physics_lifecycle(model, node):
     survivors = [n.label for n in interfaces if n is not node]
     if survivors:
         effects.append(f"Retain {survivors[0]} and its assignments.")
+    if species_pair and node.get("species", "c") == "c":
+        effects.append("Use c for the remaining species in future studies. Saved solutions keep their original fields.")
     if transport and node.kind == "physics.spf" and model.component.child("physics.tds").child("tds.tp").get("usrc") == "spf":
         effects.append("Keep diffusivity. Set a prescribed velocity in Transport Properties before solving again.")
     if study and study.child("study.time") and (transport or coupling == "mp.nitf" or coupling == "mp.jh" and node.kind == "physics.ec"):
@@ -1612,8 +1642,9 @@ def physics_lifecycle(model, node):
 
 def clear_coupling_controls(step):
     if step:
-        for key in ("coupling", "coupling_tol", "coupling_relax"):
-            step.props.pop(key, None)
+        for prop in step.type.props:
+            if prop.key in ("coupling", "coupling_tol", "coupling_relax"):
+                step.props[prop.key] = prop.default
         step.meta.pop("coupling_set", None)
 
 
@@ -1626,7 +1657,7 @@ def remove_coupling(model, node):
     return model.component
 
 
-def remove_physics(model, node):
+def remove_physics(model, node, *, projected=False):
     require(physics_lifecycle(model, node) is not None, "resolve-physics-dependencies")
     component = model.component
     mp = component.child("multiphysics")
@@ -1659,6 +1690,9 @@ def remove_physics(model, node):
             law.props.update(usrc="user", ux="0", uy="0", uz="0")
             law.meta.pop("configured", None)
     component.remove(node)
+    if not projected and node.kind == "physics.tds" and node.get("species", "c") == "c":
+        if survivor := component.child("physics.tds"):
+            survivor.props["species"] = "c"
     return component
 
 
@@ -1704,7 +1738,7 @@ def solve_model(model):
             overrides = material.meta.get("source", {}).get("overrides", [])
             if "sigma" in overrides:
                 overrides.remove("sigma")
-    remove_physics(projected, projected.component.child(off.kind))
+    remove_physics(projected, projected.by_tag(off.tag), projected=True)
     if not projected.studies():
         return model
     if projected.studies()[0].child("study.time"):
@@ -1781,7 +1815,7 @@ def study_alternative(model):
     if not (study.child("study.stationary") or study.child("study.time")):
         return None
     dimension = comp.get("sdim")
-    active = {ph.kind[8:] for ph in builder.physics_nodes(model)}
+    active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     if "time" not in study_options(active, dimension, finite):
         return None
@@ -1859,6 +1893,14 @@ def apply(state, model, change, lookup):
     if change.op == "prepare":
         return prepare(state, model, lookup(change.build))
     if change.op == "interface":
+        if change.second_species:
+            require(change.kind == "tds" and not change.also and not change.flow and can_add_second_species(model),
+                    "independent-species-stationary-required")
+            first, = dissolved_species(model)
+            second = builder.add_physics(model, "tds")
+            if second.label == first.label:
+                second.label = model.new_label(node_type("physics.tds").title, model.component)
+            return second
         if change.also:
             require(change.kind in INTERFACES and change.also in INTERFACES
                     and not builder.physics_nodes(model) and not model.studies()
@@ -2039,7 +2081,9 @@ def apply(state, model, change, lookup):
         require(not foam_study(model), "elmer-flow-required")
         require(not study.child("study.freq"), "fixed-harmonic-solver")
         require(not study.child("study.eigen"), "fixed-eigensolver")
-        ph = model.component.child("physics."+change.interface)
+        require(change.interface == "tds" or not change.species_interface, "unsupported-species-interface")
+        ph = (species_owner(model, state["ids"], change.species_interface) if change.interface == "tds"
+              else model.component.child("physics."+change.interface))
         require(ph is not None, "missing-interface")
         configs = builder.ensure_solver_configs(model, study)
         cfg = next(n for n in configs.children if n.get("physics") == ph.tag)
@@ -2622,7 +2666,7 @@ def issues(state, model, refs=None):
         if not group:
             continue  # Observation surfaces do not impose a boundary condition.
         for number in sel.entities:
-            key = (group, number, sel.level)
+            key = (group, number, sel.level, n.parent.tag if group == "tds" else None)
             if key in seen:
                 issue(f"Conflict on {sel.level} {number} between {seen[key].label} and {n.label}",
                       "assignment-conflict", node=n, field="selection",
@@ -2924,7 +2968,25 @@ def issues(state, model, refs=None):
             problems.append("Set a positive time derivative coefficient for a transient study.")
         if not transient and "pde.dir" not in kinds:
             problems.append("Set a Dirichlet value on at least one face.")
-    if comp.child("physics.tds"):
+    species = dissolved_species(model)
+    if len(species) == 2:
+        facts = evaluate(model)
+        for ph in species:
+            transport = ph.child("tds.tp")
+            active_inputs = [n for n in ph.children if n.enabled and n.meta.get("assignment")]
+            unsupported = next((n for n in active_inputs if n.kind not in ("tds.conc", "tds.flux", "tds.sym")
+                                or n.kind == "tds.flux" and variant_of(n) != "general"), None)
+            if unsupported:
+                issue(f"{ph.label} supports prescribed concentration, inward flux and symmetry in a two-species study.",
+                      "independent-species-input", node=unsupported)
+            if not transport.meta.get("configured") or variant_of(transport) != "supg" or any(
+                    facts.get(transport.tag, {}).get(key, {}).get("si", 0) != 0 for key in ("ux", "uy", "uz")):
+                issue(f"Set diffusivity with SUPG and zero velocity for {ph.label}.",
+                      "independent-species-diffusion", node=transport, field="D")
+            if not any(n.kind == "tds.conc" for n in active_inputs):
+                issue(f"Prescribe an exterior concentration for {ph.label}.",
+                      "independent-species-reference", node=ph)
+    elif species:
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
             problems.append("Set diffusivity, signed charge and absolute temperature in Transport Properties."
@@ -3145,6 +3207,9 @@ STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "fre
 
 
 def study_options(interfaces, dimension, finite=False):
+    interfaces = tuple(interfaces)
+    if interfaces == ("tds", "tds"):
+        return ["stationary"]
     active = frozenset(interfaces)
     if active == {"optics"}:
         return ["raytrace"]
@@ -3281,6 +3346,11 @@ def inspect(state, model, db, revision):
                 version=VERSION, ready=False, runs=runs, diagnostics=[], mesh=None, mesh_issue=None,
                 capabilities=decode(files("studio.engineering").joinpath("ledger.json").read_bytes()))
     comp = model.component if model.components() else None
+    species = dissolved_species(model)
+    if len(species) == 2:
+        view["species"] = [dict(node=ids[ph.tag], label=modeling.displayed_label(ph), symbol=ph.get("species", "c"))
+                           for ph in species]
+    view["add_second_species"] = can_add_second_species(model)
     from . import sweeps
     if sweeps.supported(model):
         study = model.studies()[0]
@@ -3405,6 +3475,13 @@ def inspect(state, model, db, revision):
     presets = material_presets(interfaces, bool(conjugate))
     view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
+    if len(species) == 2:
+        restriction = "Two independent species in one domain, each with its own diffusivity and boundary conditions."
+        view["formulations"]["tds"].update(formulation="Stationary diffusion · SUPG", restriction=restriction)
+        for entry in view["physics"]:
+            if entry["kind"] == "tds":
+                entry.update(studies=["stationary"], dimensions=["2D", "3D"],
+                             formulation="Stationary diffusion · SUPG", description=restriction)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
         for entry in view["physics"]:
@@ -3626,7 +3703,9 @@ def inspect(state, model, db, revision):
             xs, ys, _, _ = definitions.points(n, modeling.parameters(model))
             facts[n.tag]["knots"] = dict(x=list(xs), y=list(ys), x_unit=facts[n.tag]["argument"],
                                           y_unit=facts[n.tag]["unit"])
-        rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None, effective=effective, kind=kind_of(n), label=modeling.displayed_label(n), default=bool(n.meta.get("default")),
+        rows.append(dict(node=ids[n.tag], electrode=ids[n.parent.tag] if n.kind == "cd.er" else None,
+                         species_interface=ids[n.parent.tag] if n.kind.startswith("tds.") else None,
+                         effective=effective, kind=kind_of(n), label=modeling.displayed_label(n), default=bool(n.meta.get("default")),
                          selection=n.selection.to_dict() if n.selection else None,
                          assignment=assignment, review=n.meta.get("review"),
                          repairable=bool(n.meta.get("review", {}).get("named") in state["selections"]
@@ -3653,6 +3732,7 @@ def inspect(state, model, db, revision):
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
         settings = cfg.props if cfg else {}
         view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,
+                                     **({"species_interface": ids[ph.tag]} if ph.kind == "physics.tds" else {}),
                                      linear=settings.get("lin","auto"), method=settings.get("iter","BiCGStabl"),
                                      tolerance=float(settings.get("tol",1e-10)), iterations=int(settings.get("maxit",1000)),
                                      nonlinear=float(settings.get("nl_tol",1e-7)), limit=int(settings.get("nl_maxit",0))))

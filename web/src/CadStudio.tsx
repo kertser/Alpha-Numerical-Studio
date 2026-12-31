@@ -1790,8 +1790,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     navigationTick.current++
     const component = info?.component || geom?.component
     const anchorKind = context.area === 'Mesh' ? 'mesh' : 'materials'
+    const target = context.node || context.species
     const anchor =
-      (context.node ? byId(context.node) : undefined) ||
+      (target ? byId(target) : undefined) ||
       (context.area === 'Study' && info?.study ? byId(info.study) :
         context.area === 'Physics' && component ? byId(component) :
         context.area === 'Mesh' || context.area === 'Materials'
@@ -2060,19 +2061,29 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const family = subject.kind.match(
     /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
   )?.[1]
-  const inputs: Action[] = (info?.assignments || []).map((s) => ({
+  const inputs: Action[] = (info?.assignments || []).filter((spec) =>
+    !info?.species || !spec.kind.startsWith('tds.') ||
+    ['tds.tp', 'tds.conc', 'tds.flux', 'tds.sym'].includes(spec.kind),
+  ).map((s) => ({
     id: 'input-' + s.kind,
     group: areaOf(s.kind),
     title: s.kind === 'material' ? 'Assign material…' : s.kind === 'mesh.size' ? 'Global size' : s.title,
     Icon: symbol(s.kind),
     off: locked,
     run: () => {
-      const existing = (!s.level || s.kind.endsWith('.init') || s.kind === 'mesh.bl') && info?.rows.find((r) => r.kind === s.kind)
+      const dualSpecies = s.kind.startsWith('tds.') ? info?.species : undefined
+      const species = dualSpecies?.find((item) =>
+        item.node === (scientific?.species || info?.rows.find((r) => r.node === subject.node)?.species_interface ||
+          subject.node))?.node
+      const existing = (!s.level || s.kind.endsWith('.init') || s.kind === 'mesh.bl') &&
+        info?.rows.find((r) => r.kind === s.kind && (!dualSpecies || r.species_interface === species))
       if (existing) go(existing.node)
       else
         route({
           area: areaOf(s.kind),
           input: s.kind,
+          family: species ? 'tds' : undefined,
+          species,
           node:
             popup?.viewport && s.kind === 'material'
               ? info?.rows.find(
@@ -2219,6 +2230,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         ]
       : []),
     ...inputs,
+    ...(info?.add_second_species ? [{
+      id: 'add-second-species',
+      title: 'Add second dissolved species',
+      group: 'Physics',
+      Icon: Plus,
+      off: locked,
+      run: () => { void commit({ op: 'interface', kind: 'tds', second_species: true }) },
+    }] : []),
     {
       id: 'add-physics-picker',
       title: 'Add Physics…',
@@ -3038,7 +3057,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         if (area === 'Definitions' && a.id === 'params') return true
         if (a.group !== area) return false
         if (family && !subject.kind.startsWith('physics.')) return false
-        if (family) return a.id.startsWith('input-' + family + '.') || a.id.startsWith('add-mp.')
+        if (family) return a.id.startsWith('input-' + family + '.') || a.id.startsWith('add-mp.') ||
+          family === 'tds' && a.id === 'add-second-species'
         return true
       }
       if (a.id === 'remove-science') return false
@@ -5115,7 +5135,13 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 cancel={() => {
                   inputProblem('')
                   setDirty(false)
-                  openScience({ area: scientific.area, family: scientific.family })
+                  const owner = info.species?.find((item) => item.node === (scientific.species ||
+                    info.rows.find((row) => row.node === scientific.node)?.species_interface))
+                  if (owner) {
+                    select(owner.node)
+                    reveal(owner.node)
+                  }
+                  openScience({ area: scientific.area, family: owner ? 'tds' : scientific.family, node: owner?.node })
                   resetDraft((n) => n + 1)
                   requestAnimationFrame(() =>
                     document.querySelector<HTMLElement>('[role=tree] [aria-selected=true]')?.focus(),

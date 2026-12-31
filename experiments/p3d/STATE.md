@@ -61,6 +61,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 After owner approval, the protected workflow published [signed Preview 8eb61f7](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-8eb61f75dfe252466853f32921e6b20f72e5c172) at 19:52 UTC on 31 December 2026. Canonical channel verification passed. Draft PR #23 advanced to 3d9514e with Elmer heat schedules, the slotted carrier tutorial, archive-bound selections and OpenFOAM native cell results over saved times. Its [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53028953064) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53028946915) use the exact new revision.
 
+Both workflows passed for 3d9514e, including Windows maintenance. The [protected Preview workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53030396717) verified the candidate and is waiting for owner approval.
+
 The material editor can stage a library choice over unsaved material values and restore the previous draft directly in Properties. A rejected assignment leaves the attempted card editable. Chromium exercised restoration of an unsaved conductivity tensor after browsing and after a rejected revision, followed by a successful assignment with one new model revision.
 
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
@@ -467,7 +469,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
 | Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
 | Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral CAD laminar flow on both Foundation versions. Foundation 14 supports 3D RANS. RNG and realizable k–ε passed native wall-function channel checks on Foundation 14 | Multidomain interfaces, multiphase and additional turbulence models |
-| Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
+| Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes and two independent stationary species in one Cartesian domain | Multispecies transient transport, chemistry, migration and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
 | Particles | Passive and linear-drag trajectories, delayed inlet, line and box releases, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Additional force laws and broader wall interaction |
 | Optics | Native source, spectral, detector, ray and surface models, including single-domain imported CAD | General optical media, optimization and complete analysis |
@@ -1754,6 +1756,14 @@ The 228-element 3D bar uses 0.05 s BDF2 time steps. A 16 to 48 kW/m³ ramp and a
 The planar and 3D mass-balance checks start at 1.2 mol/m³. As the domain source ramps from 0.2 to 0.4 mol/(m³·s) and the end flux ramps from 0.01 to 0.03 mol/(m²·s), the mean reaches 2.200375 mol/m³ at 2 s. The continuous balance gives 2.2 mol/m³. The backward-Euler first step followed by BDF2 accounts for the 0.000375 mol/m³ difference. Archived means agree with the discrete balance within 10⁻⁹ mol/m³. A separate prescribed concentration table is reproduced on the selected boundary to within 10⁻⁸ mol/m³ in planar, 3D and axisymmetric models. Chromium checked the assignment dropdown, the 0.7 s concentration knot and checksummed CSV at 825 px.
 
 An axisymmetric annulus with 10 and 30 mm radii and a 20 mm height uses the full 2πr measure. Its outer surface area per volume is 75 m⁻¹. Elmer evaluated two 64-knot schedules for the wall flux and volume source with the correct radial weight. The final volume mean is 2.40046875 mol/m³. All four saved values agree with the discrete balance within 10⁻⁹ mol/m³. Compact MATC functions keep the weighted inputs within Elmer's line limit.
+
+### Two independent dissolved species
+
+Stationary planar and 3D Elmer models can add a second dissolved species in the same domain. The concentration, inward molar flux, symmetry and diffusivity inputs belong to their own interface. Study supplies separate linear solver settings. Disabling one interface projects only that interface out of the solve. Removing the first assigns the default symbol `c` to the remaining interface for future studies and keeps the previous solution fields sealed. Transient multispecies, advection, migration and coupled chemistry remain open.
+
+The 100 mm planar and spatial verification models use diffusivities of 10⁻⁴ and 4 × 10⁻⁴ m²/s, inward fluxes of 0.002 and −0.004 mol/(m²·s), and boundary concentrations of 3 and 7 mol/m³. Both native fields agree with the opposite analytical gradients of 20 and −10 mol/m⁴ to within 10⁻⁸ mol/m³ at every node, with spatial means of 4 and 6.5 mol/m³. A solve with the first species disabled reproduces the second field checksum exactly. The surviving interface after deletion gives 6 mol/m³ at its minimum and the original solution retains both fields. [Elmer advection–diffusion boundary assembly](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/AdvectionDiffusion.F90)
+
+Chromium opened and cancelled a new concentration input in the second interface, returned to the same interface and reopened its assigned 7 mol/m³ [boundary value](design-review/independent-species-input.png) at 1366 × 768. Fields & probes opened the independent [c2 concentration map](design-review/independent-species-result.png) at 825 × 680 from the existing sealed solution.
 
 ### Slotted thermal calibration carrier
 

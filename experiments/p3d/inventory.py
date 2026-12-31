@@ -1834,6 +1834,25 @@ def record_species_schedules(rows):
                               "Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open.")
 
 
+def record_independent_species(rows):
+    keys = ("node:physics.tds", *(prefix + kind for prefix in ("node:", "feature:")
+                                  for kind in ("tds.tp", "tds.conc", "tds.flux")))
+    for key in keys:
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([
+            *row["implementation"], "studio/engineering/science.py", "studio/engineering/native.py",
+            "web/src/Science.tsx", "web/src/fieldCatalogue.ts",
+        ]))
+        row["scientific"] += " and experiments/p3d/test_species.py::test_independent_dissolved_species"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/independent-species-input.png, independent-species-result.png")
+        row["limitation"] += (
+            " Two independent species with separate diffusivities, concentration and inward flux conditions "
+            "in one stationary planar or 3D Elmer domain. Both concentration fields are archived."
+            " Transient multispecies, convection, migration and coupled reaction laws remain open."
+        )
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2455,6 +2474,7 @@ def inventory(main, extended, baseline):
     record_thermal_contact(ledger["rows"])
     record_thermal_schedules(ledger["rows"])
     record_species_schedules(ledger["rows"])
+    record_independent_species(ledger["rows"])
     return ledger
 
 

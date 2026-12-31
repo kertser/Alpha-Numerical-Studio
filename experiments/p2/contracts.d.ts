@@ -328,6 +328,7 @@ export type Kind1 =
   | "optics"
   | "raytrace";
 export type Op31 = "interface";
+export type SecondSpecies = boolean;
 export type Citation = string;
 /**
  * @minItems 2
@@ -513,6 +514,7 @@ export type Reference = "full" | "interval";
  * @maxItems 4096
  */
 export type SamplesNm2 = [[number | number, number | number], ...[number | number, number | number][]];
+export type SpeciesInterface = string | null;
 export type TargetLevel = ("domain" | "boundary" | "edge" | "point") | null;
 export type Variant =
   | (
@@ -695,6 +697,7 @@ export type Linear = "auto" | "direct" | "iterative";
 export type Method2 = "BiCGStabl" | "GMRES";
 export type Nonlinear = number;
 export type Op39 = "configure-solver";
+export type SpeciesInterface1 = string | null;
 export type Study3 = string;
 export type Tolerance1 = number;
 export type Op40 = "configure-trace";
@@ -1902,6 +1905,7 @@ export interface Interface {
   flow?: ConfigureFlow | null;
   kind: Kind1;
   op: Op31;
+  second_species?: SecondSpecies;
 }
 export interface ConfigureFlow {
   formulation: Formulation;
@@ -1938,6 +1942,7 @@ export interface Assignment {
   rays?: RayTable | null;
   repair_named?: RepairNamed;
   source_spectrum?: SourceSpectrum | null;
+  species_interface?: SpeciesInterface;
   target_level?: TargetLevel;
   variant?: Variant;
   volume_phase?: VolumePhase | null;
@@ -2117,6 +2122,7 @@ export interface ConfigureSolver {
   method?: Method2;
   nonlinear?: Nonlinear;
   op: Op39;
+  species_interface?: SpeciesInterface1;
   study: Study3;
   tolerance?: Tolerance1;
 }

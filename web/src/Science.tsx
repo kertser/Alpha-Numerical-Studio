@@ -103,6 +103,7 @@ type OpticalIndex = { index_card?: Choice['indexCard']; provenance: string; wave
 type Input = {
   inlet_turbulence?: Assignment['inlet_turbulence']
   electrode?: string
+  species_interface?: string | null
   dispersion?: (OpticalIndex & { name: string; digest: string }) | null
   volume_phase?: Assignment['volume_phase']
   medium_loss?: Assignment['medium_loss']
@@ -134,6 +135,8 @@ type Input = {
 type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
 
 export type Info = {
+  add_second_species?: boolean
+  species?: { node: string; label: string; symbol: string }[]
   fluid_domains?: number[]
   fluid_boundaries?: number[]
   solve_scope?: SolveScope
@@ -466,6 +469,7 @@ export type Context = {
   area: string
   input?: string
   family?: string
+  species?: string
   node?: string
   field?: string
   wallToRefine?: number
@@ -712,6 +716,7 @@ export function Science({
   const axial = dimensions[0] === '2Daxi'
   const planar = axial || dimensions[0] === '2D'
   const [electrodeId, setElectrodeId] = useState('')
+  const [speciesId, setSpeciesId] = useState('')
   const surfaces = (info.rows || []).filter(
     (r) => r.kind === 'cd.es' && r.assignment && !r.variant?.endsWith('primary'),
   )
@@ -779,6 +784,8 @@ export function Science({
   const openedDataset = useRef('')
   const condition = context.node && info.defaults[context.node]
   const saved = info.rows?.find((r) => r.node === context.node)
+  const contextSpecies = info.species?.find((item) =>
+    item.node === (context.species || saved?.species_interface || context.node))
   const knots = saved?.evaluated?.knots as Plot | undefined
   const live = scene?.final && scene.revision === base
   const relevant = (kind: string) =>
@@ -789,6 +796,7 @@ export function Science({
       a.group === area &&
       (!context.family ||
         a.id.startsWith('add-mp.') ||
+        (context.family === 'tds' && a.id === 'add-second-species') ||
         (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
@@ -933,6 +941,7 @@ export function Science({
   }
   function start(spec: Spec, row?: Input, domains?: number[]) {
     keepPreviousMaterial(undefined)
+    if (spec.kind.startsWith('tds.')) setSpeciesId(row?.species_interface || contextSpecies?.node || '')
     if (spec.kind === 'spf.inlet') setInlet(inletDraft(row?.inlet_turbulence))
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
@@ -1146,6 +1155,7 @@ export function Science({
           emitting_domain: spec.kind === 'optics.surfsrc' ? emittingDomain : undefined,
           variant: spec.variant,
           electrode: spec.kind === 'cd.er' ? electrodeId : undefined,
+          species_interface: spec.kind.startsWith('tds.') ? speciesId || undefined : undefined,
           coating:
             spec.kind === 'optics.finish' && spec.variant === 'coating' ? coatingInput(coating) : undefined,
           rays: spec.kind === 'optics.raysrc' ? rays : undefined,
@@ -1319,6 +1329,7 @@ export function Science({
         info.assignments.map(item => [item.kind, item.assignment_group]))
       for (const r of info.rows) {
         if (r.node === row?.node) continue
+        if (info.species && spec.kind.startsWith('tds.') && r.species_interface && r.species_interface !== speciesId) continue
         const defaults = targetLevel === 'boundary' && r.effective
         const explicit = r.assignment && r.selection?.level === targetLevel && r.selection.entities
         const shared = (defaults || explicit || []).filter(i => ids.has(i))
@@ -1340,7 +1351,9 @@ export function Science({
     </div>
   )
   const scopeIssue =
-    spec?.kind === 'cd.er' && !surfaces.some((s) => s.node === electrodeId)
+    info.species && spec?.kind.startsWith('tds.') && !speciesId
+      ? 'Select the dissolved species for this input.'
+      : spec?.kind === 'cd.er' && !surfaces.some((s) => s.node === electrodeId)
       ? surfaces.length
         ? 'Select the electrode surface for this reaction.'
         : 'Add or reassign an electrode surface with kinetic control first.'
@@ -1751,6 +1764,21 @@ export function Science({
                     ×
                   </button>
                 </div>
+                {info.species && spec?.kind.startsWith('tds.') && (
+                  <EngineeringField label="Dissolved species">
+                    <select value={speciesId} disabled={!!form?.node}
+                      title={info.species.find((item) => item.node === speciesId)?.label}
+                      onChange={(e) => {
+                      setSpeciesId(e.target.value)
+                      dirty(true)
+                    }}>
+                      <option value="">Select a species</option>
+                      {info.species.map((item) => (
+                        <option key={item.node} value={item.node}>{item.symbol} · {item.label}</option>
+                      ))}
+                    </select>
+                  </EngineeringField>
+                )}
                 {spec?.kind === 'cd.er' && (
                   <>
                     <label>
@@ -2754,16 +2782,21 @@ export function Science({
               </>
             ) : (
               <>
+                {info.species && area === 'Physics' && (!context.family || context.family === 'tds') && (
+                  <p>Stationary diffusion in one domain. Each species has its own diffusivity and boundary conditions.</p>
+                )}
                 <div className="cadPalette">
                   {visibleActions
-                    .filter((a) => a.id.startsWith('input-') || (context.family && a.id.startsWith('add-')))
+                    .filter((a) => a.id.startsWith('input-') || a.id === 'add-second-species' ||
+                      (context.family && a.id.startsWith('add-')))
                     .map((a) => (
                       <ActionButton action={a} key={a.id} />
                     ))}
                 </div>
 
                 {info.rows
-                  .filter((r) => relevant(r.kind))
+                  .filter((r) => relevant(r.kind) && (!contextSpecies ||
+                    r.species_interface === contextSpecies.node || r.node === contextSpecies.node))
                   .map((r) => {
                     const s = info.assignments.find((s) => s.kind === r.kind)
                     const d = r.kind.startsWith('func.') || r.kind === 'variables'
@@ -2771,6 +2804,9 @@ export function Science({
                       <>
                         <span>
                           {r.label}
+                          {!contextSpecies && r.species_interface && info.species && (
+                            <small> · {info.species.find((item) => item.node === r.species_interface)?.symbol}</small>
+                          )}
                           {r.source?.overrides.length && r.source.library ? (
                             <small> · overrides {r.source.overrides.join(', ')}</small>
                           ) : null}
@@ -3200,7 +3236,7 @@ export function Science({
                         )}
                         {info.settings?.map((s) => (
                           <details
-                            key={s.interface}
+                            key={s.species_interface || s.interface}
                             data-equation={s.node || s.interface}
                             open={info.settings?.length === 1 || (!!s.node && s.node === context.node)}
                           >

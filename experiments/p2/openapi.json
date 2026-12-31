@@ -687,6 +687,19 @@
             ],
             "default": null
           },
+          "species_interface": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Species Interface"
+          },
           "target_level": {
             "anyOf": [
               {
@@ -3298,6 +3311,19 @@
             "title": "Op",
             "type": "string"
           },
+          "species_interface": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Species Interface"
+          },
           "study": {
             "pattern": "^[a-f0-9]{32}$",
             "title": "Study",
@@ -5820,6 +5846,11 @@
             "const": "interface",
             "title": "Op",
             "type": "string"
+          },
+          "second_species": {
+            "default": false,
+            "title": "Second Species",
+            "type": "boolean"
           }
         },
         "required": [

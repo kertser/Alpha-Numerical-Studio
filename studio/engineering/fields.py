@@ -54,11 +54,14 @@ SCATTERING = {
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
-POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
+SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
+
+POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
+         **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
          **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
-         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
+         "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []),
          "displacement_phasor": ("solid.dispAmp", "m", VECTOR_PARTS),
          harmonic.PHASOR: ("solid.sigma", "Pa", harmonic.COMPONENTS),
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
@@ -556,7 +559,7 @@ def solution_archive(blob, source, *, heat_monitor=None):
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
         snapshot = prefix + "model.json"
-        if (set(sol.meta.get("physics", ())) == {"cd", "tds"} and snapshot in archive.namelist()
+        if (set(sol.physics_kinds) == {"cd", "tds"} and snapshot in archive.namelist()
                 and archive.getinfo(snapshot).file_size <= 8 << 20):
             sol.ion_drift = ion_flux.coefficients(archive.read(snapshot), sol)
         incident = prefix + "incident.json"
@@ -582,7 +585,7 @@ def solution_archive(blob, source, *, heat_monitor=None):
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.flow_density = material_constant(deck, "Density", domain=fluid)
-            if set(sol.meta["physics"]) == {"tds", "spf"}:
+            if set(sol.physics_kinds) == {"tds", "spf"}:
                 lines = {line.strip() for line in deck.splitlines()}
                 galerkin = ({'Procedure = "ModelPDE" "AdvDiffSolver"',
                              'Flux Coefficient = String "Diffusion Coefficient"',
@@ -894,7 +897,7 @@ def series_catalogue(result, blob, seal):
     with solution_archive(blob, result["source"]) as sol:
         joule = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"ec", "ht"}
         heat = sol.kind == "study.time" and "ht" in sol.meta.get("physics", ())
-        solute = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"tds", "spf"}
+        solute = sol.kind == "study.time" and set(sol.physics_kinds) == {"tds", "spf"}
         transient_solid = solid_motion.supported(sol)
         if sol.kind == "study.time" and not (heat or solute or transient_solid):
             return []
@@ -2361,7 +2364,7 @@ def diffusion_ports(sol, record, state):
     from studio.core.model import selection_entities
     from . import domain, science
 
-    if (sol.meta.get("physics") != ["tds"] or sol.meta.get("axi") or sol.moving or
+    if (sol.physics_kinds != ("tds",) or record["name"] != "concentration" or sol.meta.get("axi") or sol.moving or
             record["study"] != "study.stationary" or selection(record) != "all domains"):
         return
     model = domain.model_at(state)

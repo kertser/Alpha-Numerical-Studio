@@ -376,6 +376,11 @@ class Solution:
         return CATALOG + [tuple(e) for e in (self.meta.get("catalog") or [])]
 
     @property
+    def physics_kinds(self) -> tuple[str, ...]:
+        """Solved interface types in study order, with a fallback for older archives."""
+        return tuple(self.meta.get("physics_kinds", self.meta.get("physics", ())))
+
+    @property
     def validity_label(self) -> str:
         """Short status label for display: "converged" for normal solutions, or "not converged: <diagnostics>"
         for solutions that were kept despite not converging. Used in plots, tree, tables, and exports."""

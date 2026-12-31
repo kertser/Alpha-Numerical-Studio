@@ -70,6 +70,7 @@ const catalogue = new Map<string, Description>([
   ['potential', ['Electric potential', 'V', 'voltage']],
   ['terminal_potential', ['Terminal potential', 'V', 'constraint mode']],
   ['concentration', ['Concentration', 'c', 'species solute']],
+  ['concentration_c2', ['Concentration · c2', 'c2', 'second dissolved species solute']],
   ['small_strain', ['Infinitesimal strain', 'ε', 'small linear total strain principal hoop shear deformation']],
   ['green_strain', ['Green–Lagrange strain', 'E', 'finite total strain principal hoop shear deformation']],
   ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],

@@ -342,7 +342,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
     route = formulations.route(model)
     path = Path(folder)
-    physics = [n.kind[8:] for n in builder.physics_nodes(model)]
+    interfaces = builder.physics_nodes(model)
+    physics = [n.kind[8:] for n in interfaces]
     extra = {}
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
@@ -387,12 +388,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         count = (len(harmonic.meta["hz"]) if harmonic else modal.get("neig") if modal
                  else timed.meta["outputs"] + int(moving) if timed else 1)
         require(meta["returncode"] == 0 and meta["status"] == "converged" and meta["convergence"]
-                and meta["physics"] == physics and meta["params"] == params
+                and meta["physics"] == [n.tag for n in interfaces] and sol.physics_kinds == tuple(physics)
+                and meta["params"] == params
                 and sol.kind == (step.kind if step else "study.stationary") and meta["comp"] == model.component.tag
                 and meta["step_index"] == 0 and len(sol.frames) == count
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if route == "tds":
+            names = tuple(fields.SPECIES_FIELDS[ph.get("species", "c")] for ph in science.dissolved_species(model))
         if timed and "ht" in physics:
             if "ec" in physics:
                 names.append("potential")

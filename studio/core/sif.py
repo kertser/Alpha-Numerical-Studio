@@ -977,6 +977,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     eigen = skind == "study.eigen"
     freq = skind == "study.freq"
     meta = {"kind": skind, "times": [], "freqs": [], "neig": 0, "warnings": ctx.warnings, "physics": [p.tag for p in ctx.active],
+            "physics_kinds": [physics_def(p.kind).id for p in ctx.active],
             "axi": bool(ctx.axi)}
     # results of species other than c, under their own names (alias, Elmer array, component, label, unit, kind)
     catalog = []

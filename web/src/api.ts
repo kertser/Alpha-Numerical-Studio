@@ -152,6 +152,9 @@ export function explain(e: unknown) {
   if (p?.error === 'thermal-time-table' || p?.error === 'species-time-table')
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
+  if (p?.error === 'species-interface-required') return 'Choose the dissolved species that owns this input.'
+  if (p?.error === 'independent-species-stationary-required')
+    return 'Two independent dissolved species require a stationary planar or 3D Elmer study.'
   if (p?.error === 'native-cell-frame-unavailable')
     return 'The requested native cell frame is unavailable. Choose a retained time in Results.'
   if (p?.error === 'native-cell-window-unavailable')

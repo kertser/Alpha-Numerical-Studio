@@ -10,6 +10,90 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_independent_dissolved_species(tmp_path, dimension):
+    """The same boundary holds different concentrations and the two flux laws use distinct diffusivities."""
+    project = tmp_path/"two-tracers"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="100[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="100[mm]", d="20[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("tds")
+        a.edit("interface", kind="tds", second_species=True)
+        a.interface("stationary")
+        view = a.science()
+        first, second = (item["node"] for item in view["species"])
+        assert [item["symbol"] for item in view["species"]] == ["c", "c2"]
+        assert not view.get("study_alternative")
+        with pytest.raises(Error, match="independent-species-stationary-required"):
+            a.edit("interface", kind="tds", second_species=True)
+        left, right = ([row["number"] for row in a.shape["entities"]["boundary"]
+                        if np.allclose([row["bounds"][0], row["bounds"][3]], x, atol=1e-8)]
+                       for x in (0, .1))
+
+        def set_input(owner, kind, numbers=None, **fields):
+            return a.edit("assign", kind=kind, build=a.shape["build"], species_interface=owner,
+                          numbers=numbers or [], fields=fields)
+
+        with pytest.raises(Error, match="species-interface-required"):
+            a.assign("tds.conc", left, c0="3")
+        for owner, diffusivity, fixed, flux in ((first, .0001, 3, .002), (second, .0004, 7, -.004)):
+            velocities = dict(ux="0", uy="0")
+            if dimension == "3D":
+                velocities["uz"] = "0"
+            set_input(owner, "tds.tp", D=str(diffusivity), **velocities)
+            set_input(owner, "tds.conc", left, c0=str(fixed))
+            set_input(owner, "tds.flux", right, N0=str(flux))
+        first_bc = next(r["node"] for r in a.science()["rows"]
+                        if r["kind"] == "tds.conc" and r["species_interface"] == first)
+        with pytest.raises(Error, match="species-interface-required"):
+            a.edit("assign", kind="tds.conc", node=first_bc, build=a.shape["build"],
+                   species_interface=second, numbers=left, fields=dict(c0="2"))
+        a.edit("configure-solver", study=view["study"], interface="tds", species_interface=second,
+               linear="direct")
+        assert {s["species_interface"]: s["linear"] for s in a.science()["settings"]} == {
+            first: "auto", second: "direct"}
+        a.size("15[mm]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        archived = job["result"]
+        assert [f["name"] for f in archived["fields"]] == ["concentration", "concentration_c2"]
+        for field, intercept, slope in zip(archived["fields"], (3, 7), (20, -10), strict=True):
+            assert field["unit"] == "mol/m^3"
+            query = dict(run=job["run"], revision=job["revision"], artifact=archived["source"]["artifact"],
+                         mesh=field["mesh"], field=field["name"], checksum=field["hash"])
+            total = a.call("nodal-statistics", **query)["total"]
+            for start in range(0, total, 1024):
+                data = a.call("native-samples", **query, start=start, count=min(total-start, 1024))
+                rows = np.frombuffer(base64.b64decode(data["binary"]), dtype="<f8").reshape(-1, 4)
+                np.testing.assert_allclose(rows[:, 3], intercept+slope*rows[:, 0], atol=1e-8, rtol=0)
+            src = dict(query, name=field["name"], derived=False)
+            integrated = a.call("evaluate-analysis", spec=dict(
+                kind="integral", source=src, revolved=False, level="domain", entities=[]))
+            assert integrated["mean"] == pytest.approx(intercept+.05*slope, abs=1e-8)
+        if dimension == "2D":
+            a.edit("disable", node=first)
+            assert a.science()["solve_scope"]["active_id"] == second
+            isolated = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            isolated_field, = isolated["result"]["fields"]
+            assert isolated_field["name"] == "concentration_c2"
+            assert isolated_field["hash"] == archived["fields"][1]["hash"]
+            a.edit("enable", node=first)
+            a.edit("remove-input", node=first)
+            remaining = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            remaining_field, = remaining["result"]["fields"]
+            assert remaining_field["name"] == "concentration"
+            statistics = remaining["result"]["statistics"]["concentration"]["concentration"]
+            assert statistics["minimum"] == pytest.approx(6, abs=1e-8)
+            archived_after = a.call("run", run=job["run"])["result"]
+            assert archived_after["fields"] == archived["fields"]
+
+
 def test_diffusion(tmp_path):
     project = tmp_path/"channel"
     with Service.blank(project) as service:

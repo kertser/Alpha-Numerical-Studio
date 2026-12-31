@@ -308,6 +308,7 @@ class DisplayValue(Base):
 
 
 class Interface(Record):
+    second_species: bool = False
     op: Literal["interface"]
     kind: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
     also: Literal["ht", "ec", "mp.jh", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"] | None = None
@@ -514,6 +515,7 @@ class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
     interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf"]
+    species_interface: Id | None = None
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
     tolerance: float = Field(default=1e-10, ge=1e-14, le=1e-10)
@@ -592,6 +594,7 @@ class ConductivityOrientation(Record):
 class Assignment(Record):
     inlet_turbulence: InletTurbulence | None = None
     electrode: Id | None = None
+    species_interface: Id | None = None
     coating: OpticalCoating | None = None
     rays: RayTable | None = None
     op: Literal["assign"]

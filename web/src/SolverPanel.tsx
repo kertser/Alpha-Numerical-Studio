@@ -3,7 +3,11 @@ import { useEffect, useState } from 'react'
 import type { ConfigureCoupling, ConfigureSolver } from '../../experiments/p2/contracts'
 import type { Job } from './Science'
 
-export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study'> & { title: string; node?: string }
+export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study' | 'species_interface'> & {
+  title: string
+  node?: string
+  species_interface?: string
+}
 export type Progress = {
   domain_history?: import('./DomainMonitor').History
   heat_history?: Record<string, import('./BoundaryHeatMonitor').HeatSamples>

@@ -46,7 +46,7 @@ def layout(sol, name):
 def flow_vectors(sol, frame):
     if (not getattr(sol, "computed_transport", False) or sol.moving or len(sol.topo.bulk) != 1
             or sol.kind not in ("study.stationary", "study.time")
-            or set(sol.meta.get("physics", ())) != {"tds", "spf"}
+            or set(sol.physics_kinds) != {"tds", "spf"}
             or {"velocity", "concentration"}.intersection(sol.meta.get("var_domains", {}))):
         return {}
     raw = sol.arrays(frame)
@@ -66,7 +66,7 @@ def recover(sol, frame=0):
         return flow_vectors(sol, frame)
     factor = getattr(sol, "ion_drift", None)
     if (factor is None or sol.kind != "study.stationary" or sol.moving or len(sol.topo.bulk) != 1
-            or set(sol.meta.get("physics", ())) != {"cd", "tds"}):
+            or set(sol.physics_kinds) != {"cd", "tds"}):
         return {}
     raw = sol.arrays(0)
     count = len(sol.topo.nodes)
