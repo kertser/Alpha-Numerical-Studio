@@ -829,6 +829,13 @@ class CellAnalysis(Record):
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
 
 
+class WallAnalysis(Record):
+    kind: Literal["wall"]
+    source: AnalysisRun
+    boundary: Annotated[int, Field(ge=1, le=2147483647)]
+    quantity: Literal["shear", "y_plus"]
+
+
 class DetectorAnalysis(Record):
     kind: Literal["detector"]
     source: AnalysisRun
@@ -853,7 +860,8 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
-AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
+AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis |
+                         PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

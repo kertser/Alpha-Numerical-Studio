@@ -6,7 +6,7 @@ import './workbench.css'
 export function Brand() {
   return (
     <div className="brand">
-      <img width="35" height="35" src="/identity/studio.svg" alt="Alpha-Numerical Studio" />
+      <img width="35" height="35" src="/identity/studio.png" alt="Alpha-Numerical Studio" />
       <span>
         Alpha-Numerical <b>Studio</b>
       </span>

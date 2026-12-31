@@ -9,3 +9,7 @@ Export a result figure from Graphics options with its colour scale, units, cut o
 Assemble a project report from saved Engineering Analyses. Reports retain the selected analysis versions and section order. Export their data, methods and source revisions to one HTML file.
 
 Inspect wall shear and RANS y⁺ from the native final OpenFOAM Foundation 13 or 14 result. Select a no-slip wall, view its weighted distribution and export a CSV summary with the archived source identity.
+
+Plot archived wall face values along a planar wall or on a rotatable 3D surface. Locate the peak, save the inspection with the project and export the native face readings.
+
+The approved application icon appears in the Manager, Workbench, shortcuts and installers.

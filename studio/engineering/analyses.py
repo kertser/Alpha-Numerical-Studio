@@ -4,7 +4,7 @@ import math
 import time
 
 from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples,
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, WallAnalysis,
                         decode, encode, require)
 from .storage import event, load
 
@@ -62,6 +62,10 @@ RECOVERED = {
 DROPS = {"pressure": "Pressure drop", "total_pressure": "Total pressure drop", "potential": "Voltage drop"}
 
 
+def comparison_frame(quantity):
+    return quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz")
+
+
 def comparison_basis(db, result, intent, address):
     source, field = descriptor(result, address)
     quantity = source["quantity"]
@@ -94,10 +98,12 @@ def comparison_basis(db, result, intent, address):
         fluid_scope = (geometry["inventory"], field["regions"][0])
     # Compare in the same coordinate system and configuration. The native mesh
     # identity may vary, because each field is interpolated on its own elements.
-    return (intent["study"], component_id, (intent.get("profile") or {}).get("solver"), component.get("sdim"),
-            (solid.get("nlgeom"), solid.get("plane")) if solid else None,
-            field["name"], field["unit"], field["association"], field.get("layout"), tuple(field["components"]),
-            quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"), fluid_scope)
+    return dict(frame=comparison_frame(quantity),
+                component=(intent["study"], component_id, (intent.get("profile") or {}).get("solver"),
+                           component.get("sdim"), (solid.get("nlgeom"), solid.get("plane")) if solid else None),
+                field=(field["name"], field["unit"], field["association"], field.get("layout"),
+                       tuple(field["components"])),
+                fluid_scope=fluid_scope)
 
 
 def references(db, cmd):
@@ -136,7 +142,7 @@ def references(db, cmd):
             with suppress(Error, KeyError):
                 source = entry["source"]
                 quantity = source["quantity"]
-                if (quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz")) != basis[-3:]:
+                if comparison_frame(quantity) != basis["frame"]:
                     continue
                 field = next((item for item in entry.get("fields", ()) if item["name"] == cmd.source.field), None)
                 if not field:
@@ -171,6 +177,10 @@ def inputs(db, spec, project):
             chemical_profiles(spec, result["optical"])
         return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
+    if isinstance(spec, WallAnalysis):
+        from .wall_results import selected_wall
+        selected_wall(spec, primary[0])
+        return primary[:2], None
     if isinstance(spec, CellAnalysis):
         require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
@@ -263,6 +273,9 @@ def drop_profile(profile, field):
 
 
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, WallAnalysis):
+        from .wall_results import evaluate_wall
+        return evaluate_wall(spec, *primary)
     if isinstance(spec, DistributionAnalysis):
         return fields.distribution(spec, project, *primary)
     if isinstance(spec, IntegralAnalysis):

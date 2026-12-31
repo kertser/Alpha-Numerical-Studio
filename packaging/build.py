@@ -68,16 +68,9 @@ def get_tools(directory, keys):
 
 
 def make_icons(directory):
-    from PIL import Image
-
     directory.mkdir()
-    with Image.open(ROOT / "studio/brand.webp") as source:
-        logo = source.convert("RGBA")
-    logo.thumbnail((512, 512), Image.Resampling.LANCZOS)
-    icon = Image.new("RGBA", (512, 512))
-    icon.alpha_composite(logo, ((512 - logo.width) // 2, (512 - logo.height) // 2))
-    icon.save(directory / f"{SLUG}.png")
-    icon.save(directory / f"{SLUG}.ico", sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
+    for extension in ("png", "ico"):
+        shutil.copy2(ROOT / "studio/identity" / f"studio.{extension}", directory / f"{SLUG}.{extension}")
 
 
 def make_appimage(bundle, directory, icons, tools):

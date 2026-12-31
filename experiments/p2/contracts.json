@@ -3858,7 +3858,8 @@
               "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
-              "profile": "#/$defs/ProfileAnalysis"
+              "profile": "#/$defs/ProfileAnalysis",
+              "wall": "#/$defs/WallAnalysis"
             },
             "propertyName": "kind"
           },
@@ -3871,6 +3872,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/WallAnalysis"
             },
             {
               "$ref": "#/$defs/IntegralAnalysis"
@@ -9143,7 +9147,8 @@
               "distribution": "#/$defs/DistributionAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
-              "profile": "#/$defs/ProfileAnalysis"
+              "profile": "#/$defs/ProfileAnalysis",
+              "wall": "#/$defs/WallAnalysis"
             },
             "propertyName": "kind"
           },
@@ -9156,6 +9161,9 @@
             },
             {
               "$ref": "#/$defs/CellAnalysis"
+            },
+            {
+              "$ref": "#/$defs/WallAnalysis"
             },
             {
               "$ref": "#/$defs/IntegralAnalysis"
@@ -10784,6 +10792,41 @@
         "law"
       ],
       "title": "VolumePhase",
+      "type": "object"
+    },
+    "WallAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Boundary",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "wall",
+          "title": "Kind",
+          "type": "string"
+        },
+        "quantity": {
+          "enum": [
+            "shear",
+            "y_plus"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "boundary",
+        "quantity"
+      ],
+      "title": "WallAnalysis",
       "type": "object"
     },
     "WindowIllumination": {

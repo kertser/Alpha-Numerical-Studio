@@ -87,6 +87,11 @@ def test_foam_channel(tmp_path, version):
                     downstream = faces["centre_m"][:,0] >= .08
                     assert -faces["traction_Pa"][downstream,0].mean() == pytest.approx(expected_shear, rel=.04)
                     np.testing.assert_allclose(faces["traction_Pa"][:,0], faces["kinematic_stress_m2_s2"][:,0]*998.2)
+                spec = dict(kind="wall", source=dict(run=job["run"], revision=job["revision"],
+                                                     artifact=source["artifact"]), boundary=2, quantity="shear")
+                mapped = a.call("evaluate-analysis", spec=spec)
+                assert mapped["axis"] == 0 and mapped["face_hash"] == info["wall"]["face_hash"]
+                assert mapped["count"] == 200 and np.all(np.diff(np.asarray(mapped["faces"]["centre_m"])[:,0]) > 0)
         evaluated = a.call("cell-evaluation", run=job["run"], revision=job["revision"],
                            artifact=source["artifact"], expressions=["ux", "rho*ux", "p+speed", "1/0"])
         assert evaluated["association"] == "cell"
@@ -246,7 +251,8 @@ def test_foundation_14_imported_step_duct(tmp_path):
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         job = run_job(a, "solve-foam", study=study)
     with Service(project) as service:
-        result = Author(service).call("run", run=job["run"])["result"]
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
         assert result["convergence"] == "converged"
         balance = result["foam"]["flow_balance"]
         assert balance["unit"] == "m^3/s"
@@ -260,6 +266,11 @@ def test_foundation_14_imported_step_duct(tmp_path):
             assert len(wall["boundaries"]) == 1
             assert wall["boundaries"][0]["measure"] == pytest.approx(2*np.pi*.005*.08, rel=.02)
             assert wall["boundaries"][0]["mean_traction_Pa"][0] < 0
+            wall_spec = dict(kind="wall", boundary=wall["boundaries"][0]["boundary"], quantity="shear",
+                             source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"]))
+            mapped = a.call("evaluate-analysis", spec=wall_spec)
+            assert mapped["axis"] is None and len(mapped["mesh"]["faces"]) == mapped["count"]
+            assert np.average(mapped["faces"]["values"], weights=mapped["faces"]["measure"]) == +                pytest.approx(mapped["statistics"]["mean"])
         trajectory = result["trajectory"]
         assert trajectory["summary"]["termination_status"] == "outlet"
         assert trajectory["rtd"]["mean"] == pytest.approx(35., rel=.15)

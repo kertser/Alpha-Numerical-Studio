@@ -22,8 +22,10 @@ from uuid import uuid4
 
 if __package__:
     from .tutorial_models import BENCHMARK, TOPICS, TUTORIALS, lesson_list
+    from .window_icon import set_window_icon
 else:
     from tutorial_models import BENCHMARK, TOPICS, TUTORIALS, lesson_list
+    from window_icon import set_window_icon
 
 INK, MUTED, ACCENT = "#233447", "#5d6c7d", "#00746d"
 PAPER, PANEL, LINE, SELECTED = "#ffffff", "#f6f8fa", "#d7dfe6", "#e1f1ed"
@@ -377,11 +379,8 @@ class Manager:
         win.protocol("WM_DELETE_WINDOW", self.close)
         top = tk.Frame(win, bg=HEADER, padx=2*SPACE, pady=SPACE)
         top.pack(fill="x")
-        identity = dev.ROOT/"web/public/identity/studio-32.png"
-        if identity.is_file():
-            self.logo = tk.PhotoImage(file=identity)
-            win.iconphoto(True, self.logo)
-            tk.Label(top, image=self.logo, bg=HEADER, borderwidth=0).pack(side="left", padx=(0, 10))
+        self.logo = set_window_icon(win)
+        tk.Label(top, image=self.logo, bg=HEADER, borderwidth=0).pack(side="left", padx=(0, 10))
         tk.Label(top, text="Alpha-Numerical Studio", bg=HEADER, fg=PAPER,
                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
         tk.Label(top, text="Studio Manager", bg=HEADER, fg="#cbdce9").pack(side="left", padx=2*SPACE)

@@ -3175,7 +3175,8 @@ export function Science({
                             run={job.run} revision={job.revision} artifact={result.source!.artifact} />
                         )}
                         {inResults && result.foam.wall && result.source && (
-                          <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series} />
+                          <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}
+                            onAnalyze={onAnalyze} />
                         )}
                       </PropertySection>
                     )}

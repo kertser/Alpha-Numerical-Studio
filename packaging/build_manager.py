@@ -1,4 +1,5 @@
 """Build unsigned private review installers from a committed tree. No TUF changes."""
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -90,12 +91,12 @@ def build(out):
         root = stage/"manager"
         root.mkdir()
         names = ["tools/"+name+".py" for name in ("development", "dev_manager", "install_review_manager",
-                 "install_review_service", "node_runtime", "start_manager", "tutorial_models", "review_updates", "verify_manager_slot")]
+                 "install_review_service", "node_runtime", "start_manager", "tutorial_models", "review_updates",
+                 "verify_manager_slot", "window_icon")]
         names += ["studio/__init__.py", "studio/core/__init__.py", "studio/core/update_repository.py",
                   "studio/core/solver_storage.py"]
-        names += ["web/"+name+".mjs" for name in ("desktop", "icon", "launch", "remote")]
-        names += ["LICENSE", "NOTICE.md", "web/public/identity/studio.ico", "web/public/identity/studio.svg",
-                  "web/public/identity/studio-32.png"]
+        names += ["web/"+name+".mjs" for name in ("desktop", "launch", "remote")]
+        names += ["LICENSE", "NOTICE.md", "studio/identity/studio.ico", "studio/identity/studio.png"]
         names += subprocess.check_output(
             ["git", "ls-tree", "-r", "--name-only", revision, "web/public/tutorials"], cwd=ROOT,
             text=True,
@@ -104,6 +105,13 @@ def build(out):
             path = root/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(subprocess.check_output(["git", "show", revision+":"+name], cwd=ROOT))
+        # An installed Linux launcher follows current/ across immutable slots, including older slots.
+        alias = root/"web/public/identity/studio.svg"
+        alias.parent.mkdir(parents=True, exist_ok=True)
+        png = base64.b64encode((root/"studio/identity/studio.png").read_bytes()).decode("ascii")
+        alias.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">'
+                         '<image width="512" height="512" xmlns:xlink="http://www.w3.org/1999/xlink" '
+                         f'xlink:href="data:image/png;base64,{png}"/></svg>\n', encoding="ascii")
         (root/"manager.revision").write_text(revision)
         with service.open("rb") as stream:
             checksum = hashlib.file_digest(stream, "sha256").hexdigest()

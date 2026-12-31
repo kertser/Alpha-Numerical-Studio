@@ -5,7 +5,8 @@ SetCompress off
 SetDatablockOptimize off
 Name "Alpha-Numerical Studio Manager (Review)"
 OutFile "${OUTPUT}"
-Icon "${PAYLOAD}/web/public/identity/studio.ico"
+!define MUI_ICON "${PAYLOAD}/studio/identity/studio.ico"
+!define MUI_UNICON "${MUI_ICON}"
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ANSManager-${VERSION}"
@@ -145,9 +146,10 @@ Section
   WriteRegStr HKCU "${ACTIVE}" "Previous" "$1"
   ClearErrors
   WriteRegStr HKCU "${ACTIVE}" "Current" "$INSTDIR"
-  CreateShortcut "$SMPROGRAMS\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\web\public\identity\studio.ico"
-  CreateShortcut "$DESKTOP\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\web\public\identity\studio.ico"
+  CreateShortcut "$SMPROGRAMS\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\studio\identity\studio.ico"
+  CreateShortcut "$DESKTOP\${LINK}" "$INSTDIR\python\pythonw.exe" '-I -B "$INSTDIR\tools\start_manager.py"' "$INSTDIR\studio\identity\studio.ico"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Studio Manager (Review ${VERSION})"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\studio\identity\studio.ico,0"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   IfErrors registrationFailed done
   registrationFailed:

@@ -13,6 +13,7 @@ import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCata
 import { sectionView, type SectionView } from './opticalGrid'
 import { PhotochemicalVolume } from './OpticalVolume'
 import { PhotochemicalForm } from './PhotochemicalForm'
+import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { AnalysisField, CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
@@ -51,6 +52,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'detector') return 'Detector signal'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
+  if (spec.kind === 'wall') return wallQuantity[spec.quantity]
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
   if (spec.exterior_tag && spec.source.field === 'scattered_phasor')
     return spec.directivity ? 'Scattering directivity' : 'Scattered pressure magnitude'
@@ -92,6 +94,9 @@ function failureText(reason: unknown) {
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
+    'wall-source-unavailable': 'This archived solution lacks native wall data.',
+    'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
+    'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
     'analysis-drop-start': 'Move the first sample inside both solutions to define the reference value.',
@@ -655,6 +660,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'wall' ? <WallAnalysisForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
@@ -906,6 +912,10 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       wavelengths_nm={report.wavelengths_nm} section={section} select={selectSection} />}
   </>
   if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
+  if (report.kind === 'wall') return <>
+    <div className="analysis-report-header"><h3>{wallQuantity[report.quantity]}</h3>{exports}</div>
+    <WallAnalysisPlot report={report} />
+  </>
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined
   const reference = report.kind === 'profile' ? report.reference : undefined

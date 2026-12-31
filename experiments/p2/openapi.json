@@ -3859,7 +3859,8 @@
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
-                "profile": "#/components/schemas/ProfileAnalysis"
+                "profile": "#/components/schemas/ProfileAnalysis",
+                "wall": "#/components/schemas/WallAnalysis"
               },
               "propertyName": "kind"
             },
@@ -3872,6 +3873,9 @@
               },
               {
                 "$ref": "#/components/schemas/CellAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/WallAnalysis"
               },
               {
                 "$ref": "#/components/schemas/IntegralAnalysis"
@@ -9144,7 +9148,8 @@
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
-                "profile": "#/components/schemas/ProfileAnalysis"
+                "profile": "#/components/schemas/ProfileAnalysis",
+                "wall": "#/components/schemas/WallAnalysis"
               },
               "propertyName": "kind"
             },
@@ -9157,6 +9162,9 @@
               },
               {
                 "$ref": "#/components/schemas/CellAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/WallAnalysis"
               },
               {
                 "$ref": "#/components/schemas/IntegralAnalysis"
@@ -10785,6 +10793,41 @@
           "law"
         ],
         "title": "VolumePhase",
+        "type": "object"
+      },
+      "WallAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "boundary": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Boundary",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "wall",
+            "title": "Kind",
+            "type": "string"
+          },
+          "quantity": {
+            "enum": [
+              "shear",
+              "y_plus"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "boundary",
+          "quantity"
+        ],
+        "title": "WallAnalysis",
         "type": "object"
       },
       "WindowIllumination": {

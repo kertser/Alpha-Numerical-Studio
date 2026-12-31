@@ -678,7 +678,7 @@ Type=Application
 Name=Alpha-Numerical Studio Manager
 Comment=Manage Alpha-Numerical Studio projects and connections
 Exec="{sys.executable}" "{script}"
-Icon={ROOT}/web/public/identity/studio.svg
+Icon={ROOT}/studio/identity/studio.png
 Terminal=false
 Categories=Science;Engineering;
 """)

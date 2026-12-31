@@ -1121,7 +1121,13 @@ export type Version51 = 1;
 export type Op87 = "evaluate-analysis";
 export type Project52 = string;
 export type Spec =
-  DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
+  | DetectorAnalysis
+  | ProfileAnalysis
+  | CellAnalysis
+  | WallAnalysis
+  | IntegralAnalysis
+  | PhotochemicalAnalysis
+  | DistributionAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1180,18 +1186,21 @@ export type Normal1 = 0 | 1 | 2;
 export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
 export type Percent = number;
 export type ThroughCell = number | null;
+export type Boundary = number;
+export type Kind10 = "wall";
+export type Quantity3 = "shear" | "y_plus";
 /**
  * @maxItems 512
  */
 export type Entities = number[];
-export type Kind10 = "integral";
+export type Kind11 = "integral";
 export type Level3 = "domain" | "boundary";
 export type MomentOriginM = [number | number, number | number, number | number] | null;
 export type Revolved = boolean;
 export type Boundaries = [number, ...number[]] | null;
 export type Conditions2 = string;
 export type DurationS2 = number;
-export type Kind11 = "photochemistry";
+export type Kind12 = "photochemistry";
 export type PhysicalSpectrum = boolean;
 export type ProfileSource1 = string;
 export type Reaction = string;
@@ -1199,7 +1208,7 @@ export type Species = string;
 export type Spectrum1 = string;
 export type UseBandCentres1 = boolean;
 export type Bins = number;
-export type Kind12 = "distribution";
+export type Kind13 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
 export type Version52 = 1;
@@ -1209,7 +1218,13 @@ export type Op88 = "save-analysis";
 export type Previous3 = number;
 export type Project53 = string;
 export type Spec1 =
-  DetectorAnalysis | ProfileAnalysis | CellAnalysis | IntegralAnalysis | PhotochemicalAnalysis | DistributionAnalysis;
+  | DetectorAnalysis
+  | ProfileAnalysis
+  | CellAnalysis
+  | WallAnalysis
+  | IntegralAnalysis
+  | PhotochemicalAnalysis
+  | DistributionAnalysis;
 export type Title = string;
 export type Version53 = 1;
 export type Analysis2 = string;
@@ -1258,7 +1273,7 @@ export type Artifact15 = string;
 export type Project60 = string;
 export type Run20 = string;
 export type Version61 = 1;
-export type Kind13 = string;
+export type Kind14 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project61 = string;
 export type Seq = number;
@@ -1326,7 +1341,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind14 = string;
+export type Kind15 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1406,7 +1421,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind15 = string;
+export type Kind16 = string;
 export type Title2 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2511,9 +2526,15 @@ export interface CellView {
   percent: Percent;
   through_cell?: ThroughCell;
 }
+export interface WallAnalysis {
+  boundary: Boundary;
+  kind: Kind10;
+  quantity: Quantity3;
+  source: AnalysisRun;
+}
 export interface IntegralAnalysis {
   entities: Entities;
-  kind: Kind10;
+  kind: Kind11;
   level: Level3;
   moment_origin_m?: MomentOriginM;
   revolved: Revolved;
@@ -2523,7 +2544,7 @@ export interface PhotochemicalAnalysis {
   boundaries?: Boundaries;
   conditions: Conditions2;
   duration_s: DurationS2;
-  kind: Kind11;
+  kind: Kind12;
   physical_spectrum: PhysicalSpectrum;
   profile_source: ProfileSource1;
   reaction: Reaction;
@@ -2534,7 +2555,7 @@ export interface PhotochemicalAnalysis {
 }
 export interface DistributionAnalysis {
   bins: Bins;
-  kind: Kind12;
+  kind: Kind13;
   source: AnalysisField;
   threshold?: Threshold;
   unit: Unit1;
@@ -2610,7 +2631,7 @@ export interface Artifact14 {
 }
 export interface Event {
   data: Data;
-  kind: Kind13;
+  kind: Kind14;
   producer: Producer;
   project: Project61;
   seq: Seq;
@@ -2674,12 +2695,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project62;
-  quantity: Quantity3;
+  quantity: Quantity4;
   revision: Revision15;
   run: Run21;
   study: Study20;
 }
-export interface Quantity3 {
+export interface Quantity4 {
   association: Association1;
   components: Components;
   configuration: Configuration;
@@ -2746,7 +2767,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind14;
+  kind: Kind15;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -2887,7 +2908,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind15;
+  kind: Kind16;
   title: Title2;
 }
 export interface CadEvaluation {

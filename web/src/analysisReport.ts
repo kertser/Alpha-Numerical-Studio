@@ -1,10 +1,11 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
+import type { WallAnalysisReport } from './WallAnalysis'
 
-export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -133,6 +134,7 @@ export type DirectivityReport = {
 export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
+  | WallAnalysisReport
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number
       resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } }
@@ -176,6 +178,20 @@ export function lineSummary(report: AnalysisReport) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'wall') {
+    const data = report.faces
+    const title = report.quantity === 'y_plus' ? 'Wall y+' : 'Shear magnitude (Pa)'
+    if (!data) return {
+      headings: ['Boundary', 'Statistic', title],
+      rows: Object.entries(report.statistics).map(([key, value]) => [report.boundary, key, value]),
+    }
+    return {
+      headings: ['Native face', 'Boundary', 'Centre X (m)', 'Centre Y (m)', 'Centre Z (m)',
+        'Measure (' + report.measure_unit + ')', title, 'Traction X (Pa)', 'Traction Y (Pa)', 'Traction Z (Pa)'],
+      rows: data.native_face.map((id, index) => [id, report.boundary, ...data.centre_m[index],
+        data.measure[index], data.values[index], ...data.traction_Pa[index]]),
+    }
+  }
   if (report.kind === 'directivity') return {
     headings: ['Angle (°)', 'Frequency (Hz)', 'Frame', 'X (m)', 'Y (m)', 'Z (m)', 'Amplitude (Pa)',
       'Reference (Pa)', 'Relative (dB)', 'Phasor SHA-256'],
@@ -278,7 +294,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 }
 
 function sources(report: AnalysisReport) {
-  if (report.kind === 'photochemistry' || report.kind === 'detector') return []
+  if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
@@ -290,7 +306,8 @@ function method(report: AnalysisReport) {
     report.uncertainty, 'Integrated amount ' + report.total_mol + ' mol. Optical standard error ' + report.se_mol +
     ' mol.', report.surface ? 'Surface mean ' + report.mean_mol_m2 + ' mol/m² over ' + report.surface.area_m2 +
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
-  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral') return report.method
+  if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
+      report.kind === 'integral' || report.kind === 'wall') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -315,6 +332,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, chart?: string
     : report.kind === 'photochemistry'
     ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
       `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
+    : report.kind === 'wall'
+    ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision} · Output ${escape(report.time_directory)}<br>` +
+      `Artifact <code>${escape(report.source.artifact)}</code><br>Wall faces SHA-256 <code>${escape(report.face_hash)}</code><br>` +
+      `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
     : [a, b].filter((s) => s !== undefined).map((s, i) =>
     `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
     `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
@@ -325,6 +346,9 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, chart?: string
         '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' :
     report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
     distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
+    '</table>' : report.kind === 'wall' ? `<h2>Wall ${report.boundary}</h2><p>${report.count} faces · ${report.measure} ${escape(report.measure_unit)}</p>` +
+    '<table>' + Object.entries(report.statistics).map(([name, value]) =>
+      '<tr><th>' + escape(name === 'mean' ? 'Weighted mean' : name) + '</th><td>' + escape(value) + ' ' + report.unit + '</td></tr>').join('') +
     '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
     lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
     lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
@@ -377,12 +401,17 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     const origin = report.kind === 'detector' ? ['Method', 'Run', 'Revision', 'Artifact', 'Calibration SHA-256',
       'Total (' + report.unit + ')', 'Standard error (' + report.unit + ')', 'Query JSON'] :
       report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
-      'Share SHA-256', 'Query JSON'] : ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
+      'Share SHA-256', 'Query JSON'] : report.kind === 'wall' ? ['Method', 'Run', 'Revision', 'Artifact',
+      'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256', 'Query JSON'] :
+      ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
     const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
       report.source.artifact, report.profile_hash, report.total, report.standard_error, JSON.stringify(spec)] :
       report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
-      report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] : [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
+      report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] :
+      report.kind === 'wall' ? [report.method, report.source.run, report.source.revision, report.source.artifact,
+      report.time_directory, report.face_hash, report.utility_hash, JSON.stringify(spec)] :
+      [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]
     if (report.kind === 'distribution') {

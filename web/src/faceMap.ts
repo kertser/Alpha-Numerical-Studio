@@ -7,6 +7,15 @@ export type FaceMesh = {
 export type Pose = { azimuth: number; elevation: number }
 export const initialPose = { azimuth: .66, elevation: .65 }
 
+export function facePose(mesh: FaceMesh, index: number): Pose {
+  const [, i, j, k] = mesh.faces[index]
+  const a = mesh.points[i], b = mesh.points[j], c = mesh.points[k]
+  const u = b.map((value, axis) => value - a[axis])
+  const v = c.map((value, axis) => value - a[axis])
+  const x = u[1]*v[2] - u[2]*v[1], y = u[2]*v[0] - u[0]*v[2], z = u[0]*v[1] - u[1]*v[0]
+  return Math.hypot(x,y,z) > 0 ? { azimuth: Math.atan2(x, -y), elevation: Math.atan2(z, Math.hypot(x,y)) } : initialPose
+}
+
 export function projectFaces(mesh: FaceMesh, pose: Pose, width: number, height: number) {
   const ids = new Int32Array(width * height)
   const shade = new Uint8Array(ids.length)

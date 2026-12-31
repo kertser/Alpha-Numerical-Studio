@@ -7,8 +7,9 @@ import { describe } from './ScientificChart'
 const palette = rgba(transfer('Viridis', undefined, 0, 1).stops)
 const width = 720, height = 304
 
-export function FacePicker({ mesh, selected, focus, highlight, toggle, density, initial, remember }: {
+export function FacePicker({ mesh, selected, focus, highlight, toggle, density, initial, orientTo, remember }: {
   initial?: Pose
+  orientTo?: Pose
   remember?: (pose: Pose) => void
   density?: { values: number[]; unit: string; label: string }
   mesh: FaceMesh
@@ -19,6 +20,7 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle, density, 
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [pose, setPose] = useState(initial || initialPose)
+  useEffect(() => { if (orientTo) setPose(orientTo) }, [orientTo])
   function orient(next: Pose) {
     setPose(next)
     remember?.(next)
@@ -39,9 +41,10 @@ export function FacePicker({ mesh, selected, focus, highlight, toggle, density, 
       const p = i*4
       if (density) {
         const k = 4 * Math.round(1023 * (limit ? density.values[id-1] / limit : 0))
-        image.data[p] = palette[k]
-        image.data[p+1] = palette[k+1]
-        image.data[p+2] = palette[k+2]
+        const activeEdge = id === focus && edge
+        image.data[p] = activeEdge ? 255 : palette[k]
+        image.data[p+1] = activeEdge ? 255 : palette[k+1]
+        image.data[p+2] = activeEdge ? 255 : palette[k+2]
       } else if (id === focus) {
         image.data[p] = 138+l
         image.data[p+1] = 56+l

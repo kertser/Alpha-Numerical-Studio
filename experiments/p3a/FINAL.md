@@ -21,7 +21,7 @@
 
 ![Three alpha studies on two backgrounds](evidence/final/symbols.png)
 
-A retains the open loop, folded sweep and yellow-to-violet field of the [owner source](../../web/public/identity/alpha-numerical-studio.jpeg). B has a softer terminal and C a split ink stroke. A kept the loop legible at 16 px with a consistent dark ground. The [shared vector](../../web/public/identity/studio.svg) supplies the header, favicon and Linux icon. Run **node web/icon.mjs** on a provisioned graphical Linux client to regenerate seven Windows ICO sizes from 16 to 256 px.
+A retains the open loop, folded sweep and yellow-to-violet field of the [owner source](../../web/public/identity/alpha-numerical-studio.jpeg). B has a softer terminal and C a split ink stroke. A kept the loop legible at 16 px with a consistent dark ground. The [P3A vector](studio-icon.svg) supplied that release's header, favicon and Linux icon. P3D uses the [approved PNG](../../studio/identity/studio.png) and [approved multi-resolution ICO](../../studio/identity/studio.ico).
 
 ## Rendering and transport
 

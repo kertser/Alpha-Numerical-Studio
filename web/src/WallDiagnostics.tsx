@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { AnalysisDraft } from './AnalysisWorkbench'
 import { csvCell } from './analysisReport'
 import { download } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
@@ -43,10 +44,11 @@ function wallName(row: WallBoundary) {
   return row.label ? `${row.label} · Boundary ${row.boundary}` : `Boundary ${row.boundary}`
 }
 
-export function WallDiagnostics({ report, source, transient }: {
+export function WallDiagnostics({ report, source, transient, onAnalyze }: {
   report: WallReport
   source: FieldSource
   transient: boolean
+  onAnalyze?: (draft: AnalysisDraft) => void
 }) {
   const [wall, setWall] = useState('')
   const [quantity, setQuantity] = useState<'shear_Pa' | 'y_plus'>('shear_Pa')
@@ -112,7 +114,14 @@ export function WallDiagnostics({ report, source, transient }: {
         formatEdge={value => describe(value) + unit} formatHeight={fraction => describe(100 * fraction) + '%'} />
       <small>{yPlus ? 'Dimensionless wall distance evaluated by the native turbulence model.'
         : 'Native stress projected onto the wall with the solver’s inward normal convention and converted using the archived fluid density.'}</small>
-      <div className="property-actions"><button type="button" onClick={exportSummary}>Export wall summary CSV</button></div>
+      <div className="property-actions">
+        {onAnalyze && <button type="button" onClick={() => onAnalyze({
+          title: `${label} · ${wallName(row)}`, evaluateOnOpen: true,
+          spec: { kind: 'wall', boundary: row.boundary, quantity: yPlus ? 'y_plus' : 'shear',
+            source: { run: source.run, revision: source.revision, artifact: source.artifact } },
+        })}>Inspect wall faces</button>}
+        <button type="button" onClick={exportSummary}>Export wall summary CSV</button>
+      </div>
     </div>
   </details>
 }

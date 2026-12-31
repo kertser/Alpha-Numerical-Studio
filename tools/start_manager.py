@@ -5,6 +5,7 @@ import os
 import re
 import runpy
 import sys
+import tkinter as tk
 from tkinter import messagebox
 
 tools = Path(__file__).resolve().parent
@@ -72,4 +73,15 @@ try:
         os.execv(str(executable), [str(executable), "-I", "-B", str(target/"tools/start_manager.py")])
     runpy.run_path(str(tools/"development.py"), run_name="__main__")
 except Exception as exc:
-    messagebox.showerror("Studio Manager", str(exc))
+    from window_icon import set_window_icon
+
+    parent = tk.Tk()
+    parent.withdraw()
+    try:
+        set_window_icon(parent)
+    except tk.TclError:
+        pass
+    try:
+        messagebox.showerror("Studio Manager", str(exc), parent=parent)
+    finally:
+        parent.destroy()

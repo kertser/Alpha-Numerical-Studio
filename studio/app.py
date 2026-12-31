@@ -143,9 +143,15 @@ def main(argv=None):
     warnings.filterwarnings("ignore", message=".*extract_surface.*")
     warnings.filterwarnings("ignore", message=".*Tight layout not applied.*")
     from PySide6.QtCore import QSettings, Qt
+    from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName(APP_NAME)
+    app.setOrganizationName(APP_ID)
+    app.setDesktopFileName(APP_SLUG)
+    icon = "studio.ico" if sys.platform == "win32" else "studio.png"
+    app.setWindowIcon(QIcon(str(Path(__file__).with_name("identity") / icon)))
     if update_failure:
         from PySide6.QtWidgets import QMessageBox
         dialog = QMessageBox(QMessageBox.Warning, APP_NAME, "The activated application failed verification.")
@@ -156,11 +162,6 @@ def main(argv=None):
         dialog.exec()
         if dialog.clickedButton() != original_button:
             return 1
-    from PySide6.QtGui import QIcon
-    app.setApplicationName(APP_NAME)
-    app.setOrganizationName(APP_ID)
-    app.setDesktopFileName(APP_SLUG)
-    app.setWindowIcon(QIcon(str(Path(__file__).with_name("brand.webp"))))
     from .ui import theme
     theme.apply(app)
     from .ui.main_window import MainWindow

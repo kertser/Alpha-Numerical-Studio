@@ -418,6 +418,21 @@ def record_native_wall_results(rows):
                               "Wall maps, time histories and replay for earlier archives remain open.")
 
 
+def record_wall_face_maps(rows):
+    row = rows["node:results.derived"]
+    row["implementation"] += ["studio/engineering/wall_results.py", "web/src/WallAnalysis.tsx"]
+    row["interaction"] += (" and experiments/p3d/design-review/wall-profile.png"
+                           " and experiments/p3d/design-review/wall-traction-map.png")
+    for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall",
+                "file:app/core/backends/openfoam/runner.py", "file:app/core/backends/openfoam/dicts.py"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Wall maps, time histories and replay for earlier archives remain open.",
+            "Saved wall analyses show planar face samples or 3D triangle maps of the final output. "
+            "An interactive map supports up to 24,000 faces on a selected wall. "
+            "Time histories and replay for earlier archives remain open.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1811,6 +1826,7 @@ def inventory(main, extended, baseline):
     record_result_figure(ledger["rows"])
     record_project_report(ledger["rows"])
     record_native_wall_results(ledger["rows"])
+    record_wall_face_maps(ledger["rows"])
     return ledger
 
 

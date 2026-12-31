@@ -24,6 +24,8 @@ assert package.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), pa
 assert package == dist.locate_file("studio/__init__.py").resolve()
 assert metadata.packages_distributions()["studio"] == [dist.metadata["Name"]]
 assert (package.parent / "brand.webp").is_file()
+assert (package.parent / "identity/studio.ico").is_file()
+assert (package.parent / "identity/studio.png").is_file()
 assert (package.parent / "core" / "optical_kernel.cpp").is_file()
 assert (package.parent / "core" / "solver_distributions.json").is_file()
 assert (package.parent / "core" / "cad" / "capacitance_two_balls.step").is_file()
