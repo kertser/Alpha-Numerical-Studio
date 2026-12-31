@@ -21,6 +21,7 @@ export type MeshArchiveReference = {
 }
 export type MeshComparisonReference = MeshArchiveReference & {
   metric: QualityMetric
+  nativeMesh?: 'OpenFOAM'
   cut?: Cut
   camera?: Camera
 }
@@ -55,6 +56,7 @@ export function restoreNativeMeshReference(saved: NativeMeshReference | undefine
 
 export function restoreMeshReference(saved: MeshComparisonReference | undefined, revision: number): MeshComparisonReference | undefined {
   if (!saved || !validMeshAddress(saved, revision) || !isQuality(saved.metric)) return
+  if (saved.nativeMesh !== undefined && (saved.nativeMesh !== 'OpenFOAM' || saved.metric === 'quality')) return
   const cut = saved.cut
   if (cut && (!Array.isArray(cut.normal) || cut.normal.length !== 3 || !cut.normal.every(Number.isFinite) ||
       Math.hypot(...cut.normal) < 1e-12 || !(cut.position > 0 && cut.position < 1) || cut.level != null)) return
@@ -91,7 +93,8 @@ export function qualityBin(id: QualityMetric, i: number): [string, string] {
 export function compatibleQuality(a: Manifest, b: Manifest) {
   if (!a.metrics || !b.metrics || a.project !== b.project || !a.component || a.component !== b.component ||
     !a.topology || a.topology !== b.topology || !a.meshFrame || a.meshFrame !== b.meshFrame ||
-    a.surface !== b.surface || a.elementOrder !== b.elementOrder || a.elementFamily !== b.elementFamily ||
+    a.surface !== b.surface || a.nativeMesh !== b.nativeMesh ||
+    a.elementOrder !== b.elementOrder || a.elementFamily !== b.elementFamily ||
     !isQuality(a.metric) || a.metric !== b.metric || !!a.cut !== !!b.cut) return false
   if (!a.cut) return true
   const x = a.metrics.sectionOffset, y = b.metrics.sectionOffset

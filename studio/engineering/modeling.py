@@ -620,12 +620,12 @@ def execute(service, db, cmd, head, state):
         from . import science
         if cmd.final_build:
             # This projection owns a decoded copy. Persist only with a validated edit.
-            prior = science.inspect(state, model, db)
+            prior = science.inspect(state, model, db, head)
             if prior["ready"] or prior["diagnostics"] not in (["prepare-required"], ["stale-geometry"]):
                 return prior
             science.prepare(state, model, service.cad.lookup(cmd.final_build, head))
-            return dict(science.inspect(state, model, db), pending_build=cmd.final_build)
-        return science.inspect(state, model, db)
+            return dict(science.inspect(state, model, db, head), pending_build=cmd.final_build)
+        return science.inspect(state, model, db, head)
     if cmd.op == "sample":
         from . import definitions
         require(state.get("science"), "prepare-required")

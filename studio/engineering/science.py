@@ -2972,12 +2972,13 @@ def output_schedule(model):
     return None
 
 
-def inspect(state, model, db):
+def inspect(state, model, db, revision):
     from . import jobs
     ids = state["ids"]
     runs = [dict(row) for row in db.execute(
         "SELECT run,rev,op,status,"
         "CASE WHEN json_valid(intent) THEN json_extract(intent,'$.requested') END AS requested,"
+        "CASE WHEN json_valid(intent) THEN json_extract(intent,'$.foam') END AS foam,"
         "CASE WHEN json_valid(intent) THEN json_extract(intent,'$.op') END AS operation "
         "FROM jobs ORDER BY rowid DESC"
     )]
@@ -3222,7 +3223,7 @@ def inspect(state, model, db):
         view["mesh_issue"] = exc.code
     if key:
         for row in db.execute("SELECT run,intent FROM jobs WHERE op='mesh' AND status='completed' ORDER BY rowid DESC"):
-            if decode(row["intent"])["mesh_key"] == key:
+            if decode(row["intent"]).get("mesh_key") == key:
                 view["mesh"] = row["run"]
                 if timed and view["time"].get("monitor_field"):
                     nodes = db.execute("SELECT json_extract(result, '$.mesh.nodes') FROM jobs WHERE run=?",
@@ -3234,9 +3235,9 @@ def inspect(state, model, db):
         if foam_study(model):
             from . import foam
             version = view["foam"]["version"]
-            view.update(mesh=None, mesh_issue=(
-                "The solve builds a Gmsh tetrahedral mesh and validates it with OpenFOAM."
-                if not planar else "OpenFOAM builds its block mesh during the solve."))
+            checked = db.execute("""SELECT run FROM jobs WHERE op='mesh' AND status='completed' AND rev=?
+                AND json_extract(intent, '$.foam_mesh_only') = 1 ORDER BY rowid DESC LIMIT 1""", (revision,)).fetchone()
+            view.update(mesh=checked["run"] if checked else None, mesh_issue=None)
             inst, label = foam.installation(version)
             view["solver"] = dict(solver="openfoam", profile=label, version=version, openmp_threads=1,
                                   binary=digest(Path(inst.bashrc).read_bytes()))
@@ -3345,6 +3346,10 @@ def inspect(state, model, db):
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     issue_refs = {}
     diagnostics = issues(state, projected, issue_refs)
+    if view.get("foam") and not view.get("solver"):
+        view["mesh_issue"] = "Check the study’s OpenFOAM Foundation installation in Solver Manager."
+    elif view.get("foam") and diagnostics:
+        view["mesh_issue"] = diagnostics[0]
     view.update(ready=True, extent=extent, inventory=scope["inventory"], topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
                 named={name: group for name, group in scope["named"].items()
                        if digest(state["selections"].get(name)) == group["origin"]},

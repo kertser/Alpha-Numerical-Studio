@@ -145,7 +145,7 @@ function MeshFaceMap({ report, view, fit, active, choose, name }: {
 
 export function MeshFaceRange({ client, source, name, unit, metric, boundary, initial, comparison, close }: {
   client: Client
-  source: FieldSource
+  source: Pick<FieldSource, 'run' | 'revision' | 'artifact'>
   name: string
   unit: string
   metric: 'angle' | 'skewness'
@@ -265,7 +265,7 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
       {error && <p role="alert">{error}</p>}
       {report && result && <small>Inclusive range {describe(result.range.minimum)+unit} to {
         (result.range.maximum === null ? 'unbounded' : describe(result.range.maximum)+unit)}
-        {' · Solution r'+revision+' · '+run.slice(0,8)}</small>}
+        {' · Mesh r'+revision+' · '+run.slice(0,8)}</small>}
       {comparison && <section className="face-range-comparison" aria-label="Native mesh comparison">
         <div className="face-range-actions">
           <button type="button" disabled={busy || !result || requested !== undefined}
@@ -275,10 +275,10 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
           {pinned && <button type="button" onClick={() => comparison.pin()}>Clear reference</button>}
           {!!report?.reference && <button type="button" disabled={busy} onClick={exportComparison}>Export range comparison CSV</button>}
         </div>
-        {pinned && <small>Sizing reference · Solution r{pinned.revision} · {pinned.run.slice(0,8)}
-          {!compatible && ' · Choose a solution with the same CAD component and topology.'}</small>}
+        {pinned && <small>Sizing reference · Mesh r{pinned.revision} · {pinned.run.slice(0,8)}
+          {!compatible && ' · Choose a mesh with the same CAD component and topology.'}</small>}
         {report?.reference_issue && <p role="status">{['analysis-source-unavailable','analysis-source-changed']
-          .includes(report.reference_issue.error) ? 'Check the reference solution and its archived revision.' : explain(report.reference_issue)}</p>}
+          .includes(report.reference_issue.error) ? 'Check the reference mesh and its archived revision.' : explain(report.reference_issue)}</p>}
         {report?.reference && <FaceComparison displayed={report} reference={report.reference} />}
       </section>}
       {report?.faces.length && chosen ? <>
@@ -328,8 +328,8 @@ function FaceComparison({ displayed, reference }: { displayed: FacePopulation; r
   const before = fraction(reference), after = fraction(displayed)
   const difference = before === null || after === null ? null : after-before
   return <PropertyFacts rows={[
-    ['Displayed solution r'+displayed.source.revision, count(displayed)],
-    ['Reference solution r'+reference.source.revision, count(reference)],
+    ['Displayed mesh r'+displayed.source.revision, count(displayed)],
+    ['Reference mesh r'+reference.source.revision, count(reference)],
     ...(difference === null ? [] : [['Change in selected share',
       (difference > 0 ? '+' : '')+describe(difference)+' percentage points'] as [string, string]]),
   ]} />

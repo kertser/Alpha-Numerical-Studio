@@ -1,7 +1,9 @@
 """Supervised Foundation flow with separate native and display fields."""
+import io
 import math
 from pathlib import Path
 import re
+import zipfile
 
 import numpy as np
 
@@ -11,7 +13,7 @@ from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
 from studio.core.backends.openfoam.polymesh import PolyMesh
-from studio.core.results import Solution
+from studio.core.results import Solution, Topology
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
 from . import cad, evidence, fields
@@ -322,6 +324,47 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
                 diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
                 verification="not evaluated", physical_validation="unknown"), blob
+
+
+def measure_mesh(intent, folder, cad_mesh=None):
+    """Seal the original cells and completed checkMesh log before any solve."""
+    from .cell_results import CELL_DATA
+
+    path = Path(folder)
+    root = path/"foam"
+    log = root/"log.checkMesh"
+    checks = mesh_check_summary(log)
+    require(checks, "openfoam-check-mesh-unavailable")
+    if cad_mesh is None:
+        mesh = PolyMesh(str(root))
+        connectivity = {"hexahedra": mesh.hexes}
+    else:
+        from studio.core.backends.openfoam.tetra import cells_from_mesh
+        mesh = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
+        connectivity = {"tetrahedra": mesh.cells}
+    topology_path = path/"mesh.npz"
+    topo = Topology(topology_path)
+    require(topo.sdim == (3 if cad_mesh is not None else 2) and topo.order == 1 and
+            sum(len(cells) for group in topo.bulk.values() for _, cells in group) == mesh.n_cells,
+            "mesh-mismatch")
+    raw_log = log.read_bytes()
+    require(digest(raw_log) == checks["log_hash"], "mesh-mismatch")
+    native = io.BytesIO()
+    np.savez_compressed(native, centres_m=mesh.cell_centres, points_m=mesh.points, **connectivity)
+    cells = native.getvalue()
+    archive = io.BytesIO(topology_path.read_bytes())
+    with zipfile.ZipFile(archive, "a", compression=zipfile.ZIP_DEFLATED) as sealed:
+        sealed.writestr(CELL_DATA, cells)
+        sealed.writestr("log.checkMesh", raw_log)
+    blob = archive.getvalue()
+    artifact = digest(blob)
+    source = {key: intent[key] for key in ("project", "revision", "run")}
+    source["artifact"] = artifact
+    return dict(artifact=artifact, execution="mesh-built", asset=dict(frame="Cartesian"),
+                mesh=dict(nodes=len(topo.nodes), elements=mesh.n_cells, order=topo.order,
+                          family="tetrahedron" if cad_mesh is not None else "quadrilateral"),
+                foam_mesh=dict(version=intent["profile"]["version"], source=source, cells=mesh.n_cells,
+                               mesh_check=checks, cell_hash=digest(cells))), blob
 
 
 def boundary_flow(mesh, conditions, time, pressure, dimension, rho):

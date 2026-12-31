@@ -12,7 +12,8 @@ export function useMeshReference(client: Client, rows: Row[] | undefined, layer:
   const [selection, select] = useState<string>()
   const id = selection ?? pinned?.run ?? ''
   const [reference, set] = useState<Reference>()
-  const choices = rows?.filter(r => r.op === 'mesh' && r.status === 'completed' && r.run !== layer.run)
+  const choices = rows?.filter(r => r.op === 'mesh' && r.status === 'completed' && r.run !== layer.run &&
+      !!r.foam === !!layer.nativeMesh)
     .map(({ run, rev }) => ({ run, rev })) ?? []
   if (pinned && pinned.run !== layer.run && !choices.some(item => item.run === pinned.run))
     choices.push({ run: pinned.run, rev: pinned.revision })

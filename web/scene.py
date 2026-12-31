@@ -313,9 +313,15 @@ def render_data(service: Service, request: Scene) -> bytes:
             topo = Topology(io.BytesIO(blob))
             if job["result"].get("asset", {}).get("frame"):
                 info["meshFrame"] = job["result"]["asset"]["frame"]
+            if job["intent"].get("foam_mesh_only"):
+                require(request.metric != "quality", "unsupported-mesh")
+                info["nativeMesh"] = "OpenFOAM"
         info["elementOrder"] = topo.order
         if topo.sdim == 2:
-            if {t for blocks in topo.bulk.values() for t, _ in blocks} == {10}:
+            types = {t for blocks in topo.bulk.values() for t, _ in blocks}
+            if types == {3}:
+                info["elementFamily"] = "quad4"
+            elif types == {10}:
                 info["elementFamily"] = "quad9"
         vector = None
         if source and topo.sdim == 3:
@@ -444,7 +450,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
             # Local corner hull for inspection only. No CAD picking or BC assignment.
-            quad = info.get("elementFamily") == "quad9"
+            quad = info.get("elementFamily") in ("quad4", "quad9")
             xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 and not quad else 4]] * topo.scale
             tri = np.array([[0, 1, 2], [0, 2, 3]]) if quad else np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
             face = np.arange(1, len(tri)+1)

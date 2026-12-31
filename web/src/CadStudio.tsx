@@ -211,6 +211,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [meshReference, pinMesh] = useState(() => restoreMeshReference(stored?.meshReference, initial.revision))
   const [nativeMeshReference, pinNativeMesh] = useState(() => restoreNativeMeshReference(stored?.nativeMeshReference, initial.revision))
   const [meshFollow, followMesh] = useState<{ run: string; navigation: number }>()
+  const [nativeMeshReview, reviewNativeMesh] = useState<string>()
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
   const [fieldPreferences, saveFieldPreferences] = useState(() => readFieldPreferences(stored?.fieldPreferences))
@@ -1803,10 +1804,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   function meshLayer(job: Job): Layer | undefined {
     if (job.status === 'completed' && job.intent.op === 'mesh' && job.result?.artifact)
       return { project: client.project, revision: job.revision, run: job.run, artifact: job.result.artifact,
+        nativeMesh: job.result.foam_mesh ? 'OpenFOAM' : undefined,
         topology: job.intent.topology, component: job.intent.component, source: null }
   }
   useEffect(() => {
-    if (!meshFollow || !meshReference || meshFollow.run !== info?.mesh || run !== meshFollow.run ||
+    if (!meshFollow || meshFollow.run !== info?.mesh || run !== meshFollow.run ||
         scientific?.area !== 'Mesh' || meshFollow.navigation !== navigationTick.current) return
     const request = new AbortController()
     client.query<Job>({ op: 'run', run: meshFollow.run }, request.signal).then(job => {
@@ -1815,11 +1817,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (layer) {
         showAsset(layer)
         activate('view')
+        if (job.result?.foam_mesh && nativeMeshReference?.filter &&
+          nativeMeshReference.topology === job.intent.topology &&
+          nativeMeshReference.component === job.intent.component)
+          reviewNativeMesh(job.run)
       }
       followMesh(undefined)
     }).catch(error => { if (!request.signal.aborted) issue(error) })
     return () => request.abort()
-  }, [client, info?.mesh, meshFollow, meshReference, run, scientific?.area])
+  }, [client, info?.mesh, meshFollow, nativeMeshReference, run, scientific?.area])
   async function submit(op: 'compute' | 'generate-mesh' | 'stop' | 'solve-sweep-case', index?: number) {
     if (!info || pending.current) return false
     if (op === 'compute' && solveIssue) {
@@ -1863,7 +1869,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (op !== 'stop' && navigationTick.current === navigation) {
         selectRun(response.run)
         if (op === 'compute') setAutoPlotRun(response.run)
-        if (op === 'generate-mesh' && meshReference?.topology === info.inventory && meshReference?.component === info.component)
+        if (op === 'generate-mesh' && (info.foam ||
+          (meshReference?.topology === info.inventory && meshReference?.component === info.component)))
           followMesh({ run: response.run, navigation })
       }
       if (op === 'solve-sweep-case') {
@@ -4428,7 +4435,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const workspaceActions: Record<string, string[]> = {
     Physics: ['add-physics-picker', 'add-coupling-picker', ...(info?.route === 'optics' ? [] : ['input-material']), 'mesh', 'preflight'],
     Materials: ['input-material', 'library', 'physics', 'mesh', 'preflight'],
-    Mesh: externalMesh ? ['preflight', 'solve', 'monitor'] :
+    Mesh: info?.route === 'optics' ? ['preflight', 'solve', 'monitor'] :
       ['generate', asset && !asset.source ? 'hide-mesh' : 'view-mesh', 'preflight', 'solve'],
     Study: [...(externalMesh ? [] : ['generate']), ...(info?.route === 'optics' ? [] : ['solver-settings']), 'solve', 'monitor', 'results'],
     Results: ['add-result', 'results', 'open-analysis', 'monitor', ...(!asset && lastResult ? ['restore-result-view'] : [])],
@@ -4438,7 +4445,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
   const referenceView = asset && !asset.source && asset.worst === undefined && asset.topology &&
-    meshReference?.topology === asset.topology && meshReference.component === asset.component ? {
+    meshReference?.topology === asset.topology && meshReference.component === asset.component &&
+    meshReference.nativeMesh === asset.nativeMesh ? {
       layer: { ...asset, metric: meshReference.metric, cut: meshReference.cut },
       camera: meshReference.camera,
     } : undefined
@@ -4454,7 +4462,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   ) : asset ? (
     <AssetView
       meshRuns={asset.source ? undefined : info?.runs}
-      meshReference={asset.source ? undefined : meshReference}
+      meshReference={!asset.source && meshReference?.nativeMesh === asset.nativeMesh ? meshReference : undefined}
       pinMesh={asset.source ? undefined : pinMesh}
       key={JSON.stringify([asset.run, asset.artifact, asset.worst, !!asset.source, plotVisit])}
       series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
@@ -4944,6 +4952,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 openSavedPlot={openSavedPlot}
                 circuitView={circuitView} saveCircuit={saveCircuit}
                 nativeMeshReference={nativeMeshReference} pinNativeMesh={pinNativeMesh}
+                nativeMeshReview={nativeMeshReview} closeNativeMeshReview={() => reviewNativeMesh(undefined)}
                 responseView={responseView} saveResponse={saveResponse}
                 projectTitle={projectTitle}
                 key={base + '/' + draftVersion + JSON.stringify(scientific)}

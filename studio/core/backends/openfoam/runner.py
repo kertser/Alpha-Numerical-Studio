@@ -405,6 +405,7 @@ class FoamStudy:
         """One component and study step: blockMesh, fields, solver, judge, solution folder."""
         from ...study_runner import StudyNotConverged, StudyRunError
         r, job = self.r, self.job
+        mesh_only = bool(r.study.meta.get("foam_mesh_only"))
         val = combo.get(pname) if pname else None
         case = os.path.join(folder, "foam")
         os.makedirs(case, exist_ok=True)
@@ -418,7 +419,7 @@ class FoamStudy:
             command = "blockMesh"
         rs_mesh = self._run(command, case, logs, job, total, step)
         if (rs_mesh.returncode != 0 or rs_mesh.fatal
-                or cad_mesh is not None and not any(line.strip() == "Mesh OK." for line in logs)):
+                or cad_mesh is not None and not mesh_only and not any(line.strip() == "Mesh OK." for line in logs)):
             with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                 f.write("\n".join(logs))
             msg = f"{step.label}: {command}: {fatal_message(rs_mesh) or 'mesh verification failed'}"
@@ -433,6 +434,12 @@ class FoamStudy:
         if un is not None and un["nFaces"]:
             msg = f"{step.label}: blockMesh left {un['nFaces']} boundary faces without a patch"
             raise StudyRunError(msg, "failed", folder, [msg])
+        topo, pmap = (cad_mesh, np.arange(len(pm.points))) if cad_mesh is not None else topology(pm, layout)
+        topo.comp_tag = comp.tag
+        topology_to_npz(topo, os.path.join(folder, "mesh.npz"))
+        if mesh_only:
+            r.folders.append(folder)
+            return
         specs = write_fields(P, pm, case, time_name(P.t0) if P.transient else "0")
         if P.nproc > 1:
             rs_dp = self._run("decomposePar -force", case, logs, job, total, step)
@@ -440,9 +447,6 @@ class FoamStudy:
                 with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                     f.write("\n".join(logs))
                 raise RuntimeError(f"{step.label}: decomposePar: {fatal_message(rs_dp) or 'failed'}")
-        topo, pmap = (cad_mesh, np.arange(len(pm.points))) if cad_mesh is not None else topology(pm, layout)
-        topo.comp_tag = comp.tag
-        topology_to_npz(topo, os.path.join(folder, "mesh.npz"))
         executable = self.inst.dialect.command(P)
         solver_cmd = mpi_command(executable, P.nproc)
         r.emit("message", f"{command}: {pm.n_cells} cells, {len(pm.points)} points; "

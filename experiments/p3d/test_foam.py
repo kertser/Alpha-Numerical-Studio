@@ -9,6 +9,7 @@ from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error, digest
 from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
+from web.scene import Scene, render_data
 
 
 @pytest.mark.parametrize("version", ["13", "14"])
@@ -32,6 +33,24 @@ def test_foam_channel(tmp_path, version):
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         assert view["solver"]["solver"] == "openfoam"
+        checked = None
+        if "checkMesh" in foam.binding(version)[1]:
+            preflight = run_job(a, "generate-mesh", component=view["component"])
+            artifact = preflight["result"]["artifact"]
+            checked = dict(run=preflight["run"], revision=preflight["revision"], artifact=artifact)
+            assert preflight["intent"]["op"] == "mesh" and a.science()["mesh"] == preflight["run"]
+            assert all(row["op"] == "mesh" for row in a.science()["runs"])
+            quality = a.call("cell-evaluation", **checked)
+            assert quality["count"] == 4000
+            assert quality["mesh_quality"]["check_mesh"]["status"] == "passed"
+            with pytest.raises(Error, match="native-cell-data-unavailable"):
+                a.call("cell-evaluation", **checked, expressions=["speed"])
+            blob = service.artifact(dict(version=1, project=service.project, run=preflight["run"], artifact=artifact))
+            with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+                assert digest(archive.read("log.checkMesh")) == quality["mesh_quality"]["check_mesh"]["log_hash"]
+                assert not any(name.endswith(".vtu") for name in archive.namelist())
+            request = Scene(version=1, project=service.project, op="scene", metric="edgeRatio", **checked)
+            assert b'"elementFamily":"quad4"' in render_data(service, request)
         job = run_job(a, "solve-foam", study=study)
     with Service(path) as service:
         a = Author(service)
@@ -68,7 +87,6 @@ def test_foam_channel(tmp_path, version):
         assert all("reconstruction" in f["layout"] for f in result["fields"])
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
-        from web.scene import Scene, render_data
         scene = render_data(service, Scene(**addr, op="scene", revision=job["revision"]))
         assert source["field_hash"].encode() in scene
         blob = service.artifact(addr)
@@ -110,6 +128,10 @@ def test_foam_channel(tmp_path, version):
         next_page = a.call("mesh-face-range", **face_query, region="internal", page=1)
         assert internal["count"] == next_page["count"] == 7780
         assert internal["cell_hash"] == info["cell_hash"]
+        if checked:
+            compared = a.call("mesh-face-range", **face_query, region="internal", reference=checked)
+            assert compared["reference"]["source"]["artifact"] == checked["artifact"]
+            assert compared["reference"]["count"] == internal["count"]
         assert len(internal["faces"]) == internal["page_size"] == len(next_page["faces"])
         assert {row["face"] for row in internal["faces"]}.isdisjoint(row["face"] for row in next_page["faces"])
         outside = a.call("mesh-face-range", **face_query, region="boundary")

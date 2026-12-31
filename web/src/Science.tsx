@@ -17,7 +17,7 @@ import { OutputProfiles } from './OutputProfiles'
 import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
-import { CellEvaluation } from './CellEvaluation'
+import { CellEvaluation, NativeMeshDiagnostics, type NativeMeshSource } from './CellEvaluation'
 import { WallDiagnostics, type WallReport } from './WallDiagnostics'
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
@@ -280,6 +280,12 @@ export type Job = {
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
+    foam_mesh?: {
+      version: string
+      cells: number
+      source: NativeMeshSource
+      mesh_check: { status: 'passed' | 'issues' }
+    }
     foam?: {
       rho?: number
       cell_hash?: string
@@ -361,6 +367,8 @@ type Props = {
   sizeNativeWall: (boundary: number) => void
   nativeMeshReference?: NativeMeshReference
   pinNativeMesh: (reference?: NativeMeshReference) => void
+  nativeMeshReview?: string
+  closeNativeMeshReview: () => void
   pick: (level: Target | 'object', ids: number[]) => void
   reviewed: boolean
   building: boolean
@@ -589,7 +597,7 @@ export function Science({
   actions,
   navigate,
   sizeNativeWall,
-  nativeMeshReference, pinNativeMesh,
+  nativeMeshReference, pinNativeMesh, nativeMeshReview, closeNativeMeshReview,
   pick,
   reviewed,
   building,
@@ -699,9 +707,9 @@ export function Science({
   const sampleRequest = useRef(0)
   const area = context.area
   const inResults = area === 'Results'
-  const meshArchive = area === 'Mesh' && !info.foam && info.route !== 'optics'
+  const meshArchive = area === 'Mesh' && info.route !== 'optics'
   const archived = inResults ? info.runs.filter((r) => r.status === 'completed' && r.op !== 'mesh')
-    : meshArchive ? info.runs.filter(r => r.op === 'mesh') : info.runs
+    : meshArchive ? info.runs.filter(r => info.foam ? r.foam : r.op === 'mesh' && !r.foam) : info.runs
   const run = (inResults || meshArchive) && !archived.some((r) => r.run === attemptedRun)
     ? ((meshArchive && archived.find(r => r.run === info.mesh)) || archived.find(r => r.rev === base) || archived[0])?.run || ''
     : attemptedRun
@@ -1329,6 +1337,7 @@ export function Science({
       artifact: result.source?.artifact || result.artifact!,
       topology: job.intent.topology,
       component: job.intent.component,
+      nativeMesh: result.foam_mesh ? 'OpenFOAM' : undefined,
       source: result.source || null,
       deformation: lessonShape,
       worst,
@@ -1957,7 +1966,8 @@ export function Science({
                         </label>
                         <small>
                           Smallest requested size wins. Global minimum and maximum still apply.{' '}
-                          {info.solver?.solver === 'openfoam' && !planar ? 'Compute in Study to check the refined mesh.' : 'Rebuild to see changes.'}
+                          {info.solver?.solver === 'openfoam' && !planar
+                            ? 'Build mesh to check the refined native mesh.' : 'Rebuild to see changes.'}
                         </small>
                       </>
                     )}
@@ -2711,7 +2721,7 @@ export function Science({
                     </button>
                   )
                 )}
-                {!axial && info.route === 'spf' && info.solve_scope?.interface !== 'spf' &&
+                {area === 'Study' && !axial && info.route === 'spf' && info.solve_scope?.interface !== 'spf' &&
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' || info.flow === 'rans' ? (
@@ -2929,7 +2939,7 @@ export function Science({
                 <p>
                   {meshReason(info.mesh_issue) ||
                     (info.mesh
-                      ? 'Compatible mesh available'
+                      ? info.foam ? 'Native mesh check available for this revision' : 'Compatible mesh available'
                       : 'No matching mesh · check geometry and size')}
                 </p>
                 {area === 'Study' && (
@@ -3199,6 +3209,22 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.foam_mesh && (
+                      <PropertySection title="OpenFOAM mesh check">
+                        <p role={result.foam_mesh.mesh_check.status === 'issues' ? 'alert' : undefined}>
+                          {result.foam_mesh.mesh_check.status === 'passed'
+                            ? 'OpenFOAM reported that the native mesh passed its checks.'
+                            : 'OpenFOAM reported mesh issues. Review the native diagnostics before solving.'}
+                        </p>
+                        <NativeMeshDiagnostics key={result.foam_mesh.source.run} client={client}
+                          review={nativeMeshReview === job.run} closeReview={closeNativeMeshReview}
+                          source={result.foam_mesh.source} comparison={job.intent.topology && job.intent.component ? {
+                            current: { run: job.run, revision: job.revision, artifact: result.foam_mesh.source.artifact,
+                              topology: job.intent.topology, component: job.intent.component },
+                            reference: nativeMeshReference, pin: pinNativeMesh,
+                          } : undefined} />
+                      </PropertySection>
+                    )}
                     {result.elmer_balance && <FlowBalance key={job.run} report={result.elmer_balance} transient={false}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.foam && (

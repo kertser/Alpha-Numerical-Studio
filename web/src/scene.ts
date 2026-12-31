@@ -206,6 +206,7 @@ export type Layer = {
   packet?: string
   topology?: string
   component?: string
+  nativeMesh?: 'OpenFOAM'
   project: string
   revision: number
   run: string | null
@@ -246,7 +247,7 @@ export type Manifest = Geometry &
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
-    elementFamily?: 'quad9'
+    elementFamily?: 'quad4' | 'quad9'
     plotEvaluation?: Evaluation
     deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number

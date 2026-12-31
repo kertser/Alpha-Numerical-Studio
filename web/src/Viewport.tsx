@@ -868,7 +868,8 @@ export function Viewport(props: Props) {
               : layer.run
                 ? layer.worst !== undefined
                   ? 'Cell inspection'
-                  : layer.optical ? 'Optical mesh' : 'Quadratic mesh'
+                  : layer.optical ? 'Optical mesh'
+                    : scene.nativeMesh ? 'OpenFOAM mesh' : scene.elementOrder === 1 ? 'Linear mesh' : 'Quadratic mesh'
                 : props.cad?.preview || 'Geometry'}{' '}
           </b>
           <span>

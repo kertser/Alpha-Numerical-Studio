@@ -42,6 +42,7 @@ export type Row = {
   status: string
   requested?: number | null
   operation?: string | null
+  foam?: 1 | null
   sweep?: { index: number; parameters: Record<string, string> }
   convergence?: string | null
   repairable?: boolean
@@ -155,6 +156,8 @@ export function explain(e: unknown) {
     return 'The archive has no valid physical faces in this part of the mesh.'
   if (p?.error === 'face-reference-geometry')
     return 'The reference must use the same CAD component and topology.'
+  if (p?.error === 'openfoam-check-mesh-unavailable')
+    return 'The selected OpenFOAM installation did not provide a complete checkMesh report. Check the native attempt and Foundation installation.'
   if (p?.error === 'conjugate-fluid-domain')
     return 'Select one fluid domain in a model with connected solid domains.'
   if (p?.error === 'conjugate-no-particles')

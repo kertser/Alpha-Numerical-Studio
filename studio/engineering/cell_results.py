@@ -260,7 +260,7 @@ def cell_section(xyz, cells, planar, view, values):
 
 
 def _sealed_data(result, blob):
-    foam = result.get("foam", {})
+    foam = result.get("foam_mesh") or result.get("foam", {})
     require("cell_hash" in foam, "native-cell-data-unavailable")
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         require(CELL_DATA in archive.namelist() and archive.getinfo(CELL_DATA).file_size <= 64 << 20,
@@ -281,7 +281,7 @@ def face_range(result, blob, selection, *, summary=False):
     """Isolate an inclusive range of recovered faces without reading the fluid fields."""
     require(selection.maximum is None or selection.maximum >= selection.minimum, "invalid-face-range")
     with _sealed_data(result, blob) as data:
-        foam = result["foam"]
+        foam = result.get("foam_mesh") or result["foam"]
         centers = _centres(data, foam["cells"])
         measures, _, _, _ = _geometry(data, centers)
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
@@ -293,13 +293,20 @@ def face_range(result, blob, selection, *, summary=False):
         require(len(first), "invalid-face-topology")
         measured = _face_metrics(data["points_m"], centers, cells, faces, first, per_cell, linear, second,
                                  selection=selection, summary=summary)
-    return dict(source=result["source"], cell_hash=foam["cell_hash"], **measured)
+    return dict(source=result.get("source") or foam["source"], cell_hash=foam["cell_hash"], **measured)
+
+
+def mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces):
+    return dict(check_mesh=foam.get("mesh_check"), edge_ratio=_edge_ratio(lengths, centers),
+                internal_faces=internal_faces, boundary_faces=boundary_faces,
+                measure_range=[float(measures.min()), float(measures.max())],
+                measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area")
 
 
 def evaluate(result, blob, expressions, view=None):
     """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
     with _sealed_data(result, blob) as data:
-        foam = result["foam"]
+        foam = result.get("foam_mesh") or result["foam"]
         count = foam["cells"]
         centers = _centres(data, count)
         measures, measure_unit, method, lengths = _geometry(data, centers)
@@ -309,6 +316,11 @@ def evaluate(result, blob, expressions, view=None):
             geometry = data["points_m"], data["hexahedra" if planar else "tetrahedra"]
         links = []
         internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
+        quality = mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces)
+        if "foam_mesh" in result:
+            require(not expressions and view is None, "native-cell-data-unavailable")
+            return dict(source=foam["source"], cell_hash=foam["cell_hash"], planar=planar, association="cell",
+                        count=count, mesh_quality=quality, measure_unit=measure_unit)
         available = {name: (data[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in data}
         velocity = data["velocity_m_s"]
         require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
@@ -366,11 +378,7 @@ def evaluate(result, blob, expressions, view=None):
     report = dict(source=result["source"], cell_hash=foam["cell_hash"], association="cell",
                   planar=planar, selection="all cells", measure=measure, measure_unit=measure_unit,
                   method=method, count=count, time_directory=foam["time_directory"],
-                  mesh_quality=dict(check_mesh=foam.get("mesh_check"),
-                                    edge_ratio=_edge_ratio(lengths, centers),
-                                    internal_faces=internal_faces, boundary_faces=boundary_faces,
-                                    measure_range=[float(measures.min()), float(measures.max())],
-                                    measure_basis="cell volume" if measure_unit == "m^3" else "in-plane cell area"),
+                  mesh_quality=quality,
                   quantities=[dict(symbol=k, unit=u, label=label, formula=formulas.get(k))
                               for k, (_, u, label) in available.items()],
                   quantile_method="Inverse empirical cumulative distribution weighted by native cell measure",

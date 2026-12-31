@@ -247,14 +247,18 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
     """Constant per-cell color on native boundary facets. No vertex averaging."""
     grid = topo.bulk_grid()
     planar = topo.sdim == 2
-    linear = planar and topo.order == 1
-    vtk_type, width, corners = (5, 3, 3) if linear else (22, 6, 3) if planar else (24, 10, 4)
-    if planar and not linear and set(grid.celltypes) == {28}:
-        vtk_type, width, corners = 28, 9, 4
-    require(set(grid.celltypes) == {vtk_type}, "unsupported-mesh")
+    linear = topo.order == 1
+    kinds = set(grid.celltypes)
+    if planar:
+        allowed = {5: (3, 3), 9: (4, 4)} if linear else {22: (6, 3), 28: (9, 4)}
+    else:
+        allowed = {10: (4, 4)} if linear else {24: (10, 4)}
+    require(len(kinds) == 1 and kinds <= allowed.keys(), "unsupported-mesh")
+    vtk_type, = kinds
+    width, corners = allowed[vtk_type]
     cell = grid.cell_connectivity.reshape(-1, width)[:, :corners]
     p = topo.nodes * topo.scale
-    edges = ([(0, 1), (1, 2), (2, 3), (3, 0)] if vtk_type == 28 else
+    edges = ([(0, 1), (1, 2), (2, 3), (3, 0)] if planar and corners == 4 else
              [(i, j) for i in range(corners) for j in range(i)])
     lengths = [np.linalg.norm(p[cell[:, i]]-p[cell[:, j]], axis=1) for i, j in edges]
     sizes = np.maximum.reduce(lengths)
@@ -318,11 +322,12 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
     if planar:
         require(mode != "boundary", "volume-required")
         values = {"quality": classes, "size": sizes, "domain": np.asarray(grid.cell_data["dom"])}[mode]
-        require(len(tri) == len(values)*(1 if linear else 8 if vtk_type == 28 else 4), "unsupported-mesh")
+        triangles_per_cell = {5: 1, 9: 2, 22: 4, 28: 8}[vtk_type]
+        require(len(tri) == len(values)*triangles_per_cell, "unsupported-mesh")
         return np.repeat(values, len(tri)//len(values)), stats
     if mode == "boundary":
         return face.astype(float), stats
-    boundary = topo.boundary_grid().cell_connectivity.reshape(-1,6)[:, :3]
+    boundary = topo.boundary_grid().cell_connectivity.reshape(-1, 3 if linear else 6)[:, :3]
     # Index only requested facets. At internal interfaces choose the incident
     # tetrahedron with worse quality. Keep each face's color discontinuous.
     wanted = {tuple(k): i for i,k in enumerate(np.sort(boundary,axis=1).tolist())}
@@ -335,4 +340,4 @@ def metrics(topo, tri, face, mode, quality_bins=None, quality_section=None):
                 owners[j] = i
     require((owners >= 0).all(), "missing-owner")
     values = {"quality":classes, "size":sizes, "domain":np.asarray(grid.cell_data["dom"])}[mode]
-    return np.repeat(values[owners],4), stats
+    return np.repeat(values[owners], 1 if linear else 4), stats

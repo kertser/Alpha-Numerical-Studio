@@ -45,18 +45,29 @@ def reservation(db, cmd, model, state):
                     component=scope["source"]["component"], policy="Rebuild and remesh the parameter case",
                     sweep=dict(index=cmd.case, parameters=trials[cmd.case], repair=revision),
                     **({"case_repair": repair} if repair else {}))
-    if cmd.op == "solve-foam":
+    if cmd.op == "solve-foam" or cmd.op == "generate-mesh" and science.foam_study(model):
         from . import foam
-        require(science.foam_study(model) and cmd.study == state["ids"][model.studies()[0].tag], "openfoam-required")
+        require(science.foam_study(model), "openfoam-required")
+        study = model.studies()[0]
+        study_id = state["ids"][study.tag]
+        component = state["ids"][model.component.tag]
+        mesh_only = cmd.op == "generate-mesh"
+        if mesh_only:
+            require(cmd.component == component, "wrong-component")
+        else:
+            require(cmd.study == study_id, "missing-study")
         problems = science.issues(state, model)
         require(not problems, "incomplete-model", diagnostics=problems)
-        study = model.studies()[0]
         tetrahedral = model.component.get("sdim") == "3D"
-        return dict(op="solve", study=cmd.study,
-                    profile=foam.binding(foam.study_version(study), foam.study_processes(study),
-                                         tetrahedral=tetrahedral)[1],
+        profile = foam.binding(foam.study_version(study), foam.study_processes(study),
+                               tetrahedral=tetrahedral)[1]
+        if mesh_only:
+            require(profile.get("checkMesh"), "openfoam-check-mesh-unavailable")
+        return dict(op="mesh" if mesh_only else "solve", study=study_id, profile=profile,
                     policy="Gmsh tetrahedra checked by OpenFOAM" if tetrahedral else "OpenFOAM blockMesh",
-                    inputs=science.evaluate(model), foam=True, component=state["ids"][model.component.tag], topology=science.current(state, model)["inventory"])
+                    inputs=science.evaluate(model), foam=True, component=component,
+                    topology=science.current(state, model)["inventory"],
+                    **({"foam_mesh_only": True} if mesh_only else {}))
     require(not science.foam_study(model), "independent-block-mesh")
     if cmd.op == "trace-rays":
         from . import optical

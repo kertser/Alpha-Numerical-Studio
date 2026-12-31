@@ -214,10 +214,10 @@ def perform(root, run, fds):
         if lost.is_set():
             raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
-        if intent["op"] == "mesh":
+        if intent["op"] == "mesh" and not foam_run:
             result, blob = native.record(mesh, folder, intent) if prepared else evidence.mesh_record(mesh, folder)
         else:
-            progress["phase"] = phase = "solving"
+            progress["phase"] = phase = "building" if intent.get("foam_mesh_only") else "solving"
             def observe(kind, payload):
                 # Copy on append. The supervisor snapshots progress on its existing heartbeat.
                 if not prepared:
@@ -251,6 +251,8 @@ def perform(root, run, fds):
                 cells, mesh = foam.prepare(root, model, state, fds)
                 if mesh is not None:
                     model.studies()[0].meta["foam_tetrahedral"] = True
+                if intent.get("foam_mesh_only"):
+                    model.studies()[0].meta["foam_mesh_only"] = True
             elif prepared:
                 from .science import bind_constants, solve_model, solve_scope
                 projected = solve_model(model)
@@ -280,8 +282,11 @@ def perform(root, run, fds):
                     raise StudyCancelled()
                 result, blob = optical.measure(model, intent, folder, solution, runner._stop, state["ids"])
             elif foam_run:
-                result, blob = foam.measure(model, intent, folder, solution, cells, mesh,
-                                            cancel=lambda: lost.is_set() or runner._stop.is_set())
+                if intent.get("foam_mesh_only"):
+                    result, blob = foam.measure_mesh(intent, solution, mesh)
+                else:
+                    result, blob = foam.measure(model, intent, folder, solution, cells, mesh,
+                                                cancel=lambda: lost.is_set() or runner._stop.is_set())
             elif prepared:
                 result, blob = native.measure(solution, model, mesh, execution, folder,
                                               cancel=lambda: lost.is_set() or runner._stop.is_set())

@@ -191,20 +191,32 @@ class Service(Workspace):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 row = jobs.get(db, cmd.run)
-                require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
+                intent = decode(row["intent"])
+                mesh_only = isinstance(cmd, (contracts.CellEvaluation, contracts.MeshFaceRange)) and intent.get("foam_mesh_only")
+                require(row["status"] == "completed" and (row["op"] == "solve" or mesh_only)
+                        and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
                 diffusion_state = None
                 face_reference = None
                 face_reference_issue = None
                 if isinstance(cmd, contracts.MeshFaceRange) and cmd.reference:
-                    from .analyses import verified_run
                     try:
-                        reference, blob, other = verified_run(db, cmd.reference, cmd.project)
-                        intent = decode(row["intent"])
+                        reference = jobs.get(db, cmd.reference.run)
+                        other = decode(reference["intent"])
+                        blob = reference["artifact"]
+                        require(other.get("project") == cmd.project and reference["status"] == "completed"
+                                and (reference["op"] == "solve" or other.get("foam_mesh_only"))
+                                and jobs.valid(reference), "unavailable")
+                        require(reference["rev"] == cmd.reference.revision and digest(blob) == cmd.reference.artifact,
+                                "artifact-mismatch")
+                        result = decode(reference["result"])
+                        source = result.get("source") or result.get("foam_mesh", {}).get("source", {})
+                        require(source.get("project") == cmd.project and source.get("artifact") == cmd.reference.artifact,
+                                "artifact-mismatch")
                         require(intent.get("topology") and intent.get("component") and
                                 intent["topology"] == other.get("topology") and intent["component"] == other.get("component"),
                                 "face-reference-geometry")
-                        face_reference = reference, blob
+                        face_reference = result, blob
                     except contracts.Error as exc:
                         face_reference_issue = exc.payload()
                 if isinstance(cmd, contracts.NodalStatistics) and cmd.field == "concentration":

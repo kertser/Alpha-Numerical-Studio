@@ -109,7 +109,7 @@ export function MeshFaceInspector({ geometry, name, value, unit, run, revision, 
         [name, value + unit],
         ['Adjacent cells', geometry.cells.map(cell => cell.cell).join(' · ')],
         ['Face centre (m)', geometry.centre_m.slice(0, geometry.planar ? 2 : 3).map(describe).join(', ')],
-        ['Source', 'Solution r' + revision + ' · ' + run.slice(0, 8)],
+        ['Source', 'Mesh r' + revision + ' · ' + run.slice(0, 8)],
         ...(geometry.offset_m != null && geometry.reference_m != null
           ? [['Skew offset / reference (m)', describe(geometry.offset_m) + ' / ' + describe(geometry.reference_m)] as [string, string]] : []),
       ]} />

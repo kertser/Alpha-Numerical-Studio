@@ -78,6 +78,7 @@ export function PlotControls({
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined
+  const quadrilateral = manifest?.elementFamily === 'quad4' || manifest?.elementFamily === 'quad9'
   const plotField = layer.mirrored ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
@@ -566,7 +567,7 @@ export function PlotControls({
               <option value="">Elements</option>
               {Object.entries(metricNames)
                 .filter(([key]) => (!planar || key !== 'boundary') && (planar || key !== 'angleSkew') &&
-                  (manifest?.elementFamily !== 'quad9' || key !== 'aspectRatio'))
+                  (!quadrilateral || key !== 'aspectRatio') && (!manifest?.nativeMesh || key !== 'quality'))
                 .map(([id, name]) => (
                   <option key={id} value={id}>
                     {isQuality(id) ? 'Quality · ' + name : name}
@@ -579,13 +580,13 @@ export function PlotControls({
             {m && (
               <span>
                 {m.nodes.toLocaleString()} nodes · {m.elements.toLocaleString()}{' '}
-                {manifest?.elementFamily === 'quad9'
-                  ? 'Quad9'
+                {quadrilateral
+                  ? (manifest?.elementOrder === 1 ? 'Quad4' : 'Quad9')
                   : planar
                     ? manifest?.elementOrder === 1
                       ? 'Tri3'
                       : 'Tri6'
-                    : 'Tet10'}{' '}
+                    : (manifest?.elementOrder === 1 ? 'Tet4' : 'Tet10')}{' '}
                 {!measure && <> · Longest corner edge {short(m.smallest)} – {short(m.largest)} m</>}
                 {measure && layer.cut && <> · {population.toLocaleString()} intersected</>}
                 {measure && layer.qualityBins && <> · {m.selectedElements.toLocaleString()} isolated</>}
@@ -630,7 +631,7 @@ export function PlotControls({
                   <button type="button" onClick={() => {
                     pinMesh({
                       run: layer.run!, revision: layer.revision, artifact: layer.artifact!, topology: manifest.topology!,
-                      component: manifest.component!, metric: measure, cut: layer.cut,
+                      component: manifest.component!, metric: measure, cut: layer.cut, nativeMesh: manifest.nativeMesh,
                     })
                     compare.select('')
                   }}>{meshReference?.run === layer.run ? 'Update rebuild reference' : 'Use as rebuild reference'}</button>
@@ -745,7 +746,7 @@ export function PlotControls({
               </small>
               <details className="qualitySection">
                 <summary>Quality statistics</summary>
-                <p>{qualityDescription(measure, planar, manifest?.elementFamily === 'quad9')} Dimensionless.
+                <p>{qualityDescription(measure, planar, quadrilateral)} Dimensionless.
                   {measure !== 'quality' && ' Check minSICN for inversion and curved elements.'}</p>
                 {m.qualityPercentiles && m.meanQuality != null && (
                   <p>

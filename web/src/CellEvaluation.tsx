@@ -1,5 +1,5 @@
 import { displayUnit } from './fieldCatalogue'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { download, explain, type Client } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { BinnedChart } from './ScientificChart'
@@ -12,6 +12,7 @@ import type { NativeMeshComparison } from './meshQuality'
 
 type Point = { value: number; cell: number; xyz_m: number[] }
 type Distribution = { edges: number[]; counts: number[] }
+export type NativeMeshSource = Pick<FieldSource, 'run' | 'revision' | 'artifact'>
 type FaceMetric = {
   undefined: number
   mean?: number
@@ -106,7 +107,11 @@ function evaluationFacts(row: Row): [string, string][] {
   return rows
 }
 
-function CellMeshQuality({ client, report, comparison }: { client: Client; report: Report; comparison?: NativeMeshComparison }) {
+type MeshQualityReport = Pick<Report, 'measure_unit' | 'mesh_quality'> & { source: NativeMeshSource }
+
+function CellMeshQuality({ client, report, comparison }: {
+  client: Client; report: MeshQualityReport; comparison?: NativeMeshComparison
+}) {
   if (!report.mesh_quality) return null
   const { measure_range, measure_basis, edge_ratio, check_mesh, internal_faces, boundary_faces } = report.mesh_quality
   const angle = check_mesh?.nonorthogonality
@@ -157,7 +162,7 @@ function CellMeshQuality({ client, report, comparison }: { client: Client; repor
 }
 
 function FaceSection({ client, faces, source, comparison, boundary = false }: {
-  client: Client; faces: FaceQuality; source: FieldSource; boundary?: boolean; comparison?: NativeMeshComparison
+  client: Client; faces: FaceQuality; source: NativeMeshSource; boundary?: boolean; comparison?: NativeMeshComparison
 }) {
   const title = boundary ? 'Boundary face quality' : 'Internal face quality'
   return (
@@ -186,7 +191,7 @@ function FaceSection({ client, faces, source, comparison, boundary = false }: {
 }
 
 function FaceMeasure({ client, metric, name, unit, description, source, boundary, kind, comparison }: {
-  client: Client; metric: FaceMetric; name: string; unit: string; description: string; source: FieldSource
+  client: Client; metric: FaceMetric; name: string; unit: string; description: string; source: NativeMeshSource
   boundary: boolean; kind: 'angle' | 'skewness'
   comparison?: NativeMeshComparison
 }) {
@@ -242,6 +247,50 @@ function MeshDistribution({ histogram, name, entity, unit = '' }: {
         caption={`${axis} · ${format(total)} valid ${entity}s`} formatEdge={value => measure(value) + unit} formatHeight={amount} />
     </details>
   )
+}
+
+export function NativeMeshDiagnostics({ client, source, comparison, review, closeReview }: {
+  client: Client; source: NativeMeshSource; comparison?: NativeMeshComparison
+  review: boolean; closeReview: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [report, setReport] = useState<MeshQualityReport>()
+  const [error, setError] = useState('')
+  const heading = useRef<HTMLElement>(null)
+  const { run, artifact, revision } = source
+  const reference = comparison?.reference
+  const filter = review && reference?.topology === comparison?.current.topology &&
+    reference?.component === comparison?.current.component ? reference?.filter : undefined
+  useEffect(() => { if (filter) setOpen(true) }, [filter])
+  useEffect(() => {
+    if (!open || report) return
+    const request = new AbortController()
+    setError('')
+    client.query<MeshQualityReport>({ op: 'cell-evaluation', run, artifact, revision }, request.signal)
+      .then(result => { if (!request.signal.aborted) setReport(result) })
+      .catch(reason => { if (!request.signal.aborted) setError(explain(reason)) })
+    return () => request.abort()
+  }, [client, open, report, run, artifact, revision])
+
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary ref={heading}>Native mesh quality</summary>
+    {open && !report && !error && <p role="status">Reading native mesh diagnostics…</p>}
+    {error && <p role="alert">{error}</p>}
+    {report && <>
+      <CellMeshQuality client={client} report={report} comparison={comparison} />
+      <button type="button" onClick={() => download(new Blob([JSON.stringify(report, null, 2)], {
+        type: 'application/json',
+      }), 'mesh-quality-' + source.run + '.json')}>Export mesh quality</button>
+    </>}
+    {filter && <MeshFaceRange client={client} source={source} metric={filter.metric} comparison={comparison}
+      boundary={filter.region === 'boundary'} unit={filter.metric === 'angle' ? '°' : ''} initial={filter.minimum}
+      name={filter.metric === 'angle' ? filter.region === 'boundary' ? 'Boundary alignment angle' : 'Non-orthogonality'
+        : filter.region === 'boundary' ? 'Boundary skewness' : 'Skewness'}
+      close={() => {
+        closeReview()
+        requestAnimationFrame(() => heading.current?.focus())
+      }} />}
+  </details>
 }
 
 export function CellEvaluation({
