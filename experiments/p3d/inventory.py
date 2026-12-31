@@ -377,6 +377,15 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_fluid_scope_results(rows):
+    for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes"
+        row["interaction"] += " and experiments/p3d/design-review/conjugate-streamlines.png"
+        row["limitation"] += (" Recover gradients and mechanical pressure only on the selected fluid body. "
+                              "Scoped comparisons require the same authored fluid geometry and membership.")
+
+
 def record_conjugate_plate(rows):
     for key in ("node:mp.nitf", "node:physics.ht", "node:ht.solid", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1757,6 +1766,7 @@ def inventory(main, extended, baseline):
     record_cyclone(ledger["rows"])
     record_field_focus(ledger["rows"])
     record_conjugate_plate(ledger["rows"])
+    record_fluid_scope_results(ledger["rows"])
     return ledger
 
 

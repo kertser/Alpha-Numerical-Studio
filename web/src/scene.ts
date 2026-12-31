@@ -15,6 +15,8 @@ export const velocityBackground = (name: string, section = false) =>
   ['pressure', 'total_pressure', 'dynamic_pressure', 'velocity', 'strain_rate', 'velocity_divergence', 'rotation_q',
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
   ['temperature', 'T', 'concentration', 'advective_rate', 'heat_advection', 'local_temperature_rate', 'material_temperature_rate'].includes(name)
+const fluidFields = ['pressure', 'velocity', 'total_pressure', 'dynamic_pressure', 'vorticity',
+  'strain_rate', 'velocity_divergence', 'rotation_q']
 
 export type Geometry = {
   project: string
@@ -588,11 +590,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       (m.fluidDomain !== undefined &&
         (!Number.isInteger(m.fluidDomain) || m.fluidDomain < 1 || m.surface !== 'domain' ||
           s.quantity.selection !== 'domain ' + m.fluidDomain ||
-          !['pressure', 'velocity'].includes(s.evaluation?.field ?? ''))) ||
+          !fluidFields.includes(s.evaluation?.field ?? ''))) ||
       (s.quantity.selection !== 'all domains' &&
         (m.surface !== 'domain' ||
           !/^domain [1-9][0-9]*$/.test(s.quantity.selection) ||
-          !['phil', 'phis', 'electrolyte_heat', 'pressure', 'velocity'].includes(s.evaluation?.field ?? s.quantity.field))) ||
+          !['phil', 'phis', 'electrolyte_heat', ...fluidFields].includes(s.evaluation?.field ?? s.quantity.field))) ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||
@@ -620,10 +622,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       ![0, 1, 2].includes(m.sectionVelocity.axis) || !m.volumeRange || !fixedSnapshot(s)))
     throw Error('Invalid section velocity')
   if (m.velocityHash !== undefined && (!/^[a-f0-9]{64}$/.test(m.velocityHash) ||
-      !fixedSnapshot(s) || m.mirrored || m.deformation || s.quantity.selection !== 'all domains' ||
-      (m.cut ? m.velocityHash !== m.sectionVelocity?.checksum || m.cut.level != null || !m.section || m.surface === 'domain' ||
+      !fixedSnapshot(s) || m.mirrored || m.deformation || (s.quantity.selection !== 'all domains' && m.fluidDomain === undefined) ||
+      (m.cut ? m.velocityHash !== m.sectionVelocity?.checksum || m.cut.level != null || !m.section ||
+        (m.surface === 'domain' && m.fluidDomain === undefined) ||
         !velocityBackground(s.evaluation?.field ?? s.quantity.field, true)
-        : m.surface !== 'domain' || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
+        : m.surface !== 'domain' || m.fluidDomain !== undefined || !velocityBackground(s.evaluation?.field ?? s.quantity.field))))
     throw Error('Invalid velocity projection')
   if (m.sectionFlux && (m.sectionVelocity || m.velocityHash || !s?.evaluation || !planarFlux(s.evaluation.field) ||
       !/^[a-f0-9]{64}$/.test(m.sectionFlux.checksum) || m.sectionFlux.checksum !== s.evaluation.checksum ||

@@ -1,6 +1,8 @@
 """Append-only display revisions, independent of numerical model revisions."""
 import math
 
+import numpy as np
+
 from . import fields, jobs
 from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require
 from .storage import event
@@ -46,24 +48,27 @@ def execute(db, cmd):
     require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
     result = jobs.display_result(row)
     topo, values, source = fields.projection(cmd, result, row["artifact"], cmd)
+    frame = fields.frame_result(result, cmd.frame)
+    record = next(item for item in frame["fields"] if item["name"] == cmd.field)
+    fluid = record["regions"][0] if fields.is_fluid_field(record) else None
     if cmd.display.plane and cmd.display.plane.level is not None:
-        require(topo.sdim == 3 and source["quantity"]["selection"] == "all domains" and
-                values.min() < cmd.display.plane.level < values.max(), "invalid-isosurface")
+        scoped = (values[np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[fluid]]))]
+                  if fluid is not None else values)
+        require(topo.sdim == 3 and (fluid is not None or source["quantity"]["selection"] == "all domains") and
+                scoped.min() < cmd.display.plane.level < scoped.max(), "invalid-isosurface")
     if cmd.display.divisions or cmd.display.flow:
-        frame = fields.frame_result(result, cmd.frame)
-        record = next(item for item in frame["fields"] if item["name"] == cmd.field)
         section = cmd.display.plane
         dimension = record["dimension"]
         require((dimension == 2 and not section) or
                 (dimension == 3 and section and section.level is None and not cmd.display.divisions),
                 "invalid-projection")
         if flow := cmd.display.flow:
-            vector = (fields.planar_velocity(frame, record["component"], dimension)
+            vector = (fields.planar_velocity(frame, record["component"], dimension, fluid_domain=fluid)
                       if fields.velocity_background(cmd.field, dimension) else
                       fields.planar_flux(frame, record["component"], cmd.field, dimension))
             require(vector and flow.checksum == vector["hash"]
                     and fields.fixed_snapshot(source)
-                    and source["quantity"]["selection"] == "all domains", "field-mismatch")
+                    and (fluid is not None or source["quantity"]["selection"] == "all domains"), "field-mismatch")
             query = NodalStatistics(**cmd.model_dump(include=set(NodalStatistics.model_fields)
                                                     - {"op", "field", "checksum"}),
                                     op="nodal-statistics", field=vector["name"], checksum=flow.checksum)

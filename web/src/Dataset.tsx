@@ -851,7 +851,8 @@ export function DatasetView({
     [
       nameOf(field),
       (field.layout === 'Elmer domain potential' ||
-        field.layout === 'Derived electrolyte domain heating') &&
+        field.layout === 'Derived electrolyte domain heating' ||
+        field.layout?.startsWith('Elmer fluid domain')) &&
         field.regions?.length &&
         `Domain ${field.regions.join(', ')}`,
     ]

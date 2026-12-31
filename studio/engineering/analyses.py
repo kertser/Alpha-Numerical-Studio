@@ -69,9 +69,10 @@ def comparison_basis(db, result, intent, address):
     # Pressure can depend on the run's gauge datum. Modal amplitudes are arbitrary.
     allowed = ("temperature", "displacement", "stress", "strain", "velocity", "concentration",
                "kinetic_energy", "dissipation_rate", "flux_density", "deflection", *DROPS, *RECOVERED)
+    fluid = fields.is_fluid_field(field)
     require(field["name"] in allowed
             and quantity["study"] != "eigen" and quantity["configuration"] == "undeformed"
-            and fields.selection(field) == "all domains", "analysis-comparison-basis")
+            and (fluid or fields.selection(field) == "all domains"), "analysis-comparison-basis")
     _, state = load(db, address.revision)
     model = domain.model_at(state)
     # Sweeps construct the mesh inside the worker. Older intents therefore
@@ -83,12 +84,20 @@ def comparison_basis(db, result, intent, address):
     component = domain.resolve(model, state["ids"], component_id)
     require(component.kind == "component", "analysis-comparison-basis")
     solid = component.child("physics.solid")
+    fluid_scope = None
+    if fluid:
+        geometry = result.get("sweep", {}).get("geometry") or state.get("science")
+        require(geometry and geometry.get("inventory") and len(field["regions"]) == 1,
+                "analysis-comparison-basis")
+        # Match the authored fluid geometry and membership. A new finite
+        # element mesh of the same body is evaluated on its own elements.
+        fluid_scope = (geometry["inventory"], field["regions"][0])
     # Compare in the same coordinate system and configuration. The native mesh
     # identity may vary, because each field is interpolated on its own elements.
     return (intent["study"], component_id, (intent.get("profile") or {}).get("solver"), component.get("sdim"),
             (solid.get("nlgeom"), solid.get("plane")) if solid else None,
             field["name"], field["unit"], field["association"], field.get("layout"), tuple(field["components"]),
-            quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"))
+            quantity["study"], quantity.get("time_s"), quantity.get("frequency_Hz"), fluid_scope)
 
 
 def references(db, cmd):

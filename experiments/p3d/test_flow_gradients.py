@@ -110,3 +110,41 @@ def test_mechanical_pressure_uses_all_components_and_archived_density():
     np.testing.assert_allclose(data["total_pressure"], [15, 29])
     sol.topo.bulk[2] = []
     assert not pressure_fields(sol, velocity, p)
+
+
+def test_fluid_recovery_ignores_solid_elements_at_shared_nodes():
+    from types import SimpleNamespace
+    from studio.engineering.fields import material_constant
+    from studio.engineering.flow_gradients import recover, pressure_fields
+
+    xyz = np.array([[0.,0,0], [1,0,0], [0,1,0], [0,0,1], [0,0,-1]])
+    block = SimpleNamespace(celltypes=np.array([10,10]), cell_connectivity=np.array([0,1,2,3,0,2,1,4]),
+                            cell_data={"dom": np.array([2,1])})
+    topo = SimpleNamespace(nodes=xyz, bulk={1: [], 2: []}, bulk_grid=lambda: block)
+    sol = SimpleNamespace(sdim=3, scale=1., topo=topo, moving=False, kind="study.stationary",
+                          meta={"physics":["spf","ht"], "var_domains":{"velocity":[2], "pressure":[2]}})
+    velocity = np.cross([2.,-1.,3.], xyz)
+    velocity[4] = 0
+    fields = recover(sol, velocity)
+    np.testing.assert_allclose(fields["vorticity"][:4], np.tile([4.,-2.,6.], (4,1)), atol=1e-12)
+    np.testing.assert_array_equal(fields["vorticity"][4], np.zeros(3))
+    deck = """Body 1
+  Target Bodies(1) = 1
+  Material = 1
+End
+Body 2
+  Target Bodies(1) = 2
+  Material = 2
+End
+Material 1
+  Density = Real 2700
+End
+Material 2
+  Density = Real 998.2
+End
+"""
+    sol.flow_density = material_constant(deck, "Density", domain=2)
+    assert sol.flow_density == 998.2 and material_constant(deck, "Density") is None
+    p = np.r_[[-1., 2., 3., 4.], 0.]
+    pressure = pressure_fields(sol, velocity, p)
+    np.testing.assert_allclose(pressure["total_pressure"]-p, .5*998.2*(velocity**2).sum(axis=1))

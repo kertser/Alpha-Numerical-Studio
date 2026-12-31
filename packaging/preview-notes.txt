@@ -1,3 +1,5 @@
 Set up stationary conjugate heat transfer with one laminar or Stokes fluid domain and connected solids in Elmer. Shared walls conduct heat and enforce no slip. Inspect heat reactions on prescribed-temperature faces or plot pressure and velocity on the fluid domain alone.
 
 The editable finned plate lesson includes a drilled aluminium base, two tapered fins and a shaped coolant passage. Compare through-thickness temperature, signed flow, mixed outlet temperature and the heat balance on two meshes.
+
+Inspect fluid-only vorticity, shear rate, divergence, Q and mechanical pressure from the conjugate result. Compare axial velocity across successive meshes and save a section with its in-plane streamline settings.

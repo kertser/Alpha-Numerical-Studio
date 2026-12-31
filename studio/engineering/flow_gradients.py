@@ -46,14 +46,22 @@ def cylindrical(gradient, radius, velocity):
     return result
 
 
+def fluid_domain(sol):
+    regions = sol.meta.get("var_domains", {}).get("velocity", ())
+    if len(regions) == 1 and sol.sdim == 3 and set(regions) < set(sol.topo.bulk):
+        return regions[0]
+    return None
+
+
 def recover(sol, velocity):
     """Fixed Elmer fields within one continuous fluid domain."""
     axial = sol.meta.get("axi")
+    region = fluid_domain(sol)
     if (sol.moving or axial and sol.sdim != 2 or sol.meta.get("backend") == "openfoam"
-            or sol.kind != "study.stationary" or len(sol.topo.bulk) != 1 or sol.sdim not in (2, 3)
+            or sol.kind != "study.stationary" or (len(sol.topo.bulk) != 1 and region is None) or sol.sdim not in (2, 3)
             or (sol.sdim == 2 and np.any(velocity[:, 2] != 0))):
         return {}
-    gradient = on_simplices(sol, velocity)
+    gradient = on_simplices(sol, velocity, domain=region)
     if gradient is None:
         return {}
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
@@ -132,7 +140,8 @@ def pressure_layout(sol):
 
 def pressure_fields(sol, velocity, pressure):
     density = getattr(sol, "flow_density", None)
-    if (density is None or not (0 < density < np.inf) or sol.moving or len(sol.topo.bulk) != 1
+    if (density is None or not (0 < density < np.inf) or sol.moving or
+            (len(sol.topo.bulk) != 1 and fluid_domain(sol) is None)
             or sol.kind != "study.stationary" or sol.meta.get("backend") == "openfoam"
             or "spf" not in sol.meta.get("physics", ()) or velocity.shape != (len(sol.topo.nodes), 3)
             or pressure.shape != (len(velocity),)):

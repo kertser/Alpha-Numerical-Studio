@@ -10,7 +10,7 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background
+from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background
 from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -319,11 +319,14 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad9"
         vector = None
         if source and topo.sdim == 3:
-            if fixed_snapshot(source) and source["quantity"]["selection"] == "all domains":
+            selection = source["quantity"]["selection"]
+            fluid_domain = (int(selection.split()[1]) if selection.startswith("domain ") and
+                            request.evaluation and request.evaluation.field in FLUID_FIELDS else None)
+            if fixed_snapshot(source) and (selection == "all domains" or fluid_domain is not None):
                 name = request.evaluation.field if request.evaluation else source["quantity"]["field"]
                 if request.planar_velocity and velocity_background(name, 3):
                     from studio.engineering.fields import planar_velocity
-                    vector = planar_velocity(frame, info["component"], 3)
+                    vector = planar_velocity(frame, info["component"], 3, fluid_domain=fluid_domain)
                 elif request.planar_flux and request.evaluation:
                     vector = planar_flux(frame, info["component"], name, 3)
                 if vector:
@@ -367,7 +370,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 if topo.sdim == 2:
                     keep = face == region
                 else:
-                    require(scope and request.evaluation and request.evaluation.field in ("pressure", "velocity"),
+                    require(scope and request.evaluation and request.evaluation.field in FLUID_FIELDS,
                             "field-mismatch")
                     faces = [b["number"] for b in scope["entities"]["boundary"] if region in b["up"]]
                     keep = np.isin(face, faces)

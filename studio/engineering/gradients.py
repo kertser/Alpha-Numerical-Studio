@@ -52,7 +52,7 @@ def recovered_gradient(nodes, cells, values):
     return total / weights[:, None, None]
 
 
-def on_simplices(sol, values):
+def on_simplices(sol, values, domain=None):
     grid = sol.topo.bulk_grid()
     if len(grid.celltypes) == 0 or len(grid.celltypes) > 150000:
         return None
@@ -62,11 +62,23 @@ def on_simplices(sol, values):
         return None
     nodes = sol.topo.nodes[:, :sol.sdim] * sol.scale
     cells = grid.cell_connectivity.reshape(-1, widths[kind])
+    ids = None
+    if domain is not None:
+        cells = cells[np.asarray(grid.cell_data["dom"]) == domain]
+        if not len(cells):
+            return None
+        ids, local = np.unique(cells, return_inverse=True)
+        cells = local.reshape(cells.shape)
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         try:
-            gradient = recovered_gradient(nodes, cells, values)
+            gradient = recovered_gradient(nodes[ids] if ids is not None else nodes, cells,
+                                          values[ids] if ids is not None else values)
         except np.linalg.LinAlgError:
             return None
-        if gradient is None:
+        if gradient is None or not np.isfinite(gradient).all():
             return None
-        return gradient if np.isfinite(gradient).all() else None
+        if ids is None:
+            return gradient
+        padded = np.zeros((len(nodes), *gradient.shape[1:]))
+        padded[ids] = gradient
+        return padded

@@ -17,6 +17,8 @@ from . import electric, flow_gradients, ion_flux, meridian, plate, quadrature, s
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
+FLUID_FIELDS = frozenset(("pressure", "velocity", *flow_gradients.PRESSURES, *flow_gradients.QUANTITIES))
+FLUID_LAYOUT = "Elmer fluid domain"
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
 # Native FluxSolver vectors, already scaled in physical SI units. A scalar
@@ -312,12 +314,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             layout = "Derived electrolyte domain heating"
         else:
             layout = "Elmer domain potential"
-    if name in ("pressure", "velocity") and name in sol.meta.get("var_domains", {}):
-        regions = sol.meta["var_domains"][name]
-        require(sol.sdim == 3 and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
+    if name in FLUID_FIELDS and (region := flow_gradients.fluid_domain(sol)) is not None:
+        regions = [region]
         mask = sol._node_mask("domain", regions)
         require(mask is not None and np.all(array[~mask] == 0), "field-mismatch")
-        layout = "Elmer fluid domain"
+        layout = FLUID_LAYOUT if layout == "native" else FLUID_LAYOUT + " · " + layout
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=regions, coordinates="Cartesian", frame=frame,
@@ -335,15 +336,17 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     return (validated, array) if with_array else validated
 
 
-SCOPED_FIELDS = {"Elmer domain potential", "Derived electrolyte domain heating", "Elmer fluid domain"}
+def is_fluid_field(record):
+    return record["name"] in FLUID_FIELDS and record.get("layout", "").startswith(FLUID_LAYOUT)
 
 
 def selection(record):
-    return "domain "+str(record["regions"][0]) if record.get("layout") in SCOPED_FIELDS else "all domains"
+    scoped = is_fluid_field(record) or record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating")
+    return "domain "+str(record["regions"][0]) if scoped else "all domains"
 
 
 def field_nodes(sol, record):
-    if record.get("layout") in SCOPED_FIELDS:
+    if selection(record) != "all domains":
         indices = np.flatnonzero(sol._node_mask("domain", record["regions"]))
         require(len(indices) > 0, "field-mismatch")
         return indices
@@ -496,11 +499,12 @@ def solution_archive(blob, source):
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             sol.plate_material = plate.material(
                 archive.read(sif).decode("utf-8", errors="replace"), material_constant)
+        fluid = flow_gradients.fluid_domain(sol)
         if (sol.kind in ("study.stationary", "study.time") and "spf" in sol.meta.get("physics", ())
-                and sol.meta.get("backend") != "openfoam" and len(sol.topo.bulk) == 1
+                and sol.meta.get("backend") != "openfoam" and (len(sol.topo.bulk) == 1 or fluid is not None)
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
-            sol.flow_density = material_constant(deck, "Density")
+            sol.flow_density = material_constant(deck, "Density", domain=fluid)
             if set(sol.meta["physics"]) == {"tds", "spf"}:
                 lines = {line.strip() for line in deck.splitlines()}
                 galerkin = ({'Procedure = "ModelPDE" "AdvDiffSolver"',
@@ -542,10 +546,19 @@ def acoustic_density(deck):
     return material_constant(deck, "Density")
 
 
-def material_constant(deck, name, *, positive=True):
-    if len(re.findall(r"(?im)^[ \t]*Material[ \t]+\d+[ \t]*\r?$", deck)) != 1:
-        return None
-    blocks = re.findall(r"(?ims)^[ \t]*Material[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
+def material_constant(deck, name, *, positive=True, domain=None):
+    number = r"\d+"
+    if domain is not None:
+        body_blocks = re.findall(r"(?ims)^[ \t]*Body[ \t]+\d+[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
+        owners = [body for body in body_blocks
+                  if re.search(rf"(?im)^[ \t]*Target Bodies\(1\)[ \t]*=[ \t]*{domain}[ \t]*\r?$", body)]
+        if len(owners) != 1:
+            return None
+        refs = re.findall(r"(?im)^[ \t]*Material[ \t]*=[ \t]*(\d+)[ \t]*\r?$", owners[0])
+        if len(refs) != 1:
+            return None
+        number = refs[0]
+    blocks = re.findall(rf"(?ims)^[ \t]*Material[ \t]+{number}[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
     if len(blocks) != 1 or len(re.findall(rf"(?im)^[ \t]*{name}\b", blocks[0])) != 1:
         return None
     entries = re.findall(rf"(?im)^[ \t]*{name}[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", blocks[0])
@@ -732,7 +745,7 @@ def flow_catalogue(result, blob, seal):
     if source.get("quantity", {}).get("study") != "stationary":
         return [], None
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
-                 and f["layout"] == "native" and f["components"] == XYZ and len(f["regions"]) == 1), None)
+                 and f["layout"] in ("native", FLUID_LAYOUT) and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
         if any(len(f["regions"]) == 1 and (
                 (f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
@@ -750,6 +763,7 @@ def flow_catalogue(result, blob, seal):
     with solution_archive(blob, source) as sol:
         actual, velocity = field_record(sol, "velocity", base["component"], with_array=True)
         require(actual == base, "field-mismatch")
+        fluid_label = FLUID_LAYOUT + " · " if is_fluid_field(base) else ""
         if "spf" in sol.meta.get("physics", ()):
             p = next((f for f in result["fields"] if f["name"] == "pressure"), None)
             if p:
@@ -758,9 +772,9 @@ def flow_catalogue(result, blob, seal):
                 for key, values in flow_gradients.pressure_fields(sol, velocity, pressure).items():
                     alias, unit, components = POINT[key]
                     record = dict(p, name=key, alias=alias, unit=unit, components=components,
-                                  layout=flow_gradients.pressure_layout(sol), hash=digest(values.astype("<f8").tobytes()))
+                                  layout=fluid_label+flow_gradients.pressure_layout(sol), hash=digest(values.astype("<f8").tobytes()))
                     validate(record, values, len(velocity))
-                    records.append((record, summary(values, record)))
+                    records.append((record, summary(values, record, field_nodes(sol, record))))
             if p and sol.sdim == 2:
                 scalar = next((f for f in result["fields"] if f["name"] in ("concentration", "temperature")), None)
                 transported = {}
@@ -776,10 +790,10 @@ def flow_catalogue(result, blob, seal):
         records.extend(transport_records(sol, result))
         for key, values in flow_gradients.recover(sol, velocity).items():
             alias, unit, components = POINT[key]
-            record = dict(base, name=key, alias=alias, unit=unit, layout=gradient_layout(sol), components=components,
+            record = dict(base, name=key, alias=alias, unit=unit, layout=fluid_label+gradient_layout(sol), components=components,
                           hash=digest(values.astype("<f8").tobytes()))
             validate(record, values, len(velocity))
-            records.append((record, summary(values, record)))
+            records.append((record, summary(values, record, field_nodes(sol, record))))
     with _vector_lock:
         _vector_catalogues[seal] = encode([records, balance])
         if len(_vector_catalogues) > 8:
@@ -996,9 +1010,11 @@ def velocity_background(name, dimension):
         dimension in (2, 3) and name in ("temperature", "T", "concentration", "advective_rate", "heat_advection", *thermal.TEMPORAL))
 
 
-def planar_velocity(frame, component, dimension=2):
+def planar_velocity(frame, component, dimension=2, fluid_domain=None):
+    layout = FLUID_LAYOUT if fluid_domain is not None else "native"
     return next((r for r in frame.get("fields", []) if r["name"] == "velocity" and
-                 r["layout"] == "native" and r["dimension"] == dimension and r["components"] == ["x", "y", "z"]
+                 r["layout"] == layout and r["dimension"] == dimension and r["components"] == XYZ
+                 and (fluid_domain is None or r["regions"] == [fluid_domain])
                  and r["unit"] == "m/s" and r["component"] == component), None)
 
 
@@ -1728,7 +1744,7 @@ def integration_scope(sol, record, xyz=None):
     restricted = selection(record) != "all domains"
     domains = record["regions"] if restricted else sol.topo.bulk
     boundaries = [] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0)
-    if record["layout"] == "Elmer fluid domain":
+    if is_fluid_field(record):
         mask = sol._node_mask("domain", domains)
         boundaries = [int(i) for i, groups in sorted(sol.topo.bnd.items())
                       if i > 0 and all(mask[cells].all() for _, cells in groups)]
@@ -1811,7 +1827,7 @@ def boundary_transport(sol, record, column, spec, result):
         return
     velocity = next((item for item in frame_result(result, spec.source.frame)["fields"]
                      if item["name"] == "velocity" and item["unit"] == "m/s"
-                     and item["layout"] in ("native", "Elmer fluid domain") and item["components"] == XYZ
+                     and item["layout"] in ("native", FLUID_LAYOUT) and item["components"] == XYZ
                      and item["component"] == record["component"] and item["mesh"] == record["mesh"]
                      and item["native"] == record["native"]), None)
     if velocity is None:
@@ -1819,7 +1835,7 @@ def boundary_transport(sol, record, column, spec, result):
     actual, values = field_record(sol, "velocity", record["component"], frame=spec.source.frame or 0, with_array=True)
     require(velocity == actual, "field-mismatch")
     blocks = [block for entity in sorted(set(spec.entities)) for block in sol.topo.bnd.get(entity, ())]
-    support = sol._node_mask("domain", actual["regions"]) if actual["layout"] == "Elmer fluid domain" else None
+    support = sol._node_mask("domain", actual["regions"]) if is_fluid_field(actual) else None
     port = port_flux(sol.topo.nodes * sol.scale, blocks, column, values, support=support)
     if port is not None:
         mixed, flux = port.pop("mixed"), port.pop("flux")
@@ -1832,7 +1848,7 @@ def normal_rate(sol, record, array, ids, revolved):
     units = {"electric_displacement": "C", "conduction_current": "A", "electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
              **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
     transient = sol.kind == "study.time" and record["name"] in (*ion_flux.QUANTITIES, "velocity")
-    scoped = record["layout"] == "Elmer fluid domain"
+    scoped = is_fluid_field(record)
     if (record["name"] not in units or (sol.kind != "study.stationary" and not transient) or sol.moving
             or (len(sol.topo.bulk) != 1 and not scoped) or record["components"] != XYZ):
         return
