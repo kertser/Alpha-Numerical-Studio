@@ -352,6 +352,19 @@ def display_result(row):
                     entry.setdefault("projections", {})[field["name"]] = projections
     if row["op"] == "solve":
         from .fields import quantity_names
+        # A native scalar already seals the exact column used by playback.
+        for entry in frames:
+            for field in entry.get("fields", ()):
+                if (field.get("layout") != "native" or field.get("association") != "point" or field.get("components")
+                        or field.get("study") not in ("study.time", "study.freq")):
+                    continue
+                name = field["name"]
+                extrema = entry.get("statistics", {}).get(name, {}).get(name)
+                if extrema:
+                    entry.setdefault("projections", {}).setdefault(name, {})[name] = {
+                        "derived": False, "hash": field["hash"],
+                        "minimum": extrema["minimum"], "maximum": extrema["maximum"],
+                    }
         for dataset in [result, *frames]:
             options = {f["name"]: quantity_names(f) for f in dataset.get("fields", ())
                        if f.get("association") == "point" and f.get("components")}

@@ -259,6 +259,7 @@ type HeatReaction = { boundaries: number[]; outward_W: number }
 type SubmittedSchedule = {
   label: string; field: string; level: string; entities: number[]; table: string; unit: string
   samples: [number, number][]; checksum: string
+  species?: string
 }
 export type Job = {
   attempt: string
@@ -1759,7 +1760,7 @@ export function Science({
             {form || def ? (
               <>
                 <div className="row">
-                  <h3>{spec?.title || 'Definition'}</h3>
+                  <h3>{spec?.kind === 'tds.reac' && info.species ? 'Volumetric source' : spec?.title || 'Definition'}</h3>
                   <button style={{ marginLeft: 'auto' }} aria-label="Close editor" onClick={cancel}>
                     ×
                   </button>
@@ -2013,8 +2014,12 @@ export function Science({
                       ? `Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same ${planar ? 'edges' : 'faces'}. The potential gradient drives migration without feedback from the species.`
                       : spec.variant?.startsWith('flow_')
                         ? 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
-                        : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}
+                        : info.species ? 'Set the diffusivity for this species. Independent diffusion uses SUPG and zero velocity.'
+                          : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}
                   </p>
+                )}
+                {spec?.kind === 'tds.reac' && info.species && (
+                  <p>Enter a volumetric source for this species and set the first-order rate constant to zero.</p>
                 )}
                 {spec?.kind.endsWith('.init') && (
                   <p>All domains · {['ec.init', 'es.init'].includes(spec.kind)
@@ -2783,7 +2788,7 @@ export function Science({
             ) : (
               <>
                 {info.species && area === 'Physics' && (!context.family || context.family === 'tds') && (
-                  <p>Stationary diffusion in one domain. Each species has its own diffusivity and boundary conditions.</p>
+                  <p>Each species has its own diffusivity and boundary conditions in the shared domain.</p>
                 )}
                 <div className="cadPalette">
                   {visibleActions
@@ -3985,15 +3990,16 @@ function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
   if (!schedules?.length) return null
   return <PropertySection title={title}>
     {schedules.map(law => <details key={law.checksum}>
-      <summary>{law.label} · {law.field}</summary>
+      <summary>{law.species && law.species + ' · '}{law.label} · {law.field}</summary>
       <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
       <Graph name={law.field} argument="Time" knots format={format}
         plot={{ x: law.samples.map(row => row[0]), y: law.samples.map(row => row[1]), x_unit: 's', y_unit: law.unit }} />
       <button type="button" onClick={() => download(new Blob([
-        ['time_s,value,unit,schedule_sha256,artifact_sha256',
-          ...law.samples.map(([time, value]) => [time, value, law.unit, law.checksum, artifact].join(',')),
+        [(law.species ? 'species,' : '') + 'time_s,value,unit,schedule_sha256,artifact_sha256',
+          ...law.samples.map(([time, value]) =>
+            [...(law.species ? [law.species] : []), time, value, law.unit, law.checksum, artifact].join(',')),
         ].join('\n'),
-      ], {type: 'text/csv'}), kind + '-schedule-' + law.table + '.csv')}>Export table CSV</button>
+      ], {type: 'text/csv'}), [kind, 'schedule', law.species, law.table].filter(Boolean).join('-') + '.csv')}>Export table CSV</button>
     </details>)}
   </PropertySection>
 }

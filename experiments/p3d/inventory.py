@@ -1848,8 +1848,18 @@ def record_independent_species(rows):
             "experiments/p3d/design-review/independent-species-input.png, independent-species-result.png")
         row["limitation"] += (
             " Two independent species with separate diffusivities, concentration and inward flux conditions "
-            "in one stationary planar or 3D Elmer domain. Both concentration fields are archived."
-            " Transient multispecies, convection, migration and coupled reaction laws remain open."
+            "in one planar or 3D Elmer domain. Both concentration fields are archived."
+            " Multispecies convection, migration and coupled reaction laws remain open."
+        )
+    for key in (*keys, "node:tds.init", "node:tds.reac", "feature:tds.init", "feature:tds.reac"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/independent-species-time.png")
+        row["limitation"] += (
+            " Independent transient diffusion uses separate initial concentrations, prescribed concentration, "
+            "inward flux and volumetric sources with a zero first-order rate constant. "
+            "Time tables and fields carry the species identity."
         )
 
 

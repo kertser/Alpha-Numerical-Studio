@@ -20113,8 +20113,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png and experiments/p3d/design-review/gas-mixer-cut.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_port_temperature.py and web/src/transport.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/advective-flow.png and experiments/p3d/design-review/gas-mixer-cut.png and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20130,7 +20130,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Advective molar flow uses matching archived velocity on a single supporting plane of a fixed 3D mesh with straight-sided triangular faces. Excludes diffusion and migration. Y-junction with two pressure feeds and one passive tracer under stationary laminar flow. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:tds.init": {
    "main": {
@@ -20165,15 +20165,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT or decay",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT or decay and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:tds.reac": {
    "main": {
@@ -20220,8 +20220,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20229,7 +20229,7 @@
     "web/src/Science.tsx",
     "studio/engineering/native.py"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:tds.nf": {
    "main": {
@@ -20292,8 +20292,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20302,7 +20302,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:tds.flux": {
    "main": {
@@ -20373,8 +20373,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20383,7 +20383,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:tds.esc": {
    "main": {
@@ -20627,8 +20627,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_meridian_transport.py and experiments/p3d/test_engineering_tutorials.py::test_ion_throat and experiments/p3d/test_transient_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or decay or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/transport-ports.png and experiments/p3d/design-review/ion-throat.png and experiments/p3d/design-review/solute-section.png, mixer-transfer.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -20642,7 +20642,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Also planar, radial and 3D transient species decay and 3D laminar plug-flow controls. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Stationary one-way transport with laminar or Stokes velocity in planar and axisymmetric sections. Boundary rates exclude diffusion. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred. Time-dependent computed velocity for one species uses 3D Elmer on a fixed mesh. Total molar flux requires recorded diffusion and computed convection. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "node:pde.cfeq": {
    "main": {
@@ -23653,8 +23653,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23663,7 +23663,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "feature:tds.tp.eq": {
    "main": {
@@ -23711,15 +23711,15 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py",
-   "interaction": null,
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "feature:tds.reac": {
    "main": {
@@ -23739,8 +23739,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23748,7 +23748,7 @@
     "web/src/Science.tsx",
     "studio/engineering/native.py"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "feature:tds.reac.mat": {
    "main": {
@@ -23824,8 +23824,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_ions.py and experiments/p3d/test_faraday.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "web/qualify-authoring.mjs PROJECT tds, transport, plane-species or radial-species or web/qualify-authoring.mjs PROJECT ions or web/qualify-authoring.mjs PROJECT faraday or concentration and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23834,7 +23834,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "feature:tds.flux": {
    "main": {
@@ -23854,8 +23854,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Transport of Diluted Species",
-   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species",
-   "interaction": "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png",
+   "scientific": "experiments/p3d/test_species.py and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_species.py::test_independent_dissolved_species and experiments/p3d/test_transient_species.py::test_two_species_transient_molar_balances",
+   "interaction": "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/independent-species-input.png, independent-species-result.png and experiments/p3d/design-review/independent-species-time.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23864,7 +23864,7 @@
     "studio/engineering/native.py",
     "web/src/fieldCatalogue.ts"
    ],
-   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one stationary planar or 3D Elmer domain. Both concentration fields are archived. Transient multispecies, convection, migration and coupled reaction laws remain open."
+   "limitation": "Single species in 3D, planar and axisymmetric components. Radial diffusion, inward flux and mass transfer checked with both schemes. Stationary migration with paired concentration and potential boundaries in 3D, planar and axisymmetric models. Prescribed or stationary computed velocity. One-way plug flow verified with SUPG and Galerkin. Electrode reaction flux tested separately. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Two independent species with separate diffusivities, concentration and inward flux conditions in one planar or 3D Elmer domain. Both concentration fields are archived. Multispecies convection, migration and coupled reaction laws remain open. Independent transient diffusion uses separate initial concentrations, prescribed concentration, inward flux and volumetric sources with a zero first-order rate constant. Time tables and fields carry the species identity."
   },
   "feature:tds.esc": {
    "main": {

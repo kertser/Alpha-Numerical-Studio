@@ -879,6 +879,9 @@ def sync_modes(model):
 
 
 def transient_pair(interfaces, dimension):
+    interfaces = tuple(interfaces)
+    if interfaces == ("tds", "tds"):
+        return dimension in ("2D", "3D")
     pair = set(interfaces)
     return pair == {"ec", "ht"} or dimension == "3D" and pair in ({"spf", "ht"}, {"spf", "tds"})
 
@@ -890,7 +893,8 @@ def monitor_field(model):
     if active in ({"ht"}, {"ec", "ht"}, {"spf", "ht"}):
         return "temperature"
     if active in ({"tds"}, {"spf", "tds"}) and not model.component.child("definitions").child("dg.pnmv"):
-        return "concentration"
+        species = dissolved_species(model)
+        return "concentration" if len(species) == 1 and species[0].get("species", "c") == "c" else None
     if active == {"spf"} and model.component.get("sdim") == "3D":
         return "pressure"
     return None
@@ -960,7 +964,8 @@ def can_add_second_species(model):
     return (len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D")
             and [n.kind for n in builder.physics_nodes(model)] == ["physics.tds"]
             and not model.component.child("definitions").child("dg.pnmv")
-            and (not studies or len(studies) == 1 and bool(studies[0].child("study.stationary"))))
+            and (not studies or len(studies) == 1 and
+                 bool(studies[0].child("study.stationary") or studies[0].child("study.time"))))
 
 
 def species_owner(model, ids, ref, node=None):
@@ -1027,7 +1032,7 @@ SECTION_PAIRS = {
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if active == ["tds", "tds"]:
-        require(kind == "stationary", "independent-species-stationary-required")
+        require(kind in ("stationary", "time"), "independent-species-study-required")
     migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
                  or set(active) == {"cd", "tds"} and kind == "stationary")
     if migration and model.component.get("sdim") != "3D":
@@ -1044,10 +1049,11 @@ def add_interface(model, kind):
                 or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
     elif model.component.get("sdim") == "2D":
-        require(coupled or (active in (["ec"], ["es"], ["tds", "tds"]) and kind == "stationary")
+        require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
-                or (active in (["ht"], ["pde"], ["tds"]) and kind in ("stationary", "time")) or (kind == "freq" and active in (["acpr"], ["mf"]))
+                or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"]) and kind in ("stationary", "time"))
+                or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
@@ -1070,7 +1076,7 @@ def add_interface(model, kind):
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary"
-                or kind == "time" and transient_pair(pair, model.component.get("sdim")), "stationary-required")
+                or kind == "time" and transient_pair(active, model.component.get("sdim")), "stationary-required")
         study = builder.add_study(model, kind)
         if active == ["spf"]:
             from . import foam
@@ -1627,7 +1633,8 @@ def physics_lifecycle(model, node):
         effects.append("Use c for the remaining species in future studies. Saved solutions keep their original fields.")
     if transport and node.kind == "physics.spf" and model.component.child("physics.tds").child("tds.tp").get("usrc") == "spf":
         effects.append("Keep diffusivity. Set a prescribed velocity in Transport Properties before solving again.")
-    if study and study.child("study.time") and (transport or coupling == "mp.nitf" or coupling == "mp.jh" and node.kind == "physics.ec"):
+    if study and study.child("study.time") and (transport or species_pair or coupling == "mp.nitf"
+                                               or coupling == "mp.jh" and node.kind == "physics.ec"):
         effects.append("Keep the time schedule and solver settings for the remaining physics.")
         if node.kind == "physics.spf" and study.meta.get("particle"):
             effects.append("Clear particle release settings.")
@@ -1662,16 +1669,17 @@ def remove_physics(model, node, *, projected=False):
     component = model.component
     mp = component.child("multiphysics")
     paired = len(builder.physics_nodes(model)) > 1
+    species_pair = len(dissolved_species(model)) == 2
     if model.studies():
         study = model.studies()[0]
         step = study.child("study.stationary")
-        if paired and study.child("study.time") and (node.kind == "physics.ec" or component.child("physics.spf")):
+        if paired and study.child("study.time") and (species_pair or node.kind == "physics.ec" or component.child("physics.spf")):
             step = study.child("study.time")
         if step is None:
             study.parent.remove(study)
         else:
             step.props.get("physics", {}).pop(node.tag, None)
-            if paired:
+            if paired and step.kind == "study.stationary":
                 clear_coupling_controls(step)
             solvers = study.child("study.solvers")
             if solvers:
@@ -1895,7 +1903,7 @@ def apply(state, model, change, lookup):
     if change.op == "interface":
         if change.second_species:
             require(change.kind == "tds" and not change.also and not change.flow and can_add_second_species(model),
-                    "independent-species-stationary-required")
+                    "independent-species-study-required")
             first, = dissolved_species(model)
             second = builder.add_physics(model, "tds")
             if second.label == first.label:
@@ -2971,21 +2979,25 @@ def issues(state, model, refs=None):
     species = dissolved_species(model)
     if len(species) == 2:
         facts = evaluate(model)
+        time = study.child("study.time") if study else None
+        end = time.meta["seconds"] * time.meta["outputs"] if time else None
         for ph in species:
             transport = ph.child("tds.tp")
             active_inputs = [n for n in ph.children if n.enabled and n.meta.get("assignment")]
-            unsupported = next((n for n in active_inputs if n.kind not in ("tds.conc", "tds.flux", "tds.sym")
-                                or n.kind == "tds.flux" and variant_of(n) != "general"), None)
+            unsupported = next((n for n in active_inputs if n.kind not in ("tds.conc", "tds.flux", "tds.sym", "tds.reac")
+                                or n.kind == "tds.flux" and variant_of(n) != "general"
+                                or n.kind == "tds.reac" and facts[n.tag]["k"]["si"]), None)
             if unsupported:
-                issue(f"{ph.label} supports prescribed concentration, inward flux and symmetry in a two-species study.",
+                issue(f"{ph.label} supports prescribed concentration, inward flux, symmetry and a source with zero reaction rate constant.",
                       "independent-species-input", node=unsupported)
             if not transport.meta.get("configured") or variant_of(transport) != "supg" or any(
                     facts.get(transport.tag, {}).get(key, {}).get("si", 0) != 0 for key in ("ux", "uy", "uz")):
                 issue(f"Set diffusivity with SUPG and zero velocity for {ph.label}.",
                       "independent-species-diffusion", node=transport, field="D")
-            if not any(n.kind == "tds.conc" for n in active_inputs):
+            if not time and not any(n.kind == "tds.conc" for n in active_inputs):
                 issue(f"Prescribe an exterior concentration for {ph.label}.",
                       "independent-species-reference", node=ph)
+            check_time_coverage(time_tables(ph, facts), end, "species", issue)
     elif species:
         ph = comp.child("physics.tds")
         if not ph.child("tds.tp").meta.get("configured"):
@@ -3208,15 +3220,15 @@ STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "fre
 
 def study_options(interfaces, dimension, finite=False):
     interfaces = tuple(interfaces)
-    if interfaces == ("tds", "tds"):
-        return ["stationary"]
+    if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
+        return []
     active = frozenset(interfaces)
     if active == {"optics"}:
         return ["raytrace"]
     if active == {"acpr"}:
         return ["freq"]
     options = ["stationary"]
-    if (transient_pair(active, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
+    if (transient_pair(interfaces, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and dimension == "3D" and not finite):
         options.append("time")
@@ -3477,11 +3489,11 @@ def inspect(state, model, db, revision):
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     if len(species) == 2:
         restriction = "Two independent species in one domain, each with its own diffusivity and boundary conditions."
-        view["formulations"]["tds"].update(formulation="Stationary diffusion · SUPG", restriction=restriction)
+        view["formulations"]["tds"].update(formulation="Diffusion · SUPG", restriction=restriction)
         for entry in view["physics"]:
             if entry["kind"] == "tds":
-                entry.update(studies=["stationary"], dimensions=["2D", "3D"],
-                             formulation="Stationary diffusion · SUPG", description=restriction)
+                entry.update(studies=["stationary", "time"], dimensions=["2D", "3D"],
+                             formulation="Diffusion · SUPG", description=restriction)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
         for entry in view["physics"]:

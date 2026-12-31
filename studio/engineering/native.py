@@ -350,16 +350,17 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     harmonic = model.studies()[0].child("study.freq")
     step = harmonic or modal or timed
     if timed:
+        species = science.dissolved_species(model)
         for kind, channel in (("ht", "heat_schedules"), ("tds", "species_schedules")):
-            interface = model.component.child("physics."+kind)
-            if not interface:
-                continue
             schedules = []
-            for node, key, law in science.time_tables(interface, intent["inputs"]):
-                report = dict(label=node.label, field=science.TIME_TABLE_FIELDS[node.kind, key],
-                              level=node.selection.level, entities=node.selection.entities,
-                              table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
-                schedules.append(dict(report, checksum=digest(report)))
+            for interface in (n for n in interfaces if n.kind == "physics."+kind):
+                for node, key, law in science.time_tables(interface, intent["inputs"]):
+                    report = dict(label=node.label, field=science.TIME_TABLE_FIELDS[node.kind, key],
+                                  level=node.selection.level, entities=node.selection.entities,
+                                  table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
+                    if kind == "tds" and (len(species) > 1 or interface.get("species", "c") != "c"):
+                        report["species"] = interface.get("species", "c")
+                    schedules.append(dict(report, checksum=digest(report)))
             if schedules:
                 extra[channel] = schedules
     if route or timed:

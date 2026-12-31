@@ -10,6 +10,75 @@ from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_two_species_transient_molar_balances(tmp_path, dimension):
+    with Service.blank(tmp_path/"two-tracer-pulse") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="100[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="100[mm]", d="20[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("tds")
+        a.interface("time")
+        a.edit("interface", kind="tds", second_species=True)
+        view = a.science()
+        assert not view.get("output_schedule", {}).get("monitor")
+        study = view["study"]
+        a.edit("configure-time", study=study, interval="0.5[s]", outputs=5, substeps=10, bdf="2")
+        left, = [face["number"] for face in a.shape["entities"]["boundary"]
+                 if np.allclose(face["bounds"][::3], 0, atol=1e-9)]
+
+        def assign(owner, kind, entities, **fields):
+            a.edit("assign", kind=kind, species_interface=owner, build=a.shape["build"],
+                   numbers=entities, fields=fields)
+
+        flux_unit = "mol/(m^2*s)"
+        for item, diffusivity, start, flux, source in zip(
+                view["species"], (.0001, .0004), (1.2, 3.5), ((.01, .03), (.04, 0)), (.2, .1), strict=True):
+            owner, symbol = item["node"], item["symbol"]
+            table = symbol+"feed"
+            a.edit("define", kind="func.interp", name=table, argument="time", argument_unit="s", output_unit=flux_unit,
+                   table=[dict(x=f"{time}[s]", y=f"{value}[{flux_unit}]") for time, value in zip((0, 2), flux)])
+            zeros = dict(ux="0", uy="0")
+            if dimension == "3D":
+                zeros["uz"] = "0"
+            assign(owner, "tds.tp", [], D=str(diffusivity), **zeros)
+            assign(owner, "tds.init", [], c0=str(start))
+            assign(owner, "tds.flux", [left], N0=f"{table}(t)")
+            assign(owner, "tds.reac", [1], k="0", R0=str(source))
+        assert [ref["code"] for ref in a.science()["issue_refs"].values()].count("species-time-coverage") == 2
+        a.edit("configure-time", study=study, interval="0.5[s]", outputs=4, substeps=10, bdf="2")
+        a.size("15[mm]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        schedules = {law["species"]: law for law in result["species_schedules"]}
+        assert set(schedules) == {"c", "c2"}
+        assert schedules["c"]["samples"] == [[0, .01], [2, .03]]
+        assert schedules["c2"]["samples"] == [[0, .04], [2, 0]]
+        for law in schedules.values():
+            assert law["checksum"] == digest({key: value for key, value in law.items() if key != "checksum"})
+        for entry in result["series"]:
+            t = entry["source"]["quantity"]["time_s"]
+            records = {record["name"]: record for record in entry["fields"]}
+            assert set(records) == {"concentration", "concentration_c2"}
+            for name, start, linear, quadratic in (
+                    ("concentration", 1.2, .3, .05), ("concentration_c2", 3.5, .5, -.1)):
+                f = records[name]
+                assert entry["projections"][name][name]["hash"] == f["hash"]
+                src = dict(run=job["run"], revision=job["revision"], artifact=entry["source"]["artifact"],
+                           checksum=f["hash"], mesh=f["mesh"], frame=f["frame"], field=name,
+                           name=name, derived=False)
+                report = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, revolved=False,
+                                                               level="domain", entities=[]))
+                dt = .05
+                error = 1.5*quadratic*dt**2*(1-3.**(-round(t/dt)))
+                assert report["mean"] == pytest.approx(start+linear*t+quadratic*t*t+error, abs=1e-8)
+
+
 @pytest.mark.parametrize("variant", ["flow_galerkin", "flow_supg"])
 def test_transient_species(tmp_path, variant):
     with Service.blank(tmp_path/"channel") as service:

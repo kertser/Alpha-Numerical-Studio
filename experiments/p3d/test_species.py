@@ -28,8 +28,8 @@ def test_independent_dissolved_species(tmp_path, dimension):
         view = a.science()
         first, second = (item["node"] for item in view["species"])
         assert [item["symbol"] for item in view["species"]] == ["c", "c2"]
-        assert not view.get("study_alternative")
-        with pytest.raises(Error, match="independent-species-stationary-required"):
+        assert view["study_alternative"]["kind"] == "time"
+        with pytest.raises(Error, match="independent-species-study-required"):
             a.edit("interface", kind="tds", second_species=True)
         left, right = ([row["number"] for row in a.shape["entities"]["boundary"]
                         if np.allclose([row["bounds"][0], row["bounds"][3]], x, atol=1e-8)]
