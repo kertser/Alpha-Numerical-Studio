@@ -152,6 +152,12 @@ def build(root, model, state, intent, *, remesh=False):
         require(science.qualified_assembly_pair(geo.pairs, groups, geo.sdim, geo.scale) == pair, "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
+    monitored_nodes = set()
+    for monitor in intent.get("output_schedule", {}).get("heat_monitors", []):
+        require(set(monitor["boundaries"]) <= mesh.bnd.keys(), "heat-monitor-selection")
+        ids = {node for face in monitor["boundaries"] for _, conn in mesh.bnd[face] for node in conn.ravel()}
+        require(ids and monitored_nodes.isdisjoint(ids), "heat-monitor-shared-nodes")
+        monitored_nodes.update(ids)
     if mesh.sdim == 2:
         mapped = model.component.child("mesh").child("mesh.mapped")
         expected = 10 if mapped else 2 if mesh.order == 1 else 9
@@ -394,6 +400,21 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(np.allclose((row[1], row[3]), (data.min(), data.max()), rtol=1e-8, atol=1e-12),
                             "monitor-mismatch")
                 extra["domain_history"] = history
+            if monitors := intent.get("output_schedule", {}).get("heat_monitors"):
+                from . import domain_monitor
+
+                require(intent["output_schedule"] == science.output_schedule(model), "monitor-mismatch")
+                steps = timed.get("substeps", 1)
+                histories = []
+                for monitor in monitors:
+                    mask = sol._node_mask("boundary", monitor["boundaries"])
+                    require(mask is not None and mask.any(), "heat-monitor-selection")
+                    history = domain_monitor.read_heat(path, monitor)
+                    for index, (_, rate) in enumerate(history[steps-1::steps]):
+                        native_power = -float(thermal.reaction_values(sol, mask, index).sum())
+                        require(np.isclose(native_power, rate, rtol=1e-8, atol=1e-10), "monitor-mismatch")
+                    histories.append(dict(**monitor, samples=history, checksum=digest(history)))
+                extra["heat_monitors"] = histories
             times = [timed.meta["seconds"]*(i+1-int(moving)) for i in range(count)]
             require(len(meta.get("times", [])) == len(times)
                     and np.allclose(meta["times"], times, rtol=1e-12, atol=0)

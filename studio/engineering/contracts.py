@@ -439,6 +439,7 @@ class ChangeStudy(Record):
 class TimeSettings(OutputGrid):
     op: Literal["configure-time"]
     monitor: bool | None = None
+    heat_monitors: Annotated[list[Id], Field(max_length=4)] | None = None
     bdf: Literal["1", "2"]
 
 
@@ -937,6 +938,7 @@ class FoamFlowAnalysis(Record):
 class ThermalReactionAnalysis(Record):
     kind: Literal["thermal-reaction"]
     source: AnalysisRun
+    monitor: Key | None = None
     quantity: Literal["power", "energy"]
     plot_scale: ProfilePlotScale | None = None
 

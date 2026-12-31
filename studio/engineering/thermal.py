@@ -30,6 +30,8 @@ def reaction_values(sol, mask, frame):
 def reaction_scope(spec, result):
     frames = result.get("series", ())
     require(len(frames) > 1 and (not spec.plot_scale or not spec.plot_scale.frequency), "heat-reaction-history-unavailable")
+    if spec.monitor:
+        return heat_monitor_record(spec, result)["boundaries"]
     faces = frames[0].get("thermal_reaction", {}).get("boundaries")
     require(faces and all(frame.get("thermal_reaction", {}).get("boundaries") == faces for frame in frames),
             "heat-reaction-history-unavailable")
@@ -39,6 +41,8 @@ def reaction_scope(spec, result):
 def reaction_history(spec, result, blob):
     from . import fields
 
+    if spec.monitor:
+        return boundary_monitor_history(spec, result, blob)
     faces = reaction_scope(spec, result)
     times, _ = fields.series_axis(result, "time")
     cumulative = spec.quantity == "energy"
@@ -71,6 +75,52 @@ def reaction_history(spec, result, blob):
     report = dict(kind="series", axis="time", axis_unit="s", source=anchor, samples=samples, method=method,
                   thermal_reaction=dict(label="Cumulative outward heat" if cumulative else "Outward heat rate",
                                         unit="J" if cumulative else "W", boundaries=faces))
+    if not cumulative and (statistics := fields.time_statistics(samples)):
+        report["time_statistics"] = statistics
+    return report
+
+
+def heat_monitor_record(spec, result):
+    stored = next((entry for entry in result.get("heat_monitors", []) if entry["tag"] == spec.monitor), None)
+    require(stored is not None and (not spec.plot_scale or not spec.plot_scale.frequency), "heat-reaction-history-unavailable")
+    return stored
+
+
+def boundary_monitor_history(spec, result, blob):
+    from . import domain_monitor, fields
+
+    stored = heat_monitor_record(spec, result)
+    times, _ = fields.series_axis(result, "time")
+    anchor = result["source"]
+    cumulative = spec.quantity == "energy"
+    samples, increments = [], []
+    with fields.solution_archive(blob, anchor, heat_monitor=stored["index"]) as sol:
+        require(sol.kind == "study.time" and sol.sdim in (2, 3) and not sol.moving and not sol.meta.get("axi")
+                and stored["unit"] == ("W/m" if sol.sdim == 2 else "W"), "heat-reaction-history-mismatch")
+        history = domain_monitor.read_heat(sol.folder, stored)
+        require(history == stored["samples"] and digest(history) == stored["checksum"], "monitor-mismatch")
+    frame = 0
+    for index, (time, rate) in enumerate(history):
+        sample = dict(step=index+1, frame=-1, coordinate=time, value=rate, outward_rate=rate, issue=None)
+        if frame < len(times) and math.isclose(time, times[frame], rel_tol=1e-9):
+            sample.update(frame=frame, source=result["series"][frame]["source"])
+            frame += 1
+        if cumulative and index:
+            previous_time, previous_rate = history[index-1]
+            increments.append((previous_rate/2+rate/2)*(time-previous_time))
+            require(math.isfinite(increments[-1]), "heat-reaction-history-mismatch")
+        if cumulative:
+            sample["value"] = math.fsum(increments)
+        samples.append(sample)
+    require(frame == len(times), "heat-reaction-history-mismatch")
+    unit = stored["unit"].replace("W", "J") if cumulative else stored["unit"]
+    description = "Native prescribed-temperature boundary reaction at every solver step. Positive heat leaves the model."
+    if cumulative:
+        description += " Integrated linearly from the first recorded step."
+    report = dict(kind="series", axis="time", axis_unit="s", source=anchor, samples=samples, method=description,
+                  thermal_reaction=dict(label=("Cumulative outward heat" if cumulative else "Outward heat rate") + " · " + stored["label"],
+                                        unit=unit, boundaries=stored["boundaries"]),
+                  heat_monitor=dict(checksum=stored["checksum"], rate_unit=stored["unit"]))
     if not cumulative and (statistics := fields.time_statistics(samples)):
         report["time_statistics"] = statistics
     return report

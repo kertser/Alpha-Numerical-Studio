@@ -761,6 +761,7 @@ export type Kind4 = "stationary" | "time";
 export type Op43 = "change-study";
 export type Study5 = string;
 export type Bdf = "1" | "2";
+export type HeatMonitors = string[] | null;
 export type Interval = string;
 export type Monitor = boolean | null;
 export type Op44 = "configure-time";
@@ -1356,6 +1357,7 @@ export type Threshold = number | null;
 export type Unit1 = string;
 export type Weight1 = "spatial" | null;
 export type Kind15 = "thermal-reaction";
+export type Monitor1 = string | null;
 export type Quantity6 = "power" | "energy";
 export type Kind16 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
@@ -2174,6 +2176,7 @@ export interface ChangeStudy {
 }
 export interface TimeSettings {
   bdf: Bdf;
+  heat_monitors?: HeatMonitors;
   interval: Interval;
   monitor?: Monitor;
   op: Op44;
@@ -2863,6 +2866,7 @@ export interface DistributionAnalysis {
 }
 export interface ThermalReactionAnalysis {
   kind: Kind15;
+  monitor?: Monitor1;
   plot_scale?: ProfilePlotScale | null;
   quantity: Quantity6;
   source: AnalysisRun;

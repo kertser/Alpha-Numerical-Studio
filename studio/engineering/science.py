@@ -842,6 +842,15 @@ def monitor_field(model):
     return None
 
 
+def eligible_heat_monitors(model, scope):
+    if monitor_field(model) != "temperature" or not scope:
+        return []
+    exterior = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
+    return [n for n in model.component.child("physics.ht").children
+            if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")
+            and n.selection.entities and set(n.selection.entities) <= exterior]
+
+
 def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
@@ -1694,7 +1703,7 @@ def configure_flow(model, change):
 
 _STEP_INPUTS = {
     "stationary": (("coupling", "coupling_tol", "coupling_relax"), ("coupling_set",)),
-    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency", "monitor_enabled")),
+    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency", "monitor_enabled", "heat_monitors")),
 }
 
 
@@ -1840,6 +1849,14 @@ def apply(state, model, change, lookup):
         if change.op == "configure-time" and change.monitor is not None:
             require(monitor_field(solve_model(model)), "monitor-unavailable")
             step.meta["monitor_enabled"] = change.monitor
+        if change.op == "configure-time" and change.heat_monitors is not None:
+            if change.heat_monitors:
+                choices = {state["ids"][n.tag]: n.tag for n in eligible_heat_monitors(solve_model(model), current(state, model))}
+                require(len(set(change.heat_monitors)) == len(change.heat_monitors)
+                        and set(change.heat_monitors) <= choices.keys(), "heat-monitor-selection")
+                step.meta["heat_monitors"] = [choices[n] for n in change.heat_monitors]
+            else:
+                step.meta.pop("heat_monitors", None)
         step.props["substeps"] = change.substeps
         motion = "motion" in step.meta
         require(motion == (change.op == "configure-motion"), "unsupported-combination")
@@ -2301,6 +2318,10 @@ def issues(state, model, refs=None):
         problems.append(text)
 
     physics = builder.physics_nodes(model)
+    if study and (time := study.child("study.time")) and time.meta.get("heat_monitors"):
+        choices = {n.tag for n in eligible_heat_monitors(model, scope)}
+        if not set(time.meta["heat_monitors"]) <= choices:
+            issue("Review the boundary heat monitor selections in Study.", "heat-monitor-selection", node=study)
     if scope.get("assembly"):
         if ([p.kind for p in physics] != ["physics.ht"] or physics[0].child("ht.fluid")
                 or not study or not study.child("study.stationary")):
@@ -3064,6 +3085,13 @@ def output_schedule(model):
             unit = {"temperature": "K", "concentration": "mol/m^3", "pressure": "Pa"}[field]
             schedule["monitor"] = dict(field=field, unit=unit, count=count*substeps, interval_s=interval/substeps,
                                        measure="area" if model.component.get("sdim") == "2D" else "volume")
+        if step.meta.get("heat_monitors") and monitor_field(model) == "temperature":
+            from studio.core.sif import heat_monitor_faces
+
+            selected = heat_monitor_faces(model, step)
+            schedule["heat_monitors"] = [dict(item, index=index, count=count*substeps, interval_s=interval/substeps,
+                                              unit="W/m" if model.component.get("sdim") == "2D" else "W")
+                                         for index, item in enumerate(selected, 1)]
         return schedule
     if step := study.child("study.freq"):
         return dict(kind="frequency", coordinates=step.meta["hz"])
@@ -3144,6 +3172,12 @@ def inspect(state, model, db, revision):
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
         if field := monitor_field(projected):
             view["time"]["monitor_field"] = field
+        if monitor_field(projected) == "temperature":
+            selected = timed.meta.get("heat_monitors", [])
+            view["time"]["heat_monitors"] = [dict(node=ids[n.tag], label=n.label, selected=n.tag in selected)
+                                              for n in eligible_heat_monitors(projected, state.get("science"))]
+            valid = {n.tag for n in eligible_heat_monitors(projected, state.get("science"))}
+            view["time"]["heat_monitor_repair"] = any(tag not in valid for tag in selected)
         if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])

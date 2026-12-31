@@ -811,6 +811,12 @@ The two-material analytical case at 0.1 m²·K/W gave side temperatures 327.3913
 
 Chromium exercised the two CAD sides, nonnegative resistance validation with draft recovery, archived CSV and the centreline temperature lesson at 825 pixels. Tk displayed the actual native result thumbnail in the compact gallery. [Contact editor](design-review/thermal-contact-editor.png) · [Contact results](design-review/thermal-contact-results.png) · [Tutorial gallery](design-review/thermal-contact-gallery.png)
 
+### Boundary heat monitors at solver steps
+
+Study records native signed reactions for up to four exterior prescribed-temperature conditions on a fixed Cartesian transient Elmer heat study. The monitor groups must have disjoint mesh nodes. Heat leaving the model is positive. The unit is W in 3D and W/m in planar models. Results and reports integrate from the first recorded solver time and retain the native history checksum. A monitor point opens a 3D field only when its time coincides with an archived field frame. [Elmer SaveScalars boundary reaction example](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/tests/radiation2d_spectral/case.sif)
+
+The analytical planar slab gave 15 W/m on each face with opposite signs. The native 3D regression recorded 12 solver steps with three VTU frames and converged to −0.4 and +0.4 W. Chromium submitted and reopened a 16-step variant with four VTU frames and checked the 32 CSV readings, the solver-step cursor and restored analysis at 825 pixels. Cumulative outward heat at the hot boundary was −3.01058 J over the recorded 0.5–8 s window. The provisional live chart was not observed in this short browser run. Adaptive, axisymmetric and parallel heat monitoring remain open. [Study settings](design-review/boundary-heat-setup.png) · [Archived analysis](design-review/boundary-heat-analysis.png)
+
 ### Tutorial steps alongside the active editor
 
 The [step menu](design-review/lesson-step.png) shows the first unchecked step, allows browsing and checking individual instructions, and includes the expected result. Both it and the full docked guide read the same project progress by exact instruction text. Chromium at 1100 × 720 verified browsing ahead without completion, returning to the first unchecked step, dismissing with Escape without changing the displayed result, restoring after reload and clearing the mark in the docked guide. These marks are learner notes, independent of the model revision.

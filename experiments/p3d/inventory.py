@@ -637,6 +637,10 @@ def record_domain_monitor(rows):
         row["limitation"] += (" Whole-domain scalar monitoring at each solver step for supported fixed-mesh "
                               "planar and 3D serial Elmer studies. Frame presets preserve time integration.")
         row["implementation"].extend(["studio/engineering/domain_monitor.py", "web/src/DomainMonitor.tsx"])
+        row["interaction"] += " and experiments/p3d/design-review/boundary-heat-setup.png, boundary-heat-analysis.png"
+        row["limitation"] += (" Up to four disjoint prescribed-temperature groups retain native signed heat reactions "
+                              "at every fixed heat solver step. Archived rate and energy reopen without adding field frames.")
+        row["implementation"].append("web/src/BoundaryHeatMonitor.tsx")
 
 
 def record_flow_species(rows):

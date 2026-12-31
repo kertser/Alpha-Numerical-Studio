@@ -1,11 +1,12 @@
 import type { Sampling } from './DomainMonitor'
+import type { HeatMonitorPlan } from './BoundaryHeatMonitor'
 import { PropertyFacts } from './EngineeringForm'
 import { describe } from './ScientificChart'
 
 export type Schedule =
   | { kind: 'stationary' | 'modes'; count: number; analysis?: string }
   | { kind: 'frequency'; coordinates: number[] }
-  | { kind: 'time'; monitor?: Sampling; coordinates: number[]; interval_s: number; requested_step_s: number; adaptive: boolean }
+  | { kind: 'time'; monitor?: Sampling; heat_monitors?: HeatMonitorPlan[]; coordinates: number[]; interval_s: number; requested_step_s: number; adaptive: boolean }
   | { kind: 'rays' }
 
 export function OutputSchedule({ schedule }: { schedule: Schedule }) {
@@ -31,6 +32,8 @@ export function OutputSchedule({ schedule }: { schedule: Schedule }) {
           ['Monitor', plan.field + ' · all domains'] as [string, string],
           ['Scalar samples', plan.count + ' · every ' + describe(plan.interval_s) + ' s'] as [string, string],
         ] : []),
+        ...(schedule.heat_monitors ?? []).map(monitor => [monitor.label,
+          `${monitor.count} boundary heat samples · every ${describe(monitor.interval_s)} s`] as [string, string]),
         ['Output interval', describe(schedule.interval_s) + ' s'],
         [schedule.adaptive ? 'Requested solver step' : 'Solver step', describe(schedule.requested_step_s) + ' s'],
       ]} />

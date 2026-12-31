@@ -178,6 +178,10 @@ export function explain(e: unknown) {
     return 'Choose distinct domains that contain the archived field.'
   if (p?.error === 'spatial-distribution-limit')
     return 'Select fewer domains to keep the distribution within 400,000 linear cells.'
+  if (p?.error === 'heat-monitor-selection')
+    return 'Choose up to four assigned exterior temperature conditions for the heat monitors.'
+  if (p?.error === 'heat-monitor-shared-nodes')
+    return 'Choose heat monitor groups on separate boundaries. These groups share mesh nodes.'
   if (p?.error === 'face-reference-geometry')
     return 'The reference must use the same CAD component and topology.'
   if (p?.error === 'openfoam-check-mesh-unavailable')

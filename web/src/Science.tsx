@@ -15,6 +15,7 @@ import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
 import { OutputProfiles } from './OutputProfiles'
 import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
+import { BoundaryHeatMonitor, BoundaryHeatSetup, type HeatMonitorArchive } from './BoundaryHeatMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
 import { CellEvaluation, NativeMeshDiagnostics, type NativeMeshSource } from './CellEvaluation'
@@ -147,6 +148,8 @@ export type Info = {
   eigen?: { analysis: 'modal' | 'prestress' | 'buckling'; modes: number; shift: string }
   time?: {
     monitor_field?: string
+    heat_monitors?: {node: string; label: string; selected: boolean}[]
+    heat_monitor_repair?: boolean
     nodes?: number
     interval: string
     outputs: number
@@ -269,6 +272,7 @@ export type Job = {
   intent: { op: string; topology?: string; component?: string; solve_scope?: SolveScope; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
     domain_history?: DomainHistory
+    heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
@@ -1392,6 +1396,7 @@ export function Science({
         : series.length - 1
     : 0
   const sampling = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.monitor : undefined
+  const heatMonitoring = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.heat_monitors : undefined
   const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
@@ -2989,7 +2994,9 @@ export function Science({
                                 integrator: data.get('integrator') === 'euler' ? 'euler' : 'heun',
                                 cfl: Number(data.get('cfl')),
                               }
-                            : { op: 'configure-time', ...grid, monitor: info.time?.monitor_field ? data.has('monitor') : undefined, bdf: data.get('bdf') === '1' ? '1' : '2' },
+                            : { op: 'configure-time', ...grid, monitor: info.time?.monitor_field ? data.has('monitor') : undefined,
+                                heat_monitors: info.time?.heat_monitors ? data.getAll('heat-monitor').map(String) : undefined,
+                                bdf: data.get('bdf') === '1' ? '1' : '2' },
                       )
                     }}
                   >
@@ -3006,6 +3013,7 @@ export function Science({
                       </>}
                       <OutputProfiles interval={info.time.interval} frames={info.time.outputs}
                         substeps={info.time.substeps} moving={!!info.time.integrator} enabled={!!info.time.monitor_field} />
+                      {info.time.heat_monitors && <BoundaryHeatSetup choices={info.time.heat_monitors} repair={info.time.heat_monitor_repair} />}
                       {info.kinematics ? (
                         <>
                           <p>Bossak integration · zero initial displacement and velocity</p>
@@ -3309,6 +3317,14 @@ export function Science({
                 )}
                 {sampling && historyRows?.length ? <DomainMonitor key={job.run} plan={sampling}
                   rows={historyRows} live={active(job.status)} run={job.run} /> : null}
+                {!!heatMonitoring?.length && <BoundaryHeatMonitor key={job.run} plans={heatMonitoring}
+                  archived={raw?.heat_monitors} progress={active(job.status) ? job.progress?.heat_history : undefined}
+                  live={active(job.status)} source={{run:job.run, revision:job.revision, artifact:raw?.source?.artifact}}
+                  analyze={raw?.source && ((monitor, quantity) => onAnalyze({
+                    title: monitor.label + ' · Boundary heat',
+                    spec: {kind:'thermal-reaction', monitor:monitor.tag, quantity,
+                      source:{run:job.run, revision:job.revision, artifact:raw.source!.artifact}},
+                  }))} />}
                 {job.intent.output_schedule && (
                   <details>
                     <summary>Submitted output settings · r{job.revision}</summary>

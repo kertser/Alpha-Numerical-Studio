@@ -11965,6 +11965,19 @@
             "title": "Kind",
             "type": "string"
           },
+          "monitor": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Monitor"
+          },
           "plot_scale": {
             "anyOf": [
               {
@@ -12006,6 +12019,23 @@
             ],
             "title": "Bdf",
             "type": "string"
+          },
+          "heat_monitors": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[a-f0-9]{32}$",
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Heat Monitors"
           },
           "interval": {
             "maxLength": 160,

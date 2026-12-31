@@ -515,7 +515,7 @@ def particle_reference(result, blob, model, inertia=None):
 
 
 @contextmanager
-def solution_archive(blob, source):
+def solution_archive(blob, source, *, heat_monitor=None):
     """Read bounded native output from an already sealed job."""
     from studio.core.results import Solution
     prefix = "work/std1/sol_0_0/"
@@ -542,6 +542,13 @@ def solution_archive(blob, source):
             if key in archive.namelist():
                 require(archive.getinfo(key).file_size <= 4 << 20, "scene-limit")
                 (folder/"results"/scalar).write_bytes(archive.read(key))
+        if heat_monitor is not None:
+            require(type(heat_monitor) is int and 1 <= heat_monitor <= 4, "missing-monitor")
+            for suffix, limit in (("", 128 << 10), (".names", 8192)):
+                name = f"heat-monitor-{heat_monitor}.dat" + suffix
+                key = prefix + "results/" + name
+                require(archive.namelist().count(key) == 1 and archive.getinfo(key).file_size <= limit, "missing-monitor")
+                (folder/"results"/name).write_bytes(archive.read(key))
         moving = [prefix+"frames.npz"] if prefix+"frames.npz" in archive.namelist() else []
         for name in [prefix+"mesh.npz", prefix+"meta.json", *moving, *frames, *sides]:
             require(archive.getinfo(name).file_size <= 64 << 20, "scene-limit")

@@ -58,7 +58,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'field-difference') return 'Field difference'
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
-  if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
+  if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return spec.weight === 'spatial' ? 'Spatial distribution' : 'Nodal distribution'
   if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
@@ -932,7 +932,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
 function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; change: (spec: ThermalReactionAnalysis) => void}) {
   return <EngineeringField label="Quantity"
-    hint="Uses the union of prescribed-temperature faces. Energy accumulates from the first saved output.">
+    hint={spec.monitor ? 'Uses the selected prescribed-temperature condition. Energy starts at the first recorded solver step.'
+      : 'Uses the union of prescribed-temperature faces. Energy starts at the first saved field.'}>
     <select value={spec.quantity} onChange={event => change({...spec, quantity: event.target.value as ThermalReactionAnalysis['quantity']})}>
       <option value="power">Outward heat rate</option>
       <option value="energy">Cumulative outward heat</option>
@@ -1395,8 +1396,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     rows: report.samples.map(({ coordinate, frame, complex, issue }) => [coordinate, frame, complex?.amplitude,
       complex?.phase, complex?.real, complex?.imaginary, complex?.amplitude === 0 ? 'Undefined phase at zero amplitude' : issue]),
   } : {
-    headings: [`${argument} (${argumentUnit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
-    rows: samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
+    headings: [`${argument} (${argumentUnit})`, report.heat_monitor ? 'Solver step' : 'Frame', `${responseName} (${unit})`, 'Issue'],
+    rows: samples.map(({ coordinate, frame, step, value, issue }) => [coordinate, report.heat_monitor ? step : frame, value, issue]),
   }
   return (
     <>
@@ -1442,7 +1443,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         label={wall ? 'Archived wall history' : thermal || native ? 'Archived boundary response'
           : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
-        <label className="analysis-cursor">Frame
+        <label className="analysis-cursor">{report.heat_monitor ? 'Solver step' : 'Frame'}
           <input type="range" min={0} max={report.samples.length - 1} value={index}
             aria-valuetext={argumentText(report.samples[index].coordinate)}
             onChange={(event) => select(event.target.valueAsNumber)} />
@@ -1453,7 +1454,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
             : current.value === null ? current.issue : reading(current.value, unit)}
         </output>
         <button type="button" disabled={!current.source} onClick={() => { if (current.source) showFrame(current.source) }}>
-          {report.phasor || delta ? 'Show source frame' : 'Show selected frame'}
+          {report.heat_monitor && !current.source ? 'No field at this step' : report.phasor || delta ? 'Show source frame' : 'Show selected frame'}
         </button>
         {!scope && <LocateHistoryPoint report={report} />}
       </div>
@@ -1465,7 +1466,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Wall measure', wall ? reading(wall.measure, wall.measure_unit) : ''],
         ['Reference speed', wall?.reference_speed_m_s ? reading(wall.reference_speed_m_s, 'm/s') : ''],
         ['Measure', scope ? reading(scope.measure, scope.measure_unit) + (scope.revolved ? ' · Full revolution' : '') : ''],
-        ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
+        ['Coverage', `${values.length} of ${report.samples.length} ${report.heat_monitor ? 'solver steps' : 'saved frames'}`],
         ['Method', report.method],
         ['Time interval', statistics ? argumentText(statistics.start_s) + ' to ' + argumentText(statistics.end_s) : ''],
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],

@@ -652,6 +652,15 @@ def _entities(ctx: SifContext, node: Node, level: str, within=None) -> list[int]
     return ents
 
 
+def heat_monitor_faces(model, step):
+    """Resolve the authored temperature features before writing native masks."""
+    interface = model.component.child("physics.ht")
+    nodes = {n.tag: n for n in interface.children if n.enabled and n.kind == "ht.temperature"
+             and n.meta.get("assignment") and n.selection.entities} if interface and interface.enabled else {}
+    return [dict(tag=n.tag, label=n.label, boundaries=list(n.selection.entities))
+            for tag in step.meta.get("heat_monitors", []) if (n := nodes.get(tag))]
+
+
 @dataclass
 class SifResult:
     text: str
@@ -887,6 +896,17 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                         bc[b]["Heat Flux"] = ctx.value(expr)
     ctx._current_physics = None
 
+    heat_monitors = heat_monitor_faces(model, step)
+    if step.meta.get("heat_monitors"):
+        if (step.kind != "study.time" or quasi_static_time is not None or nproc != 1 or ctx.axi
+                or len(heat_monitors) != len(step.meta["heat_monitors"])):
+            raise SifError("Boundary heat monitoring requires a prepared serial Cartesian transient study.")
+        for index, monitor in enumerate(heat_monitors, 1):
+            for face in monitor["boundaries"]:
+                if face not in bc or "Temperature" not in bc[face]:
+                    raise SifError("A boundary heat monitor requires a prescribed temperature condition.")
+                bc[face][f"Studio Heat Monitor {index}"] = True
+
     # ---- identity pairs of an assembly: the field is continuous across the two sides (Elmer: the source side's
     # boundary condition names the destination's as its mortar boundary; the solver applies the projection)
     from .geometry import active_pairs
@@ -939,6 +959,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     # solver (Elmer's circuits2D cases: Circuits solver first); its output solvers run after everything else.
     solvers.sort(key=lambda s: {"build": 0, "output": 2}.get(getattr(s, "circuit", None), 1))
     for s in solvers:
+        if heat_monitors and s.physics is not None and s.physics.kind == "physics.ht" and not s.post:
+            s.keywords["Calculate Loads"] = True
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
             if thermal_contacts and s.physics.kind == "physics.ht":
@@ -1047,6 +1069,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for i, op in enumerate(("min", "int mean", "max"), 2):
             monitor[f"Variable {i}"] = field.title()
             monitor[f"Operator {i}"] = op
+        solvers.append(SolverEntry(None, monitor, True))
+    for index, _ in enumerate(heat_monitors, 1):
+        monitor = {"Equation": f"Boundary Heat Monitor {index}", "Procedure": ("SaveData", "SaveScalars"),
+                   "Filename": f"heat-monitor-{index}.dat", "Exec Solver": "After Timestep", "Variable 1": "Time",
+                   "Variable 2": "Temperature Loads", "Operator 2": "boundary sum", "Mask Name 2": f"Studio Heat Monitor {index}"}
         solvers.append(SolverEntry(None, monitor, True))
     if ctx.save_scalars:
         solvers.append(SolverEntry(None, {"Equation": "Save Scalars", "Procedure": ("SaveData", "SaveScalars"),
