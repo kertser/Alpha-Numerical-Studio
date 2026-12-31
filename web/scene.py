@@ -11,7 +11,7 @@ from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
 from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background
-from studio.engineering.contracts import Hash, Id, Scope, digest, encode, require
+from studio.engineering.contracts import Error, Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
 
@@ -173,15 +173,23 @@ def optical_surface(blob, report, spec, info):
     display_band = int(trace.metadata.get("display_ray_band", 0))
     require(0 <= display_band < len(trace.wavelengths_nm), "missing-optical-band")
     history = np.empty((0, 4))
+    event_columns = False
     if spec.history is not None:
         require(spec.band in (None, display_band) and spec.history < len(trace.histories), "missing-optical-history")
-        saved = trace.histories[spec.history]
-        history = saved[np.isfinite(saved[:, 0])]
+        try:
+            history, events = trace.ray_samples(spec.history)
+        except (TypeError, IndexError, ValueError) as exc:
+            raise Error("invalid-optical-history") from exc
         require(1 < len(history) <= 16384 and history.shape[1] == 4 and np.isfinite(history).all(),
                 "missing-optical-history")
+        if events is not None:
+            history = np.concatenate((history, events), axis=1)
+            event_columns = True
     info.update(optical=spec.model_dump(), opticalTotal=dict(
         area=float(area.sum()), power=float(total.mean()), error=float(total.std(ddof=1)/np.sqrt(len(total))),
         histories=len(trace.histories), rayBand=display_band, samples=len(history)))
+    if event_columns:
+        info["opticalTotal"]["rayEventSchema"] = 1
     xyz = mesh.points[mesh.faces[exterior]].reshape(-1, 3)
     tri = np.arange(len(xyz)).reshape(-1, 3)
     density = np.repeat(batches.mean(axis=0)/area, 3)

@@ -307,17 +307,27 @@ def test_native_refraction_and_total_internal_reflection_histories():
     result = solve(case)
     expected_y = 0.1+0.25*np.tan(np.pi/6)+0.5*np.tan(np.arcsin(1/3))
     direct = []
-    for history in result.histories:
-        p = history[np.isfinite(history[:, 0]), :3]
+    for i in range(len(result.histories)):
+        history, info = result.ray_samples(i)
+        p = history[:, :3]
         if np.isclose(p[-1, 0], 1) and np.all(np.diff(p[:, 0]) >= -1e-12):
             direct.append(p[-1, 1])
+            refracted, = np.flatnonzero(info[:, 1] == 2)
+            before = .25/np.cos(np.pi/6)
+            assert p[refracted, 0] == pytest.approx(.5, abs=1e-12)
+            assert info[refracted, 0] == pytest.approx(before, abs=1e-12)
+            assert info[-1, 0] == pytest.approx(before + 1.5*.5/np.cos(np.arcsin(1/3)), abs=1e-12)
+            assert info[-1, 1] == 12
     assert len(direct) > 40
     assert np.allclose(direct, expected_y, atol=1e-12)
     case.sources[0] = Source([1], [0.75, 0.1, 0.37], [-0.5, np.sqrt(3)/2, 0], "collimated")
     tir = solve(case)
-    for history in tir.histories:
-        p = history[np.isfinite(history[:, 0]), :3]
+    for i in range(len(tir.histories)):
+        history, info = tir.ray_samples(i)
+        p = history[:, :3]
         assert p[:, 0].min() >= 0.5-1e-12
+        reflected = np.flatnonzero(info[:, 1] == 5)[0]
+        assert info[reflected, 0] == pytest.approx(1.5*.25/.5, abs=1e-12)
     assert tir.events[:, :, 2].sum() >= 1024
 
 
@@ -332,6 +342,11 @@ def test_surface_export_and_histories_across_native_waves(tmp_path):
     assert rays.n_lines == 48
     assert np.array_equal(np.unique(rays["photon_id"]), np.arange(48))
     assert rays["batch_packet_power_W"].max() == pytest.approx(1/16)
+    assert rays["optical_path_m"].max() == pytest.approx(1-1e-10, abs=1e-12)
+    assert set(rays["ray_event"]) >= {0, 1, 12}
+    result.save(tmp_path/"events.npz")
+    saved = type(result).load(tmp_path/"events.npz")
+    assert np.array_equal(saved.history_info, result.history_info, equal_nan=True)
     rays.save(tmp_path/"rays.vtp")
     assert pv.read(tmp_path/"rays.vtp").n_lines == 48
     surface = result.surface_mesh()
@@ -344,6 +359,7 @@ def test_surface_export_and_histories_across_native_waves(tmp_path):
     case.settings.threads = 4
     parallel = solve(case)
     assert np.array_equal(parallel.histories, result.histories, equal_nan=True)
+    assert np.array_equal(parallel.history_info, result.history_info, equal_nan=True)
 
 
 def test_packet_count_uncertainty_convergence():

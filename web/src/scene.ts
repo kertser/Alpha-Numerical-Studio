@@ -1,7 +1,7 @@
 import { seedAxis } from './flowLines.ts'
 import { isQuality, qualityNames, type QualityMetric } from './meshQuality.ts'
 import { fieldLabel } from './fieldCatalogue.ts'
-import { boundaryPower } from './opticalGrid.ts'
+import { boundaryPower, rayEvents, type RayInteraction } from './opticalGrid.ts'
 import type { Entity, Source } from '../../experiments/p2/contracts'
 
 export const fixedSnapshot = (source?: FieldSource | null): source is FieldSource =>
@@ -225,8 +225,9 @@ export type Manifest = Geometry &
     sectionVelocity?: { checksum: string; axis: number }
     meridian?: boolean
     mirrorAvailable?: boolean
-    opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number }
+    opticalTotal?: { area: number; power: number; error: number; histories: number; rayBand: number; samples: number; rayEventSchema?: 1 }
     ray?: number[][]
+    rayInteractions?: RayInteraction[]
     radiantBoundaries?: import('./opticalGrid').BoundaryPower[]
     metrics?: {
       histogram: number[]
@@ -624,7 +625,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     x.toString(16).padStart(2, '0'),
   ).join('')
   const count = m.opticalTotal?.samples ?? 0
+  const eventSchema = m.opticalTotal?.rayEventSchema
   if (!Number.isSafeInteger(count) || count < 0 || count > 16384 ||
+      (eventSchema !== undefined && (eventSchema !== 1 || !m.optical || count < 2)) ||
       (!!m.optical && (m.optical.history !== null) !== (count > 1)) ||
       (m.opticalTotal && (![m.opticalTotal.power, m.opticalTotal.error, m.opticalTotal.area].every(Number.isFinite) ||
         !Number.isSafeInteger(m.opticalTotal.rayBand) || m.opticalTotal.rayBand < 0 ||
@@ -653,17 +656,31 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     throw Error('Invalid flux projection')
   const vectorBytes = m.velocityHash || m.fluxHash ? (m.cut ? 24 : 16) * n : 0
   const scalar = s || m.metric || m.optical
-  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + vectorBytes + 32 * count + 16 * c + (m.cad ? 12 : 8) * l)
+  const rayColumns = eventSchema ? 7 : 4
+  const rayBytes = rayColumns * 8 * count
+  if (hash !== m.hash || data.byteLength !== (scalar ? 32 : 24) * n + vectorBytes + rayBytes + 16 * c + (m.cad ? 12 : 8) * l)
     throw Error('Damaged display data')
   const xyz = new Float64Array(data, 0, n * 3),
     temp = scalar ? new Float64Array(data, 24 * n, n) : null
   const velocity = m.velocityHash || m.fluxHash ? new Float64Array(data, 32*n, vectorBytes / 8) : undefined
   if (velocity && !velocity.every(Number.isFinite)) throw Error('Non-finite vector')
-  const offset = (scalar ? 32 : 24) * n + vectorBytes + 32 * count
+  const offset = (scalar ? 32 : 24) * n + vectorBytes + rayBytes
   if (count) {
-    const samples = new Float64Array(data, 32 * n, 4 * count)
+    const samples = new Float64Array(data, 32 * n, rayColumns * count)
     if (!samples.every(Number.isFinite)) throw Error('Invalid optical history')
-    m.ray = Array.from({ length: count }, (_, i) => Array.from(samples.subarray(i * 4, i * 4 + 4)))
+    m.ray = Array.from({ length: count }, (_, i) => Array.from(samples.subarray(i * rayColumns, i * rayColumns + 4)))
+    if (eventSchema) {
+      let previous = 0
+      m.rayInteractions = Array.from({length: count}, (_, i) => {
+        const offset = i * rayColumns + 4
+        const opticalPath = samples[offset], event = samples[offset+1], entity = samples[offset+2]
+        if (opticalPath < previous || !Number.isSafeInteger(event) || event < 0 || event >= rayEvents.length
+          || !Number.isSafeInteger(entity) || entity < -1 || (!i && (opticalPath !== 0 || event !== 0)))
+          throw Error('Invalid optical ray event')
+        previous = opticalPath
+        return {opticalPath, event, entity}
+      })
+    }
   }
   const tri = new Int32Array(data, offset, 3 * c),
     faces = new Int32Array(data, offset + c * 12, c),

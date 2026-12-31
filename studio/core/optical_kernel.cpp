@@ -17,6 +17,7 @@ constexpr int SF = 8;
 // Surface tallies per face: incident, absorbed, left the model, transmitted lower->higher cell,
 // higher->lower cell, entered from the ambient.
 constexpr int SC = 6;
+constexpr int HISTORY_COLUMNS = 7;
 
 struct Config {
     int64_t cells, faces, packets, batches, max_events, histories, threads;
@@ -34,6 +35,27 @@ namespace {
 constexpr double pi = 3.14159265358979323846;
 // Path event codes: (id + 1) * 16 + type; id is a boundary label or, for volume scattering, a domain.
 enum Event { TRANSMIT=0, SPECULAR=1, LAMBERT=2, ABG_R=3, ABG_T=4, VOLUME=5, ESCAPE=6, ENTER=7, ABSORBED=8 };
+// Ordered as RAY_EVENTS in optics.py. Separate from the compact path tally.
+enum RayEvent { LAUNCH, CELL_CROSSING, REFRACTION, MIRROR, FRESNEL_REFLECTION, TOTAL_INTERNAL_REFLECTION,
+                DIFFUSE, COATING_REFLECTION, ABG_REFLECTION, ABG_TRANSMISSION, VOLUME_SCATTERING,
+                EXTERIOR_ENTRY, EXTERIOR_EXIT, SURFACE_ABSORPTION, VOLUME_EXTINCTION, ESCAPED, MESH_LOSS,
+                INTERFACE_TRANSMISSION };
+
+struct Interaction {
+    RayEvent kind;
+    int64_t entity;
+};
+
+void save_sample(double *history, int64_t step, const double *p, double power, double optical_length,
+                 Interaction event) {
+    if (!history) return;
+    double *row = history + step*HISTORY_COLUMNS;
+    for (int k=0; k<3; k++) row[k] = p[k];
+    row[3] = power;
+    row[4] = optical_length;
+    row[5] = double(event.kind);
+    row[6] = double(event.entity);
+}
 
 double dot(const double *a, const double *b) {
     return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -249,14 +271,18 @@ struct Path {
 // `normal` the unit normal pointing from `from` into `to`. Returns the cell the packet continues in.
 int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const double *normal, int64_t from,
                  int64_t to, double *d, double &power, double *sf, double *eb, int64_t *ev, Path &path,
-                 double &ended) {
+                 double &ended, Interaction &event) {
     const double *s=c.surfaces+face*SF;
     int64_t label=c.face_labels[face];
+    event.entity=label;
     double n1=from<0 ? c.outside_index : c.properties[from*7], n2=to<0 ? c.outside_index : c.properties[to*7];
     sf[face*SC]+=power;
     double a=power*s[2];
     eb[3]+=a; sf[face*SC+1]+=a; power-=a;
-    if(power<=0 || s[2]>=1) { ended=a; power=0; path.add(label, ABSORBED); return from; }
+    if(power<=0 || s[2]>=1) {
+        event.kind=SURFACE_ABSORPTION;
+        ended=a; power=0; path.add(label, ABSORBED); return from;
+    }
     double ci=std::clamp(dot(normal,d),0.0,1.0), si=std::sqrt(std::max(0.0,1-ci*ci));
     double tis_r=s[6]>=0 ? abg_tis(c.surface_tables+int64_t(s[6]), si) : 0;
     double beta_t=n1/n2*si;
@@ -266,6 +292,7 @@ int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const doub
     for(int k=0;k<3;k++) spec[k]=d[k]-2*ci*normal[k];
     double back[3]={-normal[0],-normal[1],-normal[2]};
     if(pick<s[1]) {
+        event.kind=DIFFUSE;
         ev[2]++;
         for(int k=0;k<3;k++) d[k]=back[k];
         turn(d,std::sqrt(uniform(rng)),2*pi*uniform(rng));
@@ -274,6 +301,7 @@ int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const doub
     }
     pick-=s[1];
     if(pick<s[0]) {
+        event.kind=MIRROR;
         ev[2]++;
         for(int k=0;k<3;k++) d[k]=spec[k];
         if(label>=0) path.add(label, SPECULAR);
@@ -281,6 +309,7 @@ int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const doub
     }
     pick-=s[0];
     if(pick<tis_r) {
+        event.kind=ABG_REFLECTION;
         ev[2]++;
         if(!abg_sample(c.surface_tables+int64_t(s[6]), back, spec, d, rng))
             for(int k=0;k<3;k++) d[k]=spec[k];
@@ -308,13 +337,17 @@ int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const doub
             double r=lookup(t+1, m, ci), absorbed=std::clamp(lookup(t+1+m, m, ci), 0.0, 1.0);
             double lost=power*absorbed;
             eb[3]+=lost; sf[face*SC+1]+=lost; power-=lost;
-            if(power<=0) { ended=lost; power=0; path.add(label, ABSORBED); return from; }
+            if(power<=0) {
+                event.kind=SURFACE_ABSORPTION;
+                ended=lost; power=0; path.add(label, ABSORBED); return from;
+            }
             fresnel(ci,n1,n2,ct);
             transmit=ct>0 && uniform(rng)*(1-absorbed)>=r;
         } else {
             transmit=uniform(rng)>=fresnel(ci,n1,n2,ct);
         }
         if(!transmit) {
+            event.kind=beta_t>=1 ? TOTAL_INTERNAL_REFLECTION : table>=0 ? COATING_REFLECTION : FRESNEL_REFLECTION;
             ev[2]++;
             for(int k=0;k<3;k++) d[k]=spec[k];
             if(label>=0) path.add(label, SPECULAR);
@@ -328,9 +361,16 @@ int64_t interact(const Config &c, std::mt19937_64 &rng, int64_t face, const doub
     if(from<0) path.add(label, type==ABG_T ? ABG_T : ENTER);
     else if(to<0) path.add(label, type==ABG_T ? ABG_T : ESCAPE);
     else if(label>=0 && (type==ABG_T || n1!=n2)) path.add(label, type);
+    if(type==ABG_T) event.kind=ABG_TRANSMISSION;
+    else if(from<0) event.kind=EXTERIOR_ENTRY;
+    else if(to<0) event.kind=EXTERIOR_EXIT;
+    else if(n1!=n2) event.kind=REFRACTION;
+    else if(label>=0) event.kind=INTERFACE_TRANSMISSION;
     return to;
 }
 }
+
+OPTICAL_API int optical_history_columns() { return HISTORY_COLUMNS; }
 
 // score: batch, cell, [integral P ds, absorbed W, vector integral P direction ds].
 // surface: batch, face, SC channels (see above).
@@ -355,14 +395,13 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
             double p[3] = {src[0],src[1],src[2]}, d[3] = {src[3],src[4],src[5]}, power=src[6];
             int64_t cell = c.initial_cells[packet], last_face=-1;
             Path path{c.path_depth ? paths+packet*c.path_depth : nullptr, c.path_depth, 0, -1};
+            double *samples = packet<c.histories ? history+packet*(c.max_events+1)*HISTORY_COLUMNS : nullptr;
+            double optical_length=0;
             double tau = -std::log(uniform(rng)), ended=0;
             eb[0] += power;
+            save_sample(samples, 0, p, power, optical_length, {LAUNCH, -1});
             for (int64_t step=0; step<c.max_events; step++) {
-                if (packet < c.histories) {
-                    double *h = history + (packet*(c.max_events+1)+step)*4;
-                    for(int k=0;k<3;k++) h[k]=p[k];
-                    h[3]=power;
-                }
+                Interaction event{CELL_CROSSING, -1};
                 ev[0]++;
                 if (cell < 0) {
                     double t=INFINITY;
@@ -372,13 +411,15 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
                         eb[1]+=power;
                         if((path.last & 15)!=ESCAPE) path.add(-1, ESCAPE);    // into the ambient, to infinity
                         ended=power; power=0;
+                        save_sample(samples, step+1, p, power, optical_length, {ESCAPED, -1});
                         break;
                     }
                     grid_segment(c, gs, p, d, t, power, 0);
+                    if(samples) optical_length+=c.outside_index*t;
                     for(int k=0;k<3;k++) p[k]+=t*d[k];
                     const double *plane=exterior_plane(c, hit);
                     double inward[3]={-plane[0],-plane[1],-plane[2]};
-                    cell=interact(c, rng, hit, inward, -1, c.exterior[hit*2], d, power, sf, eb, ev, path, ended);
+                    cell=interact(c, rng, hit, inward, -1, c.exterior[hit*2], d, power, sf, eb, ev, path, ended, event);
                     last_face=hit;
                 } else {
                     const double *prop = c.properties + cell*7;
@@ -394,10 +435,15 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
                         double s = std::max(0.0,gap)/den;
                         if(s < distance) { distance=s; f=k; }
                     }
-                    if (f<0 || !std::isfinite(distance)) { eb[5]+=power; power=0; break; }
+                    if (f<0 || !std::isfinite(distance)) {
+                        eb[5]+=power; power=0;
+                        save_sample(samples, step+1, p, power, optical_length, {MESH_LOSS, c.cell_domains[cell]});
+                        break;
+                    }
                     double scatter = prop[2]>0 ? tau/prop[2] : INFINITY;
                     bool scattering = scatter < distance;
                     double length = std::min(scatter,distance);
+                    if(samples) optical_length+=prop[0]*length;
                     grid_segment(c, gs, p, d, length, power, prop[1]);
                     double attenuation = std::exp(-prop[1]*length);
                     double integral = prop[1]>0 ? power*(-std::expm1(-prop[1]*length))/prop[1] : power*length;
@@ -408,11 +454,7 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
                     for(int k=0;k<3;k++) { sc[cell*5+2+k]+=integral*d[k]; p[k]+=length*d[k]; }
                     power *= attenuation;
                     if (power==0) {
-                        if (packet<c.histories) {
-                            double *h=history+(packet*(c.max_events+1)+step+1)*4;
-                            for(int k=0;k<3;k++) h[k]=p[k];
-                            h[3]=power;
-                        }
+                        save_sample(samples, step+1, p, power, optical_length, {VOLUME_EXTINCTION, c.cell_domains[cell]});
                         break;
                     }
                     if (scattering) {
@@ -421,10 +463,11 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
                         turn(d, mu, 2*pi*uniform(rng));
                         tau=-std::log(uniform(rng));
                         path.add(c.cell_domains[cell], VOLUME);
+                        event={VOLUME_SCATTERING, c.cell_domains[cell]};
                     } else {
                         tau=std::max(0.0,tau-prop[2]*length);
                         int64_t face=c.face_ids[cell*4+f], next=c.neighbours[cell*4+f];
-                        int64_t now=interact(c, rng, face, plane+f*4, cell, next, d, power, sf, eb, ev, path, ended);
+                        int64_t now=interact(c, rng, face, plane+f*4, cell, next, d, power, sf, eb, ev, path, ended, event);
                         if(power>0 && now<0) {
                             last_face=face;
                             if(!c.ambient) { eb[1]+=power; ended=power; power=0; }
@@ -432,11 +475,7 @@ OPTICAL_API void optical_run(const Config *cfg, double *score, double *surface,
                         cell=now;
                     }
                 }
-                if (packet<c.histories) {
-                    double *h=history+(packet*(c.max_events+1)+step+1)*4;
-                    for(int k=0;k<3;k++) h[k]=p[k];
-                    h[3]=power;
-                }
+                save_sample(samples, step+1, p, power, optical_length, event);
                 if(power==0) break;
             }
             if(power>0) eb[4]+=power;

@@ -677,6 +677,10 @@ def ambient_grid(mesh, faces_per_voxel=4, max_axis=128):
 
 PATH_TYPES = ("transmitted", "specular", "Lambertian", "ABg reflected", "ABg transmitted", "volume scatter",
               "escaped", "entered", "absorbed")
+RAY_EVENTS = ("Launch", "Mesh cell crossing", "Refraction", "Mirror reflection", "Fresnel reflection",
+              "Total internal reflection", "Diffuse reflection", "Coating reflection", "ABg reflection",
+              "ABg transmission", "Volume scattering", "Entry from exterior", "Exit into exterior",
+              "Surface absorption", "Volume extinction", "Escape", "Numerical loss", "Interface transmission")
 
 
 def describe_path(codes, labels=None, domains=None):
@@ -921,7 +925,7 @@ class Case:
         active = (int(np.count_nonzero(self.active_bands())) if self.metadata.get("allow_dark_bands")
                   else len(self.wavelengths_nm))
         return {"working_memory_bytes": int(tally*2 + wave + properties + geometry*2
-                                             + s.histories*(s.max_events+1)*64),
+                                             + s.histories*(s.max_events+1)*optical_native.HISTORY_COLUMNS*16),
                 "illuminated_bands": active,
                 "launched_packets": s.packets * active,
                 "maximum_events": s.packets * active * s.max_events}
@@ -1057,6 +1061,7 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
     s, m = case.settings, case.mesh
     ambient = ambient_grid(m) if s.ambient else None
     records, surface_records, balances, event_records, histories, grid_records = [], [], [], [], [], []
+    history_info = []
     paths = _PathTally(s.batches, len(case.wavelengths_nm), s.path_depth) if s.path_depth else None
     complete = 0
     active = case.active_bands()
@@ -1093,7 +1098,8 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
             balance_w.append(eb)
             events_w.append(events)
             if count:
-                histories.extend(hist)
+                histories.extend(hist[..., :4])
+                history_info.extend(hist[..., 4:])
         records.extend(np.stack(scores_w, axis=1))
         grid_records.extend(np.stack(grids_w, axis=1))
         surface_records.extend(np.stack(faces_w, axis=1))
@@ -1113,10 +1119,13 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
                           "flux": "W/m^2", "wavelength": "nm", "coordinates": "m"},
                 "representation": "piecewise-constant volume averages; not pointwise radiance",
                 "uncertainty": "standard error of independent batches; excludes geometry/discretization error"}
+    if history_info:
+        metadata["ray_event_schema"] = 1
     from .solver_runtime import optical_environment
     metadata["computational_environment"] = optical_environment()
     result = OpticalResult(m, np.array(records), np.array(surface_records), np.array(balances),
-                           np.array(event_records), metadata, np.array(histories), np.array(grid_records))
+                           np.array(event_records), metadata, np.array(histories), np.array(grid_records),
+                           np.array(history_info) if history_info else None)
     if paths is not None:
         result.path_codes, result.path_power, result.path_rays = paths.arrays(complete)
     result.validate_physical()
@@ -1179,10 +1188,11 @@ def _load_mesh(z):
 
 
 class OpticalResult:
-    def __init__(self, mesh, scores, surfaces, balances, events, metadata, histories, grid_scores=None):
+    def __init__(self, mesh, scores, surfaces, balances, events, metadata, histories, grid_scores=None, history_info=None):
         self.mesh, self.scores, self.surfaces = mesh, scores, surfaces
         self.balances, self.events, self.metadata, self.histories = balances, events, metadata, histories
         self.grid_scores = grid_scores
+        self.history_info = history_info
         self.path_codes = self.path_power = self.path_rays = None
 
     def paths(self, top=20, band=None, labels=None, domains=None):
@@ -1475,30 +1485,58 @@ class OpticalResult:
                                              "power transmitted from the lower- to the higher-numbered cell and back."]
         return poly
 
+    def ray_samples(self, index):
+        saved = self.histories[index]
+        present = np.isfinite(saved[:, 0])
+        points = saved[present]
+        if self.history_info is None:
+            return points, None
+        if (self.metadata.get("ray_event_schema") != 1 or self.history_info.shape != (*self.histories.shape[:2], 3)):
+            raise ValueError("Unsupported ray event data.")
+        info = self.history_info[index, present]
+        length, event, entity = info.T
+        if (not len(info) or not np.isfinite(info).all() or length[0] != 0 or np.any(np.diff(length) < 0)
+                or event[0] != 0 or np.any(event < 0) or np.any(event >= len(RAY_EVENTS))
+                or np.any(event != np.floor(event)) or np.any((entity < -1) | (entity > 2**53 - 1))
+                or np.any(entity != np.floor(entity))):
+            raise ValueError("Inconsistent ray event history.")
+        return points, info
+
     def ray_polydata(self):
         """Selected first-band histories only; statistical estimators never depend on stored histories."""
         import pyvista as pv
         points, lines, ids, power, offset = [], [], [], [], 0
-        for i, history in enumerate(self.histories):
-            h = history[np.isfinite(history[:, 0])]
+        events = []
+        for i in range(len(self.histories)):
+            h, info = self.ray_samples(i)
             if len(h) < 2:
                 continue
             points.extend(h[:, :3])
             lines.extend([len(h), *range(offset, offset+len(h))])
             ids.extend([i]*len(h))
             power.extend(h[:, 3])
+            if info is not None:
+                events.extend(info)
             offset += len(h)
         if not points:
             raise ValueError("No photon histories were stored; request histories and recompute.")
         poly = pv.PolyData(np.array(points), lines=np.array(lines))
         poly.point_data["photon_id"] = np.array(ids)
         poly.point_data["batch_packet_power_W"] = np.array(power)
+        if events:
+            length, kind, entity = np.array(events).T
+            poly.point_data["optical_path_m"] = length
+            poly.point_data["ray_event"] = kind.astype(np.int32)
+            poly.point_data["ray_event_entity"] = entity.astype(np.int64)
+            poly.field_data["ray_event_labels"] = list(RAY_EVENTS)
         poly.field_data["wavelength_nm"] = [self.wavelengths_nm[self.metadata.get("display_ray_band", 0)]]
         return poly
 
     def save(self, filename):
         paths = {} if self.path_codes is None else {"path_codes": self.path_codes, "path_power": self.path_power,
                                                      "path_rays": self.path_rays}
+        if self.history_info is not None:
+            paths["history_info"] = self.history_info
         _save_arrays(filename, self.mesh, self.metadata, scores=self.scores, surfaces=self.surfaces,
                      balances=self.balances, events=self.events, histories=self.histories,
                      grid_scores=self.grid_scores if self.grid_scores is not None else np.empty(0), **paths)
@@ -1511,7 +1549,8 @@ class OpticalResult:
             if meta["schema"] != 1:
                 raise ValueError("Unsupported optical result schema.")
             result = cls(_load_mesh(z) if load_mesh else None, z["scores"], z["surfaces"], z["balances"], z["events"], meta,
-                         z["histories"], z["grid_scores"] if "grid_scores" in z else None)
+                         z["histories"], z["grid_scores"] if "grid_scores" in z else None,
+                         z["history_info"] if "history_info" in z else None)
             if "path_codes" in z:
                 result.path_codes, result.path_power, result.path_rays = (z["path_codes"], z["path_power"],
                                                                           z["path_rays"])

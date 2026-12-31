@@ -649,6 +649,9 @@ TUTORIALS = {
          "Run Ray Tracing. In Results, inspect Receiver slit in Detector spectrum. Open Domain optical properties and compare the glass index at 450 and 630 nm.",
          "Select Lens entrance · net +X. It measures the net crossing power on the flat entrance face, including rays that return through it. Compare that power with the receiver slit.",
          "Open Optical volume and use an XY section halfway through the housing depth. Compare the two bands through the convex face and at the slit.",
+         "Open Surface & rays and select Ray 1. Use Next interaction to move through the two refractions. "
+         "Switch Distance axis to Optical path. The glass contributes its refractive index times the distance through it. "
+         "On the lesson mesh the recorded optical path at the first ray's exit is about 46.66 mm.",
          "As a reference, choose Vacuum in the lens material library and rerun with the same source and aperture. "
          "Compare the detected fractions and return to the original archived result."),
         "led-condenser", "Intermediate", "Engineering tutorials",

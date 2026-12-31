@@ -42,6 +42,7 @@ export type OpticalView = {
   surface?: import('./scene').OpticalMap['quantity']
   history?: number | null
   sample?: number
+  rayDistance?: 'optical'
   detector?: number
   medium?: DomainOpticalView
   profileAxis?: number
@@ -66,6 +67,14 @@ export const initialOpticalView: OpticalView = {
   quantity: 'fluence_rate',
   band: null,
 }
+
+export const rayEvents = ['Launch', 'Mesh cell crossing', 'Refraction', 'Mirror reflection', 'Fresnel reflection',
+  'Total internal reflection', 'Diffuse reflection', 'Coating reflection', 'ABg reflection', 'ABg transmission',
+  'Volume scattering', 'Entry from exterior', 'Exit into exterior', 'Surface absorption', 'Volume extinction',
+  'Escape', 'Numerical loss', 'Interface transmission'] as const
+
+export type RayInteraction = { opticalPath: number; event: number; entity: number }
+export const rayDomainEvent = (event: number) => event === 10 || event === 14 || event === 16
 
 export function restoreOpticalView(input: OpticalView | undefined, bands: number, detectors = 0): OpticalView {
   if (

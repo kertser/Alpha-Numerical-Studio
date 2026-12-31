@@ -5,11 +5,15 @@ import { sameMap, type Camera, type Manifest, type OpticalMap, type Style } from
 import { combine } from './selection'
 import { initialStyle, Viewport } from './Viewport'
 import { XYChart } from './ScientificChart'
-import { rayProfile, type OpticalView } from './opticalGrid'
+import { rayDomainEvent, rayEvents, rayProfile, type OpticalView, type RayInteraction } from './opticalGrid'
 import type { TraceReport } from './OpticalStudy'
 import type { Job } from './Science'
 
 const fmt = (n: number) => Number(n.toPrecision(6))
+
+function describeEvent({event, entity}: RayInteraction) {
+  return rayEvents[event] + (entity >= 0 ? ' · ' + (rayDomainEvent(event) ? 'Domain ' : 'Boundary ') + entity : '')
+}
 
 export function OpticalSurface({ client, current, job, artifact, view, update, report, analyze }: {
   analyze: (ids: number[]) => void
@@ -28,27 +32,39 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
   const scene = sameMap(manifest?.optical, optical) ? manifest : undefined
   const totals = scene?.opticalTotal
   const ray = scene?.ray
+  const interactions = scene?.rayInteractions
+  const opticalDistance = view.rayDistance === 'optical' && !!interactions
   const sample = Math.min(Math.max(0, view.sample ?? 0), (ray?.length || 1) - 1)
   const path = useMemo(() => ray && history !== null ? {
     run: job.run, particle: history, points: ray.map(p => p.slice(0, 3)), sample,
   } : undefined, [ray, history, job.run, sample])
   const rows = useMemo(() => ray ? rayProfile(ray) : [], [ray])
-  const series = useMemo(() => [{ label: 'Packet power', samples: rows.map(r =>
-    ({ coordinate: r.distance * 1000, value: r.power * 1000 })) }], [rows])
+  const series = useMemo(() => [{ label: 'Packet power', samples: rows.map((r, i) =>
+    ({ coordinate: (opticalDistance ? interactions[i].opticalPath : r.distance) * 1000, value: r.power * 1000 })) }],
+    [rows, interactions, opticalDistance])
   const [showRows, setShowRows] = useState(false)
   const currentRow = rows[sample]
-  const turns = useMemo(() => rows.flatMap((r, i) => r.turn !== null && r.turn >= 1 ? [i] : []), [rows])
-  const previous = turns.findLast(i => i < sample)
-  const next = turns.find(i => i > sample)
+  const currentInteraction = interactions?.[sample]
+  const marks = useMemo(() => interactions ? interactions.flatMap(({event}, i) => event >= 2 ? [i] : []) :
+    rows.flatMap((r, i) => r.turn !== null && r.turn >= 1 ? [i] : []), [rows, interactions])
+  const previous = marks.findLast(i => i < sample)
+  const next = marks.find(i => i > sample)
+  const jump = interactions ? 'interaction' : 'turn'
   function selectSample(i: number) { update({ ...view, sample: i }) }
   function saveRay() {
     if (!ray || history === null) return
     const csv = ray.map((p, i) => {
       const r = rows[i]
+      const interaction = interactions?.[i]
       return [job.run, artifact, report.wavelengths_nm[rayBand], history + 1, i + 1, ...p,
-        r.distance, r.length, ...(r.direction ?? [null, null, null]), r.turn, r.ratio].join(',')
+        r.distance, r.length, ...(r.direction ?? [null, null, null]), r.turn, r.ratio,
+        ...(interaction ? [interaction.opticalPath, rayEvents[interaction.event], interaction.entity < 0 ? '' :
+          rayDomainEvent(interaction.event) ? 'domain' : 'boundary', interaction.entity < 0 ? '' : interaction.entity] : []),
+      ].join(',')
     })
-    download(new Blob(['run,artifact,display_band_nm,history,sample,x_m,y_m,z_m,batch_packet_W,path_m,segment_m,incoming_x,incoming_y,incoming_z,turn_deg,packet_ratio\n', csv.join('\n')],
+    const header = 'run,artifact,display_band_nm,history,sample,x_m,y_m,z_m,batch_packet_W,path_m,segment_m,incoming_x,incoming_y,incoming_z,turn_deg,packet_ratio' +
+      (interactions ? ',optical_path_m,interaction,entity_level,entity_id' : '')
+    download(new Blob([header, '\n', csv.join('\n')],
       { type: 'text/csv' }), job.run + '-history-' + (history + 1) + '.csv')
   }
   return <section aria-label="Optical surface">
@@ -108,33 +124,44 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
             onChange={e => selectSample(e.target.valueAsNumber - 1)} />
           {sample + 1} / {ray.length}
         </label>
+        {interactions && <label>Distance axis{' '}
+          <select value={opticalDistance ? 'optical' : 'geometric'} onChange={e => update({ ...view,
+            rayDistance: e.target.value === 'optical' ? 'optical' : undefined })}>
+            <option value="geometric">Geometric path</option>
+            <option value="optical">Optical path</option>
+          </select>
+        </label>}
         <button type="button" onClick={saveRay}>Export ray CSV</button>
       </div>
       <XYChart key={history} series={series} active={sample} select={selectSample} unit="mW"
-        logarithmic={false} argument="Geometric path" argumentUnit="mm" label="Ray power" markSamples />
-      {turns.length > 0 && <div className="report-tools">
-        <span>Turns ≥ 1° · {turns.length}</span>
+        logarithmic={false} argument={opticalDistance ? 'Optical path' : 'Geometric path'} argumentUnit="mm" label="Ray power" markSamples />
+      {marks.length > 0 && <div className="report-tools">
+        <span>{interactions ? 'Recorded interactions' : 'Turns ≥ 1°'} · {marks.length}</span>
         <button type="button" disabled={previous === undefined}
-          onClick={() => previous !== undefined && selectSample(previous)}>Previous turn</button>
+          onClick={() => previous !== undefined && selectSample(previous)}>Previous {jump}</button>
         <button type="button" disabled={next === undefined}
-          onClick={() => next !== undefined && selectSample(next)}>Next turn</button>
+          onClick={() => next !== undefined && selectSample(next)}>Next {jump}</button>
       </div>}
+      {currentInteraction && <p><strong>{describeEvent(currentInteraction)}</strong>
+        {' · '}{fmt(currentInteraction.opticalPath * 1000)} mm optical path</p>}
       <p><strong>{fmt(currentRow.distance * 1000)} mm</strong> of {fmt(rows[rows.length - 1].distance * 1000)} mm
         {' · '}{fmt(currentRow.power * 1000)} mW
         {currentRow.ratio !== null && <> · {fmt(currentRow.ratio * 100)}% of previous</>}</p>
       <p>Position ({ray[sample].slice(0, 3).map(fmt).join(', ')}) m</p>
       {currentRow.direction && <p>Incoming ({currentRow.direction.map(fmt).join(', ')})
         {currentRow.turn !== null && <> · Turn {fmt(currentRow.turn)}°</>}</p>}
-      <small>Batch packet after each event. Zero can indicate escape or absorption.
-        Direction changes alone do not identify the interaction.</small>
+      <small>{interactions ? 'Optical path integrates the refractive index along the finite traced segments.' :
+        'Batch packet after each event. This archive records position and power. Direction changes alone do not identify the interaction.'}</small>
       <details onToggle={e => setShowRows(e.currentTarget.open)}>
         <summary>Ray samples · {fmt(report.wavelengths_nm[rayBand])} nm</summary>
         <div className="report-scroll profile-table">
-          <table><thead><tr><th>Sample</th><th>Path (mm)</th><th>Packet (mW)</th><th>Turn (°)</th></tr></thead>
+          <table><thead><tr><th>Sample</th><th>Path (mm)</th><th>Packet (mW)</th><th>Turn (°)</th>
+            {interactions && <><th>Optical path (mm)</th><th>Interaction</th></>}</tr></thead>
             <tbody>{showRows && rows.map((r, i) => <tr key={i} aria-current={sample === i}>
               <td><button type="button" onClick={() => selectSample(i)}>{i+1}</button></td>
               <td>{fmt(r.distance * 1000)}</td><td>{fmt(r.power * 1000)}</td>
               <td>{r.turn === null ? '—' : fmt(r.turn)}</td>
+              {interactions && <><td>{fmt(interactions[i].opticalPath * 1000)}</td><td>{describeEvent(interactions[i])}</td></>}
             </tr>)}</tbody>
           </table>
         </div>
