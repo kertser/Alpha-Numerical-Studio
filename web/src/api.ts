@@ -143,6 +143,10 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'stale-report')
+    return 'This report changed in another window. Refresh the list and reopen it before saving.'
+  if (p?.error === 'report-section-changed')
+    return 'A selected analysis changed or was removed. Refresh the analysis catalogue before saving the report.'
   if (p?.error === 'conjugate-fluid-domain')
     return 'Select one fluid domain in a model with connected solid domains.'
   if (p?.error === 'conjugate-no-particles')

@@ -1,4 +1,5 @@
 import { copyTitle } from './analysisTitle'
+import { ProjectReports } from './ProjectReports'
 import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
 import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
@@ -329,6 +330,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 }) {
   const restore = useRef(initial)
   const [index, list] = useState<SavedAnalysis[]>()
+  const [reportsOpen, showReports] = useState(false)
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
   useLayoutEffect(() => {
@@ -599,11 +601,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     ? [...(references || []), { source: currentReference }] : references || []
   const referenceEntry = available.find((entry) => entry.source.run === currentReference?.run)
   const referenceTime = sourceTime(referenceEntry)
+  const reportAction = <button type="button" onClick={() => showReports(true)}>Project reports…</button>
 
   return (
     <div className="analysis-workbench">
       {(!input || index?.length !== 0) && <nav className="analysis-index" aria-label="Saved analyses">
         <h3>Saved analyses</h3>
+        {reportAction}
         {index?.length ? index.map((entry) => (
           <button key={entry.analysis} aria-current={entry.analysis === input?.saved?.analysis || undefined}
             disabled={busy || (entry.analysis === input?.saved?.analysis && changed)} onClick={() => {
@@ -618,6 +622,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         <button type="button" disabled={busy} onClick={() => reload((value) => value + 1)}>Refresh</button>
       </nav>}
       <div ref={detail} className="analysis-detail" data-report={!!report && !!exportable}>
+        {input && index?.length === 0 && <div className="engineering-actions">{reportAction}</div>}
         {notice && <p role="status">{notice}</p>}
         {issue && <p ref={warning} role="alert">{issue}</p>}
         {queued && <div className="analysis-pending">
@@ -793,6 +798,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
           </>
         )}><p>{input.saved.title}</p></ReviewDialog>
       )}
+      {reportsOpen && <ProjectReports client={client} analyses={index ?? []} close={() => showReports(false)} />}
     </div>
   )
 }

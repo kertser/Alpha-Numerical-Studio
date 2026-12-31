@@ -887,6 +887,32 @@ class RemoveAnalysis(Request):
     previous: Revision
 
 
+class ReportSection(Record):
+    analysis: Id
+    version: Revision
+
+
+class ProjectReports(Request):
+    op: Literal["project-reports"]
+    report: Id | None = None
+
+
+class SaveProjectReport(Request):
+    op: Literal["save-project-report"]
+    key: Id
+    report: Id
+    previous: Annotated[int, Field(ge=0, lt=2**53-1)]
+    title: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+    sections: Annotated[list[ReportSection], Field(min_length=1, max_length=12)]
+
+
+class RemoveProjectReport(Request):
+    op: Literal["remove-project-report"]
+    key: Id
+    report: Id
+    previous: Revision
+
+
 class PersonalLibrary(Request):
     op: Literal["personal-materials"]
     revision: Revision | None = None
@@ -1126,7 +1152,8 @@ COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, PlotHistory, SavePlot,
-                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis, PassiveReference, InertialReference],
+                                      Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
+                                      ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference],
                                 Field(discriminator="op")])
 
 

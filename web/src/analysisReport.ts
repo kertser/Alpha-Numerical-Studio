@@ -303,6 +303,66 @@ const escape = (value: Value) => String(value ?? '—').replace(/[&<>"']/g, (c) 
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!
 ))
 
+function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, chart?: string, subheading = false) {
+  const { headings, rows } = resultTable(report)
+  const [a, b] = sources(report)
+  const lines = lineSummary(report)
+  const cases = report.kind === 'profile' ? [report.primary.case, report.reference?.case] : []
+  const profiles = report.kind === 'profile' ? [report.primary, report.reference] : []
+  const provenance = report.kind === 'detector'
+    ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
+      `Calibration SHA-256 <code>${escape(report.profile_hash)}</code></li>`
+    : report.kind === 'photochemistry'
+    ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
+      `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
+    : [a, b].filter((s) => s !== undefined).map((s, i) =>
+    `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
+    `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
+    `Field <code>${escape(s.field_hash)}</code></li>`).join('')
+  const summary = report.kind === 'photochemistry' && report.surface ?
+    '<h2>Surface totals</h2><table><tr><th>Boundary</th><th>Area (m²)</th><th>Mean (mol/m²)</th><th>Total (mol)</th><th>SE (mol)</th></tr>' +
+      report.surface.rows.map(r => '<tr>' + [r.boundary, r.area_m2, r.mean_mol_m2, r.total_mol, r.se_mol].map(v =>
+        '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' :
+    report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
+    distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
+    '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
+    lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
+    lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
+      r.values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' : ''
+  const figure = chart?.startsWith('data:image/png;base64,')
+    ? `<figure><img src="${escape(chart)}" alt="Scientific plot of the reported samples"></figure>` : ''
+  const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${r.map((value) => `<td>${escape(value)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+  const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
+    `<h2>Source</h2><ul>${provenance}</ul><details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
+  return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
+}
+
+function htmlDocument(title: string, body: string) {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title><style>
+    body{margin:2rem;color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
+    table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
+    th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
+    section{border-block-start:1px solid #d7dfe6;margin-block:1.5rem;padding-block:1rem}pre{white-space:pre-wrap}
+    @media print{h2,h3{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
+    </style><h1>${escape(title)}</h1>${body}</html>`
+}
+
+export function exportProjectReport(title: string, version: number | undefined, entries: {
+  title: string; version: number; spec: AnalysisSpec; result?: AnalysisReport; issue?: string
+}[]) {
+  const index = '<nav aria-label="Contents"><ol>' + entries.map((entry, i) =>
+    `<li><a href="#section-${i+1}">${escape(entry.title)}</a></li>`).join('') + '</ol></nav>'
+  const sections = entries.map(({ title, version, spec, result, issue }, i) =>
+    `<section id="section-${i+1}"><h2>${escape(title)}</h2><p>Saved analysis version ${version}</p>` +
+    (result ? htmlAnalysis(spec, result, undefined, true) :
+      `<p>Result unavailable. ${escape(issue)} Source revision ${spec.source.revision}.</p>`) + '</section>').join('')
+  const versionLabel = version ? 'Project report version ' + version : 'Draft report'
+  const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-report'
+  download(new Blob([htmlDocument(title, `<p>${versionLabel}</p>${index}${sections}`)], {type:'text/html'}),
+    filename + '.html')
+}
+
 export function exportAnalysis(title: string, spec: AnalysisSpec, report: AnalysisReport,
                                format: 'csv' | 'json' | 'html', chart?: string) {
   const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-analysis'
@@ -354,37 +414,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
       .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
   } else {
-    const profiles = report.kind === 'profile' ? [report.primary, report.reference] : []
-    const provenance = report.kind === 'detector'
-      ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
-        `Calibration SHA-256 <code>${escape(report.profile_hash)}</code></li>`
-      : report.kind === 'photochemistry'
-      ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code><br>` +
-        `Yield SHA-256 <code>${escape(report.yield_hash)}</code><br>Share SHA-256 <code>${escape(report.share_hash)}</code></li>`
-      : [a, b].filter((s) => s !== undefined).map((s, i) =>
-      `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
-      `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
-      `Field <code>${escape(s.field_hash)}</code></li>`).join('')
-    const summary = report.kind === 'photochemistry' && report.surface ?
-      '<h2>Surface totals</h2><table><tr><th>Boundary</th><th>Area (m²)</th><th>Mean (mol/m²)</th><th>Total (mol)</th><th>SE (mol)</th></tr>' +
-        report.surface.rows.map(r => '<tr>' + [r.boundary, r.area_m2, r.mean_mol_m2, r.total_mol, r.se_mol].map(v =>
-          '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' :
-      report.kind === 'distribution' ? '<h2>Nodal statistics</h2><table>' +
-      distributionRows(report).map(([k, v]) => '<tr><th>' + escape(k) + '</th><td>' + escape(v) + '</td></tr>').join('') +
-      '</table>' : lines ? '<h2>Line statistics</h2><p>' + escape(lines.note) + '</p><table><tr><th>Curve</th>' +
-      lines.labels.map(l => '<th>' + escape(l) + '</th>').join('') + '</tr>' +
-      lines.rows.map(r => '<tr><th>' + escape(r.name) + '</th>' +
-        r.values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</table>' : ''
-    const figure = chart?.startsWith('data:image/png;base64,')
-      ? `<figure><img src="${escape(chart)}" alt="Scientific plot of the reported samples"></figure>` : ''
-    const table = `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>` +
-      rows.map((r) => `<tr>${r.map((value) => `<td>${escape(value)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
-    content = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title><style>
-      body{margin:2rem;color:#233447;font:14px/1.5 system-ui,sans-serif}code{overflow-wrap:anywhere}
-      table{border-collapse:collapse}td,th{padding:.35rem .5rem;border:1px solid #d7dfe6;text-align:right;font-variant-numeric:tabular-nums}
-      th,summary{background:#f6f8fa;text-align:left}img{max-width:100%;height:auto}li{margin-block:.5rem}
-      </style><h1>${escape(title)}</h1><p>${escape(method(report))}</p>${figure}${summary}${table}` +
-      `<h2>Source</h2><ul>${provenance}</ul><h2>Query</h2><pre>${escape(JSON.stringify(spec, null, 2))}</pre></html>`
+    content = htmlDocument(title, htmlAnalysis(spec, report, chart))
   }
   const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]
   download(new Blob([content], {type: mime}), `${filename}.${format}`)

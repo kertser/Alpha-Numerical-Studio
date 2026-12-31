@@ -5,3 +5,5 @@ The editable finned plate lesson includes a drilled aluminium base, two tapered 
 Inspect fluid-only vorticity, shear rate, divergence, Q and mechanical pressure from the conjugate result. Compare axial velocity across successive meshes and save a section with its in-plane streamline settings.
 
 Export a result figure from Graphics options with its colour scale, units, cut or deformation settings and the source revision. The original viewport PNG is still available.
+
+Assemble a project report from saved Engineering Analyses. Reports retain the selected analysis versions and section order. Export their data, methods and source revisions to one HTML file.

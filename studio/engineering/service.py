@@ -24,10 +24,12 @@ class Service(Workspace):
         try:
             with self.tx() as db:
                 from .analyses import prepare as prepare_analyses
+                from .reports import prepare as prepare_reports
 
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
                 db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
                 prepare_analyses(db)
+                prepare_reports(db)
                 db.execute("CREATE TABLE IF NOT EXISTS sweep_repairs("
                            "revision INTEGER,study TEXT,case_index INTEGER,version INTEGER,body TEXT,"
                            "PRIMARY KEY(revision,study,case_index))")
@@ -220,6 +222,11 @@ class Service(Workspace):
                     return analyses.references(db, cmd)
                 primary, reference = analyses.inputs(db, cmd.spec, cmd.project)
             return analyses.evaluate(cmd.spec, cmd.project, primary, reference)
+        if isinstance(cmd, contracts.ProjectReports):
+            from .reports import read
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return read(db, cmd.report)
         if isinstance(cmd, contracts.DoseInputs):
             from .dose import candidates
             require(principal == "owner" and cmd.project == self.project, "forbidden")
@@ -282,6 +289,9 @@ class Service(Workspace):
                         reply = execute(db, cmd)
                     elif isinstance(cmd, (contracts.SaveAnalysis, contracts.RemoveAnalysis)) and state.get("science"):
                         from .analyses import save
+                        reply = save(db, cmd)
+                    elif isinstance(cmd, (contracts.SaveProjectReport, contracts.RemoveProjectReport)) and state.get("science"):
+                        from .reports import save
                         reply = save(db, cmd)
                     elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)

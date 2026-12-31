@@ -2315,9 +2315,11 @@
           "plot-history": "#/$defs/PlotHistory",
           "preflight": "#/$defs/Read",
           "preview": "#/$defs/Preview",
+          "project-reports": "#/$defs/ProjectReports",
           "propose": "#/$defs/Commit",
           "reject": "#/$defs/Decide",
           "remove-analysis": "#/$defs/RemoveAnalysis",
+          "remove-project-report": "#/$defs/RemoveProjectReport",
           "retry-job": "#/$defs/RetryJob",
           "revision": "#/$defs/History",
           "run": "#/$defs/Query",
@@ -2325,6 +2327,7 @@
           "save-analysis": "#/$defs/SaveAnalysis",
           "save-materials": "#/$defs/SaveMaterials",
           "save-plot": "#/$defs/SavePlot",
+          "save-project-report": "#/$defs/SaveProjectReport",
           "save-sweep-repair": "#/$defs/SaveSweepRepair",
           "science": "#/$defs/Science",
           "snapshot": "#/$defs/Snapshot",
@@ -2503,6 +2506,15 @@
         },
         {
           "$ref": "#/$defs/RemoveAnalysis"
+        },
+        {
+          "$ref": "#/$defs/ProjectReports"
+        },
+        {
+          "$ref": "#/$defs/SaveProjectReport"
+        },
+        {
+          "$ref": "#/$defs/RemoveProjectReport"
         },
         {
           "$ref": "#/$defs/PassiveReference"
@@ -8441,6 +8453,46 @@
       "title": "ProfileCurve",
       "type": "object"
     },
+    "ProjectReports": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "project-reports",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Report"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op"
+      ],
+      "title": "ProjectReports",
+      "type": "object"
+    },
     "Quantity": {
       "additionalProperties": false,
       "properties": {
@@ -8712,6 +8764,52 @@
       "title": "RemoveInput",
       "type": "object"
     },
+    "RemoveProjectReport": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "remove-project-report",
+          "title": "Op",
+          "type": "string"
+        },
+        "previous": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Previous",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "report": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Report",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "key",
+        "report",
+        "previous"
+      ],
+      "title": "RemoveProjectReport",
+      "type": "object"
+    },
     "Rename": {
       "additionalProperties": false,
       "properties": {
@@ -8852,6 +8950,28 @@
         "units"
       ],
       "title": "ReportBlock",
+      "type": "object"
+    },
+    "ReportSection": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Analysis",
+          "type": "string"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "analysis",
+        "version"
+      ],
+      "title": "ReportSection",
       "type": "object"
     },
     "RetryJob": {
@@ -9222,6 +9342,70 @@
         "display"
       ],
       "title": "SavePlot",
+      "type": "object"
+    },
+    "SaveProjectReport": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "const": "save-project-report",
+          "title": "Op",
+          "type": "string"
+        },
+        "previous": {
+          "exclusiveMaximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Previous",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "report": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Report",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/ReportSection"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "key",
+        "report",
+        "previous",
+        "title",
+        "sections"
+      ],
+      "title": "SaveProjectReport",
       "type": "object"
     },
     "SaveSweepRepair": {

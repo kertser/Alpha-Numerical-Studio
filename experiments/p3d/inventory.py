@@ -387,7 +387,19 @@ def record_result_figure(rows):
         scientific="Chromium comparison of raw and annotated PNGs from the same archived dynamic-pressure cut",
         interaction=path, implementation=["web/src/Viewport.tsx", "web/src/figureExport.ts"],
         limitation="Annotated PNG exports use the rendered scalar range, units, view geometry and sealed source identity. "
-                   "The figure path exports the current view. Project report assembly and other legacy export types remain open.")
+                   "The figure path exports the current view. Other legacy graphic export types remain open.")
+
+
+def record_project_report(rows):
+    rows["node:export.report"].update(
+        state="Partially qualified", ui="Results > Engineering Analysis > Saved analyses > Project reports",
+        scientific="experiments/p3d/test_reports.py",
+        interaction="experiments/p3d/design-review/project-report.png",
+        implementation=["studio/engineering/reports.py", "studio/engineering/service.py",
+                        "web/src/ProjectReports.tsx", "web/src/analysisReport.ts"],
+        limitation="Project reports retain ordered snapshots of up to twelve saved analyses. "
+                   "HTML includes evaluated archive data, method, units and original source identity. "
+                   "Report version history and embedded figures remain open.")
 
 
 def record_fluid_scope_results(rows):
@@ -1781,6 +1793,7 @@ def inventory(main, extended, baseline):
     record_conjugate_plate(ledger["rows"])
     record_fluid_scope_results(ledger["rows"])
     record_result_figure(ledger["rows"])
+    record_project_report(ledger["rows"])
     return ledger
 
 
