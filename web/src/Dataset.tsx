@@ -302,6 +302,14 @@ export function ParticleReleaseDialog({ release, start, apply, close }: {
 type Range = { minimum: number; maximum: number; min_node: number; max_node: number }
 export type Dataset = {
   source?: FieldSource
+  boundary_impedance?: {
+    tag: string
+    label: string
+    boundaries: number[]
+    resistance_Pa_s_m: number
+    reactance_Pa_s_m: number
+    citation?: string | null
+  }[]
   exterior?: { tag: string; label: string; scattered?: boolean; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
     dimension?: number

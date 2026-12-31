@@ -2,6 +2,27 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {tutorialAnalysis, tutorialAnalyses} from './tutorialAnalysis.ts'
 
+test('lined silencer power presets use uniquely named archived impedance boundaries', () => {
+  const pressure = {name: 'acoustic_phasor', association: 'point', components: ['Real', 'Imaginary'],
+    unit: 'Pa', dimension: 2, hash: 'pressure', mesh: 'mesh', frame: 2, axes: {frequency_Hz: 560}}
+  const intensity = {...pressure, name: 'active_intensity', unit: 'W/m^2', hash: 'intensity',
+    layout: 'Recovered nodal pressure gradient · X radial, Y axial, no azimuthal velocity', components: ['x', 'y', 'z']}
+  const boundary_impedance = [{label: 'Liner', boundaries: [8]}, {label: 'Outlet load', boundaries: [3]}]
+  const lessons = data => tutorialAnalyses('lined-silencer', data, 'run', 'archive', 12, 'frequency')
+  const data = {fields: [pressure, intensity], boundary_impedance}
+  const [profile, liner, outlet] = lessons(data)
+  assert.deepEqual(profile.spec.end_m, [0, .38, 0])
+  for (const [lesson, id] of [[liner, 8], [outlet, 3]]) {
+    assert.deepEqual(lesson.spec.entities, [id])
+    assert.equal(lesson.spec.source.checksum, 'intensity')
+    assert.equal(lesson.spec.source.frame, 2)
+    assert.equal(lesson.spec.revolved, true)
+    assert.equal(lesson.spec.reduction, 'outward')
+  }
+  assert.deepEqual(lessons({...data, boundary_impedance: [...boundary_impedance, {label: 'Liner', boundaries: [4]}]})
+    .map(lesson => lesson.title), ['Axial pressure', 'Outlet transmitted power'])
+})
+
 test('a tutorial plot takes its source only from a compatible selected solution', () => {
   const native = {name: 'displacement', association: 'point', components: ['x', 'y'], hash: 'checksum', mesh: 'mesh'}
   const lesson = (overrides, axis) => tutorialAnalysis('bracket', {fields:[{...native, ...overrides}]}, 'run', 'archive', 42, axis)

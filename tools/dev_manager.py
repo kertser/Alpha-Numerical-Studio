@@ -296,6 +296,7 @@ class ProjectGallery(ttk.Frame):
             caption = label(card, metadata, "Card.TLabel", justify="left")
             caption.pack(fill="x", pady=(SPACE, 0))
             self.cards[project] = card, button, caption
+            card.bind("<Configure>", lambda _, item=project: self.card_resized(item), add="+")
             for widget in (card, button, caption, view):
                 self.bind_scroll(widget)
                 if widget is not button:
@@ -343,6 +344,11 @@ class ProjectGallery(ttk.Frame):
     def reveal_selection(self):
         if self.selected_card in self.cards:
             self.reveal(self.cards[self.selected_card][0])
+
+    def card_resized(self, project):
+        # The card's new grid position can arrive after the canvas and its content resize.
+        if project == self.selected_card:
+            self.after_idle(self.reveal_selection)
 
     def reveal(self, card):
         y, height = card.winfo_y(), self.canvas.winfo_height()

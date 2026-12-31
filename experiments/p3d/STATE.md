@@ -1505,6 +1505,14 @@ The frequency-domain Helmholtz route uses the original meridian with X radial an
 
 The annular verification uses an axial wave and a passive complex impedance at the annular outlet of 0.13194689 m². The relative pressure errors at 280 Hz and 420 Hz are below 2 × 10⁻⁶. Active power is 112.215 and 129.427 µW. Reactive power is −22.862 and 29.858 µW. The Results integral projects the recovered intensity onto the outward edge normal and includes 2πr at quadrature points. Chromium selected the axial outlet, exported the original frequencies in watts and [reopened the saved graph](design-review/axisymmetric-acoustic-power.png). The recovered vectors and rates are qualified for one homogeneous fluid. Exterior radiation and azimuthal modes remain open.
 
+### Tapered lined silencer
+
+The [engineering lesson](design-review/lined-silencer-gallery.png) uses an original 380 mm air passage. A tapered entry and exit connect 18 mm radius pipes to a 52 mm radius lined chamber. The model assumes zero mean flow, a 1 Pa peak prescribed pressure and a locally reacting passive liner. The thumbnail shows the computed 560 Hz pressure mirrored about the axis. The lesson links to the straight-duct verification example.
+
+The 1,300-element lesson mesh gives 162.073 nW entering at 560 Hz. The liner absorbs 156.186 nW and the outlet transmits 5.844 nW. Active-power imbalance stays below 0.18% over the five frequencies. The 2,677-element check changes the reported liner and outlet power by less than 0.03% at 560 Hz. Raising the liner resistance on the same mesh to 10⁶ Pa·s/m gives 0.270 nW absorbed and 46.718 nW transmitted at that frequency. Elmer completed each frequency and archived the finite fields. Its log lacks a steady-state convergence record, so the Workbench retains the unknown convergence label. The analytical verification and the power-balance and mesh-refinement checks qualify the selected quantities.
+
+Chromium exercised all five guide steps, the [archived axial pressure](design-review/lined-silencer-pressure.png) and both bound power histories, including a [liner result](design-review/lined-silencer-power.png) at 560 Hz and CSV in watts. The Manager displayed the lesson under Acoustics and kept the selected card visible when resizing to [860 × 540](design-review/lined-silencer-gallery-compact.png). The verification example remains in its own collection.
+
 ### Native OpenFOAM boundary histories
 
 The worker seals signed boundary flux and area-mean static pressure for every available saved time. Three-dimensional models report volume flow. Planar models divide by the actual extrusion depth. The source pressure and flux checksums and native time directory travel with each sample. Existing archives with only final boundary values still show that final table.

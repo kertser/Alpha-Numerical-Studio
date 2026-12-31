@@ -253,14 +253,6 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[]; outward_W: number }
-type BoundaryImpedance = {
-  tag: string
-  label: string
-  boundaries: number[]
-  resistance_Pa_s_m: number
-  reactance_Pa_s_m: number
-  citation?: string | null
-}
 export type Job = {
   attempt: string
   supervision?: Supervision
@@ -280,7 +272,6 @@ export type Job = {
     series?: (Dataset & {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
-      boundary_impedance?: BoundaryImpedance[]
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
       electrode_motion?: {
@@ -347,7 +338,6 @@ export type Job = {
       heat_rate: number
       rate_unit: 'W' | 'W/m'
     }[]
-    boundary_impedance?: BoundaryImpedance[]
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'

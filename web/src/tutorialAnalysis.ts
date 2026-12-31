@@ -78,6 +78,17 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   foam?: { cell_hash?: string; wall?: WallReport }
 }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'lined-silencer' && historyAxis === 'frequency') {
+    const field = data.fields?.find(f => f.name === 'acoustic_phasor' && f.association === 'point' &&
+      f.dimension === 2 && f.unit === 'Pa' && f.axes?.frequency_Hz !== undefined)
+    if (!field) return
+    return {
+      title: 'Axial pressure',
+      spec: { kind: 'profile', start_m: [0, 0, 0], end_m: [0, .38, 0], count: 193,
+        source: { run, artifact, revision, field: field.name, name: 'Magnitude',
+          mesh: field.mesh, checksum: field.hash, frame: field.frame, derived: true } },
+    }
+  }
   if (id === 'instrument-fork' && historyAxis === 'frequency') {
     const field = data.fields?.find(f => f.name === 'solid_acceleration_phasor' && f.association === 'point' &&
       f.dimension === 3 && f.unit === 'm/s^2' && f.axes?.frequency_Hz && f.components.includes('Im z'))
@@ -173,6 +184,22 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'lined-silencer' && spec.kind === 'profile' && args[5] === 'frequency') {
+    const data = args[1]
+    const field = data.fields?.find(f => f.name === 'active_intensity' && f.unit === 'W/m^2' &&
+      f.dimension === 2 && f.layout?.endsWith('no azimuthal velocity') &&
+      f.mesh === spec.source.mesh && f.frame === spec.source.frame)
+    if (!field) return [main]
+    const source = { ...spec.source, field: field.name, name: 'Magnitude', checksum: field.hash, derived: true }
+    const analyses: AnalysisDraft[] = [main]
+    for (const [label, title] of [['Liner', 'Liner absorbed power'], ['Outlet load', 'Outlet transmitted power']]) {
+      const conditions = data.boundary_impedance?.filter(condition => condition.label === label)
+      if (conditions?.length !== 1 || conditions[0].boundaries.length !== 1) continue
+      analyses.push({ title, spec: { kind: 'integral', source, level: 'boundary', entities: conditions[0].boundaries,
+        revolved: true, history_axis: 'frequency', reduction: 'outward' } })
+    }
+    return analyses
+  }
   if (args[0] === 'pot-magnet' && spec.kind === 'profile') {
     return [main, {title: 'Armature magnetic force', spec: {
       kind: 'integral', source: spec.source, level: 'domain', entities: [], revolved: true, magnetic_force: true,

@@ -18,6 +18,28 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "lined-silencer": Tutorial(
+        "Tapered lined silencer", "Pressure Acoustics", "Axisymmetric frequency domain", 15,
+        "Estimate power absorbed by a cylindrical liner inside a reducer–expander silencer. "
+        "The model resolves the flared entry, lined chamber and tapered exit in an axisymmetric air domain. "
+        "The liner uses an illustrative locally reacting impedance at zero mean flow.",
+        "At 560 Hz the liner absorbs about 156 nW and the outlet transmits 5.84 nW. "
+        "The drive supplies about 162 nW. The nearly rigid comparison transmits about 46.7 nW "
+        "and absorbs 0.270 nW with the same pressure drive.",
+        ("Open Air passage in Geometry. X is radius and Y is axial position. Identify the two tapered "
+         "transitions and the cylindrical liner between them. Check chamberRadius and linerResistance.",
+         "Check the 1 Pa drive, matched outlet load and passive liner. Build the mesh and solve the "
+         "five frequencies from 280 to 840 Hz. Choose the 560 Hz result in Fields & probes.",
+         "Evaluate Axial pressure. Use Show field, then compare the pressure along the centreline "
+         "through both transitions. Pressure amplitude on its own does not measure transmitted power.",
+         "Open Liner absorbed power and Outlet transmitted power. Select the same 560 Hz sample. "
+         "The powers are in watts for the full revolution. Use Integral and mean on Active acoustic "
+         "intensity to select the axial inlet bound and check the signed power balance.",
+         "Change linerResistance to 1e6 Pa·s/m and reuse the mesh to solve again. Compare both "
+         "archives. The nearly rigid liner absorbs much less power. The prescribed pressure can "
+         "draw different input powers in the two cases."),
+        "lined-silencer", "Intermediate", "Engineering tutorials",
+    ),
     "instrument-fork": Tutorial(
         "Forked instrument mount", "Solid Mechanics", "Frequency Domain", 18,
         "Find the first bending resonance of a machined aluminium instrument mount. Two slotted arms "
@@ -911,7 +933,7 @@ TUTORIALS = {
 BENCHMARK = {
     "instrument-fork": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
-    "silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
+    "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
@@ -929,7 +951,7 @@ TOPICS = {
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
-    "Acoustics": ("duct", "silencer", "twin-driver"),
+    "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
@@ -974,6 +996,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "lined-silencer": ("acpr", .38, .052, None),
         "instrument-fork": ("solid", .053, .028, .0024),
         "foil-heater": ("ht", .054, .026, None),
         "sleeve-cell": ("cd", .016, .005, None),
@@ -1025,7 +1048,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell", "lined-silencer") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1450,6 +1473,12 @@ def author(service, key):
         for node, label in zip(holes, ("Lower fixing", "Upper fixing", "Relief bore"), strict=True):
             named(node, label)
         named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=holes)), "Drilled bracket")
+    elif key == "lined-silencer":
+        edit("parameters", rows=[dict(name="pipeRadius", expr="18[mm]"),
+                                 dict(name="chamberRadius", expr="52[mm]"),
+                                 dict(name="linerResistance", expr="700[Pa*s/m]")])
+        outline([(0, 0), ("pipeRadius", 0), ("pipeRadius", 55), ("chamberRadius", 100),
+                 ("chamberRadius", 245), ("pipeRadius", 295), ("pipeRadius", 380), (0, 380)], title="Air passage")
     elif key == "silencer":
         edit("parameters", rows=[dict(name="chamberHalfHeight", expr="60[mm]")])
         outline([(0, -20), (150, -20), (150, "-chamberHalfHeight"), (450, "-chamberHalfHeight"),
@@ -1487,6 +1516,7 @@ def author(service, key):
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
+                            "lined-silencer": "freq",
                             "foil-heater": "time", "species-decay": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
@@ -1557,6 +1587,12 @@ def author(service, key):
         left = ends(.01)
         right = [edge["number"] for edge in build["entities"]["boundary"] if edge["bounds"][0] > .0399]
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
+    elif key == "lined-silencer":
+        edges = build["entities"]["boundary"]
+        left = [edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (1, 4)) < 1e-9]
+        right = [edge["number"] for edge in edges if max(abs(edge["bounds"][i]-length) for i in (1, 4)) < 1e-9]
+        lined = [edge["number"] for edge in edges if edge["bounds"][0] > .0519]
+        require(len(left) == len(right) == len(lined) == 1, "tutorial-topology")
     else:
         left, right = ends(0), ends(length)
         require(len(left) == 1 and len(right) == (2 if key in ("splitter", "laminated-spreader", "clamped-thermal-joint") else 1),
@@ -1770,6 +1806,12 @@ def author(service, key):
         assign("material", [1], library="Structural steel")
         assign("solid.fixed", fixed)
         assign("solid.bload", right, "force", Fx="0", Fy="-0.5[MPa]")
+    elif key == "lined-silencer":
+        assign("material", [1], library="Air")
+        named(assign("acpr.pressure", left, p0="1[Pa]"), "Pressure drive")
+        named(assign("acpr.imp", right, Z="413.2128[Pa*s/m]", Zimag="0[Pa*s/m]"), "Outlet load")
+        named(assign("acpr.imp", lined, Z="linerResistance", Zimag="150[Pa*s/m]"), "Liner")
+        edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (280, 420, 560, 700, 840)])
     elif key == "silencer":
         assign("material", [1], library="Air")
         assign("acpr.pressure", left, p0="1[Pa]")
@@ -1941,7 +1983,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "copper-link": .0015}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

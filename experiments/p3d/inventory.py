@@ -1424,6 +1424,19 @@ def record_axisymmetric_acoustics(rows):
                               "Axisymmetric exterior radiation and azimuthal modes remain open.")
 
 
+def record_lined_silencer(rows):
+    for key in ("node:physics.acpr", "register:P7", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row.get("implementation", []),
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and web/src/tutorialAnalysis.test.mjs (archived lesson bindings)"
+        row["interaction"] += (" and experiments/p3d/design-review/lined-silencer-gallery.png, "
+                               "lined-silencer-gallery-compact.png, lined-silencer-power.png")
+        row["limitation"] += (" The tapered lined silencer uses editable axisymmetric CAD, a five-frequency "
+                              "zero-flow Helmholtz model and a same-mesh near-rigid control. "
+                              "Native active power and mesh refinement checks are documented in STATE.md.")
+
+
 def record_interval_rates(rows):
     for key in ("node:results.dose", "register:O7"):
         row = rows[key]
@@ -2276,6 +2289,7 @@ def inventory(main, extended, baseline):
     record_acoustic_sweep(ledger["rows"])
     record_sweep_probe(ledger["rows"])
     record_axisymmetric_acoustics(ledger["rows"])
+    record_lined_silencer(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])
