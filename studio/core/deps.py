@@ -77,7 +77,10 @@ def uses(model: Model, node: Node, idx: dict | None = None) -> list[Node]:
     if node.selection is not None and node.selection.named:
         add(model.by_tag(node.selection.named.split(":")[0]))
     if k.startswith("geom."):
-        for key in ("input", "tools"):
+        keys = ("sets", "subtract_sets") if k == "geom.setsel" else ("input", "tools")
+        if k == "geom.setsel" and node.get("operation") != "difference":
+            keys = ("sets",)
+        for key in keys:
             for t in node.props.get(key) or []:
                 add(model.by_tag(t))
     if comp is not None and node.parent is not None and node.parent.kind.startswith("physics.") \

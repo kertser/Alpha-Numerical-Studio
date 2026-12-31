@@ -17,7 +17,7 @@ from .storage import load, save
 FEATURES = {"geom."+k for k in (
     "block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
     "workplane extrude revolve union difference intersection partition move copy rotate mirror scale array "
-    "fillet2d chamfer2d fillet3d chamfer3d import boxsel").split()}
+    "fillet2d chamfer2d fillet3d chamfer3d import boxsel setsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
 CONFIGURABLE = FEATURES | {"geometry", "geom.finalize", "pair.identity"}
 CORNERS = ("geom.fillet2d", "geom.chamfer2d")
@@ -63,8 +63,9 @@ def settings(model, n, fields, ids, choices=False):
 
 
 def available(n):
-    return [t for t in geometry.object_names_before(n.parent, n)
-            if not t.startswith("boxsel")]
+    if n.kind == "geom.setsel":
+        return geometry.selection_names_before(n)
+    return geometry.object_names_before(n.parent, n)
 
 
 def context(model, ids, cmd):
@@ -85,6 +86,9 @@ def library(model, ids, cmd):
     for k, p in visible(model, n).items():
         value = n.get(k)
         options = p.choices
+        if k == "level" and n.kind in geometry.GEOMETRIC_SELECTIONS:
+            allowed = geometry.levels_for(space_dim(model.component_of(n)))
+            options = [(id, label) for id, label in options if id in allowed]
         if p.kind == "objects":
             value = [ids[t] for t in value]
             options = [(ids[t], model.by_tag(t).label+" · "+t) for t in available(n)]
@@ -239,7 +243,7 @@ def validate(model, db):
             require(min(counts) > 0 and math.prod(counts) <= 128, "array-limit")
         if n.kind in ("geom.difference", "geom.partition"):
             require(not set(n.get("input")) & set(n.get("tools")), "overlap")
-        if n.kind == "geom.boxsel":
+        if n.kind in geometry.GEOMETRIC_SELECTIONS:
             require(n.get("level") in geometry.levels_for(space_dim(model.component_of(n))), "level")
 
 
@@ -285,9 +289,13 @@ def construction_rows(model, nodes):
     return active
 
 
-def prefix(model, ids, parent, stop):
+def prefix(model, ids, parent, stop, *, mesh_geometry=False):
     """Identity of the ordered live inputs in one local or global coordinate frame."""
     seq = parent.children[:stop]
+    if mesh_geometry:
+        # Composed selections only read the final topology. Mesh assignments
+        # store reviewed entity memberships separately.
+        seq = [n for n in seq if n.kind != "geom.setsel"]
     geom = model.component_of(parent).child("geometry")
     rows = construction_rows(model, [geom, *(f for n in seq for f in n.walk())])
     return digest([ids[parent.tag], geom.props, rows,
@@ -420,6 +428,8 @@ def apply(state, model, change, lookup):
         else:
             scene = lookup(change.build)
             require(scene["final"] and change.level in scene["entities"], "final-build-required")
+            groups = (state.get("science") or {}).get("named", {})
+            require(not groups.get(change.name, {}).get("feature"), "named-reference")
             items = [e for e in scene["entities"][change.level] if e["number"] in change.numbers]
             require(len(items) == len(change.numbers) and (change.name in sets or len(sets) < 24), "selection-limit")
             sets[change.name] = dict(source=source(scene), level=change.level, entities=items)

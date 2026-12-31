@@ -220,7 +220,7 @@ export type Info = {
   domains: number[]
   exterior: number[]
   optical_faces?: Record<string, number[]>
-  named: Record<string, { level: string; numbers: number[] }>
+  named: Record<string, { level: string; numbers: number[]; label?: string }>
   materials: Record<string, Record<string, string>>
   build: string
   rows: Input[]
@@ -2170,8 +2170,8 @@ export function Science({
                             <option value="">Explicit IDs</option>
                             {Object.entries(info.named)
                               .filter(([, g]) => g.level === spec.level && (!oneFluid || g.numbers.length === 1))
-                              .map(([n]) => (
-                                <option key={n}>{n}</option>
+                              .map(([n, group]) => (
+                                <option key={n} value={n}>{group.label ?? n}</option>
                               ))}
                           </select>
                         </label>
@@ -2284,7 +2284,8 @@ export function Science({
                         {row?.review && (
                           <div className="warning">
                             Previous {spec.level} IDs · {row.review.entities.join(', ')}
-                            {row.review.named && ' · ' + row.review.named}
+                            {row.review.named && ' · ' + (info.named[row.review.named]?.label ??
+                              (row.review.named.startsWith('CAD set ') ? 'Geometry selection' : row.review.named))}
                             <p>
                               Pick the new {spec.level} selection in the model or choose a named set, then
                               apply.

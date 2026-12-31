@@ -180,7 +180,7 @@ class Builder(geometry.GeometryBuilder):
         finally:
             if self.state["supports"].get(self.ids[f.tag], {}).get("level") == "edge":
                 f.props["edges"] = original
-        if f.kind != "geom.boxsel":
+        if f.kind not in geometry.GEOMETRIC_SELECTIONS:
             require(self.objects.get(f.tag), "empty-result", feature=f.label)
         require(sum(map(len, self.objects.values())) <= 512, "object-limit")
         self.failed = None

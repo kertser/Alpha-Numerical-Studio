@@ -55,6 +55,41 @@ def test_partition_preserves_domains_and_trims_cutting_tools(tmp_path, dimension
         assert "do not divide" in failure.value.details["reason"]
 
 
+def test_composed_geometry_selections_recompute_after_parameter_change(tmp_path):
+    with Service.blank(tmp_path/"sets") as service:
+        e = Editor(service)
+        e.edit("component", dimension="2D")
+        e.edit("parameters", rows=[dict(name="secondX", expr="140[mm]")])
+        e.insert("rectangle", w="100[mm]", h="40[mm]")
+        e.insert("rectangle", x="secondX", y="80[mm]", w="10[mm]", h="10[mm]")
+        left = e.insert("boxsel", level="boundary", xmax="20[mm]")
+        bottom = e.insert("boxsel", level="boundary", ymax="10[mm]")
+        crossing = e.insert("boxsel", level="boundary", xmax="10[mm]", cond="intersects")
+        union = e.insert("setsel", level="boundary", operation="union", sets=[left, bottom])
+        e.insert("setsel", level="boundary", operation="intersection", sets=[union, crossing])
+        e.insert("setsel", level="boundary", operation="difference", sets=[union], subtract_sets=[left])
+        e.insert("setsel", level="boundary", operation="complement", sets=[union])
+        first = e.build()
+        named = first["named"]
+        original = set(named["setsel1"]["numbers"])
+        assert len(original) == 2
+        assert set(named["setsel2"]["numbers"]) == original
+        assert named["setsel3"] == named["boxsel2"]
+        assert set(named["setsel4"]["numbers"]) == set(range(1, 9)) - original
+        with pytest.raises(Error, match="referenced-feature"):
+            e.edit("delete", node=left)
+        e.edit("selection", name="Reviewed ports", build=first["build"], level="boundary",
+               numbers=sorted(original))
+        e.edit("parameters", rows=[dict(name="secondX", expr="-40[mm]")])
+        second = e.build()
+        named = second["named"]
+        assert len(named["setsel1"]["numbers"]) == 6
+        assert named["setsel2"] == named["setsel1"]
+        assert named["setsel3"] == named["boxsel2"]
+        assert len(named["setsel4"]["numbers"]) == 2
+        assert len(second["mappings"]["Reviewed ports"]) == 2
+
+
 def busbar(e):
     e.edit("component", dimension="3D")
     e.edit("parameters", rows=[dict(name=k, expr=v) for k, v, _ in tutorial_busbar.PARAMS])

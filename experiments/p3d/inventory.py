@@ -1135,6 +1135,22 @@ def record_cad_authoring(rows):
     rows["register:G4"]["interaction"] = "experiments/p3d/design-review/partition-editor.png, partition-interface.png"
 
 
+def record_composed_selections(rows):
+    evidence = dict(
+        state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
+        implementation=["studio/core/geometry.py", "studio/engineering/modeling.py", "studio/engineering/science.py",
+                        "web/src/CadStudio.tsx", "web/src/Science.tsx"],
+        scientific=("experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change "
+                    "and experiments/p3b2/test_science.py::test_geometry_selection_changes_require_assignment_review_without_remeshing"),
+        interaction="experiments/p3d/design-review/composed-selection-editor.png, composed-selection-review.png",
+        limitation=("Union, intersection, difference and complement of earlier geometry selections at one level "
+                    "within a component. A changed membership requests review before reuse in Physics. "
+                    "Compatible meshes survive edits to the composition. Sphere and cylinder selectors and "
+                    "direct assignment of a composed set to a saved Results query remain open."))
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "register:S2"):
+        rows[key].update(evidence)
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -2256,6 +2272,7 @@ def inventory(main, extended, baseline):
     record_cell_sections(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
+    record_composed_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])

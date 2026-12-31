@@ -71,6 +71,37 @@ def test_author(author):
     assert issue["field"] == "selection"
 
 
+def test_geometry_selection_changes_require_assignment_review_without_remeshing(author):
+    a = author
+    a.edit("component", dimension="2D")
+    a.insert("rectangle", w="100[mm]", h="40[mm]")
+    left = a.insert("boxsel", level="boundary", xmax="20[mm]")
+    bottom = a.insert("boxsel", level="boundary", ymax="10[mm]")
+    combined = a.insert("setsel", level="boundary", operation="union", sets=[left, bottom])
+    a.edit("rename", node=combined, label="Heated edges")
+    a.prepare()
+    a.interface("ht")
+    a.interface("stationary")
+    a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
+    a.size()
+    name, = [key for key, value in a.science()["named"].items() if value["label"] == "Heated edges"]
+    heat = a.assign("ht.temperature", named=name, T0="310[K]")
+    before = a.science()
+    mesh = run_job(a, "generate-mesh", component=before["component"])
+    old = before["named"][name]["numbers"]
+    a.edit("configure", node=combined, fields=dict(sets=[left], operation="union", level="boundary"))
+    a.prepare()
+    view = a.science()
+    assert view["mesh"] == mesh["run"]
+    assert view["inventory"] == before["inventory"] and len(view["named"][name]["numbers"]) == 1
+    row, = [row for row in view["rows"] if row["node"] == heat]
+    assert row["review"]["named"] == name and row["review"]["entities"] == old and not row["selection"]["entities"]
+    a.assign("ht.temperature", named=name, node=heat, T0="310[K]")
+    assert a.science()["diagnostics"] == []
+    row, = [row for row in a.science()["rows"] if row["node"] == heat]
+    assert row["selection"]["entities"] == view["named"][name]["numbers"]
+
+
 def test_guided_model_can_create_and_reopen_planar_physics_before_geometry(tmp_path):
     path = tmp_path/"guided"
     with Service.blank(path) as service:

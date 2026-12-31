@@ -58,11 +58,11 @@ def _layers_note():
 GEOM3D = ["geom.block", "geom.sphere", "geom.cylinder", "geom.cone", "geom.torus", "geom.ellipsoid",
           "geom.workplane", "geom.extrude", "geom.revolve", "geom.union", "geom.difference",
           "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel"]
+          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel", "geom.setsel"]
 GEOM2D = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
           "geom.union", "geom.difference",
           "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel"]
+          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel", "geom.setsel"]
 WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
             "geom.union", "geom.difference",
             "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
@@ -156,6 +156,7 @@ register(NodeType("geom.tosolid", "Convert to Solid", "csol", "union", dims=(2, 
 
 # ---- selections: named entity sets that follow the geometry when parameters change
 SEL_LEVELS = [("domain", "Domain"), ("boundary", "Boundary"), ("edge", "Edge"), ("point", "Point")]
+GEOMETRIC_SELECTIONS = ("geom.boxsel", "geom.setsel")
 _box = lambda key, lab: Prop(key, lab, "expr", "", unit="LEN", section="Box Limits",  # noqa: E731
                              tip="Blank = unbounded; unitless numbers are in the geometry length unit",
                              visible=(lambda p: p.get("__sdim", 3) == 3) if key[0] == "z" else None)
@@ -167,6 +168,15 @@ register(NodeType("geom.boxsel", "Box Selection", "boxsel", "box_selection", pro
          choices=[("inside", "Entity inside box"), ("intersects", "Entity intersects box")], section="Output Entities")],
     description="Entities inside (or touching) a box. Physics, mesh and result features that use this selection "
                 "keep the right entities when a parameter change renumbers the geometry."))
+register(NodeType("geom.setsel", "Combine Selections", "setsel", "box_selection", props=[
+    Prop("level", "Geometric entity level:", "choice", "boundary", choices=SEL_LEVELS, section="Selection"),
+    Prop("operation", "Operation:", "choice", "union", section="Selection",
+         choices=[("union", "Union"), ("intersection", "Intersection"), ("difference", "Difference"),
+                  ("complement", "Complement")]),
+    Prop("sets", "Input selections:", "objects", [], section="Input Selections"),
+    Prop("subtract_sets", "Selections to subtract:", "objects", [], section="Input Selections",
+         visible=lambda p: p.get("operation") == "difference")],
+    description="Combine earlier selections on the finished geometry. The complement includes all entities of the selected level outside the input selections."))
 
 # ---- work plane, extrude, revolve
 WP_PLANES = {   # plane: (xw, yw, n) in global axes; offset is the coordinate along |n|
@@ -620,7 +630,9 @@ class GeometryBuilder:
             res.pairs = self._contacts(res)
         res.built_upto = built_upto
         for s in self.selections:
-            res.named[s.tag] = (s.get("level", "boundary"), self._box_entities(res, s))
+            level = s.get("level", "boundary")
+            numbers = self._box_entities(res, s) if s.kind == "geom.boxsel" else self._selection_numbers(res, s, level)
+            res.named[s.tag] = (level, numbers)
         if display:
             self._tessellate(res)
         res.messages = self.messages
@@ -815,10 +827,30 @@ class GeometryBuilder:
             if not os.path.isfile(path):
                 raise GeometryError(f"{f.label}: file not found: {path}")
             self.objects[f.tag] = self._import(occ, f, path)
-        elif k == "geom.boxsel":
+        elif k in GEOMETRIC_SELECTIONS:
             self.selections.append(f)
         else:
             raise GeometryError(f"Unsupported geometry feature {k}")
+
+    def _selection_numbers(self, result, feature, level):
+        def get(names):
+            for name in names:
+                if name not in result.named or result.named[name][0] != level:
+                    raise GeometryError(f"{feature.label}: select earlier sets at the same entity level")
+                yield set(result.named[name][1])
+
+        source = list(get(feature.get("sets")))
+        if not source:
+            raise GeometryError(f"{feature.label}: choose an input selection")
+        operation = feature.get("operation")
+        if operation == "intersection":
+            return sorted(set.intersection(*source))
+        union = set.union(*source)
+        if operation == "difference":
+            return sorted(union.difference(*get(feature.get("subtract_sets"))))
+        if operation == "complement":
+            return sorted(set(result.numbers[level]) - union)
+        return sorted(union)
 
     def _partition(self, occ, feature):
         import gmsh
@@ -1774,14 +1806,14 @@ def named_selections(model: Model, level: str) -> list[tuple[str, str]]:
     geom = model.component.child("geometry") if model.component is not None else None
     if geom is None:
         return []
-    out = [(f.tag, f.label) for f in geom.children if f.kind == "geom.boxsel" and f.enabled
+    out = [(f.tag, f.label) for f in geom.children if f.kind in GEOMETRIC_SELECTIONS and f.enabled
            and f.get("level", "boundary") == level]
     if level in ("domain", "boundary"):
         fin = next((f for f in geom.children if f.kind == "geom.finalize"), None)
         names = object_names_before(geom, fin) if fin is not None else []
         for nm in names:
             node = next((f for f in geom.walk() if f.tag == nm), None)
-            if node is not None and node.kind not in ("geom.boxsel",):
+            if node is not None and node.kind not in GEOMETRIC_SELECTIONS:
                 out.append((f"{nm}:{level}", f"{node.label} ({nm})"))
     return out
 
@@ -1830,6 +1862,8 @@ def object_names_before(geom: Node, node: Node) -> list[str]:
             break
         if not f.enabled or f.kind == "geom.finalize":
             continue
+        if f.kind in GEOMETRIC_SELECTIONS:
+            continue
         if f.kind in ("geom.fillet2d", "geom.chamfer2d"):   # replaces the modified objects
             alive = [f.tag]
             continue
@@ -1842,3 +1876,13 @@ def object_names_before(geom: Node, node: Node) -> list[str]:
         alive = [a for a in alive if a not in consumed]
         alive.append(f.tag)
     return alive
+
+
+def selection_names_before(node: Node) -> list[str]:
+    names = []
+    for feature in node.parent.children:
+        if feature is node:
+            break
+        if feature.enabled and feature.kind in GEOMETRIC_SELECTIONS and feature.get("level") == node.get("level"):
+            names.append(feature.tag)
+    return names

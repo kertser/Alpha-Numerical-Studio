@@ -712,6 +712,12 @@ def selection_changed(state, model, name, scene=None):
             invalidate(n)
 
 
+def named_origin(state, prefix, name, group):
+    if feature := group.get("feature"):
+        return digest([prefix, feature, group["level"], group["numbers"]])
+    return digest(state["selections"].get(name))
+
+
 def prepare(state, model, scene):
     geom = supported(model, allow_import=True)
     ids = state["ids"]
@@ -739,11 +745,30 @@ def prepare(state, model, scene):
         level = group["level"]
         if level in groups and all("number" in r for r in results):
             named[name] = dict(level=level, numbers=[r["number"] for r in results], origin=digest(group))
-    if previous and (previous["inventory"] != topology or previous["source"]["project"] != scene["project"]
-                     or previous["kernel"] != scene["kernel"]):
-        unchanged = unchanged_entities(previous, groups, scene)
+    from studio.core.geometry import GEOMETRIC_SELECTIONS
+    for feature in geom.children:
+        if feature.kind not in GEOMETRIC_SELECTIONS or feature.tag not in scene["named"]:
+            continue
+        entry = scene["named"][feature.tag]
+        level, numbers = entry["level"], entry["numbers"]
+        name = "CAD set " + ids[feature.tag]
+        if name in state["selections"] or level not in groups or not 0 < len(numbers) <= 512:
+            continue
+        group = dict(level=level, numbers=numbers, feature=ids[feature.tag])
+        named[name] = dict(group, origin=named_origin(state, scene["prefix"], name, group))
+    topology_changed = previous and (previous["inventory"] != topology or
+                                     previous["source"]["project"] != scene["project"] or previous["kernel"] != scene["kernel"])
+    if previous and (topology_changed or previous["named"] != named):
+        unchanged = unchanged_entities(previous, groups, scene) if topology_changed else {}
         boundary_index = {}
         for n in model.component.walk():
+            if not topology_changed:
+                group = n.meta.get("assignment", {}).get("named")
+                target = named.get(group)
+                if group and (not target or target["level"] != n.selection.level
+                              or sorted(target["numbers"]) != n.selection.entities):
+                    invalidate(n)
+                continue
             # Suggestions are never active assignments. Re-check them against
             # every intermediate topology, including renumbering and forks.
             review = n.meta.get("review")
@@ -1114,7 +1139,7 @@ def members(state, scope, change, level, variant=None):
     if change.named is not None:
         group = scope["named"].get(change.named)
         require(not numbers and group and group["level"] == level and
-                group["origin"] == digest(state["selections"].get(change.named)), "stale-selection")
+                group["origin"] == named_origin(state, scope["prefix"], change.named, group), "stale-selection")
         numbers = group["numbers"]
     return scoped_members(scope, numbers, change.kind, level, variant, change.emitting_domain)
 
@@ -2296,9 +2321,13 @@ def mesh_key(state, model):
         require(any(kind_of(n) == "mesh.size" for n in mesh.children), "missing-mesh-settings")
     require(mesh.get("order") == ("1" if linear_mesh(model.component) else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
-    parts = [scope["inventory"], scope["prefix"], scope["kernel"], mesh.to_dict()]
+    geometry = model.component.child("geometry")
+    geometry_prefix = scope["prefix"]
+    if any(n.kind == "geom.setsel" for n in geometry.children):
+        geometry_prefix = modeling.prefix(model, state["ids"], geometry, len(geometry.children), mesh_geometry=True)
+    parts = [scope["inventory"], geometry_prefix, scope["kernel"], mesh.to_dict()]
     # A parameter used only in sizing may leave the CAD prefix unchanged.
-    geom_rows = modeling.construction_rows(model, model.component.child("geometry").walk())
+    geom_rows = modeling.construction_rows(model, (n for n in geometry.walk() if n.kind != "geom.setsel"))
     mesh_rows = modeling.construction_rows(model, mesh.walk())
     if mesh_rows != geom_rows:
         parts.append(mesh_rows)
@@ -3554,9 +3583,11 @@ def inspect(state, model, db, revision):
         view["mesh_issue"] = "Check the study’s OpenFOAM Foundation installation in Solver Manager."
     elif view.get("foam") and diagnostics:
         view["mesh_issue"] = diagnostics[0]
+    labels = {ids[node.tag]: node.label for node in comp.child("geometry").children}
     view.update(ready=True, extent=extent, inventory=scope["inventory"], topology=scope["source"]["topology"], component=ids[comp.tag], build=scope["source"]["build"],
-                named={name: group for name, group in scope["named"].items()
-                       if digest(state["selections"].get(name)) == group["origin"]},
+                named={name: dict(group, label=labels.get(group.get("feature"), name))
+                       for name, group in scope["named"].items()
+                       if named_origin(state, scope["prefix"], name, group) == group["origin"]},
                 domains=[e["number"] for e in scope["entities"]["domain"]],
                 targets={k: [e["number"] for e in rows_] for k, rows_ in scope["entities"].items()},
                 algorithm=comp.child("mesh").get("algo3", "1"), exterior=exterior,

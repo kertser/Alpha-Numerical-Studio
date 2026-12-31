@@ -899,7 +899,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     return true
   }
   function edit(k: string, value: Fields[string]) {
-    draft((prev) => ({ ...prev, [key]: { ...prev[key], [k]: value } }))
+    const selectionReset: Fields = (kind || node.kind) === 'geom.setsel' && k === 'level'
+      ? { sets: [], subtract_sets: [] } : {}
+    draft((prev) => ({ ...prev, [key]: { ...prev[key], ...selectionReset, [k]: value } }))
   }
   const choices = Object.fromEntries(
     Object.entries(fields).filter(
@@ -3978,11 +3980,17 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
               </div>
             )
           })}
-          {Object.entries(scene.named).map(([key, { level: l, numbers: ids }]) => (
-            <button key={key} disabled={!live} onClick={() => set(l, ids)}>
-              {key} · {ids.length}
+          {Object.entries(scene.named).map(([key, { level: l, numbers: ids }]) => {
+            const [tag, derivedLevel] = key.split(':')
+            const caption = snap.nodes.find(n => n.tag === tag)?.label ?? tag
+            return <button key={key} disabled={!live || !ids.length}
+              onClick={() => {
+                title(derivedLevel ? caption + ' ' + l : caption)
+                set(l, ids)
+              }}>
+              {caption} · {l} · {ids.length}
             </button>
-          ))}
+          })}
         </>
       )}
     </div>

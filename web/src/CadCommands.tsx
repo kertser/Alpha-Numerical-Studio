@@ -233,6 +233,7 @@ const art: Record<string, LucideIcon> = {
   partition: ScanLine,
   import: FileInput,
   boxsel: Scan,
+  setsel: Layers,
 }
 export function symbol(kind: string) {
   const key = kind.replace(/^geom\./, '')
@@ -244,7 +245,7 @@ function family(kind: string) {
   if (/^(move|copy|mirror|rotate|scale|array)$/.test(k)) return 'Transform'
   if (/^(extrude|revolve|workplane|tosolid)$/.test(k)) return 'Planes & profiles'
   if (/fillet|chamfer/.test(k)) return 'Finish'
-  if (/import|boxsel/.test(k)) return 'Import & selection'
+  if (/import|boxsel|setsel/.test(k)) return 'Import & selection'
   return 'Primitives & curves'
 }
 export type Action = {
