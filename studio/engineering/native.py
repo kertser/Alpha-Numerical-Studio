@@ -9,7 +9,7 @@ import numpy as np
 from studio.core import geometry, meshing, project
 from studio.core.results import Topology
 
-from . import domain, evidence, fields, jobs, science, formulations
+from . import domain, evidence, fields, jobs, science, formulations, thermal
 from .contracts import MeshTopology, decode, digest, encode, require
 from .storage import transaction
 
@@ -183,10 +183,7 @@ def heat_values(sol, values):
 
 
 def heat_reaction(sol, faces, mask, frame):
-    loads = sol.arrays(frame).get("temperature loads")
-    require(loads is not None and loads.shape == (len(sol.topo.nodes),)
-            and np.isfinite(loads).all(), "heat-reaction-missing")
-    return dict(boundaries=faces, outward_W=-float(loads[mask].sum()))
+    return dict(boundaries=faces, outward_W=-float(thermal.reaction_values(sol, mask, frame).sum()))
 
 
 def boundary_impedances(model, step, inputs):

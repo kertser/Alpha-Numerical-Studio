@@ -4001,6 +4001,7 @@
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
+              "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
             },
             "propertyName": "kind"
@@ -4029,6 +4030,9 @@
             },
             {
               "$ref": "#/$defs/DistributionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/ThermalReactionAnalysis"
             }
           ],
           "title": "Spec"
@@ -9869,6 +9873,7 @@
               "integral": "#/$defs/IntegralAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
+              "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
             },
             "propertyName": "kind"
@@ -9897,6 +9902,9 @@
             },
             {
               "$ref": "#/$defs/DistributionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/ThermalReactionAnalysis"
             }
           ],
           "title": "Spec"
@@ -11284,6 +11292,45 @@
         "face"
       ],
       "title": "Terminal",
+      "type": "object"
+    },
+    "ThermalReactionAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "thermal-reaction",
+          "title": "Kind",
+          "type": "string"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quantity": {
+          "enum": [
+            "power",
+            "energy"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "quantity"
+      ],
+      "title": "ThermalReactionAnalysis",
       "type": "object"
     },
     "TimeSettings": {

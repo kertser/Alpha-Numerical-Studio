@@ -1,11 +1,11 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 
-export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -95,6 +95,7 @@ export type SeriesReport = {
   xyz_m?: number[]
   expression?: NodalExpression
   native_flow?: { label: string; unit: string; boundaries: number[]; labels: (string | null)[]; checksum: string }
+  thermal_reaction?: { label: string; unit: 'W' | 'J'; boundaries: number[] }
   method: string
   integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
     reduction: 'mean' | 'integral' | 'outward'; unit: string; revolved: boolean }
@@ -104,6 +105,7 @@ export type SeriesReport = {
     expression?: NodalExpression
     native_time?: string
     native_inputs?: { p: string; phi: string }
+    heat_reaction?: { outward_W: number; checksum: string }
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
@@ -248,21 +250,23 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
-    const unit = report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
+    const unit = report.thermal_reaction?.unit ?? report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
+    const label = report.thermal_reaction?.label ?? report.native_flow?.label ??
+      (report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value')
     const probes = [report, ...(report.probes ?? [])]
     const stats = probes.some(p => !!p.time_statistics)
     return {
       headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame',
-        `${report.native_flow?.label ?? (report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value')} (${report.phasor==='phase'?'°':unit})`,
+        `${label} (${report.phasor==='phase'?'°':unit})`,
         ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
-            : ['X (m)', 'Y (m)', 'Z (m)']),
+            : report.thermal_reaction ? ['Boundary IDs', 'Solver reaction (W)', 'Nodal reaction SHA-256'] : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
         ...(report.expression ? formulaHeadings : []),
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
-        ...(stats ? [`Time integral (${unit}·s)`, `Time mean (${unit})`, `Time RMS (${unit})`,
+        ...(stats ? [`Time integral (${report.thermal_reaction ? 'J' : unit + '·s'})`, `Time mean (${unit})`, `Time RMS (${unit})`,
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: probes.flatMap(({ samples, xyz_m, time_statistics: summary }, i) => samples.map(sample => [
         ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame, sample.value,
@@ -270,7 +274,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
           sample.source?.evaluation?.checksum] : report.native_flow ? [report.native_flow.boundaries.join(' '),
             report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,
-            report.native_flow.checksum] : xyz_m ?? []),
+            report.native_flow.checksum] : report.thermal_reaction ? [report.thermal_reaction.boundaries.join(' '),
+              sample.heat_reaction?.outward_W, sample.heat_reaction?.checksum] : xyz_m ?? []),
         sample.issue, sample.source?.field_hash,
         ...(report.expression ? formulaCells(sample.expression) : []),
         ...(report.probes && report.axis === 'time' ? [

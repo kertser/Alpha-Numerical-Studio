@@ -18,7 +18,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, ProfileAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisField, CellAnalysis, ProfileAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -53,6 +53,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'foam-flow') return 'Native boundary history'
+  if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return 'Nodal distribution'
   if (spec.kind === 'integral') return spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
@@ -109,6 +110,8 @@ function failureText(reason: unknown) {
     'foam-flow-history-unavailable': 'This archived solution lacks native boundary samples.',
     'foam-flow-selection': 'Choose the required open boundaries for this quantity.',
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
+    'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
+    'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
@@ -621,7 +624,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
-  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' ||
+  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
     input?.spec.kind === 'integral' && input.spec.history_axis ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
@@ -688,6 +691,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'wall' ? <WallAnalysisForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
@@ -845,6 +849,16 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   )
 }
 
+function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; change: (spec: ThermalReactionAnalysis) => void}) {
+  return <EngineeringField label="Quantity"
+    hint="Uses the union of prescribed-temperature faces. Energy accumulates from the first saved output.">
+    <select value={spec.quantity} onChange={event => change({...spec, quantity: event.target.value as ThermalReactionAnalysis['quantity']})}>
+      <option value="power">Outward heat rate</option>
+      <option value="energy">Cumulative outward heat</option>
+    </select>
+  </EngineeringField>
+}
+
 function integralReading(value: number, unit: string) {
   const size = Math.abs(value)
   if (size > 0 && size < 1 && ['W', 'W/m', 'W/m^2', 'C', 'C/m', 'J', 'J/m', 'J/m^3', 'A', 'A/m'].includes(unit)) {
@@ -868,7 +882,7 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
       probe: profile?.probe_index ?? 0,
       difference: profile?.probe_view === 'difference',
       polar: profile?.phasor_view === 'polar',
-      scale: profile?.plot_scale ?? (spec.kind === 'integral' ? spec.plot_scale : undefined),
+      scale: 'plot_scale' in spec ? spec.plot_scale : undefined,
       compare: ignore, inspect: ignore, toggle: ignore, setScale: ignore, disabled: true,
     }} />, signal)
 }
@@ -1126,13 +1140,14 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const polar = !!report.phasor && responseView.polar
   const scope = report.integration
   const native = report.native_flow
+  const thermal = report.thermal_reaction
   const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : report.native_flow?.unit ?? scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
-    report.native_flow ? 'native_flow' : scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
+    thermal ? 'thermal_reaction' : native ? 'native_flow' : scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({
@@ -1140,7 +1155,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = report.native_flow?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const responseName = thermal?.label ?? native?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
   const index = Math.min(active, report.samples.length - 1)
@@ -1198,7 +1213,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       <XYChart separateMarkers={phase} ordinate={responseName}
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
-        argument={argument} argumentUnit={argumentUnit} label={scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
+        argument={argument} argumentUnit={argumentUnit}
+        label={thermal || native ? 'Archived boundary response' : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">Frame
           <input type="range" min={0} max={report.samples.length - 1} value={index}
@@ -1219,6 +1235,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Position (m)', report.xyz_m?.map(describe).join(', ') ?? ''],
         ['Reference A (m)', delta ? primary.xyz_m?.map(describe).join(', ') ?? '' : ''],
         ['Selection', scope ? (scope.level === 'domain' ? 'Domains ' : 'Boundaries ') + scope.entities.join(', ') : ''],
+        ['Prescribed-temperature faces', thermal?.boundaries.join(', ') ?? ''],
         ['Measure', scope ? reading(scope.measure, scope.measure_unit) + (scope.revolved ? ' · Full revolution' : '') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
@@ -1226,7 +1243,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

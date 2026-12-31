@@ -169,7 +169,8 @@ export function chartScale(unit: string, peak: number, field?: string): [string,
     return ['µε', 1e6]
   if (unit === 'K/m' && peak >= 1000) return ['K/mm', .001]
   if (['K/s', 'W/m^3', 'W/m^2', 'A/m^2', 'V/m', 'J/m^3', 'J/m^2', 'C/m^2'].includes(unit)
-      || (field === 'acoustic_power' && (unit === 'W' || unit === 'W/m'))) {
+      || (field === 'acoustic_power' && (unit === 'W' || unit === 'W/m'))
+      || (field === 'thermal_reaction' && (unit === 'W' || unit === 'J'))) {
     const label = displayUnit(unit)
     if (peak >= 1e9) return ['G' + label, 1e-9]
     if (peak >= 1e6) return ['M' + label, 1e-6]

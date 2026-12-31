@@ -142,6 +142,7 @@ def test_conjugate_heat_transfer(tmp_path):
             port_temperatures.append(outgoing["mixed_K"])
         assert np.all(np.diff(port_temperatures) > 0) and port_temperatures[-1] > 300.001
         assert rows[-1]["thermal_reaction"]["outward_W"] > rows[0]["thermal_reaction"]["outward_W"] > 0
+        verify_reaction_history(a, startup)
 
         # With no flow and all exteriors insulated, the domains store exactly Q V_s t.
         a.edit("assign", node=start, build=a.shape["build"], numbers=inlet, kind="spf.inlet",
@@ -151,6 +152,9 @@ def test_conjugate_heat_transfer(tmp_path):
         assign("ht.source", [solid], Q0="1e6[W/m^3]")
         assert not a.science()["diagnostics"]
         closed = solve()
+        with pytest.raises(Error, match="heat-reaction-history-unavailable"):
+            a.call("evaluate-analysis", spec=dict(kind="thermal-reaction", quantity="power",
+                   source=dict(run=closed["run"], revision=closed["revision"], artifact=closed["result"]["source"]["artifact"])))
         row = closed["result"]["series"][0]
         record = next(f for f in row["fields"] if f["name"] == "temperature")
         address = dict(run=closed["run"], revision=closed["revision"], artifact=row["source"]["artifact"],
@@ -171,6 +175,29 @@ def test_conjugate_heat_transfer(tmp_path):
         a.edit("change-study", study=study, kind="time")
         assert a.science()["time"]["outputs"] == 4
         assert a.science()["fluid_domains"] == [fluid]
+
+
+def verify_reaction_history(a, job):
+    import numpy as np
+
+    result = job["result"]
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
+    spec = dict(kind="thermal-reaction", source=source, quantity="power")
+    power = a.call("evaluate-analysis", spec=spec)
+    energy = a.call("evaluate-analysis", spec=dict(spec, quantity="energy"))
+    series = result["series"]
+    rates = [row["thermal_reaction"]["outward_W"] for row in series]
+    times = [row["source"]["quantity"]["time_s"] for row in series]
+    expected = np.r_[0., np.cumsum(np.diff(times)*(np.asarray(rates[1:])+rates[:-1])/2)]
+    assert power["thermal_reaction"] == dict(label="Outward heat rate", unit="W", boundaries=series[0]["thermal_reaction"]["boundaries"])
+    assert [row["coordinate"] for row in power["samples"]] == times
+    assert [row["value"] for row in power["samples"]] == rates
+    assert energy["thermal_reaction"]["unit"] == "J"
+    np.testing.assert_allclose([row["value"] for row in energy["samples"]], expected, rtol=1e-13)
+    assert power["time_statistics"]["integral"] == pytest.approx(expected[-1])
+    assert [row["source"] for row in energy["samples"]] == [row["source"] for row in series]
+    assert all(len(row["heat_reaction"]["checksum"]) == 64 for row in energy["samples"])
+    return power, energy
 
 
 def test_convection(tmp_path):

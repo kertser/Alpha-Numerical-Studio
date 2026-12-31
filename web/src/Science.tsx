@@ -3469,6 +3469,14 @@ export function Science({
                               ['Faces', result.thermal_reaction.boundaries.join(', ')],
                             ]} />
                             <small>Sum of Elmer nodal reactions over the prescribed-temperature faces, with shared nodes counted once.</small>
+                            {inResults && result.source && !!series && series.length > 1 && (
+                              <button type="button" onClick={() => onAnalyze({
+                                title: 'Prescribed-temperature heat reaction',
+                                spec: {kind: 'thermal-reaction', quantity: 'power', source: {
+                                  run: job.run, revision: job.revision, artifact: result.source!.artifact,
+                                }},
+                              })}>Plot heat reaction history…</button>
+                            )}
                           </PropertySection>
                         )}
                         {!!result.boundary_impedance?.length && (

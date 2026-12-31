@@ -355,8 +355,10 @@ TUTORIALS = {
          "Compare the advected heat with the 1.39 W input and the prescribed-temperature reaction. "
          "Refine the maximum mesh size from 2 to 1.65 mm and compare the mixed outlet temperature and heat balance.",
          "For a startup comparison, switch the study to Time Dependent. Set the initial temperature to 300 K, "
-         "save two outputs at 0.5 s intervals with two substeps, then solve on the same mesh. Compare the "
-         "mean temperature and outward inlet heat reaction at 0.5 and 1 s."),
+         "save two outputs at 0.5 s intervals with two substeps, then solve on the same mesh. Compare mean "
+         "temperature at 0.5 and 1 s. Open Prescribed-temperature heat reaction and choose Plot heat reaction "
+         "history. Evaluate Outward heat rate, then Cumulative outward heat. The refined lesson mesh gives "
+         "about 48 mJ through the inlet constraint between the two saved times."),
         "conjugate-plate", "Advanced", "Engineering tutorials",
     ),
     "pin-insert": Tutorial(

@@ -1,7 +1,10 @@
 """Temperature gradients and the signed advective term in the heat equation."""
 
+import math
+
 import numpy as np
 
+from .contracts import digest, require
 from .gradients import on_simplices
 
 
@@ -15,6 +18,62 @@ QUANTITIES = {
 
 
 TEMPORAL = {"local_temperature_rate": "∂T/∂t", "material_temperature_rate": "∂T/∂t + u · ∇T"}
+
+
+def reaction_values(sol, mask, frame):
+    loads = sol.arrays(frame).get("temperature loads")
+    require(loads is not None and loads.shape == (len(sol.topo.nodes),)
+            and np.isfinite(loads).all(), "heat-reaction-missing")
+    return loads[mask]
+
+
+def reaction_scope(spec, result):
+    frames = result.get("series", ())
+    require(len(frames) > 1 and (not spec.plot_scale or not spec.plot_scale.frequency), "heat-reaction-history-unavailable")
+    faces = frames[0].get("thermal_reaction", {}).get("boundaries")
+    require(faces and all(frame.get("thermal_reaction", {}).get("boundaries") == faces for frame in frames),
+            "heat-reaction-history-unavailable")
+    return faces
+
+
+def reaction_history(spec, result, blob):
+    from . import fields
+
+    faces = reaction_scope(spec, result)
+    times, _ = fields.series_axis(result, "time")
+    cumulative = spec.quantity == "energy"
+    samples, increments = [], []
+    anchor = result["source"]
+    identity = ("project", "revision", "run", "artifact", "mesh_hash")
+    with fields.solution_archive(blob, anchor) as sol:
+        require(sol.kind == "study.time" and sol.sdim == 3 and not sol.moving and not sol.meta.get("axi")
+                and set(sol.meta.get("physics", ())) == {"ht", "spf"} and len(sol.frames) == len(times)
+                and set(faces) <= sol.topo.bnd.keys(), "heat-reaction-history-mismatch")
+        mask = sol._node_mask("boundary", faces)
+        require(mask.any(), "heat-reaction-history-mismatch")
+        for i, (time, entry) in enumerate(zip(times, result["series"], strict=True)):
+            source = entry["source"]
+            require(sol.frames[i].value == time and source["quantity"]["configuration"] == "undeformed"
+                    and all(source[name] == anchor[name] for name in identity), "heat-reaction-history-mismatch")
+            loads = reaction_values(sol, mask, i)
+            power = -float(loads.sum())
+            require(math.isfinite(power) and power == entry["thermal_reaction"]["outward_W"], "heat-reaction-history-mismatch")
+            if cumulative and i:
+                previous = samples[-1]["heat_reaction"]["outward_W"]
+                increments.append((power/2 + previous/2)*(time - times[i-1]))
+                require(math.isfinite(increments[-1]), "heat-reaction-history-mismatch")
+            value = math.fsum(increments) if cumulative else power
+            samples.append(dict(frame=i, coordinate=time, value=value, issue=None, source=source,
+                                heat_reaction=dict(outward_W=power, checksum=digest(loads.astype("<f8").tobytes()))))
+    method = "Sum of the signed Elmer temperature reactions on the prescribed faces, counting shared nodes once. Positive heat leaves the model."
+    if cumulative:
+        method += " Integrates linearly between saved outputs starting at the first saved time."
+    report = dict(kind="series", axis="time", axis_unit="s", source=anchor, samples=samples, method=method,
+                  thermal_reaction=dict(label="Cumulative outward heat" if cumulative else "Outward heat rate",
+                                        unit="J" if cumulative else "W", boundaries=faces))
+    if not cumulative and (statistics := fields.time_statistics(samples)):
+        report["time_statistics"] = statistics
+    return report
 
 
 def layout(sol, name):

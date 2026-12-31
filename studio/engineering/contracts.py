@@ -893,6 +893,13 @@ class FoamFlowAnalysis(Record):
     plot_scale: ProfilePlotScale | None = None
 
 
+class ThermalReactionAnalysis(Record):
+    kind: Literal["thermal-reaction"]
+    source: AnalysisRun
+    quantity: Literal["power", "energy"]
+    plot_scale: ProfilePlotScale | None = None
+
+
 class CellView(Record):
     through_cell: Annotated[int, Field(ge=0, lt=100000)] | None = None
     index: Annotated[int, Field(ge=0, lt=8)]
@@ -942,7 +949,7 @@ class PhotochemicalAnalysis(Record):
 
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
-                         PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
+                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis, Field(discriminator="kind")]
 
 
 class Analyses(Request):

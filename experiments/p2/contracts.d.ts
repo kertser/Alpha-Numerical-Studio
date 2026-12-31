@@ -1220,7 +1220,8 @@ export type Spec =
   | IntegralAnalysis
   | FoamFlowAnalysis
   | PhotochemicalAnalysis
-  | DistributionAnalysis;
+  | DistributionAnalysis
+  | ThermalReactionAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1314,6 +1315,8 @@ export type Bins = number;
 export type Kind14 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
+export type Kind15 = "thermal-reaction";
+export type Quantity5 = "power" | "energy";
 export type Version56 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1328,7 +1331,8 @@ export type Spec1 =
   | IntegralAnalysis
   | FoamFlowAnalysis
   | PhotochemicalAnalysis
-  | DistributionAnalysis;
+  | DistributionAnalysis
+  | ThermalReactionAnalysis;
 export type Title1 = string;
 export type Version57 = 1;
 export type Analysis2 = string;
@@ -1377,7 +1381,7 @@ export type Artifact17 = string;
 export type Project63 = string;
 export type Run22 = string;
 export type Version65 = 1;
-export type Kind15 = string;
+export type Kind16 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project64 = string;
 export type Seq = number;
@@ -1445,7 +1449,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind16 = string;
+export type Kind17 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1525,7 +1529,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind17 = string;
+export type Kind18 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2751,6 +2755,12 @@ export interface DistributionAnalysis {
   threshold?: Threshold;
   unit: Unit1;
 }
+export interface ThermalReactionAnalysis {
+  kind: Kind15;
+  plot_scale?: ProfilePlotScale | null;
+  quantity: Quantity5;
+  source: AnalysisRun;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -2822,7 +2832,7 @@ export interface Artifact16 {
 }
 export interface Event {
   data: Data;
-  kind: Kind15;
+  kind: Kind16;
   producer: Producer;
   project: Project64;
   seq: Seq;
@@ -2886,12 +2896,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project65;
-  quantity: Quantity5;
+  quantity: Quantity6;
   revision: Revision16;
   run: Run23;
   study: Study20;
 }
-export interface Quantity5 {
+export interface Quantity6 {
   association: Association1;
   components: Components;
   configuration: Configuration;
@@ -2958,7 +2968,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind16;
+  kind: Kind17;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -3099,7 +3109,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind17;
+  kind: Kind18;
   title: Title3;
 }
 export interface CadEvaluation {
