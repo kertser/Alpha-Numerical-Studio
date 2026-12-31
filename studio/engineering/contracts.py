@@ -928,6 +928,18 @@ class DifferenceAnalysis(Record):
     reference: AnalysisField
 
 
+class TemporalWindow(Record):
+    first: Annotated[int, Field(ge=0, lt=63)]
+    last: Annotated[int, Field(ge=1, lt=64)]
+    statistic: Literal["mean", "fluctuation"]
+
+
+class TemporalFieldAnalysis(Record):
+    kind: Literal["temporal-field"]
+    source: AnalysisField
+    window: TemporalWindow
+
+
 class FoamFlowAnalysis(Record):
     kind: Literal["foam-flow"]
     source: AnalysisRun
@@ -1013,7 +1025,7 @@ class StreamlineAnalysis(Record):
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
-                         StreamlineAnalysis,
+                         StreamlineAnalysis | TemporalFieldAnalysis,
                          Field(discriminator="kind")]
 
 

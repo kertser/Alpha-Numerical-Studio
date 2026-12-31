@@ -19,7 +19,7 @@ from studio.engineering.storage import load
 from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, parallel_sections
 from .volume import sample_volume
 from pydantic import Field
-from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, Record, Deformation, Key, NodalStatistics,
+from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, TemporalFieldAnalysis, TemporalWindow, Record, Deformation, Key, NodalStatistics,
                                           isosurface_levels, section_positions)
 
 
@@ -52,6 +52,7 @@ class Scene(Scope):
     frame: int | None = Field(default=None, ge=0, lt=64)
     evaluation: Evaluation | None = None
     difference: AnalysisField | None = None
+    temporal: TemporalWindow | None = None
     deformation: Deformation | None = None
     mirrored: bool = False
     planar_velocity: bool = False
@@ -239,6 +240,11 @@ def render_data(service: Service, request: Scene) -> bytes:
     if request.difference:
         require(request.evaluation and not (request.optical or request.deformation or request.mirrored or
                 request.planar_flux or request.planar_velocity or request.sweep_review), "invalid-projection")
+    if request.temporal:
+        require(request.evaluation and request.run and request.artifact and request.frame is not None and
+                not (request.difference or request.optical or request.deformation or request.mirrored or
+                     request.planar_flux or request.planar_velocity or request.sweep_review or request.build or
+                     request.worst is not None or request.metric), "invalid-projection")
     if request.mirrored:
         require(request.run and request.artifact and not request.build and not request.optical and
                 request.worst is None and not request.metric and not request.deformation and not request.cut,
@@ -318,12 +324,12 @@ def render_data(service: Service, request: Scene) -> bytes:
         lines = np.concatenate((tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]))
     elif job:
         require(job["intent"].get("sweep") or job["intent"]["topology"] == info["topology"], "stale-topology")
-        blob = None if request.difference else service.artifact(dict(address, artifact=request.artifact))
+        blob = None if request.difference or request.temporal else service.artifact(dict(address, artifact=request.artifact))
         if job["intent"]["op"] == "solve":
             from studio.engineering.fields import frame_result, shape_field
             frame = frame_result(job["result"], request.frame)
             source = frame["source"]
-            if not request.difference and source["quantity"].get("configuration") != "moving":
+            if not (request.difference or request.temporal) and source["quantity"].get("configuration") != "moving":
                 deformation_field = shape_field(frame)
                 if deformation_field:
                     info["deformationField"] = deformation_field["name"]
@@ -340,6 +346,16 @@ def render_data(service: Service, request: Scene) -> bytes:
                 topo, temp, report = analyses.difference(spec, request.project, primary, reference)
                 source = dict(report["source"], field_hash=report["difference_hash"],
                               difference=request.difference.model_dump(exclude_none=True))
+            elif request.temporal:
+                from studio.engineering import analyses, temporal_field
+
+                spec = TemporalFieldAnalysis(kind="temporal-field", window=request.temporal,
+                    source=AnalysisField(run=request.run, revision=request.revision, artifact=request.artifact,
+                                         mesh=source["mesh_hash"], frame=request.frame, **request.evaluation.model_dump()))
+                with service.tx(False) as db:
+                    primary, _ = analyses.inputs(db, spec, request.project)
+                topo, temp, report = temporal_field.evaluate(spec, *primary)
+                source = report["source"]
             elif request.evaluation or request.frame is not None:
                 from studio.engineering.fields import projection
                 selected = request.evaluation
@@ -550,7 +566,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             or evaluation.field in ("velocity", "displacement", *PLANAR_FLUX) and evaluation.name in ("Magnitude", "y")) if evaluation else (
         source and source["quantity"]["field"] in {"T", "flux_density", "phil", "u", "pressure", "concentration",
                                                    "potential", "terminal_potential", "displacement_norm"})
-    if (source and scope and info.get("surface") == "domain" and even and not request.difference
+    if (source and scope and info.get("surface") == "domain" and even and not (request.difference or request.temporal)
             and fixed_snapshot(source)
             and domain.model_at(state).component.get("sdim") == "2Daxi"):
         require(xyz[:, 0].min() >= -32*np.spacing(np.abs(xyz).max()), "negative-radius")

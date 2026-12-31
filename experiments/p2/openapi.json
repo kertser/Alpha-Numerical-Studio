@@ -4181,6 +4181,7 @@
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
+                "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
                 "wall": "#/components/schemas/WallAnalysis"
               },
@@ -4222,6 +4223,9 @@
               },
               {
                 "$ref": "#/components/schemas/StreamlineAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/TemporalFieldAnalysis"
               }
             ],
             "title": "Spec"
@@ -10359,6 +10363,7 @@
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
+                "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
                 "wall": "#/components/schemas/WallAnalysis"
               },
@@ -10400,6 +10405,9 @@
               },
               {
                 "$ref": "#/components/schemas/StreamlineAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/TemporalFieldAnalysis"
               }
             ],
             "title": "Spec"
@@ -11956,6 +11964,61 @@
           "precision"
         ],
         "title": "Table",
+        "type": "object"
+      },
+      "TemporalFieldAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "temporal-field",
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisField"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TemporalWindow"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "window"
+        ],
+        "title": "TemporalFieldAnalysis",
+        "type": "object"
+      },
+      "TemporalWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "exclusiveMaximum": 63,
+            "minimum": 0,
+            "title": "First",
+            "type": "integer"
+          },
+          "last": {
+            "exclusiveMaximum": 64,
+            "minimum": 1,
+            "title": "Last",
+            "type": "integer"
+          },
+          "statistic": {
+            "enum": [
+              "mean",
+              "fluctuation"
+            ],
+            "title": "Statistic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "statistic"
+        ],
+        "title": "TemporalWindow",
         "type": "object"
       },
       "Terminal": {

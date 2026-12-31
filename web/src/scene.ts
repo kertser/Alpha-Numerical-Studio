@@ -2,7 +2,7 @@ import { seedAxis } from './flowLines.ts'
 import { isQuality, qualityNames, type QualityMetric } from './meshQuality.ts'
 import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower, rayEvents, type RayInteraction } from './opticalGrid.ts'
-import type { Entity, PlotVolume, Source } from '../../experiments/p2/contracts'
+import type { Entity, PlotVolume, Source, TemporalWindow } from '../../experiments/p2/contracts'
 
 export const fixedSnapshot = (source?: FieldSource | null): source is FieldSource =>
   !!source && source.quantity.configuration === 'undeformed' &&
@@ -145,8 +145,13 @@ export type FieldSource = (
   | (Omit<Source, 'quantity'> & {
       quantity: NativeQuantity | NodalQuantity | TimedQuantity | HarmonicQuantity | ModalQuantity
     })
-) & { evaluation?: Evaluation; difference?: import('../../experiments/p2/contracts').AnalysisField }
+) & {
+  evaluation?: Evaluation; difference?: import('../../experiments/p2/contracts').AnalysisField;
+  temporal?: TemporalWindow; temporal_interval_s?: [number, number]
+}
 export function fieldTitle(source?: FieldSource | null): string {
+  if (source?.temporal) return fieldTitle({ ...source, temporal: undefined }) +
+    (source.temporal.statistic === 'mean' ? ' · Time mean' : ' · RMS fluctuation')
   if (source?.difference) return fieldTitle({ ...source, difference: undefined }) + ' · B − A'
   const e = source?.evaluation
   if (e?.field === 'vorticity') return 'Vorticity · ' + e.name
@@ -529,6 +534,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
       s.mesh_hash !== expected.source?.mesh_hash ||
       s.field_hash !== expected.source?.field_hash ||
       differenceIdentity(s.difference) !== differenceIdentity(expected.source?.difference) ||
+      temporalIdentity(s) !== temporalIdentity(expected.source) ||
       s.quantity.field !== expected.source?.quantity.field ||
       s.quantity.unit !== expected.source.quantity.unit ||
       (s.quantity.field === 'nodal'
@@ -816,7 +822,12 @@ export type FrameRequest = { id: string; index: number; accept: (frame: Frame) =
 // Frame changes within a series intentionally keep the same plot controls.
 export function plotQuantity(source?: FieldSource | null) {
   const e = source?.evaluation
-  return JSON.stringify([source?.quantity.field, e?.field, e?.name, e?.derived, differenceIdentity(source?.difference)])
+  return JSON.stringify([source?.quantity.field, e?.field, e?.name, e?.derived, differenceIdentity(source?.difference), temporalIdentity(source)])
+}
+
+function temporalIdentity(source?: FieldSource | null) {
+  const window = source?.temporal
+  return window && JSON.stringify([window.first, window.last, window.statistic, source.temporal_interval_s])
 }
 
 function differenceIdentity(source?: FieldSource['difference']) {
@@ -836,6 +847,6 @@ export function sceneKey(layer: Layer) {
   return JSON.stringify([
     layer.source?.quantity.frame, layer.source?.field_hash, layer.source?.quantity.field, layer.cut, layer.metric, layer.volume,
     layer.optical, layer.mirrored, layer.qualityBins, layer.deformation, layer.source?.evaluation,
-    differenceIdentity(layer.source?.difference),
+    differenceIdentity(layer.source?.difference), temporalIdentity(layer.source),
   ]) + (layer.build || layer.run || 'cad' + layer.revision)
 }

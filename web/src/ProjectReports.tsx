@@ -5,6 +5,7 @@ import { explain, type Client } from './api'
 import { exportProjectReport, type AnalysisFigure, type AnalysisReport, type AnalysisSpec, type SavedAnalysis } from './analysisReport'
 import { readSavedPlot, savedPlotTitle, type SavedPlot } from './savedPlots'
 import { captureReportPlot } from './ReportPlotFigure'
+import { fieldTitle } from './scene'
 
 type Section = Pick<SavedAnalysis, 'analysis' | 'version' | 'title' | 'spec'> | SavedPlot
 type PlotPage = { plots: SavedPlot[]; before?: number | null }
@@ -182,7 +183,12 @@ export function ProjectReports({ client, analyses, close, capture }: {
         let graphics: AnalysisFigure[] = []
         let graphicsUnavailable = false
         try {
-          graphics = await capture(section.spec, result, signal)
+          if (result.kind === 'temporal-field') {
+            const source = result.source
+            const { project, revision, run, artifact } = source
+            const png = await pngData(await captureReportPlot(client, { layer: { project, revision, run, artifact, source } }, signal))
+            graphics = [{ png, label: fieldTitle(source), legend: [] }]
+          } else graphics = await capture(section.spec, result, signal)
         } catch {
           if (signal.aborted) return
           missingFigures++

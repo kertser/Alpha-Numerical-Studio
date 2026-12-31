@@ -1259,7 +1259,8 @@ export type Spec =
   | ThermalReactionAnalysis
   | ParticleAnalysis
   | DifferenceAnalysis
-  | StreamlineAnalysis;
+  | StreamlineAnalysis
+  | TemporalFieldAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1374,6 +1375,10 @@ export type MaximumLengthM = number;
  * @maxItems 3
  */
 export type StartM2 = [number | number, number | number, number | number];
+export type Kind19 = "temporal-field";
+export type First1 = number;
+export type Last1 = number;
+export type Statistic = "mean" | "fluctuation";
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1392,7 +1397,8 @@ export type Spec1 =
   | ThermalReactionAnalysis
   | ParticleAnalysis
   | DifferenceAnalysis
-  | StreamlineAnalysis;
+  | StreamlineAnalysis
+  | TemporalFieldAnalysis;
 export type Title1 = string;
 export type Version58 = 1;
 export type Analysis2 = string;
@@ -1441,7 +1447,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind19 = string;
+export type Kind20 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1509,7 +1515,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind20 = string;
+export type Kind21 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1593,7 +1599,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind21 = string;
+export type Kind22 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2893,6 +2899,16 @@ export interface StreamlineAnalysis {
   source: AnalysisField;
   start_m: StartM2;
 }
+export interface TemporalFieldAnalysis {
+  kind: Kind19;
+  source: AnalysisField;
+  window: TemporalWindow;
+}
+export interface TemporalWindow {
+  first: First1;
+  last: Last1;
+  statistic: Statistic;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -2964,7 +2980,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind19;
+  kind: Kind20;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3100,7 +3116,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind20;
+  kind: Kind21;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -3247,7 +3263,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind21;
+  kind: Kind22;
   title: Title3;
 }
 export interface CadEvaluation {

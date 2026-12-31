@@ -1,5 +1,5 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
@@ -7,7 +7,7 @@ import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 import type { Tracking } from './ParticleResults'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
-  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -100,6 +100,13 @@ export type DifferenceReport = {
   difference_hash: string; count: number
   minimum: DifferenceExtreme; maximum: DifferenceExtreme
 }
+
+export type TemporalFieldReport = {
+  kind: 'temporal-field'; source: FieldSource; window: TemporalWindow; duration_s: number; count: number; method: string
+  frames: { frame: number; time_s: number; field_sha256: string }[]
+  minimum: { node: number; xyz_m: number[]; value: number }
+  maximum: { node: number; xyz_m: number[]; value: number }
+}
 type DifferenceExtreme = { value: number; a: number; b: number; node: number; xyz_m: number[] }
 
 export type SeriesReport = {
@@ -184,6 +191,7 @@ export type AnalysisReport =
   | DirectivityReport
   | DistributionReport
   | DifferenceReport
+  | TemporalFieldReport
   | StreamlineReport
   | WallAnalysisReport
   | ParticleAnalysisReport
@@ -257,6 +265,13 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         const point = end === 'minimum' ? report.minimum : report.maximum
         return [end, point.node, ...point.xyz_m, point.a, point.b, point.value]
       }) }
+  }
+  if (report.kind === 'temporal-field') return {
+    headings: ['Extremum', 'Node', 'X (m)', 'Y (m)', 'Z (m)', `Value (${report.source.quantity.unit})`],
+    rows: (['minimum', 'maximum'] as const).map(end => {
+      const hit = report[end]
+      return [end, hit.node, ...hit.xyz_m, hit.value]
+    }),
   }
   if (report.kind === 'particle-trace') {
     const { tracking } = report
@@ -424,12 +439,13 @@ function sources(report: AnalysisReport) {
   if (report.kind === 'field-difference') return [report.source, report.reference]
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
-      report.kind === 'magnetic-force' || report.kind === 'particle-trace' || report.kind === 'streamlines') return [report.source]
+      report.kind === 'magnetic-force' || report.kind === 'particle-trace' || report.kind === 'streamlines' ||
+      report.kind === 'temporal-field') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
 function method(report: AnalysisReport) {
-  if (report.kind === 'field-difference') return report.method + ' ' + report.count + ' nodes.'
+  if (report.kind === 'field-difference' || report.kind === 'temporal-field') return report.method + ' ' + report.count + ' nodes.'
   if (report.kind === 'detector') return report.label + ' · ' + report.measurement + '. Total ' +
     report.total + ' ' + report.unit + '. Optical standard error ' + report.standard_error + ' ' + report.unit + '. ' + report.method
   if (report.kind === 'photochemistry') return [report.method, report.evaluation, report.assumption,
@@ -510,8 +526,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
   const difference = report.kind === 'field-difference'
     ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>`
     : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>` : ''
+  const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
+    report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) : ''
   const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
-    `<h2>Source</h2><ul>${provenance}</ul>${difference}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
+    `<h2>Source</h2><ul>${provenance}</ul>${difference}${window}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
 }
 
@@ -623,6 +641,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     if (report.kind === 'field-difference') {
       origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
       values.push(report.source.mesh_hash, report.difference_hash, report.count)
+    }
+    if (report.kind === 'temporal-field') {
+      origin.push('Mesh SHA-256', 'Temporal field SHA-256', 'Duration (s)', 'Archived frames JSON', 'Query JSON')
+      values.push(report.source.mesh_hash, report.source.field_hash, report.duration_s, JSON.stringify(report.frames), JSON.stringify(spec))
     }
     if (report.kind === 'streamlines') {
       origin.push('Native velocity SHA-256', 'Mesh SHA-256', 'Streamline SHA-256', 'Terminations', 'Query JSON')

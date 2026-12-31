@@ -36,7 +36,9 @@ function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
     const levels = [scene.cut.level, ...(scene.cut.additionalLevels ?? [])]
     context.push((levels.length > 1 ? 'Levels ' : 'Level ') + levels.map(number).join(', ') + ' ' + quantity.unit)
   }
-  if (quantity && 'time_s' in quantity) context.push('Time ' + number(quantity.time_s) + ' s')
+  if (scene.source?.temporal_interval_s) {
+    context.push('Time window ' + scene.source.temporal_interval_s.map(number).join('–') + ' s')
+  } else if (quantity && 'time_s' in quantity) context.push('Time ' + number(quantity.time_s) + ' s')
   if (quantity && 'frequency_Hz' in quantity && quantity.frequency_Hz !== undefined)
     context.push(number(quantity.frequency_Hz) + ' Hz')
   if (quantity && 'mode' in quantity) context.push('Mode ' + quantity.mode + ' · Arbitrary amplitude')

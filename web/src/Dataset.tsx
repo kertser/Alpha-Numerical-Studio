@@ -365,6 +365,7 @@ function Locations({
   onAnalyze,
   historyAxis,
   dataset,
+  timeFrames,
 }: Address &
   Plot & {
     field: Field
@@ -372,6 +373,7 @@ function Locations({
     onAnalyze?: (draft: AnalysisDraft) => void
     historyAxis?: 'time' | 'frequency'
     dataset?: FieldSource
+    timeFrames?: number
   }) {
   const [statistics, report] = useState<Record<string, Measure>>()
   const [bounds, setBounds] = useState<FieldBounds>()
@@ -387,7 +389,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines' | 'distribution' | 'temporal') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -407,6 +409,7 @@ function Locations({
       if (action === 'plot') plot(result.statistics[name].source)
       else if (action === 'difference') openDifference(name, result.statistics[name])
       else if (action === 'distribution') openDistribution(name, result.statistics[name])
+      else if (action === 'temporal') openTemporal(name, result.statistics[name])
       else if (action === 'streamlines') {
         if (result.bounds_m) openStreamlines(result.bounds_m)
       }
@@ -456,6 +459,15 @@ function Locations({
       kind: 'distribution', bins: 16, unit: field.unit,
       source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
         frame: field.axes ? field.frame : undefined, name, derived: measurement.derived },
+    } })
+  }
+  function openTemporal(name: string, measurement: Measure) {
+    if (!timeFrames || measurement.source.quantity.selection !== 'all domains')
+      return fail('Choose a field defined on all mesh domains.')
+    onAnalyze?.({ title: fieldTitle(measurement.source) + ' · Time statistics', spec: {
+      kind: 'temporal-field', window: { first: 0, last: timeFrames - 1, statistic: 'mean' },
+      source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+        frame: field.frame, name, derived: measurement.derived },
     } })
   }
   function openStreamlines(extent: FieldBounds) {
@@ -618,6 +630,9 @@ function Locations({
       )}
       {onAnalyze && <button type="button" disabled={busy}
         onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>}
+      {onAnalyze && (timeFrames ?? 0) > 1 && dataset?.quantity.configuration === 'undeformed' &&
+        field.coordinates === 'Cartesian' && <button type="button" disabled={busy}
+          onClick={() => metric ? openTemporal(selected, metric) : void evaluate('temporal')}>Time statistics map…</button>}
       {statistics && field.name === 'concentration' && !historyAxis && !ports && (
         <small>
           Diffusive port rates require archived nodal reactions, separate fixed-concentration boundaries and
@@ -820,6 +835,7 @@ export function DatasetView({
   workbench = false,
   onAnalyze,
   historyAxis,
+  timeFrames,
   particleStart,
 }: Address &
   Plot & {
@@ -830,6 +846,7 @@ export function DatasetView({
     workbench?: boolean
     onAnalyze?: (draft: AnalysisDraft) => void
     historyAxis?: 'time' | 'frequency'
+    timeFrames?: number
     particleStart?: number
   }) {
   const [query, search] = useState('')
@@ -1010,7 +1027,7 @@ export function DatasetView({
         <details key={field.name + '/' + field.frame} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>
           <Locations dataset={data.source} choices={workbench ? data.quantity_names?.[field.name] : undefined}
-            {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis }} />
+            {...{ client, run, artifact, revision, field, plot: display, plotted, shortcuts, onAnalyze, historyAxis, timeFrames }} />
           {workbench && (
             <PropertyFacts
               rows={[

@@ -276,7 +276,8 @@ export function Viewport(props: Props) {
   const displayUnits = useDisplay()
   const { client, layer, current, selected, style, setStyle, record } = props
   const field = layer.source?.quantity
-  const thermal = !layer.optical && !layer.source?.difference && (!field || field.field === 'T' || field.unit === 'K')
+  const thermal = !layer.optical && !layer.source?.difference && layer.source?.temporal?.statistic !== 'fluctuation' &&
+    (!field || field.field === 'T' || field.unit === 'K')
   const title = layer.optical ? { incident: 'Incident irradiance', absorbed: 'Absorbed flux', escaped: 'Escaping flux',
     detector: 'Detector-weighted flux' }[layer.optical.quantity]
     : fieldTitle(layer.source)
@@ -867,8 +868,8 @@ export function Viewport(props: Props) {
                 ? metricNames[layer.metric]
                 : layer.volume ? 'Volume · ' + title : layer.cut
                   ? (layer.cut.level != null ? layer.cut.additionalLevels ? 'Isosurfaces · ' : 'Isosurface · ' : layer.cut.additional
-                    ? 'Parallel sections · ' : 'Cut plane · ') + (thermal ? 'Temperature' : title)
-                  : thermal
+                    ? 'Parallel sections · ' : 'Cut plane · ') + (thermal && !layer.source?.temporal ? 'Temperature' : title)
+                  : thermal && !layer.source?.temporal
                     ? 'Temperature · T'
                     : title
               : layer.run
@@ -896,7 +897,8 @@ export function Viewport(props: Props) {
             {scene.meridian && (scene.mirrored ? ' · Mirrored section · display only' : ' · Radius ≥ 0')}
             {field?.study === 'eigen' && ' · ' + modeLabel(field)}
             {field?.study === 'freq' && ' · f = ' + Number(field.frequency_Hz.toPrecision(10)) + ' Hz'}
-            {field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
+            {layer.source?.temporal_interval_s ? ' · ' + layer.source.temporal_interval_s.map(value => Number(value.toPrecision(10))).join('–') + ' s' :
+              field?.study === 'time' && ' · t = ' + Number(field.time_s.toPrecision(10)) + ' s'}
             {layer.source?.difference ? ' · Shared archived mesh' :
               layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
             {mode && frame?.flow === null && ' · Vector overlay unavailable on this mesh'}

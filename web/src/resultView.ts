@@ -84,7 +84,7 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
 export function compareField(saved: ResultView | undefined, layer: Layer): ResultView | undefined {
   const old = saved?.layer
   const from = old?.source, to = layer.source
-  if (!old || !from || !to || !from.mesh_hash || from.mesh_hash !== to.mesh_hash ||
+  if (!old || !from || !to || from.temporal || to.temporal || !from.mesh_hash || from.mesh_hash !== to.mesh_hash ||
       old.project !== layer.project || old.run !== layer.run || old.artifact !== layer.artifact ||
       old.revision !== layer.revision || from.quantity.study !== to.quantity.study ||
       from.quantity.frame !== to.quantity.frame || from.quantity.configuration !== 'undeformed' ||

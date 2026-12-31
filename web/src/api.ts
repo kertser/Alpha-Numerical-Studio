@@ -142,6 +142,7 @@ type Extra =
       qualityBins?: Layer['qualityBins']
       evaluation?: import('./scene').Evaluation
       difference?: NonNullable<Layer['source']>['difference']
+      temporal?: NonNullable<Layer['source']>['temporal']
     }
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
@@ -358,13 +359,14 @@ export async function connect(credential: string) {
             optical,
             mirrored,
             deformation,
-            planar_flux: !source?.difference && fixedSnapshot(source) && source.evaluation && planarFlux(source.evaluation.field) || undefined,
-            planar_velocity: !source?.difference && fixedSnapshot(source) &&
+            planar_flux: !source?.difference && !source?.temporal && fixedSnapshot(source) && source.evaluation && planarFlux(source.evaluation.field) || undefined,
+            planar_velocity: !source?.difference && !source?.temporal && fixedSnapshot(source) &&
               (velocityBackground(source.evaluation?.field ?? source.quantity.field, true) ||
                velocityBackground(source.evaluation?.field ?? source.quantity.field)) || undefined,
             frame: source && source.quantity.study !== 'stationary' ? source.quantity.frame : undefined,
             evaluation: source?.evaluation,
             difference: source?.difference,
+            temporal: source?.temporal,
           },
           signal,
         )

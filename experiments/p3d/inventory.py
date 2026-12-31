@@ -1223,6 +1223,16 @@ def record_result_navigator(rows):
                                     "No arbitrary expression tree or independent derived dataset hierarchy.")
 
 
+def record_temporal_field(rows):
+    for key in ("node:results.datasets", "node:results.derived", "node:dset.solution"):
+        row = rows[key]
+        row["implementation"].append("studio/engineering/temporal_field.py")
+        row["scientific"] += " and experiments/p3d/test_temporal_field.py"
+        row["interaction"] += " and experiments/p3d/design-review/temporal-field-map.png, temporal-field-analysis.png"
+        row["limitation"] += (" Time-weighted nodal means and RMS fluctuations use a contiguous saved interval "
+                              "of one Cartesian field on the same undeformed mesh.")
+
+
 def record_gas_mixer(rows):
     for key in ("node:tds.tp", "node:tds.outflow", "node:spf.inlet"):
         row = rows[key]
@@ -2194,6 +2204,7 @@ def inventory(main, extended, baseline):
     record_laminated_spreader(ledger["rows"])
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])
+    record_temporal_field(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])
     record_study_change(ledger["rows"])
     record_flow_species(ledger["rows"])

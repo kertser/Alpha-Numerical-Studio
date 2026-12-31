@@ -20,7 +20,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -56,6 +56,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'field-difference') return 'Field difference'
+  if (spec.kind === 'temporal-field') return 'Time statistics map'
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
@@ -119,6 +120,8 @@ function failureText(reason: unknown) {
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
     'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
+    'temporal-field-window': 'Choose two distinct saved times in increasing order.',
+    'temporal-field-source': 'The selected window must contain the same field on one fixed Cartesian mesh.',
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
@@ -658,7 +661,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
-  const displayField = (lines ?? difference ?? (input?.spec.kind === 'streamlines' ? input.spec : undefined))?.source
+  const displayField = (lines ?? difference ??
+    (input?.spec.kind === 'streamlines' || input?.spec.kind === 'temporal-field' ? input.spec : undefined))?.source
   const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
     input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
@@ -748,7 +752,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   {fieldKey && olderRun && <button type="button" disabled={finding}
                     onClick={() => findReferences(fieldKey, olderRun)}>Find older comparison solutions</button>}
                   {referenceIssue && <small>{referenceIssue}</small>}
-                </> : input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
+                </> : input.spec.kind === 'temporal-field' ? <TemporalFieldForm client={client} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'streamlines' ? <StreamlineForm key={epoch} spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
@@ -941,6 +946,44 @@ function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; cha
   </EngineeringField>
 }
 
+function TemporalFieldForm({ client, spec, change }: {
+  client: Client; spec: TemporalFieldAnalysis; change: (spec: TemporalFieldAnalysis) => void
+}) {
+  const [times, setTimes] = useState<number[]>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const request = new AbortController()
+    setTimes(undefined)
+    setError('')
+    client.query<{ result?: { series?: { source: FieldSource }[] } }>({ op: 'run', run: spec.source.run }, request.signal)
+      .then(row => {
+        if (request.signal.aborted) return
+        const frames = row.result?.series?.map(({ source }) => source.quantity.study === 'time' ? source.quantity.time_s : NaN)
+        if (frames && frames.length > 1 && frames.every(Number.isFinite)) setTimes(frames)
+        else setError('This archive does not contain a time series.')
+      })
+      .catch(reason => { if (!request.signal.aborted) setError(explain(reason)) })
+    return () => request.abort()
+  }, [client, spec.source.run])
+  const { window } = spec
+  return <>
+    <EngineeringField label="Statistic" hint="Each node is weighted by physical time between the saved frames.">
+      <select value={window.statistic} onChange={event => change({ ...spec, window: { ...window,
+        statistic: event.target.value === 'mean' ? 'mean' : 'fluctuation' } })}>
+        <option value="mean">Time-weighted mean</option>
+        <option value="fluctuation">RMS fluctuation about the mean</option>
+      </select>
+    </EngineeringField>
+    {times ? (['first', 'last'] as const).map(bound => <EngineeringField key={bound}
+      label={bound === 'first' ? 'Start time' : 'End time'}>
+      <select value={window[bound]} onChange={event => change({ ...spec, window: { ...window, [bound]: Number(event.target.value) } })}>
+        {times.map((time, index) => <option key={index} value={index}
+          disabled={bound === 'first' ? index >= window.last : index <= window.first}>{describe(time)} s</option>)}
+      </select>
+    </EngineeringField>) : <p role="status">{error || 'Opening saved times…'}</p>}
+  </>
+}
+
 function StreamlineForm({spec, change}: {spec: StreamlineAnalysis; change: (spec: StreamlineAnalysis) => void}) {
   const { unit, control } = useCoordinateUnit(true)
   return <>
@@ -1047,7 +1090,7 @@ function integralReading(value: number, unit: string) {
 }
 
 function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortSignal) {
-  if (report.kind === 'integral' || report.kind === 'magnetic-force' || report.kind === 'field-difference' ||
+  if (report.kind === 'integral' || report.kind === 'magnetic-force' || report.kind === 'field-difference' || report.kind === 'temporal-field' ||
       report.kind === 'profile' && report.primary.samples.length < 2)
     return Promise.resolve([])
   const profile = spec.kind === 'profile' ? spec : undefined
@@ -1084,6 +1127,17 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   if (report.kind === 'streamlines') return <StreamlineResult report={report} showFrame={exports ? showFrame : undefined}
     exports={exports} inspect={inspectStreamline} />
+  if (report.kind === 'temporal-field') return <>
+    <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>
+      <button type="button" onClick={() => showFrame(report.source)}>Show time statistics map</button>{exports}
+    </div>
+    <PropertyFacts rows={[
+      ['Window', reading(report.frames[0].time_s, 's') + ' to ' + reading(report.frames.at(-1)!.time_s, 's')],
+      ['Coverage', `${report.frames.length} archived fields · ${report.count.toLocaleString()} nodes`],
+      ['Method', report.method],
+    ]} />
+    <NumericalTable table={resultTable(report)} />
+  </>
   if (report.kind === 'field-difference') {
     const evaluation = report.reference.evaluation
     const source = evaluation && { ...report.source, field_hash: report.difference_hash, difference: {

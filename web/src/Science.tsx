@@ -1402,7 +1402,7 @@ export function Science({
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
   const elmerBalance = series ? series[frame].elmer_balance : result?.elmer_balance
   const frameTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
-  const plotted = displayedRun === run && !displayedSource?.difference
+  const plotted = displayedRun === run && !displayedSource?.difference && !displayedSource?.temporal
     ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
@@ -3660,6 +3660,8 @@ export function Science({
                           <p>Terminal capacitance · {result.capacitance_F.toExponential(6)} F</p>
                         )}
                         <PropertySection title="Fields & probes" id={resultAnchor + '-fields'}>
+                          {displayedRun === run && displayedSource?.temporal && frameTime !== undefined &&
+                            <small>Field catalogue values at the saved time of {describe(frameTime)} s.</small>}
                           <DatasetView
                             workbench={inResults}
                             onAnalyze={onAnalyze}
@@ -3668,6 +3670,7 @@ export function Science({
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
+                            timeFrames={result.source?.quantity.study === 'time' ? series?.length : undefined}
                             particleStart={series?.[0]?.source?.quantity.study === 'time'
                               ? series[0].source.quantity.time_s : undefined}
                             key={run}
@@ -4232,7 +4235,7 @@ export function AssetView({
         meshReference={meshReference}
         pinMesh={pinMesh && (reference => pinMesh(reference && { ...reference, camera: camera.current }))}
         key={quantity}
-        playback={series && display.source && !display.source.difference && !display.volume && <FramePlayer frames={series} active={display.source}
+        playback={series && display.source && !display.source.difference && !display.source.temporal && !display.volume && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}
           options={animation} remember={saveAnimation}
           limits={limits => setStyle(current => ({...current, limits}))} />}
@@ -4339,7 +4342,7 @@ export function AssetView({
           if (display.source) setPose(c)
         }}
         clearLocation={clearLocation}
-        analyzePoint={display.source && !display.source.difference && evaluation ? (start_m, end_m) => {
+        analyzePoint={display.source && !display.source.difference && !display.source.temporal && evaluation ? (start_m, end_m) => {
           const source = display.source!
           const { run, artifact, revision, mesh_hash, quantity } = source
           onAnalyze({
