@@ -24,6 +24,7 @@ import { personal as personalOptics } from './optical'
 import {
   asChoice,
   applicableFits,
+  conductivityAxes,
   customCard,
   cryogenicCards,
   temperatureSamples,
@@ -51,6 +52,7 @@ type Props = {
   client: Client
   info: Info
   fields: Property[]
+  heatAxes?: string[]
   domains: string
   scopeIssue: string
   eligible?: number[]
@@ -98,8 +100,8 @@ function useList(key: string) {
   ] as const
 }
 const toggle = (s: string[], id: string) => (s.includes(id) ? s.filter((k) => k !== id) : [...s, id])
-const match = (c: Card, required: string[], magnetic: boolean) =>
-  (required.length > 0 || c.kind !== 'reference') && !missing(c, required, magnetic).length
+const match = (c: Card, required: string[], magnetic: boolean, heatAxes?: string[]) =>
+  (required.length > 0 || c.kind !== 'reference') && !missing(c, required, magnetic, heatAxes).length
 const height = 56
 
 function Results({
@@ -430,6 +432,7 @@ function Details({
 }
 
 function Library({
+  heatAxes,
   client,
   addCustom,
   opticalAssignment,
@@ -580,10 +583,11 @@ function Library({
                 (folder === 'Favorites' && stars.includes(c.id)) ||
                 (folder === 'Recently used' && recent.includes(c.id)))) &&
           (scope === 'All records' ||
-            (scope === 'Ready for route' && (opticalAssignment ? readyIndex(c) : match(c, required, magnetic))) ||
+            (scope === 'Ready for route' && (opticalAssignment ? readyIndex(c) : match(c, required, magnetic, heatAxes))) ||
             (scope === 'Reviewed presets' && c.kind === 'preset') ||
             (scope === 'Optical data' && c.optical) ||
-            (scope === 'Thermal data' && (c.properties.k || c.temperatureFits?.length)) ||
+            (scope === 'Thermal data' && (c.properties.k || conductivityAxes.some(key => c.properties[key]) ||
+              c.temperatureFits?.length)) ||
             (scope === 'Electrical data' && c.properties.sigma) ||
             (scope === 'Elastic data' && (c.properties.E || c.properties.bulk))) &&
           words.every((w) => text.includes(w)),
@@ -593,7 +597,7 @@ function Library({
       return (
         (c.name.toLowerCase() === query.trim().toLowerCase() ? -10 : 0) +
         (c.kind === 'preset' ? 0 : c.kind === 'custom' ? 1 : c.kind === 'sample' ? 2 : 3) +
-        (opticalAssignment ? (readyIndex(c) ? 0 : 4) : match(c, required, magnetic) ? 0 : 4)
+        (opticalAssignment ? (readyIndex(c) ? 0 : 4) : match(c, required, magnetic, heatAxes) ? 0 : 4)
       )
     }
     return rows.sort((a, b) => {
@@ -607,7 +611,8 @@ function Library({
             : 0
       return delta || a.name.localeCompare(b.name)
     })
-  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic, opticalAssignment, info.indices])
+  }, [cards, query, folder, scope, sort, required, hidden, stars, recent, info.rows, savedSource, magnetic, heatAxes,
+    opticalAssignment, info.indices])
   const item = list.find((c) => c.id === selected)
   const [evaluation, setEvaluation] = useState('')
   const [evaluated, setEvaluated] = useState<string[]>()
@@ -651,7 +656,7 @@ function Library({
       evaluationError = (error as Error).message
     }
   }
-  const missingKeys = assignment ? missing(assignment, required, magnetic) : []
+  const missingKeys = assignment ? missing(assignment, required, magnetic, heatAxes) : []
   const needed = missingKeys.map((key) => {
     const field = fields.find((p) => p.key === key)
     return field ? [field.label, field.unit].filter(Boolean).join(' · ') : key

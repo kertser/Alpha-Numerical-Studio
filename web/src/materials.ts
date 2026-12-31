@@ -3,6 +3,8 @@ import type { Reference } from './optical'
 
 export type Property = { key: string; label: string; unit: string }
 export type Values = Record<string, string>
+export const conductivityAxes = ['kxx', 'kyy', 'kzz']
+export const planarConductivityAxes = conductivityAxes.slice(0, 2)
 export type Origin = Omit<MaterialOrigin, 'acknowledged'>
 export type Draft = PersonalCard
 export type Choice = { library: string; properties: Values; custom?: MaterialOrigin; indexCard?: Draft }
@@ -235,8 +237,9 @@ export function editable(properties: Values, fields: Property[]): Values {
   return Object.fromEntries(fields.filter((f) => properties[f.key]).map((f) => [f.key, properties[f.key]]))
 }
 
-export function missing(card: Pick<Card, 'properties'>, required: string[], magnetic = false) {
-  return required.filter((key) => {
+export function missing(card: Pick<Card, 'properties'>, required: string[], magnetic = false, heatAxes = conductivityAxes) {
+  const directional = conductivityAxes.some(key => !!card.properties[key]?.trim())
+  return required.flatMap(key => key === 'k' && directional ? heatAxes : [key]).filter((key) => {
     const text = card.properties[key]?.trim()
     const value = Number(text)
     if (!text || !Number.isFinite(value)) return true

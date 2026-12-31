@@ -350,6 +350,7 @@ export type ThicknessNm = number;
  * @maxItems 12
  */
 export type Layers = OpticalLayer[];
+export type ConductivityMode = ("isotropic" | "directional") | null;
 export type Acknowledged = boolean;
 export type Citation1 = string;
 export type Conditions = string;
@@ -1848,6 +1849,7 @@ export interface Assignment {
   algorithm?: Algorithm;
   build: Build3;
   coating?: OpticalCoating | null;
+  conductivity_mode?: ConductivityMode;
   custom?: MaterialOrigin | null;
   electrode?: Electrode;
   emitting_domain?: EmittingDomain;

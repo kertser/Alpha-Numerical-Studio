@@ -167,8 +167,25 @@ def vec_props(prefix, label, unit, section, defaults=("0", "0", "0"), names=("x"
 
 # =========================================================================== Heat Transfer
 def _ht_solid(n, ctx, d):
-    return {"Heat Conductivity": ctx.matval(n, "k", d), "Density": ctx.matval(n, "rho", d),
-            "Heat Capacity": ctx.matval(n, "Cp", d)}
+    from .materials import DIRECTIONAL_CONDUCTIVITY, directional_conductivity
+    from .sif import SifError, SifValue, fmt_num
+
+    material = ctx.material_for(d) if n.get("k_src", "mat") == "mat" else None
+    if not directional_conductivity(material):
+        conductivity = {"Heat Conductivity": ctx.matval(n, "k", d)}
+    else:
+        if ctx.axi or n.kind != "ht.solid":
+            raise SifError("Directional heat conductivity requires a Cartesian solid heat-transfer domain.")
+        values = [ctx.matval(n, key, d) for key in DIRECTIONAL_CONDUCTIVITY[:ctx.sdim]]
+        if any(value.depends or not value.text.startswith("Real ") for value in values):
+            raise SifError("Directional heat conductivity must use constant values.")
+        diagonal = [float(value.text.removeprefix("Real ")) for value in values]
+        if not all(math.isfinite(k) and k > 0 for k in diagonal):
+            raise SifError("Directional heat conductivity must be positive along each axis.")
+        matrix = " ".join(fmt_num(k if row == column else 0.)
+                          for row, k in enumerate(diagonal) for column in range(ctx.sdim))
+        conductivity = {f"Heat Conductivity({ctx.sdim},{ctx.sdim})": SifValue("Real " + matrix)}
+    return {**conductivity, "Density": ctx.matval(n, "rho", d), "Heat Capacity": ctx.matval(n, "Cp", d)}
 
 
 def _ht_fluid(n, ctx, d):

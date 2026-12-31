@@ -619,6 +619,7 @@ class Assignment(Record):
     algorithm: Literal["1", "4", "10"] | None = None
     library: Label | None = None
     custom: MaterialOrigin | None = None
+    conductivity_mode: Literal["isotropic", "directional"] | None = None
     index_card: PersonalCard | None = None
     volume_phase: VolumePhase | None = None
     medium_loss: OpticalLoss | None = None

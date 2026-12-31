@@ -48,7 +48,7 @@ import { selectedFrames, type SavedFrame } from './seriesPlayback'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { MaterialLibrary } from './MaterialLibrary'
-import { editable, overrides, type Choice, type NativeCard, type Property } from './materials'
+import { conductivityAxes, editable, overrides, planarConductivityAxes, type Choice, type NativeCard, type Property } from './materials'
 import { Expression, type SymbolRow } from './Expressions'
 import { literal } from './completion'
 import { ActionButton, type Action } from './CadCommands'
@@ -106,6 +106,7 @@ type Input = {
   medium_loss?: Assignment['medium_loss']
   medium_scattering?: Assignment['medium_scattering']
   acoustic_impedance?: Assignment['acoustic_impedance']
+  conductivity_mode?: Assignment['conductivity_mode']
   source_spectrum?: Assignment['source_spectrum']
   emitting_domain?: number | null
   coating?: OpticalCoating | null
@@ -711,6 +712,7 @@ export function Science({
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
   const [inputs, type] = useState<Record<string, string>>({})
+  const [heatConductivity, setHeatConductivity] = useState<Assignment['conductivity_mode']>()
   const [lib, source] = useState('')
   const [indexCard, setIndexCard] = useState<Choice['indexCard']>()
   const [custom, origin] = useState<Choice['custom']>()
@@ -752,9 +754,13 @@ export function Science({
   )
   const symbols = [...parameters, ...info.symbols]
   const materialDomains = named ? info.named[named]?.numbers ?? [] : numbers.split(',').map(Number).filter(Boolean)
-  const materialRequired = info.fluid_domains && materialDomains.length &&
+  const modelMaterialKeys = info.fluid_domains && materialDomains.length &&
     !materialDomains.some(id => info.fluid_domains?.includes(id))
     ? info.required.filter(key => key !== 'mu') : info.required
+  const directionalHeat = (heatConductivity ?? (conductivityAxes.some(key => inputs[key]?.trim())
+    ? 'directional' : 'isotropic')) === 'directional'
+  const heatAxes = planar ? planarConductivityAxes : conductivityAxes
+  const materialRequired = modelMaterialKeys.flatMap(key => key === 'k' && directionalHeat ? heatAxes : [key])
   function changeInput(key: string, value: string) {
     dirty(true)
     written.current[key] = display[key] || ''
@@ -818,6 +824,8 @@ export function Science({
         node: form.node,
         fields: overrides(fields, baseline(choice.library)),
         custom: choice.custom,
+        conductivity_mode: conductivityAxes.some(key => fields[key]?.trim()) ? 'directional'
+          : directionalHeat ? 'isotropic' : undefined,
         library: choice.library || null,
         named: target ? null : named || null,
         repair_named: !named && !target && repair ? saved?.review?.named : undefined,
@@ -827,6 +835,7 @@ export function Science({
       dirty(true)
       source(choice.library)
       origin(choice.custom)
+      setHeatConductivity(undefined)
       type(fields)
       if (target) {
         name('')
@@ -897,6 +906,7 @@ export function Science({
           : (row?.fields ?? Object.fromEntries(spec.fields.map((p) => [p.key, p.initial]))),
     )
     source(library)
+    setHeatConductivity(row?.conductivity_mode ?? undefined)
     setIndexCard(row?.dispersion?.index_card)
     origin(row?.source?.custom)
     setRepair(false)
@@ -1027,6 +1037,8 @@ export function Science({
         const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
         if (spec.variant === 'conjugate' && (named ? info.named[named]?.numbers.length : ids.length) !== 1)
           return fail('Select one fluid domain.')
+        if (spec.kind === 'material' && directionalHeat && heatAxes.some(key => !inputs[key]?.trim()))
+          return fail(planar ? 'Enter the thermal conductivity along X and Y.' : 'Enter the thermal conductivity along X, Y and Z.')
         const acoustic_impedance = spec.kind === 'acpr.imp' ? impedanceInput(impedance) : undefined
         const fields = Object.fromEntries(
           Object.entries(inputs)
@@ -1065,6 +1077,8 @@ export function Science({
           build: info.build,
           node,
           fields: spec.kind === 'material' ? overrides(fields, baseline(lib)) : fields,
+          conductivity_mode: spec.kind === 'material' ? heatConductivity ??
+            (directionalHeat ? 'directional' : undefined) : undefined,
           custom,
           library: selectedIndex ? null : selectedLibrary || null,
           index_card: selectedIndex,
@@ -1910,6 +1924,7 @@ export function Science({
                           client={client}
                           info={info}
                           fields={spec.fields}
+                          heatAxes={heatAxes}
                           snapshot={row?.snapshot}
                           savedSource={row?.source?.library}
                           current={lib ? 'studio:' + lib : custom ? 'custom:' + custom.name : ''}
@@ -2272,6 +2287,18 @@ export function Science({
                       </>
                     )}
                     <fieldset className="engineering-form" disabled={converting}>
+                      {spec.kind === 'material' && (modelMaterialKeys.includes('k') || directionalHeat) && (
+                        <EngineeringField label="Thermal conductivity"
+                          hint={directionalHeat ? 'Use positive, constant values along the component axes.' : undefined}>
+                          <select value={directionalHeat ? 'directional' : 'isotropic'} onChange={event => {
+                            setHeatConductivity(event.target.value === 'directional' ? 'directional' : 'isotropic')
+                            dirty(true)
+                          }}>
+                            <option value="isotropic">Isotropic</option>
+                            <option value="directional" disabled={axial}>Orthotropic</option>
+                          </select>
+                        </EngineeringField>
+                      )}
                       {spec.kind === 'solid.bload' && spec.variant !== 'pressure' && (
                         <div className="loadFrame">
                           <strong>Global coordinates</strong>
@@ -2344,7 +2371,10 @@ export function Science({
                           ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g') ||
                           (scattering.tabulated && p.key === 'scattering') ||
                           (spec.variant === 'domain_override' && mediumLoss.mode !== 'constant' && p.key === 'absorption'))) &&
-                          !(spec.kind === 'acpr.imp' && impedance.tabulated))
+                          !(spec.kind === 'acpr.imp' && impedance.tabulated) &&
+                          !(spec.kind === 'material' && (directionalHeat
+                            ? p.key === 'k' || conductivityAxes.includes(p.key) && !heatAxes.includes(p.key)
+                            : conductivityAxes.includes(p.key))))
                         .map((p) => (
                           <EngineeringField
                             key={p.key}

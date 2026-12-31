@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from .model import NodeType, Prop, register
 
+DIRECTIONAL_CONDUCTIVITY = ("kxx", "kyy", "kzz")
+
 # key: (label, symbol, unit, Elmer keyword, property group)
 MATPROPS = {
     "rho": ("Density", "ρ", "kg/m^3", "Density", "Basic"),
     "k": ("Thermal conductivity", "k", "W/(m*K)", "Heat Conductivity", "Basic"),
+    "kxx": ("Thermal conductivity along X", "kₓₓ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kyy": ("Thermal conductivity along Y", "kᵧᵧ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kzz": ("Thermal conductivity along Z", "kzz", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
     "Cp": ("Heat capacity at constant pressure", "Cₚ", "J/(kg*K)", "Heat Capacity", "Basic"),
     "E": ("Young's modulus", "E", "Pa", "Youngs Modulus", "Young's modulus and Poisson's ratio"),
     "nu": ("Poisson's ratio", "ν", "1", "Poisson Ratio", "Young's modulus and Poisson's ratio"),
@@ -23,6 +28,15 @@ MATPROPS = {
     "c": ("Speed of sound", "c", "m/s", "Sound Speed", "Basic"),
     "eps": ("Surface emissivity", "ε", "1", "Emissivity", "Basic"),
 }
+
+
+def directional_conductivity(node):
+    if not node or node.meta.get("conductivity_mode") == "isotropic":
+        return False
+    values = node.get("values") or {}
+    return node.meta.get("conductivity_mode") == "directional" or any(
+        values.get(key) for key in DIRECTIONAL_CONDUCTIVITY)
+
 
 # name: (category, values, rgb color, note)
 LIBRARY = {

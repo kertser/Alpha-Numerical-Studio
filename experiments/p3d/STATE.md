@@ -45,6 +45,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52975403359) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52975396137) passed on f1555f4, including the Windows installer smoke. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-f1555f40f16aedae717769ea43bafac344858b3f) published at 14:17 UTC on 31 December 2026. The [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52976976394) and canonical channel were verified before draft PR #23 advanced to a0b222b with archived magnetic force, imported Foundation 13 STEP flow and native wall histories.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52980668658) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52980659565) passed on a0b222b, including the Windows installer smoke. The [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52982905718) verified the exact candidate and is awaiting owner approval.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -443,7 +445,7 @@ files, tests and registry entries. A row count is not a workflow count.
 
 | Workflow | Executable coverage | Remaining scope |
 | --- | --- | --- |
-| Heat | Native stationary and transient conduction, prescribed advection, radiative balance, and temperature-dependent conductivity with an editable wall tutorial | General thermal contact and other temperature-dependent properties |
+| Heat | Native stationary and transient conduction, prescribed advection, radiative balance, temperature-dependent conductivity and model-aligned orthotropic solid conduction | General thermal contact, rotation of material axes and other temperature-dependent properties |
 | Structures | Native elasticity, plane stress/strain, plates, finite deformation, modes, buckling, harmonic and transient controls | General shell/beam, contact and constitutive coverage |
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
@@ -1562,6 +1564,12 @@ Study offers installed Foundations 13 and 14 for a single-domain, laminar tetrah
 The stationary 80 mm duct passed the same native assertions on both versions with 9,281 tetrahedra. Foundation 13 gave a 0.03085880 Pa pressure drop, 7.7373233 × 10⁻⁸ m³/s inlet flow and absolute imbalance of 3.40 × 10⁻¹⁷ m³/s. Its native checker reported 67.03004° maximum non-orthogonality and 0.78891 maximum skewness. The derived velocity, native wall area, particle residence time and sectional rendering each passed their checks. A separate Foundation 13 run on two MPI ranks reused the authored 35 mm STEP startup. It preserved outputs at 1, 2 and 3 s and closed the final 10⁻⁷ m³/s flow to 5.50 × 10⁻¹⁸ m³/s. Both controls used the original editable STEP input.
 
 Chromium switched the [imported STEP study](design-review/foundation-13-step-study.png) from Foundation 13 to 14 and back. Each commit cleared its applied draft before exposing the saved revision. A page reload preserved the bound version and reopened the archived native boundary measurements, including at a compact viewport, without another solve.
+
+### Orthotropic solid heat conduction
+
+The [material editor](design-review/directional-thermal-material.png) switches between scalar conductivity and a model-aligned orthotropic tensor. It keeps both definitions in the project. The native Elmer material uses a 2 × 2 tensor in a planar solid and a 3 × 3 tensor in a spatial solid. The same tensor determines the native heat-flux result. The current formulation uses positive constant axis values and Cartesian solid domains. [Elmer Models Manual](https://www.nic.funet.fi/pub/sci/physics/elmer/doc/ElmerModelsManual.pdf#page=8)
+
+With a 20 K difference, the 50 mm planar model returned 2,000 W/m² along Y for kᵧᵧ = 5 W/(m·K). The 100 mm spatial model returned 4,000 W/m² along X for kₓₓ = 20 W/(m·K). The transverse heat-flux components were zero to within 0.00001 W/m². The planar BDF2 run reused the mesh and matched the analytical Fourier series at its midpoint within 0.014 K at 50, 100 and 150 s. Workbench retained the inactive scalar and directional values when switching modes and reopening the project. The rendered property panel was also checked at compact width.
 
 ### Forked instrument mount
 

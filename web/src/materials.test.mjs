@@ -15,6 +15,7 @@ import {
   parseDraft,
   parseIndexRows,
   parseLossRows,
+  planarConductivityAxes,
   schema,
 } from './materials.ts'
 
@@ -46,6 +47,12 @@ test('pinned engineering sources, distinct IDs, bounded finite data and referenc
     new Set(cards.filter((c) => c.id.startsWith('crystal:')).map((c) => c.name.split(' · ')[0])).size,
     1087,
   )
+})
+test('directional conductivity checks the axes used by the thermal model', () => {
+  const plate = { properties: { kxx: '20', kyy: '5', rho: '1000' } }
+  assert.deepEqual(missing(plate, ['rho', 'k'], false, planarConductivityAxes), [])
+  assert.deepEqual(missing(plate, ['rho', 'k']), ['kzz'])
+  assert.deepEqual(missing({ properties: { k: '8' } }, ['k'], false, planarConductivityAxes), [])
 })
 test('reference assignment admits only applicable physical properties and retains provenance', () => {
   const water = cards.find((c) => c.id === 'fluid:7732-18-5')

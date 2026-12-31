@@ -1,9 +1,86 @@
 """Manufactured plug-flow energy balance with computed Stokes velocity."""
+import math
+
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.service import Service
 from studio.engineering.contracts import Error
+
+
+@pytest.mark.parametrize(("dimension", "axis", "length", "conductivity"), [
+    ("2D", 1, .05, 5.),
+    ("3D", 0, .10, 20.),
+])
+def test_directional_heat_conductivity(tmp_path, dimension, axis, length, conductivity):
+    import numpy as np
+
+    from studio.engineering.fields import solution_archive
+
+    values = dict(kxx="20[W/(m*K)]", kyy="5[W/(m*K)]", rho="1000", Cp="800")
+    required_axis = "kyy"
+    if dimension == "3D":
+        values["kzz"] = "2[W/(m*K)]"
+        required_axis = "kzz"
+    with Service.blank(tmp_path/"orthotropic") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="100[mm]", h="50[mm]")
+        else:
+            a.insert("block", w="100[mm]", d="50[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("ht")
+        a.interface("stationary")
+
+        def material(fields, mode, node=None):
+            return a.edit("assign", kind="material", build=a.shape["build"], numbers=[1],
+                          fields=fields, conductivity_mode=mode, node=node)
+
+        assigned = material({key: value for key, value in values.items() if key != required_axis}, "directional")
+        study = a.science()["study"]
+        assert any(required_axis in message for message in a.science()["diagnostics"])
+        with pytest.raises(Error, match="nonpositive"):
+            material(dict(values, kxx="0"), "directional", assigned)
+        material(values, "directional", assigned)
+        for coordinate, temperature in ((0., 310), (length, 290)):
+            targets = [face["number"] for face in a.shape["entities"]["boundary"]
+                       if all(abs(face["bounds"][i] - coordinate) < 1e-9 for i in (axis, axis+3))]
+            assert len(targets) == 1
+            a.assign("ht.temperature", targets, T0=f"{temperature}[K]")
+        a.size("10[mm]")
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])["run"]
+        job = run_job(a, "compute", mesh=mesh, study=study)
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        address = dict(version=1, project=service.project, run=job["run"], artifact=result["source"]["artifact"])
+        with solution_archive(service.artifact(address), result["source"]) as solution:
+            native = solution.arrays(0)
+            np.testing.assert_allclose(native["temperature"], 310 - 20*solution.topo.nodes[:, axis]/length, atol=1e-7)
+            expected = np.zeros(3)
+            expected[axis] = 20*conductivity/length
+            np.testing.assert_allclose(native["temperature flux"], np.broadcast_to(expected, native["temperature flux"].shape),
+                                       atol=1e-5)
+        if dimension == "2D":
+            a.edit("change-study", study=study, kind="time")
+            a.edit("configure-time", study=study, interval="50[s]", outputs=3, substeps=10, bdf="2")
+            time_job = run_job(a, "compute", mesh=mesh, study=study)
+            times = [50., 100., 150.]
+            entries = time_job["result"]["series"]
+            assert [row["source"]["quantity"]["time_s"] for row in entries] == times
+            for time, row in zip(times, entries, strict=True):
+                temperature = next(f for f in row["fields"] if f["name"] == "temperature")
+                source = dict(run=time_job["run"], revision=time_job["revision"], artifact=row["source"]["artifact"],
+                              field="temperature", name="temperature", mesh=temperature["mesh"],
+                              checksum=temperature["hash"], frame=temperature["frame"], derived=False)
+                probe = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, start_m=[.05, .025, 0]))
+                # Fourier sine series for the deviation from the 310 to 290 K steady profile.
+                expected = 300 + sum(
+                    2*(-16.85*(1-(-1)**n)-20*(-1)**n)/(n*math.pi) * math.sin(n*math.pi/2) *
+                    math.exp(-conductivity*time/(1000*800)*(n*math.pi/length)**2)
+                    for n in range(1, 21))
+                assert probe["primary"]["samples"][0]["value"] == pytest.approx(expected, abs=.03)
 
 
 def test_conjugate_heat_transfer(tmp_path):

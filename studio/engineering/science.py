@@ -24,7 +24,8 @@ TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-c
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
 COUPLINGS = ("mp.ech", "mp.jh", "mp.te", "mp.nitf")
 PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
-         "material": MATERIAL + SUPPLEMENTARY, "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
+         "material": MATERIAL[:1] + materials.DIRECTIONAL_CONDUCTIVITY + MATERIAL[1:] + SUPPLEMENTARY,
+         "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
 DOMAIN = ("cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
@@ -1143,6 +1144,7 @@ def assign(state, model, scope, change, node):
                 "conjugate-fluid-domain")
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
+    require(kind == "material" or change.conductivity_mode is None, "unsupported-conductivity-mode")
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
     require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
             "unsupported-medium-loss")
@@ -1183,6 +1185,10 @@ def assign(state, model, scope, change, node):
         fluid_material = flow and (not conjugate or bool(targets.intersection(conjugate.selection.entities)))
         node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if fluid_material else "Custom material")
         node.props.update(values={**source, **fields}, libname=name or "")
+        if change.conductivity_mode:
+            node.meta["conductivity_mode"] = change.conductivity_mode
+        elif not same:
+            node.meta.pop("conductivity_mode", None)
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
             node.meta["source"].update(custom=change.custom.model_dump(), digest=digest(fields))
@@ -2403,7 +2409,15 @@ def issues(state, model, refs=None):
         i = item["number"]
         node = assigned.get(i)
         values = node.get("values") if node else {}
-        missing = [k for k in required if not values.get(k) and
+        directional = "k" in required and h and materials.directional_conductivity(node)
+        axes = materials.DIRECTIONAL_CONDUCTIVITY[:2] if comp.get("sdim") == "2D" else materials.DIRECTIONAL_CONDUCTIVITY
+        needs = tuple(k for k in required if k != "k") + axes if directional else required
+        if directional and (comp.get("sdim") == "2Daxi" or ("ht.fluid", i, "domain") in seen or
+                            conjugate and i in fluid):
+            issue(f"Domain {i} needs isotropic conductivity for its current heat-transfer formulation.",
+                  "unsupported-directional-conductivity", node=node, field=materials.DIRECTIONAL_CONDUCTIVITY[0],
+                  selection=dict(level="domain", entities=[i]))
+        missing = [k for k in needs if not values.get(k) and
                    not (conjugate and k == "mu" and i not in fluid)]
         if missing:
             issue(f"Domain {i} needs {', '.join(missing)}", "missing-material-property", node=node,
@@ -3345,6 +3359,7 @@ def inspect(state, model, db, revision):
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
                          medium_loss=n.meta.get("medium_loss"), medium_scattering=n.meta.get("medium_scattering"),
                          acoustic_impedance=n.meta.get("acoustic_impedance"),
+                         conductivity_mode=n.meta.get("conductivity_mode"),
                          source_spectrum=n.meta.get("source_spectrum"),
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,

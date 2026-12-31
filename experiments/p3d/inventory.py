@@ -695,6 +695,17 @@ def record_transient_joule(rows):
                 row["implementation"].append(path)
 
 
+def record_directional_conductivity(rows):
+    for key in ("node:material", "node:physics.ht", "node:ht.solid", "feature:ht.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/materials.py", "studio/core/physics.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_convection.py::test_directional_heat_conductivity"
+        row["interaction"] += " and experiments/p3d/design-review/directional-thermal-material.png"
+        row["limitation"] += (" Cartesian solid conduction supports diagonal heat conductivity aligned with the component axes. "
+                              "The native heat-flux output uses the same tensor. Arbitrary rotation and thermal contact remain open.")
+
+
 def record_heat_advection(rows):
     for key in ("node:physics.ht", "node:mp.nitf"):
         row = rows[key]
@@ -2034,6 +2045,7 @@ def inventory(main, extended, baseline):
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
+    record_directional_conductivity(ledger["rows"])
     record_transient_joule(ledger["rows"])
     record_probe_histories(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])

@@ -343,6 +343,22 @@
           ],
           "default": null
         },
+        "conductivity_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "isotropic",
+                "directional"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conductivity Mode"
+        },
         "custom": {
           "anyOf": [
             {
