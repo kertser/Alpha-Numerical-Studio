@@ -353,7 +353,10 @@ TUTORIALS = {
          "Open Mixed port temperature. Choose the inlet and evaluate. Repeat for the outlet. Record the "
          "signed flow and mixed temperature. Use the fluid heat capacity and density to estimate advected heat.",
          "Compare the advected heat with the 1.39 W input and the prescribed-temperature reaction. "
-         "Refine the maximum mesh size from 2 to 1.65 mm and compare the mixed outlet temperature and heat balance."),
+         "Refine the maximum mesh size from 2 to 1.65 mm and compare the mixed outlet temperature and heat balance.",
+         "For a startup comparison, switch the study to Time Dependent. Set the initial temperature to 300 K, "
+         "save two outputs at 0.5 s intervals with two substeps, then solve on the same mesh. Compare the "
+         "mean temperature and outward inlet heat reaction at 0.5 and 1 s."),
         "conjugate-plate", "Advanced", "Engineering tutorials",
     ),
     "pin-insert": Tutorial(

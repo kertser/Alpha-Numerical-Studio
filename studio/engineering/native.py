@@ -182,6 +182,13 @@ def heat_values(sol, values):
     return data, method
 
 
+def heat_reaction(sol, faces, mask, frame):
+    loads = sol.arrays(frame).get("temperature loads")
+    require(loads is not None and loads.shape == (len(sol.topo.nodes),)
+            and np.isfinite(loads).all(), "heat-reaction-missing")
+    return dict(boundaries=faces, outward_W=-float(loads[mask].sum()))
+
+
 def validate_radiation(model, mesh, inputs):
     """Accept only a closed, concentric outer surface on the actual solver mesh."""
     ph = model.component.child("physics.acpr") or model.component.child("physics.es")
@@ -333,19 +340,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
+    reaction_scope = None
     if "ht" in physics:
         if science.conjugate_heat(model.component):
-            # Dirichlet reactions are nodal loads. Sum the union once so
-            # edges shared by prescribed-temperature faces are not repeated.
+            # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children
                             if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")
                             for entity in node.selection.entities})
             if faces:
                 mask = sol._node_mask("boundary", faces)
-                loads = sol.arrays(0).get("temperature loads")
-                require(mask is not None and mask.any() and loads is not None and
-                        loads.shape == (len(mesh.nodes),) and np.isfinite(loads).all(), "heat-reaction-missing")
-                extra["thermal_reaction"] = dict(boundaries=faces, outward_W=-float(loads[mask].sum()))
+                require(mask is not None and mask.any(), "heat-reaction-missing")
+                reaction_scope = faces, mask
+                if not timed:
+                    extra["thermal_reaction"] = heat_reaction(sol, faces, mask, 0)
         laws = []
         for material in model.component.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):
@@ -430,6 +437,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
+            if timed and reaction_scope:
+                entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
             if moving and route == "cd":
                 entry["electrode_motion"] = []
                 for surface in model.component.child("physics.cd").children:
@@ -491,6 +500,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
+                if "thermal_reaction" in entry:
+                    extra["thermal_reaction"] = entry["thermal_reaction"]
     else:
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
         descriptors = [record for record, _ in arrays.values()]

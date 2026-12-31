@@ -33,6 +33,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52954175120) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52954166432) passed on ff7a219. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-ff7a219db922eea814f6035f91f1095b69252714) published at 11:36 UTC on 31 December 2026. The [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52955594049) and canonical channel were verified before draft PR #23 advanced to 8761998 with the native OpenFOAM mesh check and forked instrument mount.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52958158597) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52958151508) passed on 8761998. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-8761998a6f0fafdb9ab3d94deb820ed3a050176f) published at 11:53 UTC on 31 December 2026. After the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52959367248) and canonical channel were verified, draft PR #23 advanced to d9a4d66 with transient structural motion and spatial reductions across saved frames.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -1343,13 +1345,21 @@ Chromium reopened the finned plate r52 dynamic-pressure section with the rotated
 
 ### Conjugate heat transfer in one fluid circuit
 
-Nonisothermal Flow can explicitly select one fluid domain in a connected stationary 3D Elmer model. All bodies conduct heat with their own material properties. Only the selected body solves laminar or Stokes flow and convects heat. The shared faces are no slip on the fluid side and the temperature is continuous through the conforming mesh. Velocity and pressure fields, extrema, samples, cuts and volume integrals exclude the solids. Isothermal reactions use the signed sum of the Elmer nodal loads across the union of selected temperature boundaries. Shared nodes contribute once. [Elmer heat equation](https://www.nic.funet.fi/pub/sci/physics/elmer/doc/ElmerModelsManual.pdf#page=8).
+Nonisothermal Flow can explicitly select one fluid domain in a connected 3D Elmer model. The stationary and time-dependent steps share the material, boundary and fluid selections. All bodies conduct heat with their own material properties. Only the selected body solves laminar or Stokes flow and convects heat. The shared faces are no slip on the fluid side and the temperature is continuous through the conforming mesh. Velocity and pressure fields, extrema, samples, cuts and volume integrals exclude the solids. Isothermal reactions use the signed sum of the Elmer nodal loads across the union of selected temperature boundaries at each saved solution frame. Shared nodes contribute once. [Elmer heat equation](https://ftp.csc.fi/pub/files/index/elmer/doc/ElmerModelsManual.pdf#page=8).
 
 The layered benchmark with no flow gave the exact piecewise temperature and ±0.096 W reactions. Forced heating in the slab gave 0.03079 W of advected heat and 0.12922 W outward reaction at the inlet for 0.16 W input. An archived fluid cut contains no solid nodes.
 
 The [finned plate lesson](design-review/conjugate-gallery.png) contains a drilled aluminium base, two tapered fins, and a shaped coolant passage with clearance above the fins. The two meshes of 6,560 and 9,407 quadratic tetrahedra gave mixed outlet temperatures of 300.8730 and 300.8937 K. Their advected heat rates were 0.6512 and 0.6749 W. The corresponding inlet reactions were 0.7536 and 0.7288 W. The two sums close against the 1.3930 W source within 0.85%. Near the inlet edge the local nodal undershoot changed from 0.264 to 0.224 K. The lesson uses the integral balance and the shared-interface profile rather than those extrema.
 
-Chromium checked the [fluid-only cut](design-review/conjugate-fluid-cut.png) and [through-thickness temperature](design-review/conjugate-temperature.png) on the saved model. The Manager gallery was inspected at compact width. Multiple coolant circuits, thermal contact resistance, conjugate turbulence, particle tracking in this configuration and transient conjugate studies remain unqualified.
+Chromium checked the [fluid-only cut](design-review/conjugate-fluid-cut.png) and [through-thickness temperature](design-review/conjugate-temperature.png) on the saved model. The Manager gallery was inspected at compact width. Multiple coolant circuits, thermal contact resistance, conjugate turbulence and particle tracking in this configuration remain unqualified.
+
+### Time-dependent conjugate heat transfer
+
+The layered 3D Elmer benchmark uses 768 quadratic tetrahedra and four saved frames over 2 s. With insulated exteriors and zero flow, the integral of `ρ Cp (T − 300 K)` over both domains recovers the imposed 0.32 W times elapsed time at every frame. At 2 s the volume means are 300.668162 K in the solid and 300.044805 K in the fluid, for a total of 0.640000 J. No solution was rerun to evaluate the two archived temperature histories.
+
+The forced-flow variant preserves signed inlet and outlet flow of 7.78043 × 10⁻⁸ m³/s in magnitude. At 2 s its mixed outlet temperature is 300.002145 K and the outward reaction at the inlet is 0.805067 mW. The first mixed sample is 0.000126 K below the imposed inlet value. Chromium switched the [reaction readout](design-review/conjugate-time-reaction.png) with the active result frame and preserved the four-output schedule and [fluid assignment](design-review/conjugate-time-scope.png) when switching both ways between study types.
+
+The finned plate tutorial includes a laminar startup exercise. On the reused tutorial mesh, volume-mean temperature grew from 300.087746 K at 0.5 s to 300.168866 K at 1 s. The corresponding inlet reactions were 0.069756 W and 0.122167 W. The stationary exercise and its comparison remain available in the same editable model.
 
 ### Fluid-only derived results and comparisons
 

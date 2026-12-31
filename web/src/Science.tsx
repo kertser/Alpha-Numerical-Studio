@@ -243,6 +243,7 @@ type ResolvedInlet = {
   speed_m_s?: [number, number] | null
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
+type HeatReaction = { boundaries: number[]; outward_W: number }
 export type Job = {
   attempt: string
   supervision?: Supervision
@@ -256,6 +257,7 @@ export type Job = {
     domain_history?: DomainHistory
     series?: (Dataset & {
       circuit?: Branch[]
+      thermal_reaction?: HeatReaction
       electrode_motion?: {
         solved_V?: number
         average_A_m2?: number
@@ -306,7 +308,7 @@ export type Job = {
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
-    thermal_reaction?: { boundaries: number[]; outward_W: number }
+    thermal_reaction?: HeatReaction
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {

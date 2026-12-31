@@ -439,7 +439,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "mp.ech":
             labels = dict(activation="Electrolyte and electrode activation", electrolyte="Electrolyte only")
         elif kind == "mp.nitf":
-            labels = dict(forced="Computed convection", conjugate="Fluid and solid domains",
+            labels = dict(forced="Computed convection", conjugate="Conjugate heat transfer",
                           boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
@@ -1617,7 +1617,7 @@ _STEP_INPUTS = {
 
 def study_alternative(model):
     """A reversible Elmer step change must not change backend or drop a sweep."""
-    if len(model.studies()) != 1 or foam_study(model) or conjugate_heat(model.component):
+    if len(model.studies()) != 1 or foam_study(model):
         return None
     study, comp = model.studies()[0], model.component
     if not (study.child("study.stationary") or study.child("study.time")):
@@ -2269,9 +2269,9 @@ def issues(state, model, refs=None):
         if (len(scope["entities"]["domain"]) < 2 or len(list(connected_domains(scope))) != 1
                 or any(len(face["up"]) > 2 for face in scope["entities"]["boundary"])):
             problems.append("Join the fluid and solid domains at conforming shared faces.")
-        if (comp.get("sdim") != "3D" or not study or not study.child("study.stationary")
+        if (comp.get("sdim") != "3D" or not study or not (study.child("study.stationary") or study.child("study.time"))
                 or foam_study(model) or turbulent(comp)):
-            problems.append("Use a stationary 3D Elmer study with laminar or Stokes flow for fluid and solid domains.")
+            problems.append("Use a stationary or time-dependent 3D Elmer study with laminar or Stokes flow.")
         if study and study.meta.get("particle"):
             problems.append("Remove the particle release. This study restricts velocity to the fluid domain.")
     elif route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
@@ -2819,12 +2819,11 @@ ROADMAP = (
     ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
     ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
-    ("Structural Mechanics", "Transient structural loads", "Planned", "General load histories and transient response."),
+    ("Structural Mechanics", "General structural load histories", "Planned", "Arbitrary load histories beyond the supported dynamic excitations."),
     ("Structural Mechanics", "Inelastic material laws", "Planned", "Plasticity and irreversible deformation."),
     ("Structural Mechanics", "Contact", "Planned", "Separation, sliding and friction between surfaces."),
     ("Structural Mechanics", "Fracture Mechanics", "Planned", "Crack-tip fields and propagation criteria."),
     ("Optics and Radiation", "Radiative transfer", "Planned", "Absorption, scattering and energy exchange."),
-    ("Multiphysics Couplings", "Conjugate heat transfer", "Planned", "Fluid and solid energy balances across interfaces."),
 )
 
 

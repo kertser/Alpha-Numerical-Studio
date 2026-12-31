@@ -52,7 +52,7 @@ def test_conjugate_heat_transfer(tmp_path):
         info = a.science()
         assert not info["diagnostics"]
         assert info["fluid_domains"] == [fluid]
-        assert not info.get("study_alternative")
+        assert info["study_alternative"] == {"kind": "time"}
         wall = next(r for r in info["rows"] if r["kind"] == "spf.wall")
         shared, = [f["number"] for f in entities["boundary"] if len(f["up"]) == 2]
         assert shared in wall["effective"]
@@ -77,8 +77,8 @@ def test_conjugate_heat_transfer(tmp_path):
                kind="spf.inlet", variant="normal", fields={"U0":"3[mm/s]"})
         a.edit("remove-input", node=hot)
         a.edit("remove-input", node=cold)
-        assign("ht.temperature", inlet, T0="300[K]")
-        assign("ht.heatflux", bottom, "general", q0="1000[W/m^2]")
+        temperature_inlet = assign("ht.temperature", inlet, T0="300[K]")
+        heat_input = assign("ht.heatflux", bottom, "general", q0="1000[W/m^2]")
         job = solve()
         report = job["result"]
         address = dict(run=job["run"], revision=job["revision"], artifact=report["source"]["artifact"])
@@ -113,6 +113,64 @@ def test_conjugate_heat_transfer(tmp_path):
             assert xyz[:, 2].min() >= -1e-12
             if cut:
                 np.testing.assert_allclose(xyz[:, 2], .002, atol=1e-12)
+
+        study = info["study"]
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-time", study=study, interval="0.5[s]", outputs=4, substeps=3, bdf="2")
+        a.assign("ht.init", T0="300[K]")
+        time_view = a.science()
+        assert time_view["study_alternative"] == {"kind": "stationary"}
+        assert time_view["fluid_domains"] == [fluid] and not time_view["diagnostics"], time_view["diagnostics"]
+        startup = solve()
+        rows = startup["result"]["series"]
+        assert len(rows) == 4
+        port_temperatures = []
+        for index, row in enumerate(rows):
+            assert row["thermal_reaction"]["boundaries"] == inlet
+            assert np.isfinite(row["thermal_reaction"]["outward_W"])
+            assert row["statistics"]["velocity"]["x"]["maximum"] > .99*.003
+            record = next(f for f in row["fields"] if f["name"] == "temperature")
+            address = dict(run=startup["run"], revision=startup["revision"], artifact=row["source"]["artifact"],
+                           mesh=record["mesh"], checksum=record["hash"], field="temperature", name="temperature",
+                           frame=index, derived=False)
+            incoming, outgoing = [a.call("evaluate-analysis", spec=dict(kind="integral", source=address,
+                                  level="boundary", entities=ids, revolved=False))["port"]
+                                  for ids in (inlet, outlet)]
+            assert incoming["mixed_K"] == pytest.approx(300)
+            assert outgoing["outward_m3_s"] == pytest.approx(-incoming["outward_m3_s"], rel=1e-6)
+            assert outgoing["outward_m3_s"] > 0
+            port_temperatures.append(outgoing["mixed_K"])
+        assert np.all(np.diff(port_temperatures) > 0) and port_temperatures[-1] > 300.001
+        assert rows[-1]["thermal_reaction"]["outward_W"] > rows[0]["thermal_reaction"]["outward_W"] > 0
+
+        # With no flow and all exteriors insulated, the domains store exactly Q V_s t.
+        a.edit("assign", node=start, build=a.shape["build"], numbers=inlet, kind="spf.inlet",
+               variant="pressure", fields={"p0": "0[Pa]"})
+        for node in (temperature_inlet, heat_input):
+            a.edit("remove-input", node=node)
+        assign("ht.source", [solid], Q0="1e6[W/m^3]")
+        assert not a.science()["diagnostics"]
+        closed = solve()
+        row = closed["result"]["series"][0]
+        record = next(f for f in row["fields"] if f["name"] == "temperature")
+        address = dict(run=closed["run"], revision=closed["revision"], artifact=row["source"]["artifact"],
+                       mesh=record["mesh"], checksum=record["hash"], field="temperature", name="temperature",
+                       frame=0, derived=False)
+        histories = []
+        for region in (solid, fluid):
+            history = a.call("evaluate-analysis", spec=dict(kind="integral", source=address, level="domain",
+                             entities=[region], revolved=False, history_axis="time", reduction="mean"))
+            histories.append([item["value"] for item in history["samples"]])
+        solid_volume, fluid_volume = .02*.008*.002, .02*.008*.004
+        for frame, (solid_mean, fluid_mean) in enumerate(zip(*histories, strict=True)):
+            expected = 1e6*solid_volume*.5*(frame+1)
+            stored = (2700*900*solid_volume*(solid_mean-300) + 1000*4200*fluid_volume*(fluid_mean-300))
+            assert stored == pytest.approx(expected, rel=.005)
+            assert solid_mean > fluid_mean > 300
+        a.edit("change-study", study=study, kind="stationary")
+        a.edit("change-study", study=study, kind="time")
+        assert a.science()["time"]["outputs"] == 4
+        assert a.science()["fluid_domains"] == [fluid]
 
 
 def test_convection(tmp_path):
