@@ -6,6 +6,8 @@ import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { ChemicalSurface, restoreFilm, type FilmView } from './ChemicalSurface'
 import { DetectorForm } from './DetectorForm'
+import { ParticleReleaseDialog } from './Dataset'
+import { ParticleResults } from './ParticleResults'
 import { loadReadings, transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
@@ -25,7 +27,7 @@ import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
 import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type SeriesReport } from './analysisReport'
-import { fieldTitle, type FieldSource } from './scene'
+import { fieldTitle, type FieldSource, type ParticlePath } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
 
@@ -58,6 +60,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
   if (spec.kind === 'detector') return 'Detector signal'
+  if (spec.kind === 'particle-trace') return 'Particle tracking'
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.kind === 'wall') return wallQuantity[spec.quantity] + (spec.history ? ' history' : '')
@@ -119,6 +122,11 @@ function failureText(reason: unknown) {
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
     'wall-history-unavailable': 'The archive has fewer than two native wall outputs.',
     'wall-frame-unavailable': 'This saved time does not contain native wall data.',
+    'particle-trace-source': 'Use an archived 3D single-phase flow on a fixed mesh.',
+    'particle-trace-inlet': 'Inlet release requires a designated inlet in the archived flow.',
+    'particle-trace-outlet': 'The archived flow needs a designated outlet to classify recovered particles.',
+    'particle-release-time': 'Release all particles before the last saved velocity frame.',
+    'invalid-injection': 'The release could not be placed in the archived fluid mesh.',
     'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
     'wall-density-unavailable': 'The archived wall data do not include a positive fluid density.',
     'wall-reference-speed': 'Enter a positive reference speed for the skin-friction coefficient.',
@@ -360,14 +368,17 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   )
 }
 
-export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved }: {
+export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved, particlePath, previewParticle }: {
   onSaved?: () => void
   client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
   initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark, persist?: boolean) => void | Promise<unknown>
+  particlePath?: ParticlePath
+  previewParticle?: (source: FieldSource, path?: ParticlePath) => void
 }) {
   const restore = useRef(initial)
   const [index, list] = useState<SavedAnalysis[]>()
   const [reportsOpen, showReports] = useState(false)
+  const [editingRelease, editRelease] = useState(false)
   const [input, setInput] = useState<Input>()
   const [queued, queue] = useState<AnalysisDraft>()
   useLayoutEffect(() => {
@@ -634,6 +645,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
+  useEffect(() => {
+    if (report?.kind !== 'particle-trace') return
+    return () => previewParticle?.(report.source)
+  }, [report])
   const emptySelection = input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
     : input?.spec.kind === 'integral' && (input.spec.level === 'boundary' || input.spec.magnetic_force === true) && !input.spec.entities.length
   const exportable = input && validated(input.spec)
@@ -699,6 +714,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'particle-trace' ? <>
+                    <PropertyFacts rows={[
+                      ['Release', 'mode' in input.spec.release ? input.spec.release.mode : 'Point'],
+                      ['Motion', input.spec.release.inertia ? 'Inertial · linear drag' : 'Passive'],
+                      ['Tracking duration', reading(input.spec.release.duration, 's')],
+                    ]}/>
+                    <button type="button" onClick={() => editRelease(true)}>Edit release…</button>
+                  </> :
                   input.spec.kind === 'wall' ? <WallAnalysisForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
@@ -762,6 +785,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame}
+                  particlePath={particlePath} previewParticle={previewParticle}
                   cells={report.kind === 'cells' && exportable.kind === 'cells' &&
                     <CellMap report={report.cells} busy={busy} view={exportable.view} update={view => {
                       if (busy) return
@@ -851,6 +875,16 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         )}><p>{input.saved.title}</p></ReviewDialog>
       )}
       {reportsOpen && <ProjectReports client={client} analyses={index ?? []} close={() => showReports(false)} capture={savedFigures} />}
+      {editingRelease && input?.spec.kind === 'particle-trace' && <ParticleReleaseDialog
+        release={input.spec.release} start={report?.kind === 'particle-trace' ? report.velocity_frames[0]?.time_s : undefined}
+        close={() => editRelease(false)} apply={release => {
+          if (input.spec.kind !== 'particle-trace') return
+          const spec = { ...input.spec, release }
+          const draft = { ...input, spec, report: undefined }
+          editRelease(false)
+          setInput(draft)
+          evaluate(draft, spec)
+        }} />}
     </div>
   )
 }
@@ -894,19 +928,33 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
     }} />, signal)
 }
 
-function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm }: {
+function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm,
+  particlePath, previewParticle }: {
   cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
+  particlePath?: ParticlePath
+  previewParticle?: (source: FieldSource, path?: ParticlePath) => void
 }) {
   const view = responseView.comparison
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
   const log = responseView.scale?.values === true
+  if (report.kind === 'particle-trace') return <>
+    <div className="analysis-report-header"><h3>Trajectories</h3>{exports}</div>
+    <p>{report.method}</p>
+    {report.convergence && report.convergence !== 'converged' &&
+      <p>Flow solution convergence · {report.convergence.replaceAll('_', ' ')}</p>}
+    <ParticleResults data={report.tracking} run={report.source.run} artifact={report.source.artifact}
+      revision={report.source.revision} path={particlePath?.run === report.source.run &&
+        ('tracks' in report.tracking ? report.tracking.tracks : [report.tracking])
+          .some(track => track.position_m === particlePath.points) ? particlePath : undefined}
+      preview={previewParticle ? path => previewParticle(report.source, path) : undefined} />
+  </>
   if (report.kind === 'directivity') {
     const n = report.angles_deg.length
     const columns = report.settings.normalization === 'pressure' ? 7 : 9

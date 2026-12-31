@@ -101,7 +101,7 @@ function PathComparison({ original, reference, sample, plane, project, labels }:
 
 export function ParticleResults({ data, run, path, preview, client, artifact, revision, controls: preferences }: {
   controls?: ParticleControls
-  client: Client
+  client?: Client
   artifact: string
   revision: number
   data: Tracking
@@ -129,6 +129,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   const [draft, setDraft] = useState<Record<string,string>>({})
   const variant = reference?.release?.inertia
   async function replay(motion?: ParticleInertia) {
+    if (!client) return
     wait(true)
     fail('')
     try {
@@ -267,10 +268,10 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
           )}
         </>
       )}
-      {inertia && (!reference || variant) && (
+      {client && inertia && (!reference || variant) && (
         <button type="button" disabled={busy} onClick={() => replay()}>Compare passive tracers</button>
       )}
-      {data.release && <details>
+      {client && data.release && <details>
         <summary>Compare particle motion</summary>
         <p>Reuse the same release positions, times, weights and archived velocity. The step is limited to
           the smaller of {data.release.step} s and τ/2. The study and its saved tracks stay unchanged.</p>

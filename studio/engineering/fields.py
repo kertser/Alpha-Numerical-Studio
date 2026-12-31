@@ -411,6 +411,23 @@ def summary(array, record, indices=None):
             for name, values in zip(columns, array.reshape(len(array), -1).T, strict=True)}
 
 
+def release_settings(release):
+    settings = release.model_dump(exclude_none=True)
+    if inertia := settings.get("inertia"):
+        require(settings["step"] <= .5 * inertia["relaxation_s"], "particle-relaxation-step")
+    ratio = settings["duration"]/settings["step"]
+    require(ratio <= 2000, "step-limit")
+    if "mode" in settings:
+        total = settings["count"] * settings["pulses"]
+        require(total <= 64 and ratio <= 8192//total, "release-budget")
+    if settings.get("mode") == "line":
+        require(settings["first"] != settings["last"], "particle-release-segment")
+    if settings.get("mode") == "region":
+        require(all(start < end for start, end in zip(settings["first"], settings["last"], strict=True)),
+                "particle-release-box")
+    return settings
+
+
 def trace(sol, model, release, cancel=lambda: False):
     from studio.core import particles
     from studio.core.study_runner import StudyCancelled

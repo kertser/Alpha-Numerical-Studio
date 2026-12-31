@@ -4,8 +4,8 @@ import math
 import time
 
 from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, ThermalReactionAnalysis, WallAnalysis,
-                        decode, encode, require)
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, ThermalReactionAnalysis, WallAnalysis,
+                        decode, digest, encode, require)
 from .storage import event, load
 
 
@@ -160,6 +160,39 @@ def references(db, cmd):
     return dict(references=found, **more)
 
 
+def particle_inputs(db, spec, result, blob, intent):
+    _, state = load(db, spec.source.revision)
+    require(not intent.get("sweep") and intent["input_hash"] == digest(state), "particle-trace-source")
+    model = domain.model_at(state)
+    ph = model.component.child("physics.spf") if model.components() else None
+    require(ph and ph.enabled and model.component.get("sdim") == "3D", "particle-trace-source")
+    boundaries = {node.kind for node in ph.children if node.enabled and node.meta.get("assignment")
+                  and node.selection.entities}
+    release = fields.release_settings(spec.release)
+    require("spf.outlet" in boundaries, "particle-trace-outlet")
+    require(release.get("mode") != "inlet" or "spf.inlet" in boundaries, "particle-trace-inlet")
+
+    source = result["source"]
+    study = source["quantity"]["study"]
+    require(study in ("stationary", "time") and source["quantity"]["configuration"] == "undeformed",
+            "particle-trace-source")
+    outputs = result["series"] if study == "time" and "series" in result else [result]
+    if study == "time":
+        times, _ = fields.series_axis(result, "time")
+        last_pulse = release.get("delay", 0) + (release.get("pulses", 1)-1)*release.get("period", 0)
+        require(last_pulse < times[-1]-times[0], "particle-release-time")
+    velocities = []
+    for output in outputs:
+        velocity = next((field for field in output["fields"] if field["name"] == "velocity"), None)
+        require(velocity and velocity.get("dimension") == 3 and velocity["components"] == fields.XYZ
+                and velocity["association"] == "point" and velocity["unit"] == "m/s"
+                and velocity["mesh"] == source["mesh_hash"] and not fields.is_fluid_field(velocity),
+                "particle-trace-source")
+        velocities.append(dict(frame=velocity["frame"], hash=velocity["hash"],
+                               **({"time_s": output["source"]["quantity"]["time_s"]} if study == "time" else {})))
+    return result, blob, model, release, velocities
+
+
 def inputs(db, spec, project):
     if isinstance(spec, (DetectorAnalysis, PhotochemicalAnalysis)):
         from .optical import chemical_profiles, detector_profile
@@ -177,6 +210,8 @@ def inputs(db, spec, project):
             chemical_profiles(spec, result["optical"])
         return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
+    if isinstance(spec, ParticleAnalysis):
+        return particle_inputs(db, spec, *primary), None
     if isinstance(spec, FoamFlowAnalysis):
         from .foam_flow import selection
         selection(spec, primary[0])
@@ -295,6 +330,19 @@ def drop_profile(profile, field):
 
 
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, ParticleAnalysis):
+        result, blob, model, release, velocities = primary
+        with fields.solution_archive(blob, result["source"]) as solution:
+            require(not solution.moving and solution.sdim == 3, "particle-trace-source")
+            data = fields.trace(solution, model, release)
+        method = "One-way particle tracking through the archived velocity field."
+        if result.get("foam"):
+            method += " Uses the archived velocity reconstructed from the original OpenFOAM cells."
+        closure = result.get("foam", {}).get("closure")
+        if closure not in (None, "laminar") or model.component.child("physics.spf").get("turbulence_model") == "k_epsilon":
+            method += " RANS uses the mean velocity field without turbulent dispersion."
+        return dict(kind="particle-trace", source=result["source"], tracking=data, method=method,
+                    velocity_frames=velocities, convergence=result.get("convergence"))
     if isinstance(spec, ThermalReactionAnalysis):
         return thermal.reaction_history(spec, *primary)
     if isinstance(spec, FoamFlowAnalysis):

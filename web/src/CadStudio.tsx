@@ -5104,6 +5104,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 <AnalysisWorkbench client={client} incoming={analysisDock.incoming}
                   initial={analysis} remember={rememberAnalysisBookmark} onSaved={() => refreshAnalyses(value => value+1)}
                   visible={analysisDock.visible && !parkedAnalysis && !layout.hidden.includes('data')}
+                  particlePath={particlePath}
+                  previewParticle={(source, path) => {
+                    showParticlePath(path)
+                    if (!path) return
+                    inspectRun(source.run)
+                    if (asset?.run !== source.run) showAsset({ project: client.project, revision: source.revision,
+                      run: source.run, artifact: source.artifact, source })
+                    if (path.reveal) activate('view')
+                  }}
                   showFrame={(source) => {
                   if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
                   inspectRun(source.run)

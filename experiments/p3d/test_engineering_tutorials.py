@@ -887,6 +887,20 @@ def verify_bend(editor, run, revision):
     impact = editor.call("inertial-reference", **source, inertia=acceleration)
     assert impact["rtd"]["counts"] == {"wall": 9}
     assert impact["release"]["inertia"] == acceleration
+    new_release = dict(mode="line", first=[.004, -.0015, .003], last=[.004, .0015, .003],
+                       count=3, distribution="uniform", pulses=1, seed=0, period=1, duration=4, step=.022)
+    spec = dict(kind="particle-trace", source=source, release=new_release)
+    replay = editor.call("evaluate-analysis", spec=spec)
+    assert replay["tracking"]["rtd"]["counts"] == {"outlet": 3}
+    assert [track["position_m"][-1][0] for track in replay["tracking"]["tracks"]] == pytest.approx([.036]*3)
+    assert all(1.8 < track["summary"]["residence_time"] < 2.25 for track in replay["tracking"]["tracks"])
+    assert replay["velocity_frames"] == [
+        dict(frame=0, hash=next(row["hash"] for row in result["fields"] if row["name"] == "velocity"))
+    ]
+    with pytest.raises(Error, match="analysis-source-changed"):
+        editor.call("evaluate-analysis", spec=dict(spec, source=dict(source, artifact="0"*64)))
+    with pytest.raises(Error, match="step-limit"):
+        editor.call("evaluate-analysis", spec=dict(spec, release=dict(new_release, step=1e-9)))
     assert editor.call("run", run=run)["result"]["trajectory"] == original
 
 

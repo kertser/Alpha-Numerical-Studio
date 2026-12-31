@@ -2,7 +2,7 @@ import { useDisplay } from './Display'
 import { profileLocation, type FieldBounds } from './profileLocation'
 import type { IntegrationScope } from './IntegralForm'
 import { displayUnit, fieldLabel, fieldSymbol, matchesField } from './fieldCatalogue'
-import { EngineeringField, PropertyFacts } from './EngineeringForm'
+import { EngineeringDialog, EngineeringField, PropertyFacts } from './EngineeringForm'
 import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoice, type FieldPreferencesControls } from './fieldCatalogue'
 import { LessonPlots, prepareLesson } from './TutorialGuide'
 import { tutorialAnalyses } from './tutorialAnalysis'
@@ -11,7 +11,7 @@ import { ParticleMotion, readMotion } from './ParticleMotion'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import type { FieldSource, ParticlePath, NodeLocation } from './scene'
 import { useEffect, useRef, useState } from 'react'
-import type { Change, Release } from '../../experiments/p2/contracts'
+import type { Release } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
@@ -19,16 +19,18 @@ export function ParticleSetup({
   start,
   dirty,
   release,
-  commit,
+  apply,
   locked,
   focus,
+  replay = false,
 }: {
   start?: number
   release?: Release
-  dirty: (v: boolean) => void
-  commit: (change: Change) => Promise<void>
+  dirty?: (v: boolean) => void
+  apply: (release: Release | null) => unknown
   locked: boolean
   focus?: boolean
+  replay?: boolean
 }) {
   const [error, setError] = useState('')
   const saved = release && 'mode' in release ? release : undefined
@@ -54,17 +56,18 @@ export function ParticleSetup({
   const estimated = particles * Math.ceil(duration / step)
   return (
     <details open={focus || undefined}>
-      <summary>{release?.inertia ? 'Inertial' : 'Passive'} particle · {release ? 'enabled' : 'off'}</summary>
+      <summary>{replay ? 'Release particles on saved flow' :
+        (release?.inertia ? 'Inertial' : 'Passive') + ' particle · ' + (release ? 'enabled' : 'off')}</summary>
       <p>
-        Recheck injection locations after geometry changes.{' '}
+        {!replay && 'Recheck injection locations after geometry changes. '}
         {start === undefined
-          ? 'One-way tracing uses the stationary velocity field.'
+          ? replay ? 'One-way tracing uses the saved velocity field.' : 'One-way tracing uses the stationary velocity field.'
           : 'Release delay is measured from the first saved velocity frame (' +
             start +
             ' s). Tracing ends no later than the last saved frame.'}
       </p>
       <form
-        onChange={() => dirty(true)}
+        onChange={() => dirty?.(true)}
         onSubmit={(e) => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
@@ -95,13 +98,10 @@ export function ParticleSetup({
             integrate_pressure: data.has('pressure'),
           }
           if (inlet)
-            return void commit({
-              op: 'configure-trace',
-              release: {
-                mode: 'inlet',
-                distribution: data.get('distribution') === 'flux' ? 'flux' : 'uniform',
-                ...schedule,
-              },
+            return void apply({
+              mode: 'inlet',
+              distribution: data.get('distribution') === 'flux' ? 'flux' : 'uniform',
+              ...schedule,
             })
           if (spatial) {
             const first: [number, number, number] = [value('x'), value('y'), value('z')]
@@ -110,25 +110,19 @@ export function ParticleSetup({
               return setError('Enter distinct start and end points for the release line.')
             if (mode === 'region' && first.some((x, i) => x >= last[i]))
               return setError('Each upper coordinate of the release box must exceed its lower coordinate.')
-            return void commit({
-              op: 'configure-trace',
-              release: {
-                mode,
-                distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
-                first,
-                last,
-                ...schedule,
-              },
+            return void apply({
+              mode,
+              distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
+              first,
+              last,
+              ...schedule,
             })
           }
-          void commit({
-            op: 'configure-trace',
-            release: {
-              x: value('x'),
-              y: value('y'),
-              z: value('z'),
-              ...tracking,
-            },
+          void apply({
+            x: value('x'),
+            y: value('y'),
+            z: value('z'),
+            ...tracking,
           })
         }}
       >
@@ -248,7 +242,7 @@ export function ParticleSetup({
               }
             >
               <input
-                id={k === 'delay' ? 'input-particle-release' : undefined}
+                id={k === 'delay' && !replay ? 'input-particle-release' : undefined}
                 required
                 type="number"
                 name={k}
@@ -269,12 +263,12 @@ export function ParticleSetup({
           )}
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <button disabled={locked}>Save release</button>
-        {release && (
+        <button disabled={locked}>{replay ? 'Trace particles' : 'Save release'}</button>
+        {release && !replay && (
           <button
             type="button"
             disabled={locked}
-            onClick={() => commit({ op: 'configure-trace', release: null })}
+            onClick={() => apply(null)}
           >
             Disable tracking
           </button>
@@ -283,8 +277,31 @@ export function ParticleSetup({
     </details>
   )
 }
+
+export function ParticleReleaseDialog({ release, start, apply, close }: {
+  release: NonNullable<Release>
+  start?: number
+  apply: (release: NonNullable<Release>) => void
+  close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const previous = document.activeElement
+    dialog.current?.showModal()
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus() }
+  }, [])
+  return <EngineeringDialog ref={dialog} className="engineeringDialog" aria-label="Edit particle release"
+    onCancel={event => { event.preventDefault(); close() }}>
+    <header><h2>Edit particle release</h2><button type="button" onClick={close}>Cancel</button></header>
+    <div className="review-content">
+      <ParticleSetup replay focus release={release} start={start} locked={false}
+        apply={next => { if (next) apply(next) }} />
+    </div>
+  </EngineeringDialog>
+}
 type Range = { minimum: number; maximum: number; min_node: number; max_node: number }
 export type Dataset = {
+  source?: FieldSource
   exterior?: { tag: string; label: string; scattered?: boolean; point_m: number[]; pressure_Pa: [number, number] }[]
   fields?: {
     dimension?: number
@@ -756,6 +773,7 @@ export function DatasetView({
   workbench = false,
   onAnalyze,
   historyAxis,
+  particleStart,
 }: Address &
   Plot & {
     data: Dataset & { foam?: { cell_hash?: string } }
@@ -765,6 +783,7 @@ export function DatasetView({
     workbench?: boolean
     onAnalyze?: (draft: AnalysisDraft) => void
     historyAxis?: 'time' | 'frequency'
+    particleStart?: number
   }) {
   const [query, search] = useState('')
   const [association, setAssociation] = useState('')
@@ -780,6 +799,10 @@ export function DatasetView({
   const [opening, setOpening] = useState(false)
   const [error, fail] = useState('')
   const frame = data.fields?.[0]?.frame
+  const canTrace = workbench && onAnalyze && data.source?.quantity.configuration === 'undeformed' &&
+    (data.source.quantity.study === 'stationary' || historyAxis === 'time') &&
+    data.fields?.some(field => field.name === 'velocity' && field.dimension === 3 &&
+      !field.layout?.startsWith('Elmer fluid domain'))
   useEffect(() => {
     setOpening(false)
     fail('')
@@ -1085,6 +1108,10 @@ export function DatasetView({
       {data.trajectory && (
         <ParticleResults key={run} controls={particleControls} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
+      {canTrace && <ParticleSetup key={'release-' + run} replay start={particleStart} locked={false} apply={release => {
+        if (release) onAnalyze?.({ title: 'Particle release on saved flow', evaluateOnOpen: true,
+          spec: { kind: 'particle-trace', source: { run, revision, artifact }, release } })
+      }} />}
       <button
         onClick={() =>
           download(new Blob([JSON.stringify(data)], { type: 'application/json' }), run + '-dataset.json')

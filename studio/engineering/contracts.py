@@ -953,8 +953,15 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
+class ParticleAnalysis(Record):
+    kind: Literal["particle-trace"]
+    source: AnalysisRun
+    release: ParticleRelease | InletRelease | SpatialRelease
+
+
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
-                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis, Field(discriminator="kind")]
+                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis,
+                         Field(discriminator="kind")]
 
 
 class Analyses(Request):

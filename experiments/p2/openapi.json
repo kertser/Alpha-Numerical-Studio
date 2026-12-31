@@ -4004,6 +4004,7 @@
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
+                "particle-trace": "#/components/schemas/ParticleAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
@@ -4038,6 +4039,9 @@
               },
               {
                 "$ref": "#/components/schemas/ThermalReactionAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/ParticleAnalysis"
               }
             ],
             "title": "Spec"
@@ -7562,6 +7566,40 @@
         "title": "Parameters",
         "type": "object"
       },
+      "ParticleAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "particle-trace",
+            "title": "Kind",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParticleRelease"
+              },
+              {
+                "$ref": "#/components/schemas/InletRelease"
+              },
+              {
+                "$ref": "#/components/schemas/SpatialRelease"
+              }
+            ],
+            "title": "Release"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "release"
+        ],
+        "title": "ParticleAnalysis",
+        "type": "object"
+      },
       "ParticleDose": {
         "additionalProperties": false,
         "properties": {
@@ -9956,6 +9994,7 @@
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
+                "particle-trace": "#/components/schemas/ParticleAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
@@ -9990,6 +10029,9 @@
               },
               {
                 "$ref": "#/components/schemas/ThermalReactionAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/ParticleAnalysis"
               }
             ],
             "title": "Spec"

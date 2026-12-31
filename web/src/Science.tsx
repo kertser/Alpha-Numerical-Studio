@@ -3012,7 +3012,7 @@ export function Science({
                         key={base}
                         release={info.particle}
                         focus={context.field === 'particle-release'}
-                        commit={commit}
+                        apply={release => commit({ op: 'configure-trace', release })}
                         locked={locked}
                       />
                     )}
@@ -3523,6 +3523,8 @@ export function Science({
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
                                 result.source?.quantity.study === 'freq' ? 'frequency' : undefined : undefined}
+                            particleStart={series?.[0]?.source?.quantity.study === 'time'
+                              ? series[0].source.quantity.time_s : undefined}
                             key={run}
                             plotted={plotted}
                             plot={(source, location) => {

@@ -337,6 +337,10 @@ TUTORIALS = {
          "Inspect trajectory 9 and export the comparison. Check the terminal status before comparing times.",
          "In Compare particle motion set τ to 0.1 s and choose Trace on saved flow. All nine particles should "
          "now exit. Move the cursor to compare the circle and square at the same time.",
+         "In Fields & probes open Release particles on saved flow. Choose a passive line from "
+         "(4, −1.5, 3) mm to (4, 1.5, 3) mm. Enter the coordinates in metres. Use three evenly distributed particles, "
+         "one pulse, a tracking duration of 4 s and a maximum step of 0.022 s. All three reach the outlet in about 1.9–2.2 s. "
+         "Save the analysis to compare this release with the nine-particle study release.",
          "For a mesh check reduce the maximum element size from 1.5 to 1.2 mm, rebuild and solve. "
          "Compare the contact locations and the number of exits."),
         "offset-bend", "Advanced", "Engineering tutorials",

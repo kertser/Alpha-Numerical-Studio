@@ -1238,6 +1238,16 @@ def record_particle_motion(rows):
         row["interaction"] += " and experiments/p3d/design-review/particle-motion.png"
 
 
+def record_particle_replay(rows):
+    for key in ("node:results.particles", "node:results.derived", "node:particle.outlet", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/analyses.py", "web/src/AnalysisWorkbench.tsx"]))
+        row["interaction"] += " and experiments/p3d/design-review/archived-particle-release.png"
+        row["limitation"] += (" Fixed 3D flow archives support saved independent point, line, box and inlet releases "
+                              "with original velocity frame provenance. The trajectory analysis supports up to 64 particles.")
+
+
 def record_linear_drag(rows):
     for key in ("node:results.particles", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -1975,6 +1985,7 @@ def inventory(main, extended, baseline):
     record_surface_probe(ledger["rows"])
     record_directivity(ledger["rows"])
     record_particle_motion(ledger["rows"])
+    record_particle_replay(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])

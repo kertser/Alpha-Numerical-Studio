@@ -4003,6 +4003,7 @@
               "distribution": "#/$defs/DistributionAnalysis",
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
+              "particle-trace": "#/$defs/ParticleAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
@@ -4037,6 +4038,9 @@
             },
             {
               "$ref": "#/$defs/ThermalReactionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/ParticleAnalysis"
             }
           ],
           "title": "Spec"
@@ -7561,6 +7565,40 @@
       "title": "Parameters",
       "type": "object"
     },
+    "ParticleAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "particle-trace",
+          "title": "Kind",
+          "type": "string"
+        },
+        "release": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticleRelease"
+            },
+            {
+              "$ref": "#/$defs/InletRelease"
+            },
+            {
+              "$ref": "#/$defs/SpatialRelease"
+            }
+          ],
+          "title": "Release"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "release"
+      ],
+      "title": "ParticleAnalysis",
+      "type": "object"
+    },
     "ParticleDose": {
       "additionalProperties": false,
       "properties": {
@@ -9955,6 +9993,7 @@
               "distribution": "#/$defs/DistributionAnalysis",
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
+              "particle-trace": "#/$defs/ParticleAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
@@ -9989,6 +10028,9 @@
             },
             {
               "$ref": "#/$defs/ThermalReactionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/ParticleAnalysis"
             }
           ],
           "title": "Spec"

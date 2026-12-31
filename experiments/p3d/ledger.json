@@ -4119,7 +4119,7 @@
    "state": "Partially qualified",
    "ui": "Results > Add result",
    "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_flow_gradients.py::test_fluid_recovery_ignores_solid_elements_at_shared_nodes and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, ::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct and experiments/p3d/test_foam.py::test_rans",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/conjugate-time-reaction.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-profile.png and experiments/p3d/design-review/wall-traction-map.png and experiments/p3d/design-review/wall-friction.png and experiments/p3d/design-review/native-wall-history.png",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/conjugate-streamlines.png and experiments/p3d/design-review/conjugate-time-reaction.png and experiments/p3d/design-review/native-wall-yplus.png and experiments/p3d/design-review/wall-profile.png and experiments/p3d/design-review/wall-traction-map.png and experiments/p3d/design-review/wall-friction.png and experiments/p3d/design-review/native-wall-history.png and experiments/p3d/design-review/archived-particle-release.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
@@ -4129,9 +4129,10 @@
     "studio/engineering/foam.py",
     "web/src/WallDiagnostics.tsx",
     "studio/engineering/wall_results.py",
-    "web/src/WallAnalysis.tsx"
+    "web/src/WallAnalysis.tsx",
+    "studio/engineering/analyses.py"
    ],
-   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership. Native Foundation 13 and 14 cell maps use the final saved fields. Wall maps can use any saved frame with native wall data. Transient runs can seal signed boundary flow and area-mean static pressure at each saved output. A saved query compares two native ports and exports the archive identity and input checksums. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps at the chosen output. An interactive map supports up to 24,000 faces on a selected wall. Weighted wall histories use the native face measures and original field digests. Earlier archives retain final-output wall data. Face-resolved friction velocity uses the archived fluid density. Skin-friction magnitude uses an explicit reference speed. The saved query and exports retain the speed and source, and averages use the native face measures."
+   "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Recover gradients and mechanical pressure only on the selected fluid body. Scoped comparisons require the same authored fluid geometry and membership. Native Foundation 13 and 14 cell maps use the final saved fields. Wall maps can use any saved frame with native wall data. Transient runs can seal signed boundary flow and area-mean static pressure at each saved output. A saved query compares two native ports and exports the archive identity and input checksums. No-slip wall traction and RANS y+ retain the native face association. Stationary planar channels, final MPI transient frame and 3D laminar duct evidence. Saved wall analyses show planar face samples or 3D triangle maps at the chosen output. An interactive map supports up to 24,000 faces on a selected wall. Weighted wall histories use the native face measures and original field digests. Earlier archives retain final-output wall data. Face-resolved friction velocity uses the archived fluid density. Skin-friction magnitude uses an explicit reference speed. The saved query and exports retain the speed and source, and averages use the native face measures. Fixed 3D flow archives support saved independent point, line, box and inlet releases with original velocity frame provenance. The trajectory analysis supports up to 64 particles."
   },
   "node:results.tables": {
    "main": {
@@ -27522,7 +27523,7 @@
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
    "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png and experiments/p3d/design-review/archived-particle-release.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27536,9 +27537,11 @@
     "web/src/ParticleMotion.tsx",
     "web/src/particleView.ts",
     "web/src/recovery.ts",
-    "web/src/RecoveryChart.tsx"
+    "web/src/RecoveryChart.tsx",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact. Fixed 3D flow archives support saved independent point, line, box and inlet releases with original velocity frame provenance. The trajectory analysis supports up to 64 particles."
   },
   "node:particle.outlet": {
    "extended": {
@@ -27554,7 +27557,7 @@
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
    "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/particleDistribution.test.mjs",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/outlet-threshold.png",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/outlet-threshold.png and experiments/p3d/design-review/archived-particle-release.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27569,9 +27572,11 @@
     "tools/tutorial_models.py",
     "web/src/ParticleMotion.tsx",
     "web/src/particleView.ts",
-    "web/src/OutletCurve.tsx"
+    "web/src/OutletCurve.tsx",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Weighted outlet CDF and strict thresholds use selected outlet weight. Partial exposure bounds describe missing coverage only."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Weighted outlet CDF and strict thresholds use selected outlet weight. Partial exposure bounds describe missing coverage only. Fixed 3D flow archives support saved independent point, line, box and inlet releases with original velocity frame provenance. The trajectory analysis supports up to 64 particles."
   },
   "node:particle.wall": {
    "extended": {
@@ -27587,7 +27592,7 @@
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
    "scientific": "tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
-   "interaction": "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/cyclone-gallery.png",
+   "interaction": "experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/cyclone-gallery.png and experiments/p3d/design-review/archived-particle-release.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -27596,9 +27601,11 @@
     "web/src/ParticleResults.tsx",
     "tools/tutorial_models.py",
     "web/src/ParticleMotion.tsx",
-    "web/src/particleView.ts"
+    "web/src/particleView.ts",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
+   "limitation": "One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact. Fixed 3D flow archives support saved independent point, line, box and inlet releases with original velocity frame provenance. The trajectory analysis supports up to 64 particles."
   },
   "node:results.optical": {
    "extended": {
@@ -33578,7 +33585,7 @@
    "state": "Partially qualified",
    "ui": "Study > Particle > Motion and Results > Particle velocity",
    "scientific": "experiments/p3d/test_release.py and experiments/p3d/test_transport_time.py and experiments/p3d/test_particle_dose.py and web/src/particleDistribution.test.mjs and tests/test_particles.py and experiments/p3d/test_release.py::test_inertial_column and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and experiments/p3d/test_engineering_tutorials.py::verify_bend and web/src/recovery.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_cyclone",
-   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png",
+   "interaction": "web/qualify-authoring.mjs PROJECT pulse and experiments/p3d/design-review/outlet-history.png and experiments/p3d/design-review/inertia-wall.png and experiments/p3d/design-review/inertia-setup.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/particle-motion.png and experiments/p3d/design-review/particle-recovery.png and experiments/p3d/design-review/cyclone-gallery.png and experiments/p3d/design-review/archived-particle-release.png",
    "implementation": [
     "studio/core/particles.py",
     "studio/engineering/fields.py",
@@ -33592,9 +33599,11 @@
     "web/src/ParticleMotion.tsx",
     "web/src/particleView.ts",
     "web/src/recovery.ts",
-    "web/src/RecoveryChart.tsx"
+    "web/src/RecoveryChart.tsx",
+    "studio/engineering/analyses.py",
+    "web/src/AnalysisWorkbench.tsx"
    ],
-   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact."
+   "limitation": "Fixed 3D CFD. Point or up to 64 inlet parcels, assigned outlets. Archived matching STEP flow and ray studies support spectral exposure, outlet distributions and history. Independent particle wall selection remains open. One-way linear relaxation with initial slip in fixed 3D flow. First wall contact stops tracking. User-specified constant effective acceleration. No rebound, automatic buoyancy, particle interactions or separate wall assignments. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Empirical outlet recovery and arrival quantiles from observed releases only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact. Fixed 3D flow archives support saved independent point, line, box and inlet releases with original velocity frame provenance. The trajectory analysis supports up to 64 particles."
   },
   "register:O7": {
    "r0": {

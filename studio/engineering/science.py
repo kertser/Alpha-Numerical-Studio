@@ -1866,24 +1866,14 @@ def apply(state, model, change, lookup):
     ref = getattr(change, "node", None)
     node = domain.resolve(model, state["ids"], ref) if ref else None
     if change.op == "configure-trace":
+        from .fields import release_settings
+
         require(model.component.get("sdim") == "3D", "unsupported-planar-feature")
         require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
             require(not conjugate_heat(model.component), "conjugate-no-particles")
-            release = change.release.model_dump(exclude_none=True)
-            if inertia := release.get("inertia"):
-                require(release["step"] <= .5 * inertia["relaxation_s"], "particle-relaxation-step")
-            require(release["duration"]/release["step"] <= 2000, "step-limit")
-            if "mode" in release:
-                total = release["count"] * release["pulses"]
-                require(total <= 64 and release["duration"]/release["step"] <= 8192//total, "release-budget")
-            if release.get("mode") == "line":
-                require(release["first"] != release["last"], "particle-release-segment")
-            if release.get("mode") == "region":
-                require(all(start < end for start, end in zip(release["first"], release["last"], strict=True)),
-                        "particle-release-box")
-            study.meta["particle"] = release
+            study.meta["particle"] = release_settings(change.release)
         else:
             study.meta.pop("particle", None)
         return study

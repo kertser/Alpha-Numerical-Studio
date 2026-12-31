@@ -1,11 +1,13 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
+import type { Tracking } from './ParticleResults'
 
-export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -84,6 +86,15 @@ export type CellReport = {
 }
 type NodalExpression = { text: string; unit: string; inputs: Record<string, string>; value_hash: string }
 
+export type ParticleAnalysisReport = {
+  kind: 'particle-trace'
+  source: FieldSource
+  tracking: Tracking
+  method: string
+  convergence?: string
+  velocity_frames: { frame: number; hash: string; time_s?: number }[]
+}
+
 export type SeriesReport = {
   kind: 'series'
   probes?: (Pick<SeriesReport, 'xyz_m' | 'samples' | 'time_statistics'> & {
@@ -149,6 +160,7 @@ export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
   | WallAnalysisReport
+  | ParticleAnalysisReport
   | { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
       axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string }
   | { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
@@ -200,6 +212,20 @@ function formulaCells(expression?: NodalExpression) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'particle-trace') {
+    const { tracking } = report
+    const tracks = 'tracks' in tracking ? tracking.tracks : [tracking]
+    return {
+      headings: ['Particle', 'Statistical weight', 'Time (s)', 'X (m)', 'Y (m)', 'Z (m)',
+        'Vx (m/s)', 'Vy (m/s)', 'Vz (m/s)', 'Integrated pressure (Pa·s)',
+        'Termination', 'Boundary'],
+      rows: tracks.flatMap((track, particle) => track.time_s.map((time, point) => [
+        particle + 1, track.summary.statistical_weight, time, ...track.position_m[point],
+        ...(track.velocity_m_s?.[point] ?? [null, null, null]), track.pressure_integral_Pa_s?.[point],
+        track.summary.termination_status, track.summary.termination_boundary,
+      ])),
+    }
+  }
   if (report.kind === 'wall') {
     const data = report.faces
     const title = report.quantity === 'shear' ? 'Shear magnitude (Pa)' : report.quantity === 'y_plus' ? 'Wall y+' :
@@ -344,7 +370,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
 function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
-      report.kind === 'magnetic-force') return [report.source]
+      report.kind === 'magnetic-force' || report.kind === 'particle-trace') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -356,7 +382,8 @@ function method(report: AnalysisReport) {
     ' mol.', report.surface ? 'Surface mean ' + report.mean_mol_m2 + ' mol/m² over ' + report.surface.area_m2 +
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
-      report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force') return report.method
+      report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force' ||
+      report.kind === 'particle-trace') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -395,6 +422,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       (report.stress_hash ? `wallShearStress SHA-256 <code>${escape(report.stress_hash)}</code><br>` : '') +
       (report.y_plus_hash ? `yPlus SHA-256 <code>${escape(report.y_plus_hash)}</code><br>` : '') +
       `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
+    : report.kind === 'particle-trace'
+    ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code></li>` +
+      report.velocity_frames.map(frame =>
+        `<li>Velocity frame ${frame.frame + 1}${frame.time_s == null ? '' : ` · ${frame.time_s} s`} SHA-256 <code>${escape(frame.hash)}</code></li>`).join('')
     : [a, b].filter((s) => s !== undefined).map((s, i) =>
     `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
     `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
@@ -504,6 +535,8 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       'Share SHA-256', 'Query JSON'] : report.kind === 'wall' ? ['Method', 'Run', 'Revision', 'Artifact',
       'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256',
       ...(report.stress_hash ? ['wallShearStress SHA-256', 'yPlus SHA-256'] : []), 'Query JSON'] :
+      report.kind === 'particle-trace' ? ['Method', 'Run', 'Revision', 'Artifact', 'Mesh SHA-256',
+        'Archived velocity frames', 'Flow convergence', 'Release JSON'] :
       ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
     const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
@@ -513,6 +546,9 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       report.kind === 'wall' ? [report.method, report.source.run, report.source.revision, report.source.artifact,
       report.time_directory, report.face_hash, report.utility_hash,
       ...(report.stress_hash ? [report.stress_hash, report.y_plus_hash] : []), JSON.stringify(spec)] :
+      report.kind === 'particle-trace' ? [method(report), report.source.run, report.source.revision, report.source.artifact,
+        report.source.mesh_hash, JSON.stringify(report.velocity_frames), report.convergence,
+        JSON.stringify(report.tracking.release)] :
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]

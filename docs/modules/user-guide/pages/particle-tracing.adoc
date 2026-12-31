@@ -6,6 +6,15 @@ It never reruns ElmerSolver. A stationary field produces physical-time trajector
 A transient field produces *pathlines*, not instantaneous streamlines.
 All tracing coordinates, velocities and times are *SI*: metres, metres per second and seconds, even when the geometry uses millimetres or the study displays minutes.
 
+== Release particles from an archived Workbench solution
+
+. In Results select a completed, fixed-mesh 3D flow solution with a designated outlet.
+. Under *Fields & probes*, open *Release particles on saved flow*. Choose a point, line, box or the assigned inlets. Set the release schedule and select passive or one-way linear drag motion.
+. Choose *Trace particles*. Engineering Analysis shows the paths, terminal states and residence times. For time-dependent flow, the release delay starts at the first saved velocity time and tracking uses only the saved time range.
+. Save the analysis to retain its release settings and exact source. Use *Edit release…* to trace a new release through that solution. Export the track samples and the archived velocity hashes together.
+
+OpenFOAM particle tracking uses the archived nodal reconstruction of the original cell velocities. RANS tracking uses the archived mean velocity field.
+
 == Results workflow
 
 . Compute a Cartesian 2D or 3D CFD study, or open a model containing its solution.
