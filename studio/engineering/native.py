@@ -348,19 +348,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
     step = harmonic or modal or timed
-    if timed and (heat := model.component.child("physics.ht")):
-        schedules = []
-        for node in heat.children:
-            if not node.enabled or not node.meta.get("assignment"):
+    if timed:
+        for kind, channel in (("ht", "heat_schedules"), ("tds", "species_schedules")):
+            interface = model.component.child("physics."+kind)
+            if not interface:
                 continue
-            for key, law in intent["inputs"].get(node.tag, {}).items():
-                if law.get("variable") == "t":
-                    report = dict(label=node.label, field=science.THERMAL_TIME_FIELDS[node.kind, key],
-                                  level=node.selection.level, entities=node.selection.entities,
-                                  table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
-                    schedules.append(dict(report, checksum=digest(report)))
-        if schedules:
-            extra["heat_schedules"] = schedules
+            schedules = []
+            for node, key, law in science.time_tables(interface, intent["inputs"]):
+                report = dict(label=node.label, field=science.TIME_TABLE_FIELDS[node.kind, key],
+                              level=node.selection.level, entities=node.selection.entities,
+                              table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
+                schedules.append(dict(report, checksum=digest(report)))
+            if schedules:
+                extra[channel] = schedules
     if route or timed:
         from studio.core.results import Solution
         sol = Solution(str(path))

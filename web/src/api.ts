@@ -149,8 +149,9 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'acoustic-axis-regularity')
     return 'Move the boundary condition away from X = 0. At the symmetry axis, the pressure has zero radial gradient.'
-  if (p?.error === 'thermal-time-table')
+  if (p?.error === 'thermal-time-table' || p?.error === 'species-time-table')
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
+  if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
   if (p?.error === 'native-cell-frame-unavailable')
     return 'The requested native cell frame is unavailable. Choose a retained time in Results.'
   if (p?.error === 'native-cell-window-unavailable')

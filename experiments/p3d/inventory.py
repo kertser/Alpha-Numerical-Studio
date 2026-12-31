@@ -1819,6 +1819,22 @@ def record_thermal_schedules(rows):
                               "geometry-specific qualification remain open.")
 
 
+def record_species_schedules(rows):
+    kinds = ("tds.conc", "tds.flux", "tds.reac")
+    keys = ("node:physics.tds", "node:func.interp", *(prefix + kind for prefix in ("node:", "feature:") for kind in kinds))
+    for key in keys:
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] += (" and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration "
+                              "and ::test_axisymmetric_concentration_schedule")
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png")
+        row["limitation"] += (" Physical time tables for prescribed concentration in planar, 3D and axisymmetric Elmer. "
+                              "Inward molar flux and volumetric source qualified on fixed Cartesian meshes. "
+                              "Includes archived SI tables and their digests. Moving domains, electrochemical feedback and "
+                              "axisymmetric natural flux or source tables remain open.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2439,6 +2455,7 @@ def inventory(main, extended, baseline):
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])
     record_thermal_schedules(ledger["rows"])
+    record_species_schedules(ledger["rows"])
     return ledger
 
 

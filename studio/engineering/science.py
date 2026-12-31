@@ -22,10 +22,13 @@ from .contracts import Error, decode, digest, encode, require
 MATERIAL = ("k", "rho", "Cp", "sigma")
 TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity"),
                     "sigma": ("S/m", "electrical-conductivity")}
-THERMAL_TIME_FIELDS = {
+TIME_TABLE_FIELDS = {
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
     ("ht.heatflux", "q0"): "Inward heat flux",
+    ("tds.conc", "c0"): "Prescribed concentration",
+    ("tds.flux", "N0"): "Inward molar flux",
+    ("tds.reac", "R0"): "Volumetric molar source",
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
@@ -2112,18 +2115,37 @@ def temperature_table(model, expression, key):
     return dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
 
 
-def thermal_time_table(model, expression, key, unit, env):
+def time_table(model, expression, kind, key, unit, env):
     call = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*", expression)
     if not call or "t" in env[0]:
         return None
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
-    require(table is not None, "thermal-time-table", field=key)
+    require(table is not None, "thermal-time-table" if kind.startswith("ht.") else "species-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
-    require(key in ("q0", "Q0") or min(values) > 0, "nonpositive", field=key)
+    if kind == "ht.temperature":
+        require(min(values) > 0, "nonpositive", field=key)
+    if kind == "tds.conc":
+        require(min(values) >= 0, "negative-concentration", field=key)
     return dict(unit=unit, variable="t", samples=[[time, value] for time, value in zip(times, values, strict=True)],
                 dependencies=[call[1]])
+
+
+def time_tables(interface, facts):
+    return [(node, key, law) for node in interface.children if node.enabled
+            for key, law in facts.get(node.tag, {}).items() if law.get("variable") == "t"]
+
+
+def check_time_coverage(tables, end, category, issue):
+    for node, key, law in tables:
+        interval = law["samples"]
+        if end is None:
+            issue(f"{node.label} uses a time table. Select a time-dependent study.",
+                  category+"-time-study", node=node, field=key)
+        elif interval[0][0] > 0 or interval[-1][0] < end - 8*math.ulp(end):
+            issue(f"{node.label} needs a table that covers 0 to {end:g} s.",
+                  category+"-time-coverage", node=node, field=key)
 
 
 def evaluate(model):
@@ -2141,7 +2163,7 @@ def evaluate(model):
             if kind == "material" and k in TEMPERATURE_LAWS and (law := temperature_table(model, expr, k)):
                 values[k] = law
                 continue
-            if (kind, k) in THERMAL_TIME_FIELDS and (law := thermal_time_table(model, expr, k, p["unit"], env)):
+            if (kind, k) in TIME_TABLE_FIELDS and (law := time_table(model, expr, kind, k, p["unit"], env)):
                 values[k] = law
                 continue
             # The native mesh size evaluator has global parameter scope only.
@@ -2515,19 +2537,7 @@ def issues(state, model, refs=None):
         heat_step = study.child("study.time")
         end = heat_step.meta["seconds"] * heat_step.meta["outputs"] if heat_step else None
         heat_facts = evaluate(model)
-        for node in h.children:
-            if not node.enabled:
-                continue
-            for key, law in heat_facts.get(node.tag, {}).items():
-                if law.get("variable") != "t":
-                    continue
-                interval = law["samples"]
-                if end is None:
-                    issue(f"{node.label} uses a time table. Select a time-dependent study.",
-                          "thermal-time-study", node=node, field=key)
-                elif interval[0][0] > 0 or interval[-1][0] < end - 8*math.ulp(end):
-                    issue(f"{node.label} needs a table that covers 0 to {end:g} s.",
-                          "thermal-time-coverage", node=node, field=key)
+        check_time_coverage(time_tables(h, heat_facts), end, "thermal", issue)
         prescribed = [(n, {d for b in n.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]})
                       for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
         initial = h.child("ht.init")
@@ -2967,6 +2977,21 @@ def issues(state, model, refs=None):
         if not transient and "tds.conc" not in kinds:
             problems.append("Set a concentration on an exterior face.")
         facts = evaluate(model)
+        if tables := time_tables(ph, facts):
+            time = study.child("study.time") if study else None
+            end = time.meta["seconds"] * time.meta["outputs"] if time else None
+            check_time_coverage(tables, end, "species", issue)
+            for node, key, _ in tables:
+                if not time:
+                    continue
+                if time.meta.get("motion"):
+                    issue(f"{node.label} requires a fixed mesh for a species time table.", "species-time-geometry", node=node, field=key)
+                if comp.child("physics.cd"):
+                    issue(f"{node.label} uses a species time table outside the supported electrochemical coupling.",
+                          "species-time-coupling", node=node, field=key)
+                if comp.get("sdim") == "2Daxi" and key != "c0":
+                    issue(f"{node.label} requires planar or 3D geometry for a time-dependent molar flux or source.",
+                          "species-time-dimension", node=node, field=key)
         if ph.get("stab") and any(facts[n.tag]["k"]["si"] for n in ph.children
                                   if n.kind == "tds.reac" and n.meta.get("assignment")):
             problems.append("Choose Galerkin in Transport Properties for a first-order reaction.")

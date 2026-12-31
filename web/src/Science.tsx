@@ -253,6 +253,10 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[]; outward_W: number }
+type SubmittedSchedule = {
+  label: string; field: string; level: string; entities: number[]; table: string; unit: string
+  samples: [number, number][]; checksum: string
+}
 export type Job = {
   attempt: string
   supervision?: Supervision
@@ -325,10 +329,8 @@ export type Job = {
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
-    heat_schedules?: {
-      label: string; field: string; level: string; entities: number[]; table: string; unit: string
-      samples: [number, number][]; checksum: string
-    }[]
+    heat_schedules?: SubmittedSchedule[]
+    species_schedules?: SubmittedSchedule[]
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
@@ -805,8 +807,9 @@ export function Science({
     type({ ...inputs, [key]: value })
   }
 
-  function thermalSchedule(kind: string, key: string, unit: string) {
-    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0'].includes(kind + '/' + key)
+  function timeSchedule(kind: string, key: string, unit: string) {
+    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'tds.conc/c0', 'tds.flux/N0',
+      'tds.reac/R0'].includes(kind + '/' + key)
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
@@ -2471,7 +2474,7 @@ export function Science({
                             ? p.key === 'k' || conductivityAxes.includes(p.key) && !heatAxes.includes(p.key)
                             : conductivityAxes.includes(p.key))))
                         .map((p) => {
-                          const schedule = thermalSchedule(spec.kind, p.key, p.unit)
+                          const schedule = timeSchedule(spec.kind, p.key, p.unit)
                           return <EngineeringField
                             key={p.key}
                             stacked={!!schedule}
@@ -3504,20 +3507,10 @@ export function Science({
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
                     ))}
-                    {!!result.heat_schedules?.length && <PropertySection title="Submitted heat schedules">
-                      {result.heat_schedules.map((law) => <details key={law.checksum}>
-                        <summary>{law.label} · {law.field}</summary>
-                        <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
-                        <Graph name={law.field} argument="Time" knots format={format}
-                          plot={{ x: law.samples.map(row => row[0]), y: law.samples.map(row => row[1]),
-                            x_unit: 's', y_unit: law.unit }} />
-                        <button type="button" onClick={() => download(new Blob([
-                          ['time_s,value,unit,schedule_sha256,artifact_sha256',
-                            ...law.samples.map(([time, value]) => [time, value, law.unit, law.checksum, result.source?.artifact].join(',')),
-                          ].join('\n'),
-                        ], {type: 'text/csv'}), 'heat-schedule-' + law.table + '.csv')}>Export table CSV</button>
-                      </details>)}
-                    </PropertySection>}
+                    <SubmittedSchedules title="Submitted heat schedules" kind="heat" schedules={result.heat_schedules}
+                      artifact={result.source?.artifact} format={format} />
+                    <SubmittedSchedules title="Submitted species schedules" kind="species" schedules={result.species_schedules}
+                      artifact={result.source?.artifact} format={format} />
                     {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
                       <p key={m.label}>
@@ -3948,6 +3941,25 @@ function includeKnots(plot: Plot, knots?: Plot): Plot {
   })
   const x = [...points.keys()].sort((a, b) => a - b)
   return { ...plot, x, y: x.map(value => points.get(value)!) }
+}
+
+function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
+  title: string; kind: 'heat' | 'species'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
+}) {
+  if (!schedules?.length) return null
+  return <PropertySection title={title}>
+    {schedules.map(law => <details key={law.checksum}>
+      <summary>{law.label} · {law.field}</summary>
+      <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
+      <Graph name={law.field} argument="Time" knots format={format}
+        plot={{ x: law.samples.map(row => row[0]), y: law.samples.map(row => row[1]), x_unit: 's', y_unit: law.unit }} />
+      <button type="button" onClick={() => download(new Blob([
+        ['time_s,value,unit,schedule_sha256,artifact_sha256',
+          ...law.samples.map(([time, value]) => [time, value, law.unit, law.checksum, artifact].join(',')),
+        ].join('\n'),
+      ], {type: 'text/csv'}), kind + '-schedule-' + law.table + '.csv')}>Export table CSV</button>
+    </details>)}
+  </PropertySection>
 }
 
 function Graph({ plot, name, argument, knots, format }: {
