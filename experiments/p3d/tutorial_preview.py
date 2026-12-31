@@ -257,6 +257,7 @@ def render(key, solution, destination):
         "copper-link": ("temperature", 1, "Temperature · K"),
         "heat-sink": ("temperature", 1, "Temperature · K"),
         "laminated-spreader": ("temperature", 1, "Temperature · K"),
+        "clamped-thermal-joint": ("temperature", 1, "Temperature · K"),
         "bracket": ("displacement", 1, "Displacement · µm"),
         "silencer": ("pressure wave", 3, "286 Hz · Pa"),
     }[key]

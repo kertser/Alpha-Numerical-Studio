@@ -2795,10 +2795,18 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Form Assembly and Definitions > Identity Boundary Pair",
+   "scientific": "tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
+   "limitation": "Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open.",
+   "implementation": [
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/CadStudio.tsx",
+    "web/src/Science.tsx"
+   ]
   },
   "node:dg.ddom": {
    "main": {
@@ -13114,14 +13122,14 @@
    },
    "state": "Partially qualified",
    "ui": "Geometry > Build all",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split and experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx"
    ],
-   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open."
   },
   "node:mesh": {
    "main": {
@@ -14619,8 +14627,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/directional-thermal-material.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/rotated-conductivity.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux and tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/directional-thermal-material.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/rotated-conductivity.png and experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -14636,7 +14644,7 @@
     "web/src/tutorialAnalysis.ts",
     "web/src/HeatOrientation.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Cartesian solids use positive constant principal conductivities and a constant orientation per material assignment. Planar solids rotate about Z. Spatial solids rotate about fixed X, Y and Z axes in that order. Native temperature and flux use the same rotated tensor. Thermal contact and varying material frames remain open. The laminated spreader lesson compares two material orientations on the same mesh."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Cartesian solids use positive constant principal conductivities and a constant orientation per material assignment. Planar solids rotate about Z. Spatial solids rotate about fixed X, Y and Z axes in that order. Native temperature and flux use the same rotated tensor. Varying material frames remain open. The laminated spreader lesson compares two material orientations on the same mesh. Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open."
   },
   "node:solid.lemm": {
    "main": {
@@ -31644,8 +31652,8 @@
    },
    "state": "Partially qualified",
    "ui": "Projects, Jobs, Tutorials, Connections, Solvers, Updates and Settings",
-   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_engineering_tutorials.py::test_drive_shaft and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and tests/test_manager_review_pair.py::test_lesson_filters_and_benchmark_links and experiments/p3d/test_engineering_tutorials.py::test_cyclone and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader",
-   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/drive-polar.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png and experiments/p3d/design-review/cyclone-gallery.png and experiments/p3d/design-review/laminated-spreader-gallery.png",
+   "scientific": "experiments/p3d/test_job_supervision.py and experiments/p3d/test_engineering_tutorials.py and tests/test_review_updates.py and experiments/p3d/test_engineering_tutorials.py::test_flow_cell and experiments/p3d/test_engineering_tutorials.py::test_vent_panel and experiments/p3d/test_engineering_tutorials.py::test_drive_shaft and experiments/p3d/test_engineering_tutorials.py::test_gapped_core and experiments/p3d/test_engineering_tutorials.py::test_offset_bend and tests/test_manager_review_pair.py::test_lesson_filters_and_benchmark_links and experiments/p3d/test_engineering_tutorials.py::test_cyclone and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/engineering-gallery.png and experiments/p3d/design-review/cell-gallery.png and experiments/p3d/design-review/magnet-gallery.png and experiments/p3d/design-review/pairs-compact.png and experiments/p3d/design-review/vent-shape.png and experiments/p3d/design-review/drive-polar.png and experiments/p3d/design-review/yoke-phase.png and experiments/p3d/design-review/bend-wall.png and experiments/p3d/design-review/lesson-filter.png, lesson-filter-compact.png and experiments/p3d/design-review/cyclone-gallery.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
    "implementation": [
     "tools/dev_manager.py",
     "tools/dev_host.py",
@@ -31662,7 +31670,7 @@
     "studio/engineering/analyses.py",
     "web/src/ParticleResults.tsx"
    ],
-   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Prandtl lesson for a simply connected solid shaft in uniform twist. Gapped yoke uses a linear nonconducting core and a 1 m active length. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Filters group the installed lessons. Linked verification examples check a constituent mechanism only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact. The laminated spreader lesson compares two material orientations on the same mesh."
+   "limitation": "Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, including descendants in a separate session. Mixed terminal histories are purge-eligible with valid integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. Retry checks the original attempt, released lease, current revision and resolved execution settings. Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide interdigitated cell and cup electromagnet. Physical Windows/SSH and MPI acceptance remain open. The UV flow cell uses Foundation 14 and a stationary spectrum. Scatter plots require complete recovered tracks. Vented panel qualified for static deflection. Mode amplitudes use arbitrary normalization. Prandtl lesson for a simply connected solid shaft in uniform twist. Gapped yoke uses a linear nonconducting core and a 1 m active length. The offset duct compares nine midplane samples with passive trajectories at the same injection points. Filters group the installed lessons. Linked verification examples check a constituent mechanism only. The low-Re cyclone compares circulation and signed planar port flux on two meshes. Particle outcomes apply only to the authored line releases and first wall contact. The laminated spreader lesson compares two material orientations on the same mesh. Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open."
   },
   "file:tools/development.py": {
    "baseline": {
@@ -32167,10 +32175,18 @@
      "pair.identity"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Form Assembly and Definitions > Identity Boundary Pair",
+   "scientific": "tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
+   "limitation": "Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open.",
+   "implementation": [
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/CadStudio.tsx",
+    "web/src/Science.tsx"
+   ]
   },
   "register:S1": {
    "r0": {
@@ -32545,10 +32561,18 @@
      "ht.temperature"
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Form Assembly and Definitions > Identity Boundary Pair",
+   "scientific": "tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint",
+   "interaction": "experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png",
+   "limitation": "Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open.",
+   "implementation": [
+    "studio/core/sif.py",
+    "studio/engineering/science.py",
+    "studio/engineering/native.py",
+    "web/src/CadStudio.tsx",
+    "web/src/Science.tsx"
+   ]
   },
   "register:P3": {
    "r0": {

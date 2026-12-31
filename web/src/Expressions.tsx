@@ -40,6 +40,7 @@ const reasons: Record<string, string> = {
   stale: 'The project changed. Refresh the model and review your edits.',
   'no-domains': 'No closed domains. Check profiles, inputs and enabled features.',
   overlap: 'A tool cannot also be a base object.',
+  'invalid-thermal-resistance': 'Enter a nonnegative thermal resistance in m²·K/W.',
 }
 export function feedback(e: unknown) {
   const p = e as { error?: string; details?: Record<string, unknown> }

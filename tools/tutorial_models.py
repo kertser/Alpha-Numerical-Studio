@@ -572,6 +572,22 @@ TUTORIALS = {
          "near the heater at about 9.8 K and shows a slight decrease near part of the cooling tabs."),
         "laminated-spreader", "Intermediate", "Engineering tutorials",
     ),
+    "clamped-thermal-joint": Tutorial(
+        "Clamped cold rail joint", "Heat Transfer", "Stationary", 17,
+        "Compare heat flow across the joint between a drilled aluminium module spreader and a copper adapter. "
+        "The adapter forks around a connector relief and contacts an isothermal cold rail at two pads. "
+        "The planar section assumes uniform extrusion depth.",
+        "At the initial resistance the joint carries about 803 W per metre of extrusion with a 20.08 K mean "
+        "temperature jump. Halving the resistance gives about 1,073 W/m and a 13.41 K jump.",
+        ("Inspect the drilled spreader and the forked copper adapter. Form Assembly keeps their meshes separate. "
+         "Under Definitions open Identity Boundary Pair 1 to inspect the two sides and the joint resistance.",
+         "Build the mesh and solve. Display Temperature and open Thermal contact in the result properties. "
+         "Check both mean interface temperatures and the heat rate.",
+         "Open Tutorial plot · Spreader temperature. Evaluate the centreline from the heater to just before the joint.",
+         "Halve jointResistance in Parameters, or enter 0.0001[m^2*K/W] in the contact editor. Solve on the same mesh "
+         "and compare the heat rate and jump against the first archived result."),
+        "clamped-thermal-joint", "Intermediate", "Engineering tutorials",
+    ),
     "bracket": Tutorial(
         "Lightened support bracket", "Solid Mechanics", "Stationary", 18,
         "Estimate deflection of a tapered steel side plate with two clamped mounting holes and a relief bore. "
@@ -895,12 +911,12 @@ BENCHMARK = {
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
-    "laminated-spreader": "wall",
+    "laminated-spreader": "wall", "clamped-thermal-joint": "wall",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
-                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader"),
+                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader", "clamped-thermal-joint"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
@@ -977,6 +993,7 @@ def author(service, key):
         "copper-link": ("ht", .14, .04, None),
         "heat-sink": ("ht", .08, .032, None),
         "laminated-spreader": ("ht", .048, .024, None),
+        "clamped-thermal-joint": ("ht", .06, .024, None),
         "bracket": ("solid", .12, .08, None),
         "silencer": ("acpr", .6, .12, None),
         "wall": ("ht", .1, .01, .01),
@@ -1403,6 +1420,20 @@ def author(service, key):
                  ("railLength", "-slotHalf"), (35, "-slotHalf"), (33, 0), (35, "slotHalf"),
                  ("railLength", "slotHalf"), ("railLength", 10), (40, 12), (12, 12), (8, 8), (0, 8)],
                 title="Tabbed laminate with connector relief")
+    elif key == "clamped-thermal-joint":
+        edit("parameters", rows=[dict(name="jointHalf", expr="4[mm]"),
+                                 dict(name="jointResistance", expr="0.0002[m^2*K/W]")])
+        spreader = outline([(0,-2.5), (5,-2.5), (8,-9), (18,-9), (24,-6), (30,"-jointHalf"),
+                            (30,"jointHalf"), (24,6), (18,9), (8,9), (5,2.5), (0,2.5)], title="Module spreader profile")
+        holes = [edit("insert", parent=geom, kind="geom.circle", fields=dict(x="14[mm]", y=f"{y}[mm]", r="1.75[mm]"))
+                 for y in (-4.5, 4.5)]
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[spreader], tools=holes)),
+              "Drilled aluminium spreader")
+        outline([(30,"-jointHalf"), (36,-7), (53,-12), (60,-12), (60,-5), (53,-5), (50,-2.5),
+                 (50,2.5), (53,5), (60,5), (60,12), (53,12), (36,7), (30,"jointHalf")],
+                title="Forked copper cold rail adapter")
+        finalizer = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "geom.finalize")
+        edit("configure", node=finalizer, fields=dict(action="none"))
     elif key == "bracket":
         edit("parameters", rows=[dict(name="reliefRadius", expr="12[mm]")])
         plate = outline([(0, 0), (24, 0), (102, 30), (120, 30), (120, 50), (102, 50), (24, 80), (0, 80)], title="Tapered side plate")
@@ -1521,7 +1552,7 @@ def author(service, key):
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
     else:
         left, right = ends(0), ends(length)
-        require(len(left) == 1 and len(right) == (2 if key in ("splitter", "laminated-spreader") else 1),
+        require(len(left) == 1 and len(right) == (2 if key in ("splitter", "laminated-spreader", "clamped-thermal-joint") else 1),
                 "tutorial-topology")
 
     def assign(kind, numbers, variant=None, library=None, **fields):
@@ -1716,6 +1747,14 @@ def author(service, key):
               "Illustrative conductive laminate")
         named(assign("ht.heatflux", left, "general", q0="heaterFlux"), "Power module contact")
         named(assign("ht.heatflux", right, "convective", h="tabFilm", Text="293.15[K]"), "Cooling tabs")
+    elif key == "clamped-thermal-joint":
+        pair = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity")
+        edit("configure", node=pair, fields=dict(rth="jointResistance"))
+        warm, cold = sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])
+        named(assign("material", [warm["number"]], k="170[W/(m*K)]", rho="2700", Cp="900"), "Aluminium spreader")
+        named(assign("material", [cold["number"]], k="390[W/(m*K)]", rho="8960", Cp="385"), "Copper adapter")
+        named(assign("ht.temperature", left, T0="333.15[K]"), "Module face")
+        named(assign("ht.temperature", right, T0="293.15[K]"), "Cold rail pads")
     elif key == "bracket":
         edit("configure-solid", kinematics="plane-stress")
         fixed = [edge["number"] for edge in build["entities"]["boundary"]
@@ -1894,7 +1933,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
-                "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "bracket": .002,
+                "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
                 "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

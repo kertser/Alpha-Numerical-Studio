@@ -1043,6 +1043,36 @@
       "title": "CadActivity",
       "type": "object"
     },
+    "CadAssemblyPair": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Destination",
+          "type": "array"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "source": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Source",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "source",
+        "destination"
+      ],
+      "title": "CadAssemblyPair",
+      "type": "object"
+    },
     "CadBuild": {
       "additionalProperties": false,
       "properties": {
@@ -1144,6 +1174,13 @@
           "pattern": "^[a-f0-9]{64}$",
           "title": "Packet",
           "type": "string"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/CadAssemblyPair"
+          },
+          "title": "Pairs",
+          "type": "array"
         },
         "prefix": {
           "pattern": "^[a-f0-9]{64}$",

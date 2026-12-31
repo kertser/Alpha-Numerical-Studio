@@ -19,6 +19,7 @@ FEATURES = {"geom."+k for k in (
     "workplane extrude revolve union difference intersection move copy rotate mirror scale array "
     "fillet2d chamfer2d fillet3d chamfer3d import boxsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
+CONFIGURABLE = FEATURES | {"geometry", "geom.finalize", "pair.identity"}
 CORNERS = ("geom.fillet2d", "geom.chamfer2d")
 BOOLEANS = ("geom.union", "geom.difference", "geom.intersection")
 
@@ -32,7 +33,11 @@ def children(parent):
 
 
 def visible(model, n):
-    if n.kind not in FEATURES | {"geometry"}:
+    if n.kind == "geom.finalize":
+        return {"action": n.type.prop("action")}
+    if n.kind == "pair.identity":
+        return {"rth": n.type.prop("rth")}
+    if n.kind not in CONFIGURABLE:
         return {}
     sd = 2 if n.parent.kind == "geom.workplane" else space_dim(model.component_of(n))
     ctx = editing.property_context(model, n, sd, False)
@@ -170,12 +175,15 @@ def evaluate_draft(model, ids, cmd):
             prop = props.get(key)
             require(prop and prop.kind == "expr", "unknown-field", field=key)
             try:
-                expression(text, values, dims, key, prop.unit)
+                evaluated = expression(text, values, dims, key, prop.unit)
                 n.props[key] = text
                 if prop.unit == "LEN":
                     value, unit = builder.L(n, key), builder.unit
                 elif prop.unit == "deg":
                     value, unit = builder.A(n, key), "rad"
+                elif n.kind == "pair.identity":
+                    require(evaluated >= 0, "invalid-thermal-resistance")
+                    value, unit = evaluated, "m²·K/W"
                 else:
                     value, unit = builder.N(n, key), units.fmt_dim(units.unit_dims(prop.unit))
                 quantities[key] = dict(value=value, unit=unit)
@@ -190,6 +198,10 @@ def validate(model, db):
     values, dims = parameters(model)
     require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
     for n in model.root.walk():
+        if n.kind == "pair.identity":
+            prop = n.type.prop("rth")
+            value = expression(n.get("rth", prop.default), values, dims, n.tag+".rth", prop.unit)
+            require(value >= 0, "invalid-thermal-resistance")
         if n.kind not in FEATURES:
             continue
         require(n.kind in children(n.parent), "unsupported-kind")
@@ -466,8 +478,11 @@ def apply(state, model, change, lookup):
         require(change.label.strip(), "empty-label")
         n.label = change.label
     elif op == "configure":
-        require(n.kind in FEATURES | {"geometry"}, "unsupported-kind")
+        require(n.kind in CONFIGURABLE, "unsupported-kind")
         settings(model, n, change.fields, ids)
+        if n.kind == "pair.identity":
+            from . import science
+            science.current(state, model)
     else:
         require(n.kind in FEATURES, "protected-node")
         if op == "duplicate":
@@ -516,6 +531,8 @@ def apply(state, model, change, lookup):
 
 
 def displayed_label(node):
+    if node.kind == "geom.finalize" and node.get("action") == "none":
+        return "Form Assembly"
     if node.kind in ("physics.ht", "ht.solid"):
         component = node.ancestor("component")
         flow = component.child("physics.spf") if component else None

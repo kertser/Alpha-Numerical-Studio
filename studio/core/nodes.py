@@ -43,13 +43,13 @@ register(NodeType("definitions", "Definitions", "defs", "definitions", label="De
 # Identity pairs (COMSOL: Definitions > Pairs): made by Form an Assembly where two objects touch; the physics
 # interfaces keep their fields continuous across them (Elmer: mortar projection between the two sides)
 register(NodeType("pair.identity", "Identity Boundary Pair", "ap", "selection_node", deletable=False,
-                  description="Coinciding boundaries of two objects of an assembly. The physics fields (temperature, "
-                              "electric potential, a PDE's variable) are continuous across them, as across an interior "
-                              "boundary of a union; disable the pair to leave the two sides unconnected. The two "
-                              "sides may have different meshes.",
+                  description="Coinciding boundaries of two assembly objects, with independent meshes on the two sides. "
+                              "An areal thermal resistance allows a temperature jump proportional to the normal heat flux.",
                   props=[Prop("objects", "Objects:", "info", "", section="Pair"),
                          Prop("source", "Source boundaries:", "info", "", section="Source Boundaries"),
-                         Prop("destination", "Destination boundaries:", "info", "", section="Destination Boundaries")]))
+                         Prop("destination", "Destination boundaries:", "info", "", section="Destination Boundaries"),
+                         Prop("rth", "Areal thermal resistance", default="0[m^2*K/W]", unit="m^2*K/W",
+                              section="Thermal contact", tip="Zero enforces continuous temperature.")]))
 # Deformed geometry (COMSOL: Definitions > Deforming Domain, Prescribed Normal Mesh Velocity): in a Time Dependent
 # study the physics are solved on the present shape at every step and moving boundaries carry the mesh along
 register(NodeType("dg.ddom", "Deforming Domain", "dd", "feature_domain", selection="domain", selection_all=True,

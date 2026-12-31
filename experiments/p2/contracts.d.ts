@@ -1564,6 +1564,10 @@ export type Radius = number | null;
 export type Level6 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
+export type Destination1 = number[];
+export type Key22 = string;
+export type Source1 = number[];
+export type Pairs = CadAssemblyPair[];
 export type Prefix1 = string;
 export type Project70 = string;
 export type Revision20 = number;
@@ -1577,7 +1581,7 @@ export type Choices2 = CadOption[];
 export type Dimension4 = string;
 export type Editor = string;
 export type Help = string;
-export type Key22 = string;
+export type Key23 = string;
 export type Label3 = string;
 export type Section = string;
 export type Unit7 = string;
@@ -3153,6 +3157,7 @@ export interface CadBuild {
   metrics: Metrics;
   named: Named1;
   packet: Packet;
+  pairs?: Pairs;
   prefix: Prefix1;
   project: Project70;
   revision: Revision20;
@@ -3201,6 +3206,11 @@ export interface CadGroup {
   level: Level6;
   numbers: Numbers2;
 }
+export interface CadAssemblyPair {
+  destination: Destination1;
+  key: Key22;
+  source: Source1;
+}
 export interface Smooth {
   [k: string]: number[][];
 }
@@ -3215,7 +3225,7 @@ export interface CadField {
   dimension: Dimension4;
   editor: Editor;
   help: Help;
-  key: Key22;
+  key: Key23;
   label: Label3;
   section: Section;
   unit: Unit7;

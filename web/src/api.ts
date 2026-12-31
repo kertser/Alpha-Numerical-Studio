@@ -166,6 +166,12 @@ export function explain(e: unknown) {
     return 'Choose distinct levels inside the nodal range of the displayed three-dimensional field.'
   if (p?.error === 'empty-section')
     return 'The selected plane or level does not intersect the displayed domain. Choose another value.'
+  if (p?.error === 'assembly-contact-geometry')
+    return 'The thermal assembly needs two solids meeting at one complete rectangular face or straight edge.'
+  if (p?.error === 'invalid-thermal-resistance')
+    return 'Enter a nonnegative thermal resistance in m²·K/W.'
+  if (p?.error === 'assembly-result-connectivity')
+    return 'The solver output did not preserve both sides of the thermal contact.'
   if (p?.error === 'face-reference-geometry')
     return 'The reference must use the same CAD component and topology.'
   if (p?.error === 'openfoam-check-mesh-unavailable')

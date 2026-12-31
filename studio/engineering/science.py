@@ -490,14 +490,47 @@ def has_import(model):
                for node in component.child("geometry").walk())
 
 
+def is_assembly(model):
+    geom = model.component.child("geometry")
+    return geom.child("geom.finalize").get("action") == "none"
+
+
 def supported(model, *, allow_import=False):
     require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"), "single-component-required")
     geom = model.component.child("geometry")
     require(allow_import or not has_import(model), "import-meshing-unavailable")
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
                     or n.kind in modeling.BOOLEANS and n.get("keep") for n in geom.walk()), "unsupported-construction")
-    require(geom.child("geom.finalize").get("action") != "assembly", "unsupported-assembly")
+    mode = geom.child("geom.finalize").get("action")
+    require(mode == "union" or (mode == "none" and model.component.get("sdim") in ("2D", "3D")
+                                and geom.child("geom.finalize").get("pairs", True)), "unsupported-assembly")
     return geom
+
+
+def qualified_assembly_pair(pairs, groups, dimension, scale):
+    """Admit two bodies sharing one complete rectangular face or straight edge."""
+    domains = groups["domain"]
+    require(len(domains) == 2 and len(pairs) == 1, "assembly-contact-geometry")
+    key, source, destination = pairs[0]
+    require(len(source) == len(destination) == 1 and source != destination, "assembly-contact-geometry")
+    first, second = (groups["boundary"][number-1] for number in (*source, *destination))
+    require(len(first["up"]) == len(second["up"]) == 1 and first["up"] != second["up"], "assembly-contact-geometry")
+    a, b = first["bounds"], second["bounds"]
+    span = max(d["bounds"][i+3] - d["bounds"][i] for d in domains for i in range(dimension))
+    tolerance = span * 1e-6
+    lengths = [a[i+3] - a[i] for i in range(dimension)]
+    normal_axes = [axis for axis, length in enumerate(lengths) if length <= tolerance]
+    require(len(normal_axes) == 1 and all(abs(x-y) <= tolerance for x, y in zip(a, b)), "assembly-contact-geometry")
+    fixed, = normal_axes
+    tangential = [length for axis, length in enumerate(lengths) if axis != fixed]
+    require(min(tangential) > 100*tolerance, "assembly-contact-geometry")
+    measure = math.prod(length*scale for length in tangential)
+    require(all(math.isclose(face["measure"], measure, rel_tol=4*tolerance/min(tangential)) for face in (first, second)),
+            "assembly-contact-geometry")
+    d1, d2 = (domains[face["up"][0]-1]["bounds"] for face in (first, second))
+    require(min(abs(d1[fixed+3]-a[fixed])+abs(d2[fixed]-a[fixed]),
+                abs(d2[fixed+3]-a[fixed])+abs(d1[fixed]-a[fixed])) <= 4*tolerance, "assembly-contact-geometry")
+    return [key, list(source), list(destination)]
 
 
 def current(state, model):
@@ -678,6 +711,16 @@ def prepare(state, model, scene):
     # Same UUID owners and complete geometric/adjacency record are necessary for reuse.
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
     previous = state.get("science")
+    assembly = is_assembly(model)
+    if assembly or (previous and previous.get("assembly")):
+        from types import SimpleNamespace
+        from studio.core.geometry import sync_pairs
+
+        pairs = []
+        if assembly:
+            candidates = [(p["key"], p["source"], p["destination"]) for p in scene.get("pairs", [])]
+            pairs = [qualified_assembly_pair(candidates, groups, scene["dimension"], scene["scale"])]
+        sync_pairs(model, SimpleNamespace(pairs=pairs))
     topology = digest(groups)
     named = {}
     for name, results in scene["mappings"].items():
@@ -747,6 +790,8 @@ def prepare(state, model, scene):
                 n.props["medium"] = str(rebased_emission)
     state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
+    if assembly:
+        state["science"]["assembly"] = pairs[0]
     return model.component
 
 
@@ -2256,6 +2301,16 @@ def issues(state, model, refs=None):
         problems.append(text)
 
     physics = builder.physics_nodes(model)
+    if scope.get("assembly"):
+        if ([p.kind for p in physics] != ["physics.ht"] or physics[0].child("ht.fluid")
+                or not study or not study.child("study.stationary")):
+            issue("Use stationary Heat Transfer in Solids for this paired assembly.", "unsupported-assembly", node=study)
+            return problems
+        contact_faces = set(scope["assembly"][1] + scope["assembly"][2])
+        for node in physics[0].children:
+            if (node.enabled and node.kind in BOUNDARY and node.meta.get("assignment") and
+                    contact_faces.intersection(node.selection.entities)):
+                issue("Remove the separate boundary condition from the paired contact face.", "assembly-contact-condition", node=node)
     mp = comp.child("multiphysics")
     disabled = [node for node in (*physics, *(mp.children if mp else ())) if not node.enabled]
     if disabled:

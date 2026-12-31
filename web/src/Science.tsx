@@ -327,6 +327,18 @@ export type Job = {
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
+    thermal_contacts?: {
+      pair: string
+      source: number[]
+      destination: number[]
+      resistance_m2K_W: number
+      source_K: number
+      destination_K: number
+      heat_flux_W_m2: number
+      measure: number
+      heat_rate: number
+      rate_unit: 'W' | 'W/m'
+    }[]
     boundary_impedance?: BoundaryImpedance[]
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
@@ -537,7 +549,8 @@ function explainGeometry(code: string) {
     'planar-component-required': 'Create a 2D component to model the plate midsurface.',
     'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
-    'unsupported-assembly': 'This study requires a union. Assembly pairs are unavailable.',
+    'unsupported-assembly': 'Use a Cartesian assembly for stationary Heat Transfer in Solids, or form a union for other studies.',
+    'assembly-contact-geometry': 'Use two solids that meet across one complete rectangular face or straight edge.',
     'import-meshing-unavailable': 'Imported geometry supports inspection only in this study.',
     'unsupported-construction': 'This study cannot mesh retained Boolean inputs or selected-edge rounding.',
   }
@@ -3565,6 +3578,37 @@ export function Science({
                                 }},
                               })}>Plot heat reaction history…</button>
                             )}
+                          </PropertySection>
+                        )}
+                        {!!result.thermal_contacts?.length && (
+                          <PropertySection title="Thermal contact">
+                            {result.thermal_contacts.map(contact => <section key={contact.pair}>
+                              <PropertyFacts rows={[
+                                ['Contact boundaries', `${contact.source.join(', ')} → ${contact.destination.join(', ')}`],
+                                [contact.rate_unit === 'W' ? 'Contact area' : 'Contact length',
+                                  format(contact.measure) + (contact.rate_unit === 'W' ? ' m²' : ' m')],
+                                ['Areal resistance', format(contact.resistance_m2K_W) + ' m²·K/W'],
+                                ['Source temperature', format(contact.source_K) + ' K'],
+                                ['Destination temperature', format(contact.destination_K) + ' K'],
+                                ['Temperature jump', format(contact.source_K - contact.destination_K) + ' K'],
+                                ['Heat flux', format(contact.heat_flux_W_m2) + ' W/m²'],
+                                ['Heat rate', format(contact.heat_rate) + ' ' + contact.rate_unit],
+                              ]} />
+                              <small>Positive heat flux goes from source to destination. The calculation uses the mean temperature on each side.</small>
+                              <button type="button" onClick={() => {
+                                const file = [
+                                  ['run','revision','artifact_sha256','temperature_sha256','source','destination','resistance_m2K_W',
+                                    'source_K','destination_K','temperature_jump_K','contact_measure','measure_unit',
+                                    'heat_flux_W_m2','heat_rate','rate_unit'].join(','),
+                                  [job.run, job.revision, result.source?.artifact, result.source?.field_hash,
+                                    ...[contact.source, contact.destination].map(ids => ids.join(' ')), contact.resistance_m2K_W,
+                                    contact.source_K, contact.destination_K, contact.source_K - contact.destination_K,
+                                    contact.measure, contact.rate_unit === 'W' ? 'm^2' : 'm', contact.heat_flux_W_m2,
+                                    contact.heat_rate, contact.rate_unit].join(','),
+                                ].join('\n')
+                                download(new Blob([file], {type:'text/csv'}), `${job.run}-${contact.pair}-thermal-contact.csv`)
+                              }}>Export contact CSV</button>
+                            </section>)}
                           </PropertySection>
                         )}
                         {!!result.boundary_impedance?.length && (

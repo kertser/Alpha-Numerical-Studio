@@ -1589,6 +1589,25 @@ def record_sweep_repair_ux(rows):
                           "New geometry requires a fresh selection review.")
 
 
+def record_thermal_contact(rows):
+    scientific = "tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint"
+    interaction = "experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png"
+    limits = (" Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. "
+              "Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, "
+              "partial overlap, curved contact and coupled or transient contact remain open.")
+    for key in ("node:pair.identity", "register:G8", "register:P2"):
+        rows[key].update(state="Partially qualified", ui="Geometry > Form Assembly and Definitions > Identity Boundary Pair",
+                         scientific=scientific, interaction=interaction, limitation=limits.strip(),
+                         implementation=["studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                                         "web/src/CadStudio.tsx", "web/src/Science.tsx"])
+    for key in ("node:geom.finalize", "node:physics.ht", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] = row["limitation"].replace(" No contact.", "").replace(
+            "Thermal contact and varying material frames remain open.", "Varying material frames remain open.") + limits
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2196,6 +2215,7 @@ def inventory(main, extended, baseline):
     record_sweep_probe(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
+    record_thermal_contact(ledger["rows"])
     return ledger
 
 

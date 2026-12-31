@@ -148,6 +148,8 @@ def build(root, model, state, intent, *, remesh=False):
     groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
               for level in scope["entities"]}
     require(digest(groups) == intent["topology"], "stale-topology")
+    if pair := scope.get("assembly"):
+        require(science.qualified_assembly_pair(geo.pairs, groups, geo.sdim, geo.scale) == pair, "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
     if mesh.sdim == 2:
@@ -189,6 +191,49 @@ def heat_values(sol, values):
 
 def heat_reaction(sol, faces, mask, frame):
     return dict(boundaries=faces, outward_W=-float(thermal.reaction_values(sol, mask, frame).sum()))
+
+
+def verify_assembly_cells(sol):
+    """Coincident nodes on opposing contact sides must keep their native domain IDs."""
+    import pyvista as pv
+
+    actual = pv.read(sol.frames[0].file)
+    expected = sol.topo.bulk_grid()
+    require("GeometryIds" in actual.cell_data, "assembly-result-connectivity")
+    native_domain = actual.cell_data["GeometryIds"]
+    bulk = np.isin(actual.celltypes, expected.celltypes)
+    require(bulk.sum() == expected.n_cells and set(native_domain[bulk]) == set(expected.cell_data["dom"]),
+            "assembly-result-connectivity")
+    for domain, blocks in sol.topo.bulk.items():
+        _, connectivity = blocks[0]
+        cells = bulk & (native_domain == domain)
+        starts = actual.offset[:-1][cells]
+        width = connectivity.shape[1]
+        require(len(starts) == len(connectivity) and np.all(np.diff(actual.offset)[cells] == width),
+                "assembly-result-connectivity")
+        observed = np.sort(actual.cell_connectivity[starts[:, None] + np.arange(width)], axis=1)
+        wanted = np.sort(connectivity, axis=1)
+        require(np.array_equal(observed[np.lexsort(observed.T)], wanted[np.lexsort(wanted.T)]),
+                "assembly-result-connectivity")
+
+
+def thermal_contact_report(sol, values, contacts):
+    reports = []
+    for item in contacts:
+        source_total, source_measure = sol._integral(values, "boundary", item["source"])
+        target_total, target_measure = sol._integral(values, "boundary", item["destination"])
+        resistance = item["resistance_m2K_W"]
+        require(np.isfinite([source_total, source_measure, target_total, target_measure, resistance]).all()
+                and source_measure > 0 and np.isclose(source_measure, target_measure, rtol=1e-6, atol=0)
+                and resistance > 0, "assembly-result-connectivity")
+        from_K = source_total / source_measure
+        to_K = target_total / target_measure
+        flux = float((from_K - to_K) / resistance)
+        power = flux * source_measure
+        require(np.isfinite([flux, power]).all(), "invalid-values")
+        reports.append(dict(**item, source_K=from_K, destination_K=to_K, heat_flux_W_m2=flux,
+                            measure=source_measure, heat_rate=power, rate_unit="W" if sol.sdim == 3 else "W/m"))
+    return reports
 
 
 def boundary_impedances(model, step, inputs):
@@ -364,6 +409,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
+        if mesh.geometry.pairs:
+            verify_assembly_cells(sol)
+            if contacts := meta.get("thermal_contacts"):
+                extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts)
     reaction_scope = None
     if "ht" in physics:
         if science.conjugate_heat(model.component):

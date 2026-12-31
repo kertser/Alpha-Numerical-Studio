@@ -282,6 +282,8 @@ def evaluate(state, cmd):
                     named={k: dict(level=l, numbers=nums) for k, (l, nums) in geo.named.items()},
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},
                     imports=gb.imports, mappings={}, kernel=gmsh.__version__)
+        if geo.pairs:
+            info["pairs"] = [dict(key=key, source=src, destination=dst) for key, src, dst in geo.pairs]
         for name, group in state["selections"].items():
             level = group["level"]
             if not final or group["source"]["component"] != ids[comp.tag] or level not in entities:

@@ -1560,8 +1560,15 @@ class CadMetric(Record):
     radius: float | None
 
 
+class CadAssemblyPair(Record):
+    key: str
+    source: list[int]
+    destination: list[int]
+
+
 class CadBuild(CadSource):
     smooth: dict[str, list[list[int]]] = Field(default_factory=dict)
+    pairs: list[CadAssemblyPair] = Field(default_factory=list)
     dimension: Literal[2, 3]
     final: bool
     local: bool

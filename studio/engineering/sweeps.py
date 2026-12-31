@@ -33,7 +33,8 @@ def supported(model):
     from . import science
 
     studies = model.studies()
-    if not studies or not model.components() or science.foam_study(model) or science.has_import(model):
+    if (not studies or not model.components() or science.foam_study(model) or science.has_import(model)
+            or science.is_assembly(model)):
         return False
     if studies[0].child("study.stationary"):
         return True

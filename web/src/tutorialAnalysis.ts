@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['clamped-thermal-joint', { title: 'Spreader temperature', field: 'temperature', count: 81,
+    start_m: [0, 0, 0], end_m: [.0299, 0, 0] }],
   ['laminated-spreader', { title: 'Heater to upper tab', field: 'temperature', count: 81,
     start_m: [0, .006, 0], end_m: [.048, .006, 0] }],
   ['cyclone', { title: 'Axial velocity across barrel', field: 'velocity', quantity: 'z', count: 81,

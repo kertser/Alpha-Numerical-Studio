@@ -892,12 +892,19 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     from .geometry import active_pairs
     mortar = set()
     pair_names: list[tuple[str, list, list]] = []
+    thermal_contacts = []
     for tag, src, dst in active_pairs(model, geo):
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]
         if not users:
             continue
         mortar |= {ph.tag for ph in users}
+        pair = model.by_tag(tag)
+        resistance = 0.
+        if pair and any(ph.kind == "physics.ht" for ph in users):
+            resistance = float(units.evaluate(pair.get("rth", "0"), ctx.params))
+            if not math.isfinite(resistance) or resistance < 0:
+                raise SifError("Areal thermal resistance must be nonnegative and finite.")
         for b in dst:
             if b in bc:
                 bc[b]["Name"] = f"{tag} destination"
@@ -905,7 +912,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if b in bc:
                 bc[b]["Name"] = f"{tag} source"
                 bc[b]["Mortar BC"] = ("__pair__", tag)
+                if resistance:
+                    bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
         pair_names.append((tag, src, dst))
+        if resistance:
+            thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
@@ -930,6 +941,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     for s in solvers:
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
+            if thermal_contacts and s.physics.kind == "physics.ht":
+                s.keywords["Calculate Loads"] = True
     _check_solvers(solvers, phys_domains)
     if skip_post:                  # an intermediate solve (e.g. a deforming-electrode predictor): no derived fields
         for s in solvers:
@@ -967,6 +980,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             var_domains[nm] = sorted(int(d) for d in sdoms)
     meta["var_domains"] = var_domains
     meta["pairs"] = meta_pairs
+    if thermal_contacts:
+        meta["thermal_contacts"] = thermal_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
     if eigen:

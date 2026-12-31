@@ -3376,6 +3376,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             repair and body counts.
           </p>
         )}
+        {node.kind === 'geom.finalize' && <p>Form Assembly keeps the solids and their meshes separate. Use it for stationary heat transfer across one shared face or edge. Build all to create the contact under Definitions.</p>}
+        {node.kind === 'pair.identity' && <>
+          <p>The solver transfers heat across this contact. Enter the areal thermal resistance to allow a temperature jump.</p>
+          {live && scene?.pairs?.[0] && <div className="row wrap">
+            <button type="button" onClick={() => set('boundary', scene.pairs![0].source)}>Show source side</button>
+            <button type="button" onClick={() => set('boundary', scene.pairs![0].destination)}>Show destination side</button>
+          </div>}
+        </>}
         {['geom.fillet3d', 'geom.chamfer3d'].includes(actual) && (
           <p>Build the previous step to pick edges. Leave the list blank for all edges.</p>
         )}
@@ -3474,7 +3482,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       .map((p) => {
                         const value = fields[p.key] ?? p.value
                         if (p.editor === 'expr') {
-                          const unit = p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit
+                          const unit = node.kind === 'pair.identity' ? 'm²·K/W'
+                            : p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit
                           return (
                             <EngineeringField key={p.key} title={p.help}
                               label={unit && unit !== '1' ? `${p.label} (${unit})` : p.label}>

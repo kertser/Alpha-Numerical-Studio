@@ -296,6 +296,43 @@ def test_silencer_chamber_sweep(tmp_path):
         print("Silencer outlet amplitudes at 286 Hz (Pa):", measurements)
 
 
+def test_clamped_thermal_joint(tmp_path):
+    from studio.engineering.thermal import reaction_values
+
+    project = tmp_path/"clamped-thermal-joint"
+    with Service.blank(project) as service:
+        author(service, "clamped-thermal-joint")
+        a = Author(service)
+        info = a.science()
+        pair, = [node for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
+        fixed = {row["label"]: row["selection"]["entities"] for row in info["rows"]
+                 if row["kind"] == "ht.temperature"}
+        mesh = run_job(a, "generate-mesh", component=info["component"])["run"]
+        reports = []
+        for resistance in (2e-4, 1e-4):
+            if reports:
+                a.edit("configure", node=pair["node"], fields=dict(rth=f"{resistance}[m^2*K/W]"))
+            job = run_job(a, "compute", study=info["study"], mesh=mesh)
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            report, = result["thermal_contacts"]
+            assert report["resistance_m2K_W"] == resistance
+            assert report["rate_unit"] == "W/m" and report["measure"] == pytest.approx(.008)
+            assert 293.15 < report["destination_K"] < report["source_K"] < 333.15
+            source = result["source"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            with solution_archive(blob, source) as solution:
+                for label, sign in (("Module face", 1), ("Cold rail pads", -1)):
+                    mask = solution._node_mask("boundary", fixed[label])
+                    reaction = reaction_values(solution, mask, 0).sum()
+                    assert reaction == pytest.approx(sign * report["heat_rate"], rel=.002)
+            reports.append(report)
+        assert reports[1]["heat_rate"] > reports[0]["heat_rate"]
+        jump = [r["source_K"] - r["destination_K"] for r in reports]
+        assert jump[0] > jump[1]
+        print("Contact rates (W/m)", [r["heat_rate"] for r in reports], "Temperature jumps (K)", jump)
+
+
 def test_laminated_spreader(tmp_path):
     with Service.blank(tmp_path/"laminated-spreader") as service:
         author(service, "laminated-spreader")
