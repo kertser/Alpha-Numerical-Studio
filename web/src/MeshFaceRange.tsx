@@ -201,7 +201,7 @@ export function MeshFaceRange({ client, source, name, unit, metric, boundary, in
   const first = report ? report.page * report.page_size : 0
   const last = first + (report?.faces.length ?? 0)
   return <EngineeringDialog ref={dialog} aria-labelledby={id} className="mesh-face-range"
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss() }}>
+    onCancel={event => { event.preventDefault(); dismiss() }}>
     <header className="property-header">
       <h2 id={id}>Isolate {region} faces · {name}</h2>
       <button type="button" onClick={dismiss} aria-label="Close face range"><X /></button>

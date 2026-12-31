@@ -99,7 +99,7 @@ export function MeshFaceInspector({ geometry, name, value, unit, run, revision, 
     ...(geometry.intersection_m && geometry.offset_m ? [['face-offset', 'Skew offset']] : []),
   ]
   return <EngineeringDialog ref={dialog} aria-labelledby={id} className="mesh-face-inspector"
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss() }}>
+    onCancel={event => { event.preventDefault(); dismiss() }}>
     <header className="property-header">
       <h2 id={id}>{face === undefined ? 'Worst face' : 'Recovered face ' + (face+1)} · {name}</h2>
       <button type="button" aria-label="Close face inspector" onClick={dismiss}><X /></button>

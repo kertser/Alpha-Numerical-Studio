@@ -1,8 +1,16 @@
 import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import './engineering-form.css'
 
-export function EngineeringDialog({ className = '', ...props }: ComponentProps<'dialog'>) {
-  return <dialog className={`engineering-dialog ${className}`} {...props} />
+export function EngineeringDialog({ className = '', onCancel, onClose, ...props }: ComponentProps<'dialog'>) {
+  return <dialog className={`engineering-dialog ${className}`} {...props}
+    onCancel={event => {
+      event.stopPropagation()
+      onCancel?.(event)
+    }}
+    onClose={event => {
+      event.stopPropagation()
+      onClose?.(event)
+    }} />
 }
 
 export function PropertyEditor({ className = '', ...props }: ComponentProps<'div'>) {
