@@ -1,4 +1,4 @@
-import { isQuality } from './meshQuality'
+import { isQuality, type MeshComparisonReference } from './meshQuality'
 import { XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
@@ -244,7 +244,7 @@ export type Job = {
   status: string
   progress?: Progress
   failure?: Record<string, unknown> & { resolved_turbulence?: ResolvedInlet[] }
-  intent: { op: string; solve_scope?: SolveScope; sweep?: Row['sweep']; output_schedule?: Schedule }
+  intent: { op: string; topology?: string; component?: string; solve_scope?: SolveScope; sweep?: Row['sweep']; output_schedule?: Schedule }
   result?: Dataset & {
     domain_history?: DomainHistory
     series?: (Dataset & {
@@ -1300,6 +1300,8 @@ export function Science({
       revision: job.revision,
       run,
       artifact: result.source?.artifact || result.artifact!,
+      topology: job.intent.topology,
+      component: job.intent.component,
       source: result.source || null,
       deformation: lessonShape,
       worst,
@@ -2665,7 +2667,7 @@ export function Science({
                     </button>
                   )
                 )}
-                {!axial && info.solve_scope?.interface !== 'spf' &&
+                {!axial && info.route === 'spf' && info.solve_scope?.interface !== 'spf' &&
                   info.flow &&
                   info.study &&
                   (info.flow === 'laminar' || info.flow === 'rans' ? (
@@ -3803,6 +3805,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
 
 export function AssetView({
   meshRuns,
+  meshReference, pinMesh,
   series,
   show,
   client,
@@ -3820,6 +3823,8 @@ export function AssetView({
   clearLocation: () => void
   series?: SavedFrame[]
   meshRuns?: Row[]
+  meshReference?: MeshComparisonReference
+  pinMesh?: (reference?: MeshComparisonReference) => void
   show: (layer: Layer) => void
   client: Client
   base: number
@@ -3837,7 +3842,8 @@ export function AssetView({
   const [requestFrame, capture] = useState<FrameRequest>()
   const wholeMeshPose = useRef<Camera | undefined>(undefined)
   const initialAppearance = (): Style => ({
-    ...initialStyle, mode: layer.source ? 'Temperature' : 'Mesh', ...restore?.style,
+    ...initialStyle, mode: layer.source || isQuality(restore?.layer.metric ?? layer.metric) ? 'Temperature' : 'Mesh',
+    ...restore?.style,
   })
   const [style, setStyle] = useState<Style>(initialAppearance)
   const surfaceEdges = useRef(style.edges)
@@ -3922,6 +3928,8 @@ export function AssetView({
     <>
       <PlotControls
         meshRuns={meshRuns}
+        meshReference={meshReference}
+        pinMesh={pinMesh && (reference => pinMesh(reference && { ...reference, camera: camera.current }))}
         key={quantity}
         playback={series && display.source && <FramePlayer frames={series} active={display.source}
           loaded={!!manifest} change={changeFrame} capture={capture} layer={display} style={style} fixed={Array.isArray(style.limits)}

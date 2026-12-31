@@ -691,6 +691,14 @@ def record_saved_plot_views(rows):
         rows[key]["limitation"] += " Supported views can be opened from the project list with their saved camera."
 
 
+def record_mesh_rebuild_reference(rows):
+    row = rows["register:M3"]
+    row["implementation"].extend(["web/src/meshQuality.ts", "web/src/CadStudio.tsx"])
+    row["interaction"] += " and experiments/p3d/design-review/mesh-rebuild-comparison.png"
+    row["limitation"] += (" A Gmsh mesh can be pinned through local sizing and rebuilding. The comparison "
+                          "restores its camera, metric and physical section and checks the sealed reference.")
+
+
 def record_native_face_inspector(rows):
     row = rows["register:M3"]
     row["implementation"].extend(["studio/engineering/cell_results.py", "web/src/MeshFaceInspector.tsx"])
@@ -1909,6 +1917,7 @@ def inventory(main, extended, baseline):
     record_mesh_metrics(ledger["rows"])
     record_mesh_comparison(ledger["rows"])
     record_native_face_inspector(ledger["rows"])
+    record_mesh_rebuild_reference(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])

@@ -1,5 +1,5 @@
 import { useMeshReference } from './useMeshReference'
-import { isQuality, qualityAxis, qualityBin, qualityDescription, type QualityMetric } from './meshQuality'
+import { isQuality, qualityAxis, qualityBin, qualityDescription, type MeshComparisonReference, type QualityMetric } from './meshQuality'
 import { displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import type { FlowStyle } from './flowLines'
@@ -39,8 +39,12 @@ export function PlotControls({
   setFlow,
   geometry,
   meshRuns,
+  meshReference,
+  pinMesh,
 }: {
   meshRuns?: import("./api").Row[]
+  meshReference?: MeshComparisonReference
+  pinMesh?: (reference?: MeshComparisonReference) => void
   playback?: ReactNode
   client: Client
   layer: Layer
@@ -88,8 +92,8 @@ export function PlotControls({
   const skipClick = useRef(false)
   const [histogram, showHistogram] = useState(true)
   const [logCounts, setLogCounts] = useState(false)
-  const [share, setShare] = useState(false)
-  const compare = useMeshReference(client, meshRuns, layer, manifest)
+  const [share, setShare] = useState(!!meshReference && meshReference.run !== layer.run)
+  const compare = useMeshReference(client, meshRuns, layer, manifest, meshReference)
   const ref = compare.baseline?.metrics
   const otherCount = ref?.sectionElements ?? ref?.elements ?? 0
   const refSelected = selection && ref?.histogram.slice(Math.min(...selection), Math.max(...selection)+1)
@@ -621,6 +625,20 @@ export function PlotControls({
                   </select>
                 </label>}
               </div>
+              {pinMesh && manifest?.topology && manifest.meshFrame && manifest.component && layer.run && layer.artifact &&
+                <div className="row wrap quality-reference-actions">
+                  <button type="button" onClick={() => {
+                    pinMesh({
+                      run: layer.run!, revision: layer.revision, artifact: layer.artifact!, topology: manifest.topology!,
+                      component: manifest.component!, metric: measure, cut: layer.cut,
+                    })
+                    compare.select('')
+                  }}>{meshReference?.run === layer.run ? 'Update rebuild reference' : 'Use as rebuild reference'}</button>
+                  {meshReference && <>
+                    <small>Rebuild reference · r{meshReference.revision} · {metricNames[meshReference.metric]}</small>
+                    <button type="button" onClick={() => pinMesh(undefined)}>Clear reference</button>
+                  </>}
+                </div>}
               {compare.pending && <p role="status">Reading reference mesh…</p>}
               {compare.error && <p role="alert">{compare.error}</p>}
               {ref && <div className="qualityComparison" aria-label="Mesh comparison">
@@ -771,6 +789,7 @@ export function PlotControls({
                 <label>
                   Plane{' '}
                   <select
+                    aria-label="Mesh section plane"
                     value={Object.keys(planes).find((key) => planes[key].join() === draft.normal.join())}
                     onChange={(event) => change({ ...draft, normal: planes[event.target.value] })}
                   >
@@ -783,6 +802,7 @@ export function PlotControls({
                   Position{' '}
                   <input
                     type="range"
+                    aria-label="Mesh section position"
                     min="0.01"
                     max="0.99"
                     step="0.01"

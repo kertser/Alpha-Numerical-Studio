@@ -79,6 +79,7 @@ import {
 import type { ParticleView } from './particleView'
 import type { Tracking } from './ParticleResults'
 import { compareField, restoreResult, type ResultView } from './resultView'
+import { restoreMeshReference, type MeshComparisonReference } from './meshQuality'
 import type { Layer } from './scene'
 import { CommandGroup, Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
@@ -171,6 +172,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: Style['mode']
         edges: boolean
         result?: ResultView
+        meshReference?: MeshComparisonReference
         showResult?: boolean
         reportRun?: string
         fieldPreferences?: FieldPreferences
@@ -205,6 +207,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     }
   }
   const [restored] = useState(() => restoreResult(stored?.result, initial.project, initial.revision))
+  const [meshReference, pinMesh] = useState(() => restoreMeshReference(stored?.meshReference, initial.revision))
+  const [meshFollow, followMesh] = useState<{ run: string; navigation: number }>()
   const [restoredReport] = useState(() => typeof stored?.reportRun === 'string' &&
     /^[0-9a-f]{32}$/.test(stored.reportRun) ? stored.reportRun : undefined)
   const [fieldPreferences, saveFieldPreferences] = useState(() => readFieldPreferences(stored?.fieldPreferences))
@@ -908,6 +912,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         mode: style.mode,
         edges: style.edges,
         result: lastResult,
+        meshReference,
         optical, doseView, fieldPreferences, particleView,
         reportRun: scientific?.area === 'Results' && !asset ? reportJob?.run : undefined,
         showResult: !!(asset?.source && lastResult?.layer.run === asset.run),
@@ -941,6 +946,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     geom,
     asset,
     lastResult,
+    meshReference,
     optical, doseView, fieldPreferences, particleView,
     reportJob?.run,
     scientific?.area,
@@ -1790,6 +1796,26 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     showAsset(lastResult.layer)
     activate('view')
   }
+  function meshLayer(job: Job): Layer | undefined {
+    if (job.status === 'completed' && job.intent.op === 'mesh' && job.result?.artifact)
+      return { project: client.project, revision: job.revision, run: job.run, artifact: job.result.artifact,
+        topology: job.intent.topology, component: job.intent.component, source: null }
+  }
+  useEffect(() => {
+    if (!meshFollow || !meshReference || meshFollow.run !== info?.mesh || run !== meshFollow.run ||
+        scientific?.area !== 'Mesh' || meshFollow.navigation !== navigationTick.current) return
+    const request = new AbortController()
+    client.query<Job>({ op: 'run', run: meshFollow.run }, request.signal).then(job => {
+      if (request.signal.aborted || meshFollow.navigation !== navigationTick.current || job.revision !== latest.current) return
+      const layer = meshLayer(job)
+      if (layer) {
+        showAsset(layer)
+        activate('view')
+      }
+      followMesh(undefined)
+    }).catch(error => { if (!request.signal.aborted) issue(error) })
+    return () => request.abort()
+  }, [client, info?.mesh, meshFollow, meshReference, run, scientific?.area])
   async function submit(op: 'compute' | 'generate-mesh' | 'stop' | 'solve-sweep-case', index?: number) {
     if (!info || pending.current) return false
     if (op === 'compute' && solveIssue) {
@@ -1833,6 +1859,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (op !== 'stop' && navigationTick.current === navigation) {
         selectRun(response.run)
         if (op === 'compute') setAutoPlotRun(response.run)
+        if (op === 'generate-mesh' && meshReference?.topology === info.inventory && meshReference?.component === info.component)
+          followMesh({ run: response.run, navigation })
       }
       if (op === 'solve-sweep-case') {
         const refreshed = await client.query<Info>({ op: 'science', base: revision })
@@ -2255,14 +2283,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         const navigation = navigationTick.current
         try {
           const j = await client.query<Job>({ op: 'run', run: info.mesh })
-          if (j.result?.artifact && navigation === navigationTick.current && base === latest.current)
-            showAsset({
-              project: client.project,
-              revision: j.revision,
-              run: j.run,
-              artifact: j.result.artifact,
-              source: null,
-            })
+          if (navigation === navigationTick.current && base === latest.current)
+            showAsset(meshLayer(j))
         } catch (e) {
           issue(e)
         }
@@ -4411,6 +4433,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const needsReview = info?.rows?.filter((r) => r.review) || []
   const activeRepair = scientific?.area === 'Study' && caseRepair?.review.build.revision === base ? caseRepair : undefined
   const activeReport = scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical) ? reportJob : undefined
+  const referenceView = asset && !asset.source && asset.worst === undefined && asset.topology &&
+    meshReference?.topology === asset.topology && meshReference.component === asset.component ? {
+      layer: { ...asset, metric: meshReference.metric, cut: meshReference.cut },
+      camera: meshReference.camera,
+    } : undefined
   const displayLayer = activeReport ? (
     <ArchivedReport current={base} key={activeReport.run} client={client} job={activeReport} open={inspectRun} analyze={openAnalysis}
       doseView={doseView?.run === activeReport.run && doseView.artifact === activeReport.result?.artifact ? doseView.view : undefined}
@@ -4423,6 +4450,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   ) : asset ? (
     <AssetView
       meshRuns={asset.source ? undefined : info?.runs}
+      meshReference={asset.source ? undefined : meshReference}
+      pinMesh={asset.source ? undefined : pinMesh}
       key={JSON.stringify([asset.run, asset.artifact, asset.worst, !!asset.source, plotVisit])}
       series={reportJob?.run === asset.run ? reportJob?.result?.series : undefined}
       show={showAsset}
@@ -4432,7 +4461,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       client={client}
       close={returnToGeometry}
       restore={asset === lastResult?.layer ? lastResult : asset === restored?.layer ? restored :
-        locator?.layer === asset ? undefined : compareField(lastResult, asset)}
+        locator?.layer === asset ? undefined : referenceView ?? compareField(lastResult, asset)}
       save={saveResult}
       openSavedPlot={openSavedPlot}
       savedPlotChanged={() => refreshPlots(value => value + 1)}

@@ -1,4 +1,5 @@
-import type { Manifest } from './scene'
+import type { Camera, Cut, Manifest } from './scene'
+import { restoreAppearance } from './resultView.ts'
 
 // Classes always progress from worse to better. Native element counts precede display tessellation.
 export const qualityNames = {
@@ -10,6 +11,28 @@ export const qualityNames = {
 }
 export type QualityMetric = keyof typeof qualityNames
 export const isQuality = (id?: string): id is QualityMetric => !!id && Object.hasOwn(qualityNames, id)
+
+export type MeshComparisonReference = {
+  run: string
+  revision: number
+  artifact: string
+  topology: string
+  component: string
+  metric: QualityMetric
+  cut?: Cut
+  camera?: Camera
+}
+
+export function restoreMeshReference(saved: MeshComparisonReference | undefined, revision: number): MeshComparisonReference | undefined {
+  if (!saved || !/^[a-f0-9]{32}$/.test(saved.run) || !/^[a-f0-9]{64}$/.test(saved.artifact) ||
+      !/^[a-f0-9]{64}$/.test(saved.topology) || !/^[a-f0-9]{32}$/.test(saved.component) ||
+      !Number.isSafeInteger(saved.revision) || saved.revision < 1 || saved.revision > revision ||
+      !isQuality(saved.metric)) return
+  const cut = saved.cut
+  if (cut && (!Array.isArray(cut.normal) || cut.normal.length !== 3 || !cut.normal.every(Number.isFinite) ||
+      Math.hypot(...cut.normal) < 1e-12 || !(cut.position > 0 && cut.position < 1) || cut.level != null)) return
+  return { ...saved, camera: restoreAppearance(saved).camera }
+}
 
 export function qualityDescription(id: QualityMetric, planar: boolean, quad: boolean) {
   switch (id) {
