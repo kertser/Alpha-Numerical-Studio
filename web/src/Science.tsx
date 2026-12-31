@@ -27,6 +27,7 @@ import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
 import { VolumePhaseField } from './VolumePhaseField'
 import { initialMediumLoss, initialScattering, mediumLossInput, MediumLossField, MediumScatteringField, scatteringInput } from './MediumLossField'
+import { ImpedanceField, impedanceDraft, impedanceInput } from './ImpedanceField'
 import { emitterDraft, emitterSpectrum, EmitterSpectrum } from './EmitterSpectrum'
 import { initialPhase, phaseInput } from './volumePhase'
 import { Coating, coatingInput, type FinishDraft } from './Coating'
@@ -104,6 +105,7 @@ type Input = {
   volume_phase?: Assignment['volume_phase']
   medium_loss?: Assignment['medium_loss']
   medium_scattering?: Assignment['medium_scattering']
+  acoustic_impedance?: Assignment['acoustic_impedance']
   source_spectrum?: Assignment['source_spectrum']
   emitting_domain?: number | null
   coating?: OpticalCoating | null
@@ -245,6 +247,14 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[]; outward_W: number }
+type BoundaryImpedance = {
+  tag: string
+  label: string
+  boundaries: number[]
+  resistance_Pa_s_m: number
+  reactance_Pa_s_m: number
+  citation?: string | null
+}
 export type Job = {
   attempt: string
   supervision?: Supervision
@@ -259,6 +269,7 @@ export type Job = {
     series?: (Dataset & {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
+      boundary_impedance?: BoundaryImpedance[]
       electrode_motion?: {
         solved_V?: number
         average_A_m2?: number
@@ -310,6 +321,7 @@ export type Job = {
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
+    boundary_impedance?: BoundaryImpedance[]
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {
@@ -690,6 +702,7 @@ export function Science({
   const [phase, updatePhase] = useState(() => initialPhase())
   const [mediumLoss, changeMediumLoss] = useState(() => initialMediumLoss())
   const [scattering, changeScattering] = useState(() => initialScattering())
+  const [impedance, changeImpedance] = useState(() => impedanceDraft())
   const [sourceSpectrum, changeSourceSpectrum] = useState(() => emitterDraft())
   const [coating, setCoating] = useState<FinishDraft>({ layers: [] })
   const [rays, setRays] = useState<RayTable>({ text: '', length_unit: 'mm', exterior: 'void' })
@@ -852,6 +865,7 @@ export function Science({
       changeMediumLoss(initialMediumLoss(row?.medium_loss))
       changeScattering(initialScattering(row?.medium_scattering))
     }
+    if (spec.kind === 'acpr.imp') changeImpedance(impedanceDraft(row?.acoustic_impedance))
     if (spec.kind === 'optics.finish') setCoating(row?.coating || { layers: [] })
     if (spec.kind === 'optics.surfsrc') emitInto(row?.emitting_domain ?? undefined)
     if (spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc')
@@ -1009,9 +1023,11 @@ export function Science({
         const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
         if (spec.variant === 'conjugate' && (named ? info.named[named]?.numbers.length : ids.length) !== 1)
           return fail('Select one fluid domain.')
+        const acoustic_impedance = spec.kind === 'acpr.imp' ? impedanceInput(impedance) : undefined
         const fields = Object.fromEntries(
           Object.entries(inputs)
-            .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && selectedLibrary && key === 'n'))
+            .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && selectedLibrary && key === 'n') &&
+              !(acoustic_impedance && (key === 'Z' || key === 'Zimag')))
             .map(([k, v]) => [
               k,
               written.current[k] && literal.test(v.trim()) ? v.trim() + '[' + written.current[k] + ']' : v,
@@ -1026,6 +1042,7 @@ export function Science({
           medium_loss: spec.kind === 'optics.medium' && spec.variant === 'domain_override'
             ? mediumLossInput(mediumLoss) : undefined,
           medium_scattering: spec.kind === 'optics.medium' ? scatteringInput(scattering) : undefined,
+          acoustic_impedance,
           source_spectrum: spec.kind === 'optics.surfsrc' || spec.kind === 'optics.regsrc'
             ? emitterSpectrum(sourceSpectrum) : undefined,
           emitting_domain: spec.kind === 'optics.surfsrc' ? emittingDomain : undefined,
@@ -2313,11 +2330,14 @@ export function Science({
                       )}
                       {spec.kind === 'optics.medium' && spec.variant === 'domain_override' &&
                         <MediumLossField value={mediumLoss} change={draft => { changeMediumLoss(draft); dirty(true) }} />}
+                      {spec.kind === 'acpr.imp' &&
+                        <ImpedanceField draft={impedance} change={draft => { changeImpedance(draft); dirty(true) }} />}
                       {spec.fields
                         .filter((p) => !(spec.kind === 'optics.medium' &&
                           ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g') ||
                           (scattering.tabulated && p.key === 'scattering') ||
-                          (spec.variant === 'domain_override' && mediumLoss.mode !== 'constant' && p.key === 'absorption'))))
+                          (spec.variant === 'domain_override' && mediumLoss.mode !== 'constant' && p.key === 'absorption'))) &&
+                          !(spec.kind === 'acpr.imp' && impedance.tabulated))
                         .map((p) => (
                           <EngineeringField
                             key={p.key}
@@ -3441,6 +3461,19 @@ export function Science({
                               ['Faces', result.thermal_reaction.boundaries.join(', ')],
                             ]} />
                             <small>Sum of Elmer nodal reactions over the prescribed-temperature faces, with shared nodes counted once.</small>
+                          </PropertySection>
+                        )}
+                        {!!result.boundary_impedance?.length && (
+                          <PropertySection title="Boundary impedance">
+                            {result.boundary_impedance.map(boundary => <section key={boundary.tag}>
+                              <h4>{boundary.label}</h4>
+                              <PropertyFacts rows={[
+                                ['Resistance', format(boundary.resistance_Pa_s_m) + ' Pa·s/m'],
+                                ['Reactance', format(boundary.reactance_Pa_s_m) + ' Pa·s/m'],
+                                [planar ? 'Edges' : 'Faces', boundary.boundaries.join(', ')],
+                              ]} />
+                              {boundary.citation && <small>{boundary.citation}</small>}
+                            </section>)}
                           </PropertySection>
                         )}
                         {result.energy_J !== undefined && (

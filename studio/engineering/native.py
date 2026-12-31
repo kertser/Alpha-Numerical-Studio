@@ -189,6 +189,28 @@ def heat_reaction(sol, faces, mask, frame):
     return dict(boundaries=faces, outward_W=-float(loads[mask].sum()))
 
 
+def boundary_impedances(model, step, inputs):
+    from studio.core.acoustics import impedance_samples
+
+    hz = step.meta["hz"]
+    frames = [[] for _ in hz]
+    for boundary in model.component.child("physics.acpr").children:
+        if boundary.kind != "acpr.imp" or not boundary.enabled or not boundary.meta.get("assignment"):
+            continue
+        if table := boundary.meta.get("acoustic_impedance"):
+            resistance, reactance = impedance_samples(table["samples_hz"], hz)
+            provenance = table["citation"]
+        else:
+            facts = inputs[boundary.tag]
+            resistance = [facts["Z"]["si"]] * len(hz)
+            reactance = [facts.get("Zimag", {}).get("si", 0)] * len(hz)
+            provenance = None
+        for frame, real, imag in zip(frames, resistance, reactance, strict=True):
+            frame.append(dict(tag=boundary.tag, label=boundary.label, boundaries=list(boundary.selection.entities),
+                              resistance_Pa_s_m=float(real), reactance_Pa_s_m=float(imag), citation=provenance))
+    return frames
+
+
 def validate_radiation(model, mesh, inputs):
     """Accept only a closed, concentric outer surface on the actual solver mesh."""
     ph = model.component.child("physics.acpr") or model.component.child("physics.es")
@@ -402,9 +424,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []
         observers = []
+        impedances = None
         if route == "acpr":
             from studio.core.acoustics import efc_operators
             operators = efc_operators(model, sol, mesh.geometry)
+            impedances = boundary_impedances(model, harmonic, intent["inputs"])
             from studio.core.physics import INCIDENT_DIRS
             waves = [w for w in model.component.child("physics.acpr").children
                      if w.kind == "acpr.swr" and w.enabled and w.get("incident") == "plane"]
@@ -439,6 +463,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
+            if impedances and impedances[i]:
+                entry["boundary_impedance"] = impedances[i]
             if moving and route == "cd":
                 entry["electrode_motion"] = []
                 for surface in model.component.child("physics.cd").children:
@@ -502,6 +528,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     extra["volume_method"] = entry["volume_method"]
                 if "thermal_reaction" in entry:
                     extra["thermal_reaction"] = entry["thermal_reaction"]
+                if "boundary_impedance" in entry:
+                    extra["boundary_impedance"] = entry["boundary_impedance"]
     else:
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
         descriptors = [record for record, _ in arrays.values()]

@@ -10,6 +10,61 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
+def test_frequency_dependent_impedance(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    frequencies = [100, 200, 300]
+    data = dict(citation="Synthetic passive termination", samples_hz=[[100, 600, -180], [300, 300, 160]])
+    with Service.blank(tmp_path / "impedance-spectrum") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.insert("rectangle", w="1[m]", h="50[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("freq")
+        a.assign("material", [1], library="Air")
+        ends = sorted(a.shape["entities"]["boundary"], key=lambda face: face["bounds"][0]+face["bounds"][3])
+        left, right = ends[0]["number"], ends[-1]["number"]
+        a.assign("acpr.pressure", [left], p0="1[Pa]")
+        boundary = dict(kind="acpr.imp", build=a.shape["build"], numbers=[right])
+        with pytest.raises(Error, match="invalid-impedance-table"):
+            a.edit("assign", **boundary, acoustic_impedance=dict(data, samples_hz=data["samples_hz"][::-1]))
+        with pytest.raises(Error, match="zero-acoustic-impedance"):
+            a.edit("assign", **boundary, fields=dict(Z="0", Zimag="0"))
+        node = a.edit("assign", **boundary, acoustic_impedance=data)
+        a.size("25[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-frequency", study=study, frequencies=["99[Hz]"])
+        assert any("covers 100–300 Hz" in issue for issue in a.science()["diagnostics"])
+        a.edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+
+        def check(impedances):
+            job = run_job(a, "compute", study=study, mesh=mesh)
+            source = job["result"]["source"]
+            request = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(request), source) as solution:
+                x = solution.topo.nodes[:, 0] * solution.scale
+                for frame, (frequency, z) in enumerate(zip(frequencies, impedances, strict=True)):
+                    k = 2*np.pi*frequency/343.2
+                    reflected = (z - 1.204*343.2)/(z + 1.204*343.2) * np.exp(-2j*k)
+                    expected = (np.exp(-1j*k*x) + reflected*np.exp(1j*k*x))/(1 + reflected)
+                    pressure = solution.arrays(frame)["pressure wave"]
+                    actual = pressure[:, 0] + 1j*pressure[:, 1]
+                    assert np.linalg.norm(actual-expected)/np.linalg.norm(expected) < .002
+                    observed, = job["result"]["series"][frame]["boundary_impedance"]
+                    assert observed["boundaries"] == [right]
+                    assert observed["resistance_Pa_s_m"] == pytest.approx(z.real)
+                    assert observed["reactance_Pa_s_m"] == pytest.approx(z.imag)
+            return job
+
+        check([600-180j, 450-10j, 300+160j])
+        a.edit("assign", **boundary, node=node, acoustic_impedance=None, fields=dict(Z="0", Zimag="200[Pa*s/m]"))
+        check([200j]*3)
+
+
 @pytest.mark.parametrize("termination", ["soft", "pwr", "imp", "acceleration", "planar"])
 def test_duct(tmp_path, termination):
     project = tmp_path/"duct"

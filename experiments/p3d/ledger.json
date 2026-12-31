@@ -19628,7 +19628,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": null,
+   "interaction": "experiments/p3d/design-review/impedance-editor.png and impedance-archive.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -19636,7 +19636,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "Passive complex specific impedance on exterior faces or edges in one homogeneous air domain. Constant or a source-linked frequency table with interpolation and coverage checks. Three planar frequencies agree with the complex reflected plane wave and a purely reactive control. The 3D matched duct passes. Archived values follow the frame. Interior transfer impedance and time-dependent surface laws remain open."
   },
   "node:acpr.pwr": {
    "main": {
@@ -23436,7 +23436,7 @@
    "state": "Partially qualified",
    "ui": "Physics > Pressure Acoustics, Frequency Domain",
    "scientific": "experiments/p3d/test_acoustics.py",
-   "interaction": null,
+   "interaction": "experiments/p3d/design-review/impedance-editor.png and impedance-archive.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -23444,7 +23444,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D homogeneous duct with two frequencies. Exterior pressure tested separately. Directivity pending."
+   "limitation": "Passive complex specific impedance on exterior faces or edges in one homogeneous air domain. Constant or a source-linked frequency table with interpolation and coverage checks. Three planar frequencies agree with the complex reflected plane wave and a purely reactive control. The 3D matched duct passes. Archived values follow the frame. Interior transfer impedance and time-dependent surface laws remain open."
   },
   "feature:acpr.pwr": {
    "main": {

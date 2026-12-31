@@ -2029,10 +2029,25 @@ feature("acpr.nacc", "Normal Acceleration", "nacc", "feature_boundary", "boundar
         props=[Prop("an", "Inward normal acceleration:", default="1", unit="m/s^2", section="Normal Acceleration", symbol="aₙ"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n$")
-feature("acpr.imp", "Impedance", "imp", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Wave Impedance 1": ctx.value(f"({n.get('Z', '1')})/({ctx.matnum(n, 'rho', None, src_key='rho_src', boundary=True)})"),
-                                "Wave Impedance 2": 0.0},
-        props=[Prop("Z", "Acoustic impedance:", default="415[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="Zᵢ"),
+def _acpr_imp(n, ctx, d=None):
+    density = ctx.matnum(n, "rho", None, src_key="rho_src", boundary=True)
+    real, imag = n.get("Z", "1"), n.get("Zimag", "0")
+    if table := n.meta.get("acoustic_impedance"):
+        from .acoustics import impedance_samples
+        from .sif import SifError
+
+        try:
+            resistance, reactance = impedance_samples(table["samples_hz"], ctx.frequencies_hz)
+        except ValueError as exc:
+            raise SifError(f"{n.label}: {exc}") from exc
+        real, imag = ctx.scan_expression(resistance), ctx.scan_expression(reactance)
+    return {"Wave Impedance 1": ctx.value(f"({real})/({density})"),
+            "Wave Impedance 2": ctx.value(f"({imag})/({density})")}
+
+
+feature("acpr.imp", "Impedance", "imp", "feature_boundary", "boundary", "bc", _acpr_imp,
+        props=[Prop("Z", "Specific resistance", default="415[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="R"),
+               Prop("Zimag", "Specific reactance", default="0[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="X"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = -\frac{i\omega p}{Z_i}$")
 feature("acpr.pwr", "Plane Wave Radiation", "pwr", "feature_boundary", "boundary", "bc",

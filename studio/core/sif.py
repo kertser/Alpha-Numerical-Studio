@@ -193,23 +193,24 @@ class SifContext:
         self.fields = self._fields()
         self.funcs, self.interp = self._functions()
         self.variables = self._variables()
-        self.freq_expr = self._freq_expr()
+        self.frequencies_hz = self._frequencies()
+        self.freq_expr = self.scan_expression(self.frequencies_hz) if self.frequencies_hz else None
 
-    def _freq_expr(self) -> str | None:
-        """COMSOL's `freq` in physics expressions: the study frequency; in a frequency sweep (Elmer Scanning,
-        Time = 1, 2, ...) a piecewise function of Time."""
+    def _frequencies(self) -> list[float]:
         if self.step.kind != "study.freq":
-            return None
+            return []
         try:
             ffac = units.unit_info(self.step.get("funit", "Hz"))[0]
-            freqs = [f * ffac for f in parse_list(self.step.get("freqs", "500"), self.params)]
+            return [f * ffac for f in parse_list(self.step.get("freqs", "500"), self.params)]
         except Exception:
-            return None
-        if not freqs:
-            return None
-        if len(freqs) == 1:
-            return fmt_num(freqs[0])
-        return "(" + "+".join(f"{fmt_num(f)}*(t>{i + 0.5})*(t<{i + 1.5})" for i, f in enumerate(freqs)) + ")"
+            return []
+
+    @staticmethod
+    def scan_expression(values) -> str:
+        """A scalar or a piecewise constant value on Elmer's scan indices (Time = 1, 2, …)."""
+        if len(values) == 1:
+            return fmt_num(values[0])
+        return "(" + "+".join(f"({fmt_num(v)})*(t>{i + 0.5})*(t<{i + 1.5})" for i, v in enumerate(values)) + ")"
 
     # -- active physics
     def _active_physics(self) -> list[Node]:

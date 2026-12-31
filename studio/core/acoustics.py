@@ -24,6 +24,24 @@ P_REF = 20e-6                       # reference pressure for the sound pressure 
 EFC_NAME = re.compile(r"(?<![\w.])acpr\.(efc\d+)\.(pext|Lp_pext|abs_pext|p_ext)(?![\w(])")
 
 
+def impedance_samples(samples, frequencies):
+    """Interpolate passive specific impedance in Pa s/m at study frequencies in Hz."""
+    rows = np.asarray(samples, dtype=float)
+    if (rows.ndim != 2 or rows.shape[1] != 3 or len(rows) < 2 or not np.isfinite(rows).all()
+            or rows[0, 0] <= 0 or np.any(np.diff(rows[:, 0]) <= 0) or np.any(rows[:, 1] < 0)
+            or np.any((rows[:, 1:] == 0).all(axis=1))):
+        raise ValueError("Enter increasing positive frequencies and nonzero passive impedances.")
+    requested = np.asarray(frequencies, dtype=float)
+    if (not requested.size or not np.isfinite(requested).all()
+            or requested.min() < rows[0, 0] or requested.max() > rows[-1, 0]):
+        raise ValueError(f"The impedance table covers {rows[0, 0]:g}–{rows[-1, 0]:g} Hz. Extend it or adjust the study frequencies.")
+    resistance = np.interp(requested, rows[:, 0], rows[:, 1])
+    reactance = np.interp(requested, rows[:, 0], rows[:, 2])
+    if np.any((resistance == 0) & (reactance == 0)):
+        raise ValueError("The impedance interpolates to zero at a study frequency. Use a Sound Soft boundary for zero impedance.")
+    return resistance, reactance
+
+
 class ExteriorField:
     """Exterior field of one solution from the pressure on a set of boundaries."""
 

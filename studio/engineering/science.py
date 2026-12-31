@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path
 import re
 
-from studio.core import optical_library, physics, quantity_units
+from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
 from studio.core.model import node_type
@@ -37,7 +37,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
-              "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z",),
+              "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
@@ -1132,6 +1132,11 @@ def assign(state, model, scope, change, node):
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
     if kind == "optics.medium" and change.medium_scattering is not None and "scattering" not in fields:
         fields = dict(fields, scattering=node.get("scattering", "0") if node else "0")
+    if kind == "acpr.imp":
+        for key in ("Z", "Zimag") if change.acoustic_impedance else ("Zimag",):
+            if key not in fields:
+                default = next(p["initial"] for p in spec["fields"] if p["key"] == key)
+                fields = dict(fields, **{key: node.get(key, default) if node else default})
     selected = members(state, scope, change, spec["level"], variant)
     if change.variant == "conjugate":
         require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
@@ -1142,6 +1147,7 @@ def assign(state, model, scope, change, node):
     require(change.medium_loss is None or (kind == "optics.medium" and variant == "domain_override"),
             "unsupported-medium-loss")
     require(kind == "optics.medium" or change.medium_scattering is None, "unsupported-medium-scattering")
+    require(kind == "acpr.imp" or change.acoustic_impedance is None, "unsupported-impedance-table")
     if change.index_card is not None:
         require(kind == "optics.medium" and change.library is None and change.index_card.index_nm,
                 "invalid-optical-index")
@@ -1275,6 +1281,16 @@ def assign(state, model, scope, change, node):
         if kind == "optics.raysrc":
             from . import optical
             optical.set_table(node, change.rays)
+        if kind == "acpr.imp" and "acoustic_impedance" in change.model_fields_set:
+            if table := change.acoustic_impedance:
+                require(table.citation.strip(), "invalid-impedance-table")
+                try:
+                    acoustics.impedance_samples(table.samples_hz, [row[0] for row in table.samples_hz])
+                except ValueError as exc:
+                    raise Error("invalid-impedance-table", reason=str(exc)) from exc
+                node.meta["acoustic_impedance"] = table.model_dump()
+            else:
+                node.meta.pop("acoustic_impedance", None)
         if kind in ("optics.surfsrc", "optics.regsrc") and "source_spectrum" in change.model_fields_set:
             from . import optical
             optical.set_source_spectrum(node, change.source_spectrum)
@@ -2033,6 +2049,8 @@ def evaluate(model):
             elif kind == "optics.medium" and k == "g":
                 require(-1 < val < 1, "range", field=k)
                 require(not n.meta.get("volume_phase") or val == 0, "phase-requires-zero-g")
+            elif kind == "acpr.imp":
+                require(k != "Z" or val >= 0, "negative-acoustic-resistance", field=k)
             elif kind == "mf.coil" and k == "N":
                 require(val != 0 and float(val).is_integer(), "invalid-turn-count")
             elif k not in ("vn", "I0", "Jz", "I", "A0", "w0", "thx0", "thy0", "q", "px", "py", "pz", "z0", "an", "iavg", "i_after", "Iset", "phis", "phis0", "in_s", "Eeq", "phil0", "Ql", "in", "N0", "R0", "V0", "alpha", "Fx", "Fy", "Fz", "p0", "Ftx", "Fty", "Ftz", "p",
@@ -2042,6 +2060,8 @@ def evaluate(model):
         if kind == "mesh.size":
             require(1.01 <= values["hgrad"]["si"] <= 10, "growth-range")
             require(values["hmin"]["si"] <= values["hmax"]["si"], "size-range")
+        if kind == "acpr.imp" and not n.meta.get("acoustic_impedance"):
+            require(any(value["si"] != 0 for value in values.values()), "zero-acoustic-impedance")
         if kind == "optics.regsrc" and variant_of(n) != "isotropic":
             require(any(values["direction_"+axis]["si"] for axis in "xyz"), "zero-optical-direction")
         if kind == "optics.detector" and variant_of(n) in DETECTOR_DIRECTIONS:
@@ -2546,7 +2566,14 @@ def issues(state, model, refs=None):
     elif route == "acpr":
         if model.studies() and not harmonic:
             problems.append("Pressure acoustics requires a frequency-domain study.")
-        surfaces = [n for n in comp.child("physics.acpr").children if n.meta.get("assignment")]
+        surfaces = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
+        if harmonic:
+            for n in surfaces:
+                if table := n.meta.get("acoustic_impedance"):
+                    try:
+                        acoustics.impedance_samples(table["samples_hz"], harmonic.meta["hz"])
+                    except ValueError as exc:
+                        issue(f"{n.label}. {exc}", "impedance-frequency-range", node=n)
         waves = [n for n in surfaces if n.kind == "acpr.swr"]
         observers = [n for n in surfaces if n.kind == "acpr.efc"]
         if len(observers) > 32:
@@ -3329,6 +3356,7 @@ def inspect(state, model, db, revision):
                          inlet_turbulence=n.meta.get("inlet_turbulence"),
                          dispersion=n.meta.get("dispersion"), volume_phase=n.meta.get("volume_phase"),
                          medium_loss=n.meta.get("medium_loss"), medium_scattering=n.meta.get("medium_scattering"),
+                         acoustic_impedance=n.meta.get("acoustic_impedance"),
                          source_spectrum=n.meta.get("source_spectrum"),
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,

@@ -215,6 +215,10 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Check the loss data source and wavelength table.')
   if (p?.error === 'invalid-optical-scattering')
     return String(p.details?.reason || 'Check the scattering data source and wavelength table.')
+  if (p?.error === 'invalid-impedance-table')
+    return String(p.details?.reason || 'Check the impedance table and its data source.')
+  if (p?.error === 'negative-acoustic-resistance') return 'Enter a nonnegative specific resistance for a passive surface.'
+  if (p?.error === 'zero-acoustic-impedance') return 'Use a Sound Soft boundary for zero impedance.'
   if (p?.error === 'optical-detector-boundary')
     return 'Select shared interfaces for directional measurements or exterior faces for escape or entry.'
   if (p?.error === 'zero-detector-axis')

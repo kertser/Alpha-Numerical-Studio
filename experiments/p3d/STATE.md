@@ -1381,6 +1381,12 @@ The [32nd engineering tutorial](design-review/turbidity-gallery.png) models a 32
 
 The zero-scattering control gives 0.938005 W inline and zero side power. The [lesson report](design-review/turbidity-workbench.png) opens the sample coefficient plot at 550 nm and gives access to both detector channels and the XY fluence section. Chromium replayed the guide and switched between the two archived solutions without tracing. The native Manager displayed the illustrated lesson and its benchmark link at 1260 × 710 and [875 × 560](design-review/turbidity-gallery-compact.png).
 
+### Complex acoustic termination
+
+The Impedance boundary condition accepts specific impedance `Z = R + iX` on a planar edge or 3D face in a single homogeneous pressure-acoustic domain. The [editor](design-review/impedance-editor.png) uses the outward-normal velocity and the exp(+iωt) convention. Resistance is nonnegative, reactance may have either sign, and zero impedance uses the Sound Soft boundary. A frequency table interpolates real and imaginary components independently and keeps its source. The study stops at preflight when a requested frequency falls outside the table or interpolates to zero. [Frequency-domain impedance](https://doc.comsol.com/6.4/doc/com.comsol.help.aco/aco_ug_pressure.05.023.html)
+
+The Elmer duct check uses `Z = 600 − 180i`, `450 − 10i` and `300 + 160i` Pa·s/m at 100, 200 and 300 Hz. The complex pressure agrees with the analytical reflected plane wave to below 0.2% relative L² on each frame. A purely reactive 200i Pa·s/m control meets the same tolerance, and the existing 3D matched-resistance duct passes. The [archived Results](design-review/impedance-archive.png) track the resistance, reactance and original source at the active frequency. Chromium checked table draft recovery, the frequency controls and the historical frame after editing the current model.
+
 ### Fluid-only derived results and comparisons
 
 The scoped pressure and velocity catalogue now recovers dynamic pressure, total pressure, vorticity, shear rate, divergence and Q. Density comes from the fluid body's material in the sealed solver deck. Gradient recovery uses only the selected fluid elements, including at shared nodes. Samples outside the fluid remain missing. The manufactured affine velocity check confirms that recovery at shared nodes ignores the adjoining solid.

@@ -327,6 +327,16 @@ export type Kind1 =
   | "optics"
   | "raytrace";
 export type Op31 = "interface";
+export type Citation = string;
+/**
+ * @minItems 2
+ * @maxItems 4096
+ */
+export type SamplesHz = [
+  [number | number, number | number, number | number],
+  [number | number, number | number, number | number],
+  ...[number | number, number | number, number | number][]
+];
 export type Algorithm = ("1" | "4" | "10") | null;
 export type Build3 = string;
 export type A = number;
@@ -340,13 +350,13 @@ export type ThicknessNm = number;
  */
 export type Layers = OpticalLayer[];
 export type Acknowledged = boolean;
-export type Citation = string;
+export type Citation1 = string;
 export type Conditions = string;
 export type Grade = string;
 export type Name3 = string;
 export type Electrode = string | null;
 export type EmittingDomain = number | null;
-export type Citation1 = string;
+export type Citation2 = string;
 export type Conditions1 = string;
 export type Grade1 = string;
 export type IndexNm =
@@ -457,7 +467,7 @@ export type Kind2 =
   | "es.scharge"
   | "es.terminal";
 export type Library = string | null;
-export type Citation2 = string;
+export type Citation3 = string;
 export type Quantity = "absorption_per_m" | "kappa";
 /**
  * @minItems 2
@@ -468,7 +478,7 @@ export type SamplesNm = [
   [number | number, number | number],
   ...[number | number, number | number][]
 ];
-export type Citation3 = string;
+export type Citation4 = string;
 /**
  * @minItems 2
  * @maxItems 4096
@@ -489,7 +499,7 @@ export type Exterior = "void" | "ambient";
 export type LengthUnit = "m" | "mm" | "cm" | "um";
 export type Text = string;
 export type RepairNamed = string | null;
-export type Citation4 = string;
+export type Citation5 = string;
 export type Interpretation = "lines" | "density";
 export type Reference = "full" | "interval";
 /**
@@ -1796,6 +1806,7 @@ export interface FoamTurbulence {
   length_rule?: LengthRule;
 }
 export interface Assignment {
+  acoustic_impedance?: AcousticImpedanceTable | null;
   algorithm?: Algorithm;
   build: Build3;
   coating?: OpticalCoating | null;
@@ -1820,6 +1831,10 @@ export interface Assignment {
   variant?: Variant;
   volume_phase?: VolumePhase | null;
 }
+export interface AcousticImpedanceTable {
+  citation: Citation;
+  samples_hz: SamplesHz;
+}
 export interface OpticalCoating {
   brdf?: AngularScatter | null;
   btdf?: AngularScatter | null;
@@ -1840,7 +1855,7 @@ export interface OpticalLayer {
  */
 export interface MaterialOrigin {
   acknowledged: Acknowledged;
-  citation: Citation;
+  citation: Citation1;
   conditions: Conditions;
   grade: Grade;
   name: Name3;
@@ -1853,7 +1868,7 @@ export interface Fields2 {
   [k: string]: string;
 }
 export interface PersonalCard {
-  citation: Citation1;
+  citation: Citation2;
   conditions: Conditions1;
   grade: Grade1;
   index_nm?: IndexNm;
@@ -1878,12 +1893,12 @@ export interface InletTurbulence {
   viscosity_ratio?: ViscosityRatio;
 }
 export interface OpticalLoss {
-  citation: Citation2;
+  citation: Citation3;
   quantity: Quantity;
   samples_nm: SamplesNm;
 }
 export interface SpectralCoefficientTable {
-  citation: Citation3;
+  citation: Citation4;
   samples_nm: SamplesNm1;
 }
 export interface RayTable {
@@ -1892,7 +1907,7 @@ export interface RayTable {
   text: Text;
 }
 export interface SourceSpectrum {
-  citation: Citation4;
+  citation: Citation5;
   interpretation: Interpretation;
   reference: Reference;
   samples_nm: SamplesNm2;
