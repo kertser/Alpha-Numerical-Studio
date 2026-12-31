@@ -1722,6 +1722,20 @@ def record_thermal_contact(rows):
             "Thermal contact and varying material frames remain open.", "Varying material frames remain open.") + limits
 
 
+def record_thermal_schedules(rows):
+    keys = ("ht.source", "ht.heatflux", "ht.temperature")
+    for key in ("node:physics.ht", "node:func.interp", *(prefix + kind for prefix in ("node:", "feature:") for kind in keys)):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] = (row["scientific"] or "") + " and experiments/p3d/test_thermal_schedule.py"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png")
+        row["limitation"] += (" Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux "
+                              "and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. "
+                              "Analytic time inputs, time-dependent convection or radiation controls and additional "
+                              "geometry-specific qualification remain open.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2336,6 +2350,7 @@ def inventory(main, extended, baseline):
     record_sweep_repair_ux(ledger["rows"])
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])
+    record_thermal_schedules(ledger["rows"])
     return ledger
 
 

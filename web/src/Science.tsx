@@ -323,6 +323,10 @@ export type Job = {
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
+    heat_schedules?: {
+      label: string; field: string; level: string; entities: number[]; table: string; unit: string
+      samples: [number, number][]; checksum: string
+    }[]
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
@@ -797,6 +801,28 @@ export function Science({
     written.current[key] = display[key] || ''
     renderValues(({ [key]: _, ...rest }) => rest)
     type({ ...inputs, [key]: value })
+  }
+
+  function thermalSchedule(kind: string, key: string, unit: string) {
+    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0'].includes(kind + '/' + key)
+      || [...symbols, ...local].some(symbol => symbol.name === 't')) return
+    const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
+      && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
+    const name = inputs[key]?.match(/^\s*(\w+)\(\s*t\s*\)\s*$/)?.[1] ?? ''
+    if (!tables.length && !name) return
+    return <label className="materialUnit">
+      Time table
+      <select aria-label={'Time table for ' + key} value={name}
+        onChange={event => {
+          const selected = event.target.value
+          if (selected) changeInput(key, selected + '(t)')
+        }}>
+        <option value="" disabled>Choose an interpolation function</option>
+        {name && !tables.some(row => row.name === name) &&
+          <option value={name} disabled>{name} · unavailable</option>}
+        {tables.map(row => <option value={row.name} key={row.node}>{row.label}</option>)}
+      </select>
+    </label>
   }
 
   function temperatureLaw(key: string) {
@@ -2442,9 +2468,11 @@ export function Science({
                           !(spec.kind === 'material' && (directionalHeat
                             ? p.key === 'k' || conductivityAxes.includes(p.key) && !heatAxes.includes(p.key)
                             : conductivityAxes.includes(p.key))))
-                        .map((p) => (
-                          <EngineeringField
+                        .map((p) => {
+                          const schedule = thermalSchedule(spec.kind, p.key, p.unit)
+                          return <EngineeringField
                             key={p.key}
+                            stacked={!!schedule}
                             label={p.units.length || !p.unit || p.unit === '1' ? p.label : `${p.label} (${p.unit})`}
                             addon={p.units.length > 0 && (
                                 <select
@@ -2494,7 +2522,7 @@ export function Science({
                                   ))}
                                 </select>
                             )}
-                            detail={spec.kind === 'material' && (
+                            detail={spec.kind === 'material' ? (
                               <>
                                 <small>
                                   {baseline(lib)[p.key] ? (
@@ -2529,7 +2557,7 @@ export function Science({
                                 </small>
                                 {temperatureLaw(p.key)}
                               </>
-                            )}
+                            ) : schedule}
                           >
                             <Expression
                               id={'input-' + p.key}
@@ -2542,6 +2570,7 @@ export function Science({
                                       ...symbols,
                                       ...functions,
                                       ...local,
+                                      ...(schedule ? [{ name: 't', unit: 's', descr: 'Study time' }] : []),
                                       ...(p.key === 'iexpr'
                                         ? [{ name: 'eta', unit: 'V', descr: 'Electrode overpotential' }]
                                         : []),
@@ -2551,7 +2580,7 @@ export function Science({
                               change={(v) => changeInput(p.key, v)}
                             />
                           </EngineeringField>
-                        ))}
+                        })}
                     </fieldset>
                   </>
                 )}
@@ -3470,6 +3499,20 @@ export function Science({
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
                     ))}
+                    {!!result.heat_schedules?.length && <PropertySection title="Submitted heat schedules">
+                      {result.heat_schedules.map((law) => <details key={law.checksum}>
+                        <summary>{law.label} · {law.field}</summary>
+                        <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
+                        <Graph name={law.field} argument="Time" knots format={format}
+                          plot={{ x: law.samples.map(row => row[0]), y: law.samples.map(row => row[1]),
+                            x_unit: 's', y_unit: law.unit }} />
+                        <button type="button" onClick={() => download(new Blob([
+                          ['time_s,value,unit,schedule_sha256,artifact_sha256',
+                            ...law.samples.map(([time, value]) => [time, value, law.unit, law.checksum, result.source?.artifact].join(',')),
+                          ].join('\n'),
+                        ], {type: 'text/csv'}), 'heat-schedule-' + law.table + '.csv')}>Export table CSV</button>
+                      </details>)}
+                    </PropertySection>}
                     {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
                       <p key={m.label}>

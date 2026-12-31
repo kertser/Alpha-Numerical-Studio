@@ -8,6 +8,8 @@ from itertools import combinations
 from pathlib import Path
 import re
 
+import numpy as np
+
 from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
@@ -19,6 +21,11 @@ from .contracts import Error, decode, digest, encode, require
 MATERIAL = ("k", "rho", "Cp", "sigma")
 TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity"),
                     "sigma": ("S/m", "electrical-conductivity")}
+THERMAL_TIME_FIELDS = {
+    ("ht.source", "Q0"): "Volumetric heat source",
+    ("ht.temperature", "T0"): "Prescribed temperature",
+    ("ht.heatflux", "q0"): "Inward heat flux",
+}
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
@@ -2097,6 +2104,20 @@ def temperature_table(model, expression, key):
     return dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
 
 
+def thermal_time_table(model, expression, key, unit, env):
+    call = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*", expression)
+    if not call or "t" in env[0]:
+        return None
+    table = next((node for node in model.global_defs.children
+                  if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
+    require(table is not None, "thermal-time-table", field=key)
+    times, values, dx, dy = definitions.points(table, modeling.parameters(model))
+    require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
+    require(key in ("q0", "Q0") or min(values) > 0, "nonpositive", field=key)
+    return dict(unit=unit, variable="t", samples=[[time, value] for time, value in zip(times, values, strict=True)],
+                dependencies=[call[1]])
+
+
 def evaluate(model):
     env, facts = definitions.inspect(model)
     for n in model.component.walk():
@@ -2110,6 +2131,9 @@ def evaluate(model):
                 continue
             expr = expressions(n)[k]
             if kind == "material" and k in TEMPERATURE_LAWS and (law := temperature_table(model, expr, k)):
+                values[k] = law
+                continue
+            if (kind, k) in THERMAL_TIME_FIELDS and (law := thermal_time_table(model, expr, k, p["unit"], env)):
                 values[k] = law
                 continue
             # The native mesh size evaluator has global parameter scope only.
@@ -2268,7 +2292,7 @@ def bind_constants(model, facts):
                 row["expr"] = format(facts[n.tag]["si"], ".17g")
         elif n.meta.get("configured") and not kind_of(n).endswith("size"):
             for key, expr in expressions(n).items():
-                if key == "iexpr" or facts[n.tag][key].get("variable") == "T":
+                if key == "iexpr" or facts[n.tag][key].get("variable") in ("T", "t"):
                     continue
                 if drive and n.kind == "solid.bload":
                     amplitude = facts[n.tag][key]["si"]
@@ -2480,6 +2504,22 @@ def issues(state, model, refs=None):
     if h and study:
         configs = study.child("study.solvers")
         env, _ = definitions.inspect(model)
+        heat_step = study.child("study.time")
+        end = heat_step.meta["seconds"] * heat_step.meta["outputs"] if heat_step else None
+        heat_facts = evaluate(model)
+        for node in h.children:
+            if not node.enabled:
+                continue
+            for key, law in heat_facts.get(node.tag, {}).items():
+                if law.get("variable") != "t":
+                    continue
+                interval = law["samples"]
+                if end is None:
+                    issue(f"{node.label} uses a time table. Select a time-dependent study.",
+                          "thermal-time-study", node=node, field=key)
+                elif interval[0][0] > 0 or interval[-1][0] < end - 8*math.ulp(end):
+                    issue(f"{node.label} needs a table that covers 0 to {end:g} s.",
+                          "thermal-time-coverage", node=node, field=key)
         prescribed = [(n, {d for b in n.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]})
                       for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
         initial = h.child("ht.init")
@@ -2499,8 +2539,19 @@ def issues(state, model, refs=None):
                 lo, hi = law["interval_K"]
                 for node, regions in prescribed:
                     if regions.intersection(material.selection.entities):
-                        temp, _ = definitions.scalar(node.get("T0"), env, "K", "T0")
-                        if not lo <= temp <= hi:
+                        temperature = heat_facts.get(node.tag, {}).get("T0", {})
+                        if temperature.get("variable") == "t":
+                            samples = temperature["samples"]
+                            # Only values reached during this study must match the material interval.
+                            time = end if end is not None else 0.
+                            knots = [0., time, *(t for t, _ in samples if 0 < t < time)]
+                            xs, ys = zip(*samples)
+                            values = np.interp(knots, xs, ys)
+                            minimum, maximum = values.min(), values.max()
+                        else:
+                            temp, _ = definitions.scalar(node.get("T0"), env, "K", "T0")
+                            minimum = maximum = temp
+                        if not lo <= minimum <= maximum <= hi:
                             issue(f"{material.label} {label} covers {lo:g}–{hi:g} K.",
                                   name+"-outside-table", node=node, field="T0")
     if not h and not route:
