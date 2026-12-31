@@ -55,6 +55,8 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 INCIDENT_DIRECTIONS = {"plane_"+s+axis: sign+axis for s, sign in (("p", "+"), ("n", "-")) for axis in "xyz"}
+DETECTOR_DIRECTIONS = ("forward", "backward", "net")
+DETECTOR_AXIS = ("axis_x", "axis_y", "axis_z")
 VARIANTS = {
     "optics.medium": {"background": PROPS["optics.medium"],
                       "domain_override": ("n", "absorption", "scattering", "g")},
@@ -64,7 +66,8 @@ VARIANTS = {
                       "Lambertian": ("power", *REGION_FIELDS)},
     "optics.surfsrc": {"normal": ("power",), "exitance": ("exitance",),
                        "Lambertian": ("power", "cone_deg"), "isotropic": ("power", "cone_deg")},
-    "optics.detector": {"escaped": (), "incident": (), "entered": ()},
+    "optics.detector": {"escaped": (), "incident": (), "entered": (),
+                        **dict.fromkeys(DETECTOR_DIRECTIONS, DETECTOR_AXIS)},
     "optics.finish": {"mirror": ("R",), "diffuse": ("R",), "absorber": (),
                       "coating": ("specular", "diffuse", "absorption"),
                       "absolute": ("specular", "diffuse", "absorption", "transmission")},
@@ -337,6 +340,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             label = prop.label.rstrip(":")+" · "+axis
             unit = "1" if vector == "direction" else "m"
             default = prop.default.split()["xyz".index(axis)]+f"[{unit}]"
+        elif kind == "optics.detector" and k in DETECTOR_AXIS:
+            label, unit, default = f"Reference axis {k[-1].upper()}", "1", "1" if k == "axis_x" else "0"
         elif kind == "mesh.distribution":
             label, unit, default = (("Elements per edge:", "1", "10") if k == "n"
                                     else ("Last / first length:", "1", "1"))
@@ -1020,7 +1025,7 @@ def interface_pairs(model, create):
     return pairs
 
 
-def members(state, scope, change, level):
+def members(state, scope, change, level, variant=None):
     require(scope["source"]["build"] == change.build, "stale-topology")
     numbers = change.numbers
     if change.named is not None:
@@ -1028,10 +1033,16 @@ def members(state, scope, change, level):
         require(not numbers and group and group["level"] == level and
                 group["origin"] == digest(state["selections"].get(change.named)), "stale-selection")
         numbers = group["numbers"]
-    return scoped_members(scope, numbers, change.kind, level)
+    return scoped_members(scope, numbers, change.kind, level, variant)
 
 
-def scoped_members(scope, numbers, kind, level):
+def detector_boundary_allowed(mode, owners):
+    if mode == "incident":
+        return owners in (1, 2)
+    return owners == (2 if mode in DETECTOR_DIRECTIONS else 1)
+
+
+def scoped_members(scope, numbers, kind, level, variant=None):
     if not level:
         require(not numbers, "selection-locked")
         return []
@@ -1044,6 +1055,8 @@ def scoped_members(scope, numbers, kind, level):
         require(item["owners"] and signatures.count(digest(item["signature"][:7])) == 1, "ambiguous-selection")
         if kind == "cd.ies":
             require(len(item["up"]) == 2, "internal-boundary-required")
+        elif kind == "optics.detector":
+            require(detector_boundary_allowed(variant, len(item["up"])), "optical-detector-boundary")
         else:
             require(kind in ("local.size", "mesh.distribution") or level != "boundary" or len(item["up"]) == 1, "exterior-required")
     return selected
@@ -1090,7 +1103,7 @@ def assign(state, model, scope, change, node):
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
     if model.component.get("sdim") in ("2D", "2Daxi"):
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    variant = change.variant or (variant_of(node) if node and kind == "optics.medium" else None)
+    variant = change.variant or (variant_of(node) if node and kind in ("optics.medium", "optics.detector") else None)
     spec = descriptor(kind, variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
@@ -1098,7 +1111,7 @@ def assign(state, model, scope, change, node):
         spec["level"] = change.target_level or (node.get("scope") if node else "domain")
     if kind == "mesh.size" and "hgrad" not in fields:
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
-    selected = members(state, scope, change, spec["level"])
+    selected = members(state, scope, change, spec["level"], variant)
     if change.variant == "conjugate":
         require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
                 "conjugate-fluid-domain")
@@ -1239,7 +1252,7 @@ def assign(state, model, scope, change, node):
             from . import optical
             optical.set_table(node, change.rays)
         if kind in VARIANTS and kind != "optics.medium":
-            choice = change.variant or next(iter(VARIANTS[kind]))
+            choice = variant or next(iter(VARIANTS[kind]))
             if kind == "acpr.swr":
                 if choice == "radiating":
                     node.props.update(incident="none", dir="+z", p0="1[Pa]")
@@ -1977,7 +1990,7 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind == "material" and k == "sigma":
                 require(val >= 0, "range", field=k)
-            elif kind == "optics.regsrc" and k in REGION_FIELDS:
+            elif (kind == "optics.regsrc" and k in REGION_FIELDS) or (kind == "optics.detector" and k in DETECTOR_AXIS):
                 pass  # signed Cartesian components
             elif kind == "optics.finish":
                 require(0 <= val <= 1, "range", field=k)
@@ -1999,6 +2012,8 @@ def evaluate(model):
             require(values["hmin"]["si"] <= values["hmax"]["si"], "size-range")
         if kind == "optics.regsrc" and variant_of(n) != "isotropic":
             require(any(values["direction_"+axis]["si"] for axis in "xyz"), "zero-optical-direction")
+        if kind == "optics.detector" and variant_of(n) in DETECTOR_DIRECTIONS:
+            require(any(values[key]["si"] for key in DETECTOR_AXIS), "zero-detector-axis")
         if kind == "optics.finish" and variant_of(n) in ("coating", "absolute"):
             total = sum(v["si"] for v in values.values())
             require(total <= 1+1e-12 and (variant_of(n) != "absolute" or abs(total-1) <= 1e-12),

@@ -480,6 +480,23 @@ class OpticalMesh:
     Optical resolution is independent of the CFD mesh. Faceted normals are exact for this
     discrete geometry, not for its source CAD; curved optics require geometric convergence.
     """
+    def face_normals(self):
+        """Point from the lowest to highest adjacent cell, or out of the mesh."""
+        cells, sides = np.nonzero(self.face_ids >= 0)
+        faces = self.face_ids[cells, sides]
+        _, first = np.unique(faces, return_index=True)
+        return self.planes[cells[first], sides[first], :3]
+
+    def crossing_sign(self, axis, mask):
+        axis = _finite(axis, "detector axis")
+        if axis.shape != (3,) or not np.any(axis):
+            raise ValueError("Directional detectors need a nonzero reference axis.")
+        axis = axis / np.abs(axis).max()
+        component = self.face_normals() @ (axis / np.linalg.norm(axis))
+        if np.any(np.abs(component[mask]) < 1e-12):
+            raise ValueError("The reference axis must cross every selected detector face.")
+        return np.sign(component)
+
     def __init__(self, points, tetrahedra, domains=None, boundary_faces=None, boundary_labels=None):
         import pyvista as pv
         import vtk
@@ -1402,10 +1419,7 @@ class OpticalResult:
         elif measurement in ("forward", "backward", "net"):
             if self.surfaces.shape[-1] < 5:
                 raise ValueError("This result has no directional surface tallies; recompute it.")
-            a = _finite(axis, "detector axis")
-            if a.shape != (3,) or not np.linalg.norm(a):
-                raise ValueError("Directional detectors need a nonzero reference axis.")
-            sign = np.sign(self.face_normals() @ a)
+            sign = self.mesh.crossing_sign(axis, mask)
             exterior = np.zeros(len(self.mesh.faces), bool)
             exterior[self.mesh.face_ids[self.mesh.neighbours < 0]] = True
             low_high, high_low = self.surfaces[..., 3], self.surfaces[..., 4]
@@ -1436,10 +1450,7 @@ class OpticalResult:
     def face_normals(self):
         """Unit normal of every face, pointing out of its lowest-index adjacent cell (the kernel's
         "lower->higher" transmission direction; outward for exterior faces)."""
-        cells, sides = np.nonzero(self.mesh.face_ids >= 0)
-        faces = self.mesh.face_ids[cells, sides]
-        _, first = np.unique(faces, return_index=True)
-        return self.mesh.planes[cells[first], sides[first], :3]
+        return self.mesh.face_normals()
 
     def surface_mesh(self, band=None):
         """Labelled and exterior face tallies; internal irradiance counts BOTH incident sides."""

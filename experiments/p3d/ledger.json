@@ -28929,8 +28929,8 @@
    },
    "state": "Partially qualified",
    "ui": "Ray Optics > Detector and Results > Detector spectrum > Apply calibration",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance and experiments/p3d/test_engineering_tutorials.py::test_solar_trough",
-   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/detector-calibration.png and experiments/p3d/design-review/solar-coating.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance and experiments/p3d/test_engineering_tutorials.py::test_solar_trough and experiments/p3d/test_optical.py::test_conforming_optical_media and test_engineering_tutorials.py::test_led_condenser",
+   "interaction": "web/qualify-optics.mjs PROJECT film and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/detector-calibration.png and experiments/p3d/design-review/solar-coating.png and experiments/p3d/design-review/lens-entrance-spectrum.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -28943,7 +28943,7 @@
     "web/src/analysisReport.ts",
     "tools/tutorial_models.py"
    ],
-   "limitation": "Stored crossing groups on resolved 3D traces. Linear transmission, responsivity or external quantum efficiency at line wavelengths or accepted band centres. No sensor saturation or calibration uncertainty."
+   "limitation": "Stored crossing groups on resolved 3D traces. Linear transmission, responsivity or external quantum efficiency at line wavelengths or accepted band centres. No sensor saturation or calibration uncertainty. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements."
   },
   "node:physics.optics": {
    "extended": {
@@ -28998,8 +28998,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Ray Optics, Study > Ray Tracing",
-   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser",
-   "interaction": "web/qualify-optics.mjs PROJECT bands and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png",
+   "scientific": "experiments/p3d/test_optical.py and experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser and experiments/p3d/test_optical.py::test_conforming_optical_media and test_engineering_tutorials.py::test_led_condenser",
+   "interaction": "web/qualify-optics.mjs PROJECT bands and experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png and experiments/p3d/design-review/lens-entrance-spectrum.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/core/ray_optics.py",
@@ -29012,7 +29012,7 @@
     "tools/tutorial_models.py",
     "web/src/MediumLossField.tsx"
    ],
-   "limitation": "Built-in and personal dispersion snapshots. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open."
+   "limitation": "Built-in and personal dispersion snapshots. Normal and cone sources, exitance, discrete lines, automatic bands with shared density or line weights and full or interval power, incident, entered and escaped power, constant-index coatings and ABg scattering, diffuse and mirror finishes, absorber, absolute partition and independent fluence grid. Archived orthogonal scoring grid slices and detector spectra. Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source assignment and spectral scattering remain open. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements."
   },
   "node:study.raytrace": {
    "extended": {
@@ -30304,8 +30304,8 @@
    },
    "state": "Partially qualified",
    "ui": "Ray Optics > Optical Medium > Selected domains and Results > Domain optical properties",
-   "scientific": "experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser",
-   "interaction": "experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png",
+   "scientific": "experiments/p3d/test_optical.py::test_conforming_optical_media and experiments/p3d/test_engineering_tutorials.py::test_led_condenser and experiments/p3d/test_optical.py::test_conforming_optical_media and test_engineering_tutorials.py::test_led_condenser",
+   "interaction": "experiments/p3d/design-review/led-condenser-results.png and experiments/p3d/design-review/led-condenser-gallery.png and experiments/p3d/design-review/led-condenser-medium.png and experiments/p3d/design-review/domain-loss-spectrum.png and experiments/p3d/design-review/lens-entrance-spectrum.png",
    "implementation": [
     "studio/core/ray_optics.py",
     "studio/engineering/optical.py",
@@ -30313,9 +30313,10 @@
     "web/src/ArchivedReport.tsx",
     "web/src/OpticalStudy.tsx",
     "tools/tutorial_models.py",
-    "web/src/MediumLossField.tsx"
+    "web/src/MediumLossField.tsx",
+    "studio/core/optics.py"
    ],
-   "limitation": "Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source and detector assignment and spectral scattering remain open."
+   "limitation": "Conforming connected 3D domains with one optical background and disjoint material overrides. Native unpolarized Fresnel transport across shared faces. Domain overrides use scalar attenuation or a tabulated absorption or extinction spectrum with coverage checks and provenance. The archive retains the exact per-band coefficients. Interior source assignment and spectral scattering remain open. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements."
   },
   "file:app/core/resources.py": {
    "extended": {
@@ -33486,8 +33487,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Optical report",
-   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance and experiments/p3d/test_optical.py::test_domain_absorption_preserves_covariance_and_native_balance",
-   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png and experiments/p3d/design-review/detector-calibration.png and experiments/p3d/design-review/domain-absorption.png",
+   "scientific": "experiments/p3d/test_optical.py and web/src/opticalGrid.test.mjs and experiments/p3d/test_engineering_tutorials.py::test_offset_light_guide and web/src/opticalGrid.test.mjs and experiments/p3d/test_optical.py::test_detector_band_covariance and experiments/p3d/test_optical.py::test_domain_absorption_preserves_covariance_and_native_balance and experiments/p3d/test_optical.py::test_conforming_optical_media and test_engineering_tutorials.py::test_led_condenser",
+   "interaction": "experiments/p3d/design-review/optical-section.png and experiments/p3d/design-review/detector-spectrum.png and experiments/p3d/design-review/led-profile.png and experiments/p3d/design-review/optical-power.png and experiments/p3d/design-review/led-ray.png and experiments/p3d/design-review/led-absorption.png and experiments/p3d/design-review/ray-bend.png and experiments/p3d/design-review/detector-calibration.png and experiments/p3d/design-review/domain-absorption.png and experiments/p3d/design-review/lens-entrance-spectrum.png",
    "implementation": [
     "studio/core/optics.py",
     "studio/engineering/optical.py",
@@ -33498,13 +33499,12 @@
     "web/src/OpticalSurface.tsx",
     "web/src/scene.ts",
     "web/src/Viewport.tsx",
-    "web/src/opticalGrid.ts",
     "web/src/ScientificChart.tsx",
     "web/src/DetectorForm.tsx",
     "web/src/analysisReport.ts",
     "web/src/DomainAbsorption.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements."
   },
   "register:O5": {
    "r0": {

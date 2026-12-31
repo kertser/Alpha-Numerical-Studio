@@ -86,6 +86,20 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
         a.assign("optics.surfsrc", end(0), power="1[W]")
         a.assign("optics.detector", end(.04))
         a.assign("optics.detector", end(0))
+        if spectral_loss:
+            interface = end(.01)
+            assert len(interface) == 1
+            detector = dict(kind="optics.detector", build=a.shape["build"])
+            axis = dict(axis_x="1", axis_y="0", axis_z="0")
+            with pytest.raises(Error, match="optical-detector-boundary"):
+                a.edit("assign", **detector, variant="escaped", numbers=interface)
+            with pytest.raises(Error, match="optical-detector-boundary"):
+                a.edit("assign", **detector, variant="forward", numbers=end(.04), fields=axis)
+            with pytest.raises(Error, match="zero-detector-axis"):
+                a.edit("assign", **detector, variant="net", numbers=interface, fields=dict(axis, axis_x="0"))
+            a.edit("assign", **detector, variant="forward", numbers=interface, fields=axis)
+            a.edit("assign", **detector, variant="backward", numbers=interface, fields=axis)
+            a.edit("assign", **detector, variant="net", numbers=interface, fields=dict(axis, axis_x="-1"))
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         settings = dict(study=view["study"], packets=48000, batches=12, seed=4, threads=2,
@@ -93,6 +107,7 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
         if spectral_loss:
             a.edit("configure-optics", **settings, lines=[dict(wavelength_nm=700., weight=1., absorption_per_m=0.)])
             assert any("outside tabulated range" in problem for problem in a.science()["diagnostics"])
+            settings["exposure"] = dict(duration_s=1., scoring="detectors", quantity="incident")
         lines = [dict(wavelength_nm=w, weight=p, absorption_per_m=0.) for w, p in zip(wavelengths, weights)]
         a.edit("configure-optics", **settings, lines=lines)
         assert not a.science()["diagnostics"]
@@ -127,6 +142,24 @@ def test_conforming_optical_media(tmp_path, spectral_loss):
             for detector, expected in enumerate((transmitted, reflected)):
                 spectrum = a.call("optical-spectrum", run=run["run"], artifact=run["result"]["artifact"], detector=detector)
                 np.testing.assert_allclose(spectrum["band_W"], weights * expected, atol=.003)
+            forward, backward, reverse_net = (d["power"] for d in result["detectors"][2:])
+            expected_forward = (1 - coefficient) / (1 - (coefficient * attenuation)**2)
+            assert forward == pytest.approx(weights @ expected_forward, abs=.004)
+            assert backward == pytest.approx(weights @ (reflected - coefficient), abs=.004)
+            assert reverse_net == pytest.approx(backward - forward, abs=1e-12)
+            assert reverse_net == pytest.approx(result["detectors"][1]["power"] - 1., abs=1e-12)
+            directional = a.call("optical-spectrum", run=run["run"], artifact=run["result"]["artifact"], detector=4)
+            assert directional["measurement"] == "net" and directional["axis"] == [-1., 0., 0.]
+            assert directional["exterior"] is False and directional["boundaries"] == interface
+            assert all(value < 0 for value in directional["band_W"])
+            assert len(result["exposure"]) == 2
+            from studio.engineering.optical import archived_trace
+            blob = service.artifact(dict(version=1, project=service.project, run=run["run"],
+                                         artifact=run["result"]["artifact"]))
+            trace = archived_trace(blob)
+            mask = np.isin(trace.mesh.face_labels, interface)
+            with pytest.raises(ValueError, match="must cross every selected detector face"):
+                trace.mesh.crossing_sign([0., 1., 0.], mask)
         a.edit("remove-input", node=assigned)
         assert not any(row["node"] == assigned for row in a.science()["rows"])
         a.call("undo", base=a.base, key=uid())
@@ -864,6 +897,10 @@ def test_detector_band_covariance(monkeypatch):
                             profile_source="Synthetic", use_band_centres=False)
     with pytest.raises(Error, match="detector-input"):
         optical.detector_profile(spec, data)
+    signed = dict(data, detectors=[dict(measurement="net transmitted along axis")])
+    with pytest.raises(Error, match="detector-input") as problem:
+        optical.detector_profile(spec.model_copy(update={"use_band_centres": True}), signed)
+    assert "one-way" in problem.value.details["reason"]
     spec = spec.model_copy(update=dict(use_band_centres=True))
     with pytest.raises(Error, match="detector-input"):
         optical.detector_profile(spec, data)

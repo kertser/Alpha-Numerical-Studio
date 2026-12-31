@@ -149,7 +149,13 @@ def detector_spectrum(blob, index):
         item = detectors[index]
         data = result.detector(item["boundaries"], item["response"], measurement=item["measurement"],
                                axis=item["axis"], spectrum=True)
-        return dict(data, detector=index, boundaries=item["boundaries"], wavelengths_nm=result.wavelengths_nm.tolist())
+        exterior = item.get("exterior")
+        if exterior is None:
+            mesh = result.mesh
+            faces = np.flatnonzero(np.isin(mesh.face_labels, item["boundaries"]))
+            exterior = bool(np.isin(faces, mesh.face_ids[mesh.neighbours < 0]).all())
+        return dict(data, detector=index, boundaries=item["boundaries"], measurement=item["measurement"],
+                    axis=item["axis"], exterior=exterior, wavelengths_nm=result.wavelengths_nm.tolist())
     except (KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile) as exc:
         raise Error("invalid-optical-archive") from exc
 
@@ -158,6 +164,8 @@ def detector_profile(spec, optical):
     from studio.core.spectral_response import HC, ResponseProfile
 
     require(spec.detector < len(optical["detectors"]), "missing-detector")
+    require(optical["detectors"][spec.detector].get("measurement") != "net transmitted along axis",
+            "detector-input", reason="Select a one-way measurement for detector calibration.")
     try:
         if not spec.profile_source.strip():
             raise ValueError("Identify the calibration and operating conditions.")
@@ -382,7 +390,7 @@ def set_index(node, name, card=None):
 
 
 def issues(model, study, scope, ids):
-    from .science import connected_domains
+    from .science import connected_domains, detector_boundary_allowed
 
     comp = model.component
     ph = comp.child("physics.optics")
@@ -391,6 +399,9 @@ def issues(model, study, scope, ids):
     step = study and study.child("study.raytrace")
     if not step:
         yield "Create a Ray Tracing study."
+    boundaries = {item["number"]: len(item["up"]) for item in scope["entities"]["boundary"]}
+    exterior = {key for key, owners in boundaries.items() if owners == 1}
+    detectors = [n for n in ph.children if n.kind == "optics.detector" and n.enabled and n.meta.get("assignment")]
     domains = {item["number"] for item in scope["entities"]["domain"]}
     background = ph.child("optics.medium")
     assigned = set()
@@ -435,7 +446,7 @@ def issues(model, study, scope, ids):
                 yield "Check the optimization bounds, start values and detector under Ray Tracing."
         exposure = settings.get("exposure")
         if exposure and exposure["scoring"] == "detectors":
-            count = sum(n.kind == "optics.detector" and bool(n.meta.get("assignment")) for n in ph.children)
+            count = sum(set(n.selection.entities) <= exterior for n in detectors)
             if not 1 <= count <= 16:
                 yield "Assign 1 to 16 detectors to exterior faces for surface exposure."
     files = [n for n in ph.children if n.kind == "optics.raysrc"]
@@ -458,18 +469,24 @@ def issues(model, study, scope, ids):
     if not files and not any((n.kind == "optics.surfsrc" and n.meta.get("assignment")) or
                (n.kind == "optics.regsrc" and n.meta.get("configured")) for n in ph.children):
         yield "Add an interior region source or assign a surface source to an exterior face."
-    external = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
     finished = set()
     for node in ph.children:
         if node.kind == "optics.finish" and node.meta.get("assignment"):
             if finished.intersection(node.selection.entities):
                 yield "Assign only one optical finish to each face."
             finished.update(node.selection.entities)
-        if node.meta.get("assignment") and node.selection.level == "boundary" and not set(node.selection.entities) <= external:
-            yield "Use exterior faces for optical sources and detectors."
+        if node in detectors:
+            mode = node.get("measurement")
+            if any(not detector_boundary_allowed(mode, boundaries.get(face, 0)) for face in node.selection.entities):
+                yield f"{node.label} · review faces for the selected measurement."
+        elif (node.kind in ("optics.surfsrc", "optics.finish") and node.meta.get("assignment")
+              and not set(node.selection.entities) <= exterior):
+            yield "Use exterior faces for optical sources and finishes."
 
 
 def bind(model, inputs, work, ids):
+    from .science import DETECTOR_AXIS, DETECTOR_DIRECTIONS
+
     step = ray_optics.raytrace_step(model.studies()[0])
     search = step.meta["optical"].get("search")
     varying = optical_search.bind_search(model, ids, search) if search else set()
@@ -510,6 +527,9 @@ def bind(model, inputs, work, ids):
                     node.props[vector] = " ".join(format(facts[vector+"_"+axis]["si"], ".17g") for axis in "xyz")
             node.props["power"] = format(facts["power"]["si"], ".17g")
             continue
+        if node.kind == "optics.detector" and node.get("measurement") in DETECTOR_DIRECTIONS:
+            node.props["axis"] = " ".join(format(inputs[node.tag][key]["si"], ".17g") for key in DETECTOR_AXIS)
+            continue
         for key, fact in inputs.get(node.tag, {}).items():
             if str(node.get(key)).strip() not in varying:
                 node.props[key] = format(fact["si"], ".17g")
@@ -527,8 +547,8 @@ def exposures(model, result, folder, cancel):
         return []
     scoring = settings["scoring"]
     surface = scoring == "detectors"
-    targets = result.metadata["case"]["metadata"]["detectors"] if surface else [
-        dict(label="Optical tetrahedra" if scoring == "cells" else "Measurement voxels", boundaries=[])]
+    targets = ([detector for detector in result.metadata["case"]["metadata"]["detectors"] if detector.get("exterior", True)]
+               if surface else [dict(label="Optical tetrahedra" if scoring == "cells" else "Measurement voxels", boundaries=[])])
     reports = []
     for i, target in enumerate(targets):
         request = DoseRequest("surface" if surface else "volume", settings["quantity"], settings["duration_s"],

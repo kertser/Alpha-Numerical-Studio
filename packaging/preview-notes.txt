@@ -17,3 +17,9 @@ The approved application icon appears in the Manager, Workbench, shortcuts and i
 HTML reports include charts and maps rendered from the saved analysis. Profile and point-history queries preserve logarithmic axis choices.
 
 Assign different optical media to conforming domains with native dielectric interfaces. Inspect archived dispersion and absorption by domain. The cylindrical LED condenser lesson compares a dispersive lens with an index-matched control.
+
+Open the worst native OpenFOAM faces from Mesh quality. Inspect the face normal, skew offset and adjacent cells from the archived mesh.
+
+Open named plot views from Results. Each version restores its original dataset, camera, section and display settings.
+
+Set an absorption or extinction spectrum for each optical medium. Review absorbed power and its batch error by domain and wavelength. The LED condenser now includes a net transmission detector at the lens entrance.

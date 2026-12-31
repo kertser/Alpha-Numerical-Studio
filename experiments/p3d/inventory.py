@@ -494,6 +494,19 @@ def record_domain_absorption(rows):
                               "standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately.")
 
 
+def record_interface_detectors(rows):
+    for key in ("node:optics.detector", "node:physics.optics", "register:O4", "file:app/core/ray_optics.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + ["studio/core/optics.py", "web/src/ArchivedReport.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_optical.py::test_conforming_optical_media and test_engineering_tutorials.py::test_led_condenser"
+        row["interaction"] += " and experiments/p3d/design-review/lens-entrance-spectrum.png"
+        row["limitation"] = row["limitation"].replace("Interior source and detector assignment and spectral scattering remain open.",
+                                                     "Interior source assignment and spectral scattering remain open.")
+        row["limitation"] += (" Conforming interior faces accept forward, backward and signed net transmission relative "
+                              "to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. "
+                              "Sensor calibration uses one-way detector measurements.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1919,6 +1932,7 @@ def inventory(main, extended, baseline):
     record_saved_plot_views(ledger["rows"])
     record_scoped_media_losses(ledger["rows"])
     record_domain_absorption(ledger["rows"])
+    record_interface_detectors(ledger["rows"])
     return ledger
 
 

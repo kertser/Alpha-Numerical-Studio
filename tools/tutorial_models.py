@@ -598,6 +598,7 @@ TUTORIALS = {
         "Index matching reduces collected power to about 0.25 W. Bulk attenuation is set to zero.",
         ("Inspect the Background Optical Medium and the N-BK7 assignment to the lens. Review the lens radius and receiver position in Parameters.",
          "Run Ray Tracing. In Results, inspect Receiver slit in Detector spectrum. Open Domain optical properties and compare the glass index at 450 and 630 nm.",
+         "Select Lens entrance · net +X. It measures the net crossing power on the flat entrance face, including rays that return through it. Compare that power with the receiver slit.",
          "Open Optical volume and use an XY section halfway through the housing depth. Compare the two bands through the convex face and at the slit.",
          "As a reference, choose Vacuum in the lens material library and rerun with the same source and aperture. "
          "Compare the detected fractions and return to the original archived result."),
@@ -1616,12 +1617,17 @@ def author(service, key):
         walls = [face["number"] for face in build["entities"]["boundary"]
                  if len(face["up"]) == 1 and face["number"] not in right]
         require(len(lens) == 1 and len(domains) == 2 and walls, "tutorial-topology")
+        entrance = [face["number"] for face in build["entities"]["boundary"]
+                    if len(face["up"]) == 2 and lens[0] in face["up"]
+                    and max(abs(face["bounds"][i]-.015) for i in (0, 3)) < 1e-9]
+        require(len(entrance) == 1, "tutorial-topology")
         named(assign("optics.medium", [], n="1", scattering="0[1/m]", g="0"), "Housing air · background")
         named(assign("optics.medium", lens, "domain_override", library="N-BK7", absorption="0[1/m]",
                      scattering="0[1/m]", g="0"), "N-BK7 condenser")
         named(assign("optics.surfsrc", left, power="1[W]"), "Collimated LED aperture")
         named(assign("optics.finish", walls, "absorber"), "Black housing")
         named(assign("optics.detector", right), "Receiver slit")
+        named(assign("optics.detector", entrance, "net", axis_x="1", axis_y="0", axis_z="0"), "Lens entrance · net +X")
         edit("configure-optics", study=study, packets=36000, batches=12, seed=3, threads=2,
              mesh_size=2, grid=[88, 36, 6], lines=[
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=0),

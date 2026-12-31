@@ -200,6 +200,10 @@ export function explain(e: unknown) {
     return String(p.details?.reason || 'Check the source spectrum.')
   if (p?.error === 'invalid-optical-loss')
     return String(p.details?.reason || 'Check the loss data source and wavelength table.')
+  if (p?.error === 'optical-detector-boundary')
+    return 'Select shared interfaces for directional measurements or exterior faces for escape or entry.'
+  if (p?.error === 'zero-detector-axis')
+    return 'Enter a nonzero reference axis for this detector.'
   if (p?.error === 'invalid-optical-scatter')
     return String(p.details?.reason || 'Check the ABg scattering parameters.')
   if (p?.error === 'invalid-ray-table')

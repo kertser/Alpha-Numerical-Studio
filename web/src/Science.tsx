@@ -653,8 +653,10 @@ export function Science({
   const allowedIds = (spec: Spec) =>
     spec.kind.startsWith('spf.') && info.fluid_domains
       ? (spec.level === 'domain' ? info.fluid_domains : info.fluid_boundaries ?? [])
-      : spec.kind === 'cd.ies'
+      : spec.kind === 'cd.ies' || spec.kind === 'optics.detector' && ['forward', 'backward', 'net'].includes(spec.variant ?? '')
       ? info.targets.boundary.filter((id) => !info.exterior.includes(id))
+      : spec.kind === 'optics.detector' && spec.variant === 'incident'
+      ? info.targets.boundary
       : ['local.size', 'mesh.distribution'].includes(spec.kind)
         ? info.targets[spec.level!] || []
         : spec.level === 'domain'
@@ -1609,10 +1611,11 @@ export function Science({
                   </>
                 )}
                 {spec?.variants && (spec.kind !== 'optics.medium' || !form?.node) && (
-                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : spec.kind === 'optics.medium' ? 'Scope' : 'Formulation'}
+                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : spec.kind === 'optics.medium' ? 'Scope' :
+                    spec.kind === 'optics.detector' ? 'Measurement' : 'Formulation'}
                     stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
                     <select
-                      aria-label="Feature formulation"
+                      aria-label={spec.kind === 'optics.detector' ? 'Detector measurement' : 'Feature formulation'}
                       value={spec.variant || ''}
                       onChange={(e) => {
                         const choice = spec.variants!.find((v) => v.key === e.target.value)!
@@ -1679,10 +1682,12 @@ export function Science({
                 {spec?.kind === 'optics.detector' && (
                   <p>
                     {spec.variant === 'incident'
-                      ? 'Measure incident power before surface reflection or absorption.'
+                      ? 'Read arrivals from both sides of selected faces before reflection or absorption.'
                       : spec.variant === 'entered'
                         ? 'Measure power transmitted into the model from the ambient exterior.'
-                        : 'Measure escaped radiant power without changing the surface.'}
+                        : ['forward', 'backward', 'net'].includes(spec.variant ?? '')
+                          ? 'Select shared optical faces. Each face normal must have a nonzero projection on the reference axis.'
+                          : 'Measure escaped radiant power without changing the surface.'}
                   </p>
                 )}
                 {spec?.kind === 'optics.finish' && spec.variant === 'coating' && (

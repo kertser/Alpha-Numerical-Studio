@@ -21,6 +21,8 @@ and full remote regression remain open.
 
 Source CI and Manager packages passed on 802280a, which includes the approved application icon and native wall face analysis. The [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-802280a1d319eeec64e7a634710d1e4c3c07c332) published at 09:09 UTC on 31 December 2026. The canonical channel referenced that exact source before draft PR #23 advanced to 62c9ceb with illustrated reports, conforming optical media, the LED condenser lesson, OpenFOAM face inspection and named plot views.
 
+Source CI and Manager packages passed on 62c9ceb, including the Windows install, Repair, Reinstall and removal smoke test. The [protected Preview](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52938825944) reached owner review.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -1382,3 +1384,9 @@ The [scoped optical spectrum](design-review/domain-loss-spectrum.png) interpolat
 At normal incidence, a 10 mm slab with index 1.5 and attenuation 12 m⁻¹ transmitted 0.817574 W, reflected 0.070124 W and absorbed 0.112302 W of the 1 W input. The Fresnel and exponential series for multiple passes gives 0.818416, 0.069035 and 0.112549 W respectively. Absolute closure was 3.4 × 10⁻¹⁴ W. The pre-existing homogeneous two-line regression also passed. Interface orientation and unpolarized Fresnel power follow the established refraction model. [Material discontinuity theory](https://doc.comsol.com/6.4/doc/com.comsol.help.roptics/roptics_ug_optics.6.63.html)
 
 The 29th [engineering tutorial](design-review/led-condenser-gallery.png) uses original CAD for a baffled housing, cylindrical N-BK7 lens and a 2.5 mm slit. Its XY thumbnail is made from the native fluence grid. A collimated 1 W two-line LED surrogate gives 0.82308 W on 6,747 optical tetrahedra and 0.84276 W on 29,203 tetrahedra. The two lesson mesh line powers are 0.48937 and 0.33371 W. The index-matched control gives 0.24878 W, against 0.25 W from the aperture ratio. The mesh difference concerns geometric resolution and is larger than the optical batch errors. The [archived result](design-review/led-condenser-results.png) shows the detector, domain dispersion and default section. The lens model uses the catalogue dispersion at 450 and 630 nm with zero bulk attenuation. [SCHOTT N-BK7 data sheet](https://media.schott.com/api/public/content/41e799d0bf874807a0bb8e702fbb75b5?v=54856406#page=1)
+
+### Directional interface detectors
+
+The [lens entrance detector](design-review/lens-entrance-spectrum.png) measures signed net transmission through the flat air–glass interface along +X. The N-BK7 run gave 0.92643 W there and 0.82308 W at the slit. With the lens index matched to air, the entrance gave 1 W and the slit 0.24878 W. Directional modes orient crossings by the face normals. The detector axis must cross every selected face.
+
+At the absorbing slab entrance the +X forward and backward powers were 0.9594979 and 0.0275658 W. Taking the opposite reference axis gave −0.9319321 W, matching reflected minus emitted power to 10⁻¹² W. The slab test also checks the neutral effect of the detectors, rejected exterior selections for directional modes, and surface exposure on the two exterior detectors. Chromium reopened the slab and lens detectors, checked signed spectra and exported the reference axis with the exact archived powers.

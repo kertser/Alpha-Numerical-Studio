@@ -233,14 +233,19 @@ def test_led_condenser(tmp_path):
         assert len(view["domains"]) == 2
         job = run_job(editor, "trace-rays", study=study)
         result = job["result"]["optical"]
-        reading, = result["detectors"]
+        reading, entrance = result["detectors"]
         assert reading["area_m2"] == pytest.approx(.0025 * .006)
         assert .79 < reading["power"] < .86
+        assert entrance["label"] == "Lens entrance · net +X"
+        assert reading["power"] < entrance["power"] < 1.
         assert abs(result["balance"]["closure_W"]) < 1e-10
         source = dict(run=job["run"], artifact=job["result"]["artifact"])
         bands = editor.call("optical-spectrum", **source, detector=0)
         assert bands["wavelengths_nm"] == [450, 630]
         assert bands["band_W"] == pytest.approx([.489, .334], abs=.025)
+        crossing = editor.call("optical-spectrum", **source, detector=1)
+        assert crossing["exterior"] is False and crossing["axis"] == [1., 0., 0.]
+        assert sum(crossing["band_W"]) == pytest.approx(entrance["power"])
         optical = editor.call("optical-media", **source)["media"]
         lens = next(row for row in optical if row["label"] == "N-BK7 condenser")
         assert lens["coefficients"][0][0] > lens["coefficients"][1][0] > 1.51
@@ -250,6 +255,7 @@ def test_led_condenser(tmp_path):
                     fields=dict(absorption="0[1/m]", scattering="0[1/m]", g="0"))
         reference = run_job(editor, "trace-rays", study=study)["result"]["optical"]
         assert reference["detectors"][0]["power"] == pytest.approx(.25, abs=.007)
+        assert reference["detectors"][1]["power"] == pytest.approx(1., abs=1e-9)
         assert abs(reference["balance"]["closure_W"]) < 1e-10
         assert editor.call("optical-media", **source)["media"] == optical
 

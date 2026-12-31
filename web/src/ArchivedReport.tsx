@@ -11,7 +11,16 @@ import { OpticalVolume } from './OpticalVolume'
 import { relativePower, restoreOpticalView, type OpticalView } from './opticalGrid'
 import './archived-report.css'
 
-type Bands = { detector: number; boundaries: number[]; wavelengths_nm: number[]; band_W: number[]; band_se_W: (number | null)[] }
+type Bands = {
+  detector: number
+  boundaries: number[]
+  wavelengths_nm: number[]
+  band_W: number[]
+  band_se_W: (number | null)[]
+  measurement?: string
+  exterior?: boolean
+  axis?: number[]
+}
 
 function DetectorSpectrum({ client, run, artifact, report, index, select, calibrate, chemistry }: {
   chemistry: (ids: number[], lesson?: boolean) => void
@@ -41,14 +50,15 @@ function DetectorSpectrum({ client, run, artifact, report, index, select, calibr
   function csv() {
     if (!data) return
     const rows = data.wavelengths_nm.map((w, i) => [run, artifact, index + 1, w, edges?.[i], edges?.[i+1],
-      report.emitted_W[i], data.band_W[i], data.band_se_W[i], relativePower(data.band_W[i], report.emitted_W[i])].join(','))
-    download(new Blob(['run,artifact,detector,centre_nm,lower_nm,upper_nm,emitted_W,detected_W,standard_error_W,detected_over_emitted\n',
+      report.emitted_W[i], data.band_W[i], data.band_se_W[i], relativePower(data.band_W[i], report.emitted_W[i]),
+      data.measurement, ...(data.axis ?? ['', '', ''])].join(','))
+    download(new Blob(['run,artifact,detector,centre_nm,lower_nm,upper_nm,emitted_W,detected_W,standard_error_W,detected_over_emitted,measurement,axis_x,axis_y,axis_z\n',
       rows.join('\n')], { type: 'text/csv' }), run + '-detector-' + (index + 1) + '.csv')
   }
   return <section aria-label="Detector spectrum">
     <div className="report-tools">
       <h3>Detector spectrum</h3>
-      <button type="button" onClick={calibrate}>Apply calibration…</button>
+      {data?.measurement !== 'net' && <button type="button" disabled={!data} onClick={calibrate}>Apply calibration…</button>}
       <button type="button" disabled={!data} onClick={csv}>Export spectrum CSV</button>
     </div>
     <EngineeringField label="Detector">
@@ -62,10 +72,12 @@ function DetectorSpectrum({ client, run, artifact, report, index, select, calibr
       : !data ? <p role="status">Reading archived surface tallies…</p> : <>
         {data.boundaries?.length > 0 && data.boundaries.length <= 128 && <div className="report-tools">
           <span>Detector boundaries · {data.boundaries.join(', ')}</span>
-          <button onClick={() => chemistry(data.boundaries, lesson)}>
+          {data.exterior !== false && <button onClick={() => chemistry(data.boundaries, lesson)}>
             {lesson ? 'Tutorial analysis · Receiver coating' : 'Analyze surface absorption…'}
-          </button>
+          </button>}
         </div>}
+        {data.axis && ['forward', 'backward', 'net'].includes(data.measurement ?? '') &&
+          <p>Reference axis ({data.axis.map(fmt).join(', ')}) · Crossings are oriented by the face normal.</p>}
         <div className="report-scroll">
           <table className="detector-spectrum">
             <thead><tr><th>{edges ? 'Band' : 'Line'} (nm)</th><th>Emitted (W)</th>

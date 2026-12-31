@@ -738,14 +738,20 @@ def case_from_physics(model, study, mesh, overrides=None):
             raise ValueError(f"{label}: select detector boundaries present in the optical mesh.")
         measurement = detector.get("measurement", "escaped")
         axis = v.vector(detector.get("axis"), f"{label}: axis", 3)
-        if measurement in ("forward", "backward", "net") and not np.linalg.norm(axis):
-            raise ValueError(f"{label}: directional detector needs a nonzero reference axis.")
+        detector_faces = np.isin(mesh.face_labels, boundaries)
+        if measurement in ("forward", "backward", "net"):
+            try:
+                mesh.crossing_sign(axis, detector_faces)
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from exc
+        exterior = np.isin(np.flatnonzero(detector_faces), mesh.face_ids[mesh.neighbours < 0]).all()
         response = spectral(v.spectral(detector.get("response"), f"{label}: response"), wavelengths,
                             f"{label}: response")
         if np.any(response < 0):
             raise ValueError(f"{label}: detector response must be nonnegative.")
         detector_notes.append(dict(label=label, tag=detector.tag, boundaries=boundaries,
-                                   measurement=measurement, axis=axis, response=response.tolist()))
+                                   measurement=measurement, axis=axis, response=response.tolist(),
+                                   exterior=bool(exterior)))
     case.metadata.update(memory_budget=dict(budget.metadata(), minimum_reserve_mib=reserve),
         spectral_edges_nm=edges.tolist() if edges is not None else None,
         allow_dark_bands=clip, spectral_mode=step.get("spectral_mode", "legacy"),
