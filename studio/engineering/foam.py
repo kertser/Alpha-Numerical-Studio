@@ -78,8 +78,8 @@ def binding(version, processes=1, *, tetrahedral=False):
     try:
         paths = health["executables"]
         if tetrahedral:
-            require(version == "14" and health.get("check_mesh"), "openfoam-check-mesh-unavailable",
-                    detail="Foundation 14 checkMesh is required for a CAD volume mesh.")
+            require(health.get("check_mesh"), "openfoam-check-mesh-unavailable",
+                    detail=f"Foundation {inst.version} checkMesh is required for a CAD volume mesh.")
         parallel = {}
         if processes > 1:
             launchers = health.get("parallel", {})
@@ -109,7 +109,7 @@ def turbulence_settings(physics, study=None):
 
 
 def requires_foundation14(dimension, ras):
-    return dimension == "3D" or bool(ras and ras["closure"] in ("rng_k_epsilon", "realizable_k_epsilon"))
+    return bool(ras and (dimension == "3D" or ras["closure"] in ("rng_k_epsilon", "realizable_k_epsilon")))
 
 
 def default_version(dimension, ras):
@@ -131,7 +131,7 @@ def issues(model):
         return
     ras = turbulence_settings(ph, study)
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
-        yield "Select OpenFOAM Foundation 14 for this dimension and turbulence model."
+        yield "Select OpenFOAM Foundation 14 for this turbulence model and dimension."
     if dimension == "3D" and ras and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic":
         yield "Enter the turbulence length in Single-Phase Flow."
     if dimension == "2D" and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))

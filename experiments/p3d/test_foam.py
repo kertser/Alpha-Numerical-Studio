@@ -268,14 +268,15 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
             assert entries[i]["source"]["field_hash"].encode() in scene
 
 
-def test_foundation_14_imported_step_duct(tmp_path):
+@pytest.mark.parametrize("version", ["13", "14"])
+def test_foundation_imported_step_duct(tmp_path, version):
     from experiments.p3b1.test_cad import upload
     from studio.core import geometry
     from studio.engineering import foam
     from web.scene import Scene, render_data
 
-    if "14" not in foam.choices():
-        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    if version not in foam.choices():
+        pytest.skip(f"OpenFOAM Foundation {version} is not installed")
     cad = tmp_path/"duct.step"
     with geometry.session("Duct") as g:
         g.option.setString("Geometry.OCCTargetUnit", "MM")
@@ -298,13 +299,17 @@ def test_foundation_14_imported_step_duct(tmp_path):
             assert len(faces) == 1
             a.assign(kind, faces, **values)
         study = a.science()["study"]
-        a.edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0015)
+        assert version in a.science()["foam_versions"]
+        a.edit("flow-backend", study=study, backend="openfoam", version=version, cell_size_m=.0015)
+        assert a.science()["foam"]["version"] == version
         a.edit("configure-trace", release=dict(x=.01, y=0., z=0., duration=55., step=.2))
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         job = run_job(a, "solve-foam", study=study)
     with Service(project) as service:
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
+        assert job["intent"]["profile"]["version"] == version
+        assert job["intent"]["profile"]["checkMesh"]
         assert result["convergence"] == "converged"
         balance = result["foam"]["flow_balance"]
         assert balance["unit"] == "m^3/s"

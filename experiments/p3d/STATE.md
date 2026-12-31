@@ -43,6 +43,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52972736415) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52972729094) passed on 464fc41. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-464fc412652cb38c874ee9e8a180780a44fe5aab) published at 13:42 UTC on 31 December 2026. The [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52974474974) and canonical channel were verified before draft PR #23 advanced to f1555f4 with terminal optical path ranking and signed detector surface maps.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52975403359) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52975396137) passed on f1555f4, including the Windows installer smoke. The [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52976976394) verified the exact candidate and is awaiting owner approval.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -446,7 +448,7 @@ files, tests and registry entries. A row count is not a workflow count.
 | Electrostatics and currents | Native planar, radial and qualified 3D routes with charges, terminals and selected derived quantities | Broader terminal, interface and integration workflows |
 | Magnetics and circuits | Native planar and bounded axisymmetric fields, harmonic loss and series circuits | General networks and field-circuit scope |
 | Electrochemistry | Native kinetic, resistive-film, current-controlled and moving planar electrodes, two-domain stationary stacks and heating | Wider geometry and coupling scope |
-| Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral Foundation 14 CAD flow. Foundation 14 RNG and realizable k–ε passed native wall-function channel checks | Multidomain interfaces, multiphase and other turbulence models |
+| Fluid flow | Elmer flow, planar Foundation 13/14, and single-domain tetrahedral CAD laminar flow on both Foundation versions. Foundation 14 supports 3D RANS. RNG and realizable k–ε passed native wall-function channel checks on Foundation 14 | Multidomain interfaces, multiphase and additional turbulence models |
 | Species and PDE | Native diffusion, advection, reactions and scalar PDE, including time-dependent routes | General species systems and coupled expressions |
 | Acoustics | Native frequency-domain pressure and selected exterior pressure evaluation | Wider formulations and complete analysis workflows |
 | Particles | Passive and linear-drag trajectories, delayed inlet, line and box releases, viewport path inspection, RTD and CSV export. The imported Foundation 14 duct verified outlet detection and residence time | Additional force laws and broader wall interaction |
@@ -1540,6 +1542,14 @@ At the rod midpoint, the complex axial stress and cycle peak matched the analyti
 Build mesh on an OpenFOAM study generates the native cells and runs the selected Foundation checkMesh as a supervised mesh job. Its archive contains topology, the original cell centres and connectivity, and the verified checker log. Show mesh renders the native Quad4 or Tet4 mesh, with corner-based quality and sections where applicable. Native mesh checks expose geometry and face measures. Flow quantities require a solved archive. Solve continues to validate the mesh with its own case input and exact selected installation.
 
 The planar channel verifies 4,000 cells, 7,780 internal and 440 physical exterior faces on Foundations 13 and 14. The 26,301-cell Foundation 14 coolant insert returned maximum non-orthogonality 68.13535° and maximum skewness 0.98936. Chromium opened the [archived native check](design-review/native-mesh-preflight.png) in Mesh. The scope was checked separately from the Study solver settings. After a local size change the completed rebuild opened the pinned face range. The [comparison](design-review/native-mesh-preflight-comparison.png) gave 1,063 of 46,232 versus 1,169 of 49,406 internal faces in skewness [0.4, 0.75]. The difference was −0.06684 percentage points. Chromium re-opened the saved comparison, exported both archive hashes and checked the compact layout. The preflight replays submitted no new flow solves.
+
+### Imported STEP with Foundation 13
+
+Study offers installed Foundations 13 and 14 for a single-domain, laminar tetrahedral project. A saved study retains its explicit version. For a new compatible study the configured default applies. The selected installation must provide its native `checkMesh` before a CAD mesh can run. Its executable digest is part of the resolved job profile. Three-dimensional RANS and the RNG and realizable k–ε models continue to require Foundation 14. [Foundation 13 mesh description](https://doc.cfd.direct/openfoam/user-guide-v13/mesh-description) · [Foundation 13 checkMesh](https://cpp.openfoam.org/v13/applications_2utilities_2mesh_2manipulation_2checkMesh_2checkMesh_8C.html)
+
+The stationary 80 mm duct passed the same native assertions on both versions with 9,281 tetrahedra. Foundation 13 gave a 0.03085880 Pa pressure drop, 7.7373233 × 10⁻⁸ m³/s inlet flow and absolute imbalance of 3.40 × 10⁻¹⁷ m³/s. Its native checker reported 67.03004° maximum non-orthogonality and 0.78891 maximum skewness. The derived velocity, native wall area, particle residence time and sectional rendering each passed their checks. A separate Foundation 13 run on two MPI ranks reused the authored 35 mm STEP startup. It preserved outputs at 1, 2 and 3 s and closed the final 10⁻⁷ m³/s flow to 5.50 × 10⁻¹⁸ m³/s. Both controls used the original editable STEP input.
+
+Chromium switched the [imported STEP study](design-review/foundation-13-step-study.png) from Foundation 13 to 14 and back. Each commit cleared its applied draft before exposing the saved revision. A page reload preserved the bound version and reopened the archived native boundary measurements, including at a compact viewport, without another solve.
 
 ### Forked instrument mount
 

@@ -520,7 +520,19 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       else delete next[study]
       return next
     })
-    if (!value) resetFlowForm((value) => value + 1)
+    if (!value) {
+      resetFlowForm((value) => value + 1)
+      // Pagehide can run before React has rebuilt the preference payload.
+      const payload = currentPreference.current
+      if (payload) {
+        const layout = JSON.parse(payload) as { cadDisplay?: { flowDrafts?: typeof flowEdits } }
+        const flowDrafts = layout.cadDisplay?.flowDrafts
+        if (flowDrafts?.[study]) {
+          delete flowDrafts[study]
+          currentPreference.current = JSON.stringify(layout)
+        }
+      }
+    }
   }
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -1061,6 +1073,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           : undefined
         const result = await saveChange(change, pending)
         next = result.focus
+        if (change.op === 'flow-backend') {
+          editFlow(change.study)
+          await flushPreference().catch(issue)
+        }
       } else await client.query({ op: 'model-history', direction, base, key: uid() })
       if (change?.op === 'parameters') {
         write(undefined)
@@ -1079,7 +1095,6 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       if (togglePhysics && scientific?.area === 'Study' && info?.study) next = info.study
       const updated = await refresh(next, true)
       if (change?.op === 'configure-sweep') editSweep(change.study)
-      if (change?.op === 'flow-backend') editFlow(change.study)
       flag('')
       set(level)
       if (scene && updated && !updated.nodes.some((n) => n.node === scene.component)) {

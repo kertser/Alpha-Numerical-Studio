@@ -410,7 +410,7 @@ def record_native_wall_results(rows):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys(row["implementation"] + modules))
         row["scientific"] += (" and experiments/p3d/test_foam.py::test_foam_channel, ::test_rans, "
-                              "::test_parallel_transient_channel_foundation_14 and ::test_foundation_14_imported_step_duct")
+                              "::test_parallel_transient_channel_foundation_14 and ::test_foundation_imported_step_duct")
         row["interaction"] += " and experiments/p3d/design-review/native-wall-yplus.png"
         row["limitation"] += (" Native Foundation 13 and 14 post-processing reads the final converged flow fields. "
                               "No-slip wall traction and RANS y+ retain the native face association. "
@@ -767,7 +767,7 @@ def record_native_face_inspector(rows):
     row = rows["register:M3"]
     row["implementation"].extend(["studio/engineering/cell_results.py", "web/src/MeshFaceInspector.tsx"])
     row["interaction"] += " and experiments/p3d/design-review/native-face-inspector.png"
-    row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_14_imported_step_duct"
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_imported_step_duct"
     row["limitation"] = row["limitation"].replace("OpenFOAM spatial isolation remains open.",
         "OpenFOAM shows the worst internal or exterior face and its adjacent cells on supported native archives. "
         "Spatial isolation by metric range and the local sizing round trip remain open.")
@@ -1917,7 +1917,7 @@ def inventory(main, extended, baseline):
             implementation=["studio/"+path, "studio/engineering/foam.py", "studio/engineering/worker.py",
                             "web/src/FlowBackend.tsx", "web/src/Science.tsx", "web/src/Dataset.tsx"],
             scientific="experiments/p3d/test_foam.py", interaction="web/qualify-authoring.mjs PROJECT openfoam, sst, foam-ke",
-            limitation="Foundation 13 on Linux, serial rectangular channel with laminar, k-epsilon and k-omega SST. Independent blockMesh, native cell archive and reconstructed nodal display. Other dialects unqualified.")
+            limitation="Foundation 13 and 14 on Linux. Planar RANS and single-domain tetrahedral laminar flow on imported STEP with native checkMesh, archived cells and reconstructed nodal display. Three-dimensional RANS requires Foundation 14.")
     for name in ("geom.finalize", "material", "physics.solid", "solid.lemm", "solid.fixed", "solid.bload"):
         row = ledger["rows"]["node:"+name]
         row["interaction"] += " and web/qualify-reassign.mjs PROJECT OUT split"

@@ -25,7 +25,7 @@ export function flowDetails(formulation: ConfigureFlow['formulation'], closure: 
     description: (formulation === 'stokes' ? 'Creeping flow without inertia.' : 'Laminar Navier–Stokes flow.') +
       ' No swirl. X is radius and Y is axial. Assign Symmetry on edges at X = 0.',
     backend: 'Elmer',
-    studies: 'Stationary · axisymmetric',
+    studies: 'Stationary, time dependent · axisymmetric',
   }
   switch (formulation) {
     case 'stokes':
@@ -56,7 +56,7 @@ export function flowDetails(formulation: ConfigureFlow['formulation'], closure: 
       return {
         description: 'Incompressible laminar Navier–Stokes flow.',
         studies: 'Stationary, time dependent',
-        backend: planar ? 'Elmer (stationary) or OpenFOAM 13/14' : 'Elmer or OpenFOAM Foundation 14',
+        backend: planar ? 'Elmer (stationary) or OpenFOAM 13/14' : 'Elmer or OpenFOAM Foundation 13/14',
       }
   }
 }
@@ -91,7 +91,9 @@ export function FlowFormulation({
   const [formulation, choose] = useState(value)
   const [closure, selectClosure] = useState<Closure>(turbulence?.closure ?? 'k_epsilon')
   const canUse14 = version ? version === '14' : versions.includes('14')
+  const needs14ForRans = !planar && version === '13'
   const closures = canUse14 ? foundation14Closures : originalClosures
+  const ransAvailable = !needs14ForRans && closures.includes(closure)
   const details = flowDetails(formulation, closure, planar, axial)
   return (
     <form
@@ -99,7 +101,7 @@ export function FlowFormulation({
       className="engineering-form"
       onSubmit={(event) => {
         event.preventDefault()
-        if (locked || (formulation === 'rans' && !closures.includes(closure))) return
+        if (locked || (formulation === 'rans' && !ransAvailable)) return
         const data = new FormData(event.currentTarget)
         void commit({
           op: 'configure-flow',
@@ -117,7 +119,9 @@ export function FlowFormulation({
       }}
     >
       <fieldset disabled={locked}>
-        <EngineeringField label="Flow formulation">
+        <EngineeringField label="Flow formulation" hint={needs14ForRans
+          ? 'For 3D RANS, select Foundation 14 in Study → Configure solver.'
+          : undefined}>
           <select
             aria-label="Flow formulation"
             value={formulation}
@@ -136,7 +140,7 @@ export function FlowFormulation({
                 Turbulent · Elmer k–ε
               </option>
             )}
-            {!axial && !coupled && <option value="rans">Turbulent · OpenFOAM RANS</option>}
+            {!axial && !coupled && <option value="rans" disabled={needs14ForRans}>Turbulent · OpenFOAM RANS</option>}
           </select>
         </EngineeringField>
         {formulation === 'rans' && (
@@ -206,7 +210,7 @@ export function FlowFormulation({
                 )}
               </details>
             )}
-            <button type="submit" disabled={formulation === 'rans' && !closures.includes(closure)}>
+            <button type="submit" disabled={formulation === 'rans' && !ransAvailable}>
               Apply formulation
             </button>
           </>
@@ -247,7 +251,8 @@ export function FlowSettings({
   const initial = (key: string, value: string | number) => draft?.[key] ?? value
   const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
   const version = initial('version', settings?.version ?? defaultVersion ?? '') as FoamVersion | ''
-  const modelAvailable = !turbulence || version === '14' || originalClosures.includes(turbulence.closure)
+  const needs14 = !!turbulence && (tetrahedral || !originalClosures.includes(turbulence.closure))
+  const modelAvailable = !needs14 || version === '14'
   const [issue, fail] = useState('')
   return (
     <form
@@ -312,7 +317,8 @@ export function FlowSettings({
             ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.'
             : 'planar flow with a block mesh.'}
         </p>
-        <EngineeringField label="Foundation version">
+        <EngineeringField label="Foundation version"
+          hint={needs14 ? 'This turbulence model requires Foundation 14 for the current dimension.' : undefined}>
           <select
             name="version"
             required
@@ -324,7 +330,7 @@ export function FlowSettings({
               <option value={settings.version}>{settings.version} · unavailable on this workstation</option>
             )}
             {versions.map((version) => (
-              <option key={version} value={version}>
+              <option key={version} value={version} disabled={needs14 && version !== '14'}>
                 {version}
                 {version === defaultVersion ? ' · default for new studies' : ''}
               </option>

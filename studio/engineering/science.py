@@ -1829,7 +1829,6 @@ def apply(state, model, change, lookup):
                 version = foam.study_version(study)
             else:
                 version = foam.default_version(dimension, ras)
-            require(dimension == "2D" or version == "14", "spatial-flow-requires-foundation-14")
             require(version == "14" or not foam.requires_foundation14(dimension, ras),
                     "turbulence-model-requires-foundation-14")
             if settings := change.numerics:
@@ -2258,7 +2257,7 @@ def issues(state, model, refs=None):
         return problems
 
     if has_import(model) and not (comp.get("sdim") == "3D" and (foam_study(model) or comp.child("physics.optics"))):
-        issue("Use Ray Tracing or a 3D Foundation 14 flow study to solve on this CAD import.",
+        issue("Use Ray Tracing or a 3D OpenFOAM Foundation flow study to solve on this CAD import.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
     if comp.get("sdim") == "2Daxi" and any(negative_radius(d["bounds"]) for d in scope["entities"]["domain"]):
@@ -2941,14 +2940,14 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                    studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
-                   ("Elmer / OpenFOAM Foundation" if planar else "Elmer / OpenFOAM Foundation 14") if kind == "spf"
+                   "Elmer / OpenFOAM Foundation" if kind == "spf"
                    else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    material=list(route.material) if route else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
                                 else route.formulation if route else None),
                    description=("Stationary planar flow with Elmer or OpenFOAM. Planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
-                                "Incompressible 3D flow. Foundation 14 supports single-domain tetrahedral CAD meshes, stationary and time-dependent studies, and MPI." if kind == "spf" else
+                                "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
@@ -3093,12 +3092,10 @@ def inspect(state, model, db, revision):
                                 processes=foam.study_processes(study), turbulence=ras)
     if "spf" in interfaces and comp.get("sdim") in ("2D", "3D"):
         from . import foam
-        view["foam_versions"] = [version for version in foam.choices()
-                                 if comp.get("sdim") == "2D" or version == "14"]
-        try:
-            view["foam_default"] = foam.installation("14" if comp.get("sdim") == "3D" else None)[0].version
-        except Error:
-            pass
+        view["foam_versions"] = foam.choices()
+        version = foam.default_version(comp.get("sdim"), ras)
+        if version in view["foam_versions"]:
+            view["foam_default"] = version
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
     if "solid" in interfaces and not axial and (route == "solid" or planar):
         view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else

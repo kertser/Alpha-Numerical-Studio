@@ -642,7 +642,7 @@ def test_flow_cell(tmp_path):
     from studio.engineering.contracts import Error, uid
 
     if "14" not in foam.choices():
-        pytest.skip("3D OpenFOAM needs Foundation 14")
+        pytest.skip("This flow-cell tutorial is authored for OpenFOAM Foundation 14")
     with Service.blank(tmp_path/"flow-cell") as service:
         author(service, "flow-cell")
         a = Author(service)
