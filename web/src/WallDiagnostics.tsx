@@ -44,11 +44,12 @@ function wallName(row: WallBoundary) {
   return row.label ? `${row.label} · Boundary ${row.boundary}` : `Boundary ${row.boundary}`
 }
 
-export function WallDiagnostics({ report, source, transient, onAnalyze }: {
+export function WallDiagnostics({ report, source, transient, onAnalyze, onRefine }: {
   report: WallReport
   source: FieldSource
   transient: boolean
   onAnalyze?: (draft: AnalysisDraft) => void
+  onRefine?: (boundary: number) => void
 }) {
   const [wall, setWall] = useState('')
   const [quantity, setQuantity] = useState<'shear_Pa' | 'y_plus'>('shear_Pa')
@@ -120,6 +121,7 @@ export function WallDiagnostics({ report, source, transient, onAnalyze }: {
           spec: { kind: 'wall', boundary: row.boundary, quantity: yPlus ? 'y_plus' : 'shear',
             source: { run: source.run, revision: source.revision, artifact: source.artifact } },
         })}>Inspect wall faces</button>}
+        {onRefine && <button type="button" onClick={() => onRefine(row.boundary)}>Set local size on this wall…</button>}
         <button type="button" onClick={exportSummary}>Export wall summary CSV</button>
       </div>
     </div>

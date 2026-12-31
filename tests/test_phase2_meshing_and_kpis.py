@@ -57,6 +57,22 @@ def test_physics_controlled_mesh_refines_electrode_boundaries():
     assert n_tcd >= n_cd, (n_cd, n_tcd)
 
 
+def test_physics_controlled_mesh_respects_workbench_local_size():
+    model = B.new_model("3D", ["spf"], "stationary")
+    geometry = model.component.child("geometry")
+    model.create("geom.block", geometry, w="0.02", d="0.006", h="0.006")
+    mesh_node = model.component.child("mesh")
+    face, = build_geometry(model, display=False).select("boundary", xmax=1e-9)
+    before = build_mesh(model)
+    local = model.create("mesh.size", mesh_node, scope="boundary", mode="custom", hmax="0.0004")
+    local.selection.level = "boundary"
+    local.selection.entities = [face]
+    local.meta["assignment"] = {"named": None}
+    after = build_mesh(model)
+    assert mesh_node.get("sequence") == "physics"
+    assert sum(len(conn) for _, conn in after.bnd[face]) > sum(len(conn) for _, conn in before.bnd[face])
+
+
 def test_electropolishing_kpis_and_default_plots_track_levelling(elmer):
     """Built-in cd.es1.Ra, cd.es1.Rq, cd.es1.Rz, cd.es1.iavg, cd.es1.unif evaluate directly on
     the electropolishing example, match exact sine roughness at t=0, and show Ra/Rz decreasing over time."""

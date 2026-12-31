@@ -160,7 +160,8 @@ def prepare(root, model, state, fds):
     is_tetrahedral = model.component.get("sdim") == "3D"
     if not is_tetrahedral or spacing:
         mesh.props["sequence"] = "user" if grid or spacing else "physics"
-    size = mesh.child("mesh.size")
+    size = next((node for node in mesh.children
+                 if node.kind == "mesh.size" and node.get("scope", "entire") == "entire"), None)
     if size and not is_tetrahedral:
         size.enabled = False
     if grid:

@@ -4966,6 +4966,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                 parameters={snap.parameters}
                 actions={actions}
                 navigate={(id, field) => go(id, undefined, field)}
+                sizeNativeWall={boundary => {
+                  const existing = info.rows?.find(row => row.kind === 'local.size' && !row.review
+                    && row.selection?.level === 'boundary' && row.selection.entities.length === 1
+                    && row.selection.entities[0] === boundary)
+                  route({ area: 'Mesh', input: 'local.size', node: existing?.node, wallToRefine: boundary })
+                }}
                 pick={set}
                 reviewed={reviewed}
                 building={!!attempt}

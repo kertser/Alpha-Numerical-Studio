@@ -197,7 +197,7 @@ export type Info = {
   }>
   mesh?: string
   mesh_issue?: string
-  solver?: { profile: string; binary: string; openmp_threads: number; processes?: number }
+  solver?: { solver?: string; profile: string; binary: string; openmp_threads: number; processes?: number }
   component: string
   study?: string
   assignments: Spec[]
@@ -358,6 +358,7 @@ type Props = {
   parameters: SymbolRow[]
   actions: Action[]
   navigate: (id: string, field?: string) => void
+  sizeNativeWall: (boundary: number) => void
   pick: (level: Target | 'object', ids: number[]) => void
   reviewed: boolean
   building: boolean
@@ -416,6 +417,7 @@ export type Context = {
   family?: string
   node?: string
   field?: string
+  wallToRefine?: number
 }
 
 const archiveDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
@@ -584,6 +586,7 @@ export function Science({
   parameters,
   actions,
   navigate,
+  sizeNativeWall,
   pick,
   reviewed,
   building,
@@ -817,11 +820,15 @@ export function Science({
     const variant = spec.variants?.find((v) => v.key === requested)
     if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields,
       level: variant.level === null ? undefined : variant.level ?? spec.level }
+    const wall = spec.kind === 'local.size' && context.input === 'local.size'
+      && context.wallToRefine !== undefined && info.targets.boundary.includes(context.wallToRefine)
+      ? context.wallToRefine : undefined
     if (spec.kind === 'local.size')
       spec = {
         ...spec,
         level:
           row?.selection?.level ||
+          (wall !== undefined ? 'boundary' : undefined) ||
           (domains ? 'domain' : undefined) ||
           (reviewed && picked.length && level in info.targets ? (level as Target) : 'domain'),
       }
@@ -868,7 +875,8 @@ export function Science({
             (id) => !info.rows.some((r) => r.kind === 'material' && r.selection?.entities.includes(id)),
           )
         : []
-    const ids = domains ?? row?.selection?.entities ?? (unassigned.length === 1 ? unassigned : selected)
+    const ids = domains ?? row?.selection?.entities ?? (wall !== undefined ? [wall] :
+      unassigned.length === 1 ? unassigned : selected)
     write(ids.join(', '))
     if (spec.level && reviewed) pick(spec.level, ids)
     fail('')
@@ -1945,8 +1953,8 @@ export function Science({
                           </select>
                         </label>
                         <small>
-                          Smallest requested size wins. Global minimum and maximum still apply. Rebuild to
-                          see changes.
+                          Smallest requested size wins. Global minimum and maximum still apply.{' '}
+                          {info.solver?.solver === 'openfoam' && !planar ? 'Compute in Study to check the refined mesh.' : 'Rebuild to see changes.'}
                         </small>
                       </>
                     )}
@@ -3235,7 +3243,12 @@ export function Science({
                         )}
                         {inResults && result.foam.wall && result.source && (
                           <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}
-                            onAnalyze={onAnalyze} />
+                            onAnalyze={onAnalyze}
+                            onRefine={!locked && !running && !planar && info.ready && !building && !!info.inventory &&
+                              info.solver?.solver === 'openfoam' && job.intent.topology === info.inventory &&
+                              job.intent.component === info.component ? boundary => {
+                                if (info.targets.boundary.includes(boundary)) sizeNativeWall(boundary)
+                              } : undefined} />
                         )}
                       </PropertySection>
                     )}

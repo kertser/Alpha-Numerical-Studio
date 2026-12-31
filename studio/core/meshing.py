@@ -264,35 +264,39 @@ class Mesher:
             dists = []
             mapped = []
             layers_bl = []
-            if mn.get("sequence") == "user":
-                for ch in mn.children:
-                    if not ch.enabled:
-                        continue
-                    if ch.kind == "mesh.size":
-                        if ch.get("mode") == "custom":
-                            h1 = gb.L(ch, "hmax")
-                            h0 = gb.L(ch, "hmin")
-                            hc = gb.N(ch, "hcurve")
-                            if ch.get("scope", "entire") == "entire":
-                                hnarrow = gb.N(ch, "hnarrow") if "hnarrow" in ch.props else hnarrow
-                                hgrad = gb.N(ch, "hgrad") if "hgrad" in ch.props else hgrad
-                        else:
-                            p = _preset(ch.get("preset", NORMAL))
-                            h1, h0, hc = p[1] * L, p[2] * L, p[4]
+            retain_boundary_extension = mn.get("sequence") != "user" and not local
+            # A Workbench local size is explicit even when the global sizing
+            # is physics-controlled. Keep the physics preset for the rest.
+            for ch in mn.children:
+                assigned_size = (ch.kind == "mesh.size" and ch.get("scope", "entire") != "entire"
+                                 and ch.meta.get("assignment"))
+                if not ch.enabled or (mn.get("sequence") != "user" and not assigned_size):
+                    continue
+                if ch.kind == "mesh.size":
+                    if ch.get("mode") == "custom":
+                        h1 = gb.L(ch, "hmax")
+                        h0 = gb.L(ch, "hmin")
+                        hc = gb.N(ch, "hcurve")
                         if ch.get("scope", "entire") == "entire":
-                            hmax, hmin, hcurve = h1, h0, hc
-                            if ch.get("mode") != "custom":
-                                hnarrow, hgrad = _preset(ch.get("preset", NORMAL))[5], _preset(ch.get("preset", NORMAL))[3]
-                        else:
-                            local.append((ch.get("scope"), ch.selection, h1))
-                    elif ch.kind == "mesh.fquad":
-                        recombine = True
-                    elif ch.kind == "mesh.mapped":
-                        mapped.append(ch.selection)
-                    elif ch.kind == "mesh.distribution":
-                        dists.append((ch.selection, int(ch.get("n", 10)), ch))
-                    elif ch.kind == "mesh.bl":
-                        layers_bl.append(ch)
+                            hnarrow = gb.N(ch, "hnarrow") if "hnarrow" in ch.props else hnarrow
+                            hgrad = gb.N(ch, "hgrad") if "hgrad" in ch.props else hgrad
+                    else:
+                        p = _preset(ch.get("preset", NORMAL))
+                        h1, h0, hc = p[1] * L, p[2] * L, p[4]
+                    if ch.get("scope", "entire") == "entire":
+                        hmax, hmin, hcurve = h1, h0, hc
+                        if ch.get("mode") != "custom":
+                            hnarrow, hgrad = _preset(ch.get("preset", NORMAL))[5], _preset(ch.get("preset", NORMAL))[3]
+                    else:
+                        local.append((ch.get("scope"), ch.selection, h1))
+                elif ch.kind == "mesh.fquad":
+                    recombine = True
+                elif ch.kind == "mesh.mapped":
+                    mapped.append(ch.selection)
+                elif ch.kind == "mesh.distribution":
+                    dists.append((ch.selection, int(ch.get("n", 10)), ch))
+                elif ch.kind == "mesh.bl":
+                    layers_bl.append(ch)
             if layers_bl and (sd != 2 or mn.get("mesher", "gmsh") == "elmergrid"):
                 raise GeometryError(f"{layers_bl[0].label}: boundary layers are available for Gmsh meshes of 2D and "
                                     "2D axisymmetric models")
@@ -373,7 +377,8 @@ class Mesher:
                 fmin = gmsh.model.mesh.field.add("Min")
                 gmsh.model.mesh.field.setNumbers(fmin, "FieldsList", fields)
                 gmsh.model.mesh.field.setAsBackgroundMesh(fmin)
-                gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
+                if not retain_boundary_extension or point_h:
+                    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
             for sel, n, dn in dists:
                 if sel is None:
                     continue

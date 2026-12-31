@@ -785,6 +785,17 @@ def record_native_face_ranges(rows):
         "The OpenFOAM local sizing round trip remains open.")
 
 
+def record_native_wall_refinement(rows):
+    row = rows["register:M3"]
+    row["implementation"] += ["studio/core/meshing.py", "web/src/WallDiagnostics.tsx"]
+    row["scientific"] += " and tests/test_phase2_meshing_and_kpis.py::test_physics_controlled_mesh_respects_workbench_local_size"
+    row["interaction"] += " and experiments/p3d/design-review/native-wall-sizing.png"
+    row["limitation"] = row["limitation"].replace(
+        "The OpenFOAM local sizing round trip remains open.",
+        "Native 3D wall diagnostics can open Local size on a compatible current component and topology. "
+        "Automatic global sizing honors scoped sizes. A native pre-solve mesh check and automatic before/after reference remain open.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -1994,6 +2005,7 @@ def inventory(main, extended, baseline):
     record_mesh_comparison(ledger["rows"])
     record_native_face_inspector(ledger["rows"])
     record_native_face_ranges(ledger["rows"])
+    record_native_wall_refinement(ledger["rows"])
     record_mesh_rebuild_reference(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
