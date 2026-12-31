@@ -510,7 +510,8 @@ function Locations({
   const canCompare = dataset?.quantity.configuration === 'undeformed' &&
     ['stationary', 'time'].includes(dataset.quantity.study) && field.coordinates === 'Cartesian' &&
     field.association === 'point' && !field.layout?.startsWith('Elmer fluid domain') &&
-    ['temperature', 'displacement', 'stress', 'small_strain', 'deflection', 'velocity', 'concentration'].includes(field.name)
+    ['temperature', 'displacement', 'stress', 'small_strain', 'deflection', 'velocity', 'concentration',
+      'concentration_c2'].includes(field.name)
   const item = { field: fieldIdentity(field), name: selected }
   const pinned = shortcuts?.fieldPreferences.pinned.some(x => sameChoice(x, item))
   const ends = ['minimum', 'maximum'] as const

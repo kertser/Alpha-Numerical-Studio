@@ -1875,6 +1875,19 @@ def record_independent_species(rows):
         )
 
 
+def record_species_comparison(rows):
+    for key in ("node:physics.tds", "register:L8"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([
+            *row["implementation"], "studio/engineering/analyses.py", "web/src/AnalysisWorkbench.tsx",
+        ]))
+        row["scientific"] = (row["scientific"] or "") + " and experiments/p3d/test_species.py::test_independent_dissolved_species"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/species-difference-compact.png")
+        row["limitation"] += (" Concentration references require the same authored species identity in both archives. "
+                              "The second species supports signed nodal differences on an identical Cartesian mesh.")
+
+
 def record_revolved_cell(rows):
     for key in ("node:physics.cd", "node:cd.es", "node:cd.pot", "node:cd.elyte",
                 "feature:cd.es", "feature:cd.pot", "feature:cd.elyte"):
@@ -2498,6 +2511,7 @@ def inventory(main, extended, baseline):
     record_thermal_schedules(ledger["rows"])
     record_species_schedules(ledger["rows"])
     record_independent_species(ledger["rows"])
+    record_species_comparison(ledger["rows"])
     return ledger
 
 

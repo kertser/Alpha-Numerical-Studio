@@ -740,7 +740,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   !lines?.phasor && displayField.field !== displayField.name && displayField.name]
                   .filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {difference ? <>
-                  <EngineeringField label="Solution B" stacked hint="The map shows B − A at each node of the shared mesh.">
+                  <EngineeringField label="Solution B" stacked hint={
+                    ['concentration', 'concentration_c2'].includes(difference.source.field)
+                      ? 'Compare the same dissolved species at each node of the shared mesh.'
+                      : 'The map shows B − A at each node of the shared mesh.'
+                  }>
                     <select required value={currentReference?.run || ''} disabled={!available.length}
                       onChange={event => change({ ...difference,
                         reference: available.find(entry => entry.source.run === event.target.value)?.source })}>
@@ -1605,7 +1609,7 @@ function NumericalTable({ table, active, choose }: {
   return (
     <div ref={container} className="analysis-table" role="region" tabIndex={0} aria-label="Numerical result table">
       <table>
-        <thead><tr>{table.headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
+        <thead><tr>{table.headings.map((heading) => <th key={heading} scope="col">{displayUnit(heading)}</th>)}</tr></thead>
         <tbody>
           {table.rows.map((row, index) => (
             <tr key={index} aria-current={index === active ? 'true' : undefined}>

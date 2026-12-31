@@ -93,6 +93,22 @@ def test_independent_dissolved_species(tmp_path, dimension):
             archived_after = a.call("run", run=job["run"])["result"]
             assert archived_after["fields"] == archived["fields"]
 
+            def source(packet, field):
+                return dict(run=packet["run"], revision=packet["revision"], artifact=packet["result"]["source"]["artifact"],
+                            mesh=field["mesh"], field=field["name"], name=field["name"], checksum=field["hash"], derived=False)
+
+            initial_c2 = source(job, archived["fields"][1])
+            isolated_c2 = source(isolated, isolated_field)
+            references = a.call("analysis-references", source=initial_c2, identical_mesh=True)["references"]
+            assert [row["source"] for row in references] == [isolated_c2]
+            same = a.call("evaluate-analysis", spec=dict(kind="field-difference", source=initial_c2, reference=isolated_c2))
+            assert same["minimum"]["value"] == same["maximum"]["value"] == 0
+            initial_c = source(job, archived["fields"][0])
+            promoted_c = source(remaining, remaining_field)
+            assert a.call("analysis-references", source=initial_c, identical_mesh=True)["references"] == []
+            with pytest.raises(Error, match="analysis-comparison-basis"):
+                a.call("evaluate-analysis", spec=dict(kind="field-difference", source=initial_c, reference=promoted_c))
+
 
 def test_diffusion(tmp_path):
     project = tmp_path/"channel"

@@ -87,7 +87,7 @@ def comparison_frame(quantity):
 
 
 DIFFERENCE_FIELDS = frozenset(("temperature", "displacement", "stress", "small_strain", "deflection",
-                               "velocity", "concentration"))
+                               "velocity", *fields.SPECIES_FIELDS.values()))
 
 
 def comparison_basis(db, result, intent, address, *, identical_mesh=False):
@@ -95,7 +95,7 @@ def comparison_basis(db, result, intent, address, *, identical_mesh=False):
     quantity = source["quantity"]
     # Only quantities with a shared physical reference can be compared here.
     # Pressure can depend on the run's gauge datum. Modal amplitudes are arbitrary.
-    allowed = ("temperature", "displacement", "stress", "strain", "velocity", "concentration",
+    allowed = ("temperature", "displacement", "stress", "strain", "velocity", *fields.SPECIES_FIELDS.values(),
                "kinetic_energy", "dissipation_rate", "flux_density", "deflection", *DROPS, *RECOVERED)
     fluid = fields.is_fluid_field(field)
     require(field["name"] in allowed
@@ -111,6 +111,14 @@ def comparison_basis(db, result, intent, address, *, identical_mesh=False):
     require(component_id and field.get("component") == component_id, "analysis-comparison-basis")
     component = domain.resolve(model, state["ids"], component_id)
     require(component.kind == "component", "analysis-comparison-basis")
+    species_id = None
+    if field["name"] in fields.SPECIES_FIELDS.values():
+        # A concentration symbol can be reused after an interface is removed.
+        # Bind it to the interface ID in this archived model revision.
+        owners = [node for node in component.children if node.kind == "physics.tds" and node.enabled
+                  and fields.SPECIES_FIELDS.get(node.get("species", "c")) == field["name"]]
+        require(len(owners) == 1, "analysis-comparison-basis")
+        species_id = state["ids"][owners[0].tag]
     if identical_mesh:
         require(field["name"] in DIFFERENCE_FIELDS and fields.fixed_snapshot(source)
                 and field["association"] == "point" and fields.selection(field) == "all domains"
@@ -131,7 +139,7 @@ def comparison_basis(db, result, intent, address, *, identical_mesh=False):
                 component=(intent["study"], component_id, (intent.get("profile") or {}).get("solver"),
                            component.get("sdim"), (solid.get("nlgeom"), solid.get("plane")) if solid else None),
                 field=(field["name"], field["unit"], field["association"], field.get("layout"),
-                       tuple(field["components"])),
+                       tuple(field["components"]), species_id),
                 fluid_scope=fluid_scope, mesh=address.mesh if identical_mesh else None)
 
 
