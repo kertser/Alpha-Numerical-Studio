@@ -58,6 +58,22 @@ test('flow lessons select native cells and signed recovered curl only on a compa
   assert.equal(signed.spec.source.derived, true)
 })
 
+test('the pin insert resolves the centre wall from the selected archive', () => {
+  const fields = [{name:'velocity', unit:'m/s', dimension:3}]
+  const centre = {boundary:12, label:'Renamed pin', measure:.000046,
+    shear_Pa:{maximum_at_m:[.0202,.0009,.003]}}
+  const upstream = {boundary:10, label:'Centre pin', measure:.000046,
+    shear_Pa:{maximum_at_m:[.012,.003,.003]}}
+  const load = (boundaries) => tutorialAnalyses('pin-insert', {fields, foam:{cell_hash:'cells',
+    wall:{status:'available', measure_unit:'m^2', boundaries}}}, 'run', 'archive', 13)
+  const [section, friction] = load([upstream, centre])
+  assert.equal(section.spec.view.percent, 50)
+  assert.deepEqual(friction.spec, {kind:'wall', source:{ run:'run', artifact:'archive', revision:13 },
+    boundary:12, quantity:'skin_friction', reference_speed_m_s:.006})
+  assert.equal(load([upstream]).length, 1)
+  assert.equal(load([centre, {...centre, boundary:13}]).length, 1)
+})
+
 test('metering sleeve pairs the axial component with pressure on the selected mesh', () => {
   const fields = [{name: 'velocity', mesh: 'grid', hash: 'v', dimension: 2, association: 'point',
     components: ['x', 'y'], unit: 'm/s'}]

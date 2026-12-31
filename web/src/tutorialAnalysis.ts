@@ -1,6 +1,7 @@
 import type { ProfileAnalysis } from '../../experiments/p2/contracts'
 import type { Dataset } from './Dataset'
 import type { AnalysisDraft } from './AnalysisWorkbench'
+import type { WallReport } from './WallDiagnostics'
 
 type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'phasor' | 'count' | 'arc'> & {
   title: string
@@ -69,7 +70,9 @@ const templates = new Map<string, Template>([
 
 // The lesson provides editable coordinates only. Source identity, component
 // availability and checksums always come from the selected archived dataset.
-export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_hash?: string } }, run: string, artifact: string,
+export function tutorialAnalysis(id: string, data: Dataset & {
+  foam?: { cell_hash?: string; wall?: WallReport }
+}, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
   if (id === 'ion-throat' && !historyAxis) {
     const c = data.fields?.find(f => f.name === 'concentration' && f.dimension === 2 &&
@@ -81,12 +84,13 @@ export function tutorialAnalysis(id: string, data: Dataset & { foam?: { cell_has
         source: { run, artifact, revision, field: c.name, name: c.name, mesh: c.mesh, checksum: c.hash, derived: false } },
     }
   }
-  if (id === 'flow-cell' && !historyAxis && data.foam?.cell_hash &&
+  if ((id === 'flow-cell' || id === 'pin-insert') && !historyAxis && data.foam?.cell_hash &&
       data.fields?.some(f => f.name === 'velocity' && f.unit === 'm/s' && f.dimension === 3)) {
+    const insert = id === 'pin-insert'
     return {
-      title: 'Twin passages',
+      title: insert ? 'Pin passage · speed and pressure' : 'Twin passages',
       spec: { kind: 'cells', source: { run, artifact, revision },
-        expressions: ['speed', 'curl_z', 'shear_rate', 'p'],
+        expressions: insert ? ['speed', 'p', 'shear_rate'] : ['speed', 'curl_z', 'shear_rate', 'p'],
         view: { index: 0, normal: 2, percent: 50, palette: 'Viridis', edges: false } },
     }
   }
@@ -151,6 +155,20 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'pin-insert' && spec.kind === 'cells') {
+    const wall = args[1].foam?.wall
+    const candidates = wall?.status === 'available' && wall.measure_unit === 'm^2' ? wall.boundaries.filter(boundary => {
+      const [x,y,z] = boundary.shear_Pa.maximum_at_m
+      const radius = Math.hypot(x-.021, y)
+      return radius >= .0008 && radius <= .0017 && z > 0 && z < .006
+        && boundary.measure > .00003 && boundary.measure < .00007
+    }) : []
+    return candidates.length === 1 ? [main, {
+      title: 'Centre pin friction',
+      spec: { kind: 'wall', source: spec.source, boundary: candidates[0].boundary,
+        quantity: 'skin_friction', reference_speed_m_s: .006 },
+    }] : [main]
+  }
   if (args[0] === 'cyclone' && spec.kind === 'profile') {
     const source = spec.source
     return [main, ...[6, 4].map((radius): AnalysisDraft => ({

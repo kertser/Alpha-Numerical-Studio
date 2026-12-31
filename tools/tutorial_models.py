@@ -336,6 +336,26 @@ TUTORIALS = {
          "Refine the maximum mesh size from 2 to 1.65 mm and compare the mixed outlet temperature and heat balance."),
         "conjugate-plate", "Advanced", "Engineering tutorials",
     ),
+    "pin-insert": Tutorial(
+        "Staggered-pin coolant insert", "Single-Phase Flow", "Stationary · OpenFOAM Foundation 14", 18,
+        "Estimate the hydraulic loss of a machined cooling insert. Water enters a tapered passage, "
+        "splits between five staggered pins and converges into the outlet. Inspect the local wall friction "
+        "and the hydraulic balance. The study assumes constant properties and does not include heating.",
+        "At a 6 mm/s inlet speed the flow is 12.96 mL/min. Expect about 0.21 Pa pressure drop at a "
+        "1.05 mm target cell size. The 1.55 mm mesh gives about 0.19 Pa. The centre pin's mean skin-friction "
+        "magnitude rises from about 0.21 to 0.25 on refinement with the same reference speed.",
+        ("Inspect the tapered entry, staggered pins and return in the XY plane. The pin radius and "
+         "pitch are parameters. Predict where the fluid will accelerate.",
+         "In Study select OpenFOAM Foundation 14, confirm a maximum mesh size of 0.00105 m and compute. "
+         "Read the inlet and outlet fluxes and their signed balance in Results.",
+         "Open Pin passage · speed and pressure. The middle-depth XY section uses original cell values. "
+         "Compare the acceleration beside the pins with the slower flow between rows.",
+         "Open Centre pin friction. Inspect its original boundary triangles and locate the maximum. "
+         "The reference speed is 6 mm/s. This compares shear using the inlet dynamic pressure.",
+         "Set Maximum mesh size to 0.00155 m and compute again. Compare the pressure drop and centre pin "
+         "mean against the finer archive. The mass balance alone does not demonstrate spatial convergence."),
+        "pin-insert", "Intermediate", "Engineering tutorials",
+    ),
     "cyclone": Tutorial(
         "Swirl and impaction in a cyclone", "Laminar Flow and Particle Tracking", "Stationary", 25,
         "Follow air through a tangential feed, a tapered chamber and a recessed axial outlet. "
@@ -787,7 +807,7 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall",
+    "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
 }
 
 TOPICS = {
@@ -795,7 +815,7 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone", "conjugate-plate"),
+                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
@@ -854,6 +874,7 @@ def author(service, key):
         "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
         "conjugate-plate": ("spf", .036, .022, .004),
+        "pin-insert": ("spf", .044, .014, .006),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "cyclone": ("spf", .044, .020, .052),
@@ -975,6 +996,25 @@ def author(service, key):
               "Paired rails")
         named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="plateDepth")),
               "Machined finger")
+    elif key == "pin-insert":
+        edit("parameters", rows=[dict(name=name, expr=expr) for name, expr in (
+            ("portHalf", "3[mm]"), ("chamberHalf", "7[mm]"), ("waterDepth", "6[mm]"),
+            ("pinRadius", "1.25[mm]"), ("pinOffset", "2.8[mm]"), ("inflow", "6[mm/s]"))])
+
+        def feature(kind, label, **fields):
+            return named(edit("insert", parent=geom, kind="geom."+kind, fields=fields), label)
+
+        plane = feature("workplane", "Manifold sketch", plane="xy")
+        outline([(0,"-portHalf"), (6,"-portHalf"), (11,"-chamberHalf"), (33,"-chamberHalf"),
+                 (38,"-portHalf"), (44,"-portHalf"), (44,"portHalf"), (38,"portHalf"),
+                 (33,"chamberHalf"), (11,"chamberHalf"), (6,"portHalf"), (0,"portHalf")],
+                plane, "Tapered coolant passage")
+        passage = feature("extrude", "Passage blank", input=[plane], dist="waterDepth")
+        pins = [feature("cylinder", label, x=f"{x}[mm]", y=y, z="-1[mm]",
+                        h="waterDepth+2[mm]", r="pinRadius") for label,x,y in (
+            ("Upstream pin A", 13, "-pinOffset"), ("Upstream pin B", 13, "pinOffset"), ("Centre pin", 21, "0[mm]"),
+            ("Downstream pin A", 29, "-pinOffset"), ("Downstream pin B", 29, "pinOffset"))]
+        feature("difference", "Coolant volume around pins", input=[passage], tools=pins)
     elif key == "conjugate-plate":
         edit("parameters", rows=[dict(name="waterDepth", expr="4[mm]"), dict(name="finH", expr="2.6[mm]"),
                                  dict(name="flowSpeed", expr="8[mm/s]"), dict(name="bottomFlux", expr="1800[W/m^2]")])
@@ -1417,6 +1457,17 @@ def author(service, key):
         assign("acpr.swr", sphere, x0="0", y0="0", z0="0")
         assign("acpr.efc", sphere, px="0", py="0", pz="2[m]")
         edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (400, 700, 1000)])
+    elif key == "pin-insert":
+        centre = [face["number"] for face in build["entities"]["boundary"]
+                  if abs((face["bounds"][0]+face["bounds"][3])/2-.021) < 1e-9
+                  and abs(face["bounds"][1]+face["bounds"][4]) < 1e-9
+                  and face["bounds"][5]-face["bounds"][2] > .0059]
+        require(len(centre) == 1, "tutorial-topology")
+        named(assign("material", [1], library="Water, liquid"), "Coolant")
+        named(assign("spf.inlet", left, U0="inflow"), "Supply port")
+        named(assign("spf.outlet", right, p0="0[Pa]"), "Return port")
+        named(assign("spf.wall", centre, "noslip"), "Centre pin")
+        edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.00105)
     elif key == "conjugate-plate":
         assign("mp.nitf", water, "conjugate")
         named(assign("material", water, library="Water, liquid"), "Coolant")
@@ -1658,7 +1709,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
     elif key == "cyclone":
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
-    elif interface != "optics" and key != "flow-cell":
+    elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "bracket": .002, "silencer": .009, "copper-link": .0015}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")

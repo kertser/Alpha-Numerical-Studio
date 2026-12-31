@@ -35,3 +35,5 @@ Isolate internal or exterior OpenFOAM faces by an angle or skewness range. Pick 
 Assign a discrete line spectrum or sampled spectral density to each optical source. Inspect and export the archived source powers by wavelength or band.
 
 Evaluate wall friction velocity and skin-friction magnitude on archived Foundation results. Save the chosen reference speed with the analysis.
+
+The staggered-pin coolant insert lesson compares hydraulic loss and wall friction on two native meshes. It includes an editable tapered passage, five parametric pins and ready-to-open cell and wall views.

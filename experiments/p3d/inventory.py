@@ -445,6 +445,18 @@ def record_wall_friction(rows):
                               "retain the speed and source, and averages use the native face measures.")
 
 
+def record_pin_insert_lesson(rows):
+    for key in ("node:physics.spf", "node:spf.wall", "register:M3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pin_insert"
+        row["interaction"] += " and experiments/p3d/design-review/pin-insert-gallery.png"
+        row["limitation"] += (" The staggered-pin insert lesson uses an editable tapered flow volume "
+                              "and a Foundation 14 laminar hydraulic study on two meshes. "
+                              "It opens native cell sections and an archived wall-friction analysis.")
+
+
 def record_illustrated_reports(rows):
     row = rows["node:export.report"]
     row["implementation"] += ["web/src/analysisFigures.tsx", "web/src/AnalysisWorkbench.tsx"]
@@ -2002,6 +2014,7 @@ def inventory(main, extended, baseline):
     record_native_wall_results(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
+    record_pin_insert_lesson(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])
     record_saved_plot_views(ledger["rows"])

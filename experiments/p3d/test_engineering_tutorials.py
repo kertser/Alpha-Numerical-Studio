@@ -867,6 +867,49 @@ def verify_conjugate_plate(editor, job):
     assert path["samples"][0]["value"] > path["samples"][-1]["value"] + 1.5
 
 
+def test_pin_insert(tmp_path):
+    from studio.engineering import foam
+
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    folder = tmp_path / "pin-insert"
+    values = []
+    with Service.blank(folder) as service:
+        author(service, "pin-insert")
+        a = Author(service)
+        study = a.science()["study"]
+        for size in (.00105, .00155):
+            if values:
+                a.edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=size)
+            job = run_job(a, "solve-foam", study=study)
+            result = a.call("run", run=job["run"])["result"]
+            report = result["foam"]
+            assert report["mesh_check"]["status"] == "passed"
+            balance = report["flow_balance"]
+            assert balance["unit"] == "m^3/s"
+            np.testing.assert_allclose([port["outward"] for port in balance["boundaries"]],
+                                       [-2.16e-7, 2.16e-7], rtol=1e-6)
+            assert abs(balance["net_outward"]) < 1e-12
+            address = {k: result["source"][k] for k in ("run", "revision", "artifact")}
+            cut = a.call("evaluate-analysis", spec=dict(kind="cells", source=address, expressions=["speed", "p"],
+                         view=dict(index=0, normal=2, percent=50, palette="Viridis", edges=False)))["cells"]
+            assert cut["section"]["polygons"] and cut["rows"][0]["maximum"]["value"] > .006
+            wall = next(row for row in report["wall"]["boundaries"] if row["label"] == "Centre pin")
+            assert wall["measure"] == pytest.approx(2*np.pi*.00125*.006, rel=.06)
+            friction = a.call("evaluate-analysis", spec=dict(kind="wall", source=address, boundary=wall["boundary"],
+                              quantity="skin_friction", reference_speed_m_s=.006))
+            assert friction["mesh"] and friction["count"] == wall["faces"]
+            triangles = np.asarray(friction["mesh"]["faces"])[:, 1:]
+            xyz = np.asarray(friction["mesh"]["points"])[triangles]
+            triangulated_area = np.linalg.norm(np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0]), axis=1).sum()/2
+            assert wall["measure"] == pytest.approx(triangulated_area, rel=1e-12)
+            values.append((report["cells"], balance["pressure_drop_Pa"], friction["statistics"]["mean"]))
+    fine, coarse = values
+    assert 0 < coarse[0] < fine[0] < 20000
+    np.testing.assert_allclose([fine[1], coarse[1]], [.21192, .18950], rtol=.045)
+    np.testing.assert_allclose([fine[2], coarse[2]], [.24554, .21487], rtol=.07)
+
+
 def test_conjugate_plate(tmp_path):
     with Service.blank(tmp_path / "conjugate-plate") as service:
         author(service, "conjugate-plate")
