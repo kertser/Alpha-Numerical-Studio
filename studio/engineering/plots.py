@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from . import fields, jobs
-from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, isosurface_levels, section_positions
+from .contracts import NodalStatistics, PlotAddress, PlotHistory, decode, digest, encode, require, isosurface_levels, section_planes
 from .storage import event
 
 
@@ -26,9 +26,10 @@ def validate(display):
                 "invalid-plot-camera")
     try:
         if display.plane:
-            if display.plane.additional is not None:
+            if display.plane.additional is not None or display.plane.additionalNormals is not None:
                 require(display.plane.level is None and display.flow is None, "invalid-plane")
-                section_positions(display.plane.position, display.plane.additional)
+                section_planes(display.plane.normal, display.plane.position, display.plane.additional,
+                               display.plane.additionalNormals)
             if display.plane.level is not None or display.plane.additionalLevels:
                 require(not display.plane.contours, "invalid-isosurface")
                 isosurface_levels(display.plane.level, display.plane.additionalLevels)
@@ -70,11 +71,12 @@ def saved_definition(db, project, plot, version):
 
 
 def plot_summary(plot, version, address, display):
+    plane = display.get("plane") or {}
     representation = ("Volume rendering" if display.get("volume") else
-                      "Isosurfaces" if (display.get("plane") or {}).get("additionalLevels") else
-                      "Isosurface" if (display.get("plane") or {}).get("level") is not None else
-                      "Parallel sections" if (display.get("plane") or {}).get("additional") else
-                      "Section" if display.get("plane") else "Deformed surface" if display.get("deformation") else "Surface")
+                      "Isosurfaces" if plane.get("additionalLevels") else
+                      "Isosurface" if plane.get("level") is not None else
+                      ("Sections" if plane.get("additionalNormals") else "Parallel sections") if plane.get("additional") else
+                      "Section" if plane else "Deformed surface" if display.get("deformation") else "Surface")
     return dict(plot=plot, version=version, title=display.get("title"), run=address["run"],
                 revision=address["revision"], field=address["field"], name=address["name"], representation=representation)
 

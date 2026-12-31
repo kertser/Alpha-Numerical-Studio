@@ -148,10 +148,10 @@ def isolines(xyz, temp, tri, count):
     return np.concatenate(vertices), np.concatenate(samples)
 
 
-def parallel_sections(topo, values, normal, positions, domain):
+def scalar_sections(topo, values, sections, domain):
     """Build all sections on one nodal field, retaining each plane's own measure."""
     def planes():
-        for position in positions:
+        for normal, position in sections:
             *geometry, stats = cut(topo, values, normal, position, domain=domain)
             yield (*geometry, dict(stats, position=position))
     return combine_surfaces(planes())

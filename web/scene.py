@@ -16,11 +16,11 @@ from studio.engineering.service import Service
 from studio.engineering.storage import load
 
 
-from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, parallel_sections, planar_blocks
+from .projections import QUALITY_MODES, cut, isolines, isosurfaces, metrics, scalar_sections, planar_blocks
 from .volume import sample_volume
 from pydantic import Field
 from studio.engineering.contracts import (AnalysisField, DifferenceAnalysis, TemporalFieldAnalysis, TemporalWindow, Record, Deformation, Key, NodalStatistics,
-                                          isosurface_levels, section_positions)
+                                          Point3, isosurface_levels, section_planes)
 
 
 class Cut(Record):
@@ -29,6 +29,7 @@ class Cut(Record):
     normal: list[float] = Field(min_length=3, max_length=3)
     position: float = Field(gt=0, lt=1)
     additional: list[float] | None = Field(default=None, min_length=1, max_length=2)
+    additionalNormals: list[Point3 | None] | None = Field(default=None, min_length=1, max_length=2)
     contours: int = Field(default=0, ge=0, le=12)
     outline: bool = False
 
@@ -238,11 +239,11 @@ def render_data(service: Service, request: Scene) -> bytes:
         require(request.run and request.artifact and not (request.build or request.optical or request.cut or
                 request.metric or request.mirrored or request.deformation or request.sweep_review)
                 and request.worst is None, "volume-unavailable")
-    multiple = request.cut and request.cut.additional is not None
+    multiple = request.cut and (request.cut.additional is not None or request.cut.additionalNormals is not None)
     if multiple:
-        require(request.cut.level is None and all(0 < position < 1 for position in request.cut.additional)
-                and not request.metric, "invalid-plane")
-        positions = section_positions(request.cut.position, request.cut.additional)
+        require(request.cut.level is None and not request.metric, "invalid-plane")
+        planes = section_planes(request.cut.normal, request.cut.position, request.cut.additional,
+                                request.cut.additionalNormals)
     levels = None
     if request.cut and request.cut.additionalLevels is not None:
         require(not (multiple or request.metric or request.cut.contours), "invalid-isosurface")
@@ -506,7 +507,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                             field=vector["name"], checksum=vector["hash"], frame=request.frame)
                     vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
                 if multiple:
-                    xyz, tri, face, temp, info["sections"] = parallel_sections(topo, temp, c.normal, positions, region)
+                    xyz, tri, face, temp, info["sections"] = scalar_sections(topo, temp, planes, region)
                     info["section"] = {key: value for key, value in info["sections"][0].items()
                                        if key not in ("triangles", "position")}
                 elif levels:
@@ -643,7 +644,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                    + ("s" if levels else ""))
                                                   if request.cut and request.cut.level is not None else
                                                   "Scalar volume grid" if request.volume is not None else
-                                                  "Parallel sections" if multiple else
+                                                  ("Sections" if request.cut.additionalNormals else "Parallel sections") if multiple else
                                                   ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author
-from studio.engineering.contracts import Error, PlotDisplay, uid
+from studio.engineering.contracts import Error, PlotDisplay, section_planes, uid
 from studio.engineering.plots import validate
 from studio.engineering.service import Service
 
@@ -29,6 +29,10 @@ CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale
     (dict(limits=[-1e308, 1e308]), "invalid-range"),
     (dict(limits=[0, 1], palette="Blue–red", center=1), "invalid-center"),
     (dict(plane=dict(normal=[0, 0, 0], position=.5, contours=8, outline=True)), "invalid-plane"),
+    (dict(plane=dict(normal=[1, 0, 0], position=.25, additional=[.75], additionalNormals=[[-2, 0, 0]],
+                     contours=0, outline=True)), "duplicate-section"),
+    (dict(plane=dict(normal=[1, 0, 0], position=.25, additional=[.75], additionalNormals=[None, None],
+                     contours=0, outline=True)), "invalid-plane"),
 ])
 def test_invalid_display(options, reason):
     with pytest.raises(Error, match=reason):
@@ -36,7 +40,7 @@ def test_invalid_display(options, reason):
 
 
 def test_isosurfaces_keep_levels_areas_and_mesh_associations():
-    from web.projections import isosurfaces, parallel_sections
+    from web.projections import isosurfaces, scalar_sections
 
     points = np.vstack((np.zeros(3), np.eye(3)))
     grid = SimpleNamespace(celltypes=[10], cell_connectivity=np.arange(4), cell_data={"dom": [7]})
@@ -53,10 +57,19 @@ def test_isosurfaces_keep_levels_areas_and_mesh_associations():
     with pytest.raises(Error, match="invalid-isosurface"):
         isosurfaces(topology, values, [1, 0, 0], .5, [300, 330], None)
 
-    section_points, section_tri, _, _, sections = parallel_sections(topology, values, [1, 0, 0], offsets, None)
+    planes = [([1, 0, 0], position) for position in offsets]
+    section_points, section_tri, _, _, sections = scalar_sections(topology, values, planes, None)
     np.testing.assert_allclose(section_points[section_tri, 0], xyz[tri, 0])
     np.testing.assert_allclose([row["area"] for row in sections], [row["area"] for row in surfaces])
     assert [row["position"] for row in sections] == list(offsets)
+
+    planes = section_planes([1, 0, 0], .25, [.25, .25], [[0, 2, 0], [1, 1, 0]])
+    xyz, tri, _, _, sections = scalar_sections(topology, values, planes, None)
+    groups = np.split(tri, np.cumsum([section["triangles"] for section in sections[:-1]]))
+    for cells, (normal, _), section in zip(groups, planes, sections, strict=True):
+        np.testing.assert_allclose(xyz[cells] @ normal, section["offset"], rtol=0, atol=1e-14)
+    np.testing.assert_allclose([s["area"] for s in sections], [.28125, .28125, .1875 * np.sqrt(2)])
+    np.testing.assert_allclose([s["mean"] for s in sections], [300, 300, 295])
 
 
 def check_history(path):

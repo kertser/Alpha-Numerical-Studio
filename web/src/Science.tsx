@@ -4311,7 +4311,9 @@ export function AssetView({
           }
           if (!display.cut && !display.metric) surfaceEdges.current = style.edges
           const sectionsMoved = (options.cut?.additional || display.cut?.additional) &&
-            (String(options.cut?.additional) !== String(display.cut?.additional) || options.cut?.position !== display.cut?.position)
+            (String(options.cut?.additional) !== String(display.cut?.additional) ||
+             JSON.stringify(options.cut?.additionalNormals) !== JSON.stringify(display.cut?.additionalNormals) ||
+             options.cut?.position !== display.cut?.position)
           if (display.source && (options.cut?.normal.join() !== display.cut?.normal.join() ||
               sectionsMoved ||
               (options.cut?.level != null) !== (display.cut?.level != null))) {

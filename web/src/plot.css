@@ -135,6 +135,22 @@
 .frame-transfer { position: absolute; inset: 0; cursor: progress; }
 .frame-player fieldset { display: contents; }
 .plotControls input.section-distance { width: 10em; }
+.plotControls .section-orientation {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.plotControls input.section-component[type='number'] {
+  width: 5.5ch;
+  padding-inline: .4em;
+  appearance: textfield;
+}
+.plotControls input.section-component::-webkit-inner-spin-button,
+.plotControls input.section-component::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
 .plotControls input.iso-value[type='number'] {
   width: 13ch;
   font-variant-numeric: tabular-nums;

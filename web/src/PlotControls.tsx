@@ -133,11 +133,44 @@ export function PlotControls({
   const iso = layer.cut?.level
   const additional = draft.additional ?? []
   const sections = manifest?.sections
+  const [sectionOffsets, enterSectionOffsets] = useState<Record<number, string>>({})
   const canAddSection = fixedSnapshot(layer.source)
   function addSection() {
     const ends = [0, draft.position, ...additional, 1].sort((a, b) => a-b)
     const largest = ends.slice(1).reduce((index, end, i) => end - ends[i] > ends[index+1] - ends[index] ? i : index, 0)
-    apply({ ...draft, additional: [...additional, (ends[largest] + ends[largest+1]) / 2] })
+    apply({ ...draft, additional: [...additional, (ends[largest] + ends[largest+1]) / 2],
+      additionalNormals: draft.additionalNormals ? [...draft.additionalNormals, null] : undefined })
+  }
+  function editSectionNormal(index: number, normal: number[] | null) {
+    const normals = (draft.additionalNormals ?? additional.map(() => null)).slice()
+    normals[index] = normal
+    change({ ...draft, additionalNormals: normals.some(Boolean) ? normals : undefined })
+    clearSectionOffset(index)
+  }
+  function clearSectionOffset(index: number) {
+    enterSectionOffsets(current => {
+      const next = { ...current }
+      delete next[index]
+      return next
+    })
+  }
+  function additionalSpan(index: number) {
+    const original = manifest?.cut
+    const normal = draft.additionalNormals?.[index] ?? draft.normal
+    const rendered = original?.additionalNormals?.[index] ?? original?.normal
+    if (normal.join() === rendered?.join()) return sections?.[index+1]?.span_m
+  }
+  function applySections() {
+    const positions = additional.slice()
+    for (const [key, value] of Object.entries(sectionOffsets)) {
+      const index = Number(key)
+      const span = additionalSpan(index)
+      const position = span && sectionPosition(span, value.trim() ? Number(value) : NaN)
+      if (position === undefined)
+        return notify('Enter an interior distance for section ' + (index+2) + (span ? ' (' + span.map(short).join(' to ') + ' m).' : '.'))
+      positions[index] = position
+    }
+    apply({ ...draft, additional: positions })
   }
   const bounds = manifest?.volumeRange
   const [levelText, editLevel] = useState<string>()
@@ -147,7 +180,7 @@ export function PlotControls({
   const levelValue = (text: string) => text.trim() ? Number(text) : NaN
   function drawLevels(level: number, others: number[]) {
     apply({ ...draft, level, additionalLevels: others.length ? others : undefined,
-      additional: undefined, contours: 0, outline: iso == null || !!layer.cut?.outline })
+      additional: undefined, additionalNormals: undefined, contours: 0, outline: iso == null || !!layer.cut?.outline })
   }
   function addLevel() {
     if (!bounds) return
@@ -175,7 +208,7 @@ export function PlotControls({
     if (
       !c ||
       typeof c.position !== 'number' ||
-      Object.keys(c).some((k) => !['normal', 'position', 'additional', 'contours', 'outline', 'level', 'additionalLevels'].includes(k)) ||
+      Object.keys(c).some((k) => !['normal', 'position', 'additional', 'additionalNormals', 'contours', 'outline', 'level', 'additionalLevels'].includes(k)) ||
       !Array.isArray(c.normal) ||
       c.normal.length !== 3 ||
       !c.normal.every(Number.isFinite) ||
@@ -203,20 +236,33 @@ export function PlotControls({
         return
       }
     }
-    if (c.additional != null) {
+    if (c.additional != null || c.additionalNormals != null) {
       if (!canAddSection || c.level != null || !Array.isArray(c.additional) || c.additional.length < 1 || c.additional.length > 2 ||
           c.additional.some(position => !Number.isFinite(position) || !(position > 0 && position < 1))) {
         notify('Choose up to two additional positions inside the fixed mesh.')
         return
       }
-      const positions = [c.position, ...c.additional].sort((a, b) => a-b)
-      if (positions.some((position, i) => i > 0 && position-positions[i-1] <= 1e-6)) {
-        notify('Choose distinct section positions.')
+      const normals = c.additionalNormals
+      if (normals && (!Array.isArray(normals) || normals.length !== c.additional.length ||
+          normals.some(normal => normal !== null && (!Array.isArray(normal) || normal.length !== 3 ||
+            !normal.every(x => Number.isFinite(x) && Math.abs(x) <= 1e9) || !(Math.hypot(...normal) > 1e-12))))) {
+        notify('Enter a finite, nonzero normal for each independent section.')
+        return
+      }
+      const positions = [c.position, ...c.additional]
+      const directions = [c.normal, ...c.additional.map((_, index) => normals?.[index] ?? c.normal)]
+        .map(normal => normal.map(x => x / Math.hypot(...normal)))
+      if (directions.some((normal, i) => directions.slice(0, i).some((other, j) => {
+        const dot = normal.reduce((sum, x, axis) => sum + x*other[axis], 0)
+        return 1 - Math.abs(dot) <= 1e-12 && Math.abs(positions[i] - (dot >= 0 ? positions[j] : 1-positions[j])) <= 1e-6
+      }))) {
+        notify('Choose sections with different normals or offsets.')
         return
       }
     }
     notify('')
     enterOffset(undefined)
+    enterSectionOffsets({})
     editLevel(undefined)
     editOtherLevels(undefined)
     change(c)
@@ -233,7 +279,8 @@ export function PlotControls({
         (isosurfaces ? 'isosurface,level,area_m2,field_sha256,mesh_sha256,' : series ? 'section,offset_m,' : '') +
           'triangle,domain,corner,x_m,y_m,z_m,' +
           (thermal ? 'T_K' : title.replaceAll(' ', '_') + '_' + unit) +
-          (velocity ? ',vx_m_s,vy_m_s,vz_m_s' : ''),
+          (velocity ? ',vx_m_s,vy_m_s,vz_m_s' : '') +
+          (data.m.sections ? ',normal_x,normal_y,normal_z,field_sha256,mesh_sha256' : ''),
       ]
       data.tri.forEach((j, i) => {
         const triangle = Math.floor(i / 3)
@@ -248,6 +295,7 @@ export function PlotControls({
             ...data.xyz.subarray(3 * j, 3 * j + 3),
             data.temp![j],
             ...(velocity ? velocity.subarray(3*j, 3*j+3) : []),
+            ...(data.m.sections ? [...data.m.sections[section].normal!, data.m.source!.field_hash, data.m.source!.mesh_hash] : []),
           ].join(','),
         )
       })
@@ -641,27 +689,75 @@ export function PlotControls({
                   Cut CSV
                 </button>
               </div>
-              {canAddSection && <div className="row wrap" role="group" aria-label="Parallel sections">
-                {additional.map((position, index) => <label key={index}>
-                  Section {index+2} (%)
-                  <input type="number" min="0.001" max="99.999" step="any" className="section-distance"
-                    aria-label={'Section ' + (index+2) + ' position (%)'}
-                    value={Number.isFinite(position) ? Number((100*position).toPrecision(9)) : ''}
-                    onChange={event => {
-                      const next = event.currentTarget.valueAsNumber / 100
-                      change({ ...draft, additional: additional.map((value, i) => i === index ? next : value) })
-                    }} />
-                  <button type="button" aria-label={'Remove section ' + (index+2)} onClick={() => {
-                    const next = additional.filter((_, i) => i !== index)
-                    apply({ ...draft, additional: next.length ? next : undefined })
-                  }}>Remove</button>
-                </label>)}
-                {additional.length > 0 && <button type="button" onClick={() => apply(draft)}>Apply sections</button>}
-                {additional.length < 2 && <button type="button" onClick={addSection}>Add parallel section</button>}
+              {canAddSection && <div role="group" aria-label="Additional cut sections">
+                {additional.map((position, index) => {
+                  const label = 'Section ' + (index+2)
+                  const normal = draft.additionalNormals?.[index]
+                  const span = additionalSpan(index)
+                  return <div className="row wrap" key={index} role="group" aria-label={label}>
+                    <label>
+                      {label} (%)
+                      <input type="number" min="0.001" max="99.999" step="any"
+                        aria-label={label + ' position (%)'}
+                        value={Number.isFinite(position) ? Number((100*position).toPrecision(9)) : ''}
+                        onChange={event => {
+                          const next = event.currentTarget.valueAsNumber / 100
+                          clearSectionOffset(index)
+                          change({ ...draft, additional: additional.map((value, i) => i === index ? next : value) })
+                        }} />
+                    </label>
+                    {span && <label>n · x (m)
+                      <input type="number" step="any" className="section-distance" aria-label={label + ' signed distance (m)'}
+                        value={sectionOffsets[index] ?? (Number.isFinite(position) ? Number((span[0] + position * (span[1]-span[0])).toPrecision(9)) : '')}
+                        onChange={event => {
+                          const value = event.currentTarget.value
+                          enterSectionOffsets(current => ({ ...current, [index]: value }))
+                        }}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') { event.preventDefault(); applySections() }
+                        }} />
+                    </label>}
+                    <label>
+                      <input type="checkbox" checked={normal != null}
+                        aria-label={label + ' independent normal'}
+                        onChange={event => {
+                          const axis = draft.normal.reduce((lowest, value, i, vector) =>
+                            Math.abs(value) < Math.abs(vector[lowest]) ? i : lowest, 0)
+                          editSectionNormal(index, event.currentTarget.checked ? [planes.YZ, planes.XZ, planes.XY][axis] : null)
+                        }} /> Independent normal
+                    </label>
+                    {normal && <div className="section-orientation">
+                      <select aria-label={label + ' orientation'} value={Object.keys(planes).find(key => planes[key].join() === normal.join()) ?? ''}
+                        onChange={event => editSectionNormal(index, planes[event.currentTarget.value])}>
+                        <option value="" disabled>Custom</option>
+                        {Object.keys(planes).map(name => <option key={name}>{name}</option>)}
+                      </select>
+                      {normal.map((value, axis) => <input key={axis} type="number" step="any" className="section-component"
+                        aria-label={label + ' normal ' + 'XYZ'[axis]}
+                        title={'Normal ' + 'XYZ'[axis]}
+                        value={Number.isFinite(value) ? value : ''}
+                        onChange={event => {
+                          const next = event.currentTarget.valueAsNumber
+                          editSectionNormal(index, normal.map((x, i) => i === axis ? next : x))
+                        }} />)}
+                    </div>}
+                    <button type="button" aria-label={'Remove section ' + (index+2)} onClick={() => {
+                      const next = additional.filter((_, i) => i !== index)
+                      const normals = draft.additionalNormals?.filter((_, i) => i !== index)
+                      apply({ ...draft, additional: next.length ? next : undefined,
+                        additionalNormals: normals?.some(Boolean) ? normals : undefined })
+                    }}>Remove</button>
+                  </div>
+                })}
+                <div className="row wrap">
+                  {additional.length > 0 && <button type="button" onClick={applySections}>Apply sections</button>}
+                  {additional.length < 2 && <button type="button" onClick={addSection}>Add parallel section</button>}
+                </div>
               </div>}
               {sections ? <div className="row wrap" aria-label="Section statistics">
-                {sections.map((section, index) => <output key={section.position}>
-                  {index+1} · {short(section.offset)} m · {short(section.area)} m² · Mean {temperature(section.mean)} {displayUnit(unit)}
+                {sections.map((section, index) => <output key={index}>
+                  {index+1} · {manifest?.cut?.additionalNormals && <>n ({section.normal?.map(short).join(', ')}) · </>}
+                  {short(section.offset)} m · {short(section.area)} m² · Mean {temperature(section.mean)} {displayUnit(unit)}
                 </output>)}
               </div> : s && (
                 <output>

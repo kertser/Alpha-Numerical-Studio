@@ -803,12 +803,15 @@ def record_saved_plot_views(rows):
         row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader"
         row["interaction"] += " and experiments/p3d/design-review/laminated-spreader-difference.png"
         row["limitation"] += " Signed nodal differences require the exact shared Cartesian mesh and physical basis."
-    sections = dict(state="Partially qualified", ui="Results > Cut plane > Add parallel section",
-                    scientific="experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
-                    interaction="experiments/p3d/design-review/parallel-thermal-sections.png",
+    sections = dict(state="Partially qualified", ui="Results > Cut plane > Add parallel section > Independent normal",
+                    scientific=("experiments/p3d/test_plots.py and "
+                                "experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments"),
+                    interaction=("experiments/p3d/design-review/parallel-thermal-sections.png, "
+                                 "independent-thermal-sections.png, independent-thermal-sections-compact.png"),
                     implementation=["web/projections.py", "web/scene.py", "web/src/PlotControls.tsx", "studio/engineering/plots.py"],
-                    limitation="Two or three parallel scalar planes on a fixed tetrahedral solution, with one scale, "
-                               "separate area means, CSV export and a saved view. Independent normals remain open.")
+                    limitation="Up to three independently oriented scalar planes on a fixed tetrahedral solution, "
+                               "with one scale, separate area means, checksummed CSV and a saved view. "
+                               "Native cell data, moving meshes and per-plane vector overlays remain open.")
     rows["node:plot.multislice"].update(sections)
     row = rows["register:L5"]
     row["implementation"].append("web/projections.py")

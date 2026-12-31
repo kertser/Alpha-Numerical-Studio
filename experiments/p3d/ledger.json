@@ -7281,16 +7281,16 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Cut plane > Add parallel section",
-   "scientific": "experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
-   "interaction": "experiments/p3d/design-review/parallel-thermal-sections.png",
+   "ui": "Results > Cut plane > Add parallel section > Independent normal",
+   "scientific": "experiments/p3d/test_plots.py and experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
+   "interaction": "experiments/p3d/design-review/parallel-thermal-sections.png, independent-thermal-sections.png, independent-thermal-sections-compact.png",
    "implementation": [
     "web/projections.py",
     "web/scene.py",
     "web/src/PlotControls.tsx",
     "studio/engineering/plots.py"
    ],
-   "limitation": "Two or three parallel scalar planes on a fixed tetrahedral solution, with one scale, separate area means, CSV export and a saved view. Independent normals remain open."
+   "limitation": "Up to three independently oriented scalar planes on a fixed tetrahedral solution, with one scale, separate area means, checksummed CSV and a saved view. Native cell data, moving meshes and per-plane vector overlays remain open."
   },
   "node:plot.isosurface": {
    "main": {
@@ -33235,8 +33235,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Native fields > Plot quantity > Cut plane",
-   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
-   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/parallel-thermal-sections.png",
+   "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_plots.py and experiments/p3d/test_sweep.py::test_parameter_sweep_pins_cases_and_rechecks_assignments",
+   "interaction": "web/qualify-routes.mjs and experiments/p3d/design-review/saved-plot-views.png and experiments/p3d/design-review/parallel-thermal-sections.png, independent-thermal-sections.png, independent-thermal-sections-compact.png",
    "implementation": [
     "studio/engineering/fields.py",
     "web/scene.py",
@@ -33246,7 +33246,7 @@
     "studio/engineering/plots.py",
     "web/projections.py"
    ],
-   "limitation": "Two or three parallel scalar planes on a fixed tetrahedral solution, with one scale, separate area means, CSV export and a saved view. Independent normals remain open. Single-plane and native node extrema workflows are also available."
+   "limitation": "Up to three independently oriented scalar planes on a fixed tetrahedral solution, with one scale, separate area means, checksummed CSV and a saved view. Native cell data, moving meshes and per-plane vector overlays remain open. Single-plane and native node extrema workflows are also available."
   },
   "register:L6": {
    "r0": {

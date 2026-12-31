@@ -701,15 +701,26 @@ class PlotPlane(Record):
     normal: list[Number] = Field(min_length=3, max_length=3)
     position: Annotated[Number, Field(gt=0, lt=1)]
     additional: Annotated[list[Annotated[Number, Field(gt=0, lt=1)]], Field(min_length=1, max_length=2)] | None = None
+    additionalNormals: Annotated[list[Point3 | None], Field(min_length=1, max_length=2)] | None = None
     contours: Literal[0, 8]
     outline: bool
 
 
-def section_positions(position, additional):
-    positions = [position, *(additional or ())]
-    ordered = sorted(positions)
-    require(all(b-a > 1e-6 for a, b in zip(ordered, ordered[1:])), "duplicate-section")
-    return positions
+def section_planes(normal, position, additional, additional_normals):
+    extra = additional or []
+    require(additional_normals is None or len(additional_normals) == len(extra), "invalid-plane")
+    directions = [normal, *(n if n is not None else normal for n in (additional_normals or [None] * len(extra)))]
+    planes = []
+    for direction, fraction in zip(directions, [position, *extra], strict=True):
+        length = math.hypot(*direction)
+        require(math.isfinite(length) and length > 1e-12 and 0 < fraction < 1, "invalid-plane")
+        unit = [x / length for x in direction]
+        for other, previous in planes:
+            dot = sum(a * b for a, b in zip(unit, other, strict=True))
+            require(1 - abs(dot) > 1e-12 or abs(fraction - (previous if dot >= 0 else 1 - previous)) > 1e-6,
+                    "duplicate-section")
+        planes.append((unit, fraction))
+    return planes
 
 
 def isosurface_levels(level, additional):

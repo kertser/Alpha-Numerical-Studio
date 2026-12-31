@@ -16,7 +16,7 @@ function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
   const number = (value: number) => Number(value.toPrecision(6)).toString()
   const view = scene.mirrored ? 'Axisymmetric mirror' :
     scene.optical ? 'Optical surface' : scene.volumeGrid ? 'Volume rendering' :
-    scene.cut ? scene.cut.level == null ? 'Cut plane' : scene.cut.additionalLevels ? 'Isosurfaces' : 'Isosurface' : 'Surface'
+    scene.cut ? scene.cut.level == null ? scene.sections ? 'Sections' : 'Cut plane' : scene.cut.additionalLevels ? 'Isosurfaces' : 'Isosurface' : 'Surface'
   const context = [view]
   if (scene.volumeGrid) {
     context.push(scene.volumeGrid.dimensions.join(' × ') + ' samples')
@@ -27,7 +27,11 @@ function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
       context.push('Crop in m ' + bounds.join(', '))
     }
   }
-  if (scene.section && scene.cut?.level == null && scene.cut) {
+  if (scene.sections) {
+    scene.sections.forEach((section, index) => context.push(
+      'Section ' + (index + 1) + ' · Unit normal (' + section.normal?.map(number).join(', ') + '), offset ' + number(section.offset) + ' m',
+    ))
+  } else if (scene.section && scene.cut?.level == null && scene.cut) {
     const length = Math.hypot(...scene.cut.normal)
     const orientation = scene.cut.normal.map(value => number(value / length)).join(', ')
     context.push('Unit normal (' + orientation + '), offset ' + number(scene.section.offset) + ' m')

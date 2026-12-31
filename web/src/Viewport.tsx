@@ -868,7 +868,7 @@ export function Viewport(props: Props) {
                 ? metricNames[layer.metric]
                 : layer.volume ? 'Volume · ' + title : layer.cut
                   ? (layer.cut.level != null ? layer.cut.additionalLevels ? 'Isosurfaces · ' : 'Isosurface · ' : layer.cut.additional
-                    ? 'Parallel sections · ' : 'Cut plane · ') + (thermal && !layer.source?.temporal ? 'Temperature' : title)
+                    ? (layer.cut.additionalNormals ? 'Sections · ' : 'Parallel sections · ') : 'Cut plane · ') + (thermal && !layer.source?.temporal ? 'Temperature' : title)
                   : thermal && !layer.source?.temporal
                     ? 'Temperature · T'
                     : title
