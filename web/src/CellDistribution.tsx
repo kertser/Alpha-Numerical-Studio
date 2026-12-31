@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CellDistribution as Settings } from '../../experiments/p2/contracts'
-import { csvCell, type CellReport } from './analysisReport'
+import { cellWindowProvenance, csvCell, type CellReport } from './analysisReport'
 import { download } from './api'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { chartScale, displayUnit } from './fieldCatalogue'
@@ -65,12 +65,13 @@ export function CellDistributionChart({ report, exportable = false }: { report: 
   const fraction = (value?: number) => value == null ? '' : describe(100*value/report.measure) + '%'
   function exportDistribution() {
     if (!histogram) return
+    const origin = cellWindowProvenance(report.window)
     const header = ['run','revision','artifact_sha256','cell_archive_sha256','cell_values_sha256','expression','unit',
-      'lower','upper','measure','measure_unit','share_percent','threshold','below','equal','above']
+      'lower','upper','measure','measure_unit','share_percent','threshold','below','equal','above', ...origin.headers]
     const prefix = [report.source.run, report.source.revision, report.source.artifact, report.cell_hash,
       histogram.values_sha256, row.expression, row.unit]
     const rows = histogram.intervals.map((amount, i) => [...prefix, histogram.edges[i], histogram.edges[i+1],
-      amount, measure, 100*amount/report.measure, histogram.threshold, histogram.below, histogram.equal, histogram.above])
+      amount, measure, 100*amount/report.measure, histogram.threshold, histogram.below, histogram.equal, histogram.above, ...origin.values])
     download(new Blob([[header, ...rows].map(cells => cells.map(csvCell).join(',')).join('\r\n')], {type:'text/csv'}),
       `${report.source.run}-cell-distribution.csv`)
   }

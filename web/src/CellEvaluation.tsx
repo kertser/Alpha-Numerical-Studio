@@ -319,6 +319,7 @@ export function CellEvaluation({
   const [busy, loading] = useState(false)
   const frame = activeFrame?.retained ? activeFrame.index : undefined
   const report = result?.source.quantity.frame === (frame ?? source.quantity.frame) ? result : undefined
+  const frames = report?.archived_frames ?? []
   const analysisSource = { run: source.run, revision: source.revision, artifact: source.artifact }
   useEffect(() => {
     if (!open) return
@@ -407,6 +408,12 @@ export function CellEvaluation({
           <button type="submit" disabled={busy}>
             Evaluate cells
           </button>
+          {onAnalyze && frames.length > 1 && <button type="button" onClick={() => onAnalyze({
+            title: 'Native cell time statistics', evaluateOnOpen: true,
+            spec: { kind: 'cells', source: analysisSource, expressions: ['speed'],
+              window: { first: frames[0].frame, last: frames.at(-1)!.frame, statistic: 'mean' },
+              view: { normal: 2, percent: 50, palette: 'Viridis', index: 0, edges: false } },
+          })}>Cell time statistics…</button>}
         </form>
       )}
       {busy && <p role="status">Reading native cells…</p>}

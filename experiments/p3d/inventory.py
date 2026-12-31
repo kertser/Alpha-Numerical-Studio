@@ -1103,6 +1103,18 @@ def record_transient_cells(rows):
                           "Older archives retain their original final cell queries. Temporal window reductions of native cells remain open.")
 
 
+def record_cell_time_statistics(rows):
+    row = rows["register:L9"]
+    row["ui"] += " > Cell time statistics"
+    row["implementation"] += ["studio/engineering/temporal_field.py", "web/src/CellMap.tsx"]
+    row["scientific"] += " and experiments/p3d/test_foam.py::verify_cell_windows"
+    row["interaction"] += " and experiments/p3d/design-review/native-cell-time-statistics.png"
+    row["limitation"] = row["limitation"].replace(" Temporal window reductions of native cells remain open.", "")
+    row["limitation"] += (" Fixed-mesh cellwise mean and RMS deviation of pressure, speed or a velocity component, "
+                          "with linear time interpolation, native sections, distributions and archived checksums. "
+                          "General expressions over windows and moving-cell statistics remain open.")
+
+
 def record_boundary_layers(rows):
     row = rows["node:mesh.bl"]
     row.update(
@@ -2356,6 +2368,7 @@ def inventory(main, extended, baseline):
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
     record_transient_cells(ledger["rows"])
+    record_cell_time_statistics(ledger["rows"])
     record_archived_selection_analysis(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])

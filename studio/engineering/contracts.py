@@ -998,6 +998,7 @@ class CellAnalysis(Record):
     source: AnalysisRun
     expressions: Annotated[list[Expression], Field(min_length=1, max_length=8)]
     frame: Annotated[int, Field(ge=0, lt=64)] | None = None
+    window: TemporalWindow | None = None
 
 
 class WallAnalysis(Record):

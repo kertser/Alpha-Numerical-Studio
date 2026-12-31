@@ -2297,6 +2297,17 @@
               }
             ],
             "default": null
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemporalWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [

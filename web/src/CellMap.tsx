@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CellView } from '../../experiments/p2/contracts'
-import type { CellReport } from './analysisReport'
+import { cellWindowProvenance, type CellReport } from './analysisReport'
 import { colorLimits, rgba, transfer } from './colors'
 import { displayUnit } from './fieldCatalogue'
 import { download } from './api'
@@ -19,15 +19,17 @@ function samples(section: Section) {
 function exportSection(report: CellReport, section: Section, cells: number[][]) {
   const [a, b] = section.axes
   const row = report.rows[section.index]
-  const rows = ['run,cell_hash,quantity_index,expression,unit,cell,value,corner,x_m,y_m,z_m']
+  const origin = cellWindowProvenance(report.window)
+  const rows = [['run,cell_hash,quantity_index,expression,unit,cell,value,corner,x_m,y_m,z_m', ...origin.headers].join(',')]
   const quote = (s: string) => '"' + (/^[=+@-]/.test(s.trimStart()) ? "'" : '') + s.replaceAll('"','""') + '"'
   const prefix = [report.source.run, report.cell_hash, section.index, quote(row.expression), quote(row.unit || '')]
+  const suffix = origin.values.map(value => typeof value === 'string' ? quote(value) : value)
   for (const [id, value, ...polygon] of cells) {
     for (let i = 0; i < polygon.length; i += 2) {
       const xyz = Array(3).fill(section.offset ?? 0)
       xyz[a] = polygon[i]
       xyz[b] = polygon[i+1]
-      rows.push([...prefix, id, value, i/2, ...xyz].join(','))
+      rows.push([...prefix, id, value, i/2, ...xyz, ...suffix].join(','))
     }
   }
   download(new Blob([rows.join('\n')], { type: 'text/csv' }), 'cell-section-' + report.source.run + '.csv')
@@ -44,14 +46,14 @@ export function CellMap({ report, view, update, busy }: {
   const next = (values: Partial<CellView>) => update({ ...view, ...values })
   return <>
     <div className="analysis-chart-tools">
-      <label>Cell quantity
+      {!report.window && <label>Cell quantity
         <select disabled={busy} value={view.index} onChange={e => next({ index: Number(e.target.value) })}>
           {!report.rows[view.index] && <option value={view.index}>Choose expression</option>}
           {report.rows.map((row, index) => <option key={index} value={index} disabled={!!row.error}>
             {row.expression} {row.unit && '(' + displayUnit(row.unit) + ')'}
           </option>)}
         </select>
-      </label>
+      </label>}
       {!report.planar && <>
         <label>Plane
           <select aria-label="Section plane" disabled={busy} value={view.normal}
@@ -106,7 +108,8 @@ function Drawing({ report, section, view }: { report: CellReport; section: Secti
   const row = report.rows[section.index]
   const unit = displayUnit(row.unit || '')
   const [a, b] = section.axes
-  const title = row.expression + ' (' + unit + ')'
+  const statistic = report.window ? report.window.statistic === 'mean' ? 'Time mean · ' : 'RMS fluctuation · ' : ''
+  const title = statistic + row.expression + ' (' + unit + ')'
   const plane = section.planar ? 'XY' : coordinates[a] + coordinates[b] + ' · ' +
     coordinates[view.normal] + ' = ' + fmt(section.offset!*1000) + ' mm'
   useLayoutEffect(() => {

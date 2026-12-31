@@ -153,6 +153,10 @@ export function explain(e: unknown) {
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'native-cell-frame-unavailable')
     return 'The requested native cell frame is unavailable. Choose a retained time in Results.'
+  if (p?.error === 'native-cell-window-unavailable')
+    return 'This archive needs at least two consecutive native cell outputs for time statistics.'
+  if (p?.error === 'native-cell-window-field')
+    return 'Select one native pressure or velocity quantity for the time window.'
   if (p?.error === 'integration-named-selection')
     return 'Choose the named set attached to this solution or use explicit entity numbers.'
   if (p?.error === 'missing-sweep-frame') return 'The latest cases have no archived output at this time or frequency.'

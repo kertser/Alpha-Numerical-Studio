@@ -21,6 +21,10 @@ SCALARS = {
     "epsilon": ("epsilon_m2_s3", "m^2/s^3", "Turbulent dissipation"),
     "omega": ("omega_per_s", "1/s", "Specific turbulent dissipation"),
 }
+WINDOW_FIELDS = {
+    "p": ("Pa", "Static pressure"), "speed": ("m/s", "Speed"),
+    **{"u" + axis: ("m/s", "Velocity (" + axis + ")") for axis in "xyz"},
+}
 SOLUTION_ROOT = "work/std1/sol_0_0/"
 CELL_DATA = SOLUTION_ROOT + "cells.npz"
 FRAME_NAME = "cells-frame-{frame:04d}.npz"
@@ -295,6 +299,47 @@ def selected_cell_frame(result, frame):
     return source, sample["cell_hash"], sample["time_directory"], SOLUTION_ROOT + FRAME_NAME.format(frame=frame)
 
 
+def temporal_cell_frames(result, window):
+    from .fields import series_axis
+
+    require(result.get("foam", {}).get("cell_frames"), "native-cell-window-unavailable")
+    times, _ = series_axis(result, "time")
+    require(0 <= window.first < window.last < len(times), "temporal-field-window")
+    return [selected_cell_frame(result, frame) for frame in range(window.first, window.last + 1)]
+
+
+def _window_column(sample, quantity, count):
+    if quantity == "p":
+        values = sample["pressure_Pa"]
+    else:
+        velocity = sample["velocity_m_s"]
+        require(velocity.shape == (count, 3) and np.isfinite(velocity).all(), "field-mismatch")
+        values = (np.hypot.reduce(velocity, axis=1) if quantity == "speed"
+                  else velocity[:, "xyz".index(quantity[-1])])
+    require(values.shape == (count,) and np.isfinite(values).all(), "field-mismatch")
+    return values
+
+
+def _window_statistics(blob, data, count, entries, quantity, window):
+    from .temporal_field import statistics
+
+    times = [source["quantity"]["time_s"] for source, _, _, _ in entries]
+
+    def columns():
+        for time, (_, checksum, _, entry) in zip(times, entries, strict=True):
+            sample_data = nullcontext(data) if entry == CELL_DATA else _load_cells(blob, entry, checksum)
+            with sample_data as sample:
+                yield time, _window_column(sample, quantity, count)
+
+    values = statistics(columns(), times[-1] - times[0], window.statistic)
+    inputs = [dict(frame=source["quantity"]["frame"], time_s=time, cell_hash=checksum, time_directory=directory)
+              for time, (source, checksum, directory, _) in zip(times, entries, strict=True)]
+    info = dict(statistic=window.statistic, start_s=times[0], end_s=times[-1],
+                inputs=inputs, inputs_sha256=digest(inputs),
+                values_sha256=digest(values.astype("<f8").tobytes()))
+    return values, info
+
+
 def _centres(data, count):
     centers = data["centres_m"]
     require(0 < count <= 100000 and centers.shape == (count, 3)
@@ -345,7 +390,44 @@ def cell_distribution(values, measures, selection):
     return report
 
 
-def evaluate(result, blob, expressions, view=None, distribution=None, frame=None):
+def _sample_quantities(sample_data, centers, lengths, measures, measure_unit, links, density):
+    planar = measure_unit == "m^2"
+    with sample_data as sample:
+        available = {name: (sample[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in sample}
+        velocity = sample["velocity_m_s"]
+    require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
+    for axis, column in zip("xyz", velocity.T, strict=True):
+        available["u"+axis] = (column, "m/s", f"Velocity ({axis})")
+    ratios = lengths.max(axis=1) / lengths.min(axis=1)
+    if np.isfinite(ratios).all():
+        available["edge_ratio"] = (ratios, "1", "Longest / shortest edge")
+    available["cell_measure"] = (measures, measure_unit, "In-plane area" if planar else "Cell volume")
+    available["speed"] = (np.hypot.reduce(velocity, axis=1), "m/s", "Speed")
+    derivatives = {}
+    if links:
+        with np.errstate(all="ignore"):
+            try:
+                gradient = cell_gradient(centers, velocity, *links, 3 if measure_unit == "m^3" else 2)
+                if gradient is not None:
+                    derivatives = invariants(gradient)
+            except np.linalg.LinAlgError:
+                pass
+    if derivatives and all(np.isfinite(v).all() for v in derivatives.values()):
+        if "vorticity" in derivatives:
+            curl = derivatives["vorticity"]
+            for axis, component in zip("xyz", curl.T, strict=True):
+                available["curl_"+axis] = (component, "1/s", f"Vorticity ({axis})")
+            available["vorticity"] = (np.hypot.reduce(curl, axis=1), "1/s", "Vorticity magnitude")
+        else:
+            available["curl_z"] = (derivatives["vorticity_z"], "1/s", "Vorticity (z)")
+        available["shear_rate"] = (derivatives["strain_rate"], "1/s", "Shear rate")
+        available["div_u"] = (derivatives["velocity_divergence"], "1/s", "Velocity divergence")
+        available["rotation_q"] = (derivatives["rotation_q"], "1/s^2", "Q criterion")
+    available["rho"] = (density, "kg/m^3", "Density")
+    return available
+
+
+def evaluate(result, blob, expressions, view=None, distribution=None, frame=None, window=None):
     """Evaluate expressions on cell samples. Integrals use the cellwise-constant representation."""
     with _sealed_data(result, blob) as data:
         foam = result.get("foam_mesh") or result["foam"]
@@ -360,50 +442,30 @@ def evaluate(result, blob, expressions, view=None, distribution=None, frame=None
         internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
         quality = mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces)
         if "foam_mesh" in result:
-            require(not expressions and view is None and distribution is None and frame is None, "native-cell-data-unavailable")
+            require(not expressions and view is None and distribution is None and frame is None and window is None,
+                    "native-cell-data-unavailable")
             return dict(source=foam["source"], cell_hash=foam["cell_hash"], planar=planar, association="cell",
                         count=count, mesh_quality=quality, measure_unit=measure_unit)
-        source, checksum, time_directory, entry = selected_cell_frame(result, frame)
-        sample_data = nullcontext(data) if entry == CELL_DATA else _load_cells(blob, entry, checksum)
-        with sample_data as sample:
-            available = {name: (sample[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in sample}
-            velocity = sample["velocity_m_s"]
-        require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
-        for axis, column in zip("xyz", velocity.T, strict=True):
-            available["u"+axis] = (column, "m/s", f"Velocity ({axis})")
-        ratios = lengths.max(axis=1) / lengths.min(axis=1)
-        if np.isfinite(ratios).all():
-            available["edge_ratio"] = (ratios, "1", "Longest / shortest edge")
-        available["cell_measure"] = (measures, measure_unit, "In-plane area" if planar else "Cell volume")
-        available["speed"] = (np.hypot.reduce(velocity, axis=1), "m/s", "Speed")
-        derivatives = {}
-        if links:
-            with np.errstate(all="ignore"):
-                try:
-                    gradient = cell_gradient(centers, velocity, *links, 3 if measure_unit == "m^3" else 2)
-                    if gradient is not None:
-                        derivatives = invariants(gradient)
-                except np.linalg.LinAlgError:
-                    pass
-        if derivatives and all(np.isfinite(v).all() for v in derivatives.values()):
-            if "vorticity" in derivatives:
-                curl = derivatives["vorticity"]
-                for axis, component in zip("xyz", curl.T, strict=True):
-                    available["curl_"+axis] = (component, "1/s", f"Vorticity ({axis})")
-                available["vorticity"] = (np.hypot.reduce(curl, axis=1), "1/s", "Vorticity magnitude")
-            else:
-                available["curl_z"] = (derivatives["vorticity_z"], "1/s", "Vorticity (z)")
-            available["shear_rate"] = (derivatives["strain_rate"], "1/s", "Shear rate")
-            available["div_u"] = (derivatives["velocity_divergence"], "1/s", "Velocity divergence")
-            available["rotation_q"] = (derivatives["rotation_q"], "1/s^2", "Q criterion")
-        available["rho"] = (foam["rho"], "kg/m^3", "Density")
+        entries = temporal_cell_frames(result, window) if window else []
+        source, checksum, time_directory, entry = entries[-1] if entries else selected_cell_frame(result, frame)
+        window_report = None
+        if window:
+            require(frame is None and len(expressions) == 1 and expressions[0] in WINDOW_FIELDS, "native-cell-window-field")
+            quantity = expressions[0]
+            values, window_report = _window_statistics(blob, data, count, entries, quantity, window)
+            available = {quantity: (values, *WINDOW_FIELDS[quantity])}
+            statistic = "Time-weighted mean" if window.statistic == "mean" else "RMS deviation about the time-weighted mean"
+            method = f"{statistic} at each original cell. Linear interpolation between saved samples. {method}."
+        else:
+            sample_data = nullcontext(data) if entry == CELL_DATA else _load_cells(blob, entry, checksum)
+            available = _sample_quantities(sample_data, centers, lengths, measures, measure_unit, links, foam["rho"])
     names = {key: value for key, (value, _, _) in available.items()}
     require(all(np.ndim(v) == 0 or np.shape(v) == (count,) for v in names.values())
             and all(np.isfinite(v).all() for v in names.values()), "field-mismatch")
-    formulas = {"q": "0.5*rho*speed^2"}
-    if "p" in available:
+    formulas = {"q": "0.5*rho*speed^2"} if not window else {}
+    if "p" in available and not window:
         formulas["p_total"] = "p+q"
-    if "nut" in available:
+    if "nut" in available and not window:
         formulas["mu_t"] = "rho*nut"
     labels = {
         "q": ("Pa", "Dynamic pressure"),
@@ -428,6 +490,10 @@ def evaluate(result, blob, expressions, view=None, distribution=None, frame=None
                               for k, (_, u, label) in available.items()],
                   quantile_method="Inverse empirical cumulative distribution weighted by native cell measure",
                   rows=[])
+    if window_report:
+        report["window"] = window_report
+    if len(foam.get("cell_frames", ())) > 1:
+        report["archived_frames"] = [dict(frame=row["frame"], time_s=row["time_s"]) for row in foam["cell_frames"]]
     if "shear_rate" in available:
         report["gradient_method"] = (
             "Cell-centre velocity gradients use inverse-distance-squared least squares across shared faces. "

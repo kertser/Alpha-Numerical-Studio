@@ -21,7 +21,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -47,9 +47,10 @@ type ResponseView = {
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
 type DifferenceDraft = Omit<DifferenceAnalysis, 'reference'> & { reference?: AnalysisField | null }
+type CellDraft = Omit<CellAnalysis, 'expressions'> & { expressions: string[] }
 export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec | DifferenceDraft; title: string; report?: AnalysisReport; scope?: IntegrationScope }
 type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'field-difference' }> | DifferenceDraft |
-  (Omit<CellAnalysis, 'expressions'> & { expressions: string[] }) | FoamFlowDraft
+  CellDraft | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
@@ -797,6 +798,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     </button>}
                     {referenceIssue && <small>{referenceIssue}</small>}
                   </>
+                ) : input.spec.kind === 'cells' && input.spec.window ? (
+                  <CellTimeForm client={client} spec={input.spec} change={change} />
                 ) : (
                   <EngineeringField label="Expressions" hint="One expression per line.">
                     <textarea name="expressions" rows={3} required defaultValue={expressions.join('\n')}
@@ -958,38 +961,63 @@ function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; cha
 function TemporalFieldForm({ client, spec, change }: {
   client: Client; spec: TemporalFieldAnalysis; change: (spec: TemporalFieldAnalysis) => void
 }) {
-  const [times, setTimes] = useState<number[]>()
+  return <TimeWindowFields client={client} run={spec.source.run} window={spec.window} update={window => change({ ...spec, window })} />
+}
+
+function TimeWindowFields({ client, run, window, update, nativeCells = false }: {
+  client: Client; run: string; window: TemporalWindow; update: (window: TemporalWindow) => void; nativeCells?: boolean
+}) {
+  type SampleTime = { frame: number; time_s: number }
+  const [times, setTimes] = useState<SampleTime[]>()
   const [error, setError] = useState('')
   useEffect(() => {
     const request = new AbortController()
     setTimes(undefined)
     setError('')
-    client.query<{ result?: { series?: { source: FieldSource }[] } }>({ op: 'run', run: spec.source.run }, request.signal)
+    client.query<{ result?: { series?: { source: FieldSource }[]; foam?: { cell_frames?: SampleTime[] } } }>(
+      { op: 'run', run }, request.signal)
       .then(row => {
         if (request.signal.aborted) return
-        const frames = row.result?.series?.map(({ source }) => source.quantity.study === 'time' ? source.quantity.time_s : NaN)
-        if (frames && frames.length > 1 && frames.every(Number.isFinite)) setTimes(frames)
+        const frames = nativeCells ? row.result?.foam?.cell_frames : row.result?.series?.map(({ source }, frame) =>
+          ({ frame, time_s: source.quantity.study === 'time' ? source.quantity.time_s : NaN }))
+        if (frames && frames.length > 1 && frames.every(frame => Number.isFinite(frame.time_s))) setTimes(frames)
         else setError('This archive does not contain a time series.')
       })
       .catch(reason => { if (!request.signal.aborted) setError(explain(reason)) })
     return () => request.abort()
-  }, [client, spec.source.run])
-  const { window } = spec
+  }, [client, run, nativeCells])
   return <>
-    <EngineeringField label="Statistic" hint="Each node is weighted by physical time between the saved frames.">
-      <select value={window.statistic} onChange={event => change({ ...spec, window: { ...window,
-        statistic: event.target.value === 'mean' ? 'mean' : 'fluctuation' } })}>
+    <EngineeringField label="Statistic" hint={nativeCells ? 'The native cell samples are interpolated linearly between saved times.'
+      : 'Each node is weighted by physical time between the saved frames.'}>
+      <select value={window.statistic} onChange={event => update({ ...window,
+        statistic: event.target.value === 'mean' ? 'mean' : 'fluctuation' })}>
         <option value="mean">Time-weighted mean</option>
         <option value="fluctuation">RMS fluctuation about the mean</option>
       </select>
     </EngineeringField>
     {times ? (['first', 'last'] as const).map(bound => <EngineeringField key={bound}
       label={bound === 'first' ? 'Start time' : 'End time'}>
-      <select value={window[bound]} onChange={event => change({ ...spec, window: { ...window, [bound]: Number(event.target.value) } })}>
-        {times.map((time, index) => <option key={index} value={index}
-          disabled={bound === 'first' ? index >= window.last : index <= window.first}>{describe(time)} s</option>)}
+      <select value={window[bound]} onChange={event => update({ ...window, [bound]: Number(event.target.value) })}>
+        {times.map(({ frame, time_s }) => <option key={frame} value={frame}
+          disabled={bound === 'first' ? frame >= window.last : frame <= window.first}>{describe(time_s)} s</option>)}
       </select>
     </EngineeringField>) : <p role="status">{error || 'Opening saved times…'}</p>}
+  </>
+}
+
+function CellTimeForm({client, spec, change}: {client: Client; spec: CellDraft; change: (spec: CellDraft) => void}) {
+  if (!spec.window) return null
+  return <>
+    <EngineeringField label="Cell quantity">
+      <select value={spec.expressions[0]} onChange={event => change({ ...spec, expressions: [event.target.value],
+        distribution: spec.distribution ? { ...spec.distribution, threshold: undefined } : undefined })}>
+        <option value="speed">Speed (m/s)</option>
+        <option value="p">Static pressure (Pa)</option>
+        {['x', 'y', 'z'].map(axis => <option key={axis} value={'u' + axis}>Velocity ({axis.toUpperCase()}) (m/s)</option>)}
+      </select>
+    </EngineeringField>
+    <TimeWindowFields client={client} run={spec.source.run} window={spec.window}
+      update={window => change({ ...spec, window })} nativeCells />
   </>
 }
 
@@ -1380,8 +1408,11 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
         </>
       )}
       {report.kind === 'cells' && <PropertyFacts rows={[
-        ['Saved time', report.cells.source.quantity.study === 'time' ? reading(report.cells.source.quantity.time_s, 's') : ''],
-        ['Native output directory', report.cells.time_directory],
+        ...(report.cells.window ? [['Window', reading(report.cells.window.start_s, 's') + ' to ' + reading(report.cells.window.end_s, 's')],
+          ['Coverage', report.cells.window.inputs.length + ' archived native cell fields']] as [string, string][] : [
+          ['Saved time', report.cells.source.quantity.study === 'time' ? reading(report.cells.source.quantity.time_s, 's') : ''],
+          ['Native output directory', report.cells.time_directory],
+        ] as [string, string][]),
       ]} />}
       {cells}
       <p>{method}</p>

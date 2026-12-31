@@ -88,7 +88,18 @@ export type CellReport = {
   selection: string
   cell_hash: string
   time_directory: string
+  archived_frames?: { frame: number; time_s: number }[]
+  window?: {
+    statistic: TemporalWindow['statistic']; start_s: number; end_s: number; values_sha256: string; inputs_sha256: string
+    inputs: { frame: number; time_s: number; time_directory: string; cell_hash: string }[]
+  }
   rows: CellRow[]
+}
+export function cellWindowProvenance(window?: CellReport['window']) {
+  return window ? {
+    headers: ['statistic', 'start_time_s', 'end_time_s', 'statistic_sha256', 'native_frames_sha256'],
+    values: [window.statistic, window.start_s, window.end_s, window.values_sha256, window.inputs_sha256],
+  } : { headers: [], values: [] }
 }
 type NodalExpression = { text: string; unit: string; inputs: Record<string, string>; value_hash: string }
 type NamedIntegralResult = { named_selection?: NonNullable<IntegralAnalysis['selection']> }
@@ -501,9 +512,10 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       (report.y_plus_hash ? `yPlus SHA-256 <code>${escape(report.y_plus_hash)}</code><br>` : '') +
       `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
     : report.kind === 'cells'
-    ? `<li>Run ${escape(report.cells.source.run)} · Revision ${report.cells.source.revision} · Output ${escape(report.cells.time_directory)}<br>` +
-      (report.cells.source.quantity.study === 'time' ? `Saved time ${report.cells.source.quantity.time_s} s<br>` : '') +
-      `Artifact <code>${escape(report.cells.source.artifact)}</code><br>Native cells SHA-256 <code>${escape(report.cells.cell_hash)}</code></li>`
+    ? `<li>Run ${escape(report.cells.source.run)} · Revision ${report.cells.source.revision}<br>Artifact <code>${escape(report.cells.source.artifact)}</code><br>` +
+      (report.cells.window ? `Window ${report.cells.window.start_s}–${report.cells.window.end_s} s<br>Statistic SHA-256 <code>${escape(report.cells.window.values_sha256)}</code>` :
+        `Output ${escape(report.cells.time_directory)}<br>` + (report.cells.source.quantity.study === 'time' ? `Saved time ${report.cells.source.quantity.time_s} s<br>` : '') +
+        `Native cells SHA-256 <code>${escape(report.cells.cell_hash)}</code>`) + '</li>'
     : report.kind === 'particle-trace'
     ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code></li>` +
       report.velocity_frames.map(frame =>
@@ -538,7 +550,9 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>`
     : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>` : ''
   const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
-    report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) : ''
+    report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) :
+    report.kind === 'cells' && report.cells.window ? htmlTable('Archived native frames', ['Frame', 'Time (s)', 'Output directory', 'Native cells SHA-256'],
+      report.cells.window.inputs.map(row => [row.frame + 1, row.time_s, row.time_directory, row.cell_hash])) : ''
   const distribution = report.kind === 'cells' && report.cells.distribution ? htmlCellDistribution(report.cells) : ''
   const named = 'named_selection' in report ? report.named_selection : undefined
   const region = named ? `<p>Archived named set ${escape(named.label)}<br>Selection SHA-256 <code>${escape(named.checksum)}</code></p>` : ''
@@ -658,7 +672,11 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       origin.push('Archived named set', 'Selection SHA-256')
       values.push(report.named_selection.label, report.named_selection.checksum)
     }
-    if (report.kind === 'cells') {
+    if (report.kind === 'cells' && report.cells.window) {
+      const { window } = report.cells
+      origin.push('Statistic', 'Window start (s)', 'Window end (s)', 'Statistic SHA-256', 'Native frames SHA-256', 'Native frame inputs')
+      values.push(window.statistic, window.start_s, window.end_s, window.values_sha256, window.inputs_sha256, JSON.stringify(window.inputs))
+    } else if (report.kind === 'cells') {
       const { quantity } = report.cells.source
       origin.push('Time (s)', 'Native output directory')
       values.push(quantity.study === 'time' ? quantity.time_s : null, report.cells.time_directory)

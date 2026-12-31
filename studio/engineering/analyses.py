@@ -262,7 +262,12 @@ def inputs(db, spec, project):
         return primary[:2], None
     if isinstance(spec, CellAnalysis):
         require("cell_hash" in primary[0].get("foam", {}), "native-cell-data-unavailable")
-        cell_results.selected_cell_frame(primary[0], spec.frame)
+        if spec.window:
+            require(spec.frame is None and len(spec.expressions) == 1 and spec.expressions[0] in cell_results.WINDOW_FIELDS,
+                    "native-cell-window-field")
+            cell_results.temporal_cell_frames(primary[0], spec.window)
+        else:
+            cell_results.selected_cell_frame(primary[0], spec.frame)
         require(all(expr.strip() for expr in spec.expressions), "analysis-empty-expression")
         if spec.view:
             require(spec.view.index < len(spec.expressions) and (spec.view.through_cell is None or
@@ -450,7 +455,7 @@ def evaluate(spec, project, primary, reference):
         return photochemical_amount(spec, *primary)
     if isinstance(spec, CellAnalysis):
         return dict(kind="cells", cells=cell_results.evaluate(*primary, spec.expressions, spec.view,
-                                                              spec.distribution, frame=spec.frame))
+                                                              spec.distribution, frame=spec.frame, window=spec.window))
     if spec.directivity:
         return fields.directivity_map(spec, *primary)
     if spec.history_axis:

@@ -2296,6 +2296,17 @@
             }
           ],
           "default": null
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TemporalWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

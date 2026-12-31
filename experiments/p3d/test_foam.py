@@ -296,6 +296,7 @@ def test_transient_foundation_channel(tmp_path, version, processes):
         assert direct["rows"] == early["rows"]
         with pytest.raises(Error, match="native-cell-frame-unavailable"):
             a.call("evaluate-analysis", spec=dict(cell_query, frame=10))
+        verify_cell_windows(a, cell_query["source"], result, blob)
         with solution_archive(blob, source) as sol:
             centre = np.logical_and(np.isclose(sol.topo.nodes[:,0], .05), np.isclose(sol.topo.nodes[:,1], .005))
             speeds = [sol.arrays(i)["velocity"][centre, 0].item() for i in range(len(entries))]
@@ -304,6 +305,32 @@ def test_transient_foundation_channel(tmp_path, version, processes):
         for i in (2, 0):
             scene = render_data(service, Scene(**addr, op="scene", revision=job["revision"], frame=i))
             assert entries[i]["source"]["field_hash"].encode() in scene
+
+
+def verify_cell_windows(author, address, result, blob):
+    root = "work/std1/sol_0_0/"
+    files = [root + name for name in ("cells-frame-0000.npz", "cells-frame-0001.npz", "cells.npz")]
+    pressures = []
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        for filename in files:
+            with np.load(io.BytesIO(archive.read(filename)), allow_pickle=False) as data:
+                pressures.append(data["pressure_Pa"])
+    start, mid, end = pressures
+    mean = (start + 2*mid + end)/4
+    d0, d1, d2 = start-mean, mid-mean, end-mean
+    rms = np.sqrt((d0**2 + d0*d1 + 2*d1**2 + d1*d2 + d2**2)/6)
+    spec = dict(kind="cells", source=address, expressions=["p"], distribution=dict(index=0, bins=8),
+                view=dict(normal=2, percent=50, index=0, palette="Viridis", edges=False))
+    for statistic, reference in (("mean", mean), ("fluctuation", rms)):
+        report = author.call("evaluate-analysis", spec=dict(spec, window=dict(first=0, last=2, statistic=statistic)))["cells"]
+        cells = np.asarray(report["section"]["rectangles"])
+        np.testing.assert_allclose(cells[:, 0], reference, rtol=1e-11, atol=1e-13)
+        assert report["rows"][0]["weighted_mean"] == pytest.approx(reference.mean())
+        assert report["window"]["inputs"] == result["foam"]["cell_frames"]
+        assert report["window"]["inputs_sha256"] == digest(result["foam"]["cell_frames"])
+        assert report["window"]["values_sha256"] == report["distribution"]["values_sha256"]
+    with pytest.raises(Error, match="native-cell-window-field"):
+        author.call("evaluate-analysis", spec=dict(spec, expressions=["p_total"], window=dict(first=0, last=2, statistic="mean")))
 
 
 @pytest.mark.parametrize("version", ["13", "14"])

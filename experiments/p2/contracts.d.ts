@@ -1334,6 +1334,9 @@ export type Normal1 = 0 | 1 | 2;
 export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
 export type Percent = number;
 export type ThroughCell = number | null;
+export type First1 = number;
+export type Last1 = number;
+export type Statistic = "mean" | "fluctuation";
 export type Boundary = number;
 export type Frame9 = number | null;
 export type History1 = boolean;
@@ -1394,9 +1397,6 @@ export type MaximumLengthM = number;
  */
 export type StartM2 = [number | number, number | number, number | number];
 export type Kind19 = "temporal-field";
-export type First1 = number;
-export type Last1 = number;
-export type Statistic = "mean" | "fluctuation";
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -2835,6 +2835,7 @@ export interface CellAnalysis {
   kind: Kind9;
   source: AnalysisRun;
   view?: CellView | null;
+  window?: TemporalWindow | null;
 }
 export interface CellDistribution {
   bins?: Bins;
@@ -2848,6 +2849,11 @@ export interface CellView {
   palette: Palette1;
   percent: Percent;
   through_cell?: ThroughCell;
+}
+export interface TemporalWindow {
+  first: First1;
+  last: Last1;
+  statistic: Statistic;
 }
 export interface WallAnalysis {
   boundary: Boundary;
@@ -2936,11 +2942,6 @@ export interface TemporalFieldAnalysis {
   kind: Kind19;
   source: AnalysisField;
   window: TemporalWindow;
-}
-export interface TemporalWindow {
-  first: First1;
-  last: Last1;
-  statistic: Statistic;
 }
 export interface SaveAnalysis {
   analysis: Analysis1;
