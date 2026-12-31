@@ -1,4 +1,4 @@
-"""Independent 3D diffusion, prescribed convection and reaction controls."""
+"""Independent diffusion and advection, species lifecycle and reaction controls."""
 import base64
 
 import numpy as np
@@ -10,9 +10,8 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
-def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity):
+def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity, length=.1):
     """Dirichlet eigenfunction solution after the two reservoirs are connected."""
-    length = .1
     rate = velocity / diffusivity
 
     def steady(positions):
@@ -28,6 +27,89 @@ def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity):
     amplitudes = modes @ (weights*(initial-steady(positions))*np.exp(-half_rate*positions))
     decay = np.exp(-diffusivity*(wavenumbers**2 + half_rate**2)*time)
     return steady(x) + np.exp(half_rate*x)*(np.sin(np.outer(x,wavenumbers)) @ (amplitudes*decay))
+
+
+def test_two_species_advected_by_computed_flow(tmp_path):
+    with Service.blank(tmp_path / "advected-tracers") as service:
+        a = Author(service)
+        a.interface("spf")
+        a.interface("tds")
+        a.interface("stationary")
+        assert a.science()["add_second_species"]
+        a.edit("interface", kind="tds", second_species=True)
+        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        view = a.science()
+        study = view["study"]
+        first, second = [item["node"] for item in view["species"]]
+        transport = next(item for item in view["assignments"] if item["kind"] == "tds.tp")
+        assert [item["key"] for item in transport["variants"]] == ["flow_supg"]
+        a.assign("material", [1], rho="1000", mu=".01")
+        a.assign("spf.init", ux=".002", uy="0", uz="0", p0="1")
+        a.assign("spf.inlet", [1], U0=".002")
+        a.assign("spf.outlet", [6], p0="1[Pa]")
+        a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=[2, 3, 4, 5], variant="slip")
+        settings = [(4, 3, 8, 4e-5, .002), (5, 9, 2, 1.6e-4, .002)]
+
+        def assign(owner, kind, numbers=(), variant=None, **values):
+            a.edit("assign", kind=kind, build=a.shape["build"], species_interface=owner, numbers=list(numbers),
+                   variant=variant, fields=values)
+
+        for owner, (initial, inlet, outlet, diffusivity, _) in zip((first, second), settings, strict=True):
+            assign(owner, "tds.tp", D=f"{diffusivity}[m^2/s]", variant="flow_supg")
+            assign(owner, "tds.init", c0=str(initial))
+            assign(owner, "tds.conc", [1], c0=str(inlet))
+            assign(owner, "tds.conc", [6], c0=str(outlet))
+        a.size("4[mm]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+
+        def verify(job, frame=None):
+            output = job["result"]["series"][frame] if frame is not None else job["result"]
+            source = output["source"]
+            fields = {record["name"]: record for record in output["fields"]}
+            for name, config in zip(("concentration", "concentration_c2"), settings, strict=True):
+                record = fields[name]
+                query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], frame=frame,
+                             mesh=record["mesh"], field=name, checksum=record["hash"], name=name, derived=False)
+                report = a.call("evaluate-analysis", spec=dict(kind="profile", source=query, count=33,
+                                start_m=[0, .005, .005], end_m=[.04, .005, .005]))
+                points = report["primary"]["samples"]
+                x = np.array([point["distance_m"] for point in points])
+                numeric = np.array([point["value"] for point in points])
+                expected = channel_reference(x, source["quantity"].get("time_s"), *config, length=.04)
+                print(f"{name} at {source['quantity'].get('time_s')} s: {max(abs(numeric-expected)):.8g} mol/m^3")
+                np.testing.assert_allclose(numeric, expected, atol=.01 if frame is not None else .004, rtol=0)
+            velocity = output["statistics"]["velocity"]["x"]
+            assert velocity["minimum"] == pytest.approx(.002, abs=1e-8)
+            assert velocity["maximum"] == pytest.approx(.002, abs=1e-8)
+
+        stationary = run_job(a, "compute", study=study, mesh=mesh)
+        verify(stationary)
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-time", study=study, interval="4[s]", outputs=4, substeps=10, bdf="2")
+        transient = run_job(a, "compute", study=study, mesh=mesh)
+        for frame in range(4):
+            verify(transient, frame)
+        verify_computed_flow_lifecycle(a, first, second, transient)
+
+
+def verify_computed_flow_lifecycle(a, first, second, transient):
+    before = a.science()
+    flow = next(row["node"] for row in before["rows"] if row["kind"] == "physics.spf")
+    authored = {row["species_interface"]: row["fields"]["D"] for row in before["rows"] if row["kind"] == "tds.tp"}
+    a.edit("remove-input", node=flow)
+    view = a.science()
+    laws = [row for row in view["rows"] if row["kind"] == "tds.tp"]
+    assert [row["variant"] for row in laws] == ["supg", "supg"]
+    assert all(row["evaluated"] is None and row["fields"]["D"] == authored[row["species_interface"]] for row in laws)
+    assert view["time"]["outputs"] == 4
+    assert any(item["kind"] == "spf" for item in view["interfaces"])
+    a.interface("spf")
+    a.edit("remove-input", node=first)
+    surviving, = [row for row in a.science()["rows"] if row["kind"] == "tds.tp"]
+    assert surviving["species_interface"] == second and surviving["fields"]["D"] == authored[second]
+    assert a.call("run", run=transient["run"])["result"]["series"] == transient["result"]["series"]
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])

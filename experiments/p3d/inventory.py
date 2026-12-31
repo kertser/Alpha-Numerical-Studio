@@ -1973,6 +1973,20 @@ def record_independent_species_convection(rows):
                               "in stationary and transient Elmer SUPG. Both native concentration histories retain their separate field identities.")
 
 
+def record_two_species_computed_flow(rows):
+    for key in ("node:physics.tds", "node:tds.tp", "feature:tds.tp", "node:physics.spf", "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_species.py::test_two_species_advected_by_computed_flow"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/common-flow-input.png, common-flow-result.png")
+        row["limitation"] = row["limitation"].replace(
+            "Computed flow for multiple species, migration and coupled reaction laws remain open.",
+            "Multispecies migration and coupled reaction laws remain open.")
+        row["limitation"] += (" Two neutral species use a shared computed Elmer velocity in one 3D domain. "
+                              "Stationary and BDF2 laminar plug flow checked against independent profiles. "
+                              "Turbulent, OpenFOAM and planar multispecies flow remain open.")
+
+
 def record_species_comparison(rows):
     for key in ("node:physics.tds", "register:L8"):
         row = rows[key]
@@ -2634,6 +2648,7 @@ def inventory(main, extended, baseline):
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])
+    record_two_species_computed_flow(ledger["rows"])
     return ledger
 
 

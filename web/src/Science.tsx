@@ -1841,7 +1841,9 @@ export function Science({
                   <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : spec.kind === 'optics.medium' ? 'Scope' :
                     spec.kind === 'optics.detector' ? 'Measurement' : 'Formulation'}
                     stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
-                    <select
+                    {spec.kind === 'tds.tp' && spec.variants.length === 1 ? (
+                      <output aria-label="Feature formulation">{spec.variants[0].label}</output>
+                    ) : <select
                       aria-label={spec.kind === 'optics.detector' ? 'Detector measurement' : 'Feature formulation'}
                       value={spec.variant || ''}
                       onChange={(e) => {
@@ -1876,7 +1878,7 @@ export function Science({
                           {v.label}
                         </option>
                       ))}
-                    </select>
+                    </select>}
                   </EngineeringField>
                 )}
                 {spec?.kind === 'mp.nitf' && spec.variant === 'conjugate' &&
@@ -2044,7 +2046,9 @@ export function Science({
                     {spec.variant === 'migration'
                       ? `Enter a signed, nonzero integer charge and absolute temperature. Set concentration and electrolyte potential on the same ${planar ? 'edges' : 'faces'}. The potential gradient drives migration without feedback from the species.`
                       : spec.variant?.startsWith('flow_')
-                        ? 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
+                        ? info.species
+                          ? 'Both species use the computed fluid velocity. Set diffusivity for the selected species.'
+                          : 'Convection uses the computed fluid velocity. First-order reactions require Galerkin.'
                         : info.species ? 'Set the diffusivity and prescribed transport velocity for this species. A zero velocity gives diffusion.'
                           : 'One species with prescribed velocity. Add Laminar Flow for computed velocity or Current Distribution for migration. First-order reactions require Galerkin.'}
                   </p>

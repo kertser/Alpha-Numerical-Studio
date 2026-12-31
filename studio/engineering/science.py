@@ -955,8 +955,8 @@ def coupling_for(interfaces):
 
 
 def compatible(interfaces):
-    return len(interfaces) == 2 and (
-        set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces)))
+    return sorted(interfaces) == ["spf", "tds", "tds"] or (len(interfaces) == 2 and (
+        set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))))
 
 
 def dissolved_species(model):
@@ -964,9 +964,15 @@ def dissolved_species(model):
 
 
 def can_add_second_species(model):
+    if len(model.components()) != 1:
+        return False
     studies = model.studies()
-    return (len(model.components()) == 1 and model.component.get("sdim") in ("2D", "3D")
-            and [n.kind for n in builder.physics_nodes(model)] == ["physics.tds"]
+    dimension = model.component.get("sdim")
+    active = sorted(n.kind for n in builder.physics_nodes(model))
+    flow_pair = active == ["physics.spf", "physics.tds"] and dimension == "3D" and not (
+        foam_study(model) or turbulent(model.component))
+    return (dimension in ("2D", "3D")
+            and (active == ["physics.tds"] or flow_pair)
             and not model.component.child("definitions").child("dg.pnmv")
             and (not studies or len(studies) == 1 and
                  bool(studies[0].child("study.stationary") or studies[0].child("study.time"))))
@@ -1036,7 +1042,8 @@ SECTION_PAIRS = {
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if active == ["tds", "tds"]:
-        require(kind in ("stationary", "time"), "independent-species-study-required")
+        require(kind in ("stationary", "time") or (kind == "spf" and model.component.get("sdim") == "3D"),
+                "independent-species-study-required")
     migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
                  or set(active) == {"cd", "tds"} and kind == "stationary")
     if migration and model.component.get("sdim") != "3D":
@@ -1621,7 +1628,7 @@ def physics_lifecycle(model, node):
     mp = model.component.child("multiphysics")
     coupling = coupling_for([n.kind[8:] for n in interfaces])
     transport = {n.kind for n in interfaces} == {"physics.spf", "physics.tds"}
-    species_pair = len(interfaces) == 2 and all(n.kind == "physics.tds" for n in interfaces)
+    species_pair = len(dissolved_species(model)) == 2
     if len(interfaces) > 1 and not (transport or species_pair) and (not coupling or study and not saved_step
                                 and not (coupling in ("mp.jh", "mp.nitf") and study.child("study.time"))):
         return None
@@ -1640,12 +1647,13 @@ def physics_lifecycle(model, node):
     if mp:
         effects.append(f"Remove {mp.children[0].label} and its coupled solver settings.")
     survivors = [n.label for n in interfaces if n is not node]
-    if survivors:
-        effects.append(f"Retain {survivors[0]} and its assignments.")
-    if species_pair and node.get("species", "c") == "c":
+    for survivor in survivors:
+        effects.append(f"Retain {survivor} and its assignments.")
+    if species_pair and node.kind == "physics.tds" and node.get("species", "c") == "c":
         effects.append("Use c for the remaining species in future studies. Saved solutions keep their original fields.")
-    if transport and node.kind == "physics.spf" and model.component.child("physics.tds").child("tds.tp").get("usrc") == "spf":
-        effects.append("Keep diffusivity. Set a prescribed velocity in Transport Properties before solving again.")
+    if transport and node.kind == "physics.spf" and any(
+            ph.child("tds.tp").get("usrc") == "spf" for ph in dissolved_species(model)):
+        effects.append("Keep diffusivity. Set a prescribed velocity in each affected Transport Properties editor.")
     if study and study.child("study.time") and (transport or species_pair or coupling == "mp.nitf"
                                                or coupling == "mp.jh" and node.kind == "physics.ec"):
         effects.append("Keep the time schedule and solver settings for the remaining physics.")
@@ -1705,11 +1713,12 @@ def remove_physics(model, node, *, projected=False):
                     study.meta.pop(key, None)
     if mp:
         component.remove(mp)
-    if node.kind == "physics.spf" and component.child("physics.tds"):
-        law = component.child("physics.tds").child("tds.tp")
-        if law.get("usrc") == "spf":
-            law.props.update(usrc="user", ux="0", uy="0", uz="0")
-            law.meta.pop("configured", None)
+    if node.kind == "physics.spf":
+        for ph in dissolved_species(model):
+            law = ph.child("tds.tp")
+            if law.get("usrc") == "spf":
+                law.props.update(usrc="user", ux="0", uy="0", uz="0")
+                law.meta.pop("configured", None)
     component.remove(node)
     if not projected and node.kind == "physics.tds" and node.get("species", "c") == "c":
         if survivor := component.child("physics.tds"):
@@ -1919,6 +1928,8 @@ def apply(state, model, change, lookup):
                     "independent-species-study-required")
             first, = dissolved_species(model)
             second = builder.add_physics(model, "tds")
+            if model.component.child("physics.spf"):
+                second.child("tds.tp").props["usrc"] = "spf"
             if second.label == first.label:
                 second.label = model.new_label(node_type("physics.tds").title, model.component)
             return second
@@ -2996,6 +3007,9 @@ def issues(state, model, refs=None):
         facts = evaluate(model)
         time = study.child("study.time") if study else None
         end = time.meta["seconds"] * time.meta["outputs"] if time else None
+        scheme = "flow_supg" if flow else "supg"
+        if flow and (comp.get("sdim") != "3D" or foam_study(model) or turbulent(comp)):
+            issue("Use 3D Elmer laminar or Stokes flow to transport both species.", "independent-species-flow", node=flow)
         for ph in species:
             transport = ph.child("tds.tp")
             active_inputs = [n for n in ph.children if n.enabled and n.meta.get("assignment")]
@@ -3005,8 +3019,9 @@ def issues(state, model, refs=None):
             if unsupported:
                 issue(f"{ph.label} supports prescribed concentration, inward flux, symmetry and a source with zero reaction rate constant.",
                       "independent-species-input", node=unsupported)
-            if not transport.meta.get("configured") or variant_of(transport) != "supg":
-                issue(f"Set diffusivity and a prescribed velocity with SUPG for {ph.label}.",
+            if not transport.meta.get("configured") or variant_of(transport) != scheme:
+                velocity = "the computed flow" if flow else "a prescribed velocity"
+                issue(f"Set diffusivity and {velocity} with SUPG for {ph.label}.",
                       "independent-species-diffusion", node=transport, field="D")
             if not time and not any(n.kind == "tds.conc" for n in active_inputs):
                 issue(f"Prescribe an exterior concentration for {ph.label}.",
@@ -3485,6 +3500,8 @@ def inspect(state, model, db, revision):
             available += ("ht", "tds")
         if timed and interfaces == ["tds"] and not planar:
             available += ("spf",)
+        if timed and interfaces == ["tds", "tds"] and not planar:
+            available += ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
             if interfaces != ["ht"]:
                 available += ("ht",)
@@ -3502,12 +3519,18 @@ def inspect(state, model, db, revision):
     view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     if len(species) == 2:
-        restriction = "Two independent species in one domain, each with its own diffusivity, prescribed velocity and boundary conditions."
+        restriction = ("Two independent species use the same computed velocity in one 3D domain. Each has its own diffusivity and boundary conditions."
+                       if "spf" in interfaces else
+                       "Two independent species in one domain, each with its own diffusivity, prescribed velocity and boundary conditions.")
         view["formulations"]["tds"].update(formulation="Advection–diffusion · SUPG", restriction=restriction)
         for entry in view["physics"]:
             if entry["kind"] == "tds":
-                entry.update(studies=["stationary", "time"], dimensions=["2D", "3D"],
+                entry.update(backend="Elmer", studies=["stationary", "time"],
+                             dimensions=["3D"] if "spf" in interfaces else ["2D", "3D"],
                              formulation="Advection–diffusion · SUPG", description=restriction)
+            elif entry["kind"] == "spf" and "spf" in interfaces:
+                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["3D"],
+                             description="Laminar or Stokes flow advects both species through the same 3D domain.")
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
         for entry in view["physics"]:
@@ -3566,7 +3589,7 @@ def inspect(state, model, db, revision):
             if entry["kind"] == "spf":
                 entry.update(backend="Elmer", studies=["stationary"], formulation="Laminar or Stokes flow",
                              description="Stationary single fluid with computed heat convection.")
-    if set(interfaces) == {"spf", "tds"}:
+    if len(interfaces) == 2 and set(interfaces) == {"spf", "tds"}:
         rule = ("One species advected by " + ("stationary " if planar else "") +
                 "laminar or Stokes flow. Choose computed velocity in Transport Properties.")
         if planar:
@@ -3707,6 +3730,10 @@ def inspect(state, model, db, revision):
                                 and (not section_migration(comp) or v["key"] == "migration")]
             if section_migration(comp):
                 item.update(variant="migration", fields=item["variants"][0]["fields"])
+            if len(species) == 2:
+                scheme = "flow_supg" if "spf" in interfaces else "supg"
+                selected, = (v for v in item["variants"] if v["key"] == scheme)
+                item.update(variant=scheme, fields=selected["fields"], variants=[selected])
         if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
                               and ("acpr" in interfaces or p["key"] != "c")]
