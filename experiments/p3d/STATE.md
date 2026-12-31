@@ -37,6 +37,8 @@ Source CI and Manager packages passed on 62c9ceb, including the Windows install,
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52960390408) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52960382677) passed on d9a4d66, including the Windows installer smoke. Its [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-d9a4d66d152e9cca37b8e11f1d741461a3e41bf0) published at 12:10 UTC on 31 December 2026. After checking the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52961715993) and canonical channel, draft PR #23 advanced to 059a115 with transient conjugate heat transfer, compact Workbench commands and wavelength-dependent optical scattering.
 
+[Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52963016627) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52963009586) passed on 059a115. The [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-059a115595d4ecd4f67c79c9f98c7a0e0dc51ed4) published at 12:42 UTC on 31 December 2026. After the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/52964429199) and canonical channel were verified, draft PR #23 advanced to f345118 with the turbidity lesson, complex acoustic impedance, nodal expressions and outward acoustic power.
+
 The cyclone trial progressed to a [qualified lesson](#cyclone-flow-and-circulation). Real Windows installation and SSH update, coordinated rollback, GPU acceptance and the remaining capability ledger are still open. Axisymmetric k–ε remains restricted pending convergence evidence.
 
 ## Prioritized completion backlog
@@ -1398,6 +1400,12 @@ The [archived species history](design-review/nodal-expression-history.png) of `2
 Integral and mean can integrate active or reactive intensity against native exterior normals in a fixed planar or 3D acoustic solution. The signed real component is the active acoustic power and the signed imaginary component is the reactive power. Planar results are per metre of out-of-plane depth. The 3D frequency query assembles vector quadrature weights once from the archived tetrahedra and boundary triangles. The [Workbench spectrum](design-review/acoustic-power-history.png) saves the selected boundary and original frequencies. Chromium verified the frame selection, report recovery and CSV in W/m without solving. [Acoustic intensity and power](https://doc.comsol.com/6.4/doc/com.comsol.help.aco/aco_ug_pressure.05.143.html)
 
 The impedance duct recovers complex outward power within 0.6% relative L² over three frequencies, including a purely reactive termination. The 3D matched duct gives active power within 0.4% of the analytical plane-wave value. On the coarse spherical archive at 500 Hz, the recovered-gradient integral gives 1.2760 µW versus 1.1941 µW inferred independently from the exterior pressure. Curved-surface power needs further gradient-recovery and mesh qualification.
+
+### Native OpenFOAM boundary histories
+
+The worker seals signed boundary flux and area-mean static pressure for every available saved time. Three-dimensional models report volume flow. Planar models divide by the actual extrusion depth. The source pressure and flux checksums and native time directory travel with each sample. Existing archives with only final boundary values still show that final table.
+
+In the 100 × 10 mm channel, Foundation 13 serial and Foundation 14 MPI both preserve the signed inlet flow of −10⁻⁵ m²/s at 1, 2 and 3 s, with opposing outlet flow to within 10⁻⁹ m²/s. On Foundation 13, inlet-minus-outlet pressure decreases from 0.0182342 to 0.0133520 Pa. The Foundation 14 final drop is 0.013364 Pa. The [archived history](design-review/foam-native-flow-history.png) saves the endpoints and native source. Chromium checked the 1 s boundary readout, signed flow, pressure comparison, CSV checksums and reopening at compact width without solving. [Foundation incompressible fluid fields](https://github.com/OpenFOAM/OpenFOAM-14/blob/master/applications/modules/incompressibleFluid/incompressibleFluid.C)
 
 ### Fluid-only derived results and comparisons
 

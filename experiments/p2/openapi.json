@@ -3972,6 +3972,7 @@
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
+                "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
@@ -3994,6 +3995,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegralAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/FoamFlowAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"
@@ -4406,6 +4410,57 @@
           "backend"
         ],
         "title": "FlowBackend",
+        "type": "object"
+      },
+      "FoamFlowAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "boundaries": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Boundaries",
+            "type": "array"
+          },
+          "kind": {
+            "const": "foam-flow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quantity": {
+            "enum": [
+              "flow",
+              "pressure",
+              "pressure-drop"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "quantity",
+          "boundaries"
+        ],
+        "title": "FoamFlowAnalysis",
         "type": "object"
       },
       "FoamNumerics": {
@@ -9768,6 +9823,7 @@
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
+                "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
@@ -9790,6 +9846,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegralAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/FoamFlowAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"

@@ -885,6 +885,14 @@ class DistributionAnalysis(Record):
     threshold: Number | None = None
 
 
+class FoamFlowAnalysis(Record):
+    kind: Literal["foam-flow"]
+    source: AnalysisRun
+    quantity: Literal["flow", "pressure", "pressure-drop"]
+    boundaries: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=64)]
+    plot_scale: ProfilePlotScale | None = None
+
+
 class CellView(Record):
     through_cell: Annotated[int, Field(ge=0, lt=100000)] | None = None
     index: Annotated[int, Field(ge=0, lt=8)]
@@ -933,7 +941,7 @@ class PhotochemicalAnalysis(Record):
     use_band_centres: bool
 
 
-AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis |
+AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis, Field(discriminator="kind")]
 
 

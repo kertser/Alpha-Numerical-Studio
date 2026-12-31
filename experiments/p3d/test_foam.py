@@ -241,6 +241,21 @@ def test_parallel_transient_channel_foundation_14(tmp_path):
         entries = result["series"]
         assert [frame["source"]["quantity"]["time_s"] for frame in entries] == [1., 2., 3.]
         source = result["source"]
+        spec = dict(kind="foam-flow", source=dict(run=job["run"], revision=job["revision"], artifact=source["artifact"]),
+                    quantity="flow", boundaries=[1])
+        flow = a.call("evaluate-analysis", spec=spec)
+        assert flow["native_flow"]["unit"] == "m^2/s"
+        assert [row["value"] for row in flow["samples"]] == pytest.approx([-1e-5]*3, rel=1e-5)
+        assert [entry["foam_balance"]["boundaries"][0]["outward"] for entry in entries] == [
+            row["value"] for row in flow["samples"]
+        ]
+        assert [row["native_time"] for row in flow["samples"]] == ["1", "2", "3"]
+        assert len({row["native_inputs"]["p"] for row in flow["samples"]}) == 3
+        net = a.call("evaluate-analysis", spec=dict(spec, boundaries=[1, 4]))
+        assert [row["value"] for row in net["samples"]] == pytest.approx([0]*3, abs=1e-9)
+        drop = a.call("evaluate-analysis", spec=dict(spec, quantity="pressure-drop", boundaries=[1, 4]))
+        assert all(row["value"] > 0 for row in drop["samples"])
+        assert drop["samples"][-1]["value"] == pytest.approx(result["foam"]["flow_balance"]["pressure_drop_Pa"])
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         blob = service.artifact(addr)
         with solution_archive(blob, source) as sol:

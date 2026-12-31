@@ -1,5 +1,5 @@
 import { isQuality, type MeshComparisonReference, type NativeMeshReference } from './meshQuality'
-import { XYChart } from './ScientificChart'
+import { describe, XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
 import { fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
 import { createPortal } from 'react-dom'
@@ -270,6 +270,7 @@ export type Job = {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
       boundary_impedance?: BoundaryImpedance[]
+      foam_balance?: FlowBalanceReport
       electrode_motion?: {
         solved_V?: number
         average_A_m2?: number
@@ -312,6 +313,7 @@ export type Job = {
       max_speed_m_s: number
       pressure_Pa: number[]
       flow_balance?: FlowBalanceReport
+      flow_history_hash?: string
       wall?: WallReport
     }
     optical?: TraceReport
@@ -322,6 +324,7 @@ export type Job = {
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
     boundary_impedance?: BoundaryImpedance[]
+    foam_balance?: FlowBalanceReport
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {
@@ -1324,6 +1327,8 @@ export function Science({
   const sampling = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.monitor : undefined
   const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
+  const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
+  const foamTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
   const plotted = displayedRun === run ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
   const nodalPressure = result?.statistics?.pressure?.pressure
@@ -3301,9 +3306,12 @@ export function Science({
                               reference: nativeMeshReference, pin: pinNativeMesh,
                             } : undefined} />
                         )}
-                        {result.foam.flow_balance && result.foam.flow_balance.boundaries.length > 0 && (
-                          <FlowBalance key={`balance-${job.run}`} report={{ ...result.foam.flow_balance, density_kg_m3: result.foam.rho }} transient={!!series}
-                            run={job.run} revision={job.revision} artifact={result.source!.artifact} />
+                        {!!foamBalance?.boundaries.length && (
+                          <FlowBalance key={`balance-${job.run}`}
+                            report={{ ...foamBalance, density_kg_m3: result.foam.rho }} transient={!!series}
+                            time={result.foam_balance ? foamTime : undefined}
+                            run={job.run} revision={job.revision} artifact={result.source!.artifact}
+                            onAnalyze={result.foam.flow_history_hash ? onAnalyze : undefined} />
                         )}
                         {inResults && result.foam.wall && result.source && (
                           <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}
@@ -3785,12 +3793,14 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
 
-function FlowBalance({ report, transient, run, revision, artifact }: {
+function FlowBalance({ report, transient, time, run, revision, artifact, onAnalyze }: {
   report: FlowBalanceReport
   transient: boolean
+  time?: number
   run: string
   revision: number
   artifact: string
+  onAnalyze?: (draft: AnalysisDraft) => void
 }) {
   const [rate, chooseRate] = useState('m³/s')
   const volume = report.unit === 'm^3/s'
@@ -3834,11 +3844,13 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   }
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
+    if (time !== undefined) columns.push('time_s')
     if (density) columns.push('density_kg_m3')
     if (thermal) columns.push('mixed_K', 'bidirectional')
     if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
     const rows = report.boundaries.map((row) => [
       run, revision, artifact, row.boundary, row.label || '', row.outward * scale, unit === 'm³/s' || unit === 'm²/s' ? report.unit : unit, row.pressure_Pa,
+      ...(time !== undefined ? [time] : []),
       ...(density ? [density] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
@@ -3849,7 +3861,7 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
   return (
     <details>
       <summary>Boundary flow and pressure</summary>
-      <p>{transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
+      <p>{time !== undefined ? `Time ${describe(time)} s. ` : transient ? 'Final saved time. ' : ''}Positive flow leaves the domain.
         {report.unit === 'm^2/s' ? ' Planar flow is reported per unit depth.' : ''}
         {report.revolved && ' Full revolution about Y. The axis has zero area. Velocity X is radial and Y is axial.'}
         {report.revolved !== undefined && ' Integrated from linear Elmer boundary elements. Compare the actual inlet and outlet rates.'}
@@ -3863,6 +3875,11 @@ function FlowBalance({ report, transient, run, revision, artifact }: {
         ['Net outward flow', flowText(report.net_outward) + ' ' + unit],
         ...(report.pressure_drop_Pa == null ? [] : [['Flow-weighted pressure drop', report.pressure_drop_Pa.toPrecision(5) + ' Pa'] as [string, string]]),
       ]} />
+      {onAnalyze && <button type="button" onClick={() => onAnalyze({
+        title: 'Boundary flow over time',
+        spec: { kind: 'foam-flow', source: { run, revision, artifact }, quantity: 'flow',
+          boundaries: [inlet?.boundary ?? report.boundaries[0].boundary] },
+      })}>Plot native boundary history…</button>}
       {compact && <label><input type="checkbox" checked={showAll} onChange={event => {
         const all = event.target.checked
         expand(all)

@@ -10,6 +10,7 @@ import { loadReadings, transportReadings } from './transport'
 import { DirectivityMap } from './DirectivityMap'
 import { DistributionChart, DistributionForm } from './NodeDistribution'
 import { IntegralForm, type IntegrationScope } from './IntegralForm'
+import { FoamFlowForm, type FoamFlowDraft } from './FoamFlowForm'
 import { chartScale, displayUnit, fieldLabel, magneticVector } from './fieldCatalogue'
 import { sectionView, type SectionView } from './opticalGrid'
 import { PhotochemicalVolume } from './OpticalVolume'
@@ -43,13 +44,15 @@ type ResponseView = {
 
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & { evaluated: boolean; section?: SectionView; film?: FilmView }
 export type AnalysisDraft = { evaluateOnOpen?: boolean; saved?: SavedAnalysis; spec: AnalysisSpec; title: string; report?: AnalysisReport; scope?: IntegrationScope }
-type DraftSpec = Exclude<AnalysisSpec, CellAnalysis> | (Omit<CellAnalysis, 'expressions'> & { expressions: string[] })
+type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' }> |
+  (Omit<CellAnalysis, 'expressions'> & { expressions: string[] }) | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & { spec: DraftSpec; section?: SectionView; film?: FilmView }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
 function analysisName(spec: DraftSpec) {
+  if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'distribution') return 'Nodal distribution'
   if (spec.kind === 'integral') return spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
     : spec.history_axis ? 'Spatial ' + spec.reduction + ' over ' + spec.history_axis : 'Integral and mean'
@@ -69,6 +72,10 @@ function analysisName(spec: DraftSpec) {
 }
 
 function validated(spec: DraftSpec): AnalysisSpec | undefined {
+  if (spec.kind === 'foam-flow') {
+    const [first, ...rest] = spec.boundaries
+    return first && rest.length < 64 ? { ...spec, boundaries: [first, ...rest] } : undefined
+  }
   if (spec.kind === 'integral' && spec.moment_origin_m?.some(x => !Number.isFinite(x))) return
   if (spec.kind !== 'cells') return spec
   const [first, ...rest] = spec.expressions
@@ -99,6 +106,9 @@ function failureText(reason: unknown) {
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
+    'foam-flow-history-unavailable': 'This archived solution lacks native boundary samples.',
+    'foam-flow-selection': 'Choose the required open boundaries for this quantity.',
+    'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
@@ -611,10 +621,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
-  const seriesSpec = lines || (input?.spec.kind === 'integral' && input.spec.history_axis ? input.spec : undefined)
+  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' ||
+    input?.spec.kind === 'integral' && input.spec.history_axis ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
-  const emptySelection = input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
+  const emptySelection = input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
+    : input?.spec.kind === 'integral' && input.spec.level === 'boundary' && !input.spec.entities.length
   const exportable = input && validated(input.spec)
   const dropField = lines?.source.field === 'pressure' ? 'pressure' : lines?.source.field === 'total_pressure' ? 'total pressure' : lines?.source.field === 'potential' ? 'voltage' : undefined
   const currentReference = lines?.reference
@@ -675,6 +687,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 ], ...(lines ? [['Source quantity', [fieldLabel(lines.source.field), !lines.phasor && lines.source.field !== lines.source.name && lines.source.name].filter(Boolean).join(' · ')] as [string, string]] : [])]} />
                 {input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
+                  input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'wall' ? <WallAnalysisForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
@@ -1112,13 +1125,14 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
   const scope = report.integration
+  const native = report.native_flow
   const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : report.native_flow?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
-    scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
+    report.native_flow ? 'native_flow' : scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({
@@ -1126,9 +1140,9 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
-  const responseName = scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+  const responseName = report.native_flow?.label ?? (scope ? statName + ' · ' + (report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
-  }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source)
+  }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
   const index = Math.min(active, report.samples.length - 1)
   const current = samples[index]
   const values = inspected.filter((sample) => sample.value !== null)
@@ -1152,6 +1166,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         {exports}
       </div>
       {report.expression && <p><code>{report.expression.text}</code></p>}
+      {native && <p>{native.labels.map((label, i) =>
+        [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
       <div className="analysis-chart-tools">
         {primary.probes && <label>Inspect
           <select value={location} disabled={responseView.disabled}

@@ -17,7 +17,10 @@ from studio.core.results import Solution, Topology
 from studio.core.solver_manager import SolverError, SolverManager
 from studio.core.solver_runtime import foam_health
 from . import cad, evidence, fields
-from .contracts import Error, digest, require
+from .contracts import Error, digest, encode, require
+
+
+BOUNDARY_FLOW_HISTORY = "work/std1/sol_0_0/boundary-flow.json"
 
 
 def installations(manager, config):
@@ -294,21 +297,40 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                 wall = dict(summary, utility_hash=intent["profile"]["foamPostProcess"],
                             face_hash=digest(face_archive.read_bytes()))
         report["wall"] = wall
+    depth, patches = boundary_flow_patches(pm, conditions, sol.sdim)
     if (last/"phi").is_file():
-        report["flow_balance"] = boundary_flow(pm, conditions, last, pressure, sol.sdim, report["rho"])
+        report["flow_balance"] = boundary_flow(patches, depth, last, pressure, sol.sdim, report["rho"])
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}
     source["mesh_hash"] = digest((path/"mesh.npz").read_bytes())
-    series = []
+    series, port_history = [], []
     for i, frame in enumerate(sol.frames):
         arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True)
                   for k in ("pressure", "velocity")}
         quantity = dict(evidence.FIELD, field="pressure", unit="Pa")
+        frame_balance = None
         if step:
             require(math.isclose(frame.value, (i+1)*step.meta["seconds"], rel_tol=1e-10), "frame-mismatch")
             quantity.update(study="time", frame=i, time_s=frame.value)
+            if patches:
+                output = root / case.time_name(frame.value)
+                port = dict(frame=i, time_s=frame.value, time_directory=output.name, balance=None, hashes=None)
+                if (output/"phi").is_file() and (output/"p").is_file():
+                    if output == last:
+                        port["balance"] = report.get("flow_balance")
+                    else:
+                        sample_pressure = _read_field(str(output/"p"), 1, count)
+                        port["balance"] = boundary_flow(patches, depth, output, sample_pressure, sol.sdim, report["rho"])
+                    port["hashes"] = {field: digest((output/field).read_bytes()) for field in ("phi", "p")}
+                    frame_balance = port["balance"]
+                port_history.append(port)
         series.append(dict(source=dict(source, quantity=quantity, field_hash=arrays["pressure"][0]["hash"]),
                            fields=[r for r, _ in arrays.values()], values=None,
-                           statistics={k:fields.summary(a, r) for k, (r, a) in arrays.items()}))
+                           statistics={k:fields.summary(a, r) for k, (r, a) in arrays.items()},
+                           **({"foam_balance": frame_balance} if frame_balance else {})))
+    if port_history and report.get("flow_balance"):
+        sealed = encode(port_history).encode("utf-8")
+        (path/"boundary-flow.json").write_bytes(sealed)
+        report["flow_history_hash"] = digest(sealed)
     release = model.studies()[0].meta.get("particle")
     trajectory = fields.trace(sol, model, release, cancel) if release else None
     archive = work/"result.esm"
@@ -367,33 +389,42 @@ def measure_mesh(intent, folder, cad_mesh=None):
                                mesh_check=checks, cell_hash=digest(cells))), blob
 
 
-def boundary_flow(mesh, conditions, time, pressure, dimension, rho):
-    """Native face flux and static pressure metrics for the open boundaries."""
-    phi = {name:values for name, _, values in dicts.scalar_patches(time/"phi")}
-    pp = {name:(kind, values) for name, kind, values in dicts.scalar_patches(time/"p")}
+def boundary_flow_patches(mesh, conditions, dimension):
+    """Resolve the native faces, owners and area weights once for all saved frames."""
     # Foundation extrudes planar cases to run its 3D finite-volume solver.
     depth = float(np.ptp(mesh.points[:, 2])) if dimension == 2 else 1.
-    rows = []
+    patches = []
     for condition in conditions:
         if condition["kind"] not in ("inlet_normal", "inlet_field", "pressure", "pressure_normal"):
             continue
         name = f'bnd{condition["number"]}'
         faces = mesh.patch_faces(name)
-        flux = phi.get(name)
-        require(len(faces) and flux is not None and np.size(flux) in (1, len(faces)),
-                "missing-native-boundary-flow", boundary=condition["number"])
-        flux = np.broadcast_to(flux, (len(faces),))
-        kind, p = pp.get(name, (None, None))
-        if p is None and kind == "zeroGradient":
-            p = pressure[mesh.owner[faces]]
-        require(p is not None and np.size(p) in (1, len(faces)),
-                "missing-native-boundary-pressure", boundary=condition["number"])
-        p = np.broadcast_to(p, (len(faces),))
         nodes = mesh.points[mesh.faces[faces]]
         nodes = nodes - nodes[:, :1]
         area = .5*np.linalg.norm(np.cross(nodes, np.roll(nodes, -1, axis=1)).sum(axis=1), axis=1)
-        require(np.isfinite(flux).all() and np.isfinite(p).all() and np.isfinite(area).all()
-                and np.all(area > 0) and depth > 0, "invalid-native-boundary-flow")
+        require(len(faces) and np.isfinite(area).all() and np.all(area > 0) and depth > 0,
+                "invalid-native-boundary-flow", boundary=condition["number"])
+        patches.append((condition, name, mesh.owner[faces], area))
+    return depth, patches
+
+
+def boundary_flow(patches, depth, time, pressure, dimension, rho):
+    """Native face flux and static pressure metrics for the open boundaries."""
+    phi = {name:values for name, _, values in dicts.scalar_patches(time/"phi")}
+    pp = {name:(kind, values) for name, kind, values in dicts.scalar_patches(time/"p")}
+    rows = []
+    for condition, name, owners, area in patches:
+        flux = phi.get(name)
+        require(flux is not None and np.size(flux) in (1, len(owners)),
+                "missing-native-boundary-flow", boundary=condition["number"])
+        flux = np.broadcast_to(flux, (len(owners),))
+        kind, p = pp.get(name, (None, None))
+        if p is None and kind == "zeroGradient":
+            p = pressure[owners]
+        require(p is not None and np.size(p) in (1, len(owners)),
+                "missing-native-boundary-pressure", boundary=condition["number"])
+        p = np.broadcast_to(p, (len(owners),))
+        require(np.isfinite(flux).all() and np.isfinite(p).all(), "invalid-native-boundary-flow")
         rows.append(dict(boundary=condition["number"], label=condition["label"],
                          outward=float(flux.sum()/depth), pressure_Pa=float(np.average(p, weights=area)*rho)))
     entering = [row for row in rows if row["outward"] < 0]

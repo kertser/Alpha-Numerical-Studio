@@ -4,7 +4,7 @@ import math
 import time
 
 from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, WallAnalysis,
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, WallAnalysis,
                         decode, encode, require)
 from .storage import event, load
 
@@ -177,6 +177,10 @@ def inputs(db, spec, project):
             chemical_profiles(spec, result["optical"])
         return (result, row["artifact"]), None
     primary = verified_run(db, spec.source, project)
+    if isinstance(spec, FoamFlowAnalysis):
+        from .foam_flow import selection
+        selection(spec, primary[0])
+        return primary[:2], None
     if isinstance(spec, WallAnalysis):
         from .wall_results import selected_wall
         selected_wall(spec, primary[0])
@@ -284,6 +288,9 @@ def drop_profile(profile, field):
 
 
 def evaluate(spec, project, primary, reference):
+    if isinstance(spec, FoamFlowAnalysis):
+        from .foam_flow import evaluate as evaluate_foam_flow
+        return evaluate_foam_flow(spec, *primary)
     if isinstance(spec, WallAnalysis):
         from .wall_results import evaluate_wall
         return evaluate_wall(spec, *primary)

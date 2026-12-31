@@ -1,11 +1,11 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
 import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 
-export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis
+export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -94,6 +94,7 @@ export type SeriesReport = {
   axis_unit: 's' | 'Hz'
   xyz_m?: number[]
   expression?: NodalExpression
+  native_flow?: { label: string; unit: string; boundaries: number[]; labels: (string | null)[]; checksum: string }
   method: string
   integration?: { level: 'domain' | 'boundary'; entities: number[]; measure: number; measure_unit: string;
     reduction: 'mean' | 'integral' | 'outward'; unit: string; revolved: boolean }
@@ -101,6 +102,8 @@ export type SeriesReport = {
   phasor_axis?: ProfileAnalysis['phasor_axis'] | null
   samples: { frame: number; coordinate: number; value: number | null; issue: string | null; source?: FieldSource
     expression?: NodalExpression
+    native_time?: string
+    native_inputs?: { p: string; phi: string }
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
@@ -245,14 +248,15 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
-    const unit = report.integration?.unit ?? report.source.quantity.unit
+    const unit = report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
     const probes = [report, ...(report.probes ?? [])]
     const stats = probes.some(p => !!p.time_statistics)
     return {
       headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame',
-        `${report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value'} (${report.phasor==='phase'?'°':unit})`,
+        `${report.native_flow?.label ?? (report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value')} (${report.phasor==='phase'?'°':unit})`,
         ...(report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
-          : ['X (m)', 'Y (m)', 'Z (m)']),
+          : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
+            : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
         ...(report.expression ? formulaHeadings : []),
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
@@ -264,7 +268,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame, sample.value,
         ...(report.integration ? [report.integration.level, report.integration.entities.join(' '),
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
-          sample.source?.evaluation?.checksum] : xyz_m ?? []),
+          sample.source?.evaluation?.checksum] : report.native_flow ? [report.native_flow.boundaries.join(' '),
+            report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,
+            report.native_flow.checksum] : xyz_m ?? []),
         sample.issue, sample.source?.field_hash,
         ...(report.expression ? formulaCells(sample.expression) : []),
         ...(report.probes && report.axis === 'time' ? [

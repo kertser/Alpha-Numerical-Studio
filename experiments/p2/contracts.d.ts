@@ -1211,6 +1211,7 @@ export type Spec =
   | CellAnalysis
   | WallAnalysis
   | IntegralAnalysis
+  | FoamFlowAnalysis
   | PhotochemicalAnalysis
   | DistributionAnalysis;
 export type Detector2 = number;
@@ -1285,10 +1286,17 @@ export type Level3 = "domain" | "boundary";
 export type MomentOriginM = [number | number, number | number, number | number] | null;
 export type Reduction = ("mean" | "integral" | "outward") | null;
 export type Revolved = boolean;
-export type Boundaries = [number, ...number[]] | null;
+/**
+ * @minItems 1
+ * @maxItems 64
+ */
+export type Boundaries = [number, ...number[]];
+export type Kind12 = "foam-flow";
+export type Quantity4 = "flow" | "pressure" | "pressure-drop";
+export type Boundaries1 = [number, ...number[]] | null;
 export type Conditions2 = string;
 export type DurationS2 = number;
-export type Kind12 = "photochemistry";
+export type Kind13 = "photochemistry";
 export type PhysicalSpectrum = boolean;
 export type ProfileSource1 = string;
 export type Reaction = string;
@@ -1296,7 +1304,7 @@ export type Species = string;
 export type Spectrum1 = string;
 export type UseBandCentres1 = boolean;
 export type Bins = number;
-export type Kind13 = "distribution";
+export type Kind14 = "distribution";
 export type Threshold = number | null;
 export type Unit1 = string;
 export type Version56 = 1;
@@ -1311,6 +1319,7 @@ export type Spec1 =
   | CellAnalysis
   | WallAnalysis
   | IntegralAnalysis
+  | FoamFlowAnalysis
   | PhotochemicalAnalysis
   | DistributionAnalysis;
 export type Title1 = string;
@@ -1361,7 +1370,7 @@ export type Artifact17 = string;
 export type Project63 = string;
 export type Run22 = string;
 export type Version65 = 1;
-export type Kind14 = string;
+export type Kind15 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project64 = string;
 export type Seq = number;
@@ -1429,7 +1438,7 @@ export type Construction = string | null;
 export type Dimension2 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind15 = string;
+export type Kind16 = string;
 export type Label1 = string;
 export type Node15 = string;
 export type Parent1 = string | null;
@@ -1509,7 +1518,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind16 = string;
+export type Kind17 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node17 = string;
@@ -2703,11 +2712,18 @@ export interface IntegralAnalysis {
   revolved: Revolved;
   source: AnalysisField;
 }
+export interface FoamFlowAnalysis {
+  boundaries: Boundaries;
+  kind: Kind12;
+  plot_scale?: ProfilePlotScale | null;
+  quantity: Quantity4;
+  source: AnalysisRun;
+}
 export interface PhotochemicalAnalysis {
-  boundaries?: Boundaries;
+  boundaries?: Boundaries1;
   conditions: Conditions2;
   duration_s: DurationS2;
-  kind: Kind12;
+  kind: Kind13;
   physical_spectrum: PhysicalSpectrum;
   profile_source: ProfileSource1;
   reaction: Reaction;
@@ -2718,7 +2734,7 @@ export interface PhotochemicalAnalysis {
 }
 export interface DistributionAnalysis {
   bins: Bins;
-  kind: Kind13;
+  kind: Kind14;
   source: AnalysisField;
   threshold?: Threshold;
   unit: Unit1;
@@ -2794,7 +2810,7 @@ export interface Artifact16 {
 }
 export interface Event {
   data: Data;
-  kind: Kind14;
+  kind: Kind15;
   producer: Producer;
   project: Project64;
   seq: Seq;
@@ -2858,12 +2874,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project65;
-  quantity: Quantity4;
+  quantity: Quantity5;
   revision: Revision16;
   run: Run23;
   study: Study20;
 }
-export interface Quantity4 {
+export interface Quantity5 {
   association: Association1;
   components: Components;
   configuration: Configuration;
@@ -2930,7 +2946,7 @@ export interface CadNode {
   dimension: Dimension2;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind15;
+  kind: Kind16;
   label: Label1;
   node: Node15;
   operands: Operands;
@@ -3071,7 +3087,7 @@ export interface CadOption {
   label: Label2;
 }
 export interface CadKind {
-  kind: Kind16;
+  kind: Kind17;
   title: Title3;
 }
 export interface CadEvaluation {
