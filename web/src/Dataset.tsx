@@ -328,7 +328,7 @@ type DiffusionPorts = {
   rows: { boundaries: number[]; outward: number }[]
   net: number
 }
-type Extremum = { node: number; value: number; xyz_m: number[] }
+type Extremum = Omit<NodeLocation, 'end'>
 type Measure = { source: FieldSource; derived: boolean; minimum: Extremum; maximum: Extremum }
 type Plot = { shortcuts?: FieldPreferencesControls; plot: (source: FieldSource, location?: NodeLocation) => void;
   plotted?: Pick<NonNullable<FieldSource['evaluation']>, 'field' | 'name' | 'checksum'> }
@@ -458,6 +458,7 @@ function Locations({
   const ends = ['minimum', 'maximum'] as const
   function exportTable() {
     if (!statistics) return
+    const hasAxes = Object.values(statistics).some(metric => metric.minimum.principal_axis !== undefined)
     const rows = Object.entries(statistics).flatMap(([quantity, m]) =>
       ends.map((end) =>
         [
@@ -479,6 +480,8 @@ function Locations({
           field.axes?.mode ?? '',
           field.axes?.frequency_Hz ?? '',
           field.axes?.load_factor ?? '',
+          ...(hasAxes ? [m[end].principal_axis === null ? 'unresolved' : m[end].principal_axis ? 'unique' : '',
+            ...(m[end].principal_axis ?? ['', '', ''])] : []),
         ].join(','),
       ),
     )
@@ -486,7 +489,8 @@ function Locations({
       new Blob(
         [
           [
-            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m,frame,time_s,mode,frequency_Hz,load_factor',
+            'run,revision,artifact,mesh,field_checksum,field,quantity,derived,unit,extremum,value,node,x_m,y_m,z_m,frame,time_s,mode,frequency_Hz,load_factor' +
+              (hasAxes ? ',principal_axis_status,principal_axis_x,principal_axis_y,principal_axis_z' : ''),
             ...rows,
           ].join('\n'),
         ],
@@ -613,6 +617,11 @@ function Locations({
               {metric[end].xyz_m.map((x) => Number(x.toPrecision(7))).join(', ')}
               {shortcuts && <button type="button" className="node-location"
                 onClick={() => plot(metric.source, { ...metric[end], end })}>Show {end}</button>}
+              {metric[end].principal_axis !== undefined && <>
+                <br />
+                <small>{metric[end].principal_axis === null ? 'Principal axis unresolved · coincident principal values'
+                  : 'Principal axis (XYZ) · ' + metric[end].principal_axis?.map(value => Number(value.toFixed(6))).join(', ')}</small>
+              </>}
             </p>
           ))}
           <div className="engineering-actions">

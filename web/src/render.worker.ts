@@ -1010,12 +1010,22 @@ async function update(data: any) {
     const hit = project(xyz)
     if (hit[2] >= 0 && hit[2] <= 1) return [hit[0] / canvas.width, 1 - hit[1] / canvas.height]
   }
+  let nodeAxis: Frame['nodeAxis']
+  if (node && node.principal_axis && location) {
+    const direction = node.principal_axis
+    const scale = c.parallel ? c.scale : Math.hypot(...vector(c.position, node.xyz_m)) * Math.tan(c.angle * Math.PI / 360)
+    const step = .10 * scale
+    const a = screen(node.xyz_m.map((value, i) => value - step*direction[i]))
+    const b = screen(node.xyz_m.map((value, i) => value + step*direction[i]))
+    if (a && b && Math.hypot((a[0]-b[0])*canvas.width, (a[1]-b[1])*canvas.height) >= 3) nodeAxis = [...a, ...b]
+  }
   const frame: Frame = {
     camera: c,
     surfaceProbe: surfaceProbe && { ...surfaceProbe, cursor: screen(surfaceProbe.xyz_m) },
     lineStart: lineStart && { ...lineStart, cursor: screen(lineStart.xyz_m) },
     nodeCursor: node && location && location[2] >= 0 && location[2] <= 1
       ? [location[0] / canvas.width, 1 - location[1] / canvas.height, node.node] : undefined,
+    nodeAxis,
     axis,
     disk,
     heap: runtime.module.HEAPU8.byteLength,

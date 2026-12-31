@@ -1255,10 +1255,14 @@ export function Viewport(props: Props) {
               <span className="path-cursor surface-cursor" aria-hidden="true"
                 style={{ left: sample.cursor[0] * 100 + '%', top: sample.cursor[1] * 100 + '%' }} />
             )}
-            {loaded && frame?.nodeCursor && style.nodeLocation?.node === frame.nodeCursor[2] && (
+            {loaded && frame?.nodeCursor && style.nodeLocation?.node === frame.nodeCursor[2] && <>
+              {frame.nodeAxis && <svg aria-hidden="true" className="probe-line principal-axis">
+                <line x1={frame.nodeAxis[0]*100+'%'} y1={frame.nodeAxis[1]*100+'%'}
+                  x2={frame.nodeAxis[2]*100+'%'} y2={frame.nodeAxis[3]*100+'%'} />
+              </svg>}
               <span className="path-cursor node-cursor" aria-hidden="true"
                 style={{ left: frame.nodeCursor[0] * 100 + '%', top: frame.nodeCursor[1] * 100 + '%' }} />
-            )}
+            </>}
             {frame?.pathCursor && style.particlePath && (
               <span aria-hidden="true" className="path-cursor"
                 style={{ left: frame.pathCursor[0] * 100 + '%', top: frame.pathCursor[1] * 100 + '%' }} />

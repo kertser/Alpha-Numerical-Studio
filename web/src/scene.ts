@@ -288,6 +288,7 @@ export type Camera = {
 }
 export type NodeLocation = {
   end: 'minimum' | 'maximum'; value: number; node: number; xyz_m: number[]
+  principal_axis?: [number, number, number] | null
 }
 export type ParticlePath = { reveal?: boolean; run: string; particle: number; points: number[][]; sample: number }
 export type Style = {
@@ -368,6 +369,7 @@ export type Frame = {
   lineStart?: { xyz_m: [number, number, number]; cursor?: [number, number] }
   surfaceProbe?: import('./selection').SurfaceSample & { cursor?: [number, number] }
   nodeCursor?: [number, number, number]
+  nodeAxis?: [number, number, number, number]
   pathCursor?: [number, number]
   pathSelection?: [number, number]
   curveCount?: number

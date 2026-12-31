@@ -949,6 +949,7 @@ def series_catalogue(result, blob, seal):
 
 STRESS_MEASURES = ["von Mises stress", "Maximum principal stress", "Intermediate principal stress",
                    "Minimum principal stress", "Tresca equivalent stress", "Mean normal stress (tension positive)"]
+PRINCIPAL_STRESSES = dict(zip(STRESS_MEASURES[1:4], (2, 1, 0), strict=True))
 LEVELS = {"sound_level": "Sound pressure level", "scattered_level": "Scattered sound pressure level"}
 PHASOR_SCALARS = ("az_phasor", "acoustic_phasor", "incident_phasor", "scattered_phasor")
 
@@ -985,6 +986,26 @@ def quantity_names(record):
     return components or [key]
 
 
+def stress_tensor(xx, yy, zz, xy, yz, xz):
+    return np.stack((xx, xy, xz, xy, yy, yz, xz, yz, zz), axis=-1).reshape(np.shape(xx) + (3, 3))
+
+
+def principal_stress_axes(components):
+    values, axes = np.linalg.eigh(stress_tensor(*components))
+    separation = np.diff(values)
+    closest = (separation[0], min(separation), separation[1])
+    tolerance = 1e-8 * np.max(np.abs(values))
+    result = []
+    for direction, gap in zip(axes.T, closest, strict=True):
+        if gap <= tolerance:
+            result.append(None)
+        else:
+            # Axes are unsigned. Choose a stable representative for tables.
+            sign = np.sign(direction[np.abs(direction).argmax()])
+            result.append((sign * direction).tolist())
+    return result
+
+
 def nodal_columns(record, values, xyz):
     """Component and invariant arrays on the original nodes in field units."""
     require(len(values) and xyz.shape == (len(values), 3) and
@@ -1009,7 +1030,7 @@ def nodal_columns(record, values, xyz):
             require(record["dimension"] == 3 and names == POINT["stress"][2], "field-mismatch")
             xx, yy, zz, xy, yz, xz = values.T
         # Physical shear stresses in an orthonormal basis. Evaluate before taking spatial extrema.
-        tensors = np.stack((xx, xy, xz, xy, yy, yz, xz, yz, zz), axis=1).reshape(-1, 3, 3)
+        tensors = stress_tensor(xx, yy, zz, xy, yz, xz)
         principal = np.linalg.eigvalsh(tensors)
         derived["von Mises stress"] = np.sqrt(
             ((xx-yy)**2 + (yy-zz)**2 + (zz-xx)**2) / 2 + 3*(xy**2 + yz**2 + xz**2))
@@ -1047,8 +1068,16 @@ def evaluated_source(source, record, name, column, derived):
 
 def nodal_statistics(record, values, xyz, source=None, indices=None):
     """Report first occurrence on ties. Coordinates in metres."""
-    def point(column, index):
-        return dict(node=int(index), value=float(column[index]), xyz_m=xyz[index].tolist())
+    spatial_stress = record["name"] == "stress" and record["dimension"] == 3 and record["coordinates"] == "Cartesian"
+    axes_at = {}
+
+    def point(column, index, name):
+        hit = dict(node=int(index), value=float(column[index]), xyz_m=xyz[index].tolist())
+        if spatial_stress and name in PRINCIPAL_STRESSES:
+            if index not in axes_at:
+                axes_at[index] = principal_stress_axes(values[index])
+            hit["principal_axis"] = axes_at[index][PRINCIPAL_STRESSES[name]]
+        return hit
 
     summary = {}
     for name, column, derived in nodal_columns(record, values, xyz):
@@ -1056,7 +1085,7 @@ def nodal_statistics(record, values, xyz, source=None, indices=None):
         lo, hi = valid.argmin(), valid.argmax()
         if indices is not None:
             lo, hi = indices[lo], indices[hi]
-        summary[name] = dict(derived=derived, minimum=point(column, lo), maximum=point(column, hi))
+        summary[name] = dict(derived=derived, minimum=point(column, lo, name), maximum=point(column, hi, name))
         if source is not None:
             summary[name]["source"] = evaluated_source(source, record, name, column, derived)
     return summary

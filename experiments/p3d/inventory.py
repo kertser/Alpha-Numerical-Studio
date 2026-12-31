@@ -884,6 +884,10 @@ def record_stress_loads(rows):
     row["scientific"] += " and experiments/p3d/test_traction.py, test_features.py::test_bar_controls"
     row["limitation"] += (" Exterior stress resultants estimate loads on one stationary small-strain simplex "
                           "domain. Constraint reactions require independent verification.")
+    row["implementation"].extend(["studio/engineering/fields.py", "web/src/Dataset.tsx"])
+    row["interaction"] += " and experiments/p3d/design-review/extremum-principal-axis.png"
+    row["scientific"] += " and experiments/p3d/test_strain.py::test_principal_stress_axes_follow_the_tensor_and_resolve_repeated_values"
+    row["limitation"] += " Cartesian 3D principal stress extrema expose axes where the selected eigenvalue is separated."
 
 
 def record_total_strain(rows):

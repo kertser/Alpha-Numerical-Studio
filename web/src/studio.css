@@ -1305,3 +1305,6 @@ progress {
   stroke-width: 2;
   filter: drop-shadow(0 1px 1px #123046);
 }
+.probe-line.principal-axis {
+  stroke-width: 3;
+}
