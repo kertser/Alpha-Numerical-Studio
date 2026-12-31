@@ -52,8 +52,53 @@ def test_forced_rod(tmp_path):
         print(errors[:5].max(), errors[-5:].max())
         assert errors[:5].max() > .05
         assert errors[-5:].max() < .01
+        verify_motion_history(a,job)
         for i in (0, 59):
             row = result["series"][i]
             packet = render_data(service, Scene(version=1, project=service.project, op="scene", frame=i,
                                  revision=job["revision"], run=job["run"], artifact=result["source"]["artifact"]))
             assert row["source"]["field_hash"].encode() in packet
+
+
+def verify_motion_history(editor, job):
+    result = job["result"]
+    frame = result["series"][55]
+    frequency = F1/2
+    alpha = .2*2*math.pi*F1
+    omega = 2*math.pi*frequency
+    for field, unit, order, tolerance in (
+        ("solid_velocity", "m/s", 1, .09), ("solid_acceleration", "m/s^2", 2, .05),
+    ):
+        record = next(item for item in frame["fields"] if item["name"] == field)
+        assert record["unit"] == unit
+        source = dict(run=job["run"], revision=job["revision"], artifact=frame["source"]["artifact"],
+                      field=field, name="x", frame=record["frame"], checksum=record["hash"], mesh=record["mesh"],
+                      derived=True)
+        report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                             history_axis="time", start_m=[1., .025, .025]))
+        samples = report["samples"][55:58]
+        times = np.array([reading["coordinate"] for reading in samples])
+        recovered = np.array([reading["value"] for reading in samples])
+        exact = (exact_tip(frequency, alpha, 0)*(1j*omega)**order*np.exp(1j*omega*times)).imag
+        assert (np.linalg.norm(recovered-exact)/np.linalg.norm(exact)) < tolerance
+        for reading, data in zip(samples, result["series"][55:58], strict=True):
+            digest = next(q["hash"] for q in data["fields"] if q["name"] == field)
+            assert reading["source"]["evaluation"]["checksum"] == digest
+
+
+def test_time_derivatives_of_unequal_archived_outputs():
+    from studio.engineering.solid_motion import differentiate, sample_window
+
+    t = np.array([.06, .15, .47, .8, 1.02])
+    states = np.column_stack((12*t + 30, 3*t**2, 10*t**4 - 4*t**3 + 2))
+    for i, stamp in enumerate(t):
+        fields = differentiate(t, states, i)
+        np.testing.assert_allclose(fields["solid_velocity"], [12, 6*stamp, 40*stamp**3-12*stamp**2])
+        np.testing.assert_allclose(fields["solid_acceleration"], [0, 6, 120*stamp**2-24*stamp], atol=1e-10)
+    pair = differentiate(t[:2], states[:2], 0)
+    assert list(pair) == ["solid_velocity"]
+    assert pair["solid_velocity"][0] == pytest.approx(12)
+    assert differentiate(t[[0, 0, 1]], states[:3], 0) == {}
+    assert list(sample_window(8, 0)) == [0, 1, 2]
+    assert list(sample_window(8, 4)) == [2, 3, 4, 5, 6]
+    assert list(sample_window(8, 7)) == [5, 6, 7]

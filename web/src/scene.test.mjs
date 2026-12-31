@@ -183,3 +183,18 @@ test('transient electrothermal and convection recovery requires the matching fra
     }
   }
 })
+
+test('transient structural motion validates its time, derived flag and acceleration units', async () => {
+  for (const [field, unit] of [['solid_velocity', 'm/s'], ['solid_acceleration', 'm/s^2']]) {
+    const evaluation = { field, checksum: 'saved', name: 'x', derived: true }
+    const quantity = { ...source.quantity, study: 'time', frame: 2, time_s: .65, field: 'nodal', unit }
+    const layer = { ...ref, source: { ...source, evaluation, quantity } }
+    await readScene(packet(layer), layer)
+    for (const changes of [{ evaluation: {...evaluation, derived: false} },
+      { quantity: {...quantity, study: 'stationary', frame: 0} },
+      { quantity: {...quantity, unit: 'm'} }]) {
+      const invalid = { ...ref, source: { ...layer.source, ...changes } }
+      await assert.rejects(readScene(packet(invalid), invalid), /Field source mismatch/)
+    }
+  }
+})

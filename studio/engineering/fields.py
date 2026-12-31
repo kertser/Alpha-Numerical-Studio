@@ -13,7 +13,7 @@ import zipfile
 
 import numpy as np
 
-from . import electric, flow_gradients, harmonic, ion_flux, meridian, plate, quadrature, strain, thermal, traction
+from . import electric, flow_gradients, harmonic, ion_flux, meridian, plate, quadrature, solid_motion, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -54,7 +54,7 @@ SCATTERING = {
     "scattered_level": ("acpr.Lp_s", "dB", []),
 }
 POINT = {**{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []), "concentration": ("c", "mol/m^3", []),
@@ -157,6 +157,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = plate.QUANTITIES[name][1]
     elif name in strain.QUANTITIES:
         observed = strain.QUANTITIES[name][1]
+    elif name in solid_motion.QUANTITIES:
+        observed = solid_motion.QUANTITIES[name][1]
     elif name in electric.QUANTITIES:
         observed = electric.QUANTITIES[name][1]
     elif name in ion_flux.QUANTITIES:
@@ -307,6 +309,10 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     elif name in HARMONIC_KINEMATICS:
         require(is_harmonic_solid(sol), "field-mismatch")
         array, layout = harmonic_kinematics(displacement_phasor(sol, frame), sol.frames[frame].value)[name]
+    elif name in solid_motion.QUANTITIES:
+        array = solid_motion.recover(sol, frame).get(name)
+        require(array is not None, "field-mismatch")
+        layout = solid_motion.layout(sol, name)
     elif name == harmonic.PHASOR:
         require(is_harmonic_solid(sol), "field-mismatch")
         array = harmonic.recover_elastic_stress(sol, displacement_phasor(sol, frame))
@@ -857,14 +863,18 @@ def series_catalogue(result, blob, seal):
         joule = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"ec", "ht"}
         heat = sol.kind == "study.time" and "ht" in sol.meta.get("physics", ())
         solute = sol.kind == "study.time" and set(sol.meta.get("physics", ())) == {"tds", "spf"}
-        require(len(sol.frames) == len(frames) and (heat or solute or sol.kind == "study.freq"), "field-mismatch")
+        transient_solid = solid_motion.supported(sol)
+        if sol.kind == "study.time" and not (heat or solute or transient_solid):
+            return []
+        require(len(sol.frames) == len(frames) and sol.kind in ("study.time", "study.freq"), "field-mismatch")
         acoustic = sol.meta.get("physics") == ["acpr"]
         harmonic_solid = is_harmonic_solid(sol)
-        if not heat and not solute and not acoustic and not harmonic_solid and (sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+        if not (heat or solute or acoustic or harmonic_solid or transient_solid) and (
+                sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
             origin = ("concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else
-                      "displacement_phasor" if harmonic_solid else "az_phasor")
+                      "displacement_phasor" if harmonic_solid else "displacement" if transient_solid else "az_phasor")
             base = next((f for f in entry["fields"] if f["name"] == origin), None)
             if not base:
                 return []
@@ -874,10 +884,10 @@ def series_catalogue(result, blob, seal):
                     "field-mismatch")
             grid = pv.read(path)
             require_native_order(grid.points, sol.topo.nodes, sol.scale)
-            if heat or solute:
+            if heat or solute or transient_solid:
                 require(base["axes"]["time_s"] == sol.frames[index].value, "field-mismatch")
                 validate(base, sol.arrays(index)[origin], len(sol.topo.nodes))
-                modules = (ion_flux,) if solute else (electric, thermal) if joule else (thermal,)
+                modules = (ion_flux,) if solute else (solid_motion,) if transient_solid else (electric, thermal) if joule else (thermal,)
                 vectors = {key: (values, module.layout(sol, key)) for module in modules
                            for key, values in module.recover(sol, index).items()}
             elif acoustic:
@@ -1007,7 +1017,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] in HARMONIC_KINEMATICS or record["name"] in (harmonic.PHASOR, "electrolyte_heat")
+        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in solid_motion.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] in HARMONIC_KINEMATICS or record["name"] in (harmonic.PHASOR, "electrolyte_heat")
 
 
 def evaluated_source(source, record, name, column, derived):
@@ -1252,6 +1262,10 @@ def nodal_method(derived, field):
     if field in HARMONIC_KINEMATICS:
         return (HARMONIC_FORMULA[field] + " from archived displacement, exp(+iωt). "
                 "Vector peak and RMS are evaluated across a harmonic cycle at each node, then interpolated.")
+    if field in solid_motion.QUANTITIES:
+        return ("Derivative of archived nodal displacement on the fixed mesh. The local polynomial uses up to "
+                "five consecutive outputs and switches to a quadratic near both ends. Two outputs give a velocity secant. "
+                "Confirm the result with finer time sampling.")
     if field == harmonic.PHASOR:
         return ("Small-strain elastic stress from archived displacement and isotropic moduli. "
                 "Von Mises peak and RMS cover one harmonic cycle at each node. Damping affects displacement. "

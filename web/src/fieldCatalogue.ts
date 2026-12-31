@@ -103,6 +103,8 @@ const catalogue = new Map<string, Description>([
     ['Acoustic pressure phasor', 'acpr.absp', 'pressure wave harmonic complex amplitude phase RMS'],
   ],
   ['displacement_phasor', ['Displacement phasor', 'solid.dispAmp', 'harmonic complex amplitude phase RMS']],
+  ['solid_velocity', ['Structural velocity', 'solid.v', 'time motion velocity displacement derivative']],
+  ['solid_acceleration', ['Structural acceleration', 'solid.a', 'time vibration acceleration displacement derivative']],
   ['solid_velocity_phasor', ['Structural velocity phasor', 'solid.v', 'harmonic vibration speed complex peak phase RMS']],
   ['solid_acceleration_phasor', ['Structural acceleration phasor', 'solid.a', 'harmonic vibration complex peak phase RMS']],
   ['elastic_stress_phasor', ['Elastic stress phasor', 'solid.sigma', 'harmonic tensor von Mises complex peak phase RMS']],
@@ -161,6 +163,7 @@ export const displayUnit = (unit: string) =>
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number, field?: string): [string, number] {
+  if (unit === 's' && peak > 0 && peak < .1) return peak < .001 ? ['µs', 1e6] : ['ms', 1e3]
   if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
     return ['µε', 1e6]
   if (unit === 'K/m' && peak >= 1000) return ['K/mm', .001]

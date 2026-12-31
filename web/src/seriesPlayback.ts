@@ -11,6 +11,8 @@ export type SavedFrame = Dataset & {
 export function selectedFrames(frames: SavedFrame[], active?: FieldSource | null): SavedFrame[] {
   const selection = active?.evaluation
   if (!active || !selection) return frames
+  const { study, configuration } = active.quantity
+  if ((study !== 'freq' && study !== 'time') || configuration !== 'undeformed') return []
   const resolved: SavedFrame[] = []
   for (const frame of frames) {
     const field = frame.fields?.find(f => f.name === selection.field)
@@ -20,8 +22,8 @@ export function selectedFrames(frames: SavedFrame[], active?: FieldSource | null
         field.mesh !== frame.source.mesh_hash || field.mesh !== active.mesh_hash ||
         frame.source.run !== active.run || frame.source.revision !== active.revision ||
         frame.source.project !== active.project || frame.source.quantity.selection !== active.quantity.selection ||
-        frame.source.artifact !== active.artifact || frame.source.quantity.study !== 'freq' ||
-        active.quantity.study !== 'freq' || active.quantity.field !== 'nodal' ||
+        frame.source.artifact !== active.artifact || frame.source.quantity.study !== study ||
+        frame.source.quantity.configuration !== configuration || active.quantity.field !== 'nodal' ||
         active.quantity.selection !== 'all domains') return []
     const source = {
       ...frame.source,

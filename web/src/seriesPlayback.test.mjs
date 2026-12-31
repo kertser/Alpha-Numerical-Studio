@@ -17,6 +17,7 @@ function frame(i) {
         unit: 'K',
         field: 'T',
         selection: 'all domains',
+        configuration: 'undeformed',
       },
     },
     statistics: { temperature: { temperature: { minimum: 300 - i, maximum: 312 + i } } },
@@ -75,5 +76,23 @@ test('harmonic playback resolves the same component with each frame’s own arra
   assert.deepEqual(playback(series, active).limits, [-1,2])
   assert.deepEqual(selectedFrames(frames, {...active, field_hash: 'stale'}), [])
   frames[1].fields[0].mesh = 'other'
+  assert.deepEqual(selectedFrames(frames, active), [])
+})
+
+test('transient projections retain the original coordinates of a fixed mesh series', () => {
+  const frames = [0, 1, 2].map(i => {
+    const row = frame(i)
+    row.source.mesh_hash = 'mesh'
+    row.fields = [{name: 'solid_acceleration', hash: 'array'+i, frame: i, mesh: 'mesh', unit: 'm/s^2'}]
+    row.projections = {solid_acceleration: {x: {derived: true, hash: 'column'+i, minimum: -i, maximum: i+2}}}
+    return row
+  })
+  const active = {...frames[1].source, quantity: {...frames[1].source.quantity, field: 'nodal', unit: 'm/s^2'},
+    field_hash: 'column1', evaluation: {field:'solid_acceleration', name:'x', derived:true, checksum:'array1'}}
+  const sequence = selectedFrames(frames, active)
+  assert.equal(sequence[0].source.evaluation.checksum, 'array0')
+  assert.equal(sequence[2].source.field_hash, 'column2')
+  assert.deepEqual(playback(sequence, active), {labels: ['0.03 s', '0.05 s', '0.3 s'], limits: [-2,4]})
+  frames[1].source.quantity.configuration = 'moving'
   assert.deepEqual(selectedFrames(frames, active), [])
 })

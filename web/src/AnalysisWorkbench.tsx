@@ -1107,12 +1107,14 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const argument = report.axis === 'time' ? 'Time' : 'Frequency'
   const phase = report.phasor === 'phase'
   const polar = !!report.phasor && responseView.polar
+  const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
+  const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
   const [unit, factor] = chartScale(phase ? '°' : report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))))
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({
-      ...sample, value: sample.value === null ? null : sample.value * factor,
+      ...sample, coordinate: sample.coordinate * argumentFactor, value: sample.value === null ? null : sample.value * factor,
     })),
   }))
   const samples = curves[delta ? 0 : location].samples
@@ -1132,7 +1134,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     rows: report.samples.map(({ coordinate, frame, complex, issue }) => [coordinate, frame, complex?.amplitude,
       complex?.phase, complex?.real, complex?.imaginary, complex?.amplitude === 0 ? 'Undefined phase at zero amplitude' : issue]),
   } : {
-    headings: [`${argument} (${report.axis_unit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
+    headings: [`${argument} (${argumentUnit})`, 'Frame', `${responseName} (${unit})`, 'Issue'],
     rows: samples.map(({ coordinate, frame, value, issue }) => [coordinate, frame, value, issue]),
   }
   return (
@@ -1171,15 +1173,15 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       <XYChart separateMarkers={phase} ordinate={responseName}
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
-        argument={argument} argumentUnit={report.axis_unit} label="Archived point response" markSamples />}
+        argument={argument} argumentUnit={argumentUnit} label="Archived point response" markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">Frame
           <input type="range" min={0} max={report.samples.length - 1} value={index}
-            aria-valuetext={`${describe(current.coordinate)} ${report.axis_unit}`}
+            aria-valuetext={argumentText(report.samples[index].coordinate)}
             onChange={(event) => select(event.target.valueAsNumber)} />
         </label>
         <output aria-live="polite">
-          {primary.probes && 'ABCD'[location] + (delta ? ' − A · ' : ' · ')}{describe(current.coordinate)} {report.axis_unit} · {polar && current.complex
+          {primary.probes && 'ABCD'[location] + (delta ? ' − A · ' : ' · ')}{argumentText(report.samples[index].coordinate)} · {polar && current.complex
             ? `Re ${describe(current.complex.real)} · Im ${describe(current.complex.imaginary)} ${amplitudeUnit}`
             : current.value === null ? current.issue : reading(current.value, unit)}
         </output>
@@ -1193,7 +1195,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Reference A (m)', delta ? primary.xyz_m.map(describe).join(', ') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} saved frames`],
         ['Method', report.method],
-        ['Time interval', statistics ? `${describe(statistics.start_s)} – ${describe(statistics.end_s)} s` : ''],
+        ['Time interval', statistics ? argumentText(statistics.start_s) + ' to ' + argumentText(statistics.end_s) : ''],
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],

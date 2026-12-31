@@ -339,7 +339,7 @@ def display_result(row):
     frames = result.get("series")
     frames = frames if isinstance(frames, list) else []
     primary = result.get("source", {}).get("quantity", {}).get("field") if frames else None
-    if (row["op"] == "solve" and (primary in ("az_amplitude", "pressure_amplitude", "displacement_amplitude")
+    if (row["op"] == "solve" and (primary in ("az_amplitude", "pressure_amplitude", "displacement_amplitude", "displacement_norm")
             or primary == "concentration" and {"velocity", "concentration"} <= {f["name"] for f in frames[0].get("fields", ())}
             or primary == "T" and any(f["name"] == "temperature" for f in frames[0].get("fields", ())))):
         from .fields import series_catalogue

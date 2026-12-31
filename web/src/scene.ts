@@ -66,6 +66,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'Wb/m'
     | 'Pa'
     | 'm/s'
+    | 'm/s^2'
     | 'm^2/s^2'
     | 'm^2/s^3'
     | '1/s'
@@ -109,6 +110,7 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
     | { field: 'pressure' | 'nodal'; unit: 'Pa' }
     | { field: 'nodal'; unit: 'm/s' }
+    | { field: 'nodal'; unit: 'm/s^2' }
     | { field: 'T' | 'nodal'; unit: 'K' }
     | { field: 'displacement_norm' | 'nodal'; unit: 'm' }
   )
@@ -490,8 +492,11 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||
           (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||
           (s.evaluation.field === 'solid_velocity_phasor' && (s.quantity.unit !== 'm/s' || s.quantity.study !== 'freq')) ||
-          ((s.quantity.unit === 'm/s^2') !== (s.evaluation.field === 'solid_acceleration_phasor')) ||
+          ((s.quantity.unit === 'm/s^2') !== ['solid_acceleration_phasor', 'solid_acceleration'].includes(s.evaluation.field)) ||
           (s.evaluation.field === 'solid_acceleration_phasor' && s.quantity.study !== 'freq') ||
+          (['solid_velocity', 'solid_acceleration'].includes(s.evaluation.field) &&
+            (s.quantity.study !== 'time' || !s.evaluation.derived ||
+              (s.evaluation.field === 'solid_velocity' && s.quantity.unit !== 'm/s'))) ||
           (s.evaluation.field === 'elastic_stress_phasor' &&
             (s.quantity.unit !== 'Pa' || s.quantity.study !== 'freq' || !s.evaluation.derived)) ||
           (s.quantity.unit === '1/s^2' && s.evaluation.field !== 'rotation_q') ||
@@ -590,7 +595,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
                     'K/s:advective_rate', 'K/s:local_temperature_rate', 'K/s:material_temperature_rate',
                     'mol/(m^2*s):species_flux', 'mol/(m^2*s):convective_flux', 'mol/(m^2*s):diffusive_flux',
                     'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
-                : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'mol/m^3', '1'].includes(s.quantity.unit))
+                : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'm/s^2', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== expected.source.quantity.selection ||

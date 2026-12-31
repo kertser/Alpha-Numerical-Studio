@@ -1032,6 +1032,9 @@ export function DatasetView({
             {field.name === 'solid_velocity_phasor' ? 'v = iωU' : 'a = −ω²U'} from archived displacement, exp(+iωt).
             Vector peak and RMS cover one full cycle. Use a component for phase.
           </p>}
+          {['solid_velocity', 'solid_acceleration'].includes(field.name) && <p>
+            {field.layout}. Derived on the fixed mesh. Compare with a finer saved-output interval near rapid changes.
+          </p>}
           {field.name === 'elastic_stress_phasor' && <p>
             Small-strain elastic stress from archived displacement and isotropic moduli.
             The von Mises peak and RMS cover one cycle. The recovered stress excludes the viscous contribution.
