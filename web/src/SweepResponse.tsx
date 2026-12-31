@@ -4,6 +4,7 @@ import { describe, XYChart } from './ScientificChart'
 import { EngineeringField, PropertySection } from './EngineeringForm'
 import { key, slices, sweepCSV, type ResponseData, type SweepView } from './sweepData'
 import type { FieldSource } from './scene'
+import { chartScale, displayUnit } from './fieldCatalogue'
 
 export function SweepResponse({ client, revision, study, run, frame, snapshot, saved, save, select }: {
   client: Client; revision: number; study: string; run: string; snapshot: string
@@ -35,7 +36,9 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
   const active = Math.max(0, rows.findIndex(r => r.point.index === index))
   const selected = rows[active]
   const choose = (i: number) => save({ ...view, index: rows[i].point.index })
-  const count = groups.reduce((n, g) => n + g.rows.length, 0)
+  const sampled = groups.flatMap(item => item.rows)
+  const [parameterUnit, parameterScale] = chartScale(axis?.unit ?? '#', Math.max(0, ...sampled.map(item => Math.abs(item.coordinate))))
+  const [valueUnit, valueScale] = chartScale(measure?.unit ?? '', Math.max(0, ...sampled.map(item => Math.abs(item.value))))
   return <PropertySection title="Parametric response">
     <button aria-expanded={view.open} onClick={() => save({ ...view, open: !view.open })}>
       {view.open ? 'Hide response' : 'Compare sweep cases'}
@@ -57,12 +60,12 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           <div className="engineering-form">
             <EngineeringField label="Response" stacked>
               <select value={key(measure)} onChange={e => save({ ...view, metric: e.target.value })}>
-                {metrics.map(m => <option key={key(m)} value={key(m)}>{m.name} ({m.unit})</option>)}
+                {metrics.map(m => <option key={key(m)} value={key(m)}>{m.name} ({displayUnit(m.unit)})</option>)}
               </select>
             </EngineeringField>
             <EngineeringField label="Horizontal axis" stacked>
               <select value={axis?.name ?? ''} onChange={e => save({ ...view, axis: e.target.value })}>
-                {data.axes.map(a => <option key={a.name} value={a.name}>{a.name} ({a.unit})</option>)}
+                {data.axes.map(a => <option key={a.name} value={a.name}>{a.name} ({displayUnit(a.unit)})</option>)}
                 <option value="">Case number</option>
               </select>
             </EngineeringField>
@@ -75,15 +78,17 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           {group.repeated ? <p>Several cases share an axis value. <button onClick={() => save({ ...view, axis: '' })}>Plot by case number</button></p> :
             rows.length > 1 ?
             <XYChart key={JSON.stringify([axis,group.label,key(measure)])} label="Sweep response"
-              series={[{ label: measure.name, samples: rows }]} active={active} select={choose} logarithmic={false}
-              markSamples separateMarkers unit={measure.unit} argument={axis?.name ?? 'Case'} argumentUnit={axis?.unit ?? '#'} />
+              series={[{ label: measure.name, samples: rows.map(row => ({
+                coordinate: row.coordinate*parameterScale, value: row.value*valueScale,
+              })) }]} active={active} select={choose} logarithmic={false}
+              markSamples separateMarkers unit={valueUnit} argument={axis?.name ?? 'Case'} argumentUnit={parameterUnit} />
               : <p>Only one archived value in this selection.</p>}
           <output className="profile-value">
             Case {selected.point.index+1} · {Object.entries(selected.point.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
-            {' → '}{describe(selected.value)} {measure.unit}
+            {' → '}{describe(selected.value*valueScale)} {valueUnit}
           </output>
           <div className="row wrap">
-            {measure.name === 'Temperature · Domain mean' && <small>{selected.point.method}</small>}
+            {measure.name.endsWith(' · Domain mean') && <small>{selected.point.method}</small>}
             {rows.some(row => row.point.status === 'unknown') && <small>Solver convergence is unverified for some archived values.</small>}
           </div>
           <div className="row">
@@ -94,13 +99,13 @@ export function SweepResponse({ client, revision, study, run, frame, snapshot, s
           </div>
         </> : <p>No measurements available at this output.</p>}
         <details>
-          <summary>All cases · {count} of {data.points.length} with values</summary>
+          <summary>All cases · {sampled.length} of {data.points.length} with values</summary>
           <ol className="response-cases">
             {data.points.map(p => {
               const m = measure && p.measures.find(m => key(m) === key(measure))
               return <li key={p.index}>
                 {Object.entries(p.parameters).map(([k,v]) => k + ' = ' + v).join(' · ')}
-                {m ? <button disabled={busy} onClick={() => save({ ...view, index:p.index })}>{describe(m.value)} {m.unit}</button> :
+                {m ? <button disabled={busy} onClick={() => save({ ...view, index:p.index })}>{describe(m.value*valueScale)} {valueUnit}</button> :
                   <small>{p.status === 'converged' || p.status === 'unknown' && data.coordinates_s ? data.coordinates_s && !p.source
                     ? 'No saved output at this time' : 'Quantity unavailable' : p.status}</small>}
               </li>

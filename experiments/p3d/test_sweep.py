@@ -1,4 +1,5 @@
 import json
+import math
 import struct
 import time
 
@@ -58,6 +59,37 @@ def test_transient_heat_sweep_compares_physical_time(tmp_path):
         assert early[0]["measures"] and early[1]["measures"] == [] and "source" not in early[1]
         with pytest.raises(Error, match="missing-sweep-frame"):
             a.call("sweep-response", study=study, revision=revision, time_s=.08)
+
+
+def test_transient_species_sweep_uses_native_domain_monitor(tmp_path):
+    with Service.blank(tmp_path/"species-sweep") as service:
+        a = Author(service)
+        a.interface("tds")
+        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        a.edit("parameters", rows=[dict(name="decay", expr="1[1/s]")])
+        a.prepare()
+        a.edit("assign", kind="tds.tp", build=a.shape["build"], variant="galerkin",
+               fields=dict(D="1e-5[m^2/s]", ux="0", uy="0", uz="0"))
+        a.assign("tds.init", c0="2[mol/m^3]")
+        a.assign("tds.reac", [1], k="decay", R0="0[mol/(m^3*s)]")
+        a.size("5[mm]")
+        a.interface("time")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="0.05[s]", outputs=4, substeps=4, bdf="2")
+        a.edit("configure-sweep", study=study, mode="cartesian",
+               axes=[dict(name="decay", values=["1[1/s]", "2[1/s]"])])
+        for case in range(2):
+            job = run_job(a, "solve-sweep-case", study=study, case=case)
+            assert job["intent"]["output_schedule"]["monitor"]["field"] == "concentration"
+            assert job["result"]["returncode"] == 0
+        response = a.call("sweep-response", study=study, revision=a.base, time_s=.15)
+        assert response["axes"] == [dict(name="decay", unit="1/s")]
+        for rate, point in enumerate(response["points"], 1):
+            assert point["source"]["quantity"]["frame"] == 2
+            mean = point["measures"][0]
+            assert mean["name"] == "Concentration · Domain mean" and mean["unit"] == "mol/m^3"
+            assert mean["value"] == pytest.approx(2*math.exp(-rate*.15), rel=8e-4)
+            assert point["method"].endswith("volume-weighted mean")
 
 
 def test_parameter_sweep_pins_cases_and_rechecks_assignments(tmp_path):

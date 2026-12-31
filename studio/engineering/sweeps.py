@@ -8,8 +8,16 @@ from .contracts import Error, SolveSweepCase, decode, digest, encode, require, u
 from .storage import ACTIVE, event, load, transaction
 
 
-def supported(model):
+def time_quantity(model):
     from studio.core import builder
+
+    step = model.studies()[0].child("study.time")
+    if step and "motion" not in step.meta:
+        return {("physics.ht",): "T", ("physics.tds",): "concentration"}.get(
+            tuple(node.kind for node in builder.physics_nodes(model)))
+
+
+def supported(model):
     from . import science
 
     studies = model.studies()
@@ -17,8 +25,7 @@ def supported(model):
         return False
     if studies[0].child("study.stationary"):
         return True
-    return bool(studies[0].child("study.time") and
-                [node.kind for node in builder.physics_nodes(model)] == ["physics.ht"])
+    return time_quantity(model) is not None
 
 
 def cases(config):
@@ -273,11 +280,16 @@ def response(db, cmd):
     trials = plan(state, cmd.study)
     require(trials, "missing-sweep-case")
     model = domain.model_at(state)
-    transient = bool(model.studies()[0].child("study.time"))
+    time_field = time_quantity(model)
+    transient = time_field is not None
     require(transient or cmd.time_s is None, "unexpected-frame")
     config = model.studies()[0].meta["sweep"]
     _, dims = modeling.parameters(model)
-    axes = [dict(name=a["name"], unit=units.fmt_dim(dims[a["name"]][0])) for a in config["axes"]]
+    axes = []
+    for axis in config["axes"]:
+        name = axis["name"]
+        unit = units.fmt_dim(dims[name][0])
+        axes.append(dict(name=name, unit="1/s" if unit == "Hz" else unit))
     latest = {}
     for row in db.execute(
         "SELECT run,status,json_extract(intent,'$.sweep.index') AS idx FROM jobs "
@@ -318,18 +330,30 @@ def response(db, cmd):
             for frame, (entry, time) in enumerate(zip(frames, coordinates, strict=True)):
                 source = entry["source"]
                 quantity = source["quantity"]
-                require(quantity["study"] == "time" and quantity["field"] == "T" and quantity["frame"] == frame
+                require(quantity["study"] == "time" and quantity["field"] == time_field and quantity["frame"] == frame
                         and quantity["configuration"] == "undeformed" and isfinite(time) and time > 0
                         and isclose(time, quantity["time_s"], rel_tol=1e-12)
                         and source["run"] == attempt["run"] and source["artifact"] == point["artifact"]
                         and source["revision"] == cmd.revision, "frame-mismatch")
-            archives.append((point, dict(zip(coordinates, frames, strict=True))))
+            monitor = intent["output_schedule"].get("monitor")
+            history = result.get("domain_history")
+            archive_means = None
+            if time_field == "concentration" and monitor and history:
+                require(monitor["field"] == "concentration" and monitor["unit"] == "mol/m^3"
+                        and monitor["measure"] in ("area", "volume") and len(history) == monitor["count"]
+                        and len(history) % len(coordinates) == 0, "monitor-mismatch")
+                stride = len(history) // len(coordinates)
+                archive_means = {}
+                for requested, (time, _, mean, _) in zip(coordinates, history[stride-1::stride], strict=True):
+                    require(isclose(time, requested, rel_tol=1e-12) and isfinite(mean), "monitor-mismatch")
+                    archive_means[requested] = (mean, monitor["measure"])
+            archives.append((point, dict(zip(coordinates, frames, strict=True)), archive_means))
         else:
             response_measures(point, result)
     report = dict(axes=axes, mode=config["mode"], points=points)
     if transient:
         counts = {}
-        for coordinate in sorted(t for _, frames in archives for t in frames):
+        for coordinate in sorted(t for _, frames, _ in archives for t in frames):
             # Match the numerical tolerance used when admitting native output times.
             if counts and isclose(last := next(reversed(counts)), coordinate, rel_tol=1e-12):
                 counts[last] += 1
@@ -339,11 +363,15 @@ def response(db, cmd):
         if selected is not None:
             selected = next((time for time in counts if isclose(time, selected, rel_tol=1e-12)), None)
             require(selected is not None, "missing-sweep-frame")
-            for point, frames in archives:
-                entry = next((entry for time, entry in frames.items() if isclose(time, selected, rel_tol=1e-12)), None)
-                if entry:
-                    point["source"] = entry["source"]
-                    response_measures(point, entry)
+            for point, frames, means in archives:
+                time = next((time for time in frames if isclose(time, selected, rel_tol=1e-12)), None)
+                if time is not None:
+                    point["source"] = frames[time]["source"]
+                    response_measures(point, frames[time])
+                    if means:
+                        mean, measure = means[time]
+                        point["measures"].insert(0, dict(name="Concentration · Domain mean", unit="mol/m^3", value=mean))
+                        point["method"] = "Archived Elmer domain monitor · " + measure + "-weighted mean"
         report.update(coordinates_s=list(counts), time_s=selected)
     return report
 

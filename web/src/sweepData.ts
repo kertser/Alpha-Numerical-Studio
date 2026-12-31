@@ -50,7 +50,7 @@ export function sweepCSV(data: ResponseData, view: SweepView, measure: Measure, 
   const header = ['project','revision','study','case','run','artifact','repair','status',
     ...(data.coordinates_s ? ['comparison time (s)', 'archived time (s)', 'frame', 'field hash'] : []),
     ...data.axes.flatMap(a => [a.name + ' expression', a.name + ' (' + a.unit + ')']),
-    measure.name + ' (' + measure.unit + ')','temperature averaging method']
+    measure.name + ' (' + measure.unit + ')','domain averaging method']
   return [header, ...data.points.map(p => {
     const selected = p.source?.quantity
     return [project, view.revision, view.study, p.index+1, p.run, p.artifact, p.repair, p.status,

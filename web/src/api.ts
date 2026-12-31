@@ -146,7 +146,7 @@ const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'missing-sweep-frame') return 'The latest cases have no archived output at this time.'
-  if (p?.error === 'sweep-study-incompatible') return 'Use a stationary Elmer study or a transient heat study on native geometry.'
+  if (p?.error === 'sweep-study-incompatible') return 'Use a stationary Elmer study or a transient heat or species study on fixed native geometry.'
   if (p?.error === 'stale-report')
     return 'This report changed in another window. Refresh the list and reopen it before saving.'
   if (p?.error === 'report-section-changed')
