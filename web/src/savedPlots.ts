@@ -35,7 +35,7 @@ export async function readSavedPlot(client: Client, entry: PlotReference, signal
     style: {
       palette, centerK: center ?? undefined, limits: limits ?? undefined, divisions: divisions ?? undefined,
       axes: axes ?? true, edges: edges ?? !!(plane?.contours || plane?.outline),
-      volumeStyle: volume ? { opacity: volume.opacity ?? .65, floor: volume.floor ?? 0 } : undefined,
+      volumeStyle: volume ? { opacity: volume.opacity ?? .65, floor: volume.floor ?? 0, crop: volume.crop } : undefined,
       flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,
     },
     camera: camera ? {

@@ -1206,6 +1206,8 @@ export type Normal = [number | number, number | number, number | number];
 export type Outline1 = boolean;
 export type Position1 = number;
 export type Title = string | null;
+export type Crop =
+  [number | number, number | number, number | number, number | number, number | number, number | number] | null;
 export type Floor = number;
 export type Opacity = number;
 export type Resolution = 32 | 48 | 64;
@@ -2697,6 +2699,7 @@ export interface PlotPlane {
   position: Position1;
 }
 export interface PlotVolume {
+  crop?: Crop;
   floor?: Floor;
   opacity?: Opacity;
   resolution: Resolution;

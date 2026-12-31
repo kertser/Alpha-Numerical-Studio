@@ -16,6 +16,8 @@ def validate(display):
     require(not (display.deformation and display.flow), "invalid-deformation")
     if display.title is not None:
         require(display.title.strip() and display.title.isprintable(), "invalid-plot-title")
+    if display.volume and (crop := display.volume.crop):
+        require(all(crop[axis] < crop[axis+1] for axis in (0, 2, 4)), "invalid-volume-crop")
     if camera := display.camera:
         view = np.subtract(camera.target, camera.position)
         up = np.asarray(camera.up)
@@ -115,6 +117,10 @@ def execute(db, cmd):
     if cmd.display.volume:
         require(fields.volume_mesh_supported(topo) and fields.fixed_snapshot(source)
                 and source["quantity"]["selection"] == "all domains", "volume-unavailable")
+        if crop := cmd.display.volume.crop:
+            xyz = topo.nodes * topo.scale
+            require(np.all(np.maximum(xyz.min(axis=0), crop[::2]) < np.minimum(xyz.max(axis=0), crop[1::2])),
+                    "invalid-volume-crop")
     if cmd.display.plane and cmd.display.plane.additional:
         require(topo.sdim == 3 and fields.fixed_snapshot(source) and
                 (fluid is not None or source["quantity"]["selection"] == "all domains"), "invalid-plane")

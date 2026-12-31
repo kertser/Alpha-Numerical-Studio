@@ -3,6 +3,7 @@ import { validIntervals } from './isolines.ts'
 import { maps } from './colors.ts'
 import type { Camera, Layer, Style } from './scene'
 import { validAnimationSettings, type AnimationSettings } from './animationPng.ts'
+import { validVolumeCrop } from './volumeCrop.ts'
 
 type ResultStyle = Pick<Style, 'palette' | 'centerK' | 'limits' | 'axes' | 'edges' | 'divisions' | 'flow' | 'volumeStyle'>
 export type ResultAppearance = { camera?: Camera; style?: ResultStyle; animation?: AnimationSettings }
@@ -65,7 +66,9 @@ export function restoreAppearance(saved: ResultAppearance = {}): ResultAppearanc
     style: s && {
       ...(validFlow(s.flow) ? {flow:s.flow} : {}),
       ...(s.volumeStyle && s.volumeStyle.opacity >= .05 && s.volumeStyle.opacity <= 1 &&
-        s.volumeStyle.floor >= 0 && s.volumeStyle.floor < 1 ? { volumeStyle: s.volumeStyle } : {}),
+        s.volumeStyle.floor >= 0 && s.volumeStyle.floor < 1 ? { volumeStyle: {
+          ...s.volumeStyle, crop: validVolumeCrop(s.volumeStyle.crop) ? s.volumeStyle.crop : undefined,
+        } } : {}),
       ...(validIntervals(s.divisions) ? { divisions: s.divisions } : {}),
       palette: s.palette && Object.hasOwn(maps, s.palette) ? s.palette : undefined,
       limits: validLimits ? s.limits : undefined,

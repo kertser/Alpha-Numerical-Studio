@@ -8,6 +8,7 @@ import { matchesStreamlines, readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
 import { edgeSymbolAnchors, symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
+import { overlapsVolume } from './volumeCrop'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
 let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any
@@ -33,7 +34,7 @@ let main: any,
   points: any,
   owned: any[] = []
 let scene: Awaited<ReturnType<typeof readScene>> | undefined
-let volume: { actor: any; color: any; opacity: any; appearance?: string } | undefined
+let volume: { actor: any; mapper: any; color: any; opacity: any; appearance?: string; crop?: string } | undefined
 let style: Style,
   selection: number[] = [],
   lost = false
@@ -271,13 +272,23 @@ function loadVolume(data: NonNullable<Surface['volume']>) {
   if (!mapper.isRenderSupported(win, property)) throw Error('Volume rendering is unavailable on this graphics device.')
   actor.setVisibility(0)
   renderer.addVolume(actor)
-  volume = { actor, color, opacity }
+  volume = { actor, mapper, color, opacity }
 }
 
 function displayVolume(next: Style) {
   const grid = scene?.volume?.grid
   if (!volume || !grid || !scalar) return
-  volume.actor.setVisibility(+next.visible)
+  const crop = next.volumeStyle?.crop
+  const cropKey = crop?.join(',')
+  volume.actor.setVisibility(+(next.visible && (!crop || overlapsVolume(crop, grid))))
+  if (volume.crop !== cropKey) {
+    volume.crop = cropKey
+    if (crop) {
+      volume.mapper.setCroppingRegionPlanes(...crop)
+      volume.mapper.setCroppingRegionFlagsToSubVolume()
+      volume.mapper.croppingOn()
+    } else volume.mapper.croppingOff()
+  }
   const { minimum, maximum, palette, center } = scalar
   const { opacity, floor } = next.volumeStyle ?? { opacity: .65, floor: 0 }
   const key = JSON.stringify([minimum, maximum, palette, center, opacity, floor])

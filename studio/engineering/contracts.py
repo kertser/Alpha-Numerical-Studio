@@ -745,6 +745,7 @@ class PlotVolume(Record):
     resolution: Literal[32, 48, 64]
     opacity: Annotated[Number, Field(ge=.05, le=1)] = .65
     floor: Annotated[Number, Field(ge=0, lt=1)] = 0
+    crop: Annotated[list[Coordinate], Field(min_length=6, max_length=6)] | None = None
 
 
 class PlotDisplay(Record):

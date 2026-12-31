@@ -35,6 +35,15 @@
 .plotControls .tool-options form {
   padding-block: var(--gap-sm);
 }
+.volume-crop-bounds {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--gap-sm);
+  width: min(100%, 28rem);
+}
+.volume-crop-axis { display: contents; }
+.volume-crop-bounds input[type='number'] { width: 100%; }
 .qualityInspector {
   padding-block: 2px;
 }

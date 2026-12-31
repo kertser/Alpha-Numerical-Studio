@@ -1,4 +1,4 @@
-import type { Frame, Manifest } from './scene'
+import type { Frame, Manifest, VolumeCropBounds } from './scene'
 import { chartScale } from './fieldCatalogue'
 import { transfer } from './colors'
 
@@ -8,15 +8,25 @@ type FigureOptions = {
   temperature?: (kelvin: number) => string
   fixedLimits: boolean
   axes: boolean
+  volumeCrop?: VolumeCropBounds | null
 }
 
-function labels(scene: Manifest, frame: Frame, title: string) {
+function labels(scene: Manifest, frame: Frame, options: FigureOptions) {
   const quantity = scene.source?.quantity
   const number = (value: number) => Number(value.toPrecision(6)).toString()
   const view = scene.mirrored ? 'Axisymmetric mirror' :
-    scene.optical ? 'Optical surface' :
+    scene.optical ? 'Optical surface' : scene.volumeGrid ? 'Volume rendering' :
     scene.cut ? scene.cut.level == null ? 'Cut plane' : scene.cut.additionalLevels ? 'Isosurfaces' : 'Isosurface' : 'Surface'
   const context = [view]
+  if (scene.volumeGrid) {
+    context.push(scene.volumeGrid.dimensions.join(' × ') + ' samples')
+    if (options.volumeCrop) {
+      const crop = options.volumeCrop
+      const bounds = ['X', 'Y', 'Z'].map((axis, index) =>
+        axis + ' [' + number(crop[2*index]) + ', ' + number(crop[2*index + 1]) + ']')
+      context.push('Crop in m ' + bounds.join(', '))
+    }
+  }
   if (scene.section && scene.cut?.level == null && scene.cut) {
     const length = Math.hypot(...scene.cut.normal)
     const orientation = scene.cut.normal.map(value => number(value / length)).join(', ')
@@ -40,7 +50,7 @@ function labels(scene: Manifest, frame: Frame, title: string) {
   const address = ['Model revision ' + scene.revision]
   if (scene.run) address.push('Run ' + scene.run)
   if (scene.source?.field_hash) address.push('Field SHA-256 ' + scene.source.field_hash)
-  return { title, context: context.join(' · '), address: address.join(' · ') }
+  return { title: options.title, context: context.join(' · '), address: address.join(' · ') }
 }
 
 function wrap(ctx: CanvasRenderingContext2D, input: string, width: number) {
@@ -68,7 +78,7 @@ export async function exportPlotFigure(image: Blob, scene: Manifest, frame: Fram
     const padding = 24 * scale
     const titleFont = '600 ' + 21 * scale + 'px system-ui, sans-serif'
     const infoFont = 13 * scale + 'px system-ui, sans-serif'
-    const caption = labels(scene, frame, options.title)
+    const caption = labels(scene, frame, options)
     ctx.font = titleFont
     const heading = wrap(ctx, caption.title, width - 2*padding)
     ctx.font = infoFont

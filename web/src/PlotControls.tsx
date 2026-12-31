@@ -2,6 +2,7 @@ import { useMeshReference } from './useMeshReference'
 import { isQuality, qualityAxis, qualityBin, qualityDescription, type MeshComparisonReference, type QualityMetric } from './meshQuality'
 import { chartScale, displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
+import { VolumeCrop } from './VolumeCrop'
 import type { FlowStyle } from './flowLines'
 import { intervals } from './isolines'
 import { colorLimits, qualityColors } from './colors'
@@ -495,6 +496,8 @@ export function PlotControls({
                 : short(threshold*volumeGain) + ' ' + volumeUnit)}
             </label>
             {volume && <output>{volume.dimensions.join(' × ')} samples · {volume.valid.toLocaleString()} inside mesh</output>}
+            {volume && <VolumeCrop grid={volume} crop={volumeAppearance.crop}
+              apply={crop => setVolumeStyle({ ...volumeAppearance, crop })} />}
           </div>}
           {layer.cut && iso != null && (
             <>

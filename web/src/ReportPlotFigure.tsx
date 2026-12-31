@@ -40,6 +40,7 @@ export async function captureReportPlot(client: Client, view: ResultView, signal
           title: fieldTitle(layer.source),
           fixedLimits: Array.isArray(style.limits),
           axes: style.axes,
+          volumeCrop: style.volumeStyle?.crop,
         }).then(accept, fail)
       },
     }

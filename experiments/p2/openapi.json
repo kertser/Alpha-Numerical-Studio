@@ -8912,6 +8912,32 @@
       "PlotVolume": {
         "additionalProperties": false,
         "properties": {
+          "crop": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "ge": -1000000000.0,
+                  "le": 1000000000.0
+                },
+                "maxItems": 6,
+                "minItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Crop"
+          },
           "floor": {
             "anyOf": [
               {

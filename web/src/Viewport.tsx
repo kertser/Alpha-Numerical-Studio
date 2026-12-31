@@ -661,6 +661,7 @@ export function Viewport(props: Props) {
               title, temperatureUnit: thermal ? displayUnits.unit : undefined,
               temperature: thermal ? displayUnits.temperature : undefined,
               fixedLimits: Array.isArray(style.limits), axes: style.axes,
+              volumeCrop: style.volumeStyle?.crop,
             } }
             warn('')
             send({ snapshot: true, captureId: id })

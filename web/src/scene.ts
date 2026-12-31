@@ -2,7 +2,7 @@ import { seedAxis } from './flowLines.ts'
 import { isQuality, qualityNames, type QualityMetric } from './meshQuality.ts'
 import { fieldLabel } from './fieldCatalogue.ts'
 import { boundaryPower, rayEvents, type RayInteraction } from './opticalGrid.ts'
-import type { Entity, Source } from '../../experiments/p2/contracts'
+import type { Entity, PlotVolume, Source } from '../../experiments/p2/contracts'
 
 export const fixedSnapshot = (source?: FieldSource | null): source is FieldSource =>
   !!source && source.quantity.configuration === 'undeformed' &&
@@ -38,8 +38,9 @@ export type Cut = {
   outline: boolean
 }
 export type VolumeResolution = 32 | 48 | 64
-export type VolumeStyle = { opacity: number; floor: number }
-type VolumeGrid = {
+export type VolumeCropBounds = NonNullable<PlotVolume['crop']>
+export type VolumeStyle = { opacity: number; floor: number; crop?: VolumeCropBounds | null }
+export type VolumeGrid = {
   resolution: VolumeResolution; dimensions: number[]; origin: number[]; spacing: number[]
   valid: number; minimum: number; maximum: number
 }
