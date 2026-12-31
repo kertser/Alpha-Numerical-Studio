@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-329 partial and 453 pending entries include discovery leads. Function-level
+330 partial and 452 pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -1324,3 +1324,9 @@ Chromium checked the [fluid-only cut](design-review/conjugate-fluid-cut.png) and
 The scoped pressure and velocity catalogue now recovers dynamic pressure, total pressure, vorticity, shear rate, divergence and Q. Density comes from the fluid body's material in the sealed solver deck. Gradient recovery uses only the selected fluid elements, including at shared nodes. Samples outside the fluid remain missing. The manufactured affine velocity check confirms that recovery at shared nodes ignores the adjoining solid.
 
 The [saved dynamic-pressure cut](design-review/conjugate-streamlines.png) reopened after reload with its original plane and twelve streamlines. These lines follow the projected field inside the fluid section. The two archived meshes compared at all 129 positions above the fins, with a 1.885% relative L² difference in axial velocity. The scoped comparison requires identical authored geometry and fluid membership. Each value comes from the respective original mesh.
+
+### Exporting scientific figures
+
+Graphics options offers an annotated PNG alongside the raw viewport image. The [dynamic-pressure figure](design-review/scientific-figure.png) uses the archived plot's active scale and engineering units, the cut normal and offset, the orientation axes, the streamline count and the sealed run and field identity. Time, frequency, mode and deformation details appear when present. A clipped colour range is labelled as such.
+
+Chromium exported a 672 × 536 raw scene and a 720 × 785 annotated PNG from the same saved view. The figure retains the exact rendered scene with a separate legend and caption.

@@ -33,6 +33,7 @@ import {
 import type { Camera, Frame, FrameRequest, Layer, Manifest, Style, Gesture, Renderer } from './scene'
 import { maps, transfer, colorLimits, type Palette } from './colors'
 import { download, explain, type Client, type Evidence } from './api'
+import { exportPlotFigure } from './figureExport'
 
 type Events = {
   picked: (
@@ -291,6 +292,11 @@ export function Viewport(props: Props) {
   const [modifier, modify] = useState('')
   const wheel = useRef(0)
   const thumbnail = useRef('')
+  const figure = useRef<{
+    id: string
+    key: string
+    options: Parameters<typeof exportPlotFigure>[3]
+  } | undefined>(undefined)
   useEffect(() => () => clearTimeout(wheel.current), [])
   const [hint, setHint] = useState('')
   const hover = useRef(0),
@@ -378,6 +384,8 @@ export function Viewport(props: Props) {
           }
           const a = manifest.current,
             p = latest.current
+          const capture = figure.current && figure.current.id === f.captureId ? figure.current : undefined
+          if (capture) figure.current = undefined
           if (
             !a ||
             !sameFrame(a, p.layer) || a.run !== p.layer.run ||
@@ -389,7 +397,11 @@ export function Viewport(props: Props) {
           setFrame(f)
           p.setCamera(f.camera)
           if (f.captureId) {
-            if (p.requestFrame?.id === f.captureId && p.requestFrame.index === a.source?.quantity.frame)
+            if (capture && f.png && capture.key === sceneKey(p.layer)) {
+              void exportPlotFigure(f.png, a, f, capture.options)
+                .then(blob => download(blob, 'studio-figure-r' + a.revision + '-' + (a.run || 'result') + '.png'))
+                .catch(err => warn(explain(err)))
+            } else if (p.requestFrame?.id === f.captureId && p.requestFrame.index === a.source?.quantity.frame)
               p.requestFrame.accept(f)
           } else if (f.png) {
             const deformation = a.deformation
@@ -419,6 +431,7 @@ export function Viewport(props: Props) {
     (props.cad?.context.map((l) => l.build).join() || '')
   useEffect(() => {
     if (!ready) return
+    figure.current = undefined
     let live = true
     const transfer = new AbortController()
     latest.current.cad?.prepare('Transferring verified scene')
@@ -630,6 +643,24 @@ export function Viewport(props: Props) {
       >
         <Capture />
       </button>
+      {layer.source && (
+        <button
+          disabled={!loaded || !mode || !values || !style.visible || !!props.requestFrame}
+          onClick={() => {
+            if (figure.current) return
+            const id = 'figure-' + crypto.randomUUID()
+            figure.current = { id, key: sceneKey(layer), options: {
+              title, temperatureUnit: thermal ? displayUnits.unit : undefined,
+              temperature: thermal ? displayUnits.temperature : undefined,
+              fixedLimits: Array.isArray(style.limits), axes: style.axes,
+            } }
+            warn('')
+            send({ snapshot: true, captureId: id })
+          }}
+        >
+          Export figure PNG
+        </button>
+      )}
       <button title="Graphics diagnostics" onClick={() => setInfo(!info)}>
         <Info />
       </button>

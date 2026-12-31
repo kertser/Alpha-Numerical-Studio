@@ -377,6 +377,19 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_result_figure(rows):
+    path = "experiments/p3d/design-review/scientific-figure.png"
+    row = rows["node:results"]
+    row["implementation"].append("web/src/figureExport.ts")
+    row["interaction"] += " and " + path
+    rows["node:results.export"].update(
+        state="Partially qualified", ui="Results > Graphics options > Export figure PNG",
+        scientific="Chromium comparison of raw and annotated PNGs from the same archived dynamic-pressure cut",
+        interaction=path, implementation=["web/src/Viewport.tsx", "web/src/figureExport.ts"],
+        limitation="Annotated PNG exports use the rendered scalar range, units, view geometry and sealed source identity. "
+                   "The figure path exports the current view. Project report assembly and other legacy export types remain open.")
+
+
 def record_fluid_scope_results(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:results.derived"):
         row = rows[key]
@@ -1767,6 +1780,7 @@ def inventory(main, extended, baseline):
     record_field_focus(ledger["rows"])
     record_conjugate_plate(ledger["rows"])
     record_fluid_scope_results(ledger["rows"])
+    record_result_figure(ledger["rows"])
     return ledger
 
 

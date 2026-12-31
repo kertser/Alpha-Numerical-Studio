@@ -4056,13 +4056,14 @@
    "state": "Partially qualified",
    "ui": "Results > Add result",
    "scientific": "experiments/p3d/test_nodal.py and experiments/p3d/test_engineering_tutorials.py::test_gas_mixer",
-   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png",
+   "interaction": "experiments/p3d/design-review/result-navigator.png and experiments/p3d/design-review/result-field-focus.png and experiments/p3d/design-review/scientific-figure.png",
    "implementation": [
     "web/src/ResultNavigator.tsx",
     "web/src/AnalysisWorkbench.tsx",
     "web/src/Dataset.tsx",
     "studio/engineering/fields.py",
-    "web/src/fieldCatalogue.ts"
+    "web/src/fieldCatalogue.ts",
+    "web/src/figureExport.ts"
    ],
    "limitation": "Completed archives, active frame nodal fields, profiles, probes, integrals and saved analyses. No arbitrary expression tree or independent derived dataset hierarchy."
   },
@@ -4164,10 +4165,15 @@
     "selection": null,
     "properties": []
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Results > Graphics options > Export figure PNG",
+   "scientific": "Chromium comparison of raw and annotated PNGs from the same archived dynamic-pressure cut",
+   "interaction": "experiments/p3d/design-review/scientific-figure.png",
+   "implementation": [
+    "web/src/Viewport.tsx",
+    "web/src/figureExport.ts"
+   ],
+   "limitation": "Annotated PNG exports use the rendered scalar range, units, view geometry and sealed source identity. The figure path exports the current view. Project report assembly and other legacy export types remain open."
   },
   "node:dset.solution": {
    "main": {
