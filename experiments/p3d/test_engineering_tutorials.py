@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
 from studio.engineering.service import Service
 from tools.tutorial_models import TUTORIALS, author
 
@@ -290,6 +291,7 @@ def test_led_condenser(tmp_path):
         crossing = editor.call("optical-spectrum", **source, detector=1)
         assert crossing["exterior"] is False and crossing["axis"] == [1., 0., 0.]
         assert sum(crossing["band_W"]) == pytest.approx(entrance["power"])
+        verify_condenser_paths(editor, source, result, bands)
         optical = editor.call("optical-media", **source)["media"]
         lens = next(row for row in optical if row["label"] == "N-BK7 condenser")
         assert lens["coefficients"][0][0] > lens["coefficients"][1][0] > 1.51
@@ -297,11 +299,35 @@ def test_led_condenser(tmp_path):
         editor.edit("assign", kind="optics.medium", node=node["node"], variant="domain_override",
                     build=view["build"], numbers=[lens["domain"]], library="Vacuum",
                     fields=dict(absorption="0[1/m]", scattering="0[1/m]", g="0"))
-        reference = run_job(editor, "trace-rays", study=study)["result"]["optical"]
+        editor.edit("configure-optics", study=study, **dict(view["optical"], path_depth=0))
+        matched = run_job(editor, "trace-rays", study=study)
+        reference = matched["result"]["optical"]
         assert reference["detectors"][0]["power"] == pytest.approx(.25, abs=.007)
         assert reference["detectors"][1]["power"] == pytest.approx(1., abs=1e-9)
         assert abs(reference["balance"]["closure_W"]) < 1e-10
         assert editor.call("optical-media", **source)["media"] == optical
+        assert editor.call("optical-paths", run=matched["run"], artifact=matched["result"]["artifact"]) == {"available": False}
+        assert editor.call("optical-paths", **source)["available"]
+
+
+def verify_condenser_paths(editor, source, report, spectrum):
+    result = editor.call("optical-paths", **source)
+    assert result["available"] and result["depth"] == 16
+    assert result["band"] is None and result["page"] == 0
+    assert result["emitted_W"] == pytest.approx(1.)
+    assert result["terminal_W"] == pytest.approx(1., abs=1e-10)
+    direct = result["rows"][:2]
+    assert sum(row["power_W"] for row in direct) == pytest.approx(report["detectors"][0]["power"], abs=.005)
+    assert all(row["codes"] and row["standard_error_W"] > 0 for row in direct)
+    band = editor.call("optical-paths", **source, band=1)
+    assert band["emitted_W"] == pytest.approx(.4)
+    assert band["terminal_W"] == pytest.approx(.4, abs=1e-10)
+    assert sum(row["power_W"] for row in band["rows"][:2]) == pytest.approx(spectrum["band_W"][1], abs=.005)
+    last = editor.call("optical-paths", **source, page=312)
+    assert last["page"] == (last["count"]-1)//last["page_size"]
+    assert last["rows"][0]["rank"] == last["page"]*last["page_size"] + 1
+    with pytest.raises(Error, match="missing-optical-band"):
+        editor.call("optical-paths", **source, band=2)
 
 
 def test_turbidity_monitor(tmp_path):

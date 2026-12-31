@@ -652,6 +652,8 @@ TUTORIALS = {
          "Open Surface & rays and select Ray 1. Use Next interaction to move through the two refractions. "
          "Switch Distance axis to Optical path. The glass contributes its refractive index times the distance through it. "
          "On the lesson mesh the recorded optical path at the first ray's exit is about 46.66 mm.",
+         "Open Ranked optical paths. The first two sequences leave through the receiver and carry "
+         "about 0.412 and 0.411 W. Select 630 nm to compare the two transmitted branches in that band.",
          "As a reference, choose Vacuum in the lens material library and rerun with the same source and aperture. "
          "Compare the detected fractions and return to the original archived result."),
         "led-condenser", "Intermediate", "Engineering tutorials",

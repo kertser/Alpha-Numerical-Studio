@@ -27759,7 +27759,7 @@
     "web/src/ScientificChart.tsx",
     "web/src/DomainAbsorption.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately."
   },
   "node:optical.material": {
    "extended": {
@@ -29343,7 +29343,7 @@
     "web/src/opticalGrid.ts",
     "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:raytrace.plot": {
    "extended": {
@@ -29535,7 +29535,7 @@
     "web/src/opticalGrid.ts",
     "web/src/ScientificChart.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction."
   },
   "node:raytrace.report": {
    "extended": {
@@ -29593,7 +29593,7 @@
     "studio/core/optical_spectrum.py",
     "web/src/EmitterSpectrum.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately. Surface and region emitters can specify discrete lines or an independently tabulated density with provenance. Finite study bands integrate the density. Discrete studies require each nonzero source line. Archived results retain per-source emitted powers and the chosen normalization."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately. Surface and region emitters can specify discrete lines or an independently tabulated density with provenance. Finite study bands integrate the density. Discrete studies require each nonzero source line. Archived results retain per-source emitted powers and the chosen normalization."
   },
   "node:study.opticopt": {
    "extended": {
@@ -30510,7 +30510,7 @@
     "web/src/scene.ts",
     "web/src/Viewport.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open."
   },
   "file:app/ui/optical_material_editor.py": {
    "extended": {
@@ -30582,7 +30582,7 @@
     "web/src/scene.ts",
     "web/src/Viewport.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open."
   },
   "file:app/ui/particle_tracing.py": {
    "extended": {
@@ -30651,7 +30651,7 @@
     "web/src/scene.ts",
     "web/src/Viewport.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open."
   },
   "file:app/ui/scientific_plot.py": {
    "extended": {
@@ -33533,7 +33533,7 @@
     "studio/core/optical_spectrum.py",
     "web/src/EmitterSpectrum.tsx"
    ],
-   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Arbitrary planes, interior flux maps and ray sequence ranking remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements. A surface emitter can launch into a selected adjacent optical domain. Geometry changes that invalidate the emitting side require reassignment. Surface and region emitters can specify discrete lines or an independently tabulated density with provenance. Finite study bands integrate the density. Discrete studies require each nonzero source line. Archived results retain per-source emitted powers and the chosen normalization."
+   "limitation": "Orthogonal voxel sections, coordinate profiles and absorbed power, spectral detector ratios, exterior triangle maps and sample histories from the first active band. New traces seal native interactions and the accumulated optical path of each recorded ray sample. Workbench links interaction navigation, the 3D marker, saved distance axis and CSV. Ranked terminal sequences reuse archived native path tallies, including spectral selection, batch errors, depth limits, paging and CSV. Arbitrary planes and interior flux maps remain open. Rays report geometric length, local direction and packet power. A turn does not identify a specific optical interaction. Optical domains expose absorbed power, power density, the emitted fraction and standard errors by sealed archive and wavelength. Absorption at surfaces is reported separately. Conforming interior faces accept forward, backward and signed net transmission relative to a declared crossing axis. Surface dose and coating-analysis shortcuts use exterior faces. Sensor calibration uses one-way detector measurements. A surface emitter can launch into a selected adjacent optical domain. Geometry changes that invalidate the emitting side require reassignment. Surface and region emitters can specify discrete lines or an independently tabulated density with provenance. Finite study bands integrate the density. Discrete studies require each nonzero source line. Archived results retain per-source emitted powers and the chosen normalization."
   },
   "register:O5": {
    "r0": {

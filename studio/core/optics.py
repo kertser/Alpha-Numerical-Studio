@@ -1195,7 +1195,7 @@ class OpticalResult:
         self.history_info = history_info
         self.path_codes = self.path_power = self.path_rays = None
 
-    def paths(self, top=20, band=None, labels=None, domains=None):
+    def paths(self, top=20, band=None, labels=None, domains=None, *, offset=0, positive=False):
         """Path sorting: distinct event sequences ranked by the power they deliver at their END (escape from the
         model/ambient, or complete absorption at a surface). Partial surface absorption along a path and volume
         absorption are not attributed to paths; use detectors and the energy balance for those."""
@@ -1208,13 +1208,16 @@ class OpticalResult:
         emitted = self.energy_balance()["emitted_W"] if band is None else float(
             self.balances[:, band, 0].mean())
         rows = []
-        for i in np.argsort(-mean, kind="stable")[:top]:
+        order = np.argsort(-mean, kind="stable")
+        if positive:
+            order = order[mean[order] > 0]
+        for rank, i in enumerate(order[offset:offset+top], start=offset+1):
             count = int(self.path_codes[i, -1])
             codes = self.path_codes[i, :max(0, min(count, self.path_codes.shape[1] - 1))]
             description = ("(all remaining paths)" if count < 0 else describe_path(codes, labels, domains)
                            + (" -> ... (truncated)" if count > self.path_codes.shape[1] - 1 else ""))
             ending = "" if count <= 0 else PATH_TYPES[int(codes[-1]) % 16] if len(codes) else ""
-            rows.append({"rank": len(rows) + 1, "path": description, "power_W": float(mean[i]),
+            rows.append({"rank": rank, "path": description, "power_W": float(mean[i]),
                          "standard_error_W": float(se[i]), "fraction_of_emitted": float(mean[i] / emitted)
                          if emitted else float("nan"), "rays": int(rays[i]), "events": count, "ends": ending,
                          "codes": codes.tolist()})

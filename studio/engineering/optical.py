@@ -29,6 +29,43 @@ def archived_trace(blob, *, load_mesh=True):
     return optical
 
 
+def path_ranking(blob, band, page):
+    from studio.core.optics import PATH_TYPES
+
+    trace = archived_trace(blob, load_mesh=False)
+    require(band is None or 0 <= band < len(trace.wavelengths_nm), "missing-optical-band")
+    codes, powers, counts = trace.path_codes, trace.path_power, trace.path_rays
+    if codes is None:
+        return dict(available=False)
+    require(codes.ndim == 2 and 1 < codes.shape[1] <= 257 and 0 <= len(codes) <= 10001
+            and codes.dtype.kind in "iu" and powers.shape == (*trace.balances.shape[:2], len(codes))
+            and counts.shape == (len(codes), len(trace.wavelengths_nm)) and counts.dtype.kind in "iu"
+            and np.all(powers >= 0) and np.all(counts >= 0), "invalid-optical-paths")
+    depth = codes.shape[1] - 1
+    events = codes[:, -1]
+    require(np.all((-1 <= events) & (events <= depth + 1)) and np.count_nonzero(events < 0) <= 1,
+            "invalid-optical-paths")
+    recorded = codes[:, :-1][np.arange(depth) < events[:, None]]
+    require(np.all(recorded >= 0) and np.all(recorded % 16 < len(PATH_TYPES)), "invalid-optical-paths")
+    emitted = trace.balances[..., 0]
+    terminal = powers.sum(axis=-1)
+    terminal_bound = trace.balances[..., 1] + trace.balances[..., 3]
+    require(np.all(terminal - terminal_bound <= emitted*1e-8), "invalid-optical-paths")
+    batches = powers.sum(axis=1) if band is None else powers[:, band]
+    total = terminal.sum(axis=1) if band is None else terminal[:, band]
+    launch = float((emitted.sum(axis=1) if band is None else emitted[:, band]).mean())
+    count = int(np.count_nonzero(batches.mean(axis=0) > 0))
+    size = 32
+    page = min(page, max(0, (count-1)//size))
+    rows = trace.paths(size, band, offset=page*size, positive=True)
+    if len(total) < 2:
+        for row in rows:
+            row["standard_error_W"] = None
+    return dict(available=True, band=band, depth=depth, count=count, page=page, page_size=size,
+                rows=rows, emitted_W=launch, terminal_W=float(total.mean()),
+                terminal_se_W=float(total.std(ddof=1)/np.sqrt(len(total))) if len(total) > 1 else None)
+
+
 def domain_absorption(scores, balance, domains, volumes):
     """Group the extensive tallies within each native batch before estimating uncertainty."""
     require(scores.ndim == 3 and scores.shape[:2] == balance.shape and scores.shape[-1:] == domains.shape
@@ -297,7 +334,7 @@ def configure(step, settings: OpticalParameters):
         absorption_samples(loss.model_dump(), targets)
     step.meta["optical"] = settings.model_dump(exclude={"study", "op"})
     step.props.update(wavelengths=" ".join(map(str, wavelengths)), packets=settings.packets,
-                      batches=settings.batches, seed=settings.seed, threads=settings.threads,
+                      batches=settings.batches, seed=settings.seed, threads=settings.threads, path_depth=settings.path_depth,
                       mesh_size=settings.mesh_size, mesh="preset", grid="fit", grid_by="counts",
                       memory_mode="manual", memory_limit_mb=512, grid_counts=" ".join(map(str, settings.grid)))
 

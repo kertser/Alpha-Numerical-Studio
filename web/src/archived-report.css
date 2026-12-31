@@ -86,6 +86,11 @@ td:nth-child(3) .power-line { background: var(--teal); }
 .archived-report .voxel-table { max-height: 18rem; }
 .voxel-table thead th { position: sticky; top: 0; }
 .voxel-table tr[aria-current=true] { background: var(--light); }
+.path-ranking table { table-layout: fixed; min-width: 635px; }
+.path-ranking th:first-child { width: 7ch; }
+.path-ranking th:nth-child(n+3) { width: 14ch; }
+.archived-report .path-ranking :is(th,td) { white-space: normal; overflow: visible; }
+.archived-report .path-ranking :is(th,td):nth-child(2) { text-align: left; }
 .optical-modes {
   display: flex;
   flex-wrap: wrap;

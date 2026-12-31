@@ -2438,6 +2438,7 @@
           "native-samples": "#/$defs/NativeSamples",
           "nodal-statistics": "#/$defs/NodalStatistics",
           "optical-media": "#/$defs/OpticalMedia",
+          "optical-paths": "#/$defs/OpticalPaths",
           "optical-spectrum": "#/$defs/OpticalSpectrum",
           "optical-volume": "#/$defs/OpticalVolume",
           "particle-dose": "#/$defs/ParticleDose",
@@ -2581,6 +2582,9 @@
         },
         {
           "$ref": "#/$defs/OpticalMedia"
+        },
+        {
+          "$ref": "#/$defs/OpticalPaths"
         },
         {
           "$ref": "#/$defs/SolveFoam"
@@ -7109,6 +7113,66 @@
       "title": "OpticalMedia",
       "type": "object"
     },
+    "OpticalPaths": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "band": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 16,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band"
+        },
+        "op": {
+          "const": "optical-paths",
+          "title": "Op",
+          "type": "string"
+        },
+        "page": {
+          "default": 0,
+          "maximum": 312,
+          "minimum": 0,
+          "title": "Page",
+          "type": "integer"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "run",
+        "artifact"
+      ],
+      "title": "OpticalPaths",
+      "type": "object"
+    },
     "OpticalSearch": {
       "additionalProperties": false,
       "properties": {
@@ -7250,6 +7314,13 @@
           "maximum": 1000000,
           "minimum": 100,
           "title": "Packets",
+          "type": "integer"
+        },
+        "path_depth": {
+          "default": 16,
+          "maximum": 256,
+          "minimum": 0,
+          "title": "Path Depth",
           "type": "integer"
         },
         "search": {
@@ -11807,6 +11878,13 @@
           "maximum": 1000000,
           "minimum": 100,
           "title": "Packets",
+          "type": "integer"
+        },
+        "path_depth": {
+          "default": 16,
+          "maximum": 256,
+          "minimum": 0,
+          "title": "Path Depth",
           "type": "integer"
         },
         "power": {

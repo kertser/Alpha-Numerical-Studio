@@ -8,6 +8,7 @@ import { XYChart } from './ScientificChart'
 import { rayDomainEvent, rayEvents, rayProfile, type OpticalView, type RayInteraction } from './opticalGrid'
 import type { TraceReport } from './OpticalStudy'
 import type { Job } from './Science'
+import { OpticalPaths } from './OpticalPaths'
 
 const fmt = (n: number) => Number(n.toPrecision(6))
 
@@ -194,6 +195,8 @@ export function OpticalSurface({ client, current, job, artifact, view, update, r
         </table>
       </div>
     </details>}
+    <OpticalPaths client={client} run={job.run} artifact={artifact} report={report} view={view.paths}
+      update={paths => update({...view, paths})} />
     <small>Values are constant on each native triangle. Incident power counts repeated reflections.
       Stored rays are sampled in the first active band ({fmt(report.wavelengths_nm[rayBand])} nm), drawn through surfaces for inspection.</small>
   </section>

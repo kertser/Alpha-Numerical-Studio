@@ -43,6 +43,7 @@ export type OpticalView = {
   history?: number | null
   sample?: number
   rayDistance?: 'optical'
+  paths?: { open: boolean; band: number | null; page: number }
   detector?: number
   medium?: DomainOpticalView
   profileAxis?: number
@@ -90,6 +91,10 @@ export function restoreOpticalView(input: OpticalView | undefined, bands: number
     input = { ...input, duration_s: undefined }
   if (input.threshold !== undefined && (!input.duration_s || !Number.isFinite(input.threshold) || input.threshold < 0))
     input = { ...input, threshold: undefined }
+  if (input.paths && (typeof input.paths.open !== 'boolean' || !Number.isInteger(input.paths.page) ||
+    input.paths.page < 0 || input.paths.page > 312 || (input.paths.band !== null &&
+      (!Number.isInteger(input.paths.band) || input.paths.band < 0 || input.paths.band >= bands))))
+    input = { ...input, paths: undefined }
   if ((input.surface !== undefined && !['incident', 'escaped', 'absorbed'].includes(input.surface)) ||
     (input.sample !== undefined && (!Number.isSafeInteger(input.sample) || input.sample < 0)) ||
     (input.history != null && (!Number.isSafeInteger(input.history) || input.history < 0))) {
@@ -201,8 +206,8 @@ export function boundaryPower(xyz: Float64Array, flux: Float64Array, tri: Int32A
   return Array.from(totals.values()).sort((a, b) => a.id - b.id)
 }
 
-// Histories store the packet after each event. They do not store refractive
-// index, event kind or the destination of power at termination.
+// Geometric quantities use the saved coordinates and packet power.
+// Native interactions and optical length travel in the separate event columns.
 export function rayProfile(ray: number[][]) {
   let distance = 0
   const rows = ray.map((p, i) => {

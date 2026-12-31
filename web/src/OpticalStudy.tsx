@@ -178,6 +178,7 @@ export function OpticalStudy({
           batches: read('batches'),
           seed: read('seed'),
           threads: read('threads') === 1 ? 1 : 2,
+          path_depth: read('path_depth'),
           mesh_size: read('mesh_size'),
         })
       }}
@@ -419,6 +420,9 @@ export function OpticalStudy({
             <input name={key} type="number" required min={min} max={max} defaultValue={settings[key]} />
           </label>
         ))}
+        <EngineeringField label="Path sorting depth" hint="Maximum recorded events per sequence. Enter 0 to disable path tallies.">
+          <input name="path_depth" type="number" required min={0} max={256} defaultValue={settings.path_depth ?? 16} />
+        </EngineeringField>
         <h4>Independent fluence grid</h4>
         {['x', 'y', 'z'].map((axis, i) => (
           <label key={axis}>
