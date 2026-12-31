@@ -7052,6 +7052,35 @@
         "title": "OpticalCoating",
         "type": "object"
       },
+      "OpticalExposureFrame": {
+        "additionalProperties": false,
+        "properties": {
+          "optical": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Optical",
+            "type": "string"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "le": 1000000000000.0,
+            "title": "Time S"
+          }
+        },
+        "required": [
+          "optical",
+          "time_s"
+        ],
+        "title": "OpticalExposureFrame",
+        "type": "object"
+      },
       "OpticalLayer": {
         "additionalProperties": false,
         "properties": {
@@ -7757,6 +7786,23 @@
             "pattern": "^[a-f0-9]{32}$",
             "title": "Optical",
             "type": "string"
+          },
+          "optical_frames": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpticalExposureFrame"
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Optical Frames"
           },
           "power_schedule": {
             "anyOf": [

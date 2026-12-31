@@ -692,6 +692,7 @@ def measure(model, intent, work, folder, cancel, ids):
     mesh = result.mesh
     optical = dict(exposure=exposure, balance=balance, detectors=detectors, wavelengths_nm=list(map(float, result.wavelengths_nm)),
                    edges_nm=result.metadata["case"]["metadata"].get("spectral_edges_nm"),
+                   batches=result.metadata["completed_batches"],
                    emitted_W=result.balances[:, :, 0].mean(axis=0).tolist(),
                    fluence_W_m2=dict(minimum=float(mean.min()), maximum=float(mean.max()),
                                      max_standard_error=float(error.max())),

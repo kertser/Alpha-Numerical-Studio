@@ -4,7 +4,7 @@ import io
 import numpy as np
 
 from .optical import archived_trace
-from studio.core.dose import DoseRequest, DoseResult, analyse, validate_band_power, validate_power
+from studio.core.dose import DoseRequest, DoseResult, analyse, analyse_optical_frames, validate_band_power, validate_power
 from studio.core.particles import TraceResult, Trajectory
 from studio.core.study_runner import StudyCancelled
 from . import jobs
@@ -17,7 +17,9 @@ def candidates(db):
         COALESCE(json_extract(result,'$.sweep.geometry.inventory'), json_extract(intent,'$.topology')) AS topology,
         CASE WHEN json_type(result,'$.trajectory') = 'object' THEN 'flow' ELSE 'optical' END AS kind,
         json_extract(result,'$.optical.wavelengths_nm') AS wavelengths_nm,
-        json_extract(result,'$.optical.edges_nm') AS band_edges_nm
+        json_extract(result,'$.optical.edges_nm') AS band_edges_nm,
+        json_extract(result,'$.optical.mesh_hash') AS mesh_hash,
+        json_extract(result,'$.optical.batches') AS batches
         FROM jobs WHERE status='completed' AND op='solve'
         AND (json_type(result,'$.trajectory') = 'object' OR json_type(result,'$.optical') = 'object')
         ORDER BY rowid DESC""")
@@ -44,7 +46,8 @@ def reserve(db, cmd):
     flow, _, _ = source(db, cmd.flow, "flow")
     optical, result, _ = source(db, cmd.optical, "optical")
     require(flow["topology"] == optical["topology"], "dose-geometry-mismatch")
-    require(not (cmd.power_schedule and cmd.band_power_schedules), "invalid-power-schedule")
+    require(sum(map(bool, (cmd.power_schedule, cmd.band_power_schedules, cmd.optical_frames))) <= 1,
+            "invalid-power-schedule")
     spec = dict(op="dose", study=optical["study"], profile=None, topology=optical["topology"],
                 policy="Particle radiant exposure in a stationary optical field",
                 dose=dict(flow=flow, optical=optical))
@@ -62,6 +65,19 @@ def reserve(db, cmd):
         except ValueError as exc:
             raise Error("invalid-power-schedule") from exc
         spec.update(band_power_schedules=tables, policy="Particle radiant exposure with independent spectral band power")
+    if cmd.optical_frames:
+        frames = []
+        for entry in cmd.optical_frames:
+            require(not frames or frames[-1]["time_s"] < entry.time_s, "optical-frame-times")
+            identity, archive, _ = source(db, entry.optical, "optical")
+            require(identity["topology"] == flow["topology"], "dose-geometry-mismatch")
+            reference, other = result["optical"], archive["optical"]
+            require(all(reference.get(key) == other.get(key) for key in ("wavelengths_nm", "edges_nm"))
+                    and all(reference.get(key) is None or other.get(key) is None or reference[key] == other[key]
+                            for key in ("mesh_hash", "batches")), "optical-frame-basis")
+            frames.append(dict(time_s=entry.time_s, source=identity))
+        spec["dose"]["optical_frames"] = frames
+        spec["policy"] = "Particle radiant exposure between archived optical states"
     return spec
 
 
@@ -91,28 +107,43 @@ def distribute(result, band):
                 standard_error_J_m2=[float(x) if np.isfinite(x) else None for x in errors])
 
 
+def verified_source(root, identity, kind):
+    with transaction(root, False) as db:
+        checked, result, artifact = source(db, identity["run"], kind)
+    require(identity == checked, "dose-source-changed")
+    return result, artifact
+
+
 def run(root, intent, folder, cancel, progress):
     identities = intent["dose"]
-    with transaction(root, False) as db:
-        for kind in ("optical", "flow"):
-            checked, result, artifact = source(db, identities[kind]["run"], kind)
-            require(identities[kind] == checked, "dose-source-changed")
-            if kind == "optical":
-                optical_blob = artifact
-            else:
-                flow_data = result["trajectory"]
+    flow_data = verified_source(root, identities["flow"], "flow")[0]["trajectory"]
     if cancel.is_set():
         raise StudyCancelled()
-    optical = archived_trace(optical_blob)
+    track = trajectories(flow_data)
+    frames = identities.get("optical_frames", ())
     try:
-        schedule = tuple((p["time_s"], p["fraction"]) for p in intent.get("power_schedule", ()))
-        request = DoseRequest(power_schedule=schedule, band_power_schedules=band_tables(intent.get("band_power_schedules", ())))
-        dose = analyse(optical, request, trajectories=trajectories(flow_data), sources=identities,
-                       cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)
+        if frames:
+            def optical_states():
+                for entry in (dict(source=identities["optical"]), *frames):
+                    if cancel.is_set():
+                        raise StudyCancelled()
+                    yield archived_trace(verified_source(root, entry["source"], "optical")[1])
+
+            times = (0., *(entry["time_s"] for entry in frames))
+            dose = analyse_optical_frames(optical_states(), times, trajectories=track, sources=identities,
+                                          cancel=cancel, progress=progress)
+            mesh = dose.metadata["optical_mesh"]
+        else:
+            optical = archived_trace(verified_source(root, identities["optical"], "optical")[1])
+            schedule = tuple((p["time_s"], p["fraction"]) for p in intent.get("power_schedule", ()))
+            request = DoseRequest(power_schedule=schedule, band_power_schedules=band_tables(intent.get("band_power_schedules", ())))
+            dose = analyse(optical, request, trajectories=track, sources=identities,
+                           cancel=cancel, progress=progress, memory_limit_mib=128, record_history=True)
+            mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
     except InterruptedError as exc:
         raise StudyCancelled() from exc
     except ValueError as exc:
-        raise Error("particle-exposure-failed") from exc
+        raise Error("particle-exposure-failed", reason=str(exc)) from exc
     path = folder/"particle-exposure.npz"
     dose.save(path)
     blob = path.read_bytes()
@@ -123,9 +154,8 @@ def run(root, intent, folder, cancel, progress):
     dose_report = dict(inputs=identities, power_schedule=intent.get("power_schedule"), unit="J/m^2", method=dose.metadata["algorithm"], history=True,
                        spectral_weighting=dose.metadata["spectral_weighting"], band_edges_nm=dose.metadata["band_edges_nm"],
                        all_bands=all_bands, spectrum=spectrum, observations=observations, residence=flow_data["rtd"])
-    if request.band_power_schedules:
+    if intent.get("band_power_schedules"):
         dose_report["band_power_schedules"] = intent["band_power_schedules"]
-    mesh = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
     return dict(artifact=digest(blob), dose=dose_report, mesh=mesh), blob
 
 

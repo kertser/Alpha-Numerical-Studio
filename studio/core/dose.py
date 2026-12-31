@@ -279,7 +279,8 @@ class DoseResult:
         with np.load(filename, allow_pickle=False) as archive:
             metadata = json.loads(archive["metadata"].item())
             algorithms = ((algorithm,) if algorithm is not None else
-                          ("stationary-optical-dose/1", "modulated-optical-dose/1", "spectrally-modulated-optical-dose/1"))
+                          ("stationary-optical-dose/1", "modulated-optical-dose/1", "spectrally-modulated-optical-dose/1",
+                           "archived-field-interpolation/1"))
             if metadata.get("schema") != 1 or metadata.get("algorithm") not in algorithms:
                 raise ValueError("Unsupported dose or response data format.")
             batches = archive["batches"]
@@ -441,6 +442,65 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
                     uncertainty="Optical batch standard error with joint spatial and spectral contributions. "
                                 "Excludes particle sampling, trajectory, CFD, and optical discretization errors.")
     return DoseResult(metadata, batches, observations, history)
+
+
+def optical_sampling_basis(optical):
+    """Identity of the cells and spectral bins used for time interpolation."""
+    mesh = optical.mesh
+    geometry = hashlib.sha256()
+    for array in (mesh.points, mesh.tetrahedra, mesh.domains, mesh.faces, mesh.face_labels):
+        geometry.update(str((array.shape, array.dtype.str)).encode())
+        geometry.update(memoryview(np.ascontiguousarray(array)).cast("B"))
+    case = optical.metadata["case"]
+    spectral = case.get("metadata", {})
+    return (geometry.hexdigest(), optical.wavelengths_nm.tolist(), case.get("bandwidths_nm"),
+            spectral.get("spectral_edges_nm"), spectral.get("spectral_weighting"), len(optical.scores))
+
+
+def analyse_optical_frames(frames, times, *, trajectories, sources=None, cancel=None, progress=None, memory_limit_mib=128):
+    """Integrate successive archived fields as a piecewise-linear function of the flow clock."""
+    if (not 2 <= len(times) <= 4 or times[0] != 0 or not all(math.isfinite(t) and 0 <= t <= 1e12 for t in times)
+            or any(a >= b for a, b in zip(times, times[1:]))):
+        raise ValueError("Choose two to four optical states with increasing times starting at zero.")
+    cancel = cancel if cancel is not None else Event()
+    aggregate = None
+    basis = None
+    count = len(trajectories.trajectories)
+    for index, optical in enumerate(frames):
+        if cancel.is_set():
+            raise InterruptedError("Dose analysis cancelled.")
+        if index >= len(times):
+            raise ValueError("Optical states and times must match.")
+        optical.require_resolved()
+        current = optical_sampling_basis(optical)
+        if basis is None:
+            basis = current
+        if current != basis or current[-1] < 4:
+            raise ValueError("Optical states must share the exact mesh, bands and independent batch count.")
+        # The nodal basis functions in time sum to one. Keeping batch index
+        # aligned preserves shared random draws as well as independent runs.
+        schedule = tuple((time, float(k == index)) for k, time in enumerate(times))
+        report = analyse(optical, DoseRequest(power_schedule=schedule), trajectories=trajectories,
+                         sources=sources, cancel=cancel, memory_limit_mib=memory_limit_mib / 2,
+                         record_history=True,
+                         progress=(lambda done, _: progress(index * count + done, len(times) * count)) if progress else None)
+        if aggregate is None:
+            aggregate = report
+            aggregate.metadata["optical_mesh"] = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
+        else:
+            aggregate.batches += report.batches
+            aggregate.history["exposure_J_m2"] += report.history["exposure_J_m2"]
+        del optical, report
+    if aggregate is None or index + 1 != len(times):
+        raise ValueError("Optical states and times must match.")
+    if np.isinf(aggregate.batches).any() or not np.isfinite(aggregate.history["exposure_J_m2"]).all():
+        raise ValueError("Interpolated exposure exceeded its numerical range.")
+    aggregate.metadata["request"]["power_schedule"] = ()
+    aggregate.metadata.update(algorithm="archived-field-interpolation/1", optical_times_s=list(times),
+                              uncertainty="Standard error across matched-index optical batch totals. "
+                                          "Retains covariance between optical states using common random draws. "
+                                          "Excludes time interpolation, trajectory, and spatial discretization errors.")
+    return aggregate
 
 
 def validate_power(schedule):

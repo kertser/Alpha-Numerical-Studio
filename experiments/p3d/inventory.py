@@ -1372,6 +1372,17 @@ def record_interval_rates(rows):
         row["limitation"] += " History fluence rates are averages over fully covered recorded intervals."
 
 
+def record_optical_frames(rows):
+    for key in ("node:results.dose", "register:O7"):
+        row = rows[key]
+        row["scientific"] += " and tests/test_optical_dose.py::test_archived_fields_vary_in_space_and_keep_paired_batch_uncertainty"
+        row["interaction"] += " and experiments/p3d/design-review/archived-optical-exposure.png"
+        row["ui"] += " > Interpolate archived optical states"
+        row["limitation"] += (" Two to four sealed fields may vary spatially and spectrally on one fixed optical mesh "
+                              "with identical band and batch definitions. Linear in flow time with a constant final state. "
+                              "The optical standard error excludes interpolation and trajectory errors.")
+
+
 def record_chemical_volume(rows):
     for key in ("file:app/core/photochemistry.py", "register:O8"):
         row = rows[key]
@@ -2183,6 +2194,7 @@ def inventory(main, extended, baseline):
     record_acoustic_sweep(ledger["rows"])
     record_sweep_probe(ledger["rows"])
     record_sweep_repair_ux(ledger["rows"])
+    record_optical_frames(ledger["rows"])
     return ledger
 
 

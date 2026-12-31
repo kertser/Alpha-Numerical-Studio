@@ -974,6 +974,9 @@ export type Flow = string;
 export type Key12 = string;
 export type Op66 = "particle-dose";
 export type Optical = string;
+export type OpticalFrames = [OpticalExposureFrame, ...OpticalExposureFrame[]] | null;
+export type Optical1 = string;
+export type TimeS1 = number | number;
 export type PowerSchedule = [PowerPoint, PowerPoint, ...PowerPoint[]] | null;
 export type Project31 = string;
 export type Version31 = 1;
@@ -1035,7 +1038,7 @@ export type XyzM = [number | number, number | number, number | number];
 export type Project39 = string;
 export type Revision2 = number;
 export type Study17 = string;
-export type TimeS1 = number | null;
+export type TimeS2 = number | null;
 export type Version39 = 1;
 export type Op75 = "sweep-review";
 export type Project40 = string;
@@ -1598,7 +1601,7 @@ export type LoadFactor = number | null;
 export type Mode5 = number | null;
 export type Phase = string | null;
 export type Species1 = string | null;
-export type TimeS2 = number | null;
+export type TimeS3 = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
@@ -1629,7 +1632,7 @@ export type Order = number;
 export type Owner1 = string | null;
 export type PreviousMesh = string | null;
 export type Regions1 = number[];
-export type TimeS3 = number | null;
+export type TimeS4 = number | null;
 export type Unit10 = string;
 export type Version69 = 1;
 
@@ -2385,6 +2388,7 @@ export interface ParticleDose {
   key: Key12;
   op: Op66;
   optical: Optical;
+  optical_frames?: OpticalFrames;
   power_schedule?: PowerSchedule;
   project: Project31;
   version: Version31;
@@ -2396,6 +2400,10 @@ export interface BandPowerSchedule {
 export interface PowerPoint {
   fraction: Fraction;
   time_s: TimeS;
+}
+export interface OpticalExposureFrame {
+  optical: Optical1;
+  time_s: TimeS1;
 }
 export interface ExposureHistory {
   artifact: Artifact1;
@@ -2464,7 +2472,7 @@ export interface SweepResponse {
   project: Project39;
   revision: Revision2;
   study: Study17;
-  time_s?: TimeS1;
+  time_s?: TimeS2;
   version: Version39;
 }
 export interface SweepPointProbe {
@@ -3273,7 +3281,7 @@ export interface Axes2 {
   mode?: Mode5;
   phase?: Phase;
   species?: Species1;
-  time_s?: TimeS2;
+  time_s?: TimeS3;
 }
 /**
  * Native topology references. The NPZ carries grouped Gmsh connectivity.
@@ -3293,7 +3301,7 @@ export interface MeshTopology {
   owner?: Owner1;
   previous_mesh?: PreviousMesh;
   regions: Regions1;
-  time_s?: TimeS3;
+  time_s?: TimeS4;
   unit: Unit10;
   version: Version69;
 }

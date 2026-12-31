@@ -189,7 +189,11 @@ export function explain(e: unknown) {
   if (p?.error === 'invalid-dose-source' || p?.error === 'unavailable-dose-source')
     return 'Choose completed particle trajectories and a completed ray trace from this project.'
   if (p?.error === 'particle-exposure-failed')
-    return 'Exposure could not be integrated. Check that the recorded paths overlap the optical domain.'
+    return String(p.details?.reason || 'Exposure could not be integrated. Check that the recorded paths overlap the optical domain.')
+  if (p?.error === 'optical-frame-times')
+    return 'Enter increasing times for the later optical states.'
+  if (p?.error === 'optical-frame-basis')
+    return 'Choose optical states with the same mesh, spectral bands and batch count.'
   if (p?.error === 'exposure-history-unavailable')
     return 'The selected analysis does not contain a stored exposure history.'
   if (p?.error === 'invalid-injection')

@@ -1,6 +1,6 @@
 import { OutletCurve } from './OutletCurve'
 import { ExposurePairs } from './ExposurePairs'
-import type { BandPowerSchedule, BandPowerSchedules, PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
+import type { BandPowerSchedule, BandPowerSchedules, OpticalExposureFrame, ParticleDose, PowerSchedule, WindowIllumination } from '../../experiments/p2/contracts'
 import { parsePower, PowerGraph, PowerTable, ramp, type PowerRow } from './OpticalPower'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { XYChart } from './ScientificChart'
@@ -13,14 +13,18 @@ import { SpectrumChart } from './OpticalSamples'
 type Source = {
   run: string; rev: number; kind: 'flow' | 'optical'; topology: string
   wavelengths_nm?: number[]; band_edges_nm?: number[] | null
+  mesh_hash?: string | null; batches?: number | null
 }
 export type DoseSelection = {
   flow: string; optical: string
   power_schedule?: PowerSchedule
   band_power_schedules?: BandPowerSchedules
+  optical_frames?: ParticleDose['optical_frames']
 }
-type PowerMode = 'constant' | 'common' | 'spectral'
+type PowerMode = 'constant' | 'common' | 'spectral' | 'frames'
 type BandDraft = { enabled: boolean; rows: PowerRow[] }
+type FrameDraft = { optical: string; time: string }
+type ExposureSource = { run: string; revision: number; artifact?: string }
 const powerRows = (schedule: NonNullable<PowerSchedule>): PowerRow[] => schedule.map(p => ({
   time: String(p.time_s), percent: String(Number((100*p.fraction).toPrecision(15))),
 }))
@@ -41,7 +45,7 @@ type Band = {
 export type DoseReport = {
   power_schedule?: PowerSchedule
   band_power_schedules?: BandPowerSchedule[]
-  inputs: Record<'flow' | 'optical', { run: string; revision: number }>
+  inputs: Record<'flow' | 'optical', ExposureSource> & { optical_frames?: { time_s: number; source: ExposureSource }[] }
   all_bands: Band
   history?: boolean
   spectrum: (Band & { wavelength_nm: number })[]
@@ -75,6 +79,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   const [points, editPoints] = useState<PowerRow[]>(ramp)
   const [bandDrafts, setBandDrafts] = useState<Record<string, Record<number, BandDraft>>>({})
   const [chosenBand, chooseBand] = useState(0)
+  const [frames, editFrames] = useState<FrameDraft[]>([{ optical: '', time: '' }])
   const power = mode === 'common' ? parsePower(points) : {}
   const [sources, setSources] = useState<Source[]>([])
   const [error, setError] = useState('')
@@ -92,6 +97,15 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
   const flow = flows.find((source) => source.run === selection.flow)
   const traces = sources.filter((source) => source.kind === 'optical' && source.topology === flow?.topology)
   const trace = traces.find((source) => source.run === selection.optical)
+  const compatible = traces.filter(source => JSON.stringify([source.wavelengths_nm, source.band_edges_nm]) ===
+    JSON.stringify([trace?.wavelengths_nm, trace?.band_edges_nm]) &&
+    (!trace?.mesh_hash || !source.mesh_hash || trace.mesh_hash === source.mesh_hash) &&
+    (!trace?.batches || !source.batches || trace.batches === source.batches))
+  const opticalFrames: OpticalExposureFrame[] = mode === 'frames' ? frames.map(frame => ({
+    optical: frame.optical, time_s: Number(frame.time),
+  })) : []
+  const framesValid = opticalFrames.every((frame, i) => Number.isFinite(frame.time_s) && frame.time_s <= 1e12 &&
+    frame.time_s > (opticalFrames[i-1]?.time_s ?? 0) && compatible.some(source => source.run === frame.optical))
   const wavelengths = trace?.wavelengths_nm ?? []
   const band = Math.max(0, Math.min(chosenBand, wavelengths.length - 1))
   const drafts = bandDrafts[selection.optical] ?? {}
@@ -117,9 +131,11 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
         <form className="scienceFields" onSubmit={e => {
           e.preventDefault()
           const [first, ...rest] = schedules
-          if (flow && trace && !power.error && !spectralError) void submit({
+          const [firstFrame, ...laterFrames] = opticalFrames
+          if (flow && trace && !power.error && !spectralError && framesValid) void submit({
             flow: flow.run, optical: trace.run, power_schedule: power.schedule,
             band_power_schedules: first ? [first, ...rest] : undefined,
+            optical_frames: firstFrame ? [firstFrame, ...laterFrames] : undefined,
           })
         }}>
           <fieldset className="engineering-form" disabled={locked}>
@@ -127,7 +143,11 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
               sources.some(item => item.run === archived.inputs.optical.run) && (
               <div className="engineering-actions"><button type="button" onClick={() => {
                 choose({flow:archived.inputs.flow.run, optical:archived.inputs.optical.run})
-                setMode(archived.band_power_schedules?.length ? 'spectral' : archived.power_schedule ? 'common' : 'constant')
+                setMode(archived.inputs.optical_frames?.length ? 'frames' :
+                  archived.band_power_schedules?.length ? 'spectral' : archived.power_schedule ? 'common' : 'constant')
+                if (archived.inputs.optical_frames?.length) editFrames(archived.inputs.optical_frames.map(frame => ({
+                  optical: frame.source.run, time: String(frame.time_s),
+                })))
                 if (archived.power_schedule) editPoints(powerRows(archived.power_schedule))
                 if (archived.band_power_schedules?.length) {
                   chooseBand(archived.band_power_schedules[0].band)
@@ -143,7 +163,7 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
                 {flows.map((source) => <option key={source.run} value={source.run}>Flow revision {source.rev} · {source.run.slice(0,8)}</option>)}
               </select>
             </EngineeringField>
-            <EngineeringField stacked label="Stationary optical field">
+            <EngineeringField stacked label={mode === 'frames' ? 'Optical field at 0 s' : 'Stationary optical field'}>
               <select value={trace?.run || ''} disabled={!flow} onChange={(e) => choose({ ...selection, optical: e.target.value })}>
                 <option value="">Choose a ray tracing result</option>
                 {traces.map((source) => <option key={source.run} value={source.run}>Optical revision {source.rev} · {source.run.slice(0,8)}</option>)}
@@ -155,9 +175,36 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
                   <option value="constant">Constant · 100%</option>
                   <option value="common">Common time schedule</option>
                   <option value="spectral" disabled={!wavelengths.length && mode !== 'spectral'}>Independent band schedules</option>
+                  <option value="frames">Interpolate archived optical states</option>
                 </select>
               </EngineeringField>
               {mode === 'common' && <PowerTable rows={points} change={editPoints}/>}
+              {mode === 'frames' && <>
+                <p>Times use the flow clock. Fluence rate varies linearly between states and holds after the final time.
+                  Each state must share the same optical mesh, spectral bands and batch count.</p>
+                {frames.map((entry, index) => <fieldset className="engineering-form" key={index}>
+                  <legend>Optical state {index + 2}</legend>
+                  <EngineeringField label={`Optical archive ${index + 2}`} stacked>
+                    <select required value={entry.optical} onChange={event => editFrames(frames.map((item, i) =>
+                      i === index ? {...item, optical: event.target.value} : item))}>
+                      <option value="">Choose a ray tracing result</option>
+                      {compatible.map(source => <option key={source.run} value={source.run}>
+                        Optical revision {source.rev} · {source.run.slice(0, 8)}
+                      </option>)}
+                    </select>
+                  </EngineeringField>
+                  <EngineeringField label={`Optical state ${index + 2} time (s)`}>
+                    <input type="number" required inputMode="decimal" step="any" max={1e12} value={entry.time}
+                      onChange={event => editFrames(frames.map((item, i) =>
+                        i === index ? {...item, time: event.target.value} : item))} />
+                  </EngineeringField>
+                  {frames.length > 1 && <button type="button" onClick={() => editFrames(frames.filter((_, i) => index !== i))}>
+                    Remove state {index + 2}
+                  </button>}
+                </fieldset>)}
+                <button type="button" disabled={frames.length >= 3}
+                  onClick={() => editFrames([...frames,{optical:'',time:''}])}>Add optical state</button>
+              </>}
               {mode === 'spectral' && wavelengths.length > 0 && <>
                 <EngineeringField label="Schedule band">
                   <select value={band} onChange={e => chooseBand(Number(e.target.value))}>
@@ -175,9 +222,10 @@ export function DoseSetup({ client, refresh, selection, choose, locked, submit, 
             </>}
             {error && <p role="alert">{error}</p>}
             {trace && spectralError && <p role="status">{spectralError}</p>}
+            {trace && !framesValid && <p role="status">Choose compatible archives and enter increasing times after 0 s.</p>}
             {!error && !flows.length && <p>Run a 3D flow study with a particle release to save trajectories.</p>}
             {!error && flow && !traces.length && <p>Calculate a spectral ray trace on the matching geometry.</p>}
-            <button className="primary" type="submit" disabled={!flow || !trace || !!power.error || !!spectralError}>Calculate exposure</button>
+            <button className="primary" type="submit" disabled={!flow || !trace || !!power.error || !!spectralError || !framesValid}>Calculate exposure</button>
           </fieldset>
           {configureOptics && flow && !traces.length && (
             flow.topology !== inventory
@@ -461,6 +509,9 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
   const obs = report.observations
   const stats = band.statistics
   const fraction = stats.denominator_weight ? stats.population_weight / stats.denominator_weight : 0
+  const timeline = report.inputs.optical_frames?.length
+    ? [{time_s:0, source:report.inputs.optical}, ...report.inputs.optical_frames] : undefined
+  const timelineCell = timeline && '"' + JSON.stringify(timeline).replaceAll('"', '""') + '"'
   const rows = obs.particle_id.map((id, i) => [
     id, obs.termination[i], obs.outlet?.[i], obs.coverage[i], obs.residence_s[i], obs.covered_s[i], obs.weight[i],
     band.exposure_J_m2[i], band.standard_error_J_m2[i],
@@ -470,9 +521,19 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
       {!expanded && <h4>Particle radiant exposure</h4>}
       <div className="row wrap">
         <button onClick={() => open(report.inputs.flow.run)}>Flow revision {report.inputs.flow.revision}</button>
-        <button onClick={() => open(report.inputs.optical.run)}>Optical revision {report.inputs.optical.revision}</button>
+        <button onClick={() => open(report.inputs.optical.run)}>Optical revision {report.inputs.optical.revision}
+          {report.inputs.optical_frames?.length ? ' · 0 s' : ''}</button>
       </div>
-      {report.band_power_schedules?.length ? (
+      {report.inputs.optical_frames?.length ? <details>
+        <summary>Archived optical states · {report.inputs.optical_frames.length + 1}</summary>
+        <div className="engineering-actions">
+          {report.inputs.optical_frames.map(({time_s, source}) => <button key={time_s} onClick={() => open(source.run)}>
+            Optical revision {source.revision} · {value(time_s)} s
+          </button>)}
+        </div>
+        <p>Fluence rate is linear between the archived states and constant after the final state. The optical
+          standard error uses paired batch totals.</p>
+      </details> : report.band_power_schedules?.length ? (
         <details>
           <summary>Source power by wavelength · {report.band_power_schedules.length} scheduled</summary>
           {report.band_power_schedules.map(({band: index, points}) => {
@@ -536,8 +597,9 @@ export function ParticleDoseReport({ client, artifact, report, run, open, expand
           band={selected === 'all' ? null : Number(selected)} />
       )}
       <button onClick={() => download(new Blob([
-        'particle,termination,boundary,coverage,residence_s,covered_s,weight,exposure_J_m2,optical_se_J_m2\n',
-        rows.map((row) => row.join(',')).join('\n'),
+        'particle,termination,boundary,coverage,residence_s,covered_s,weight,exposure_J_m2,optical_se_J_m2' +
+          (timelineCell ? ',optical_frames\n' : '\n'),
+        rows.map(row => timelineCell ? [...row,timelineCell].join(',') : row.join(',')).join('\n'),
       ], { type: 'text/csv' }), `${run}-exposure-${selected}.csv`)}>Export exposure CSV</button>
     </section>
   )

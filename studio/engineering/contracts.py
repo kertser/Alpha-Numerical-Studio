@@ -1142,10 +1142,16 @@ class BandPowerSchedule(Record):
     points: Annotated[list[PowerPoint], Field(min_length=2, max_length=128)]
 
 
+class OpticalExposureFrame(Record):
+    optical: Id
+    time_s: Annotated[Number, Field(gt=0, le=1e12)]
+
+
 class ParticleDose(Write):
     op: Literal["particle-dose"]
     power_schedule: Annotated[list[PowerPoint], Field(min_length=2, max_length=128)] | None = None
     band_power_schedules: Annotated[list[BandPowerSchedule], Field(min_length=1, max_length=16)] | None = None
+    optical_frames: Annotated[list[OpticalExposureFrame], Field(min_length=1, max_length=3)] | None = None
     flow: Id
     optical: Id
 
