@@ -9506,6 +9506,25 @@
             "title": "Kind",
             "type": "string"
           },
+          "overlay_frames": {
+            "anyOf": [
+              {
+                "items": {
+                  "exclusiveMaximum": 64,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Overlay Frames"
+          },
           "phasor": {
             "anyOf": [
               {

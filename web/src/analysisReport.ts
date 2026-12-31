@@ -214,6 +214,7 @@ export type AnalysisReport =
   | StreamlineReport
   | WallAnalysisReport
   | ParticleAnalysisReport
+  | ProfileOverlayReport
   | (NamedIntegralResult & { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
       axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string })
   | (NamedIntegralResult & { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
@@ -229,6 +230,9 @@ export type AnalysisReport =
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
       coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
+
+type TimeProfile = Omit<Profile, 'source'> & { source: FieldSource & { quantity: Extract<FieldSource['quantity'], { study: 'time' }> } }
+export type ProfileOverlayReport = { kind: 'profile-overlay'; source: TimeProfile['source']; curves: TimeProfile[]; method: string }
 
 export type CartesianGridReport = {
   kind: 'cartesian-grid'; source: FieldSource; method: string; sample_hash: string
@@ -277,6 +281,14 @@ function formulaCells(expression?: NodalExpression) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'profile-overlay') return {
+    headings: ['Time (s)', 'Arc length (m)', 'X (m)', 'Y (m)', 'Z (m)', `Value (${report.source.quantity.unit})`,
+      'Status', 'Archived field SHA-256'],
+    rows: report.curves.flatMap(({ source, samples }) => samples.map(sample => [
+      source.quantity.time_s, sample.distance_m, ...sample.xyz_m, sample.value,
+      sample.value === null ? 'Outside field' : 'Sampled', source.evaluation?.checksum,
+    ])),
+  }
   if (report.kind === 'cartesian-grid') {
     const [x, y, z] = report.axes_m
     return { headings: ['X (m)', 'Y (m)', 'Z (m)', `Value (${report.source.quantity.unit})`, 'Status'],
@@ -473,7 +485,7 @@ function sources(report: AnalysisReport) {
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
       report.kind === 'magnetic-force' || report.kind === 'particle-trace' || report.kind === 'streamlines' ||
-      report.kind === 'temporal-field' || report.kind === 'cartesian-grid') return [report.source]
+      report.kind === 'temporal-field' || report.kind === 'cartesian-grid' || report.kind === 'profile-overlay') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -487,7 +499,8 @@ function method(report: AnalysisReport) {
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
       report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force' ||
-      report.kind === 'particle-trace' || report.kind === 'streamlines' || report.kind === 'cartesian-grid') return report.method
+      report.kind === 'particle-trace' || report.kind === 'streamlines' || report.kind === 'cartesian-grid' ||
+      report.kind === 'profile-overlay') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -567,6 +580,8 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     : report.kind === 'cartesian-grid' ? `<p>Sampled grid SHA-256 <code>${escape(report.sample_hash)}</code></p>` : ''
   const window = report.kind === 'temporal-field' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Field SHA-256'],
     report.frames.map(row => [row.frame + 1, row.time_s, row.field_sha256])) :
+    report.kind === 'profile-overlay' ? htmlTable('Archived frames', ['Frame', 'Time (s)', 'Archived field SHA-256'],
+      report.curves.map(({ source }) => [source.quantity.frame + 1, source.quantity.time_s, source.evaluation?.checksum])) :
     report.kind === 'cells' && report.cells.window ? htmlTable('Archived native frames', ['Frame', 'Time (s)', 'Output directory', 'Native cells SHA-256'],
       report.cells.window.inputs.map(row => [row.frame + 1, row.time_s, row.time_directory, row.cell_hash])) : ''
   const distribution = report.kind === 'cells' && report.cells.distribution ? htmlCellDistribution(report.cells) : ''
@@ -718,6 +733,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     if (report.kind === 'temporal-field') {
       origin.push('Mesh SHA-256', 'Temporal field SHA-256', 'Duration (s)', 'Archived frames JSON', 'Query JSON')
       values.push(report.source.mesh_hash, report.source.field_hash, report.duration_s, JSON.stringify(report.frames), JSON.stringify(spec))
+    }
+    if (report.kind === 'profile-overlay') {
+      origin.push('Mesh SHA-256', 'Selected frames', 'Query JSON')
+      values.push(report.source.mesh_hash, JSON.stringify(report.curves.map(curve => curve.source.quantity.frame)), JSON.stringify(spec))
     }
     if (report.kind === 'streamlines') {
       origin.push('Native velocity SHA-256', 'Mesh SHA-256', 'Streamline SHA-256', 'Terminations', 'Query JSON')

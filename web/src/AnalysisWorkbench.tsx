@@ -2,7 +2,7 @@ import { copyTitle } from './analysisTitle'
 import { ProjectReports } from './ProjectReports'
 import { captureAnalysisFigures, readAnalysisFigures } from './analysisFigures'
 import { LocateHistoryPoint, LocateSample, ShowField } from './ProfileLocator'
-import { lengthValue, Position, useCoordinateUnit } from './CoordinateFields'
+import { lengthValue, Position, useCoordinateUnit, type LengthUnit } from './CoordinateFields'
 import { CellMap } from './CellMap'
 import { CartesianGridForm, CartesianGridView, type GridView } from './CartesianGrid'
 import { CellDistribution, CellDistributionChart } from './CellDistribution'
@@ -28,7 +28,7 @@ import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
 import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
-  type SeriesReport, type StreamlineReport } from './analysisReport'
+  type ProfileOverlayReport, type SeriesReport, type StreamlineReport } from './analysisReport'
 import { fieldTitle, type FieldSource, type ParticlePath, type StreamlineOverlay } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
@@ -46,7 +46,8 @@ type ResponseView = {
   setScale: (axis: 'values' | 'frequency', enabled: boolean) => void
 }
 
-type SavedView = { section?: SectionView; film?: FilmView; grid?: GridView }
+type OverlayView = { frame: number; sample: number; unit?: LengthUnit }
+type SavedView = { section?: SectionView; film?: FilmView; grid?: GridView; overlay?: OverlayView }
 export type AnalysisBookmark = Pick<SavedAnalysis, 'analysis' | 'version'> & SavedView & { evaluated: boolean }
 type DifferenceDraft = Omit<DifferenceAnalysis, 'reference'> & { reference?: AnalysisField | null }
 type CellDraft = Omit<CellAnalysis, 'expressions'> & { expressions: string[] }
@@ -73,6 +74,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'photochemistry') return spec.boundaries ? 'Surface photochemistry' : 'Fixed-field photochemistry'
   if (spec.kind === 'cells') return 'Cell calculations'
   if (spec.kind === 'wall') return wallQuantity[spec.quantity] + (spec.history ? ' history' : '')
+  if (spec.overlay_frames) return 'Profile at saved times'
   if (spec.history_axis) return spec.history_axis === 'time' ? 'Point history' : 'Frequency response'
   if (spec.exterior_tag && spec.source.field === 'scattered_phasor')
     return spec.directivity ? 'Scattering directivity' : 'Scattered pressure magnitude'
@@ -139,6 +141,9 @@ function failureText(reason: unknown) {
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
     'temporal-field-window': 'Choose two distinct saved times in increasing order.',
     'temporal-field-source': 'The selected window must contain the same field on one fixed Cartesian mesh.',
+    'analysis-profile-overlay-path': 'Select a spatial path and use frames from a single solution.',
+    'analysis-profile-overlay-times': 'Choose two to four distinct saved times.',
+    'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed Cartesian mesh.',
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
@@ -283,6 +288,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
           const clear = next === 'point' && ['pressure','potential'].includes(spec.source.field)
           const end = spec.end_m ?? spec.start_m
           change({ ...spec, ...(clear ? {reference: undefined, comparison_view: undefined} : {}),
+            overlay_frames: next === 'point' ? undefined : spec.overlay_frames,
             end_m: next === 'line' || next === 'polyline' ? end : undefined,
             curve: next === 'curve' ? { minimum: 0, maximum: 1, unit: 'mm',
               x: spec.end_m ? ((end[0] - spec.start_m[0])*1000) + '*s' : '10*s',
@@ -316,7 +322,8 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
       {arc && <>
         {spec.source.field === 'velocity' && <EngineeringField label="Arc quantity">
           <select value={arc.tangential ? 'tangent' : 'selected'} onChange={e => change({
-            ...spec, arc: e.target.value === 'tangent' ? { ...arc, tangential: true, plot: 'angle' } :
+            ...spec, overlay_frames: e.target.value === 'tangent' ? undefined : spec.overlay_frames,
+            arc: e.target.value === 'tangent' ? { ...arc, tangential: true, plot: 'angle' } :
               { ...arc, tangential: undefined },
           })}>
             <option value="selected">Selected velocity quantity</option>
@@ -487,7 +494,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     JSON.stringify(input.spec) !== JSON.stringify(original.current?.spec))
   const difference = input?.spec.kind === 'field-difference' ? input.spec : undefined
   const identicalMesh = !!difference
-  const field = difference?.source ?? (input?.spec.kind === 'profile' && !input.spec.exterior_tag && !input.spec.history_axis
+  const field = difference?.source ?? (input?.spec.kind === 'profile' && !input.spec.exterior_tag && !input.spec.history_axis &&
+    !input.spec.overlay_frames
     ? input.spec.source : undefined)
   const fieldKey = field && JSON.stringify(field)
 
@@ -512,12 +520,12 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 
   function bookmark(saved: SavedAnalysis, evaluated: boolean, view?: SavedView): AnalysisBookmark {
     return { analysis: saved.analysis, version: saved.version, evaluated, section: sectionView(view?.section),
-      film: restoreFilm(view?.film), grid: view?.grid }
+      film: restoreFilm(view?.film), grid: view?.grid, overlay: view?.overlay }
   }
 
   function reopen(saved: SavedAnalysis, evaluated: boolean, view?: SavedView) {
     const draft = { title: saved.title, spec: saved.spec, saved, section: sectionView(view?.section),
-      film: restoreFilm(view?.film), grid: view?.grid }
+      film: restoreFilm(view?.film), grid: view?.grid, overlay: view?.overlay }
     open(draft)
     if (evaluated) evaluate(draft, saved.spec)
   }
@@ -798,7 +806,11 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'photochemistry' ? <PhotochemicalForm spec={input.spec} change={change} /> : lines ? (
                   <>
                     <Coordinates spec={lines} change={change} />
-                    {!lines.exterior_tag && !lines.history_axis && (!dropField || lines.end_m || lines.arc || lines.curve) && (available.length > 0 || !references && !referenceIssue) && (
+                    {lines.source.frame != null && !lines.reference && !lines.history_axis && !lines.exterior_tag &&
+                      !lines.arc?.tangential && (lines.end_m || lines.curve || lines.arc) &&
+                      <ProfileOverlayForm client={client} spec={lines} change={change} />}
+                    {!lines.overlay_frames && !lines.exterior_tag && !lines.history_axis &&
+                      (!dropField || lines.end_m || lines.arc || lines.curve) && (available.length > 0 || !references && !referenceIssue) && (
                       <EngineeringField label={dropField ? 'Compare ' + dropField + ' drop with' : 'Compare with'} stacked hint={referenceTime
                         ? `Solution B submitted ${referenceTime}`
                         : 'Both solutions use the same sample locations.'}>
@@ -813,7 +825,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                         </select>
                       </EngineeringField>
                     )}
-                    {dropField && !lines.history_axis && available.length > 0 && <small>
+                    {dropField && !lines.overlay_frames && !lines.history_axis && available.length > 0 && <small>
                       {lines.end_m || lines.arc || lines.curve ? 'Comparisons subtract each sample from the first value on its own path.'
                         : 'Choose a path to compare drops between solutions.'}
                     </small>}
@@ -886,6 +898,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   grid={input.grid} selectGrid={grid => {
                     setInput({ ...input, grid })
                     if (input.saved && !changed) remember(bookmark(input.saved, true, { grid }))
+                  }}
+                  overlay={input.overlay} selectOverlay={overlay => {
+                    setInput({ ...input, overlay })
+                    if (input.saved && !changed) remember(bookmark(input.saved, true, { overlay }))
                   }}
                   film={input.film} selectFilm={film => {
                     setInput({ ...input, film })
@@ -991,6 +1007,60 @@ function TemporalFieldForm({ client, spec, change }: {
   client: Client; spec: TemporalFieldAnalysis; change: (spec: TemporalFieldAnalysis) => void
 }) {
   return <TimeWindowFields client={client} run={spec.source.run} window={spec.window} update={window => change({ ...spec, window })} />
+}
+
+function ProfileOverlayForm({ client, spec, change }: {
+  client: Client; spec: ProfileAnalysis; change: (spec: ProfileAnalysis) => void
+}) {
+  const { run, artifact, mesh, field } = spec.source
+  const [times, setTimes] = useState<{ frame: number; time: number }[]>([])
+  useEffect(() => {
+    const request = new AbortController()
+    setTimes([])
+    client.query<{ result?: { series?: { source: FieldSource; fields?: { name: string; coordinates?: string;
+      association?: string; layout?: string }[] }[] } }>({ op: 'run', run }, request.signal)
+      .then(row => {
+        if (request.signal.aborted) return
+        setTimes(row.result?.series?.flatMap(({ source, fields }) => {
+          const q = source.quantity
+          const record = fields?.find(item => item.name === field)
+          const scoped = record?.layout?.startsWith('Elmer fluid domain') ||
+            ['Elmer domain potential', 'Derived electrolyte domain heating'].includes(record?.layout ?? '')
+          return q.study === 'time' && q.configuration === 'undeformed' && source.artifact === artifact &&
+            source.mesh_hash === mesh && record?.coordinates === 'Cartesian' && record.association === 'point' &&
+            !scoped ? [{ frame: q.frame, time: q.time_s }] : []
+        }) ?? [])
+      })
+      .catch(() => { if (!request.signal.aborted) setTimes([]) })
+    return () => request.abort()
+  }, [client, run, artifact, mesh, field])
+  const selected = spec.overlay_frames
+  if (times.length < 2 && !selected) return null
+  const remaining = times.filter(({ frame }) => !selected?.includes(frame))
+  function update(frames: number[]) {
+    const [first, second, ...rest] = [...frames].sort((a, b) => a - b)
+    if (first !== undefined && second !== undefined) change({ ...spec, overlay_frames: [first, second, ...rest] })
+  }
+  return <>
+    <label><input type="checkbox" checked={!!selected} disabled={times.length < 2 && !selected}
+      onChange={event => event.target.checked ? update([times[0].frame, times.at(-1)!.frame]) :
+        change({ ...spec, overlay_frames: undefined })} /> Overlay saved times</label>
+    {selected && <>
+      {selected.map((frame, index) => <EngineeringField key={index} label={`Profile time ${index + 1}`}>
+        <select value={frame} onChange={event => update(selected.map((value, i) =>
+          i === index ? Number(event.target.value) : value))}>
+          {!times.some(item => item.frame === frame) && <option value={frame}>Frame {frame + 1}</option>}
+          {times.map(item => <option key={item.frame} value={item.frame}
+            disabled={item.frame !== frame && selected.includes(item.frame)}>{describe(item.time)} s</option>)}
+        </select>
+      </EngineeringField>)}
+      <div className="engineering-actions">
+        {remaining.length > 0 && selected.length < 4 && <button type="button"
+          onClick={() => update([...selected, remaining[0].frame])}>Add time</button>}
+        {selected.length > 2 && <button type="button" onClick={() => update(selected.slice(0, -1))}>Remove last time</button>}
+      </div>
+    </>}
+  </>
 }
 
 function TimeWindowFields({ client, run, window, update, nativeCells = false }: {
@@ -1178,11 +1248,13 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
 }
 
 function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm, grid, selectGrid,
+  overlay, selectOverlay,
   particlePath, previewParticle, inspectStreamline }: {
   cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
   grid?: GridView; selectGrid?: (view: GridView) => void
+  overlay?: OverlayView; selectOverlay?: (view: OverlayView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
   report: AnalysisReport; exports: ReactNode; showFrame: ShowFrame
@@ -1200,6 +1272,8 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     <div className="analysis-report-header"><h3>{fieldTitle(report.source)} · Sampled grid</h3>{exports}</div>
     <CartesianGridView report={report} view={grid} update={selectGrid} />
   </>
+  if (report.kind === 'profile-overlay') return <OverlayResult report={report} exports={exports} showFrame={showFrame}
+    view={overlay} update={selectOverlay} />
   if (report.kind === 'temporal-field') return <>
     <div className="analysis-report-header"><h3>{fieldTitle(report.source)}</h3>
       <button type="button" onClick={() => showFrame(report.source)}>Show time statistics map</button>{exports}
@@ -1475,6 +1549,57 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       <NumericalTable table={table} active={graphable ? current : undefined} choose={select} />
     </>
   )
+}
+
+function OverlayResult({ report, exports, showFrame, view, update }: {
+  report: ProfileOverlayReport; exports: ReactNode; showFrame: ShowFrame
+  view?: OverlayView; update?: (view: OverlayView) => void
+}) {
+  const [cursor, setCursor] = useState<OverlayView>()
+  const current = update ? view : cursor
+  const curve = report.curves.find(entry => entry.source.quantity.frame === current?.frame) ?? report.curves[0]
+  const active = current && Number.isInteger(current.sample) && current.sample >= 0 && current.sample < curve.samples.length
+    ? current.sample : Math.max(0, curve.samples.findIndex(sample => sample.value !== null))
+  const position = curve.samples[active]
+  const frame = curve.source.quantity.frame
+  const choose = update ?? setCursor
+  const unit = current?.unit === 'mm' || current?.unit === 'µm' ? current.unit : 'm'
+  const valueUnit = displayUnit(report.source.quantity.unit)
+  const quantity = profileQuantity(curve)
+  return <>
+    <div className="analysis-report-header"><h3>{quantity} · Profile at saved times</h3>{exports}</div>
+    <XYChart series={report.curves.map(({ source, samples }) => ({ label: reading(source.quantity.time_s, 's'),
+      samples: samples.map(sample => ({ coordinate: lengthValue(sample.distance_m, unit), value: sample.value })),
+    }))} ordinate={quantity} unit={valueUnit} argument="Arc length" argumentUnit={unit} logarithmic={false}
+      active={active} select={sample => choose({ frame, sample, unit })} label={quantity + ' at saved times'} />
+    {exports && <div className="engineering-actions">
+      <EngineeringField label="Distance unit">
+        <select value={unit} onChange={event => choose({ frame, sample: active, unit: event.target.value as LengthUnit })}>
+          <option>m</option><option>mm</option><option>µm</option>
+        </select>
+      </EngineeringField>
+      <EngineeringField label="Inspect time">
+        <select value={frame} onChange={event => choose({ frame: Number(event.target.value), sample: active, unit })}>
+          {report.curves.map(({ source }) => <option key={source.quantity.frame} value={source.quantity.frame}>
+            {reading(source.quantity.time_s, 's')}
+          </option>)}
+        </select>
+      </EngineeringField>
+      <ShowField source={curve.source} show={showFrame} />
+      <LocateSample profile={curve} index={active} />
+    </div>}
+    <p>{report.method}</p>
+    <PropertyFacts rows={[
+      ['Arc length', reading(lengthValue(position.distance_m, unit), unit)],
+      ['Coverage', `${curve.samples.filter(sample => sample.value !== null).length} of ${curve.samples.length} samples`],
+    ]} />
+    <details><summary>Numerical samples · {reading(curve.source.quantity.time_s, 's')}</summary>
+      <NumericalTable table={{
+        headings: [`Arc length (${unit})`, 'X (m)', 'Y (m)', 'Z (m)', `Value (${valueUnit})`],
+        rows: curve.samples.map(sample => [lengthValue(sample.distance_m, unit), ...sample.xyz_m, sample.value]),
+      }} active={active} choose={sample => choose({ frame, sample, unit })} />
+    </details>
+  </>
 }
 
 function HistoryReport({ report: primary, exports, showFrame, responseView }: {

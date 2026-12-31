@@ -10,20 +10,23 @@ def window_records(spec, result, anchor, descriptor):
     times, _ = fields.series_axis(result, "time")
     first, last = spec.window.first, spec.window.last
     require(first < last < len(times), "temporal-field-window")
+    return matching_frames(result, anchor, descriptor, times, range(first, last + 1), "temporal-field-source")
+
+
+def matching_frames(result, anchor, descriptor, times, indices, error):
+    """Resolve the same spatial field at selected saved times on one fixed mesh."""
     require(fields.fixed_snapshot(anchor) and descriptor["coordinates"] == "Cartesian"
             and descriptor["association"] == "point" and fields.selection(descriptor) == "all domains",
-            "temporal-field-source")
+            error)
     basis = ("unit", "association", "components", "layout", "coordinates", "regions", "component", "dimension", "mesh")
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     entries = []
-    for index in range(first, last + 1):
+    for index in indices:
         frame = fields.frame_result(result, index)
         source = frame["source"]
-        require(fields.fixed_snapshot(source) and all(source[key] == anchor[key] for key in identity),
-                "temporal-field-source", frame=index)
+        require(fields.fixed_snapshot(source) and all(source[key] == anchor[key] for key in identity), error, frame=index)
         record = next((item for item in frame["fields"] if item["name"] == descriptor["name"]), None)
-        require(record and all(record.get(key) == descriptor.get(key) for key in basis),
-                "temporal-field-source", frame=index)
+        require(record and all(record.get(key) == descriptor.get(key) for key in basis), error, frame=index)
         entries.append((index, times[index], record))
     return entries
 

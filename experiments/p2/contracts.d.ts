@@ -1304,6 +1304,7 @@ export type EndM1 = [number | number, number | number, number | number] | null;
 export type ExteriorTag = string | null;
 export type HistoryAxis = ("time" | "frequency") | null;
 export type Kind8 = "profile";
+export type OverlayFrames = [number, number, ...number[]] | null;
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z" | "xx" | "yy" | "zz" | "xy" | "yz" | "xz") | null;
 export type PhasorView = "polar" | null;
@@ -2816,6 +2817,7 @@ export interface ProfileAnalysis {
   exterior_tag?: ExteriorTag;
   history_axis?: HistoryAxis;
   kind: Kind8;
+  overlay_frames?: OverlayFrames;
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
   phasor_view?: PhasorView;

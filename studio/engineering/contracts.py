@@ -896,6 +896,7 @@ class ProfileAnalysis(Record):
     kind: Literal["profile"]
     source: AnalysisField
     reference: AnalysisField | None = None
+    overlay_frames: Annotated[list[Annotated[int, Field(ge=0, lt=64)]], Field(min_length=2, max_length=4)] | None = None
     comparison_view: Literal["difference", "relative"] | None = None
     history_axis: Literal["time", "frequency"] | None = None
     probes_m: Annotated[list[Point3], Field(min_length=1, max_length=3)] | None = None

@@ -1663,7 +1663,7 @@ def parametric_points(origin, curve, count):
     return distance, points, parameter
 
 
-def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exterior=None):
+def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exterior=None, fixed=False):
     """Interpolate a sealed nodal quantity in its original finite elements."""
     start = np.asarray(cmd.start_m, dtype=float)
     if arc:
@@ -1687,6 +1687,7 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
         distance = length * t
 
     with verified_array(cmd, result, blob) as (sol, record, values, source):
+        require(not fixed or (not sol.moving and not sol.meta.get("axi")), "analysis-profile-overlay-source")
         col = selected_column(record, values, sol.topo.nodes, cmd)
         if arc and arc.tangential:
             require(record["name"] == "velocity" and record["components"] == XYZ

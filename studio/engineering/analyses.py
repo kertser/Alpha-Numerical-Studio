@@ -364,6 +364,8 @@ def inputs(db, spec, project):
         require(spec.phasor and spec.history_axis == "frequency" and
                 spec.phasor_axis in fields.phasor_components(spec.source.field),
                 "analysis-phasor-source")
+    if spec.overlay_frames:
+        profile_overlay_frames(spec, primary[0], source, record)
     if spec.history_axis:
         require(spec.end_m is None and spec.reference is None, "analysis-series-location")
         fields.series_axis(primary[0], spec.history_axis)
@@ -381,6 +383,17 @@ def inputs(db, spec, project):
             and comparison_basis(db, primary[0], primary[2], spec.source) ==
             comparison_basis(db, reference[0], reference[2], spec.reference), "analysis-comparison-basis")
     return primary[:2], reference[:2]
+
+
+def profile_overlay_frames(spec, result, source, record):
+    from .temporal_field import matching_frames
+
+    require(not (spec.reference or spec.history_axis or spec.exterior_tag or spec.arc and spec.arc.tangential)
+            and (spec.end_m or spec.arc or spec.curve), "analysis-profile-overlay-path")
+    times, _ = fields.series_axis(result, "time")
+    indices = spec.overlay_frames
+    require(indices == sorted(set(indices)) and indices[-1] < len(times), "analysis-profile-overlay-times")
+    return matching_frames(result, source, record, times, indices, "analysis-profile-overlay-source")
 
 
 def drop_profile(profile, field):
@@ -481,11 +494,20 @@ def evaluate(spec, project, primary, reference):
         query = SpatialSamples(version=1, project=project, op="spatial-samples", **address.model_dump(),
                                start_m=spec.start_m, end_m=spec.end_m, count=spec.count)
         curve = fields.spatial_samples(query, *archive[:2], arc=spec.arc, via=spec.via_m,
-                                       curve=spec.curve, exterior=archive[2] if spec.exterior_tag else None)
+                                       curve=spec.curve, exterior=archive[2] if spec.exterior_tag else None,
+                                       fixed=bool(spec.overlay_frames))
         if trial := archive[0].get("sweep"):
             curve["case"] = {key: trial[key] for key in ("index", "parameters", "si")}
         return curve
 
+    if spec.overlay_frames:
+        source, record = descriptor(primary[0], spec.source)
+        entries = profile_overlay_frames(spec, primary[0], source, record)
+        curves = [sample(spec.source.model_copy(update=dict(frame=frame, checksum=field["hash"])), primary)
+                  for frame, _, field in entries]
+        return dict(kind="profile-overlay", source=curves[0]["source"], curves=curves,
+                    method="Each curve samples the same path in the original elements at a saved time. "
+                           "Gaps mark positions outside the field.")
     profile = sample(spec.source, primary)
     report = dict(kind="profile", primary=profile)
     if reference is None:

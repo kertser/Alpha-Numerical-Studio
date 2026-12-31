@@ -1018,6 +1018,20 @@ def record_polyline(rows):
         row["limitation"] += " Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
 
 
+def record_profile_overlay(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8", "node:results"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([
+            *row["implementation"], "studio/engineering/analyses.py", "studio/engineering/temporal_field.py",
+            "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts",
+        ]))
+        row["scientific"] += " and archive replay of experiments/p3d/test_thermal_schedule.py::test_transient_radiative_ambient_and_emissivity"
+        row["interaction"] += " and experiments/p3d/design-review/time-profiles-chart.png, time-profiles-compact.png"
+        row["limitation"] += (" A profile can overlay two to four saved times of the same nodal quantity on one fixed Cartesian mesh. "
+                              "Original element interpolation preserves gaps outside the field and exact per-frame checksums. "
+                              "Moving, revolved and scoped domains are outside the overlay path.")
+
+
 def record_meridian_heat(rows):
     row = rows["node:mp.nitf"]
     row["implementation"] = [*row["implementation"], "studio/engineering/meridian.py"]
@@ -2572,6 +2586,7 @@ def inventory(main, extended, baseline):
     record_species_comparison(ledger["rows"])
     record_cartesian_grids(ledger["rows"])
     record_editor_return(ledger["rows"])
+    record_profile_overlay(ledger["rows"])
     return ledger
 
 
