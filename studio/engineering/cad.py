@@ -69,7 +69,8 @@ def tetrahedral_mesh(root, state, model, fds, *, order=1):
     require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
     topo = Topology(io.BytesIO(raw[4+size:]))
     groups = scope["entities"]
-    require(topo.sdim == 3 and topo.order == order and set(topo.bulk) == {1}
+    domains = {1} if order == 1 else {item["number"] for item in groups["domain"]}
+    require(topo.sdim == 3 and topo.order == order and set(topo.bulk) == domains
             and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
             and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000
             and np.isfinite(topo.nodes).all() and math.isfinite(topo.scale) and 0 < topo.scale,
@@ -82,22 +83,25 @@ def tetrahedral_mesh(root, state, model, fds, *, order=1):
             require(kind == family and conn.ndim == 2 and conn.shape[1] == width
                     and 0 < len(conn) <= 100000 and conn.dtype.kind in "iu"
                     and 0 <= conn.min() <= conn.max() < len(topo.nodes), "invalid-cad-mesh")
-    cells = len(topo.bulk[1][0][1])
-    q = topo.quality.get(1)
-    require(q is not None and q.shape == (cells,) and np.isfinite(q).all()
-            and q.max() <= 1 + 8*np.finfo(float).eps,
-            "invalid-cad-mesh")
-    require(q.min() > 0, "invalid-curved-mesh-quality" if order == 2 else "invalid-cad-mesh",
-            minimum=float(q.min()))
-    topo.quality[1] = np.minimum(q, 1.)
+    counts = {region: len(entries[0][1]) for region, entries in topo.bulk.items()}
+    cells = sum(counts.values())
+    require(0 < cells <= 100000 and topo.quality.keys() == counts.keys(), "invalid-cad-mesh")
+    for region, count in counts.items():
+        q = topo.quality[region]
+        require(q.shape == (count,) and np.isfinite(q).all() and q.max() <= 1 + 8*np.finfo(float).eps,
+                "invalid-cad-mesh")
+        require(q.min() > 0, "invalid-curved-mesh-quality" if order == 2 else "invalid-cad-mesh",
+                minimum=float(q.min()))
+        topo.quality[region] = np.minimum(q, 1.)
+    quality = np.concatenate(list(topo.quality.values()))
     geo = reviewed_geometry(scope, topo)
     mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
                               topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
     mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=order,
                       types={"Tetrahedron" if order == 1 else "Tetrahedron 10": cells},
-                      min_quality=float(q.min()), mesher="Gmsh")
+                      min_quality=float(quality.min()), mesher="Gmsh")
     if order == 2:
-        mesh.stats.update(avg_quality=float(q.mean()), boundary_elements=sum(len(entries[0][1]) for entries in topo.bnd.values()))
+        mesh.stats.update(avg_quality=float(quality.mean()), boundary_elements=sum(len(entries[0][1]) for entries in topo.bnd.values()))
     return mesh
 
 
@@ -106,7 +110,9 @@ def reviewed_geometry(scope, topo):
 
     groups = scope["entities"]
     require(digest(groups) == scope["inventory"], "stale-topology")
-    geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, tuple(groups["domain"][0]["bounds"]))
+    bounds = list(zip(*(item["bounds"] for item in groups["domain"]), strict=True))
+    extent = tuple(min(axis) for axis in bounds[:3]) + tuple(max(axis) for axis in bounds[3:])
+    geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, extent)
     geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
     for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):
         setattr(geo, attr, {level: {item["number"]: item[key] for item in rows} for level, rows in groups.items()})

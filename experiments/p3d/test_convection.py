@@ -57,8 +57,76 @@ def test_stationary_conduction_on_reviewed_step(tmp_path):
         np.testing.assert_allclose([row["value"] for row in samples],
                                    [320-500*row["distance_m"] for row in samples], atol=1e-5, rtol=0)
         assert result["values"]["volume_mean"] == pytest.approx(310, abs=1e-5)
-        a.edit("change-study", study=view["study"], kind="time")
+        a.assign("ht.fluid", [1], ux="0", uy="0", uz="0")
         assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
+
+
+def test_step_domains_keep_a_shared_thermal_interface(tmp_path):
+    import numpy as np
+
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+
+    cad = tmp_path / "joined-conductors.step"
+    with geometry.session("Conforming STEP fixture") as gmsh:
+        gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
+        gmsh.model.occ.addBox(0, 0, 0, 12, 10, 10)
+        gmsh.model.occ.addBox(12, 0, 0, 18, 10, 10)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(cad))
+
+    with Service.blank(tmp_path / "joined-conductors") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("import", file=upload(a, cad.read_bytes()))
+        a.prepare()
+        a.interface("ht")
+        a.interface("stationary")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        left, right = [row["number"] for row in domains]
+        faces = a.shape["entities"]["boundary"]
+        shared, = [row for row in faces if sorted(row["up"]) == sorted((left, right))]
+        assert shared["measure"] == pytest.approx(1e-4)
+        a.assign("material", [left], k="10", rho="2700", Cp="900")
+        a.assign("material", [right], k="25", rho="8000", Cp="500")
+        ends = []
+        for x, temperature in [(0., 324), (.03, 300)]:
+            face, = (row["number"] for row in faces if np.allclose(row["bounds"][::3], x, atol=1e-9))
+            ends.append(a.assign("ht.temperature", [face], T0=f"{temperature}[K]"))
+        a.size("4[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        study = view["study"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["result"]["asset"]["regions"] == sorted((left, right))
+        steady = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = steady["result"]
+        field = next(row for row in result["fields"] if row["name"] == "temperature")
+        source = dict(run=steady["run"], revision=steady["revision"], artifact=result["source"]["artifact"],
+                      field=field["name"], mesh=field["mesh"], name=field["name"], derived=False, checksum=field["hash"])
+        profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=31,
+                         start_m=[0., .005, .005], end_m=[.03, .005, .005]))
+        expected = np.interp(np.linspace(0, .03, 31), [0, .012, .03], [324, 309, 300])
+        np.testing.assert_allclose([point["value"] for point in profile["primary"]["samples"]], expected, atol=1e-7, rtol=0)
+
+        a.edit("change-study", study=study, kind="time")
+        for end in ends:
+            a.edit("remove-input", node=end)
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", [left], Q0="607500[W/m^3]")
+        a.assign("ht.source", [right], Q0="1e6[W/m^3]")
+        a.edit("configure-time", study=study, interval="0.5[s]", outputs=4, substeps=2, bdf="2", monitor=False)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["mesh"] == mesh["run"]
+        transient = run_job(a, "compute", study=study, mesh=mesh["run"])
+        for entry in transient["result"]["series"]:
+            temperature = entry["statistics"]["temperature"]["temperature"]
+            expected = 300 + .25*entry["source"]["quantity"]["time_s"]
+            assert temperature["minimum"] == pytest.approx(expected, abs=1e-7)
+            assert temperature["maximum"] == pytest.approx(expected, abs=1e-7)
+            assert entry["source"]["mesh_hash"] == result["source"]["mesh_hash"]
+        assert a.call("run", run=steady["run"])["result"]["fields"] == result["fields"]
 
 
 @pytest.mark.parametrize(("dimension", "axis", "length", "conductivity"), [

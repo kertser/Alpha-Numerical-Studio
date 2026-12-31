@@ -1215,13 +1215,14 @@ def record_cad_authoring(rows):
 
 
 def record_step_conduction(rows):
-    source = "experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step"
+    source = ("experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step and "
+              "::test_step_domains_keep_a_shared_thermal_interface")
     screenshots = ("experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, "
-                   "step-conduction-profile.png")
+                   "step-conduction-profile.png and step-interface-result.png, step-interface-profile.png")
     implementation = ["studio/engineering/cad.py", "studio/engineering/cad_worker.py", "studio/engineering/native.py"]
-    scope = ("One imported STEP solid with isolated Gmsh Tet10 meshing and stationary Elmer heat conduction. "
-             "The curved bore, end-face conditions, units and original mesh association survive the native handoff. "
-             "Transient and multi-body imported Elmer studies remain open.")
+    scope = ("Connected imported STEP solids with isolated Gmsh Tet10 meshing and stationary or time-dependent Elmer heat conduction. "
+             "Verified curved bore, shared material interface, physical inputs and pinned mesh reuse across study types. "
+             "Imported contact assemblies and other Elmer physics remain open.")
     for key, ui in (("node:geom.import", "Geometry > Import"), ("node:mesh.ftet", "Mesh > Generate mesh")):
         rows[key].update(state="Partially qualified", ui=ui, scientific=source, interaction=screenshots,
                          implementation=implementation.copy(), limitation=scope)
