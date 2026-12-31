@@ -1,12 +1,111 @@
 """Check the native time-table load at saved Elmer times and its sealed provenance."""
 
 import numpy as np
+import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering import quadrature
-from studio.engineering.contracts import digest
+from studio.engineering.contracts import Error, digest
 from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
+
+
+def film_reference(times, film, ambient, *, cells, dt):
+    """One-dimensional cell balances with the half-cell and film resistances in series."""
+    dx = .03 / cells
+    capacity = 800000 * dx
+    conductance = 10 / dx
+    solution = np.full(cells, 293.15)
+    previous = solution.copy()
+    off_diagonal = -dt * conductance / capacity
+    saved = {}
+    for step in range(1, round(times[-1]/dt) + 1):
+        time = step * dt
+        h = np.interp(time, *zip(*film, strict=True))
+        outside = np.interp(time, *zip(*ambient, strict=True))
+        transfer = 1 / (dx/20 + 1/h)
+        mass = 1 if step == 1 else 1.5
+        diagonal = np.full(cells, mass - 2*off_diagonal)
+        diagonal[0] += off_diagonal
+        diagonal[-1] += dt*(transfer-conductance)/capacity
+        rhs = solution.copy() if step == 1 else 2*solution - .5*previous
+        rhs[-1] += dt * transfer * outside / capacity
+        for cell in range(1, cells):
+            ratio = off_diagonal / diagonal[cell - 1]
+            diagonal[cell] -= ratio * off_diagonal
+            rhs[cell] -= ratio * rhs[cell - 1]
+        next_solution = rhs / diagonal
+        for cell in range(cells - 2, -1, -1):
+            next_solution[cell] -= off_diagonal * next_solution[cell + 1] / diagonal[cell]
+        previous, solution = solution, next_solution
+        if time in times:
+            surface = outside - transfer*(outside-solution[-1])/h
+            saved[time] = (float(solution.mean()), surface)
+    return [saved[time] for time in times]
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+def test_transient_film_coefficient_and_external_temperature(tmp_path, dimension):
+    with Service.blank(tmp_path/"film-cycle") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "3D":
+            a.insert("block", w="30[mm]", d="10[mm]", h="4[mm]")
+        elif dimension == "2D":
+            a.insert("rectangle", w="30[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", x="10[mm]", w="10[mm]", h="30[mm]")
+        a.prepare()
+        a.interface("ht")
+        a.interface("time")
+        a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
+        a.assign("ht.init", T0="293.15[K]")
+        a.size("4[mm]")
+        study = a.science()["study"]
+        config = dict(study=study, interval="20[s]", outputs=4, substeps=20, bdf="2")
+        if dimension != "2Daxi":
+            config["monitor"] = False
+        a.edit("configure-time", **dict(config, outputs=5))
+        film = [(0, 40), (7.1, 110), (80, 65)]
+        ambient = [(0, 293.15), (9.3, 335.15), (35, 335.15), (65, 285.15), (80, 285.15)]
+        for name, unit, table in (("film", "W/(m^2*K)", film), ("bath", "K", ambient),
+                                  ("negativeFilm", "W/(m^2*K)", [(0, 30), (80, -1)])):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit=unit, table=[dict(x=f"{t}[s]", y=f"{v}[{unit}]") for t, v in table])
+        axis = 1 if dimension == "2Daxi" else 0
+        face, = [b["number"] for b in a.shape["entities"]["boundary"]
+                 if np.allclose(b["bounds"][axis::3], .03, atol=1e-10)]
+        bc = dict(kind="ht.heatflux", build=a.shape["build"], variant="convective", numbers=[face])
+        with pytest.raises(Error, match="nonpositive"):
+            a.edit("assign", **bc, fields=dict(h="negativeFilm(t)", Text="bath(t)"))
+        a.edit("assign", **bc, fields=dict(h="film(t)", Text="bath(t)"))
+        assert [ref["code"] for ref in a.science()["issue_refs"].values()].count("thermal-time-coverage") == 2
+        a.edit("configure-time", **config)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        schedules = {law["table"]: law for law in result["heat_schedules"]}
+        assert schedules["film"]["field"] == "Heat transfer coefficient"
+        assert schedules["bath"]["field"] == "External temperature"
+        assert schedules["film"]["samples"] == [list(row) for row in film]
+        assert schedules["bath"]["samples"] == [list(row) for row in ambient]
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        times = [20, 40, 60, 80]
+        reference = film_reference(times, film, ambient, cells=240, dt=.05)
+        np.testing.assert_allclose(film_reference(times, film, ambient, cells=120, dt=.1),
+                                   reference, atol=.001, rtol=0)
+        with solution_archive(service.artifact(address), source) as sol:
+            xyz = sol.topo.nodes * sol.scale
+            axi = dimension == "2Daxi"
+            for index, frame in enumerate(sol.frames):
+                assert frame.value == times[index]
+                data = sol.arrays(index)["temperature"]
+                bulk, volume = quadrature.integrate(xyz, sol.topo.bulk[1], data, axi)
+                surface, area = quadrature.integrate(xyz, sol.topo.bnd[face], data, axi)
+                np.testing.assert_allclose([bulk/volume, surface/area], reference[index], atol=.01, rtol=0)
 
 
 def test_thermal_time_tables_control_flux_source_and_prescribed_temperature(tmp_path):

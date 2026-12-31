@@ -2668,8 +2668,8 @@
    },
    "state": "Partially qualified",
    "ui": "Definitions > Functions > Evaluate saved function",
-   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance",
-   "interaction": "experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png",
+   "scientific": "experiments/p3b2/test_solver_controls.py::test_constant_functions and experiments/p3d/test_engineering_tutorials.py::test_link_conductivity_lesson and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier and experiments/p3d/test_transient_species.py::test_species_time_tables_control_molar_balance_and_prescribed_concentration and ::test_axisymmetric_concentration_schedule and ::test_axisymmetric_molar_time_tables_preserve_revolved_balance and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature",
+   "interaction": "experiments/p3d/design-review/link-table.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png and experiments/p3d/design-review/species-schedule-editor.png, species-schedule-report.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png",
    "implementation": [
     "studio/engineering/definitions.py",
     "web/src/Science.tsx",
@@ -2678,7 +2678,7 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "One scalar argument with global parameters. No recursive expressions. Up to 64 strictly ordered knots. No extrapolation. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open."
+   "limitation": "One scalar argument with global parameters. No recursive expressions. Up to 64 strictly ordered knots. No extrapolation. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson. Physical time tables for prescribed concentration, inward molar flux and volumetric source in planar, 3D and axisymmetric fixed-mesh Elmer. Axisymmetric natural loads use radial weighting. Includes archived SI tables and their digests. Moving domains and electrochemical feedback remain open. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids."
   },
   "node:component": {
    "main": {
@@ -14336,7 +14336,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open."
   },
   "node:ht.insulation": {
    "main": {
@@ -14409,7 +14409,7 @@
     "web/src/physicsSymbols.ts",
     "studio/engineering/native.py"
    ],
-   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open."
   },
   "node:ht.heatflux": {
    "main": {
@@ -14480,8 +14480,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Conditions or Loads and Sources > Heat Flux",
-   "scientific": "experiments/p3d/test_features.py::test_source_and_flux and experiments/p3d/test_thermal_schedule.py",
-   "interaction": "experiments/p3d/ux-review and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature",
+   "interaction": "experiments/p3d/ux-review and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -14489,7 +14489,7 @@
     "web/src/physicsSymbols.ts",
     "studio/engineering/native.py"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids."
   },
   "node:ht.radiation": {
    "main": {
@@ -14666,8 +14666,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Add Physics…",
-   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux and tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier",
-   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/directional-thermal-material.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/rotated-conductivity.png and experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png",
+   "scientific": "experiments/p3d/test_transient.py and experiments/p3d/test_convection.py, test_engineering_tutorials.py::test_oil_heater and experiments/p3d/test_joule_time.py, test_engineering_tutorials.py::test_foil_heater and experiments/p3d/test_transient_convection.py and experiments/p3d/test_joule_time.py, test_history.py and experiments/p3d/test_convection.py::test_conjugate_heat_transfer and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate and experiments/p3d/test_convection.py::test_directional_heat_conductivity and experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader and experiments/p3d/test_convection.py::test_rotated_orthotropic_heat_flux and tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_engineering_tutorials.py::test_sensor_carrier and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature",
+   "interaction": "web/qualify-authoring.mjs PROJECT ht, plane-heat, radial-heat; web/qualify-physics-picker.mjs and experiments/p3d/design-review/parcel-heating.png and experiments/p3d/design-review/foil-time.png, foil-power.png and experiments/p3d/design-review/transient-convection.png, transient-velocity.png and experiments/p3d/design-review/study-scope.png and experiments/p3d/design-review/conjugate-fluid-cut.png, conjugate-temperature.png, conjugate-gallery.png and experiments/p3d/design-review/directional-thermal-material.png and experiments/p3d/design-review/laminated-spreader-gallery.png and experiments/p3d/design-review/rotated-conductivity.png and experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/sensor-carrier-gallery.png, sensor-carrier-probes.png, sensor-carrier-monitor.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -14683,7 +14683,7 @@
     "web/src/tutorialAnalysis.ts",
     "web/src/HeatOrientation.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Cartesian solids use positive constant principal conductivities and a constant orientation per material assignment. Planar solids rotate about Z. Spatial solids rotate about fixed X, Y and Z axes in that order. Native temperature and flux use the same rotated tensor. Varying material frames remain open. The laminated spreader lesson compares two material orientations on the same mesh. Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Stationary single-domain Elmer gradient. Material rate needs computed flow. Volumetric advection needs constant density and heat capacity. DC Joule heating also supports transient temperature in planar, axisymmetric and 3D models. Frame-local gradients require a single domain of eligible simplices. No capacitive current or drive waveform. Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity. Time derivatives use adjacent saved outputs on a fixed mesh. Streamlines show instantaneous direction, not trajectories. A compatible interface in a pair can run independently in Elmer. Dependent transport and temperature-dependent electrical laws require their driver. Stationary and time-dependent 3D conjugate heat transfer uses one laminar or Stokes fluid domain and adjoining solids on a conforming mesh. Temperature is continuous at shared faces. Stored energy in the insulated benchmark agrees with source power times time. Dirichlet heat reactions follow the archived output frame. A saved history verifies native nodal reactions and integrates signed energy between saved times. Separate fluid circuits, contact resistance, conjugate turbulence and coupled particle tracking remain open. Cartesian solids use positive constant principal conductivities and a constant orientation per material assignment. Planar solids rotate about Z. Spatial solids rotate about fixed X, Y and Z axes in that order. Native temperature and flux use the same rotated tensor. Varying material frames remain open. The laminated spreader lesson compares two material orientations on the same mesh. Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, partial overlap, curved contact and coupled or transient contact remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open. The editable carrier lesson uses one solid with a prescribed thermal cycle and a constant ambient film. The archived comparison covers three fixed probes and native signed jaw heat. Sensor contact resistance and temperature-dependent material properties are outside that lesson. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids."
   },
   "node:solid.lemm": {
    "main": {
@@ -21419,7 +21419,7 @@
     "studio/engineering/native.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "3D, planar and axisymmetric insulated solids with uniform initial temperature and volumetric heating. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open."
   },
   "feature:ht.insulation": {
    "main": {
@@ -21477,7 +21477,7 @@
     "web/src/physicsSymbols.ts",
     "studio/engineering/native.py"
    ],
-   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "Constant temperatures on a plane wall, annulus or 3D end faces. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open."
   },
   "feature:ht.heatflux": {
    "main": {
@@ -21497,8 +21497,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Boundary Conditions or Loads and Sources > Heat Flux",
-   "scientific": "experiments/p3d/test_features.py::test_source_and_flux and experiments/p3d/test_thermal_schedule.py",
-   "interaction": "experiments/p3d/ux-review and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png",
+   "scientific": "experiments/p3d/test_features.py::test_source_and_flux and experiments/p3d/test_thermal_schedule.py and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature",
+   "interaction": "experiments/p3d/ux-review and experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21506,7 +21506,7 @@
     "web/src/physicsSymbols.ts",
     "studio/engineering/native.py"
    ],
-   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, time-dependent convection or radiation controls and additional geometry-specific qualification remain open."
+   "limitation": "Stationary 3D bar only. See STATE.md for combinations and GUI coverage. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. Analytic time inputs, radiation time controls and additional geometry-specific qualification remain open. Piecewise-linear schedules for positive film coefficient and external absolute temperature. Qualified against one-dimensional transient conduction in planar, axisymmetric and 3D solids."
   },
   "feature:ht.radiation": {
    "main": {

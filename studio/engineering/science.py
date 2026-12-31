@@ -26,6 +26,8 @@ TIME_TABLE_FIELDS = {
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
     ("ht.heatflux", "q0"): "Inward heat flux",
+    ("ht.heatflux", "h"): "Heat transfer coefficient",
+    ("ht.heatflux", "Text"): "External temperature",
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
@@ -2176,7 +2178,7 @@ def time_table(model, expression, kind, key, unit, env):
     require(table is not None, "thermal-time-table" if kind.startswith("ht.") else "species-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
-    if kind == "ht.temperature":
+    if kind == "ht.temperature" or kind == "ht.heatflux" and key in ("h", "Text"):
         require(min(values) > 0, "nonpositive", field=key)
     if kind == "tds.conc":
         require(min(values) >= 0, "negative-concentration", field=key)

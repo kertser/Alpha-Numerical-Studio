@@ -1827,8 +1827,18 @@ def record_thermal_schedules(rows):
             "experiments/p3d/design-review/heat-schedule-editor.png, heat-schedule-results.png")
         row["limitation"] += (" Native 3D transient piecewise-linear tables for prescribed temperature, inward heat flux "
                               "and volumetric source. Tables cover the entire study. Sealed table graphs and CSV. "
-                              "Analytic time inputs, time-dependent convection or radiation controls and additional "
+                              "Analytic time inputs, radiation time controls and additional "
                               "geometry-specific qualification remain open.")
+
+
+def record_thermal_film(rows):
+    for key in ("node:physics.ht", "node:func.interp", "node:ht.heatflux", "feature:ht.heatflux"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_thermal_schedule.py::test_transient_film_coefficient_and_external_temperature"
+        row["interaction"] += " and experiments/p3d/design-review/thermal-film-editor.png, thermal-film-results.png"
+        row["limitation"] += (" Piecewise-linear schedules for positive film coefficient and external absolute "
+                              "temperature. Qualified against one-dimensional transient conduction in planar, "
+                              "axisymmetric and 3D solids.")
 
 
 def record_species_schedules(rows):
@@ -2525,6 +2535,7 @@ def inventory(main, extended, baseline):
     record_optical_frames(ledger["rows"])
     record_thermal_contact(ledger["rows"])
     record_thermal_schedules(ledger["rows"])
+    record_thermal_film(ledger["rows"])
     record_species_schedules(ledger["rows"])
     record_independent_species(ledger["rows"])
     record_species_comparison(ledger["rows"])

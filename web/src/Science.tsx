@@ -817,7 +817,7 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'tds.conc/c0', 'tds.flux/N0',
+    if (!['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text', 'tds.conc/c0', 'tds.flux/N0',
       'tds.reac/R0'].includes(kind + '/' + key)
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
