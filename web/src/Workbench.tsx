@@ -14,9 +14,13 @@ export function Brand() {
   )
 }
 
-export function CommandGroup({ name, children }: { name: string; children: ReactNode }) {
+export function CommandGroup({ name, children, contextual = false }: {
+  name: string
+  children: ReactNode
+  contextual?: boolean
+}) {
   return (
-    <div className="command-group" role="group" aria-label={name}>
+    <div className={contextual ? 'command-group contextual-commands' : 'command-group'} role="group" aria-label={name}>
       {children}
     </div>
   )

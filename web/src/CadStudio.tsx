@@ -4604,7 +4604,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             <ActionButton iconOnly action={actions.find((a) => a.id === 'redo')!} />
           </CommandGroup>
           {tools ? (
-            <CommandGroup name={scientific.area + ' tools'}>
+            <CommandGroup name={scientific.area + ' tools'} contextual>
               {[...(attempt ? ['cancel'] : !info?.ready || info.pending_build ? ['all'] : []),
                 ...tools, ...(running ? ['stop'] : [])].map(id => {
                 const action = actions.find(a => a.id === id)

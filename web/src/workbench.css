@@ -138,6 +138,9 @@
   }
 }
 @media (max-width: 1080px) {
+  .workbench-commands .contextual-commands {
+    flex: 1 1 15rem;
+  }
   .workbench-commands [data-command='component'] .command-label,
   .workbench-commands [data-command='params'] .command-label,
   .workbench-commands [data-command='geometry'] .command-label {

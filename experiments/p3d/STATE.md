@@ -1361,6 +1361,10 @@ The forced-flow variant preserves signed inlet and outlet flow of 7.78043 Ã— 10â
 
 The finned plate tutorial includes a laminar startup exercise. On the reused tutorial mesh, volume-mean temperature grew from 300.087746 K at 0.5 s to 300.168866 K at 1 s. The corresponding inlet reactions were 0.069756 W and 0.122167 W. The stationary exercise and its comparison remain available in the same editable model.
 
+### Compact Workbench commands
+
+The central contextual group wraps within the space between revision history and the selection control. Physics, Materials, Mesh, Study and Results keep both side groups visible as commands become available or the geometry rebuild starts. Chromium opened all five areas at 640, 800, 1024 and 1320 CSS pixels at 125% device scale. The toolbar used at most two rows at 640 and 800 pixels and one row in the wider views. [Physics while restoring the finned plate](design-review/contextual-commands-compact.png)
+
 ### Fluid-only derived results and comparisons
 
 The scoped pressure and velocity catalogue now recovers dynamic pressure, total pressure, vorticity, shear rate, divergence and Q. Density comes from the fluid body's material in the sealed solver deck. Gradient recovery uses only the selected fluid elements, including at shared nodes. Samples outside the fluid remain missing. The manufactured affine velocity check confirms that recovery at shared nodes ignores the adjoining solid.
