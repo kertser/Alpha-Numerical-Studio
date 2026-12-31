@@ -13,6 +13,7 @@ import numpy as np
 from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
+from studio.core.geometry import MESH_NEUTRAL_SELECTIONS
 from studio.core.model import node_type
 
 from . import definitions, domain, modeling, formulations
@@ -2347,11 +2348,11 @@ def mesh_key(state, model):
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
     geometry = model.component.child("geometry")
     geometry_prefix = scope["prefix"]
-    if any(n.kind == "geom.setsel" for n in geometry.children):
+    if any(n.kind in MESH_NEUTRAL_SELECTIONS for n in geometry.children):
         geometry_prefix = modeling.prefix(model, state["ids"], geometry, len(geometry.children), mesh_geometry=True)
     parts = [scope["inventory"], geometry_prefix, scope["kernel"], mesh.to_dict()]
     # A parameter used only in sizing may leave the CAD prefix unchanged.
-    geom_rows = modeling.construction_rows(model, (n for n in geometry.walk() if n.kind != "geom.setsel"))
+    geom_rows = modeling.construction_rows(model, (n for n in geometry.walk() if n.kind not in MESH_NEUTRAL_SELECTIONS))
     mesh_rows = modeling.construction_rows(model, mesh.walk())
     if mesh_rows != geom_rows:
         parts.append(mesh_rows)

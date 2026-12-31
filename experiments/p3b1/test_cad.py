@@ -90,6 +90,35 @@ def test_composed_geometry_selections_recompute_after_parameter_change(tmp_path)
         assert len(second["mappings"]["Reviewed ports"]) == 2
 
 
+def test_radial_geometry_selections_use_native_centroids_and_box_extents(tmp_path):
+    with Service.blank(tmp_path/"radial") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        e.edit("parameters", rows=[dict(name="probeX", expr="0[mm]")])
+        e.insert("block", w="20[mm]", d="10[mm]", h="10[mm]", y="-5[mm]", z="-5[mm]")
+        e.insert("ballsel", r="1[mm]", x="probeX")
+        e.insert("ballsel", r="1[mm]", x="probeX", cond="inside")
+        e.insert("ballsel", r="1[mm]", x="probeX", cond="intersects")
+        ring = e.insert("cylsel", level="point", axis="x", r="8[mm]", rin="6[mm]", zbot="-1[mm]", ztop="1[mm]")
+        first = e.build()
+        named = first["named"]
+        left, = [face["number"] for face in first["entities"]["boundary"] if face["bounds"][3] < .001]
+        assert named["ballsel1"]["numbers"] == named["ballsel3"]["numbers"] == [left]
+        assert named["ballsel2"]["numbers"] == []
+        assert named["cylsel1"]["numbers"] == [point["number"] for point in first["entities"]["point"]
+                                               if point["bounds"][0] < .001]
+        assert len(named["cylsel1"]["numbers"]) == 4
+        e.edit("parameters", rows=[dict(name="probeX", expr="20[mm]")])
+        second = e.build()
+        right, = [face["number"] for face in second["entities"]["boundary"] if face["bounds"][0] > .019]
+        assert second["named"]["ballsel1"]["numbers"] == [right]
+        assert second["entities"] == first["entities"]
+        e.edit("configure", node=ring, fields=dict(zbot="2[mm]"))
+        with pytest.raises(Error, match="geometry-failed") as failure:
+            e.build()
+        assert "lower axial offset" in failure.value.details["reason"]
+
+
 def busbar(e):
     e.edit("component", dimension="3D")
     e.edit("parameters", rows=[dict(name=k, expr=v) for k, v, _ in tutorial_busbar.PARAMS])

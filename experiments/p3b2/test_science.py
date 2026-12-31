@@ -102,6 +102,30 @@ def test_geometry_selection_changes_require_assignment_review_without_remeshing(
     assert row["selection"]["entities"] == view["named"][name]["numbers"]
 
 
+def test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature(author):
+    a = author
+    a.edit("component", dimension="2D")
+    a.insert("rectangle", w="100[mm]", h="40[mm]")
+    disk = a.insert("ballsel", y="20[mm]", r="1[mm]")
+    a.prepare()
+    a.interface("ht")
+    a.interface("stationary")
+    a.assign("material", [1], k="10[W/(m*K)]")
+    a.size()
+    view = a.science()
+    selection, = [name for name, entry in view["named"].items() if entry["label"] == "Ball Selection 1"]
+    assert len(view["named"][selection]["numbers"]) == 1
+    condition = a.assign("ht.temperature", named=selection, T0="316[K]")
+    mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+    a.edit("configure", node=disk, fields=dict(r="60[mm]"))
+    a.prepare()
+    view = a.science()
+    assert view["mesh"] == mesh and len(view["named"][selection]["numbers"]) == 3
+    row, = [row for row in view["rows"] if row["node"] == condition]
+    assert row["review"]["named"] == selection and row["fields"]["T0"] == "316[K]"
+    assert not row["selection"]["entities"]
+
+
 def test_guided_model_can_create_and_reopen_planar_physics_before_geometry(tmp_path):
     path = tmp_path/"guided"
     with Service.blank(path) as service:

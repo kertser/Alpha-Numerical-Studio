@@ -17,7 +17,7 @@ from .storage import load, save
 FEATURES = {"geom."+k for k in (
     "block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
     "workplane extrude revolve union difference intersection partition move copy rotate mirror scale array "
-    "fillet2d chamfer2d fillet3d chamfer3d import boxsel setsel").split()}
+    "fillet2d chamfer2d fillet3d chamfer3d import boxsel ballsel cylsel setsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
 CONFIGURABLE = FEATURES | {"geometry", "geom.finalize", "pair.identity"}
 CORNERS = ("geom.fillet2d", "geom.chamfer2d")
@@ -293,9 +293,9 @@ def prefix(model, ids, parent, stop, *, mesh_geometry=False):
     """Identity of the ordered live inputs in one local or global coordinate frame."""
     seq = parent.children[:stop]
     if mesh_geometry:
-        # Composed selections only read the final topology. Mesh assignments
+        # These selections only read the final topology. Mesh assignments
         # store reviewed entity memberships separately.
-        seq = [n for n in seq if n.kind != "geom.setsel"]
+        seq = [n for n in seq if n.kind not in geometry.MESH_NEUTRAL_SELECTIONS]
     geom = model.component_of(parent).child("geometry")
     rows = construction_rows(model, [geom, *(f for n in seq for f in n.walk())])
     return digest([ids[parent.tag], geom.props, rows,

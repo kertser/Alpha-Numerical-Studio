@@ -58,11 +58,11 @@ def _layers_note():
 GEOM3D = ["geom.block", "geom.sphere", "geom.cylinder", "geom.cone", "geom.torus", "geom.ellipsoid",
           "geom.workplane", "geom.extrude", "geom.revolve", "geom.union", "geom.difference",
           "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel", "geom.setsel"]
+          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel", "geom.ballsel", "geom.cylsel", "geom.setsel"]
 GEOM2D = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
           "geom.union", "geom.difference",
           "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel", "geom.setsel"]
+          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel", "geom.ballsel", "geom.setsel"]
 WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
             "geom.union", "geom.difference",
             "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
@@ -156,7 +156,8 @@ register(NodeType("geom.tosolid", "Convert to Solid", "csol", "union", dims=(2, 
 
 # ---- selections: named entity sets that follow the geometry when parameters change
 SEL_LEVELS = [("domain", "Domain"), ("boundary", "Boundary"), ("edge", "Edge"), ("point", "Point")]
-GEOMETRIC_SELECTIONS = ("geom.boxsel", "geom.setsel")
+MESH_NEUTRAL_SELECTIONS = ("geom.setsel", "geom.ballsel", "geom.cylsel")
+GEOMETRIC_SELECTIONS = ("geom.boxsel", *MESH_NEUTRAL_SELECTIONS)
 _box = lambda key, lab: Prop(key, lab, "expr", "", unit="LEN", section="Box Limits",  # noqa: E731
                              tip="Blank = unbounded; unitless numbers are in the geometry length unit",
                              visible=(lambda p: p.get("__sdim", 3) == 3) if key[0] == "z" else None)
@@ -168,6 +169,30 @@ register(NodeType("geom.boxsel", "Box Selection", "boxsel", "box_selection", pro
          choices=[("inside", "Entity inside box"), ("intersects", "Entity intersects box")], section="Output Entities")],
     description="Entities inside (or touching) a box. Physics, mesh and result features that use this selection "
                 "keep the right entities when a parameter change renumbers the geometry."))
+
+
+def _radial_selection():
+    return [Prop("level", "Geometric entity level:", "choice", "boundary", choices=SEL_LEVELS, section="Selection"),
+            Prop("cond", "Test:", "choice", "center", section="Selection",
+                 choices=[("center", "Centroid inside"), ("inside", "Entire box inside"),
+                          ("intersects", "Box overlaps")],
+                 tip="Centroid uses native curve, surface or volume geometry. Bounding-box tests use the range of the entire box."),
+            Prop("r", "Outer radius:", default="1", unit="LEN", section="Extent")]
+
+
+register(NodeType("geom.ballsel", "Ball Selection", "ballsel", "box_selection", props=[
+    *_radial_selection(), *_pos2("Centre"),
+    Prop("z", "z:", default="0", unit="LEN", section="Centre", visible=lambda p: p.get("__sdim", 3) == 3),
+], description="Select entities in a sphere in 3D or a disk in a planar component."))
+register(NodeType("geom.cylsel", "Cylinder Selection", "cylsel", "box_selection", dims=(3,), props=[
+    *_radial_selection(),
+    Prop("rin", "Inner radius:", default="0", unit="LEN", section="Extent"),
+    Prop("zbot", "Lower axial offset:", default="-1", unit="LEN", section="Extent"),
+    Prop("ztop", "Upper axial offset:", default="1", unit="LEN", section="Extent"),
+    Prop("axis", "Axis:", "choice", "z", choices=_axis_choices[:3], section="Extent"),
+    *_pos3("Origin"),
+], description="Select entities in a finite cylinder or annular band around a principal axis."))
+
 register(NodeType("geom.setsel", "Combine Selections", "setsel", "box_selection", props=[
     Prop("level", "Geometric entity level:", "choice", "boundary", choices=SEL_LEVELS, section="Selection"),
     Prop("operation", "Operation:", "choice", "union", section="Selection",
@@ -631,7 +656,12 @@ class GeometryBuilder:
         res.built_upto = built_upto
         for s in self.selections:
             level = s.get("level", "boundary")
-            numbers = self._box_entities(res, s) if s.kind == "geom.boxsel" else self._selection_numbers(res, s, level)
+            if s.kind == "geom.setsel":
+                numbers = self._selection_numbers(res, s, level)
+            elif s.kind == "geom.boxsel":
+                numbers = self._box_entities(res, s)
+            else:
+                numbers = self._radial_entities(res, s, level)
             res.named[s.tag] = (level, numbers)
         if display:
             self._tessellate(res)
@@ -1079,6 +1109,49 @@ class GeometryBuilder:
         return [n for n, bb in res.bbox_of[level].items()
                 if all((lo[i] is None or bb[i + 3] >= lo[i] - tol) and (hi[i] is None or bb[i] <= hi[i] + tol)
                        for i in range(3))]
+
+    def _radial_entities(self, res: GeometryResult, feature: Node, level: str) -> list[int]:
+        import gmsh
+
+        dim = levels_for(res.sdim).get(level)
+        if dim is None:
+            raise GeometryError(f"{feature.label}: no {level} level in a {res.sdim}D geometry")
+        origin = [self.L(feature, key) for key in "xyz"[:res.sdim]]
+        outer = self.L(feature, "r")
+        inner, axial = 0., None
+        if feature.kind == "geom.cylsel":
+            axial = "xyz".index(feature.get("axis"))
+            inner, bottom, top = (self.L(feature, key) for key in ("rin", "zbot", "ztop"))
+            if not bottom < top:
+                raise GeometryError(f"{feature.label}: lower axial offset must be below the upper offset")
+        if not 0 <= inner < outer:
+            raise GeometryError(f"{feature.label}: use a positive outer radius larger than the nonnegative inner radius")
+
+        radial = [i for i in range(res.sdim) if i != axial]
+        condition = feature.get("cond")
+        tol = max(res.diag * 1e-9, 1e-12)
+        selected = []
+        for number, box in res.bbox_of[level].items():
+            if condition == "center":
+                tag = res.tag_of[level][number]
+                point = gmsh.model.occ.getCenterOfMass(dim, tag) if dim else gmsh.model.getValue(0, tag, [])
+                low = high = [point[i] - origin[i] for i in range(res.sdim)]
+            else:
+                low = [box[i] - origin[i] for i in range(res.sdim)]
+                high = [box[i + 3] - origin[i] for i in range(res.sdim)]
+            nearest = math.hypot(*(max(low[i], -high[i], 0.) for i in radial))
+            farthest = math.hypot(*(max(abs(low[i]), abs(high[i])) for i in radial))
+            if condition == "intersects":
+                inside = nearest <= outer + tol and farthest >= inner - tol
+                if axial is not None:
+                    inside = inside and high[axial] >= bottom - tol and low[axial] <= top + tol
+            else:
+                inside = nearest >= inner - tol and farthest <= outer + tol
+                if axial is not None:
+                    inside = inside and low[axial] >= bottom - tol and high[axial] <= top + tol
+            if inside:
+                selected.append(number)
+        return selected
 
     # ---- 2D primitives (built in the local xy-plane at height z)
     def _prim2d(self, occ, f: Node, z=0.0):

@@ -1163,6 +1163,33 @@ def record_composed_selections(rows):
         rows[key].update(evidence)
 
 
+def record_radial_selections(rows):
+    scientific = ("experiments/p3b1/test_cad.py::test_radial_geometry_selections_use_native_centroids_and_box_extents "
+                  "and experiments/p3b2/test_science.py::test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature")
+    rendered = "experiments/p3d/design-review/radial-selection-editor.png, radial-selection-members.png"
+    limits = ("Native centroid inclusion and explicitly labelled bounding-box containment or overlap. "
+              "A ball uses a disk in planar geometry. Cylinders support the principal axes and an optional inner radius. "
+              "General oblique cylinders and exact curved-solid intersections remain open.")
+    for key in ("node:geom.ballsel", "node:geom.cylsel"):
+        rows[key].update(state="Partially qualified", ui="Geometry > Import & selection > Ball or Cylinder Selection",
+                         implementation=["studio/core/geometry.py", "studio/engineering/modeling.py", "web/src/CadCommands.tsx"],
+                         scientific=scientific, interaction=rendered, limitation=limits)
+    rows["node:geom.boxsel"].update(
+        state="Partially qualified", ui="Geometry > Box Selection",
+        implementation=["studio/core/geometry.py", "studio/engineering/modeling.py", "web/src/CadCommands.tsx"],
+        scientific="experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change",
+        interaction="experiments/p3d/design-review/composed-selection-review.png",
+        limitation="Axis-aligned bounds with optional unbounded coordinates and box containment or overlap.")
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "register:S2"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace("Sphere and cylinder selectors and direct assignment", "Direct assignment")
+    row = rows["register:S2"]
+    row["ui"] += " or Ball and Cylinder Selection"
+    row["scientific"] += " and " + scientific
+    row["interaction"] += " and " + rendered
+    row["limitation"] += " " + limits
+
+
 def record_velocity_gradients(rows):
     for key in ("register:L7", "node:physics.spf"):
         row = rows[key]
@@ -2312,6 +2339,7 @@ def inventory(main, extended, baseline):
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])
     record_composed_selections(ledger["rows"])
+    record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])

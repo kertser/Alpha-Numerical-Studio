@@ -11761,10 +11761,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Box Selection",
+   "scientific": "experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change",
+   "interaction": "experiments/p3d/design-review/composed-selection-review.png",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadCommands.tsx"
+   ],
+   "limitation": "Axis-aligned bounds with optional unbounded coordinates and box containment or overlap."
   },
   "node:geom.workplane": {
    "main": {
@@ -26958,10 +26964,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Import & selection > Ball or Cylinder Selection",
+   "scientific": "experiments/p3b1/test_cad.py::test_radial_geometry_selections_use_native_centroids_and_box_extents and experiments/p3b2/test_science.py::test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature",
+   "interaction": "experiments/p3d/design-review/radial-selection-editor.png, radial-selection-members.png",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadCommands.tsx"
+   ],
+   "limitation": "Native centroid inclusion and explicitly labelled bounding-box containment or overlap. A ball uses a disk in planar geometry. Cylinders support the principal axes and an optional inner radius. General oblique cylinders and exact curved-solid intersections remain open."
   },
   "node:geom.ballsel": {
    "extended": {
@@ -26994,10 +27006,16 @@
      ]
     ]
    },
-   "state": "Migration pending",
-   "ui": null,
-   "scientific": null,
-   "interaction": null
+   "state": "Partially qualified",
+   "ui": "Geometry > Import & selection > Ball or Cylinder Selection",
+   "scientific": "experiments/p3b1/test_cad.py::test_radial_geometry_selections_use_native_centroids_and_box_extents and experiments/p3b2/test_science.py::test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature",
+   "interaction": "experiments/p3d/design-review/radial-selection-editor.png, radial-selection-members.png",
+   "implementation": [
+    "studio/core/geometry.py",
+    "studio/engineering/modeling.py",
+    "web/src/CadCommands.tsx"
+   ],
+   "limitation": "Native centroid inclusion and explicitly labelled bounding-box containment or overlap. A ball uses a disk in planar geometry. Cylinders support the principal axes and an optional inner radius. General oblique cylinders and exact curved-solid intersections remain open."
   },
   "node:geom.unionsel": {
    "extended": {
@@ -27025,7 +27043,7 @@
     "web/src/CadStudio.tsx",
     "web/src/Science.tsx"
    ],
-   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Sphere and cylinder selectors and direct assignment of a composed set to a saved Results query remain open."
+   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Direct assignment of a composed set to a saved Results query remain open."
   },
   "node:geom.diffsel": {
    "extended": {
@@ -27057,7 +27075,7 @@
     "web/src/CadStudio.tsx",
     "web/src/Science.tsx"
    ],
-   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Sphere and cylinder selectors and direct assignment of a composed set to a saved Results query remain open."
+   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Direct assignment of a composed set to a saved Results query remain open."
   },
   "node:geom.compsel": {
    "extended": {
@@ -27085,7 +27103,7 @@
     "web/src/CadStudio.tsx",
     "web/src/Science.tsx"
    ],
-   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Sphere and cylinder selectors and direct assignment of a composed set to a saved Results query remain open."
+   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Direct assignment of a composed set to a saved Results query remain open."
   },
   "node:results.dose": {
    "extended": {
@@ -32322,9 +32340,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Geometry > Combine Selections > Physics > Assignment source",
-   "scientific": "experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change and experiments/p3b2/test_science.py::test_geometry_selection_changes_require_assignment_review_without_remeshing",
-   "interaction": "experiments/p3d/design-review/composed-selection-editor.png, composed-selection-review.png",
+   "ui": "Geometry > Combine Selections > Physics > Assignment source or Ball and Cylinder Selection",
+   "scientific": "experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change and experiments/p3b2/test_science.py::test_geometry_selection_changes_require_assignment_review_without_remeshing and experiments/p3b1/test_cad.py::test_radial_geometry_selections_use_native_centroids_and_box_extents and experiments/p3b2/test_science.py::test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature",
+   "interaction": "experiments/p3d/design-review/composed-selection-editor.png, composed-selection-review.png and experiments/p3d/design-review/radial-selection-editor.png, radial-selection-members.png",
    "implementation": [
     "studio/core/geometry.py",
     "studio/engineering/modeling.py",
@@ -32332,7 +32350,7 @@
     "web/src/CadStudio.tsx",
     "web/src/Science.tsx"
    ],
-   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Sphere and cylinder selectors and direct assignment of a composed set to a saved Results query remain open."
+   "limitation": "Union, intersection, difference and complement of earlier geometry selections at one level within a component. A changed membership requests review before reuse in Physics. Compatible meshes survive edits to the composition. Direct assignment of a composed set to a saved Results query remain open. Native centroid inclusion and explicitly labelled bounding-box containment or overlap. A ball uses a disk in planar geometry. Cylinders support the principal axes and an optional inner radius. General oblique cylinders and exact curved-solid intersections remain open."
   },
   "register:S3": {
    "r0": {
