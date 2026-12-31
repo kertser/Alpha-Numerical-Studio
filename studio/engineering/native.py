@@ -323,6 +323,18 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
     if "ht" in physics:
+        if science.conjugate_heat(model.component):
+            # Dirichlet reactions are nodal loads. Sum the union once so
+            # edges shared by prescribed-temperature faces are not repeated.
+            faces = sorted({entity for node in model.component.child("physics.ht").children
+                            if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")
+                            for entity in node.selection.entities})
+            if faces:
+                mask = sol._node_mask("boundary", faces)
+                loads = sol.arrays(0).get("temperature loads")
+                require(mask is not None and mask.any() and loads is not None and
+                        loads.shape == (len(mesh.nodes),) and np.isfinite(loads).all(), "heat-reaction-missing")
+                extra["thermal_reaction"] = dict(boundaries=faces, outward_W=-float(loads[mask].sum()))
         laws = []
         for material in model.component.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):

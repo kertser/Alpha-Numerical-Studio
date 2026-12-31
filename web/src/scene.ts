@@ -250,6 +250,7 @@ export type Manifest = Geometry &
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'
+    fluidDomain?: number
     vertices?: number
     curves?: number
     version: number
@@ -584,10 +585,14 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||
       s.quantity.selection !== expected.source.quantity.selection ||
+      (m.fluidDomain !== undefined &&
+        (!Number.isInteger(m.fluidDomain) || m.fluidDomain < 1 || m.surface !== 'domain' ||
+          s.quantity.selection !== 'domain ' + m.fluidDomain ||
+          !['pressure', 'velocity'].includes(s.evaluation?.field ?? ''))) ||
       (s.quantity.selection !== 'all domains' &&
         (m.surface !== 'domain' ||
           !/^domain [1-9][0-9]*$/.test(s.quantity.selection) ||
-          !['phil', 'phis', 'electrolyte_heat'].includes(s.evaluation?.field ?? s.quantity.field))) ||
+          !['phil', 'phis', 'electrolyte_heat', 'pressure', 'velocity'].includes(s.evaluation?.field ?? s.quantity.field))) ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||

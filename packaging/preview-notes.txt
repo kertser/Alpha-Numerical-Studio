@@ -1,3 +1,3 @@
-Study can run a single compatible interface from a coupled Elmer model. Disable its partner for a comparison, inspect the solved and excluded physics in the job, then restore the coupling with its previous settings.
+Set up stationary conjugate heat transfer with one laminar or Stokes fluid domain and connected solids in Elmer. Shared walls conduct heat and enforce no slip. Inspect heat reactions on prescribed-temperature faces or plot pressure and velocity on the fluid domain alone.
 
-Build an editable tangential cyclone, compare inertial wall contacts with passive trajectories and measure the signed flow at both ports. Circular profiles can calculate circulation from the saved velocity. Planar round ports include curved element edges in the flux integration.
+The editable finned plate lesson includes a drilled aluminium base, two tapered fins and a shaped coolant passage. Compare through-thickness temperature, signed flow, mixed outlet temperature and the heat balance on two meshes.

@@ -143,6 +143,10 @@ type Extra =
 const id = () => crypto.randomUUID().replaceAll('-', '')
 export function explain(e: unknown) {
   const p = e as Problem
+  if (p?.error === 'conjugate-fluid-domain')
+    return 'Select one fluid domain in a model with connected solid domains.'
+  if (p?.error === 'conjugate-no-particles')
+    return 'Particle tracking is unavailable for this fluid and solid study.'
   if (p?.error === 'electrical-conductivity-needs-heat')
     return 'Use a constant conductivity or combine Electric Currents and Heat Transfer with Joule heating.'
   if (p?.error === 'electrical-conductivity-temperature-table')

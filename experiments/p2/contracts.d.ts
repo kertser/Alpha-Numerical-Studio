@@ -521,6 +521,7 @@ export type Variant =
       | "tafel_c"
       | "forced"
       | "boussinesq"
+      | "conjugate"
       | "supg"
       | "galerkin"
       | "flow_supg"

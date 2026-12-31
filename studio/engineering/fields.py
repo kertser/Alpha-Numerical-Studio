@@ -312,6 +312,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             layout = "Derived electrolyte domain heating"
         else:
             layout = "Elmer domain potential"
+    if name in ("pressure", "velocity") and name in sol.meta.get("var_domains", {}):
+        regions = sol.meta["var_domains"][name]
+        require(sol.sdim == 3 and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
+        mask = sol._node_mask("domain", regions)
+        require(mask is not None and np.all(array[~mask] == 0), "field-mismatch")
+        layout = "Elmer fluid domain"
     record = dict(version=1, dimension=sol.sdim, layout=layout, name=name, alias=alias, association="point", unit=unit,
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=regions, coordinates="Cartesian", frame=frame,
@@ -329,12 +335,15 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     return (validated, array) if with_array else validated
 
 
+SCOPED_FIELDS = {"Elmer domain potential", "Derived electrolyte domain heating", "Elmer fluid domain"}
+
+
 def selection(record):
-    return "domain "+str(record["regions"][0]) if record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating") else "all domains"
+    return "domain "+str(record["regions"][0]) if record.get("layout") in SCOPED_FIELDS else "all domains"
 
 
 def field_nodes(sol, record):
-    if record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating"):
+    if record.get("layout") in SCOPED_FIELDS:
         indices = np.flatnonzero(sol._node_mask("domain", record["regions"]))
         require(len(indices) > 0, "field-mismatch")
         return indices
@@ -1718,15 +1727,19 @@ def integration_scope(sol, record, xyz=None):
         return None
     restricted = selection(record) != "all domains"
     domains = record["regions"] if restricted else sol.topo.bulk
-    scope = dict(domain=sorted(int(n) for n in domains if n > 0),
-                 boundary=[] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0),
+    boundaries = [] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0)
+    if record["layout"] == "Elmer fluid domain":
+        mask = sol._node_mask("domain", domains)
+        boundaries = [int(i) for i, groups in sorted(sol.topo.bnd.items())
+                      if i > 0 and all(mask[cells].all() for _, cells in groups)]
+    scope = dict(domain=sorted(int(n) for n in domains if n > 0), boundary=boundaries,
                  axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
     if xyz is not None:
         integration_geometry(sol, scope, xyz)
     return scope
 
 
-def port_flux(xyz, groups, scalar, velocity):
+def port_flux(xyz, groups, scalar, velocity, *, support=None):
     """Signed outward flux on a supporting plane of a fixed 3D mesh.
 
     Integrate the two interpolated fields with the projected Jacobian
@@ -1753,6 +1766,10 @@ def port_flux(xyz, groups, scalar, velocity):
     selected = np.unique(np.concatenate([conn.ravel() for _, conn in groups]))
     if np.max(np.abs(heights[selected])) > tol:
         return
+    if support is not None:
+        if not support[selected].all():
+            return
+        heights = heights[support]
     if heights.min() >= -tol and heights.max() > tol:
         normal *= -1
     elif heights.max() > tol or heights.min() >= -tol:
@@ -1794,15 +1811,16 @@ def boundary_transport(sol, record, column, spec, result):
         return
     velocity = next((item for item in frame_result(result, spec.source.frame)["fields"]
                      if item["name"] == "velocity" and item["unit"] == "m/s"
-                     and item["layout"] == "native" and item["components"] == ["x", "y", "z"]
+                     and item["layout"] in ("native", "Elmer fluid domain") and item["components"] == XYZ
                      and item["component"] == record["component"] and item["mesh"] == record["mesh"]
-                     and item["native"] == record["native"] and selection(item) == "all domains"), None)
+                     and item["native"] == record["native"]), None)
     if velocity is None:
         return
     actual, values = field_record(sol, "velocity", record["component"], frame=spec.source.frame or 0, with_array=True)
     require(velocity == actual, "field-mismatch")
     blocks = [block for entity in sorted(set(spec.entities)) for block in sol.topo.bnd.get(entity, ())]
-    port = port_flux(sol.topo.nodes * sol.scale, blocks, column, values)
+    support = sol._node_mask("domain", actual["regions"]) if actual["layout"] == "Elmer fluid domain" else None
+    port = port_flux(sol.topo.nodes * sol.scale, blocks, column, values, support=support)
     if port is not None:
         mixed, flux = port.pop("mixed"), port.pop("flux")
         if record["name"] == "concentration":
@@ -1814,8 +1832,9 @@ def normal_rate(sol, record, array, ids, revolved):
     units = {"electric_displacement": "C", "conduction_current": "A", "electrolyte_current": "A", "heat_flux": "W", "velocity": "m³/s",
              **dict.fromkeys(ion_flux.QUANTITIES, "mol/s")}
     transient = sol.kind == "study.time" and record["name"] in (*ion_flux.QUANTITIES, "velocity")
+    scoped = record["layout"] == "Elmer fluid domain"
     if (record["name"] not in units or (sol.kind != "study.stationary" and not transient) or sol.moving
-            or len(sol.topo.bulk) != 1 or record["components"] != XYZ):
+            or (len(sol.topo.bulk) != 1 and not scoped) or record["components"] != XYZ):
         return
     xyz = sol.topo.nodes*sol.scale
     edges = [group for entity in ids for group in sol.topo.bnd[entity]]
@@ -1827,7 +1846,8 @@ def normal_rate(sol, record, array, ids, revolved):
         if not revolved:
             unit = {"m³/s": "m²/s", "mol/s": "mol/(m·s)"}.get(unit, unit+"/m")
     else:
-        port = port_flux(xyz, edges, np.ones(len(array)), array)
+        support = sol._node_mask("domain", record["regions"]) if scoped else None
+        port = port_flux(xyz, edges, np.ones(len(array)), array, support=support)
         rate = port["flux"] if port else None
     if rate is not None:
         result = dict(value=rate, unit=unit)

@@ -11,6 +11,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 const templates = new Map<string, Template>([
   ['cyclone', { title: 'Axial velocity across barrel', field: 'velocity', quantity: 'z', count: 81,
     start_m: [-.009, 0, .004], end_m: [.009, 0, .004] }],
+  ['conjugate-plate', { title: 'Through plate and coolant', field: 'temperature', count: 81,
+    start_m: [.018, .003, -.002], end_m: [.018, .003, .004] }],
   ['sleeve-cell', { title: 'Bath along lands', field: 'temperature', count: 161,
     start_m: [.004, 0, 0], end_m: [.004, .016, 0] }],
   ['oil-heater', { title: 'Cartridge film', field: 'temperature', count: 109,
@@ -334,7 +336,7 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     }
     return list
   }
-  if (args[0] === 'cold-plate' && spec.kind === 'profile' &&
+  if (['cold-plate', 'conjugate-plate'].includes(args[0] ?? '') && spec.kind === 'profile' &&
       args[1].fields?.some(field => field.name === 'velocity' && field.mesh === spec.source.mesh)) {
     return [main, {
       title: 'Mixed outlet temperature',

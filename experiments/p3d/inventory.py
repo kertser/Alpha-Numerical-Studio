@@ -377,6 +377,19 @@ def record_cold_plate(rows):
                          "Mixed temperatures use constant fluid properties and triangular faces on an outer supporting plane.")
 
 
+def record_conjugate_plate(rows):
+    for key in ("node:mp.nitf", "node:physics.ht", "node:ht.solid", "node:physics.spf", "node:results.derived"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(" No conjugate heat transfer.", "")
+        row["limitation"] += (" Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain "
+                              "and adjoining solids on a conforming mesh. Temperature is continuous at shared "
+                              "faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open.")
+        row["scientific"] += (" and experiments/p3d/test_convection.py::test_conjugate_heat_transfer"
+                              " and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate")
+        row["interaction"] += (" and experiments/p3d/design-review/conjugate-fluid-cut.png, "
+                               "conjugate-temperature.png, conjugate-gallery.png")
+
+
 def record_field_focus(rows):
     for key in ("node:results", "node:results.datasets", "node:dset.solution"):
         row = rows[key]
@@ -1743,6 +1756,7 @@ def inventory(main, extended, baseline):
     record_single_physics(ledger["rows"])
     record_cyclone(ledger["rows"])
     record_field_focus(ledger["rows"])
+    record_conjugate_plate(ledger["rows"])
     return ledger
 
 

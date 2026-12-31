@@ -240,6 +240,10 @@ feature("ht.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc", 
 def _ht_solvers(ph, ctx):
     s = {"Equation": "Heat Equation", "Procedure": ("HeatSolve", "HeatSolver"), "Variable": "Temperature",
          "Stabilize": True, "Optimize Bandwidth": True}
+    mp = ctx.comp.child("multiphysics")
+    coupling = mp.child("mp.nitf") if mp and mp.enabled else None
+    if coupling and coupling.enabled and coupling.meta.get("conjugate"):
+        s["Calculate Loads"] = True
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20), tol=1e-7)))
     flux = {"Equation": "Heat Flux Solver", "Procedure": ("FluxSolver", "FluxSolver"),
             "Calculate Flux": True, "Flux Variable": "Temperature", "Flux Coefficient": "Heat Conductivity",

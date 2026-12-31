@@ -520,10 +520,16 @@ def displayed_label(node):
         component = node.ancestor("component")
         flow = component.child("physics.spf") if component else None
         heat = node if node.kind == "physics.ht" else node.parent
+        mp = component.child("multiphysics") if component else None
+        coupling = mp.child("mp.nitf") if mp else None
         if flow or heat.child("ht.fluid"):
             if node.kind == "physics.ht" and node.label == "Heat Transfer in Solids":
+                if coupling and coupling.meta.get("conjugate"):
+                    return "Heat Transfer in Solids and Fluids"
                 return "Heat Transfer in Fluids" if flow else "Heat Transfer"
             if node.kind == "ht.solid" and node.label == "Solid 1" and flow:
+                if coupling and coupling.meta.get("conjugate"):
+                    return "Heat transport in solids and fluid"
                 return "Fluid heat transport"
 
     # Earlier unspecified materials were titled "Custom solid" even for

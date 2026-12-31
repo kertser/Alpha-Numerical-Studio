@@ -317,6 +317,25 @@ TUTORIALS = {
          "Compare the contact locations and the number of exits."),
         "offset-bend", "Advanced", "Engineering tutorials",
     ),
+    "conjugate-plate": Tutorial(
+        "Conjugate cooling of a finned plate", "Fluid flow and conjugate heat transfer", "Stationary", 25,
+        "Move heat from an aluminium mounting plate into coolant. The passage expands over two tapered "
+        "fins, with clearance above them and through-holes for fasteners outside the water envelope.",
+        "The velocity field ends at the fluid wall. Temperature is continuous through the wetted interface. "
+        "Expect a mixed outlet near 300.9 K, with about 0.65 W carried out by the water and 0.75 W leaving "
+        "through the inlet temperature constraint. Local temperature undershoots at the inlet edge are mesh-sensitive.",
+        ("Inspect the fin height and coolant depth. Open Nonisothermal Flow and identify the fluid domain. "
+         "Heat transfer spans both the alloy and the water.",
+         "Inspect the aluminium and water assignments. The underside receives a uniform heat flux. "
+         "The inlet water enters at 300 K and the outlet sets zero gauge pressure.",
+         "Build the mesh and solve. In Results open Through plate and coolant. Inspect the temperature "
+         "below and above the fin top. The temperature is continuous across the material surfaces.",
+         "Open Mixed port temperature. Choose the inlet and evaluate. Repeat for the outlet. Record the "
+         "signed flow and mixed temperature. Use the fluid heat capacity and density to estimate advected heat.",
+         "Compare the advected heat with the 1.39 W input and the prescribed-temperature reaction. "
+         "Refine the maximum mesh size from 2 to 1.65 mm and compare the mixed outlet temperature and heat balance."),
+        "conjugate-plate", "Advanced", "Engineering tutorials",
+    ),
     "cyclone": Tutorial(
         "Swirl and impaction in a cyclone", "Laminar Flow and Particle Tracking", "Stationary", 25,
         "Follow air through a tangential feed, a tapered chamber and a recessed axial outlet. "
@@ -751,15 +770,15 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "oil-heater": "column", "foil-heater": "busbar",
+    "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
-                      "sleeve-cell", "copper-link", "foil-heater"),
+                      "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone"),
+                   "flow-cell", "cyclone", "conjugate-plate"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver"),
@@ -770,7 +789,8 @@ TOPICS = {
     "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
-                        "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone"),
+                        "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
+                        "conjugate-plate"),
 }
 
 
@@ -816,6 +836,7 @@ def author(service, key):
         "gas-mixer": ("spf", .04, .016, .004),
         "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
+        "conjugate-plate": ("spf", .036, .022, .004),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "cyclone": ("spf", .044, .020, .052),
@@ -936,6 +957,27 @@ def author(service, key):
               "Paired rails")
         named(edit("insert", parent=geom, kind="geom.extrude", fields=dict(input=[plane], dist="plateDepth")),
               "Machined finger")
+    elif key == "conjugate-plate":
+        edit("parameters", rows=[dict(name="waterDepth", expr="4[mm]"), dict(name="finH", expr="2.6[mm]"),
+                                 dict(name="flowSpeed", expr="8[mm/s]"), dict(name="bottomFlux", expr="1800[W/m^2]")])
+
+        def feature(kind, label, **fields):
+            return named(edit("insert", parent=geom, kind="geom."+kind, fields=fields), label)
+
+        base = feature("block", "Aluminium mounting plate", y="-11[mm]", z="-2[mm]", w="36[mm]", d="22[mm]", h="2[mm]")
+        bores = [feature("cylinder", f"Mounting bore {i+1}", x=f"{x}[mm]", y=f"{y}[mm]", z="-3[mm]",
+                         r="1.2[mm]", h="4[mm]") for i, (x,y) in enumerate(((6,-9),(30,-9),(6,9),(30,9)))]
+        plate = feature("difference", "Drilled mounting plate", input=[base], tools=bores)
+        water = feature("workplane", "Coolant manifold sketch", plane="xy")
+        outline([(0,-3),(6,-3),(10,-7.5),(26,-7.5),(30,-3),(36,-3),
+                 (36,3),(30,3),(26,7.5),(10,7.5),(6,3),(0,3)], water, "Expanded coolant passage")
+        passage = feature("extrude", "Coolant volume", input=[water], dist="waterDepth")
+        ribs = feature("workplane", "Tapered fin sketch", plane="xy")
+        for centre in (-3,3):
+            outline([(11,centre),(14,centre-1),(23,centre-1),(25,centre),
+                     (23,centre+1),(14,centre+1)], ribs, "Tapered fin")
+        fins = feature("extrude", "Two fins", input=[ribs], dist="finH")
+        feature("union", "Conforming fluid and solid bodies", input=[passage, plate, fins], interior=True)
     elif key == "cold-plate":
         edit("parameters", rows=[dict(name="depth", expr="4[mm]"), dict(name="halfPitch", expr="3.5[mm]"),
                                  dict(name="waterSpeed", expr="2[mm/s]"), dict(name="finFlux", expr="500[W/m^2]")])
@@ -1179,7 +1221,7 @@ def author(service, key):
     if key == "thermal-flexure":
         edit("interface", kind="solid")
         edit("interface", kind="mp.te")
-    if key in ("cold-plate", "oil-heater"):
+    if key in ("cold-plate", "oil-heater", "conjugate-plate"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
     if key in ("copper-link", "foil-heater"):
@@ -1194,7 +1236,17 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "cyclone":
+    if key == "conjugate-plate":
+        domains = build["entities"]["domain"]
+        water = [d["number"] for d in domains if d["bounds"][5] > .0039]
+        solid = [d["number"] for d in domains if d["number"] not in water]
+        require(len(water) == 1 and len(solid) >= 1, "tutorial-topology")
+        faces = build["entities"]["boundary"]
+        left = [n for n in ends(0) if faces[n-1]["up"] == water]
+        right = [n for n in ends(length) if faces[n-1]["up"] == water]
+        underside = [face["number"] for face in faces if max(abs(face["bounds"][i]+.002) for i in (2,5)) < 1e-9]
+        require(len(left) == len(right) == len(underside) == 1, "tutorial-topology")
+    elif key == "cyclone":
         left = ends(-.022)
         right = [face["number"] for face in build["entities"]["boundary"]
                  if max(abs(face["bounds"][i] - .026) for i in (2, 5)) < 1e-9]
@@ -1327,6 +1379,16 @@ def author(service, key):
         assign("acpr.swr", sphere, x0="0", y0="0", z0="0")
         assign("acpr.efc", sphere, px="0", py="0", pz="2[m]")
         edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (400, 700, 1000)])
+    elif key == "conjugate-plate":
+        assign("mp.nitf", water, "conjugate")
+        named(assign("material", water, library="Water, liquid"), "Coolant")
+        named(assign("material", solid, k="200[W/(m*K)]", rho="2700[kg/m^3]", Cp="900[J/(kg*K)]"),
+              "Aluminium plate and fins")
+        named(assign("spf.inlet", left, U0="flowSpeed"), "Coolant inlet")
+        named(assign("spf.outlet", right, p0="0[Pa]"), "Coolant outlet")
+        named(assign("ht.temperature", left, T0="300[K]"), "Supply temperature")
+        named(assign("ht.heatflux", underside, "general", q0="bottomFlux"), "Heat input on underside")
+        edit("configure-solver", study=study, interface="spf", linear="iterative", method="BiCGStabl")
     elif key == "cyclone":
         named(assign("material", [1], rho="1.2[kg/m^3]", mu="1.8e-5[Pa*s]"), "Air at constant density")
         named(assign("spf.inlet", left, U0="inflow"), "Tangential inlet")
@@ -1532,7 +1594,9 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if key == "cyclone":
+    if key == "conjugate-plate":
+        assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
+    elif key == "cyclone":
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")
     elif interface != "optics" and key != "flow-cell":
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,

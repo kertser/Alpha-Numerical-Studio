@@ -797,6 +797,15 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     # physics domain sets
     phys_domains = {ph.tag: _entities(ctx, ph, "domain") for ph in ctx.active}
+    mp = ctx.comp.child("multiphysics")
+    nitf = mp.child("mp.nitf") if mp and mp.enabled else None
+    if nitf and nitf.enabled and nitf.meta.get("conjugate"):
+        by_kind = {ph.kind: ph.tag for ph in ctx.active}
+        region = _entities(ctx, nitf, "domain")
+        if (len(region) != 1 or len(domains) < 2 or nitf.selection.all
+                or "physics.spf" not in by_kind or "physics.ht" not in by_kind):
+            raise SifError("Select one fluid domain and retain heat transfer in the full body.")
+        phys_domains[by_kind["physics.spf"]] = region
     phys_bnds = {ph.tag: set(geo.boundaries_of_domains(phys_domains[ph.tag])) for ph in ctx.active}
 
     # ---- per-domain sections
@@ -814,7 +823,6 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     for fn in _feature_fns(f.kind, sec):
                         _merge(target[d], fn(f, ctx, d), owners.setdefault((sec, d), {}), ph, f"domain {d}")
     # multiphysics couplings
-    mp = ctx.comp.child("multiphysics")
     electrode_heat = False
     active_ids = {physics_def(p.kind).id for p in ctx.active}
     for c in (mp.children if mp and mp.enabled else []):

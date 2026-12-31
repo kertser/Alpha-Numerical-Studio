@@ -66,7 +66,7 @@ export function PlotControls({
   const unit = thermal ? displayUnits.unit : field.unit
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
-  const planar = manifest?.surface === 'domain'
+  const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined
   const plotField = layer.mirrored ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()

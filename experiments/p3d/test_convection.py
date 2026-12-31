@@ -6,6 +6,115 @@ from studio.engineering.service import Service
 from studio.engineering.contracts import Error
 
 
+def test_conjugate_heat_transfer(tmp_path):
+    import json
+    import numpy as np
+
+    from studio.engineering.fields import solution_archive
+    from web.scene import Scene, render_data
+
+    with Service.blank(tmp_path / "conjugate") as service:
+        a = Author(service)
+        a.interface("spf")
+        a.edit("configure-flow", formulation="stokes")
+        a.interface("ht")
+        a.interface("mp.nitf")
+        slab = a.insert("block", w="20[mm]", d="8[mm]", h="2[mm]", z="-2[mm]")
+        channel = a.insert("block", w="20[mm]", d="8[mm]", h="4[mm]")
+        a.insert("union", input=[slab, channel], interior=True)
+        a.prepare()
+        a.interface("stationary")
+
+        def assign(kind, ids, variant=None, **fields):
+            return a.edit("assign", kind=kind, build=a.shape["build"], numbers=ids, variant=variant, fields=fields)
+
+        entities = a.shape["entities"]
+        fluid, = [d["number"] for d in entities["domain"] if d["bounds"][5] > .003]
+        solid, = [d["number"] for d in entities["domain"] if d["bounds"][2] < -.001]
+
+        def face(region, axis, position):
+            result = [f["number"] for f in entities["boundary"] if f["up"] == [region] and
+                      all(abs(f["bounds"][i] - position) < 1e-9 for i in (axis, axis+3))]
+            assert len(result) == 1
+            return result
+
+        inlet, outlet = face(fluid, 0, 0), face(fluid, 0, .02)
+        bottom, top = face(solid, 2, -.002), face(fluid, 2, .004)
+        assert any("one domain" in issue for issue in a.science()["diagnostics"])
+        assign("mp.nitf", [fluid], "conjugate")
+        assign("material", [fluid], rho="1000", mu=".01", k=".6", Cp="4200")
+        assign("material", [solid], rho="2700", k="1.2", Cp="900")
+        start = assign("spf.inlet", inlet, "pressure", p0="0[Pa]")
+        assign("spf.outlet", outlet, p0="0[Pa]")
+        hot = assign("ht.temperature", bottom, T0="305[K]")
+        cold = assign("ht.temperature", top, T0="300[K]")
+        a.size("2.3[mm]")
+        info = a.science()
+        assert not info["diagnostics"]
+        assert info["fluid_domains"] == [fluid]
+        assert not info.get("study_alternative")
+        wall = next(r for r in info["rows"] if r["kind"] == "spf.wall")
+        shared, = [f["number"] for f in entities["boundary"] if len(f["up"]) == 2]
+        assert shared in wall["effective"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])["run"]
+
+        def solve():
+            job = run_job(a, "compute", study=info["study"], mesh=mesh)
+            assert job["result"]["convergence"] == "converged"
+            return job
+
+        job = solve()
+        source = job["result"]["source"]
+        archive = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(archive), source) as sol:
+            z = sol.topo.nodes[:, 2] * sol.scale
+            expected = np.where(z <= 0, 304 - 500*z, 304 - 1000*z)
+            np.testing.assert_allclose(sol.arrays(0)["temperature"], expected, atol=.001, rtol=0)
+            reactions = sol.arrays(0)["temperature loads"]
+            assert -reactions[sol._node_mask("boundary", top)].sum() == pytest.approx(.096, rel=.001)
+            assert -reactions[sol._node_mask("boundary", bottom)].sum() == pytest.approx(-.096, rel=.001)
+        a.edit("assign", node=start, build=a.shape["build"], numbers=inlet,
+               kind="spf.inlet", variant="normal", fields={"U0":"3[mm/s]"})
+        a.edit("remove-input", node=hot)
+        a.edit("remove-input", node=cold)
+        assign("ht.temperature", inlet, T0="300[K]")
+        assign("ht.heatflux", bottom, "general", q0="1000[W/m^2]")
+        job = solve()
+        report = job["result"]
+        address = dict(run=job["run"], revision=job["revision"], artifact=report["source"]["artifact"])
+
+        def field(name, component):
+            record = next(f for f in report["fields"] if f["name"] == name)
+            return dict(address, mesh=record["mesh"], checksum=record["hash"], field=name, name=component, derived=False)
+
+        temperature = field("temperature", "temperature")
+        ports = [a.call("evaluate-analysis", spec=dict(kind="integral", source=temperature,
+                 level="boundary", entities=ids, revolved=False))["port"] for ids in (inlet, outlet)]
+        assert ports[0]["mixed_K"] == pytest.approx(300)
+        assert ports[1]["mixed_K"] > 300.05
+        assert ports[1]["outward_m3_s"] == pytest.approx(-ports[0]["outward_m3_s"], rel=1e-6)
+        carried = 1000*4200*ports[1]["outward_m3_s"]*(ports[1]["mixed_K"] - ports[0]["mixed_K"])
+        heat = report["thermal_reaction"]
+        assert heat["boundaries"] == inlet
+        assert carried + heat["outward_W"] == pytest.approx(.16, abs=.0008)
+
+        velocity = field("velocity", "x")
+        line = a.call("evaluate-analysis", spec=dict(kind="profile", source=velocity,
+                      start_m=[.01,.004,-.001], end_m=[.01,.004,.003], count=17))["primary"]
+        assert line["samples"][0]["value"] is None and line["samples"][-1]["value"] > 0
+        evaluation = {k: velocity[k] for k in ("field", "checksum", "name", "derived")}
+        for cut in (None, dict(normal=[0,0,1], position=.5)):
+            scene = Scene(version=1, op="scene", project=service.project, **address, evaluation=evaluation, cut=cut)
+            packet = render_data(service, scene)
+            header = 4+int.from_bytes(packet[:4], "little")
+            metadata = json.loads(packet[4:header])
+            assert metadata["fluidDomain"] == fluid
+            xyz = np.frombuffer(packet, "<f8", count=3*metadata["points"], offset=header).reshape(-1, 3)
+            assert xyz[:, 2].min() >= -1e-12
+            if cut:
+                np.testing.assert_allclose(xyz[:, 2], .002, atol=1e-12)
+
+
 def test_convection(tmp_path):
     project = tmp_path/"channel"
     with Service.blank(project) as service:

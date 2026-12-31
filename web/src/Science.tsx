@@ -76,7 +76,7 @@ const targetLabels: Record<Target, string> = {
 type Spec = {
   kind: Assignment['kind']
   variant?: Assignment['variant']
-  variants?: { key: NonNullable<Assignment['variant']>; label: string; fields: Spec['fields'] }[]
+  variants?: { key: NonNullable<Assignment['variant']>; label: string; fields: Spec['fields']; level?: Target | null }[]
   group?: string | null
   assignment_group?: string | null
   title: string
@@ -118,6 +118,8 @@ type Input = {
 type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
 
 export type Info = {
+  fluid_domains?: number[]
+  fluid_boundaries?: number[]
   solve_scope?: SolveScope
   independent?: Pick<SolveScope, "node" | "active" | "disabled">[]
   material_fields: Property[]
@@ -287,6 +289,7 @@ export type Job = {
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
     energy_J?: number
     energy_J_per_m?: number
+    thermal_reaction?: { boundaries: number[]; outward_W: number }
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     electrodes?: {
@@ -641,7 +644,9 @@ export function Science({
   )
   const [algorithm, setAlgorithm] = useState(info.algorithm)
   const allowedIds = (spec: Spec) =>
-    spec.kind === 'cd.ies'
+    spec.kind.startsWith('spf.') && info.fluid_domains
+      ? (spec.level === 'domain' ? info.fluid_domains : info.fluid_boundaries ?? [])
+      : spec.kind === 'cd.ies'
       ? info.targets.boundary.filter((id) => !info.exterior.includes(id))
       : ['local.size', 'mesh.distribution'].includes(spec.kind)
         ? info.targets[spec.level!] || []
@@ -693,6 +698,10 @@ export function Science({
         (a.id.startsWith('input-') && relevant(a.id.slice(6)))),
   )
   const symbols = [...parameters, ...info.symbols]
+  const materialDomains = named ? info.named[named]?.numbers ?? [] : numbers.split(',').map(Number).filter(Boolean)
+  const materialRequired = info.fluid_domains && materialDomains.length &&
+    !materialDomains.some(id => info.fluid_domains?.includes(id))
+    ? info.required.filter(key => key !== 'mu') : info.required
   function changeInput(key: string, value: string) {
     dirty(true)
     written.current[key] = display[key] || ''
@@ -786,7 +795,8 @@ export function Science({
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
     const variant = spec.variants?.find((v) => v.key === row?.variant)
-    if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields }
+    if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields,
+      level: variant.level === null ? undefined : variant.level ?? spec.level }
     if (spec.kind === 'local.size')
       spec = {
         ...spec,
@@ -947,6 +957,8 @@ export function Science({
       if (form) {
         const { spec, node } = form
         const ids = spec.level && !named ? parseIds(numbers, allowedIds(spec)) : []
+        if (spec.variant === 'conjugate' && (named ? info.named[named]?.numbers.length : ids.length) !== 1)
+          return fail('Select one fluid domain.')
         const fields = Object.fromEntries(
           Object.entries(inputs)
             .filter(([key, v]) => v.trim() && !(spec.kind === 'optics.medium' && selectedLibrary && key === 'n'))
@@ -1002,6 +1014,7 @@ export function Science({
     }
   }
   const spec = form?.spec
+  const oneFluid = spec?.kind === 'mp.nitf' && spec.variant === 'conjugate'
   const row = info?.rows?.find((r) => r.node === (form?.node || def?.node))
   const [boundaryDraft, setBoundaryDraft] = useState<BoundaryDraft>()
   useEffect(() => {
@@ -1182,7 +1195,7 @@ export function Science({
   }
   const targetIds = targetPick && spec ? new Set(allowedIds(spec)) : undefined
   const validTargets = !!(targetIds && reviewed && spec?.level === level && picked.length &&
-    picked.every(id => targetIds.has(id)))
+    (!oneFluid || picked.length === 1) && picked.every(id => targetIds.has(id)))
   function finishPick(keep: boolean) {
     if (!targetPick || (keep && !validTargets)) return
     if (keep) {
@@ -1587,7 +1600,14 @@ export function Science({
                       value={spec.variant || ''}
                       onChange={(e) => {
                         const choice = spec.variants!.find((v) => v.key === e.target.value)!
-                        edit({ ...form!, spec: { ...spec, variant: choice.key, fields: choice.fields } })
+                        const target = choice.level === null ? undefined : choice.level ?? spec.level
+                        edit({ ...form!, spec: { ...spec, variant: choice.key, fields: choice.fields, level: target } })
+                        if (target !== spec.level) {
+                          const ids = target && reviewed && target === level ? picked : []
+                          name('')
+                          write(ids.join(', '))
+                          if (target && reviewed) pick(target, ids)
+                        }
                         type(
                           Object.fromEntries(
                             choice.fields.map((p) => [
@@ -1613,6 +1633,8 @@ export function Science({
                     </select>
                   </EngineeringField>
                 )}
+                {spec?.kind === 'mp.nitf' && spec.variant === 'conjugate' &&
+                  <p>Select one fluid domain. Heat transfer spans the fluid and all connected solids. The shared walls are no slip and conduct heat.</p>}
                 {spec?.kind === 'optics.medium' && (
                   <p>
                     Homogeneous medium. Set absorption by wavelength in the Ray Tracing study.
@@ -1838,7 +1860,7 @@ export function Science({
                           </p>
                         )}
                         <small>
-                          Required · {info.required.join(', ')}. Edit a value to override it. Other fields
+                          Required · {materialRequired.join(', ')}. Edit a value to override it. Other fields
                           are saved for reference.
                         </small>
                       </>
@@ -1964,7 +1986,7 @@ export function Science({
                           >
                             <option value="">Explicit IDs</option>
                             {Object.entries(info.named)
-                              .filter(([, g]) => g.level === spec.level)
+                              .filter(([, g]) => g.level === spec.level && (!oneFluid || g.numbers.length === 1))
                               .map(([n]) => (
                                 <option key={n}>{n}</option>
                               ))}
@@ -1974,7 +1996,7 @@ export function Science({
                           {['local.size', 'mesh.distribution'].includes(spec.kind)
                             ? targetLabels[spec.level]
                             : spec.level === 'domain'
-                              ? 'Domains'
+                              ? (oneFluid ? 'Fluid domain' : 'Domains')
                               : planar
                                 ? spec.kind === 'cd.ies'
                                   ? 'Internal edges'
@@ -1985,7 +2007,7 @@ export function Science({
                             aria-label="Native targets"
                             disabled={!!named}
                             value={named ? info.named[named]?.numbers.join(', ') : numbers}
-                            placeholder="1, 3-5"
+                            placeholder={oneFluid ? '2' : '1, 3-5'}
                             onChange={(e) => write(e.target.value)}
                             onBlur={(e) => {
                               // Apply parses the draft itself. Updating highlights during pointer-down
@@ -2004,7 +2026,7 @@ export function Science({
                         </label>
                         {!named && (
                           <div className="row">
-                            <button
+                            {!oneFluid && <button
                               onClick={() => {
                                 const ids = allowedIds(spec)
                                 write(ids.join(', '))
@@ -2020,7 +2042,7 @@ export function Science({
                                   : spec.kind === 'cd.ies'
                                     ? 'internal'
                                     : 'exterior'}
-                            </button>
+                            </button>}
                             {reviewed ? (
                               <>
                                 <button
@@ -2051,8 +2073,8 @@ export function Science({
                                     </button>
                                   )}
                                 <small>
-                                  {level === spec.level ? picked.length : 0} highlighted · Ctrl toggles,
-                                  Shift adds
+                                  {level === spec.level ? picked.length : 0} highlighted
+                                  {oneFluid ? ' · Select one' : ' · Ctrl toggles, Shift adds'}
                                 </small>
                               </>
                             ) : (
@@ -2283,7 +2305,7 @@ export function Science({
                                     )
                                   ) : inputs[p.key]?.trim() ? (
                                     'Custom value'
-                                  ) : info.required.includes(p.key) ? (
+                                  ) : materialRequired.includes(p.key) ? (
                                     'Missing · required'
                                   ) : (
                                     'Optional'
@@ -2508,7 +2530,7 @@ export function Science({
                             ? 'Reassign'
                             : r.effective
                               ? r.effective.length
-                                ? 'Default · ' + r.effective.length + ' exterior'
+                                ? 'Default · ' + r.effective.length + (r.kind === 'spf.wall' && info.fluid_domains ? ' fluid faces' : ' exterior')
                                 : 'Overridden'
                               : r.default
                                 ? 'Default'
@@ -2864,7 +2886,7 @@ export function Science({
                               : 'Laminar Navier–Stokes'}
                       </p>
                     )}
-                    {info.study && info.flow && info.solve_scope?.interface !== 'spf' && !planar && (
+                    {info.study && info.flow && !info.fluid_domains && info.solve_scope?.interface !== 'spf' && !planar && (
                       <ParticleSetup
                         start={info.time?.seconds}
                         dirty={dirty}
@@ -3288,6 +3310,15 @@ export function Science({
                               </p>
                             ))}
                           </section>
+                        )}
+                        {result.thermal_reaction && (
+                          <PropertySection title="Prescribed-temperature heat reaction">
+                            <PropertyFacts rows={[
+                              ['Outward heat', result.thermal_reaction.outward_W.toPrecision(6) + ' W'],
+                              ['Faces', result.thermal_reaction.boundaries.join(', ')],
+                            ]} />
+                            <small>Sum of Elmer nodal reactions over the prescribed-temperature faces, with shared nodes counted once.</small>
+                          </PropertySection>
                         )}
                         {result.energy_J !== undefined && (
                           <p>Magnetic energy · full revolution · {result.energy_J.toExponential(6)} J</p>

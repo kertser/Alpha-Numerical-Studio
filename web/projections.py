@@ -7,22 +7,29 @@ SUB = np.array([[0,4,6,7],[1,4,5,8],[2,5,6,9],[3,7,8,9],
                 [4,9,5,6],[4,9,6,7],[4,9,7,8],[4,9,8,5]])
 
 
-def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None, vectors=None):
+def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None, vectors=None, domain=None):
     grid = topo.bulk_grid()
     order = topo.order
     require((order == 1 and set(grid.celltypes) == {10}) or
             (order == 2 and set(grid.celltypes) == {24}), "unsupported-mesh")
     xyz = topo.nodes * topo.scale
+    cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
+    scope = np.asarray(grid.cell_data["dom"]) == domain if domain is not None else None
+    if scope is not None:
+        require(scope.any() and cell_values is None and keep is None, "invalid-projection")
+        nodes = np.unique(cells[scope])
     normal = np.array(normal, dtype=float)
     length = np.linalg.norm(normal)
     require(np.isfinite(length) and length > 1e-12 and 0 < fraction < 1, "invalid-plane")
     normal /= length
     d = xyz @ normal
-    span = [float(d.min()), float(d.max())]
+    span_values = d[nodes] if scope is not None else d
+    span = [float(span_values.min()), float(span_values.max())]
     offset = span[0] + fraction * (span[1] - span[0])
     if level is not None:
+        selected = values[nodes] if scope is not None else values
         require(cell_values is None and keep is None and np.isfinite(level) and
-                values.min() < level < values.max(), "invalid-isosurface")
+                selected.min() < level < selected.max(), "invalid-isosurface")
         # Linear scalar within each display subcell. The original nodal field
         # remains intact for measurements. Equality belongs to the low side.
         d = np.asarray(values, dtype=float).copy()
@@ -40,9 +47,10 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
         require(level is None and cell_values is None and vectors.shape == xyz.shape
                 and np.isfinite(vectors).all(), "invalid-projection")
         data = np.column_stack((data, vectors))
-    cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
     # Split each element independently. No welding across interfaces or holes.
     hit = (d[cells].min(1) <= 0) & (d[cells].max(1) > 0)
+    if scope is not None:
+        hit &= scope
     if keep is not None and cell_values is None:
         hit &= keep
     incident = np.flatnonzero(hit)

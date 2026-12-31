@@ -358,7 +358,7 @@ function displayContours(surface: Surface, next: Style, field: boolean) {
   if (next.divisions !== style?.divisions || next.mode !== style?.mode ||
       String(next.limits) !== String(style?.limits)) {
     contourLevels = undefined
-    if (field && surface.temp && surface.m.source && surface.m.surface === 'domain' && next.divisions && scalar) {
+    if (field && surface.temp && surface.m.source && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined && next.divisions && scalar) {
       const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, next.divisions)
       contourLevels = result?.levels ?? null
       if (result?.coordinates.length) setSegments(contours, result.coordinates)
@@ -575,7 +575,8 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
-    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && (!scene.m.deformation || scene.m.deformationField === 'displacement') ? 'XY' : 'Iso') : g.orient
+    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && scene.m.fluidDomain === undefined &&
+      (!scene.m.deformation || scene.m.deformationField === 'displacement') ? 'XY' : 'Iso') : g.orient
     if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
         orient

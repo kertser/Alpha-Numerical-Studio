@@ -6,6 +6,50 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "conjugate-plate":
+        import pyvista as pv
+        from matplotlib.collections import PolyCollection
+        from matplotlib.tri import Triangulation
+
+        grid = pv.read(solution / "case_t0001.vtu")
+        mesh = grid.extract_cells(grid.celltypes == pv.CellType.QUADRATIC_TETRA)
+        solids = mesh.extract_cells(mesh.cell_data["GeometryIds"] != 2)
+        skin = solids.extract_surface(nonlinear_subdivision=1, algorithm="dataset_surface").triangulate()
+        faces = skin.points[skin.faces.reshape(-1, 4)[:, 1:]]
+        camera = np.array([-.48, -.8, 1.])
+        camera /= np.linalg.norm(camera)
+        right = np.cross([0,0,1], camera)
+        right /= np.linalg.norm(right)
+        basis = np.array([right, np.cross(camera, right)]).T
+        faces = faces[np.argsort(faces.mean(axis=1) @ camera)]
+        normals = np.cross(faces[:,1]-faces[:,0], faces[:,2]-faces[:,0])
+        size = np.linalg.norm(normals, axis=1)
+        intensity = np.abs(normals @ camera) / np.maximum(size, np.finfo(float).tiny)
+        colors = np.column_stack([.22+.47*intensity, .31+.49*intensity, .39+.47*intensity])
+        figure = Figure(figsize=(2, 1.04), dpi=120, facecolor="#edf2f6")
+        ax = figure.add_axes([.01,.26,.49,.72])
+        ax.add_collection(PolyCollection(faces @ basis, facecolors=colors, edgecolors=colors, linewidths=.24))
+        ax.autoscale_view()
+        ax.set(aspect="equal")
+        ax.set_axis_off()
+
+        section = mesh.slice(normal="z", origin=(0,0,.0015)).triangulate()
+        x, y, _ = section.points.T
+        triangles = section.faces.reshape(-1,4)[:, 1:]
+        values = section["temperature"].ravel() - 300.
+        section_axes = figure.add_axes([.51,.26,.48,.72])
+        section_axes.set(aspect="equal")
+        section_axes.set_axis_off()
+        triangulation = Triangulation(x, y, triangles)
+        plot = section_axes.tripcolor(triangulation, values, cmap="inferno", shading="gouraud")
+        section_axes.tricontour(triangulation, values, levels=[.5, 1., 1.5, 2.], colors="white", linewidths=.37, alpha=.7)
+        fin_cells = section.extract_cells(section.cell_data["GeometryIds"] != 2)
+        edges = fin_cells.extract_surface(algorithm="dataset_surface").extract_feature_edges(
+            boundary_edges=True, feature_edges=False, manifold_edges=False, non_manifold_edges=False)
+        if edges.n_cells:
+            nodes = edges.points[edges.lines.reshape(-1,3)[:,1:]]
+            section_axes.plot(nodes[:, :, 0].T, nodes[:, :, 1].T, color="#e8eef4", linewidth=.38)
+        return save(figure, plot, values.min(), values.max(), "T − 300 K", destination / f"{key}.png")
     if key == "cyclone":
         import pyvista as pv
         from matplotlib.collections import PolyCollection

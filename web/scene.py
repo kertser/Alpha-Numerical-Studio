@@ -336,6 +336,7 @@ def render_data(service: Service, request: Scene) -> bytes:
             mesh_section = request.cut
         if request.worst is None:
             xyz, tri, face = surface(topo)
+            region = None
             if request.deformation:
                 from studio.engineering.fields import deformed_surface
 
@@ -361,11 +362,29 @@ def render_data(service: Service, request: Scene) -> bytes:
                     temp = np.concatenate((temp, np.full(len(ids), temp.min())))
             if source and source["quantity"]["selection"] != "all domains":
                 selection = source["quantity"]["selection"]
-                require(topo.sdim == 2 and selection in {"domain "+str(i) for i in topo.bulk}, "field-mismatch")
-                keep = face == int(selection.split()[1])
+                require(selection in {"domain "+str(i) for i in topo.bulk}, "field-mismatch")
+                region = int(selection.split()[1])
+                if topo.sdim == 2:
+                    keep = face == region
+                else:
+                    require(scope and request.evaluation and request.evaluation.field in ("pressure", "velocity"),
+                            "field-mismatch")
+                    faces = [b["number"] for b in scope["entities"]["boundary"] if region in b["up"]]
+                    keep = np.isin(face, faces)
+                    face = np.full(len(face), region)
+                    entity = next(d for d in scope["entities"]["domain"] if d["number"] == region)
+                    owners = {str(region): entity["owners"][0] if len(entity["owners"]) == 1 else None}
+                    signatures = {str(region): digest(entity["signature"])}
+                    info["surface"] = "domain"
+                    info["fluidDomain"] = region
+                    values = temp[np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[region]]))]
+                    info["volumeRange"] = [float(values.min()), float(values.max())]
                 require(keep.any(), "field-mismatch")
-                nodes, inverse = np.unique(tri[keep].ravel(), return_inverse=True)
-                xyz, tri, face, temp = xyz[nodes], inverse.reshape(-1, 3), face[keep], temp[nodes]
+                if request.cut:
+                    tri, face = tri[keep], face[keep]
+                else:
+                    nodes, inverse = np.unique(tri[keep].ravel(), return_inverse=True)
+                    xyz, tri, face, temp = xyz[nodes], inverse.reshape(-1, 3), face[keep], temp[nodes]
             if request.cut and mesh_section is None:
                 require(topo.sdim == 3, "volume-required")
                 require(source, "missing-solution")
@@ -380,7 +399,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                             field=vector["name"], checksum=vector["hash"], frame=request.frame)
                     vectors = vector_overlay(query, job["result"], blob, topo.nodes * topo.scale)
                 xyz, tri, face, temp, info["section"], *overlay = cut(
-                    topo, temp, c.normal, c.position, level=c.level, vectors=vectors)
+                    topo, temp, c.normal, c.position, level=c.level, vectors=vectors, domain=region)
                 if overlay:
                     section_vector = overlay[0]
                     info["fluxHash" if "sectionFlux" in info else "velocityHash"] = vector["hash"]

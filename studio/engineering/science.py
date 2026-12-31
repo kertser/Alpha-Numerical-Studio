@@ -73,7 +73,7 @@ VARIANTS = {
               "lim": KINETIC + ("ilim",), "tafel_a": PROPS["cd.es"] + ("i0", "Aa"),
               "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
     "mp.ech": {"activation": (), "electrolyte": ()},
-    "mp.nitf": {"forced": (), "boussinesq": ("Tref",)},
+    "mp.nitf": {"forced": (), "conjugate": (), "boussinesq": ("Tref",)},
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
     "tds.esc": {"faraday": PROPS["tds.esc"], "nernst": ("nel", "cb")},
@@ -148,6 +148,8 @@ def variant_of(node):
     if node.kind == "mp.ech":
         return "activation" if node.get("bnd_heat", True) else "electrolyte"
     if node.kind == "mp.nitf":
+        if node.meta.get("conjugate"):
+            return "conjugate"
         return "boussinesq" if node.get("buoy") else "forced"
     if node.kind == "tds.tp":
         if node.get("mig"):
@@ -181,9 +183,11 @@ FLUIDS = {name: materials.LIBRARY[name][1] for name in ("Water, liquid", "Air", 
 VERSION = "stationary-solid/1"
 
 
-def material_presets(interfaces):
+def material_presets(interfaces, conjugate=False):
     if not interfaces:
         return {**ELECTROLYTES, **MAGNETIC, **FLUIDS}
+    if conjugate:
+        return {**LIBRARY, **FLUIDS}
     if "spf" in interfaces or "acpr" in interfaces:
         return FLUIDS
     if "mf" in interfaces:
@@ -276,6 +280,8 @@ def linear_mesh(comp):
 
 def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     level = "boundary" if kind in BOUNDARY else "domain" if kind in ("material", "local.size", *DOMAIN) else None
+    if kind == "mp.nitf" and variant == "conjugate":
+        level = "domain"
     if kind == "mesh.distribution":
         level = "boundary" if planar else "edge"
     nt = node_type("mesh.size" if kind == "local.size" else kind)
@@ -420,7 +426,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "mp.ech":
             labels = dict(activation="Electrolyte and electrode activation", electrolyte="Electrolyte only")
         elif kind == "mp.nitf":
-            labels = dict(forced="Computed convection", boussinesq="Boussinesq buoyancy · gravity −Z")
+            labels = dict(forced="Computed convection", conjugate="Fluid and solid domains",
+                          boussinesq="Boussinesq buoyancy · gravity −Z")
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
                       "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin",
@@ -442,8 +449,14 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
             if kind == "spf.inlet":
                 labels.update(nt.prop("spec").choices)
                 labels.update(normal="Normal velocity", field="Cartesian velocity")
-        result.update(variant=selected, variants=[
-            dict(key=key, label=labels[key], fields=descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)["fields"]) for key in options])
+        choices = []
+        for key in options:
+            spec = descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)
+            choice = dict(key=key, label=labels[key], fields=spec["fields"])
+            if kind == "mp.nitf":
+                choice["level"] = spec["level"]
+            choices.append(choice)
+        result.update(variant=selected, variants=choices)
     return result
 
 
@@ -819,6 +832,12 @@ def material_keys(model):
     return MATERIAL if {"ec", "cd"}.intersection(interfaces) else MATERIAL[:3]
 
 
+def conjugate_heat(comp):
+    mp = comp.child("multiphysics") if comp else None
+    node = mp.child("mp.nitf") if mp else None
+    return node if node and node.meta.get("conjugate") else None
+
+
 AXISYMMETRIC = ("solid", "spf", "tds", "pde", "ec", "es", "mf", "ht", "cd")
 MIGRATION_EXCLUDED = (*SOLID_ELECTRODE, "cd.es", "cd.er", "cd.ncd", "cd.source", "dg.pnmv",
                       "tds.esc", "tds.reac", "tds.flux", "tds.outflow")
@@ -1071,6 +1090,9 @@ def assign(state, model, scope, change, node):
     if kind == "mesh.size" and "hgrad" not in fields:
         fields = dict(fields, hgrad=node.get("hgrad", "1.5") if node else "1.5")
     selected = members(state, scope, change, spec["level"])
+    if change.variant == "conjugate":
+        require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
+                "conjugate-fluid-domain")
     require(not node or kind_of(node) == kind, "unsupported-kind")
     require(kind in ("material", "optics.medium") or change.library is None, "unsupported-library")
     require(kind == "optics.medium" or change.volume_phase is None, "unsupported-phase")
@@ -1093,7 +1115,7 @@ def assign(state, model, scope, change, node):
         interfaces = [physics.kind[8:] for physics in builder.physics_nodes(model)]
         flow = "spf" in interfaces
         require(not interfaces or flow or "mu" not in fields, "unsupported-field", field="mu")
-        presets = material_presets(interfaces)
+        presets = material_presets(interfaces, bool(conjugate_heat(comp)))
         name = change.library
         same = node is not None and name and node.meta.get("source", {}).get("library") == name
         require(name is None or same or name in presets, "unsupported-library")
@@ -1105,7 +1127,9 @@ def assign(state, model, scope, change, node):
         node = node or model.create("material", comp.child("materials"))
         source = material_snapshot(node) if same else presets.get(name, {})
         node.meta["material_snapshot"] = dict(source)
-        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if flow else "Custom material")
+        conjugate = conjugate_heat(comp)
+        fluid_material = flow and (not conjugate or bool(targets.intersection(conjugate.selection.entities)))
+        node.label = name or ("Custom · "+change.custom.name if change.custom else "Custom fluid" if fluid_material else "Custom material")
         node.props.update(values={**source, **fields}, libname=name or "")
         node.meta["source"] = dict(library=name, digest=digest(source), overrides=sorted(fields))
         if change.custom is not None:
@@ -1165,6 +1189,14 @@ def assign(state, model, scope, change, node):
         if kind == "mp.nitf":
             require(change.variant, "missing-variant")
             node.props["buoy"] = change.variant == "boussinesq"
+            if change.variant == "conjugate":
+                node.meta["conjugate"] = True
+            elif node.meta.pop("conjugate", False):
+                node.meta.pop("assignment", None)
+                node.meta.pop("review", None)
+                node.selection.all = True
+                node.selection.entities = []
+                node.selection.sig = {}
         node.props.update(fields)
     else:
         ph = comp.child("physics."+kind.split(".")[0])
@@ -1425,6 +1457,8 @@ def independent_physics(model, omitted):
         return None
     if omitted.kind == "physics.spf" and linear_mesh(model.component):
         return None
+    if omitted.kind == "physics.ht" and conjugate_heat(model.component):
+        return None
     if active.kind == "physics.ec" and any(
             re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(m.get("values", {}).get("sigma", "")))
             for m in model.component.child("materials").children):
@@ -1520,7 +1554,7 @@ _STEP_INPUTS = {
 
 def study_alternative(model):
     """A reversible Elmer step change must not change backend or drop a sweep."""
-    if len(model.studies()) != 1 or foam_study(model):
+    if len(model.studies()) != 1 or foam_study(model) or conjugate_heat(model.component):
         return None
     study, comp = model.studies()[0], model.component
     if not (study.child("study.stationary") or study.child("study.time")):
@@ -1753,6 +1787,7 @@ def apply(state, model, change, lookup):
         require(model.component.child("physics.spf") and model.studies(), "flow-study-required")
         study = model.studies()[0]
         if change.release:
+            require(not conjugate_heat(model.component), "conjugate-no-particles")
             release = change.release.model_dump(exclude_none=True)
             if inertia := release.get("inertia"):
                 require(release["step"] <= .5 * inertia["relaxation_s"], "particle-relaxation-step")
@@ -2158,9 +2193,23 @@ def issues(state, model, refs=None):
     if expansion and not comp.child("multiphysics"):
         problems.append("Add Thermal Expansion to couple temperature to Solid Mechanics")
     flow = comp.child("physics.spf")
+    conjugate = conjugate_heat(comp)
+    fluid = set(conjugate.selection.entities) if conjugate and conjugate.meta.get("assignment") else set()
     if flow and h and not comp.child("multiphysics"):
         problems.append("Add Nonisothermal Flow to convect heat with the computed velocity")
-    if route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
+    if conjugate:
+        if not fluid:
+            issue("Select the fluid domain under Nonisothermal Flow.", "conjugate-fluid-domain",
+                  node=conjugate, field="selection")
+        if (len(scope["entities"]["domain"]) < 2 or len(list(connected_domains(scope))) != 1
+                or any(len(face["up"]) > 2 for face in scope["entities"]["boundary"])):
+            problems.append("Join the fluid and solid domains at conforming shared faces.")
+        if (comp.get("sdim") != "3D" or not study or not study.child("study.stationary")
+                or foam_study(model) or turbulent(comp)):
+            problems.append("Use a stationary 3D Elmer study with laminar or Stokes flow for fluid and solid domains.")
+        if study and study.meta.get("particle"):
+            problems.append("Remove the particle release. This study restricts velocity to the fluid domain.")
+    elif route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
         if (route == "cd" or heating) and len(scope["entities"]["domain"]) == 2:
             if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Assign one domain as the solid Electrode.")
@@ -2242,6 +2291,13 @@ def issues(state, model, refs=None):
         items = scope["entities"][sel.level]
         require(n.meta["assignment"]["membership"] == digest([items[i-1] for i in sel.entities]),
                 "stale-selection")
+        if conjugate and fluid and n.kind.startswith("spf."):
+            excluded = [i for i in sel.entities if
+                        (i not in fluid if sel.level == "domain" else
+                         not fluid.intersection(items[i-1]["up"]))]
+            if excluded:
+                issue(f"{n.label} must act on the fluid domain.", "outside-fluid-domain", node=n,
+                      field="selection", selection=dict(level=sel.level, entities=excluded))
         if kind_of(n) in ("local.size", "mesh.distribution"):
             continue  # Combined by the native Gmsh minimum field.
         kinds.add(n.kind)
@@ -2268,7 +2324,8 @@ def issues(state, model, refs=None):
         i = item["number"]
         node = assigned.get(i)
         values = node.get("values") if node else {}
-        missing = [k for k in required if not values.get(k)]
+        missing = [k for k in required if not values.get(k) and
+                   not (conjugate and k == "mu" and i not in fluid)]
         if missing:
             issue(f"Domain {i} needs {', '.join(missing)}", "missing-material-property", node=node,
                   field=missing[0], command=None if node else "library",
@@ -2974,7 +3031,11 @@ def inspect(state, model, db):
             available += tuple(k for k in INTERFACES if k not in interfaces and compatible(interfaces + [k]))
     if view.get("flow") == "rans" or foam_study(model):
         available = tuple(k for k in available if k in interfaces)
-    presets = material_presets(interfaces)
+    conjugate = conjugate_heat(comp)
+    fluid = set(conjugate.selection.entities) if conjugate and conjugate.meta.get("assignment") else set()
+    if fluid:
+        view["fluid_domains"] = sorted(fluid)
+    presets = material_presets(interfaces, bool(conjugate))
     view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
@@ -3061,7 +3122,7 @@ def inspect(state, model, db):
     elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "2Daxi", "3D"):
         create = []
     view.update(interfaces=create, interfacePairs=interface_pairs(model, create), rows=[], assignments=[], defaults={
-        ids[n.tag]: dict(label="Fluid heat transport" if n.kind == "ht.solid" and "spf" in interfaces else n.label, description=(
+        ids[n.tag]: dict(label=modeling.displayed_label(n), description=(
             "Domains with a prescribed fluid velocity include convective heat transport. Remaining domains use solid conduction."
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
             "The symmetry axis is natural. Other exterior edges have zero azimuthal vector potential."
@@ -3070,6 +3131,8 @@ def inspect(state, model, db):
             if turbulent(comp) and n.kind == "spf.wall" else
             "RANS k-epsilon uses the fluid density and dynamic viscosity with the standard turbulent viscosity model."
             if turbulent(comp) and n.kind == "spf.fp" else
+            "All domains conduct heat. Nonisothermal Flow supplies convection only on the selected fluid domain."
+            if n.kind == "ht.solid" and conjugate else
             "Thermal conductivity, density and heat capacity come from the fluid material. Nonisothermal Flow supplies the velocity."
             if n.kind == "ht.solid" and "spf" in interfaces else
             "Saint Venant–Kirchhoff elasticity uses Green–Lagrange strain with the assigned Young’s modulus and Poisson’s ratio."
@@ -3082,6 +3145,9 @@ def inspect(state, model, db):
     except Error as exc:
         view["diagnostics"].append(exc.code)
         return view
+    if fluid:
+        view["fluid_boundaries"] = [face["number"] for face in scope["entities"]["boundary"]
+                                    if len(face["up"]) == 1 and fluid.intersection(face["up"])]
     key = None
     try:
         key = mesh_key(state, model)
@@ -3175,7 +3241,9 @@ def inspect(state, model, db):
         if n.kind in NATURAL and n.meta.get("default"):
             explicit = {i for bc in n.parent.children if bc.kind in BOUNDARY and bc.kind != "acpr.efc" and bc.meta.get("assignment")
                         for i in bc.selection.entities}
-            effective = [i for i in exterior if i not in explicit]
+            available = ([face["number"] for face in scope["entities"]["boundary"]
+                          if fluid.intersection(face["up"])] if n.kind == "spf.wall" and fluid else exterior)
+            effective = [i for i in available if i not in explicit]
         if n.kind == "func.interp" and n.tag in facts:
             xs, ys, _, _ = definitions.points(n, modeling.parameters(model))
             facts[n.tag]["knots"] = dict(x=list(xs), y=list(ys), x_unit=facts[n.tag]["argument"],

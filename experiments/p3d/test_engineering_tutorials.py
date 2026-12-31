@@ -796,6 +796,51 @@ def test_cyclone(tmp_path):
         verify_cyclone(editor, job)
 
 
+def verify_conjugate_plate(editor, job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    data = {f["name"]: f for f in result["fields"]}
+    fluid, = data["velocity"]["regions"]
+    assert len(data["temperature"]["regions"]) >= 2
+    assert data["pressure"]["regions"] == [fluid]
+    assert data["velocity"]["layout"] == "Elmer fluid domain"
+    t = data["temperature"]
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  field="temperature", name="temperature", derived=False, mesh=t["mesh"], checksum=t["hash"])
+    rows = editor.science()["rows"]
+    sets = {row["kind"]: row["selection"]["entities"] for row in rows
+            if row["kind"] in ("spf.inlet", "spf.outlet", "ht.heatflux")}
+
+    def integral(kind):
+        return editor.call("evaluate-analysis", spec=dict(kind="integral", level="boundary",
+                           entities=sets[kind], source=source, revolved=False))
+
+    inlet, outlet = (integral(kind)["port"] for kind in ("spf.inlet", "spf.outlet"))
+    assert inlet["mixed_K"] == pytest.approx(300, abs=1e-6)
+    assert outlet["mixed_K"] == pytest.approx(300.88, abs=.05)
+    assert outlet["outward_m3_s"] == pytest.approx(-inlet["outward_m3_s"], rel=.002)
+    carried = 998.2 * 4182 * outlet["outward_m3_s"] * (outlet["mixed_K"] - inlet["mixed_K"])
+    reaction = result["thermal_reaction"]
+    assert reaction["boundaries"] == sets["spf.inlet"]
+    assert .65 < reaction["outward_W"] < .84
+    assert carried + reaction["outward_W"] == pytest.approx(1800 * integral("ht.heatflux")["measure"], rel=.02)
+    path = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=81,
+                       start_m=[.018,.003,-.002], end_m=[.018,.003,.004]))["primary"]
+    assert len([r for r in path["samples"] if r["value"] is not None]) == 81
+    assert path["samples"][0]["value"] > path["samples"][-1]["value"] + 1.5
+
+
+def test_conjugate_plate(tmp_path):
+    with Service.blank(tmp_path / "conjugate-plate") as service:
+        author(service, "conjugate-plate")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        assert mesh["result"]["stats"]["min_quality"] > .1
+        job = run_job(editor, "compute", study=view["study"], mesh=mesh["run"])
+        verify_conjugate_plate(editor, job)
+
+
 def verify_twin_driver(editor, job):
     frames = job["result"]["series"]
     frame = frames[-1]
