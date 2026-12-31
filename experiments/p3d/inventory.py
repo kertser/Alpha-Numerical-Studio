@@ -1086,6 +1086,22 @@ def record_section_flow(rows):
         limitation="Stationary velocity in a plane. Acoustic pressure at finite distance. General spatial vectors remain open.")
 
 
+def record_spatial_streamlines(rows):
+    row = rows["node:plot.streamline"]
+    row["ui"] += " and Results > Fields & probes > Velocity > Spatial streamlines"
+    row["implementation"] += ["studio/engineering/streamlines.py", "studio/core/particles.py",
+                              "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts"]
+    row["scientific"] += (" and tests/test_particles.py::test_signed_arc_length_separates_snapshot_speed_from_distance"
+                          " and experiments/p3d/test_engineering_tutorials.py::verify_bend")
+    row["interaction"] += (" and experiments/p3d/design-review/spatial-duct-streamlines.png"
+                           " and experiments/p3d/design-review/spatial-streamline-analysis.png")
+    row["limitation"] = ("In-plane paths use the projected field on linearized triangles. Spatial curves integrate the "
+                         "direction of one sealed stationary or transient snapshot on fixed Cartesian tetrahedra in one "
+                         "fluid domain. Includes OpenFOAM nodal reconstruction. One point or up to eight line seeds, "
+                         "with both directions, length caps and boundary stops. Native cell-centred, moving and scoped "
+                         "multiregion paths and tube rendering remain open.")
+
+
 def record_scattering_sphere(rows):
     for prefix in ("node:", "feature:"):
         for name in ("acpr.swr", "acpr.efc"):
@@ -2058,6 +2074,7 @@ def inventory(main, extended, baseline):
     record_grid_exposure(ledger["rows"])
     record_scattering_sphere(ledger["rows"])
     record_section_flow(ledger["rows"])
+    record_spatial_streamlines(ledger["rows"])
     record_velocity_gradients(ledger["rows"])
     record_cell_sections(ledger["rows"])
     record_meridian_flow(ledger["rows"])

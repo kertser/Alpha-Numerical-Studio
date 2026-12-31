@@ -300,6 +300,15 @@ export type NodeLocation = {
   principal_axis?: [number, number, number] | null
 }
 export type ParticlePath = { reveal?: boolean; run: string; particle: number; points: number[][]; sample: number }
+export type StreamlineOverlay = {
+  source: Pick<FieldSource, 'run' | 'artifact' | 'field_hash'> & { frame: number }
+  hash: string; active: number; sample: number; paths: number[][][]; seeds: number[][]
+}
+export function matchesStreamlines(overlay?: StreamlineOverlay, source?: FieldSource | null) {
+  return !!overlay && !!source && overlay.source.run === source.run &&
+    overlay.source.artifact === source.artifact && overlay.source.field_hash === source.field_hash &&
+    overlay.source.frame === source.quantity.frame && !source.difference
+}
 export type Style = {
   flow?: import('./flowLines').FlowStyle
   volumeStyle?: VolumeStyle
@@ -325,6 +334,7 @@ export type Style = {
   symbolsThrough?: boolean
   nodeLocation?: NodeLocation
   particlePath?: ParticlePath
+  streamlines?: StreamlineOverlay
   highlight?: 'face' | 'curve' | 'point'
   visible: boolean
   edges: boolean
@@ -376,6 +386,8 @@ export type Frame = {
   highlights: number
   symbolCount?: number
   pathPoints?: number
+  streamlineCount?: number
+  streamlineSample?: number
   lineStart?: { xyz_m: [number, number, number]; cursor?: [number, number] }
   surfaceProbe?: import('./selection').SurfaceSample & { cursor?: [number, number] }
   nodeCursor?: [number, number, number]

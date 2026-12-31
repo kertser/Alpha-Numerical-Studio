@@ -981,8 +981,19 @@ class ParticleAnalysis(Record):
     release: ParticleRelease | InletRelease | SpatialRelease
 
 
+class StreamlineAnalysis(Record):
+    kind: Literal["streamlines"]
+    source: AnalysisField
+    start_m: Point3
+    end_m: Point3 | None = None
+    count: Annotated[int, Field(ge=2, le=8)] = 5
+    maximum_length_m: Annotated[Number, Field(gt=0, le=1e9)]
+    direction: Literal["both", "forward", "backward"] = "both"
+
+
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
-                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis,
+                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
+                         StreamlineAnalysis,
                          Field(discriminator="kind")]
 
 

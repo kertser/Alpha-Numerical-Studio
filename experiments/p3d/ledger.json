@@ -8015,9 +8015,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Results > Velocity and Results > Cut plane > In-plane velocity",
-   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity and experiments/p3b2/test_projection.py",
-   "interaction": "experiments/p3d/design-review/streamlines.png and experiments/p3d/design-review/overlay-restore.png and experiments/p3d/design-review/mixer-section.png",
+   "ui": "Results > Velocity and Results > Cut plane > In-plane velocity and Results > Fields & probes > Velocity > Spatial streamlines",
+   "scientific": "web/src/flowLines.test.mjs and experiments/p3d/test_engineering_tutorials.py::verify_velocity and experiments/p3b2/test_projection.py and tests/test_particles.py::test_signed_arc_length_separates_snapshot_speed_from_distance and experiments/p3d/test_engineering_tutorials.py::verify_bend",
+   "interaction": "experiments/p3d/design-review/streamlines.png and experiments/p3d/design-review/overlay-restore.png and experiments/p3d/design-review/mixer-section.png and experiments/p3d/design-review/spatial-duct-streamlines.png and experiments/p3d/design-review/spatial-streamline-analysis.png",
    "implementation": [
     "web/scene.py",
     "web/src/flowLines.ts",
@@ -8026,9 +8026,13 @@
     "studio/engineering/plots.py",
     "web/src/ProjectPlot.tsx",
     "web/projections.py",
-    "web/src/PlotControls.tsx"
+    "web/src/PlotControls.tsx",
+    "studio/engineering/streamlines.py",
+    "studio/core/particles.py",
+    "web/src/AnalysisWorkbench.tsx",
+    "web/src/analysisReport.ts"
    ],
-   "limitation": "Stationary planar or projected velocity on an arbitrary 3D cut. Linearized triangles. No spatial, transient or cell-field streamlines."
+   "limitation": "In-plane paths use the projected field on linearized triangles. Spatial curves integrate the direction of one sealed stationary or transient snapshot on fixed Cartesian tetrahedra in one fluid domain. Includes OpenFOAM nodal reconstruction. One point or up to eight line seeds, with both directions, length caps and boundary stops. Native cell-centred, moving and scoped multiregion paths and tube rendering remain open."
   },
   "node:plot.mesh": {
    "main": {

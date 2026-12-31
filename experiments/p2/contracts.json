@@ -4051,6 +4051,7 @@
               "particle-trace": "#/$defs/ParticleAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
+              "streamlines": "#/$defs/StreamlineAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
             },
@@ -4089,6 +4090,9 @@
             },
             {
               "$ref": "#/$defs/DifferenceAnalysis"
+            },
+            {
+              "$ref": "#/$defs/StreamlineAnalysis"
             }
           ],
           "title": "Spec"
@@ -10129,6 +10133,7 @@
               "particle-trace": "#/$defs/ParticleAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
+              "streamlines": "#/$defs/StreamlineAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
             },
@@ -10167,6 +10172,9 @@
             },
             {
               "$ref": "#/$defs/DifferenceAnalysis"
+            },
+            {
+              "$ref": "#/$defs/StreamlineAnalysis"
             }
           ],
           "title": "Spec"
@@ -11350,6 +11358,101 @@
         "key"
       ],
       "title": "Stop",
+      "type": "object"
+    },
+    "StreamlineAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": 5,
+          "maximum": 8,
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "direction": {
+          "default": "both",
+          "enum": [
+            "both",
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "end_m": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": -1000000000.0,
+                "le": 1000000000.0
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End M"
+        },
+        "kind": {
+          "const": "streamlines",
+          "title": "Kind",
+          "type": "string"
+        },
+        "maximum_length_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "le": 1000000000.0,
+          "title": "Maximum Length M"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisField"
+        },
+        "start_m": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "ge": -1000000000.0,
+            "le": 1000000000.0
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Start M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "start_m",
+        "maximum_length_m"
+      ],
+      "title": "StreamlineAnalysis",
       "type": "object"
     },
     "Submit": {

@@ -1,5 +1,5 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisRun, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
@@ -7,7 +7,7 @@ import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 import type { Tracking } from './ParticleResults'
 
 export type AnalysisSpec = IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
-  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
@@ -167,6 +167,7 @@ export type AnalysisReport =
   | DirectivityReport
   | NodeDistributionReport
   | DifferenceReport
+  | StreamlineReport
   | WallAnalysisReport
   | ParticleAnalysisReport
   | { kind: 'magnetic-force'; source: FieldSource; method: string; domains: number[]; air_domains: number[];
@@ -184,6 +185,12 @@ export type AnalysisReport =
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
       coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
+
+export type StreamlineReport = {
+  kind: 'streamlines'; source: FieldSource; method: string; streamline_hash: string
+  lines: { seed: number; samples: { distance_m: number; xyz_m: number[]; speed_m_s: number }[]
+    stops: { direction: 'backward' | 'forward'; status: string; boundary: number | null }[] }[]
+}
 
 type Value = string | number | null | undefined
 export type AnalysisFigure = { png: string; label: string; legend: { label: string; colour: string; pattern: string }[] }
@@ -220,6 +227,12 @@ function formulaCells(expression?: NodalExpression) {
 }
 
 export function resultTable(report: AnalysisReport): { headings: string[]; rows: Value[][] } {
+  if (report.kind === 'streamlines') return {
+    headings: ['Seed', 'Signed arc length (m)', 'X (m)', 'Y (m)', 'Z (m)', 'Speed (m/s)'],
+    rows: report.lines.flatMap(line => line.samples.map(point => [
+      line.seed, point.distance_m, ...point.xyz_m, point.speed_m_s,
+    ])),
+  }
   if (report.kind === 'field-difference') {
     const unit = report.source.quantity.unit
     return { headings: ['Extremum', 'Node', 'X (m)', 'Y (m)', 'Z (m)', `A (${unit})`, `B (${unit})`, `B − A (${unit})`],
@@ -387,7 +400,7 @@ function sources(report: AnalysisReport) {
   if (report.kind === 'field-difference') return [report.source, report.reference]
   if (report.kind === 'photochemistry' || report.kind === 'detector' || report.kind === 'wall') return []
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' || report.kind === 'integral' ||
-      report.kind === 'magnetic-force' || report.kind === 'particle-trace') return [report.source]
+      report.kind === 'magnetic-force' || report.kind === 'particle-trace' || report.kind === 'streamlines') return [report.source]
   return report.kind === 'cells' ? [report.cells.source] : [report.primary.source, report.reference?.source]
 }
 
@@ -401,7 +414,7 @@ function method(report: AnalysisReport) {
     ' m².' : 'Grid mean ' + report.mean_mol_m3 + ' mol/m³.'].join(' ')
   if (report.kind === 'directivity' || report.kind === 'distribution' || report.kind === 'series' ||
       report.kind === 'integral' || report.kind === 'wall' || report.kind === 'magnetic-force' ||
-      report.kind === 'particle-trace') return report.method
+      report.kind === 'particle-trace' || report.kind === 'streamlines') return report.method
   return report.kind === 'cells' ? report.cells.method : [report.primary.method, report.comparison_method].filter(Boolean).join(' · ')
 }
 
@@ -471,7 +484,8 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     }).join('') + '</ul>' : '') + '</figure>').join('')
   const table = htmlTable('Numerical data', headings, rows)
   const difference = report.kind === 'field-difference'
-    ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>` : ''
+    ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>`
+    : report.kind === 'streamlines' ? `<p>Streamline SHA-256 <code>${escape(report.streamline_hash)}</code></p>` : ''
   const body = `<p>${escape(method(report))}</p>${figure}${summary}${table}` +
     `<h2>Source</h2><ul>${provenance}</ul>${difference}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
@@ -584,6 +598,11 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     if (report.kind === 'field-difference') {
       origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
       values.push(report.source.mesh_hash, report.difference_hash, report.count)
+    }
+    if (report.kind === 'streamlines') {
+      origin.push('Native velocity SHA-256', 'Mesh SHA-256', 'Streamline SHA-256', 'Terminations', 'Query JSON')
+      values.push(report.source.evaluation?.checksum, report.source.mesh_hash, report.streamline_hash,
+        JSON.stringify(report.lines.map(line => line.stops)), JSON.stringify(spec))
     }
     if (report.kind === 'profile') {
       if (report.primary.drop && report.reference?.drop) {

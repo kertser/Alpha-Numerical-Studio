@@ -7,7 +7,7 @@ import { ArchivedReport } from './ArchivedReport'
 import { EngineeringField, PropertyEditor, PropertyHeader } from './EngineeringForm'
 import { AnalysisWorkbench, type AnalysisDraft, type AnalysisBookmark } from './AnalysisWorkbench'
 import { projectCommands, identityAction } from './CadCommands'
-import { useMemo, useEffect, useRef, useState } from 'react'
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react'
 import {
   Thermometer,
   FolderOpen,
@@ -63,7 +63,7 @@ import { uploadCad } from './cadUpload'
 import { readFieldPreferences, type FieldPreferences } from './fieldCatalogue'
 import type { DoseView } from './particleDistribution'
 import type { DoseSelection } from './ParticleDose'
-import type { ParticlePath, NodeLocation } from './scene'
+import { matchesStreamlines, type ParticlePath, type NodeLocation, type StreamlineOverlay } from './scene'
 import { RepairViewport, type CaseRepair, type CaseReview } from './SweepRepair'
 import type { FlowDraft } from './FlowBackend'
 import {
@@ -271,6 +271,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const [doseSelection, chooseDose] = useState<DoseSelection>({ flow: '', optical: '' })
   const [locator, locate] = useState<{ layer: Layer; point: NodeLocation }>()
   const [particlePath, showParticlePath] = useState<ParticlePath>()
+  const [streamlines, showStreamlines] = useState<StreamlineOverlay>()
+  const clearStreamlines = useCallback(() => showStreamlines(undefined), [])
   const [caseDrafts, setCaseDrafts] = useState<Record<string, CaseRepair>>({})
   const [caseRun, setCaseRun] = useState<string>()
   const caseRepair = caseRun ? caseDrafts[caseRun] : undefined
@@ -284,6 +286,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     if (!view.layer.run) return
     inspectRun(view.layer.run)
     showParticlePath(undefined)
+    clearStreamlines()
     locate(undefined)
     saveResult(view)
     showAsset(view.layer)
@@ -4513,6 +4516,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       openSavedPlot={openSavedPlot}
       savedPlotChanged={() => refreshPlots(value => value + 1)}
       particlePath={particlePath?.run === asset.run ? particlePath : undefined}
+      streamlines={matchesStreamlines(streamlines, asset.source) ? streamlines : undefined}
       nodeLocation={locator?.layer === asset ? locator.point : undefined}
       onAnalyze={openAnalysis}
       clearLocation={() => locate(undefined)}
@@ -5106,6 +5110,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   initial={analysis} remember={rememberAnalysisBookmark} onSaved={() => refreshAnalyses(value => value+1)}
                   visible={analysisDock.visible && !parkedAnalysis && !layout.hidden.includes('data')}
                   particlePath={particlePath}
+                  clearStreamlines={clearStreamlines}
+                  inspectStreamline={(hash, active, sample) => showStreamlines(current =>
+                    current?.hash === hash ? {...current, active, sample} : current)}
                   previewParticle={(source, path) => {
                     showParticlePath(path)
                     if (!path) return
@@ -5114,9 +5121,15 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       run: source.run, artifact: source.artifact, source })
                     if (path.reveal) activate('view')
                   }}
-                  showFrame={(source) => {
+                  showFrame={(source, overlay) => {
                   if (scientific?.area !== 'Results' && !route({ area: 'Results' })) return
                   inspectRun(source.run)
+                  showStreamlines(overlay)
+                  if (overlay) {
+                    showParticlePath(undefined)
+                    locate(undefined)
+                    if (!matchesStreamlines(streamlines, source)) visitPlot(current => current + 1)
+                  }
                   showAsset({ project: client.project, revision: source.revision, run: source.run,
                     artifact: source.artifact, source })
                   activate('view')

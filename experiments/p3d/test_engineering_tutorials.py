@@ -952,6 +952,24 @@ def verify_bend(editor, run, revision):
     assert replay["velocity_frames"] == [
         dict(frame=0, hash=next(row["hash"] for row in result["fields"] if row["name"] == "velocity"))
     ]
+    velocity = next(row for row in result["fields"] if row["name"] == "velocity")
+    flow = dict(kind="streamlines", source=dict(source, mesh=velocity["mesh"], field="velocity",
+                checksum=velocity["hash"], name="Magnitude", derived=True), maximum_length_m=.06,
+                count=3, start_m=new_release["first"], end_m=new_release["last"])
+    spatial = editor.call("evaluate-analysis", spec=flow)
+    assert spatial["source"]["evaluation"]["checksum"] == velocity["hash"]
+    address = {k: v for k, v in flow["source"].items() if k not in ("name", "derived")}
+    assert spatial["source"] == editor.call("nodal-statistics", **address)["statistics"]["Magnitude"]["source"]
+    for streamline in spatial["lines"]:
+        points = streamline["samples"]
+        arc = np.array([point["distance_m"] for point in points])
+        assert sum(arc == 0) == 1 and np.all(np.diff(arc) > 0)
+        assert points[0]["xyz_m"][0] == pytest.approx(0, abs=1e-8)
+        assert points[-1]["xyz_m"][0] == pytest.approx(.036)
+        assert all(stop["status"] == "exterior" for stop in streamline["stops"])
+        assert "time_s" not in points[0]
+    with pytest.raises(Error, match="streamline-seed"):
+        editor.call("evaluate-analysis", spec=dict(flow, start_m=[1., 1., 1.], end_m=None))
     with pytest.raises(Error, match="analysis-source-changed"):
         editor.call("evaluate-analysis", spec=dict(spec, source=dict(source, artifact="0"*64)))
     with pytest.raises(Error, match="step-limit"):

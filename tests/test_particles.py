@@ -206,6 +206,24 @@ def test_3d_uniform_and_motion_sampling():
     assert len(r.positions_at(2)[0]) == 0
 
 
+def test_signed_arc_length_separates_snapshot_speed_from_distance():
+    grid = pv.ImageData(dimensions=(6, 6, 6), spacing=(0.2, 0.2, 0.2)).cast_to_unstructured_grid()
+    velocity = np.column_stack((2 + 3 * grid.points[:, 0], np.zeros((grid.n_points, 2))))
+    field = MeshField(grid, lambda i: velocity)
+    seed = Release([[.35, .5, .5]])
+    settings = TrackingSettings(max_time=.4, max_step=.075)
+    forward = trace(field, seed, settings, arc_direction=1).trajectories[0]
+    backward = trace(field, seed, settings, arc_direction=-1).trajectories[0]
+    assert forward.status == "max_time" and backward.status == "open_boundary"
+    for arm, sign, length in ((forward, 1, .4), (backward, -1, .35)):
+        assert arm.path_length[-1] == pytest.approx(length, abs=1e-8)
+        np.testing.assert_allclose(arm.position[:, 0], .35 + sign * arm.path_length, atol=1e-8)
+        np.testing.assert_allclose(arm.velocity[:, 0], 2 + 3 * arm.position[:, 0], atol=1e-7)
+        np.testing.assert_allclose(arm.position[:, 1:], .5, atol=1e-9)
+    with pytest.raises(ValueError, match="frozen passive"):
+        trace(MeshField(grid, lambda i: velocity, times=(0., .1)), seed, settings, arc_direction=1)
+
+
 def test_3d_flux_release_and_quadratic_tetrahedron():
     grid = pv.ImageData(dimensions=(3, 3, 3), spacing=(0.5, 0.5, 0.5)).cast_to_unstructured_grid()
     load = lambda i: np.tile([1, 0, 0], (grid.n_points, 1))

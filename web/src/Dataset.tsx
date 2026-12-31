@@ -387,7 +387,7 @@ function Locations({
     if (plotted?.field === field.name && plotted.checksum === field.hash && (statistics?.[plotted.name] || choices?.includes(plotted.name)))
       select(plotted.name)
   }, [plotted?.field, plotted?.checksum, plotted?.name, field.hash, field.name, !!choices])
-  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference') {
+  async function evaluate(action?: 'line' | 'arc' | 'plot' | 'difference' | 'streamlines') {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -406,6 +406,9 @@ function Locations({
       setBounds(result.bounds_m)
       if (action === 'plot') plot(result.statistics[name].source)
       else if (action === 'difference') openDifference(name, result.statistics[name])
+      else if (action === 'streamlines') {
+        if (result.bounds_m) openStreamlines(result.bounds_m)
+      }
       else if (action && result.bounds_m) {
         openProfile(action, result.bounds_m, name, result.statistics[name])
       }
@@ -447,6 +450,20 @@ function Locations({
         checksum: field.hash, field: field.name, frame: field.axes ? field.frame : undefined,
         name, derived: measurement.derived } } })
   }
+  function openStreamlines(extent: FieldBounds) {
+    const line = profileLocation(extent, 'line')
+    if (!line?.end_m) return fail('Choose a velocity field with a nonzero spatial extent.')
+    const start = line.start_m.map((value, i) => (value + line.end_m![i]) / 2) as typeof line.start_m
+    onAnalyze?.({ title: 'Spatial streamlines', spec: {
+      kind: 'streamlines', start_m: start, maximum_length_m: Math.hypot(...line.end_m.map((value, i) => value - line.start_m[i])),
+      source: { run, artifact, revision, mesh: field.mesh, checksum: field.hash, field: field.name,
+        frame: field.axes ? field.frame : undefined, name: 'Magnitude', derived: true },
+    } })
+  }
+  const canStream = onAnalyze && field.name === 'velocity' && field.dimension === 3 && field.coordinates === 'Cartesian' &&
+    field.association === 'point' && field.regions?.length === 1 && !field.layout?.startsWith('Elmer fluid domain') &&
+    dataset?.quantity.configuration === 'undeformed' &&
+    (dataset.quantity.study === 'stationary' || dataset.quantity.study === 'time')
   const names = statistics ? Object.keys(statistics) : choices
   const metric = statistics?.[selected]
   const canCompare = dataset?.quantity.configuration === 'undeformed' &&
@@ -566,6 +583,8 @@ function Locations({
         </button>
         </div>
       )}
+      {canStream && <button type="button" disabled={busy}
+        onClick={() => bounds ? openStreamlines(bounds) : void evaluate('streamlines')}>Spatial streamlines…</button>}
       {onAnalyze && (!statistics || bounds) && (
         <div className="engineering-actions">
           {(['line', 'arc'] as const).map((shape) => (

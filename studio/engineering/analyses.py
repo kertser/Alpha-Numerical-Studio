@@ -5,8 +5,8 @@ import time
 
 import numpy as np
 
-from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, thermal
-from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, ThermalReactionAnalysis, WallAnalysis,
+from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, streamlines, thermal
+from .contracts import (AnalysisField, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, StreamlineAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -249,7 +249,10 @@ def inputs(db, spec, project):
             require(spec.view.index < len(spec.expressions) and (spec.view.through_cell is None or
                     spec.view.through_cell < primary[0]["foam"]["cells"]), "invalid-cell-selection")
         return primary[:2], None
-    _, record = descriptor(primary[0], spec.source)
+    source, record = descriptor(primary[0], spec.source)
+    if isinstance(spec, StreamlineAnalysis):
+        streamlines.validate(spec, source, record)
+        return primary[:2], None
     if isinstance(spec, DistributionAnalysis):
         require(record["association"] == "point" and record["unit"] == spec.unit, "field-mismatch")
         return primary[:2], None
@@ -376,6 +379,8 @@ def difference(spec, project, primary, reference):
 def evaluate(spec, project, primary, reference):
     if isinstance(spec, DifferenceAnalysis):
         return difference(spec, project, primary, reference)[2]
+    if isinstance(spec, StreamlineAnalysis):
+        return streamlines.evaluate(spec, project, *primary)
     if isinstance(spec, ParticleAnalysis):
         result, blob, model, release, velocities = primary
         with fields.solution_archive(blob, result["source"]) as solution:

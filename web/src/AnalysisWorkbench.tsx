@@ -20,14 +20,14 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
 import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
-  type SeriesReport } from './analysisReport'
-import { fieldTitle, type FieldSource, type ParticlePath } from './scene'
+  type SeriesReport, type StreamlineReport } from './analysisReport'
+import { fieldTitle, type FieldSource, type ParticlePath, type StreamlineOverlay } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
 import './analysis-workbench.css'
 
@@ -56,6 +56,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle:
 
 function analysisName(spec: DraftSpec) {
   if (spec.kind === 'field-difference') return 'Field difference'
+  if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'thermal-reaction') return 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return 'Nodal distribution'
@@ -150,6 +151,10 @@ function failureText(reason: unknown) {
     'duplicate-probe': 'Two probes share coordinates. Edit or remove one of them.',
     'stale-analysis': 'This analysis changed in another window. Reload the saved list.',
     'coincident-profile-endpoints': 'Choose different endpoints for the profile.',
+    'streamline-source': 'Choose a fixed Cartesian 3D velocity field on a supported tetrahedral mesh.',
+    'streamline-seed': 'Place every seed inside the fluid mesh. Move the point or shorten the seed line.',
+    'streamline-seed-line': 'Choose different endpoints for the seed line.',
+    'streamline-length': 'Choose a length between one millionth and ten times the mesh diagonal.',
   } as Record<string, string>)[code || ''] || explain(reason)
 }
 
@@ -371,12 +376,18 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
   )
 }
 
-export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved, particlePath, previewParticle }: {
+type ShowFrame = (source: FieldSource, streamlines?: StreamlineOverlay) => void
+type InspectStreamline = (hash: string, track: number, sample: number) => void
+
+export function AnalysisWorkbench({ client, incoming, showFrame, initial, visible, remember, onSaved, particlePath, previewParticle,
+  inspectStreamline, clearStreamlines }: {
   onSaved?: () => void
-  client: Client; incoming?: AnalysisDraft; showFrame: (source: FieldSource) => void
+  client: Client; incoming?: AnalysisDraft; showFrame: ShowFrame
   initial?: AnalysisBookmark; visible: boolean; remember: (bookmark?: AnalysisBookmark, persist?: boolean) => void | Promise<unknown>
   particlePath?: ParticlePath
   previewParticle?: (source: FieldSource, path?: ParticlePath) => void
+  inspectStreamline: InspectStreamline
+  clearStreamlines: () => void
 }) {
   const restore = useRef(initial)
   const [index, list] = useState<SavedAnalysis[]>()
@@ -647,7 +658,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
-  const displayField = (lines ?? difference)?.source
+  const displayField = (lines ?? difference ?? (input?.spec.kind === 'streamlines' ? input.spec : undefined))?.source
   const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
     input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
@@ -657,6 +668,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
     if (report?.kind !== 'particle-trace') return
     return () => previewParticle?.(report.source)
   }, [report])
+  useEffect(() => {
+    if (report?.kind === 'streamlines') return clearStreamlines
+  }, [report, clearStreamlines])
   const emptySelection = difference ? !difference.reference : input?.spec.kind === 'foam-flow' ? !input.spec.boundaries.length
     : input?.spec.kind === 'integral' && (input.spec.level === 'boundary' || input.spec.magnetic_force === true) && !input.spec.entities.length
   const exportable = input && validated(input.spec)
@@ -735,6 +749,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     onClick={() => findReferences(fieldKey, olderRun)}>Find older comparison solutions</button>}
                   {referenceIssue && <small>{referenceIssue}</small>}
                 </> : input.spec.kind === 'distribution' ? <DistributionForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'streamlines' ? <StreamlineForm key={epoch} spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
@@ -810,6 +825,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
             {report && exportable && (
               <div ref={answer} className="analysis-report" tabIndex={-1}>
                 <ReportView key={epoch} report={report} showFrame={showFrame}
+                  inspectStreamline={inspectStreamline}
                   particlePath={particlePath} previewParticle={previewParticle}
                   cells={report.kind === 'cells' && exportable.kind === 'cells' &&
                     <CellMap report={report.cells} busy={busy} view={exportable.view} update={view => {
@@ -924,6 +940,101 @@ function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; cha
   </EngineeringField>
 }
 
+function StreamlineForm({spec, change}: {spec: StreamlineAnalysis; change: (spec: StreamlineAnalysis) => void}) {
+  const { unit, control } = useCoordinateUnit(true)
+  return <>
+    {control}
+    <EngineeringField label="Seed arrangement" hint="Line seeds are centred in equal segments. Place all seeds inside the fluid.">
+      <select value={spec.end_m ? 'line' : 'point'} onChange={event =>
+        change({...spec, end_m: event.target.value === 'line' ? [...spec.start_m] : undefined})}>
+        <option value="point">One point</option>
+        <option value="line">A line of seeds</option>
+      </select>
+    </EngineeringField>
+    <Position name={spec.end_m ? 'Line start' : 'Seed point'} point={spec.start_m} unit={unit}
+      change={start_m => change({...spec, start_m})} />
+    {spec.end_m && <>
+      <Position name="Line end" point={spec.end_m} unit={unit} change={end_m => change({...spec, end_m})} />
+      <EngineeringField label="Number of seeds">
+        <input type="number" min={2} max={8} step={1} required defaultValue={spec.count ?? 5}
+          onChange={event => change({...spec, count: event.target.valueAsNumber})} />
+      </EngineeringField>
+    </>}
+    <EngineeringField label="Trace direction" hint="Direction relative to the local velocity. Both directions start from each seed.">
+      <select value={spec.direction ?? 'both'} onChange={event =>
+        change({...spec, direction: event.target.value as StreamlineAnalysis['direction']})}>
+        <option value="both">Both</option>
+        <option value="forward">Forward</option>
+        <option value="backward">Backward</option>
+      </select>
+    </EngineeringField>
+    <EngineeringField label={`Maximum length per direction (${unit})`}>
+      <input key={unit} type="number" inputMode="decimal" step="any" required
+        defaultValue={Number.isFinite(spec.maximum_length_m) ? lengthValue(spec.maximum_length_m, unit) : ''}
+        onChange={event => change({...spec, maximum_length_m: lengthValue(event.target.valueAsNumber, unit, true)})} />
+    </EngineeringField>
+  </>
+}
+
+function StreamlineResult({ report, showFrame, exports, inspect }: {
+  report: StreamlineReport; showFrame?: ShowFrame; exports: ReactNode; inspect?: InspectStreamline
+}) {
+  const seedSample = (index: number) => report.lines[index].samples.findIndex(point => point.distance_m === 0)
+  const [track, selectTrack] = useState(0)
+  const [sample, selectSample] = useState(() => seedSample(0))
+  const [tableOpen, setTableOpen] = useState(false)
+  const line = report.lines[track]
+  const time = report.source.quantity
+  const selected = line.samples[sample]
+  const peak = Math.max(...line.samples.map(point => Math.abs(point.distance_m)))
+  const [unit, factor] = peak > 0 && peak < .001 ? ['µm', 1e6] : peak > 0 && peak < 1 ? ['mm', 1e3] : ['m', 1]
+  const show = () => showFrame?.(report.source, {
+    source: { run: report.source.run, artifact: report.source.artifact, field_hash: report.source.field_hash, frame: time.frame },
+    hash: report.streamline_hash, active: track, sample,
+    paths: report.lines.map(line => line.samples.map(point => point.xyz_m)),
+    seeds: report.lines.map(line => line.samples.find(point => point.distance_m === 0)!.xyz_m),
+  })
+  function choose(index: number, point: number) {
+    selectTrack(index)
+    selectSample(point)
+    inspect?.(report.streamline_hash, index, point)
+  }
+  return <>
+    <div className="analysis-report-header"><h3>Spatial streamlines</h3>
+      {showFrame && <button type="button" onClick={show}>Show streamlines in 3D</button>}{exports}
+    </div>
+    <details>
+      <summary>{'time_s' in time ? `Saved time ${reading(time.time_s, 's')}` : 'Stationary solution'} · Integration method</summary>
+      <p>{report.method}</p>
+    </details>
+    {report.lines.length > 1 && <EngineeringField label="Seed">
+      <select value={track} onChange={event => {
+        const index = Number(event.target.value)
+        choose(index, seedSample(index))
+      }}>
+        {report.lines.map((item, index) => <option key={item.seed} value={index}>Seed {item.seed}</option>)}
+      </select>
+    </EngineeringField>}
+    {line.samples.length > 1 && <XYChart key={track} ordinate="Speed" unit="m/s" argument="Signed arc length"
+      argumentUnit={unit} label="Speed along streamline" active={sample} select={point => choose(track, point)}
+      logarithmic={false} series={[{ label: `Seed ${line.seed}`, samples: line.samples.map(point =>
+        ({ coordinate: point.distance_m * factor, value: point.speed_m_s })) }]} />}
+    <PropertyFacts rows={[
+      ...line.stops.map(stop => [stop.direction === 'forward' ? 'Forward termination' : 'Backward termination',
+        stop.status.replaceAll('_', ' ') + (stop.boundary != null && stop.boundary > 0 ? ` · Boundary ${stop.boundary}` : '')] as [string, string]),
+      ['Selected coordinate (m)', selected.xyz_m.map(value => Number(value.toPrecision(7))).join(', ')],
+      ['Selected speed', reading(selected.speed_m_s, 'm/s')],
+    ]} />
+    <details onToggle={event => setTableOpen(event.currentTarget.open)}>
+      <summary>Numerical samples · {line.samples.length.toLocaleString()}</summary>
+      {tableOpen && <NumericalTable active={sample} choose={point => choose(track, point)} table={{
+        headings: [`Signed arc length (${unit})`, 'X (m)', 'Y (m)', 'Z (m)', 'Speed (m/s)'],
+        rows: line.samples.map(point => [point.distance_m * factor, ...point.xyz_m, point.speed_m_s]),
+      }} />}
+    </details>
+  </>
+}
+
 function integralReading(value: number, unit: string) {
   const size = Math.abs(value)
   if (size > 0 && size < 1 && ['W', 'W/m', 'W/m^2', 'C', 'C/m', 'J', 'J/m', 'J/m^3', 'A', 'A/m'].includes(unit)) {
@@ -955,20 +1066,23 @@ function savedFigures(spec: AnalysisSpec, report: AnalysisReport, signal: AbortS
 }
 
 function ReportView({ report, cells, exports, showFrame, responseView, changePlot, section, selectSection, film, selectFilm,
-  particlePath, previewParticle }: {
+  particlePath, previewParticle, inspectStreamline }: {
   cells?: ReactNode
   film?: FilmView; selectFilm: (view: FilmView) => void
   section?: SectionView; selectSection: (section?: SectionView) => void
   changePlot: (plot: 'polar' | 'angle' | 'distance') => void
   responseView: ResponseView
-  report: AnalysisReport; exports: ReactNode; showFrame: (source: FieldSource) => void
+  report: AnalysisReport; exports: ReactNode; showFrame: ShowFrame
   particlePath?: ParticlePath
   previewParticle?: (source: FieldSource, path?: ParticlePath) => void
+  inspectStreamline?: InspectStreamline
 }) {
   const view = responseView.comparison
   const [active, select] = useState(() => report.kind !== 'profile' ? 0 : Math.max(0,
     report.comparison ? report.comparison.findIndex((sample) => sample.difference !== null)
       : report.primary.samples.findIndex((sample) => sample.value !== null)))
+  if (report.kind === 'streamlines') return <StreamlineResult report={report} showFrame={exports ? showFrame : undefined}
+    exports={exports} inspect={inspectStreamline} />
   if (report.kind === 'field-difference') {
     const evaluation = report.reference.evaluation
     const source = evaluation && { ...report.source, field_hash: report.difference_hash, difference: {

@@ -4041,7 +4041,7 @@ export function AssetView({
   restore,
   save,
   openSavedPlot, savedPlotChanged,
-  particlePath, nodeLocation, clearLocation, onAnalyze,
+  particlePath, streamlines, nodeLocation, clearLocation, onAnalyze,
 }: {
   onAnalyze: (draft: AnalysisDraft) => void
   nodeLocation?: import('./scene').NodeLocation
@@ -4061,6 +4061,7 @@ export function AssetView({
   openSavedPlot: (view: ResultView) => void
   savedPlotChanged: () => void
   particlePath?: ParticlePath
+  streamlines?: import('./scene').StreamlineOverlay
 }) {
   const camera = useRef<Camera | undefined>(restore?.camera),
     epoch = useRef(0)
@@ -4279,7 +4280,8 @@ export function AssetView({
             },
           })
         } : undefined}
-        style={{ ...style, particlePath, nodeLocation:
+        style={{ ...style, particlePath, streamlines: display.cut || display.volume || display.deformation || display.mirrored
+          ? undefined : streamlines, nodeLocation:
           display.cut || display.volume || display.deformation || display.mirrored ? undefined : nodeLocation }}
         setStyle={setStyle}
         record={!!layer.source || !!display.metric}

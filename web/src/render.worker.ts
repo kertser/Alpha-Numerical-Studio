@@ -4,7 +4,7 @@ import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
 import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, fitScale, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
-import { readScene } from './scene'
+import { matchesStreamlines, readScene } from './scene'
 import { transfer, rgba, colorLimits, qualityStops } from './colors'
 import { edgeSymbolAnchors, symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
@@ -807,6 +807,69 @@ function displayPath(pixelScale: number) {
   return count
 }
 
+let streamlineActors: { selected: ReturnType<typeof layer>; context: ReturnType<typeof layer>
+  seeds: ReturnType<typeof layer>; probe: ReturnType<typeof layer> } | undefined
+let streamlineKey = '', streamlineProbeKey = ''
+function displayStreamlines(pixelScale: number) {
+  function hide() {
+    if (streamlineActors) for (const item of Object.values(streamlineActors)) item.actor.setVisibility(0)
+    main.prop.setOpacity(1)
+    return 0
+  }
+  const overlay = style.streamlines
+  if (!overlay || !matchesStreamlines(overlay, scene?.m.source) || scene?.m.cut || volume || !style.visible) return hide()
+  const key = overlay.hash + '/' + overlay.active
+  if (key !== streamlineKey) {
+    const validPoint = (point: number[]) => point.length === 3 && point.every(Number.isFinite)
+    if (!overlay.paths.length || overlay.paths.length > 8 || overlay.active < 0 || overlay.active >= overlay.paths.length ||
+        overlay.paths.length !== overlay.seeds.length || !overlay.seeds.every(validPoint) ||
+        !overlay.paths.every(path => path.length > 0 && path.length <= 2049 && path.every(validPoint))) return hide()
+    streamlineActors ??= {
+      selected: layer(false, .025, .17, .36),
+      context: layer(false, .02, .41, .48),
+      seeds: layer(false, .72, .25, .04),
+      probe: layer(false, 1, .67, .09),
+    }
+    function segments(paths: number[][][]) {
+      const coordinates: number[] = []
+      for (const path of paths) for (let i = 1; i < path.length; i++)
+        coordinates.push(...path[i - 1], ...path[i])
+      return new Float64Array(coordinates)
+    }
+    const selected = segments([overlay.paths[overlay.active]])
+    const context = segments(overlay.paths.filter((_, index) => index !== overlay.active))
+    if (selected.length) setSegments(streamlineActors.selected, selected)
+    if (context.length) setSegments(streamlineActors.context, context)
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(overlay.seeds.flat()), 3))
+    streamlineActors.seeds.mapper.setInputData(poly(Int32Array.from(overlay.seeds.keys()), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    streamlineKey = key
+  }
+  const actors = streamlineActors!
+  const probePoint = overlay.paths[overlay.active][overlay.sample]
+  const probeKey = key + '/' + overlay.sample
+  if (probePoint && probeKey !== streamlineProbeKey) {
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(probePoint), 3))
+    actors.probe.mapper.setInputData(poly(new Int32Array([0]), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    streamlineProbeKey = probeKey
+  }
+  actors.selected.prop.setLineWidth(3 * pixelScale)
+  actors.context.prop.setLineWidth(2 * pixelScale)
+  actors.seeds.prop.setPointSize(7 * pixelScale)
+  actors.probe.prop.setPointSize(8 * pixelScale)
+  actors.selected.actor.setVisibility(+(overlay.paths[overlay.active].length > 1))
+  actors.context.actor.setVisibility(+overlay.paths.some((path, index) => index !== overlay.active && path.length > 1))
+  actors.seeds.actor.setVisibility(1)
+  actors.probe.actor.setVisibility(+!!probePoint)
+  main.prop.setOpacity(.22)
+  return overlay.paths.length
+}
+
 function displaySymbols(pixelScale: number) {
   if (!scene?.m.cad || !style.visible || style.plane || !style.symbols?.length) {
     if (symbolKey) {
@@ -1032,6 +1095,7 @@ async function update(data: any) {
   }
   displaySymbols(data.pixelScale)
   const pathPoints = displayPath(data.pixelScale)
+  const streamlineCount = displayStreamlines(data.pixelScale)
   if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
     renderer.resetCameraClippingRange()
   await win.render()
@@ -1112,6 +1176,8 @@ async function update(data: any) {
     highlights: selection.length,
     symbolCount,
     pathPoints,
+    streamlineCount,
+    streamlineSample: streamlineCount && style.streamlines ? style.streamlines.sample : undefined,
     pathSelection: pathPoint && style.particlePath
       ? [style.particlePath.particle, style.particlePath.sample] : undefined,
     pathCursor: cursor && cursor[2] >= 0 && cursor[2] <= 1

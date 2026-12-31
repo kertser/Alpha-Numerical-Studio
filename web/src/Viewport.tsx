@@ -158,6 +158,7 @@ class View implements Renderer {
       this.style.symbolsThrough === style.symbolsThrough &&
       this.style.nodeLocation === style.nodeLocation &&
       this.style.particlePath === style.particlePath &&
+      this.style.streamlines === style.streamlines &&
       this.style.mode === style.mode &&
       this.style.flow === style.flow &&
       this.style.volumeStyle === style.volumeStyle &&
@@ -897,6 +898,7 @@ export function Viewport(props: Props) {
             {layer.source?.difference ? ' · Shared archived mesh' :
               layer.source?.evaluation && (layer.source.evaluation.derived ? ' · Derived at nodes' : ' · Nodal field')}
             {mode && frame?.flow === null && ' · Vector overlay unavailable on this mesh'}
+            {!!frame?.streamlineCount && ` · Spatial seeds ${frame.streamlineCount} · translucent velocity surface`}
             {mode && frame?.flow && (
               frame.flow.mode === 'arrows'
                 ? (layer.cut ? ' · In-plane · ' : ' · ') + frame.flow.count + ' arrows · peak ' + displayUnits.number(frame.flow.peak * (scene.fluxHash ? multiplier : 1)) + (' ' + (scene.fluxHash ? legendUnit : 'm/s') + ' · below 3% hidden')
@@ -1024,6 +1026,8 @@ export function Viewport(props: Props) {
           data-result-frame={loaded ? scene.source?.quantity.frame : undefined}
           data-symbol-count={frame?.symbolCount || 0}
           data-path-points={frame?.pathPoints || 0}
+          data-streamline-count={frame?.streamlineCount || 0}
+          data-streamline-sample={frame?.streamlineSample}
           key={instance}
           ref={canvas}
           data-tool={cursorMode}
