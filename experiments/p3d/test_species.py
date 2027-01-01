@@ -100,10 +100,7 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
 
         stationary = run_job(a, "compute", study=study, mesh=mesh)
         verify(stationary)
-        if dimension == "2D":
-            with pytest.raises(Error, match="incompatible-study"):
-                a.edit("change-study", study=study, kind="time")
-            return
+        assert a.science()["study_alternative"]["kind"] == "time"
         a.edit("change-study", study=study, kind="time")
         a.edit("configure-time", study=study, interval="4[s]", outputs=4, substeps=10, bdf="2")
         transient = run_job(a, "compute", study=study, mesh=mesh)

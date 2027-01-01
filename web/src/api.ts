@@ -171,6 +171,8 @@ export function explain(e: unknown) {
   if (p?.error === 'dynamic-viscosity-needs-elmer-heat')
     return 'Viscosity as a function of temperature requires Elmer laminar or Stokes flow coupled to Heat Transfer.'
   if (p?.error === 'species-interface-required') return 'Choose the dissolved species that owns this input.'
+  if (p?.error === 'remove-prescribed-mesh-motion')
+    return 'Remove prescribed mesh motion before adding computed flow to Transport of Diluted Species.'
   if (p?.error === 'independent-species-study-required')
     return 'Two independent dissolved species require a stationary or time-dependent planar or 3D Elmer study.'
   if (p?.error === 'native-cell-frame-unavailable')

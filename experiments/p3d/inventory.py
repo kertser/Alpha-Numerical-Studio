@@ -2322,6 +2322,17 @@ def record_planar_shared_species_flow(rows):
         row["interaction"] += " and experiments/p3d/design-review/planar-shared-species-flow.png"
 
 
+def record_planar_transient_species_flow(rows):
+    for key in ("node:physics.tds", "node:tds.tp", "feature:tds.tp", "node:physics.spf", "node:study.time"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Stationary planar Elmer flow also advects two independently prescribed species on linear triangles. "
+            "Transient planar, turbulent and OpenFOAM multispecies flow remain open.",
+            "Stationary and BDF2 planar Elmer flow advect the species on linear triangles. "
+            "Axisymmetric, turbulent and OpenFOAM multispecies flow remain open.")
+        row["interaction"] += " and experiments/p3d/design-review/planar-transient-species.png"
+
+
 def record_structural_load_tables(rows):
     for key in ("node:physics.solid", "node:solid.bload", "feature:solid.bload", "node:study.time", "node:func.interp"):
         row = rows[key]
@@ -3018,6 +3029,7 @@ def inventory(main, extended, baseline):
     record_independent_species_convection(ledger["rows"])
     record_two_species_computed_flow(ledger["rows"])
     record_planar_shared_species_flow(ledger["rows"])
+    record_planar_transient_species_flow(ledger["rows"])
     record_structural_load_tables(ledger["rows"])
     record_archived_thermal_workflows(ledger["rows"])
     record_electrical_balance(ledger["rows"])
