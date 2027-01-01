@@ -1574,6 +1574,7 @@ class CadNode(Record):
     dimension: Literal["2D", "2Daxi", "3D"] | None
     unit: str | None
     support: CadSupport | None
+    pair_key: str | None = None
 
 
 class CadParameter(Parameter):

@@ -580,11 +580,10 @@ def supported(model, *, allow_import=False):
     return geom
 
 
-def qualified_assembly_pair(pairs, groups, dimension, scale):
-    """Admit two bodies sharing one complete rectangular face or straight edge."""
+def qualified_assembly_pair(pair, groups, dimension, scale):
+    """Verify one complete coincident rectangular face or straight edge."""
     domains = groups["domain"]
-    require(len(domains) == 2 and len(pairs) == 1, "assembly-contact-geometry")
-    key, source, destination = pairs[0]
+    key, source, destination = pair
     require(len(source) == len(destination) == 1 and source != destination, "assembly-contact-geometry")
     first, second = (groups["boundary"][number-1] for number in (*source, *destination))
     require(len(first["up"]) == len(second["up"]) == 1 and first["up"] != second["up"], "assembly-contact-geometry")
@@ -604,6 +603,19 @@ def qualified_assembly_pair(pairs, groups, dimension, scale):
     require(min(abs(d1[fixed+3]-a[fixed])+abs(d2[fixed]-a[fixed]),
                 abs(d2[fixed+3]-a[fixed])+abs(d1[fixed]-a[fixed])) <= 4*tolerance, "assembly-contact-geometry")
     return [key, list(source), list(destination)]
+
+
+def qualified_assembly_pairs(pairs, groups, dimension, scale):
+    qualified = [qualified_assembly_pair(pair, groups, dimension, scale) for pair in pairs]
+    faces = [face for _, source, destination in qualified for face in source + destination]
+    require(qualified and len(faces) == len(set(faces)), "assembly-contact-geometry")
+    return qualified
+
+
+def assembly_pairs(scope):
+    pairs = scope.get("assembly", [])
+    # Earlier saved projects stored one pair directly.
+    return [pairs] if pairs and isinstance(pairs[0], str) else pairs
 
 
 def current(state, model):
@@ -805,7 +817,7 @@ def prepare(state, model, scene):
         pairs = []
         if assembly:
             candidates = [(p["key"], p["source"], p["destination"]) for p in scene.get("pairs", [])]
-            pairs = [qualified_assembly_pair(candidates, groups, scene["dimension"], scene["scale"])]
+            pairs = qualified_assembly_pairs(candidates, groups, scene["dimension"], scene["scale"])
         sync_pairs(model, SimpleNamespace(pairs=pairs))
     topology = digest(groups)
     named = {}
@@ -896,7 +908,7 @@ def prepare(state, model, scene):
     state["science"] = dict(version=VERSION, source=modeling.source(scene), prefix=scene["prefix"],
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
     if assembly:
-        state["science"]["assembly"] = pairs[0]
+        state["science"]["assembly"] = pairs
     return model.component
 
 
@@ -2548,12 +2560,17 @@ def mesh_key(state, model):
     return digest(parts)
 
 
-def connected_domains(scope):
-    """Conforming domains share a CAD face in 3D or an edge in a planar section."""
+def connected_domains(scope, pairs=()):
+    """Join domains across shared faces or enabled thermal assembly contacts."""
     graph = {item["number"]: set() for item in scope["entities"]["domain"]}
-    for face in scope["entities"]["boundary"]:
+    faces = scope["entities"]["boundary"]
+    for face in faces:
         for region in face["up"]:
             graph[region].update(face["up"])
+    for _, source, destination in pairs:
+        a, b = (faces[side[0]-1]["up"][0] for side in (source, destination))
+        graph[a].add(b)
+        graph[b].add(a)
     remaining = set(graph)
     while remaining:
         pending = {min(remaining)}
@@ -2656,12 +2673,17 @@ def issues(state, model, refs=None):
         choices = {n.tag for n in eligible_heat_monitors(model, scope)}
         if not set(time.meta["heat_monitors"]) <= choices:
             issue("Review the boundary heat monitor selections in Study.", "heat-monitor-selection", node=study)
-    if scope.get("assembly"):
+    contacts = ()
+    if saved_pairs := assembly_pairs(scope):
+        from types import SimpleNamespace
+        from studio.core.geometry import active_pairs
+
         if ([p.kind for p in physics] != ["physics.ht"] or physics[0].child("ht.fluid")
                 or not study or not study.child("study.stationary")):
             issue("Use stationary Heat Transfer in Solids for this paired assembly.", "unsupported-assembly", node=study)
             return problems
-        contact_faces = set(scope["assembly"][1] + scope["assembly"][2])
+        contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
+        contact_faces = {face for _, source, destination in contacts for face in source + destination}
         for node in physics[0].children:
             if (node.enabled and node.kind in BOUNDARY and node.meta.get("assignment") and
                     contact_faces.intersection(node.selection.entities)):
@@ -2873,7 +2895,7 @@ def issues(state, model, refs=None):
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
                 issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",
                       node=node, field="sigma", selection=dict(level="domain", entities=[i]))
-    for group in connected_domains(scope):
+    for group in connected_domains(scope, contacts):
         if h and not transient and group.isdisjoint(constrained["ht"]):
             problems.append(f"Set temperature, convective cooling or radiation with positive emissivity on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):

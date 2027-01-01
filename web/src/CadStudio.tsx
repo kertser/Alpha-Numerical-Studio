@@ -3419,6 +3419,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </>}
     </div>
   )
+  const thermalPair = node.pair_key && scene?.pairs?.find(pair => pair.key === node.pair_key)
   const inspect = (
     <PropertyEditor>
       {editorOrigin.current?.context?.area === 'Results' && (
@@ -3519,12 +3520,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             repair and body counts.
           </p>
         )}
-        {node.kind === 'geom.finalize' && <p>Form Assembly keeps the solids and their meshes separate. Use it for stationary heat transfer across one shared face or edge. Build all to create the contact under Definitions.</p>}
+        {node.kind === 'geom.finalize' && <p>Form Assembly keeps each solid and its mesh separate. Build all to create matching thermal contacts under Definitions.</p>}
         {node.kind === 'pair.identity' && <>
           <p>The solver transfers heat across this contact. Enter the areal thermal resistance to allow a temperature jump.</p>
-          {live && scene?.pairs?.[0] && <div className="row wrap">
-            <button type="button" onClick={() => set('boundary', scene.pairs![0].source)}>Show source side</button>
-            <button type="button" onClick={() => set('boundary', scene.pairs![0].destination)}>Show destination side</button>
+          {live && thermalPair && <div className="row wrap">
+            <button type="button" onClick={() => set('boundary', thermalPair.source)}>Show source side</button>
+            <button type="button" onClick={() => set('boundary', thermalPair.destination)}>Show destination side</button>
           </div>}
         </>}
         {['geom.fillet3d', 'geom.chamfer3d'].includes(actual) && (

@@ -184,8 +184,8 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
         groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
                   for level in scope["entities"]}
         require(digest(groups) == intent["topology"], "stale-topology")
-        if pair := scope.get("assembly"):
-            require(science.qualified_assembly_pair(geo.pairs, groups, geo.sdim, geo.scale) == pair, "stale-topology")
+        if pairs := science.assembly_pairs(scope):
+            require(science.qualified_assembly_pairs(geo.pairs, groups, geo.sdim, geo.scale) == pairs, "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
     monitored_nodes = set()
@@ -262,7 +262,7 @@ def verify_assembly_cells(sol):
                 "assembly-result-connectivity")
 
 
-def thermal_contact_report(sol, values, contacts):
+def thermal_contact_report(sol, values, contacts, model):
     reports = []
     for item in contacts:
         source_total, source_measure = sol._integral(values, "boundary", item["source"])
@@ -276,7 +276,9 @@ def thermal_contact_report(sol, values, contacts):
         flux = float((from_K - to_K) / resistance)
         power = flux * source_measure
         require(np.isfinite([flux, power]).all(), "invalid-values")
-        reports.append(dict(**item, source_K=from_K, destination_K=to_K, heat_flux_W_m2=flux,
+        pair = model.by_tag(item["pair"])
+        reports.append(dict(**item, label=pair.label if pair else item["pair"],
+                            source_K=from_K, destination_K=to_K, heat_flux_W_m2=flux,
                             measure=source_measure, heat_rate=power, rate_unit="W" if sol.sdim == 3 else "W/m"))
     return reports
 
@@ -491,7 +493,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if mesh.geometry.pairs:
             verify_assembly_cells(sol)
             if contacts := meta.get("thermal_contacts"):
-                extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts)
+                extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
     reaction_scope = None
     if "ht" in physics:
         if science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:

@@ -1858,6 +1858,18 @@
             "title": "Operands",
             "type": "object"
           },
+          "pair_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pair Key"
+          },
           "parent": {
             "anyOf": [
               {

@@ -278,6 +278,19 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[]; outward_W: number }
+type ThermalContactReport = {
+  pair: string
+  label?: string
+  source: number[]
+  destination: number[]
+  resistance_m2K_W: number
+  source_K: number
+  destination_K: number
+  heat_flux_W_m2: number
+  measure: number
+  heat_rate: number
+  rate_unit: 'W' | 'W/m'
+}
 type SubmittedSchedule = {
   label: string; field: string; level: string; entities: number[]; table: string; unit: string
   samples: [number, number][]; checksum: string
@@ -367,18 +380,7 @@ export type Job = {
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
-    thermal_contacts?: {
-      pair: string
-      source: number[]
-      destination: number[]
-      resistance_m2K_W: number
-      source_K: number
-      destination_K: number
-      heat_flux_W_m2: number
-      measure: number
-      heat_rate: number
-      rate_unit: 'W' | 'W/m'
-    }[]
+    thermal_contacts?: ThermalContactReport[]
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
@@ -3808,35 +3810,8 @@ export function Science({
                           </PropertySection>
                         )}
                         {!!result.thermal_contacts?.length && (
-                          <PropertySection title="Thermal contact">
-                            {result.thermal_contacts.map(contact => <section key={contact.pair}>
-                              <PropertyFacts rows={[
-                                ['Contact boundaries', `${contact.source.join(', ')} → ${contact.destination.join(', ')}`],
-                                [contact.rate_unit === 'W' ? 'Contact area' : 'Contact length',
-                                  format(contact.measure) + (contact.rate_unit === 'W' ? ' m²' : ' m')],
-                                ['Areal resistance', format(contact.resistance_m2K_W) + ' m²·K/W'],
-                                ['Source temperature', format(contact.source_K) + ' K'],
-                                ['Destination temperature', format(contact.destination_K) + ' K'],
-                                ['Temperature jump', format(contact.source_K - contact.destination_K) + ' K'],
-                                ['Heat flux', format(contact.heat_flux_W_m2) + ' W/m²'],
-                                ['Heat rate', format(contact.heat_rate) + ' ' + contact.rate_unit],
-                              ]} />
-                              <small>Positive heat flux goes from source to destination. The calculation uses the mean temperature on each side.</small>
-                              <button type="button" onClick={() => {
-                                const file = [
-                                  ['run','revision','artifact_sha256','temperature_sha256','source','destination','resistance_m2K_W',
-                                    'source_K','destination_K','temperature_jump_K','contact_measure','measure_unit',
-                                    'heat_flux_W_m2','heat_rate','rate_unit'].join(','),
-                                  [job.run, job.revision, result.source?.artifact, result.source?.field_hash,
-                                    ...[contact.source, contact.destination].map(ids => ids.join(' ')), contact.resistance_m2K_W,
-                                    contact.source_K, contact.destination_K, contact.source_K - contact.destination_K,
-                                    contact.measure, contact.rate_unit === 'W' ? 'm^2' : 'm', contact.heat_flux_W_m2,
-                                    contact.heat_rate, contact.rate_unit].join(','),
-                                ].join('\n')
-                                download(new Blob([file], {type:'text/csv'}), `${job.run}-${contact.pair}-thermal-contact.csv`)
-                              }}>Export contact CSV</button>
-                            </section>)}
-                          </PropertySection>
+                          <ThermalContacts key={job.run} contacts={result.thermal_contacts} run={job.run}
+                            revision={job.revision} source={result.source!} format={format} />
                         )}
                         {!!result.boundary_impedance?.length && (
                           <PropertySection title="Boundary impedance">
@@ -4183,6 +4158,46 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 }
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
+function ThermalContacts({ contacts, run, revision, source, format }: {
+  contacts: ThermalContactReport[]; run: string; revision: number; source: FieldSource; format: (value: number) => string
+}) {
+  const [selected, select] = useState(contacts[0].pair)
+  const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
+  const multiple = contacts.length > 1
+  function exportContacts() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'temperature_sha256', 'source',
+      'destination', 'resistance_m2K_W', 'source_K', 'destination_K', 'temperature_jump_K',
+      'contact_measure', 'measure_unit', 'heat_flux_W_m2', 'heat_rate', 'rate_unit', ...(multiple ? ['pair', 'label'] : [])]
+    const rows = contacts.map(row => [run, revision, source.artifact, source.field_hash,
+      row.source.join(' '), row.destination.join(' '), row.resistance_m2K_W, row.source_K, row.destination_K,
+      row.source_K - row.destination_K, row.measure, row.rate_unit === 'W' ? 'm^2' : 'm', row.heat_flux_W_m2,
+      row.heat_rate, row.rate_unit, ...(multiple ? [row.pair, row.label ?? ''] : [])])
+    const csv = [columns, ...rows].map(row => (multiple ? row.map(csvCell) : row).join(',')).join(multiple ? '\r\n' : '\n')
+    const name = multiple ? `${run}-thermal-contacts.csv` : `${run}-${contact.pair}-thermal-contact.csv`
+    download(new Blob([csv], { type: 'text/csv' }), name)
+  }
+  return <PropertySection title="Thermal contact">
+    {multiple && <EngineeringField label="Contact pair">
+      <select value={contact.pair} onChange={event => select(event.target.value)}>
+        {contacts.map(row => <option key={row.pair} value={row.pair}>{row.label ?? row.pair}</option>)}
+      </select>
+    </EngineeringField>}
+    <PropertyFacts rows={[
+      ['Contact boundaries', `${contact.source.join(', ')} → ${contact.destination.join(', ')}`],
+      [contact.rate_unit === 'W' ? 'Contact area' : 'Contact length',
+        format(contact.measure) + (contact.rate_unit === 'W' ? ' m²' : ' m')],
+      ['Areal resistance', format(contact.resistance_m2K_W) + ' m²·K/W'],
+      ['Source temperature', format(contact.source_K) + ' K'],
+      ['Destination temperature', format(contact.destination_K) + ' K'],
+      ['Temperature jump', format(contact.source_K - contact.destination_K) + ' K'],
+      ['Heat flux', format(contact.heat_flux_W_m2) + ' W/m²'],
+      ['Heat rate', format(contact.heat_rate) + ' ' + contact.rate_unit],
+    ]} />
+    <small>Positive heat flux goes from source to destination. The calculation uses the mean temperature on each side.</small>
+    <button type="button" onClick={exportContacts}>{multiple ? 'Export contacts CSV' : 'Export contact CSV'}</button>
+  </PropertySection>
+}
 
 function SupportReactions({ report, run, revision, source }: {
   report: SupportReactionsReport; run: string; revision: number; source: FieldSource

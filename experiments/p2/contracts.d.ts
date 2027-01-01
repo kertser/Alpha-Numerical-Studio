@@ -1564,6 +1564,7 @@ export type Enabled = boolean;
 export type Kind22 = string;
 export type Label3 = string;
 export type Node16 = string;
+export type PairKey = string | null;
 export type Parent1 = string | null;
 export type Bounds1 = number[];
 export type Down = number[];
@@ -3204,6 +3205,7 @@ export interface CadNode {
   label: Label3;
   node: Node16;
   operands: Operands;
+  pair_key?: PairKey;
   parent: Parent1;
   support: CadSupport | null;
   tag: Tag;

@@ -592,7 +592,8 @@ def snapshot(state, model):
                           node=ids[n.tag], tag=n.tag, label=label, kind=n.kind, enabled=n.enabled,
                           parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
-                          editable=n.kind in FEATURES, unit=n.get("unit"), support=support))
+                          editable=n.kind in FEATURES, unit=n.get("unit"), support=support,
+                          **({"pair_key": n.meta["pair_key"]} if n.kind == "pair.identity" and "pair_key" in n.meta else {})))
     return dict(capability="cad-v1", nodes=nodes, selections=state["selections"],
                 parameters=[dict(name=k, expr=e, descr=row.get("descr", ""), si=values[k], unit=units.fmt_dim(dims[k][0]),
                                  symbols=sorted(units.free_symbols(e))) for (k, e), row in zip(model.parameter_rows(), model.by_tag("param").get("table", []))])

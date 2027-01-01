@@ -213,6 +213,63 @@ def test_two_material_bar(tmp_path):
             assert stats["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-4)
 
 
+def test_three_layer_thermal_contacts(tmp_path):
+    """An unheated middle layer conducts through two independent thermal contacts."""
+    from studio.engineering.fields import solution_archive
+    from studio.engineering.thermal import reaction_values
+
+    with Service.blank(tmp_path / "thermal-stack") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        for x, length in ((0, 10), (10, 10), (20, 20)):
+            a.insert("block", x=f"{x}[mm]", w=f"{length}[mm]", d="10[mm]", h="10[mm]")
+        finalizer = next(node["node"] for node in a.snap["nodes"] if node["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        a.interface("ht")
+        a.interface("stationary")
+        a.size("2.5[mm]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for domain, k in zip(domains, (10, 20, 40), strict=True):
+            a.assign("material", [domain["number"]], k=f"{k}[W/(m*K)]", rho="2000", Cp="1000")
+        faces = {face["number"]: face for face in a.shape["entities"]["boundary"]}
+        pairs = sorted(a.shape["pairs"], key=lambda pair: faces[pair["source"][0]]["bounds"][0])
+        nodes = {node["pair_key"]: node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"}
+        for pair, resistance, label in zip(pairs, (.0005, .0015), ("Hot joint", "Cold joint"), strict=True):
+            node = nodes[pair["key"]]
+            a.edit("rename", node=node, label=label)
+            a.edit("configure", node=node, fields=dict(rth=f"{resistance}[m^2*K/W]"))
+        left, right = [next(number for number, face in faces.items()
+                            if max(abs(face["bounds"][i]-x) for i in (0, 3)) < 1e-8)
+                       for x in (0., .04)]
+        a.assign("ht.temperature", [left], T0="340[K]")
+        a.assign("ht.temperature", [right], T0="300[K]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        contacts = {row["label"]: row for row in result["thermal_contacts"]}
+        for label, limits in (("Hot joint", [325., 330.]), ("Cold joint", [305., 320.])):
+            row = contacts[label]
+            assert row["measure"] == pytest.approx(.0001)
+            assert row["rate_unit"] == "W"
+            # Independent meshes give a mortar-projected trace at each contact.
+            # The integral nodal reactions below check conservation separately.
+            assert abs(row["heat_rate"]) == pytest.approx(1., rel=2e-4)
+            assert sorted([row["source_K"], row["destination_K"]]) == pytest.approx(limits, abs=.002)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            net = 0.
+            for number, expected in ((left, 1.), (right, -1.)):
+                load = reaction_values(sol, sol._node_mask("boundary", [number]), 0).sum()
+                assert load == pytest.approx(expected, rel=1e-5)
+                net += load
+            assert net == pytest.approx(0., abs=2e-9)
+
+
 def test_linear_elasticity_on_imported_step_domains(tmp_path):
     import numpy as np
 

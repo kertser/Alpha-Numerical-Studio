@@ -2056,15 +2056,18 @@ def record_sweep_repair_ux(rows):
 
 
 def record_thermal_contact(rows):
-    scientific = "tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint"
-    interaction = "experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png"
-    limits = (" Stationary Cartesian solid heat transfer in two bodies with one complete rectangular face or straight edge. "
-              "Independent Elmer mortar meshes, constant areal resistance and signed heat rate. General assembly pairs, "
+    scientific = ("tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint "
+                  "and experiments/p3d/test_handoff.py::test_three_layer_thermal_contacts")
+    interaction = ("experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png "
+                   "and experiments/p3d/design-review/multiple-thermal-contacts.png")
+    limits = (" Stationary Cartesian solid heat transfer across distinct pairs of complete rectangular faces or straight edges. "
+              "Independent Elmer mortar meshes, constant areal resistance and signed heat rate. "
               "partial overlap, curved contact and coupled or transient contact remain open.")
     for key in ("node:pair.identity", "register:G8", "register:P2"):
         rows[key].update(state="Partially qualified", ui="Geometry > Form Assembly and Definitions > Identity Boundary Pair",
                          scientific=scientific, interaction=interaction, limitation=limits.strip(),
                          implementation=["studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
+                                         "studio/engineering/modeling.py",
                                          "web/src/CadStudio.tsx", "web/src/Science.tsx"])
     for key in ("node:geom.finalize", "node:physics.ht", "file:tools/dev_manager.py"):
         row = rows[key]

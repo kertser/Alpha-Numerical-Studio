@@ -1,3 +1,5 @@
+Set up several thermal contacts in one stationary assembly. Select each pair's CAD faces, compare its temperature jump and export all signed heat rates from Results.
+
 Solve stationary thermal expansion on connected STEP solids. Review and export native reactions for fixed and Cartesian displacement supports in stationary 3D linear elasticity.
 
 Solve stationary and transient Joule heating on connected STEP solids. The layered ceramic heater tutorial compares power in each material with the heat removed by the clamps.
