@@ -29,18 +29,21 @@ def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity, le
     return steady(x) + np.exp(half_rate*x)*(np.sin(np.outer(x,wavenumbers)) @ (amplitudes*decay))
 
 
-@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
 def test_two_species_advected_by_computed_flow(tmp_path, dimension):
     with Service.blank(tmp_path / "advected-tracers") as service:
         a = Author(service)
-        if dimension == "2D":
-            a.edit("component", dimension="2D")
+        a.edit("component", dimension=dimension)
+        revolved = dimension == "2Daxi"
+        axial = 1 if revolved else 0
         a.interface("spf")
         a.interface("tds")
         a.interface("stationary")
         assert a.science()["add_second_species"]
         a.edit("interface", kind="tds", second_species=True)
-        if dimension == "2D":
+        if revolved:
+            a.insert("rectangle", x="2.5[mm]", w="10[mm]", h="40[mm]")
+        elif dimension == "2D":
             a.insert("rectangle", w="40[mm]", h="10[mm]")
         else:
             a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
@@ -51,12 +54,12 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
         transport = next(item for item in view["assignments"] if item["kind"] == "tds.tp")
         assert [item["key"] for item in transport["variants"]] == ["flow_supg"]
         a.assign("material", [1], rho="1000", mu=".01")
-        initial_flow = dict(ux=".002", uy="0", p0="1")
+        initial_flow = dict(ux="0" if revolved else ".002", uy=".002" if revolved else "0", p0="1")
         if dimension == "3D":
             initial_flow["uz"] = "0"
         a.assign("spf.init", **initial_flow)
         faces = a.shape["entities"]["boundary"]
-        start, end = [next(face["number"] for face in faces if np.allclose(face["bounds"][::3], x, atol=1e-9))
+        start, end = [next(face["number"] for face in faces if np.allclose(face["bounds"][axial::3], x, atol=1e-9))
                       for x in (0., .04)]
         a.assign("spf.inlet", [start], U0=".002")
         a.assign("spf.outlet", [end], p0="1[Pa]")
@@ -73,7 +76,7 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
             assign(owner, "tds.init", c0=str(initial))
             assign(owner, "tds.conc", [start], c0=str(inlet))
             assign(owner, "tds.conc", [end], c0=str(outlet))
-        a.size("1[mm]" if dimension == "2D" else "4[mm]")
+        a.size("4[mm]" if dimension == "3D" else "1[mm]")
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
 
@@ -85,16 +88,18 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
                 record = fields[name]
                 query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], frame=frame,
                              mesh=record["mesh"], field=name, checksum=record["hash"], name=name, derived=False)
-                z = 0 if dimension == "2D" else .005
+                z = .005 if dimension == "3D" else 0
+                inlet_point, outlet_point = ([.0075, 0, 0], [.0075, .04, 0]) if revolved else (
+                    [0, .005, z], [.04, .005, z])
                 report = a.call("evaluate-analysis", spec=dict(kind="profile", source=query, count=33,
-                                start_m=[0, .005, z], end_m=[.04, .005, z]))
+                                start_m=inlet_point, end_m=outlet_point))
                 points = report["primary"]["samples"]
                 x = np.array([point["distance_m"] for point in points])
                 numeric = np.array([point["value"] for point in points])
                 expected = channel_reference(x, source["quantity"].get("time_s"), *config, length=.04)
                 print(f"{name} at {source['quantity'].get('time_s')} s: {max(abs(numeric-expected)):.8g} mol/m^3")
                 np.testing.assert_allclose(numeric, expected, atol=.01 if frame is not None else .004, rtol=0)
-            velocity = output["statistics"]["velocity"]["x"]
+            velocity = output["statistics"]["velocity"]["xy"[axial]]
             assert velocity["minimum"] == pytest.approx(.002, abs=1e-8)
             assert velocity["maximum"] == pytest.approx(.002, abs=1e-8)
 

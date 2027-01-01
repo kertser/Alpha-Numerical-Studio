@@ -967,11 +967,9 @@ def sync_modes(model):
 def transient_pair(interfaces, dimension):
     interfaces = tuple(interfaces)
     if interfaces == ("tds", "tds"):
-        return dimension in ("2D", "3D")
+        return dimension in ("2D", "2Daxi", "3D")
     pair = set(interfaces)
-    if pair == {"spf", "tds"}:
-        return dimension in ("2D", "3D")
-    return pair in ({"ec", "ht"}, {"spf", "ht"}) or dimension == "3D" and pair == {"solid", "ht"}
+    return pair in ({"ec", "ht"}, {"spf", "ht"}, {"spf", "tds"}) or dimension == "3D" and pair == {"solid", "ht"}
 
 
 def monitor_field(model):
@@ -1049,7 +1047,7 @@ def dissolved_species(model):
 
 def supports_shared_species_flow(model):
     dimension = model.component.get("sdim")
-    return dimension in ("2D", "3D") and not (foam_study(model) or turbulent(model.component)
+    return dimension in ("2D", "2Daxi", "3D") and not (foam_study(model) or turbulent(model.component)
                                              or model.component.child("definitions").child("dg.pnmv"))
 
 
@@ -1060,7 +1058,7 @@ def can_add_second_species(model):
     dimension = model.component.get("sdim")
     active = sorted(n.kind for n in builder.physics_nodes(model))
     flow_pair = active == ["physics.spf", "physics.tds"] and supports_shared_species_flow(model)
-    return (dimension in ("2D", "3D")
+    return (dimension in ("2D", "2Daxi", "3D")
             and (active == ["physics.tds"] or flow_pair)
             and not model.component.child("definitions").child("dg.pnmv")
             and (not studies or len(studies) == 1 and
@@ -1147,7 +1145,8 @@ def add_interface(model, kind):
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active == ["acpr"] and kind == "freq")
-                or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
+                or (kind == "spf" and active == ["tds", "tds"])
+                or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"]) or transient_pair(active, dimension))),
                 "unsupported-axisymmetric-interface")
     elif dimension == "2D":
         require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
@@ -3263,7 +3262,7 @@ def issues(state, model, refs=None):
         end = time.meta["seconds"] * time.meta["outputs"] if time else None
         scheme = "flow_supg" if flow else "supg"
         if flow and not supports_shared_species_flow(model):
-            issue("Use Elmer laminar or Stokes flow on a fixed Cartesian mesh to transport both species.",
+            issue("Use Elmer laminar or Stokes flow on a fixed mesh to transport both species.",
                   "independent-species-flow", node=flow)
         for ph in species:
             transport = ph.child("tds.tp")
@@ -3559,7 +3558,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
         pair = set(active) | {kind}
-        shared_species = kind in ("spf", "tds") and pair == {"spf", "tds"} and not axial
+        shared_species = kind in ("spf", "tds") and pair == {"spf", "tds"}
         convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
@@ -3771,10 +3770,10 @@ def inspect(state, model, db, revision):
         if timed and interfaces == ["solid"] and comp.get("sdim") == "3D" and not finite:
             available += ("ht",)
         if timed and interfaces == ["spf"] and not (turbulent(comp) or foam_study(model)):
-            available += ("ht",) if axial else ("ht", "tds")
-        if timed and interfaces == ["tds"] and not planar:
+            available += ("ht", "tds")
+        if (timed or axial) and interfaces == ["tds"] and not planar and supports_shared_species_flow(model):
             available += ("spf",)
-        if (timed or planar) and interfaces == ["tds", "tds"] and supports_shared_species_flow(model):
+        if (timed or planar or axial) and interfaces == ["tds", "tds"] and supports_shared_species_flow(model):
             available += ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
             if interfaces != ["ht"]:
@@ -3802,10 +3801,10 @@ def inspect(state, model, db, revision):
             view["formulations"]["tds"]["element"] = "triangle3"
         for entry in view["physics"]:
             if entry["kind"] == "tds":
-                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["2D", "3D"],
+                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["2D", "2Daxi", "3D"],
                              formulation="Advection–diffusion · SUPG", description=restriction)
             elif entry["kind"] == "spf" and shared_flow:
-                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["2D", "3D"],
+                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["2D", "2Daxi", "3D"],
                              description="Laminar or Stokes flow advects both species through the same domain.")
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
@@ -3843,7 +3842,7 @@ def inspect(state, model, db, revision):
                 entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
             elif entry["kind"] == "cd":
                 entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", axial=True)))
-            elif entry["kind"] == "tds":
+            elif entry["kind"] == "tds" and len(species) == 1:
                 entry["description"] = "Advection, diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
                 entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
@@ -3869,13 +3868,12 @@ def inspect(state, model, db, revision):
                     entry.update(backend="Elmer", formulation="Laminar or Stokes flow",
                                  description="Computed heat convection in one fluid domain.")
     if len(interfaces) == 2 and set(interfaces) == {"spf", "tds"}:
-        rule = ("One species advected by " + ("stationary " if axial else "") +
-                "laminar or Stokes flow. Choose computed velocity in Transport Properties.")
+        rule = "One species advected by laminar or Stokes flow. Choose computed velocity in Transport Properties."
         if planar:
             view["formulations"]["tds"].update(element="triangle3", restriction=rule)
         for entry in view["physics"]:
             if entry["kind"] in ("spf", "tds"):
-                entry.update(backend="Elmer", studies=["stationary"] if axial else ["stationary", "time"], description=rule)
+                entry.update(backend="Elmer", studies=["stationary", "time"], description=rule)
     if not planar and set(interfaces) == {"spf", "ht"}:
         for entry in view["physics"]:
             if entry["kind"] in ("spf", "ht", "mp.nitf"):

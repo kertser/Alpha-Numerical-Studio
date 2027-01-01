@@ -176,7 +176,7 @@ export function explain(e: unknown) {
   if (p?.error === 'remove-prescribed-mesh-motion')
     return 'Remove prescribed mesh motion before adding computed flow to Transport of Diluted Species.'
   if (p?.error === 'independent-species-study-required')
-    return 'Two independent dissolved species require a stationary or time-dependent planar or 3D Elmer study.'
+    return 'Use a stationary or time-dependent Elmer study on a fixed mesh for two dissolved species.'
   if (p?.error === 'native-cell-frame-unavailable')
     return 'The requested native cell frame is unavailable. Choose a retained time in Results.'
   if (p?.error === 'native-cell-window-unavailable')
