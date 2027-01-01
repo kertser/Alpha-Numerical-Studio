@@ -3495,7 +3495,7 @@ INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive or inertial particle releases in the study."),
     ("Fluid Flow", "OpenFOAM turbulence", "Study settings", "Create a 2D Single-Phase Flow study. Under Stationary choose OpenFOAM k-epsilon or k-omega SST."),
-    ("Fluid Flow", "Closed free-surface tank", "Study settings", "For planar time-dependent laminar flow, select Closed tank · free surface in Configure solver."),
+    ("Fluid Flow", "Free-surface tank", "Study settings", "For planar time-dependent laminar flow, select Tank · free surface in Configure solver. Use walls or add a pressure outlet on the top edge."),
     ("Fluid Flow", "Open-channel flow", "Planned", "Inlet and outlet conditions with a free surface."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
     ("Structural Mechanics", "Prescribed motion in transient studies", "Planned", "Time-dependent motion of boundary supports."),

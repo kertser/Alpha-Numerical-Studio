@@ -337,12 +337,12 @@ export function FlowSettings({
         {tankAvailable && <EngineeringField label="Flow model">
           <select value={freeSurface ? 'tank' : 'single'} onChange={e => edit({ ...draft, freeSurface: String(e.target.value === 'tank') })}>
             <option value="single">Single-phase flow</option>
-            <option value="tank">Closed tank · free surface</option>
+            <option value="tank">Tank · free surface</option>
           </select>
         </EngineeringField>}
         {freeSurface && <>
-          <small>Foundation 14, one process. Use a rectangular tank with stationary no-slip walls. The material assignment
-            supplies the liquid. The initial rectangle starts at the lower-left corner.</small>
+          <small>Foundation 14, one process. The material assignment supplies the liquid. The initial fill starts at
+            the lower-left corner. Use no-slip walls. To vent the tank, add an Outlet with Pressure to the top edge.</small>
           {tankFields.map(([key, label, fallback]) => <EngineeringField key={key} label={label}>
             <input name={key} required type="number" step="any" min={key === 'gravity' || key === 'surface_tension' ? 0 : 1e-12}
               defaultValue={initial(key, tank?.[key] ?? fallback)} />

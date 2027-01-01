@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error, digest
+from studio.engineering.contracts import Error, digest, uid
 from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
@@ -661,3 +661,64 @@ def test_foundation_free_surface_tank(tmp_path, collapse):
                              start_m=[.16, .025, 0.], end_m=[.16, .075, 0.]))
             p = [point['value'] for point in profile['primary']['samples']]
             assert p[0]-p[-1] == pytest.approx(1000*9.81*.05, abs=.02)
+
+
+@pytest.mark.parametrize('collapse', (False, True), ids=('hydrostatic', 'collapse'))
+def test_foundation_atmospheric_tank(tmp_path, collapse):
+    from studio.engineering import foam
+    from tools.tutorial_models import author
+
+    if '14' not in foam.choices():
+        pytest.skip('OpenFOAM Foundation 14 is not installed')
+    with Service.blank(tmp_path/'atmospheric-tank') as service:
+        author(service, 'tank-release')
+        a = Author(service)
+        a.prepare()
+        study = a.science()['study']
+        edges = a.shape['entities']['boundary']
+        top = next(edge['number'] for edge in edges if all(abs(edge['bounds'][i]-.16) < 1e-8 for i in (1, 4)))
+        bottom = next(edge['number'] for edge in edges if all(abs(edge['bounds'][i]) < 1e-8 for i in (1, 4)))
+        a.edit('assign', build=a.shape['build'], kind='spf.outlet', variant='traction', numbers=[bottom],
+               fields=dict(p0='75[Pa]'))
+        assert 'on the top edge' in str(a.science()['diagnostics'])
+        a.call('undo', base=a.base, key=uid())
+        a.refresh()
+        a.edit('assign', build=a.shape['build'], kind='spf.outlet', variant='traction', numbers=[top],
+               fields=dict(p0='75[Pa]'))
+        expected_area = .0144 if collapse else .0384
+        if not collapse:
+            tank = dict(liquid_width=.32, liquid_height=.12, gas_density=1.2, gas_viscosity=1.8e-5,
+                        surface_tension=.072, gravity=9.81)
+            a.edit('flow-backend', study=study, backend='openfoam', version='14', processes=1, cell_size_m=.01,
+                   numerics=dict(linear_tolerance=1e-9, linear_iterations=500, pressure_correctors=3), free_surface=tank)
+        assert not a.science()['diagnostics'], a.science()['diagnostics']
+        job = run_job(a, 'solve-foam', study=study)
+        result, source = job['result'], job['result']['source']
+        tank = result['foam']['tank']
+        assert tank['vent_boundary'] == top
+        assert tank['vent_pressure_Pa'] == 75.
+        assert tank['samples'][-1]['liquid_area_m2'] == pytest.approx(expected_area, rel=2e-6)
+        blob = service.artifact(dict(version=1, project=service.project, run=job['run'], artifact=source['artifact']))
+        with zipfile.ZipFile(io.BytesIO(blob)) as archived:
+            vent = tank['vent_source']
+            raw = archived.read(next(name for name in archived.namelist() if name.endswith('/'+vent['entry'])))
+            assert digest(raw) == vent['checksum']
+            with np.load(io.BytesIO(raw)) as data:
+                assert data['liquid_m3_s'].shape == (5, 32)
+                gas = (data['mixture_m3_s'] - data['liquid_m3_s'])/data['extrusion_depth_m']
+        assert [row['vent_flux']['gas_out_m2_s'] for row in tank['samples'][1:]] == pytest.approx(
+            np.maximum(gas, 0).sum(axis=1))
+        assert [row['vent_flux']['gas_in_m2_s'] for row in tank['samples'][1:]] == pytest.approx(
+            -np.minimum(gas, 0).sum(axis=1))
+        if collapse:
+            assert gas.max() > .0001 and gas.min() < -.0001
+            assert tank['samples'][-1]['centroid_m'][0] > .09
+        else:
+            assert np.abs(gas).max() < 1e-8
+            pressure = next(row for row in result['fields'] if row['name'] == 'pressure')
+            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=dict(
+                run=job['run'], revision=source['revision'], artifact=source['artifact'], mesh=pressure['mesh'],
+                field='pressure', checksum=pressure['hash'], name='pressure', frame=4, derived=False),
+                count=3, start_m=[.16, .025, 0.], end_m=[.16, .075, 0.]))
+            p = [point['value'] for point in profile['primary']['samples']]
+            assert p == pytest.approx(75+1.2*9.81*.04+1000*9.81*np.linspace(.095, .045, 3), abs=.02)

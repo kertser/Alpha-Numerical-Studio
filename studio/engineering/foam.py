@@ -143,16 +143,21 @@ def issues(model, scope):
             yield "Select time-dependent planar laminar flow on one Foundation 14 process for a free surface."
         from studio.core.sif import cartesian_face
         domains, edges = (scope["entities"][key] for key in ("domain", "boundary"))
+        top = None
         if len(domains) != 1 or len(edges) != 4 or any(cartesian_face(e["bounds"], 2) is None for e in edges):
             yield "Use one axis-aligned rectangular tank for the free-surface study."
         else:
             bounds = domains[0]["bounds"]
             width, height = (bounds[axis+3]-bounds[axis] for axis in (0, 1))
+            top = next((edge["number"] for edge in edges if
+                        all(abs(edge["bounds"][i]-bounds[4]) <= height*1e-8 for i in (1, 4))), None)
             if not 0 < tank["liquid_width"] <= width*(1+1e-10) or not 0 < tank["liquid_height"] < height:
                 yield "Set the initial liquid width and height inside the tank, with space for gas above the liquid."
-        if any(n.enabled and n.meta.get("assignment") and n.selection.level == "boundary"
-               and (n.kind != "spf.wall" or n.get("cond", "noslip") != "noslip") for n in ph.children):
-            yield "Use stationary no-slip walls on all edges for the closed free-surface tank."
+        other = [n for n in ph.children if n.enabled and n.meta.get("assignment") and n.selection.level == "boundary"
+                 and (n.kind != "spf.wall" or n.get("cond", "noslip") != "noslip")]
+        if other and (len(other) != 1 or top is None or other[0].kind != "spf.outlet"
+                      or other[0].get("normal", False) or list(other[0].selection.entities) != [top]):
+            yield "Use no-slip walls and at most one Outlet with the Pressure condition on the top edge."
         if study.meta.get("particle") or study.meta.get("sweep", {}).get("axes"):
             yield "Remove particle tracing and parameter sweeps before solving the free-surface tank."
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
@@ -316,6 +321,12 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source["mesh_hash"] = digest((Path(sol.folder)/"mesh.npz").read_bytes())
     series, history, cell_frames = [], [], []
+    vent_name = f"bnd{tank.vent_boundary}" if tank.vent_boundary is not None else None
+    vent_faces = pm.patch_faces(vent_name) if vent_name else None
+    vent_data = []
+    depth = float(np.ptp(pm.points[:, 2]))
+    if vent_name:
+        require(len(vent_faces) > 0 and depth > 0., "invalid-native-boundary-flow")
     retain_cells = (len(sol.frames)-1)*pm.n_cells*6*8 <= 64 << 20
     native = Path(sol.folder)/"phase-fractions"
     native.mkdir(exist_ok=True)
@@ -340,6 +351,12 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
                     column_depths_m=depths.tolist(),
                     native_sha256=digest(raw), native_entry=f"phase-fractions/{entry}")
 
+    def flux(output, name):
+        entry = next((value for patch, _, value in dicts.scalar_patches(output/name) if patch == vent_name), None)
+        require(entry is not None and np.size(entry) in (1, len(vent_faces))
+                and np.isfinite(entry).all(), "invalid-native-boundary-flow")
+        return np.broadcast_to(entry, (len(vent_faces),)).copy()
+
     initial, fraction = read(0.)
     require(np.allclose(fraction, vof.initial_fraction(pm, tank), rtol=0., atol=1e-10), "phase-initialization-mismatch")
     history.append(integral(0., initial, fraction))
@@ -349,7 +366,16 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
         require(math.isclose(frame.value, (index+1)*interval, rel_tol=1e-10), "frame-mismatch")
         path, fraction = read(frame.value)
         row = integral(frame.value, path, fraction)
-        require(math.isclose(row["liquid_area_m2"], history[0]["liquid_area_m2"], rel_tol=1e-3), "phase-volume-drift")
+        if vent_name:
+            mixture, liquid = (flux(path.parent, name) for name in ("phi", "alphaPhi.liquid"))
+            gas = mixture-liquid
+            vent_data.append((mixture, liquid))
+            row["vent_flux"] = dict(liquid_out_m2_s=float(np.maximum(liquid, 0).sum()/depth),
+                                   liquid_in_m2_s=float(-np.minimum(liquid, 0).sum()/depth),
+                                   gas_out_m2_s=float(np.maximum(gas, 0).sum()/depth),
+                                   gas_in_m2_s=float(-np.minimum(gas, 0).sum()/depth))
+        else:
+            require(math.isclose(row["liquid_area_m2"], history[0]["liquid_area_m2"], rel_tol=1e-3), "phase-volume-drift")
         history.append(row)
         final = index == len(sol.frames)-1
         if final or retain_cells:
@@ -381,7 +407,14 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     cells = dict(cell_hash=last["cell_hash"], cell_frames=cell_frames, time_directory=last["time_directory"])
     if not retain_cells:
         cells["cell_history_issue"] = "archive-budget"
-    return series, dict(**configuration, samples=history, column_grid=grid, checksum=digest(history)), cells
+    report = dict(**configuration, samples=history, column_grid=grid, checksum=digest(history))
+    if vent_name:
+        target = Path(sol.folder)/"vent-flux.npz"
+        mixture, liquid = zip(*vent_data, strict=True)
+        np.savez_compressed(target, faces=vent_faces, times_s=[frame.value for frame in sol.frames],
+                            extrusion_depth_m=depth, mixture_m3_s=mixture, liquid_m3_s=liquid)
+        report["vent_source"] = dict(entry=target.name, checksum=digest(target.read_bytes()))
+    return series, report, cells
 
 
 def package_result(model, work, series, report, sol, count, *, trajectory=None, timed=False, tetrahedral=False):

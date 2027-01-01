@@ -1,4 +1,4 @@
-"""Native Foundation case inputs for a closed planar two-phase tank."""
+"""Native Foundation case inputs for a planar two-phase tank."""
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +21,8 @@ class Tank:
     gravity: float
     liquid_width: float
     liquid_height: float
+    vent_boundary: int | None = None
+    vent_pressure_Pa: float = 0.
 
 
 def initial_fraction(mesh, tank):
@@ -112,20 +114,33 @@ def solution(tolerance, iterations, correctors):
 
 
 def write_fields(folder, mesh, tank):
+    vent = f"bnd{tank.vent_boundary}" if tank.vent_boundary is not None else None
     for patch in mesh.patches:
-        if patch["type"] not in ("wall", "empty"):
-            raise ValueError("A closed phase-fraction tank needs impermeable walls.")
+        types = ("patch",) if patch["name"] == vent else ("wall", "empty")
+        if patch["type"] not in types:
+            raise ValueError("A two-phase tank needs impermeable walls outside its atmospheric opening.")
     alpha = initial_fraction(mesh, tank)
-    # At rest each liquid column starts with hydrostatic pressure up to the
-    # authored fill height. The absolute pressure datum is set by PIMPLE.
+    # Hydrostatic column pressure, with the pressure datum at the opening
+    # when present. The closed case uses the PIMPLE cell reference.
     p_rgh = alpha*(tank.liquid_density-tank.gas_density)*tank.gravity*(mesh.points[:, 1].min()+tank.liquid_height)
+    if vent:
+        p_rgh += tank.vent_pressure_Pa + tank.gas_density*tank.gravity*mesh.points[:, 1].max()
+    atmosphere = {
+        "U": "type pressureInletOutletVelocity; value uniform (0 0 0);",
+        "p_rgh": f"type prghPressure; p uniform {tank.vent_pressure_Pa:.15g}; value uniform 0;",
+        FRACTION: "type inletOutlet; inletValue uniform 0; value uniform 0;",
+    }
     for name, kind, dimensions, initial, wall in (
         ("U", "volVectorField", "[0 1 -1 0 0 0 0]", "uniform (0 0 0)", "type noSlip;"),
         ("p_rgh", "volScalarField", "[1 -1 -2 0 0 0 0]", dicts.field_value(p_rgh, len(p_rgh)),
          "type fixedFluxPressure; value uniform 0;"),
         (FRACTION, "volScalarField", "[0 0 0 0 0 0 0]", dicts.field_value(alpha, len(alpha)), "type zeroGradient;"),
     ):
-        boundaries = "\n".join(f"    {patch['name']} {{ {'type empty;' if patch['type'] == 'empty' else wall} }}"
-                               for patch in mesh.patches)
+        conditions = {patch["name"]: ("type empty;" if patch["type"] == "empty" else wall) for patch in mesh.patches}
+        if vent:
+            if vent not in conditions:
+                raise ValueError("The atmospheric opening is absent from the native mesh.")
+            conditions[vent] = atmosphere[name]
+        boundaries = "\n".join(f"    {name} {{ {body} }}" for name, body in conditions.items())
         dicts.write(Path(folder)/"0"/name, dicts.header(kind, name, "0") +
                     f"dimensions {dimensions};\ninternalField {initial};\nboundaryField\n{{\n{boundaries}\n}}\n")

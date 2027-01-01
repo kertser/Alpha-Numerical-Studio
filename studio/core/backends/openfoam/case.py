@@ -1,14 +1,14 @@
 """Model -> OpenFOAM case: what is refused, how each Studio feature maps onto a boundary condition, and the files.
 
-Studio is SI throughout; OpenFOAM's incompressible solvers use the kinematic pressure p/rho and nu = mu/rho.
+Studio is SI throughout. Single-phase incompressible flow uses kinematic pressure p/rho and nu = mu/rho.
 Pressures are divided by rho on the way in (boundary values, initial values) and the pressure result is multiplied
-by rho on the way out (see results.py).  Heat conduction is written for laplacianFoam as
+by rho on the way out. Two-phase flow uses physical pressure in pascals. Heat conduction is written for laplacianFoam as
 dT/dt = DT lap(T) + Q/(rho Cp) with DT = k/(rho Cp).
 """
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -364,15 +364,27 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.ddt = "backward" if str(step.get("bdf", "2")) == "2" else "Euler"
     if tank := study.meta.get("foam_options", {}).get("free_surface"):
         if (pid != "spf" or not transient or P.sdim != 2 or P.turbulence or P.nproc != 1 or P.t0 != 0.
-                or len(doms) != 1 or len(layout.block_list()) != 1 or any(kind != "wall" for kind, _ in P.bcs.values())):
-            raise FoamRefusal("The free-surface study requires a fixed planar rectangular tank with impermeable walls.")
+                or len(doms) != 1 or len(layout.block_list()) != 1):
+            raise FoamRefusal("The free-surface study requires a fixed planar rectangular tank.")
         if any(ex.const(e, "Initial flow") != 0. for initial in P.init.values() for e in initial.values()):
-            raise FoamRefusal("Start the closed two-phase tank from rest with the computed hydrostatic pressure.")
+            raise FoamRefusal("Start the two-phase tank from rest with the computed hydrostatic pressure.")
         width, height = (np.ptp(layout.coords[axis])*geo.scale for axis in (0, 1))
         P.tank = vof.Tank(P.rho, P.mu, **tank)
         if (not 0 < P.tank.liquid_width <= width or not 0 < P.tank.liquid_height < height
                 or P.tank.gas_density >= P.rho):
             raise FoamRefusal("Keep the initial liquid rectangle inside the tank with a lighter gas above it.")
+        openings = [b for b, (kind, _) in P.bcs.items() if kind != "wall"]
+        if openings:
+            b = openings[0]
+            top = layout.coords[1][-1]
+            bounds = geo.bbox_of["boundary"][b]
+            if (len(openings) != 1 or per[b].kind != "spf.outlet" or P.bcs[b][0] != "pressure"
+                    or any(abs(bounds[i]-top)*geo.scale > height*1e-10 for i in (1, 4))):
+                raise FoamRefusal("Use no-slip walls and at most one Outlet with the Pressure condition on the top edge.")
+            pressure = ex.const(per[b].get("p0", "0"), f"{per[b].label}: atmospheric pressure")
+            if not np.isfinite(pressure):
+                raise FoamRefusal("Use a finite constant pressure at the atmospheric opening.")
+            P.tank = replace(P.tank, vent_boundary=b, vent_pressure_Pa=pressure)
         P.app = vof.MODULE
         P.ddt = "Euler"
     return P
@@ -827,6 +839,9 @@ def write_fields(P: FoamPlan, pm, case: str, start_name: str = "0"):
     specs = boundary_specs(P, pm)
     if P.tank:
         vof.write_fields(case, pm, P.tank)
+        if P.tank.vent_boundary is not None:
+            vent = specs[P.tank.vent_boundary]
+            vent["p"] = vent["values"]["p"]
         return specs
     dom = pm.cell_zone()
     cc = pm.cell_centres

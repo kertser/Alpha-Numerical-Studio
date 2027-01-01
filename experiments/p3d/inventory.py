@@ -412,14 +412,19 @@ def record_project_report(rows):
 
 
 def record_free_surface_tank(rows):
-    for key in ("node:physics.spf", "node:study.time", "node:results", "file:app/core/backends/openfoam/runner.py"):
+    for key in ("node:physics.spf", "node:study.time", "node:results", "node:spf.outlet",
+                "file:app/core/backends/openfoam/runner.py"):
         row = rows[key]
         row["implementation"] += ["studio/core/backends/openfoam/vof.py", "web/src/FreeSurfaceResults.tsx"]
-        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_free_surface_tank"
-        row["interaction"] += " and experiments/p3d/design-review/free-surface-study.png and free-surface-results.png"
+        row["scientific"] += (" and experiments/p3d/test_foam.py::test_foundation_free_surface_tank "
+                              "and experiments/p3d/test_foam.py::test_foundation_atmospheric_tank")
+        row["interaction"] += (" and experiments/p3d/design-review/free-surface-study.png and free-surface-results.png "
+                               "and tank-vent.png")
         row["limitation"] += (" Foundation 14 runs two immiscible phases in a fixed planar rectangular tank with "
                               "impermeable walls. Native phase fractions give liquid volume per unit depth and centroid histories. "
-                              "Moving meshes, open boundaries, turbulence, 3D and parallel phase transport remain open.")
+                              "An optional static-pressure opening on the top edge archives liquid and gas inflow and outflow "
+                              "at retained outputs. Further open boundary conditions, overflow qualification, moving meshes, "
+                              "turbulence, 3D and parallel phase transport remain open.")
     row = rows["register:L9"]
     row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_free_surface_tank"
     row["interaction"] += " and experiments/p3d/design-review/free-surface-native-cells.png"
