@@ -128,15 +128,19 @@ def render(key, solution, destination):
         plot = axes.tripcolor(tri, pressure, cmap="viridis", shading="gouraud", vmin=0)
         axes.tricontour(tri, pressure, levels=6, colors="white", linewidths=.35, alpha=.6)
         return save(fig, plot, 0, pressure.max(), "|p| · mPa", destination / f"{key}.png")
-    if key in ("offset-bend", "cold-plate", "thermal-flexure", "gas-mixer"):
+    if key in ("offset-bend", "cold-plate", "thermal-flexure", "gas-mixer", "cooled-coupon"):
         import pyvista as pv
         from matplotlib.tri import Triangulation
         grid = pv.read(solution / "case_t0001.vtu")
         grid = grid.extract_cells(np.isin(grid.celltypes, [pv.CellType.TETRA, pv.CellType.QUADRATIC_TETRA]))
         grid.cell_data.clear()
-        middle = (grid.bounds[4] + grid.bounds[5]) / 2
-        section = grid.slice(normal="z", origin=(0, 0, middle)).triangulate()
-        x, y, _ = section.points.T
+        if key == "cooled-coupon":
+            section = grid.slice(normal="y", origin=(0, .0065, 0)).triangulate()
+            x, _, y = section.points.T
+        else:
+            middle = (grid.bounds[4] + grid.bounds[5]) / 2
+            section = grid.slice(normal="z", origin=(0, 0, middle)).triangulate()
+            x, y, _ = section.points.T
         triangles = section.faces.reshape(-1, 4)[:, 1:]
         fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
         axes = fig.add_axes([.02, .26, .96, .72])
@@ -149,6 +153,12 @@ def render(key, solution, destination):
             axes.tricontour(tri, concentration, levels=[.025, .05, .075], colors="white", linewidths=.5, alpha=.8)
             axes.margins(.01)
             return save(fig, plot, concentration.min(), concentration.max(), "mol/m³", destination / f"{key}.png")
+        if key == "cooled-coupon":
+            rise = 1000*(section.point_data["temperature"].ravel()-293.15)
+            plot = axes.tripcolor(tri, rise, cmap="inferno", shading="gouraud", vmin=0)
+            axes.tricontour(tri, rise, levels=5, colors="white", linewidths=.35, alpha=.55)
+            axes.margins(.02)
+            return save(fig, plot, 0, rise.max(), "Rise · mK", destination / f"{key}.png")
         if key == "cold-plate":
             temperature = section.point_data["temperature"].ravel() - 293.15
             plot = axes.tripcolor(tri, temperature, cmap="inferno", shading="gouraud", vmin=0)

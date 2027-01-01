@@ -2735,6 +2735,8 @@ def inventory(main, extended, baseline):
     heating["interaction"] += " or heated-stack"
     heating["scientific"] += " and experiments/p3d/test_stack.py::test_spatial_step_electrode"
     heating["interaction"] += " and experiments/p3d/design-review/spatial-heated-stack.png"
+    heating["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_cooled_coupon"
+    heating["interaction"] += " and experiments/p3d/design-review/cooled-coupon-profile.png"
     heating["limitation"] += (" The planar electrolyte-only option remains available. The full stationary Cartesian stack "
                               "adds both phase Joule losses and interface activation heat. The 3D STEP benchmark closes the "
                               "generated heat against the prescribed-temperature reactions. Linear or Butler–Volmer kinetics without films.")

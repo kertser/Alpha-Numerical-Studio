@@ -145,6 +145,21 @@ TUTORIALS = {
          "300 K fall by a factor of four. What assumptions make this scaling possible?"),
         "foil-heater", "Intermediate", "Engineering tutorials",
     ),
+    "cooled-coupon": Tutorial(
+        "Cooled electrochemical coupon", "Current Distribution and Heat Transfer", "Stationary", 18,
+        "Estimate electrical losses and the temperature rise of a solid coupon below a wider electrolyte chamber. "
+        "The current spreads at the contact edge. The two terminals are temperature controlled. "
+        "Conductivities are illustrative constants and the bath is motionless.",
+        "At 220 mV expect about 18.46 mA and 4.061 mW of heat. The cooling clamps remove the input power. "
+        "At 160 mV expect about 11.94 mA and 1.910 mW. Compare the bulk and activation heat and locate "
+        "the warmest region on the centreline and a section.",
+        ("Inspect the shared coupon face and the insulating ledge around it.",
+         "Check the two terminal voltages and the Butler–Volmer law. Open Electrochemical Heating and inspect the full stack option.",
+         "Build the tetrahedral mesh and solve. Open the electrochemical heat budget and the prescribed-temperature reaction.",
+         "Open Through coupon and bath. Compare the temperature profile with a vertical slice through the coupon edge.",
+         "Reduce the bias to 160 mV and reuse the mesh. Compare the interface and bulk heat and explain why the heating changes."),
+        "cooled-coupon", "Intermediate", "Engineering tutorials",
+    ),
     "vacuum-capsule": Tutorial(
         "Vacuum capsule and cooled shield", "Heat Transfer in Solids", "Stationary radiation enclosure", 22,
         "Estimate the surface temperature of a powered capsule inside a cooled spherical vessel. "
@@ -1044,14 +1059,14 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
+    "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
-                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule"),
+                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
@@ -1061,12 +1076,12 @@ TOPICS = {
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
-    "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell"),
+    "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
     "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat", "gel-cassette"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
-                        "conjugate-plate", "ceramic-heater"),
+                        "conjugate-plate", "ceramic-heater", "cooled-coupon"),
 }
 
 
@@ -1110,6 +1125,7 @@ def author(service, key):
         "foil-heater": ("ht", .054, .026, None),
         "ceramic-heater": ("ht", .030, .010, .010),
         "vacuum-capsule": ("ht", .5, .5, .5),
+        "cooled-coupon": ("cd", .016, .013, .004),
         "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
@@ -1535,6 +1551,14 @@ def author(service, key):
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
                  ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)], title="Insulator section")
+    elif key == "cooled-coupon":
+        edit("parameters", rows=[dict(name="bias", expr="220[mV]"), dict(name="clampT", expr="293.15[K]"),
+                                 dict(name="couponThickness", expr="1[mm]"), dict(name="bathHeight", expr="4[mm]")])
+        block_size = dict(w="12[mm]", d="9[mm]", x="2[mm]", y="2[mm]")
+        named(edit("insert", parent=geom, kind="geom.block",
+                   fields=dict(block_size, z="-couponThickness", h="couponThickness")), "Powered coupon")
+        named(edit("insert", parent=geom, kind="geom.block",
+                   fields=dict(w="16[mm]", d="13[mm]", h="bathHeight")), "Electrolyte chamber")
     elif key == "vacuum-capsule":
         edit("parameters", rows=[dict(name="capsuleRadius", expr="100[mm]"), dict(name="shieldRadius", expr="200[mm]"),
                                  dict(name="outerRadius", expr="250[mm]"), dict(name="heaterPower", expr="10[W]")])
@@ -1669,7 +1693,7 @@ def author(service, key):
     edit("interface", kind=interface)
     if key == "gel-cassette":
         edit("interface", kind="tds", second_species=True)
-    if key == "sleeve-cell":
+    if key in ("sleeve-cell", "cooled-coupon"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.ech")
     if key in ("gas-mixer", "ion-throat"):
@@ -1762,6 +1786,14 @@ def author(service, key):
         left = ends(.01)
         right = [edge["number"] for edge in build["entities"]["boundary"] if edge["bounds"][0] > .0399]
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
+    elif key == "cooled-coupon":
+        faces = build["entities"]["boundary"]
+        terminals = [[face for face in faces if max(abs(face["bounds"][i]-z) for i in (2, 5)) < 1e-9]
+                     for z in (-.001, .004)]
+        shared = [face["number"] for face in faces if len(face["up"]) == 2]
+        require(all(len(side) == 1 for side in terminals) and len(shared) == 1
+                and len(build["entities"]["domain"]) == 2, "tutorial-topology")
+        (coupon,), (bath,) = terminals
     elif key == "vacuum-capsule":
         require(len(build["entities"]["domain"]) == 2 and len(build["entities"]["boundary"]) == 3,
                 "tutorial-topology")
@@ -1780,7 +1812,20 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "sleeve-cell":
+    if key == "cooled-coupon":
+        for terminal, conductivity, label in ((coupon, "2[S/m]", "Coupon material"),
+                                               (bath, "20[S/m]", "Electrolyte material")):
+            named(assign("material", terminal["up"], sigma=conductivity, k="1[W/(m*K)]",
+                         rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]"), label)
+        assign("cd.electrode", coupon["up"])
+        named(assign("cd.epot", [coupon["number"]], phis0="bias"), "Coupon terminal")
+        named(assign("cd.pot", [bath["number"]], phil0="0[V]"), "Electrolyte reference")
+        named(assign("cd.ies", shared, "bv", Eeq="0[V]", i0="20[A/m^2]", aa=".5", ac=".5", T="298.15[K]"),
+              "Coupon activation")
+        named(assign("ht.temperature", [coupon["number"], bath["number"]], T0="clampT"), "Cooling clamps")
+        assign("mp.ech", [], "stack")
+        edit("configure-solver", study=study, interface="cd", nonlinear=1e-11)
+    elif key == "sleeve-cell":
         named(assign("material", [1], sigma="5[S/m]", k="0.6[W/(m*K)]", rho="1000[kg/m^3]",
                      Cp="4180[J/(kg*K)]"), "Constant-property electrolyte")
         named(assign("cd.pot", jacket, phil0="0[V]"), "Reference sleeve")
@@ -2233,7 +2278,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

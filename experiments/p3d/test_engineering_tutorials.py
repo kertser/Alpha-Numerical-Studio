@@ -2037,6 +2037,48 @@ def test_ceramic_heater(tmp_path):
         np.testing.assert_allclose(sorted(shared), [-1., 1.], rtol=1e-7)
 
 
+def verify_cooled_coupon(editor, job, bias):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    current = result["electrodes"][0]["current_A"]
+    heat = result["electrochemical_heat"]
+    assert all(heat[key] > 0 for key in ("electrode", "electrolyte", "activation"))
+    assert heat["generated"] == pytest.approx(current * bias, rel=.002)
+    assert result["thermal_reaction"]["outward_W"] == pytest.approx(heat["generated"], rel=1e-8)
+
+    temperature = next(item for item in result["fields"] if item["name"] == "temperature")
+    source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                  mesh=temperature["mesh"], checksum=temperature["hash"],
+                  field="temperature", name="temperature", derived=False)
+    report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source, count=81,
+                         start_m=[.008, .0065, -.001], end_m=[.008, .0065, .004]))
+    values = [point["value"] for point in report["primary"]["samples"]]
+    assert values[0] == pytest.approx(293.15, abs=1e-8)
+    assert values[-1] == pytest.approx(293.15, abs=1e-8)
+    assert 293.15 < max(values) <= result["values"]["maximum"] + 1e-4
+    return current, heat["generated"], max(values)
+
+
+def test_cooled_coupon(tmp_path):
+    with Service.blank(tmp_path / "coupon") as service:
+        author(service, "cooled-coupon")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])["run"]
+        baseline = run_job(editor, "compute", study=view["study"], mesh=mesh)
+        high = verify_cooled_coupon(editor, baseline, .22)
+
+        editor.edit("parameters", rows=[
+            dict(name="bias", expr="160[mV]"), dict(name="clampT", expr="293.15[K]"),
+            dict(name="couponThickness", expr="1[mm]"), dict(name="bathHeight", expr="4[mm]"),
+        ])
+        assert editor.science()["mesh"] == mesh
+        reduced = run_job(editor, "compute", study=view["study"], mesh=mesh)
+        low = verify_cooled_coupon(editor, reduced, .16)
+        assert all(lower < upper for lower, upper in zip(low, high, strict=True))
+        assert verify_cooled_coupon(editor, baseline, .22) == high
+
+
 def verify_gel_cassette(editor, job):
     result = job["result"]
     frames = result["series"]
