@@ -267,7 +267,10 @@ def perform(root, run, fds):
             restart = None
             if reference := intent.get("initial_temperature"):
                 from . import temperature_restart
-                restart = temperature_restart.prepare(root, reference, mesh, folder/"_initial-temperature.result")
+                restart, transfer = temperature_restart.prepare(root, reference, mesh, folder/"_initial-temperature.result",
+                                                                 intent.get("temperature_geometry"))
+                if transfer:
+                    execution = dict(execution, temperature_transfer=transfer)
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
                                  initial_restart=restart,
                                  on_event=observe, lease_fds=fds, foam=foam_install)
@@ -349,6 +352,11 @@ def perform(root, run, fds):
                                       f'The saved temperature field spans {actual_low:g}–{actual_high:g} K.']
         if isinstance(exc, Error) and reason == "openfoam-not-converged":
             failure.update(exc.details)
+        if isinstance(exc, Error) and reason == "initial-temperature-coverage":
+            failure["diagnostics"] = [
+                f'{exc.details["uncovered"]} of {exc.details["nodes"]} target nodes are outside the valid archived field. '
+                "Reuse the original mesh, or choose Initial Values in Study."
+            ]
         if isinstance(exc, StudyRunError) and exc.folder:
             metadata = Path(exc.folder)/"meta.json"
             failure["diagnostics"] = exc.diagnostics

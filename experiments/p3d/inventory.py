@@ -1368,6 +1368,18 @@ def record_step_thermoelastic_reactions(rows):
                               "Cartesian displacements. The CSV binds the nodal-load checksum to the source.")
 
 
+def record_interpolated_temperature(rows):
+    for key in ("node:ht.init", "node:study.time"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "on the identical mesh in standalone transient Elmer heat conduction. The new study starts at zero time and "
+            "records the original field digest.",
+            "in standalone transient Elmer heat conduction. The new study starts at zero time. Exact-copy restart uses "
+            "the original mesh. Cross-mesh restart uses nodal interpolation on identical conforming CAD and requires "
+            "complete target coverage, with both mesh identities and the mapped field digest in Results.")
+        row["interaction"] += " and experiments/p3d/design-review/remeshed-start-study.png and remeshed-start-results.png"
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2858,6 +2870,7 @@ def inventory(main, extended, baseline):
     record_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
+    record_interpolated_temperature(ledger["rows"])
     return ledger
 
 

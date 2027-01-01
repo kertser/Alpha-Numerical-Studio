@@ -2523,6 +2523,13 @@ def mapped_counts(comp, scope):
     return nx*ny
 
 
+def mesh_geometry_prefix(state, model, scope):
+    geometry = model.component.child("geometry")
+    if any(n.kind in MESH_NEUTRAL_SELECTIONS for n in geometry.children):
+        return modeling.prefix(model, state["ids"], geometry, len(geometry.children), mesh_geometry=True)
+    return scope["prefix"]
+
+
 def mesh_key(state, model):
     scope = current(state, model)
     mesh = model.component.child("mesh")
@@ -2535,10 +2542,7 @@ def mesh_key(state, model):
     require(mesh.get("order") == ("1" if linear_mesh(model.component) else "2") and mesh.get("mesher") == "gmsh", "unsupported-mesh")
     require(not any(n.meta.get("review") for n in mesh.children), "reassignment-required")
     geometry = model.component.child("geometry")
-    geometry_prefix = scope["prefix"]
-    if any(n.kind in MESH_NEUTRAL_SELECTIONS for n in geometry.children):
-        geometry_prefix = modeling.prefix(model, state["ids"], geometry, len(geometry.children), mesh_geometry=True)
-    parts = [scope["inventory"], geometry_prefix, scope["kernel"], mesh.to_dict()]
+    parts = [scope["inventory"], mesh_geometry_prefix(state, model, scope), scope["kernel"], mesh.to_dict()]
     # A parameter used only in sizing may leave the CAD prefix unchanged.
     geom_rows = modeling.construction_rows(model, (n for n in geometry.walk() if n.kind not in MESH_NEUTRAL_SELECTIONS))
     mesh_rows = modeling.construction_rows(model, mesh.walk())
@@ -3938,12 +3942,13 @@ def inspect(state, model, db, revision):
         if supported or selected:
             mesh_hash = (db.execute("SELECT json_extract(result,'$.artifact') FROM jobs WHERE run=?",
                                     (view["mesh"],)).fetchone()[0] if view.get("mesh") else None)
-            choices = temperature_restart.choices(db, mesh_hash) if supported else []
+            geometry_key = temperature_restart.geometry_key(state, model, scope)
+            choices = temperature_restart.choices(db, mesh_hash, geometry_key) if supported else []
             view["initial_temperature"] = dict(run=selected, choices=choices)
             if selected and not any(choice["run"] == selected for choice in choices):
                 issue_refs[str(len(diagnostics))] = dict(code="initial-temperature-source", severity="error",
                     node=ids[timed.tag], study=view["study"], component=ids[comp.tag], field="initial-temperature-run")
-                diagnostics.append("Choose a stationary temperature solution on the current mesh, or use Initial Values.")
+                diagnostics.append("Choose a stationary temperature solution on this geometry, or use Initial Values.")
     if view.get("foam") and not view.get("solver"):
         view["mesh_issue"] = "Check the study’s OpenFOAM Foundation installation in Solver Manager."
     elif view.get("foam") and diagnostics:

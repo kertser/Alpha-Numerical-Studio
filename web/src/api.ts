@@ -155,7 +155,9 @@ export function explain(e: unknown) {
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
   if (p?.error === 'initial-temperature-source')
-    return 'Choose a converged stationary temperature solution on the current mesh, or use Initial Values.'
+    return 'Choose a converged stationary temperature solution on this geometry, or use Initial Values.'
+  if (p?.error === 'initial-temperature-coverage')
+    return 'The archived mesh does not cover every node in the target mesh. Reuse the source mesh or choose Initial Values.'
   if (p?.error === 'initial-temperature-unavailable')
     return 'Archived initial temperature is available for standalone transient heat conduction without a parameter sweep.'
   if (p?.error === 'species-interface-required') return 'Choose the dissolved species that owns this input.'

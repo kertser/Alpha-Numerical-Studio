@@ -20,17 +20,26 @@ def test_transient_heat_starts_from_archived_temperature(tmp_path):
         a.assign("material", [1], rho="1000", Cp="1000", k="1")
         cold = a.assign("ht.temperature", [1], T0="300[K]")
         hot = a.assign("ht.temperature", [6], T0="320[K]")
-        a.size("1.25[mm]")
+        a.size("3[mm]")
         view = a.science()
         study = view["study"]
-        mesh = run_job(a, "generate-mesh", component=view["component"])
-        source = run_job(a, "compute", study=study, mesh=mesh["run"])
+        coarse = run_job(a, "generate-mesh", component=view["component"])
+        source = run_job(a, "compute", study=study, mesh=coarse["run"])
         assert source["result"]["values"]["volume_mean"] == pytest.approx(310)
         a.edit("change-study", study=study, kind="time")
         a.edit("remove-input", node=cold)
         a.edit("remove-input", node=hot)
         a.assign("ht.init", T0="290[K]")
         grid = dict(study=study, interval="0.5[s]", outputs=4, substeps=10, bdf="2")
+        assert a.science()["initial_temperature"]["choices"] == [
+            dict(run=source["run"], revision=source["revision"], interpolated=False)
+        ]
+        a.size("1.25[mm]")
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["result"]["artifact"] != coarse["result"]["artifact"]
+        assert a.science()["initial_temperature"]["choices"] == [
+            dict(run=source["run"], revision=source["revision"], interpolated=True)
+        ]
         a.edit("configure-time", **grid, initial_temperature_run=mesh["run"])
         assert "initial-temperature-source" in [ref["code"] for ref in a.science()["issue_refs"].values()]
         with pytest.raises(Error, match="initial-temperature-source"):
@@ -45,9 +54,13 @@ def test_transient_heat_starts_from_archived_temperature(tmp_path):
         a.edit("change-study", study=study, kind="time")
         job = run_job(a, "compute", study=study, mesh=mesh["run"])
         provenance = job["result"]["initial_temperature"]
-        assert provenance == job["intent"]["initial_temperature"]
+        assert {key: provenance[key] for key in job["intent"]["initial_temperature"]} == job["intent"]["initial_temperature"]
         assert provenance["artifact"] == source["result"]["source"]["artifact"]
         assert provenance["field_hash"] == source["result"]["source"]["field_hash"]
+        assert provenance["mesh_hash"] == coarse["result"]["artifact"]
+        assert provenance["target_mesh_hash"] == mesh["result"]["artifact"]
+        assert provenance["mapped_nodes"] == job["result"]["mesh"]["nodes"]
+        assert len(provenance["mapped_field_hash"]) == 64
         assert 'Restart File = File "initial.result"' in job["result"]["deck"]
         for i, frame in enumerate(job["result"]["series"], 1):
             t = i * .5

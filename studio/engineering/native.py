@@ -15,9 +15,12 @@ from .storage import transaction
 
 
 def inputs(model, state):
+    from .temperature_restart import geometry_key
+
     scope = science.current(state, model)
     return dict(mesh_key=science.mesh_key(state, model), topology=scope["inventory"],
                 component=scope["source"]["component"], inputs=science.evaluate(model),
+                temperature_geometry=geometry_key(state, model, scope),
                 protocol=dict(version=science.VERSION, verification="independent controls only"))
 
 
@@ -105,7 +108,8 @@ def reservation(db, cmd, model, state):
     if time and (run := time.meta.get("initial_temperature_run")):
         from . import temperature_restart
         require(temperature_restart.supported(model), "initial-temperature-unavailable")
-        initial = dict(initial_temperature=temperature_restart.reference(db, run, digest(row["artifact"])))
+        initial = dict(initial_temperature=temperature_restart.reference(
+            db, run, digest(row["artifact"]), common["temperature_geometry"]))
     return dict(**common, op="solve", study=cmd.study, profile=jobs.binding()[1],
                 policy="reuse pinned NPZ", mesh_run=cmd.mesh, mesh_artifact=digest(row["artifact"]), **initial)
 
@@ -368,7 +372,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
     physics = [n.kind[8:] for n in interfaces]
-    extra = ({"initial_temperature": intent["initial_temperature"]} if "initial_temperature" in intent else {})
+    extra = ({"initial_temperature": dict(intent["initial_temperature"], **intent.get("temperature_transfer", {}))}
+             if "initial_temperature" in intent else {})
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
