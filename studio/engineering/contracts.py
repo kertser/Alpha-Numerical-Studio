@@ -442,6 +442,7 @@ class TimeSettings(OutputGrid):
     op: Literal["configure-time"]
     monitor: bool | None = None
     heat_monitors: Annotated[list[Id], Field(max_length=4)] | None = None
+    initial_temperature_run: Id | None = None
     bdf: Literal["1", "2"]
 
 

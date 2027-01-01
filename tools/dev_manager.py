@@ -2077,6 +2077,8 @@ class Manager:
         menu.add_command(label="Import .esm…", command=self.import_file)
         if row and not row["trash"]:
             menu.add_separator()
+            if self.profile["server"]:
+                menu.add_command(label="Open with software graphics", command=lambda: self.open(software=True))
             if not row["active"]:
                 menu.add_command(label="Save project…" if row["draft"] else "Rename…",
                                  command=lambda: self.label_project("save" if row["draft"] else "rename"))
@@ -2284,7 +2286,7 @@ class Manager:
                 self.refresh(result, f"{result['title']}    ·    r{result['revision']}")
         self.work("Updating project…", lambda: self.request(action, row, **params), done)
 
-    def open(self, action="open", row=None, **params):
+    def open(self, action="open", row=None, *, software=False, **params):
         if not self.connected:
             return
         if action == "open":
@@ -2299,7 +2301,7 @@ class Manager:
 
             def finished():
                 try:
-                    intent = self.dev.launch(self.profile, result, managed=True)
+                    intent = self.dev.launch(self.profile, result, managed=True, software=software)
                 except Exception as exc:
                     return None, None, exc
                 try:

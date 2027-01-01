@@ -264,7 +264,12 @@ def perform(root, run, fds):
                 model = projected
                 bind_constants(model, execution["inputs"])
                 native.validate_radiation(model, mesh, execution["inputs"])
+            restart = None
+            if reference := intent.get("initial_temperature"):
+                from . import temperature_restart
+                restart = temperature_restart.prepare(root, reference, mesh, folder/"_initial-temperature.result")
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
+                                 initial_restart=restart,
                                  on_event=observe, lease_fds=fds, foam=foam_install)
             with transaction(root, False) as db:
                 owned(db, root, intent)

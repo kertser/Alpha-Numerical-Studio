@@ -430,12 +430,13 @@ def judge_run(rs, sif_meta, folder, label) -> tuple[str, list[str]]:
 
 class StudyRunner:
     def __init__(self, model: Model, study: Node, workdir: str, inst: ElmerInstall | None, on_event=None,
-                 mesh_cache=None, *, foam=None, lease_fds=()):
+                 mesh_cache=None, *, foam=None, lease_fds=(), initial_restart=None):
         self.model = model
         self.study = study
         self.workdir = workdir
         self.inst = inst.snapshot() if inst is not None else None
         self.foam = foam.snapshot() if foam is not None else None
+        self.initial_restart = initial_restart
         self._solver_environments = {}
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None
@@ -595,7 +596,7 @@ class StudyRunner:
                         while True:                    # once, or until a total-current electrode carries its current
                             if ctrl.node is not None:
                                 step_overrides = ctrl.overrides(step_overrides)
-                            init = initial_solution(self.model, self.workdir, step, comp, mesh)
+                            init = self.initial_restart or initial_solution(self.model, self.workdir, step, comp, mesh)
                             sif = build_sif(self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides,
                                             continuation=cont, save_restart=True, initial_restart=init is not None,
                                             nproc=self.nproc)
@@ -604,8 +605,9 @@ class StudyRunner:
                             write_case(folder, mesh.to_elmer(), sif.text)
                             if init is not None:
                                 shutil.copyfile(init, os.path.join(folder, "mesh", "initial.result"))
-                                self.emit("message", f"{step.label}: initial values from "
-                                                     f"{self.model.by_tag(step.get('initsol')).label}")
+                                label = ("archived temperature" if self.initial_restart else
+                                         self.model.by_tag(step.get("initsol")).label)
+                                self.emit("message", f"{step.label}: initial values from {label}")
                             if cont == "reuse":
                                 shutil.copyfile(prev[0], os.path.join(folder, "mesh", "previous.result"))
                                 self.emit("message", f"{step.label}: starting from the previous parameter's solution")

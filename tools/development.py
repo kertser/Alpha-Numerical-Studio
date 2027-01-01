@@ -581,7 +581,7 @@ def check(profile, action="check"):
                 executable=executable, browser="Chromium installed")
 
 
-def launch(profile, row, managed=False):
+def launch(profile, row, managed=False, *, software=False):
     root = client_root(profile)
     executable, _ = node_for(root)
     env = dict(os.environ, PATH=str(Path(executable).parent)+os.pathsep+os.environ.get("PATH", ""))
@@ -609,7 +609,10 @@ def launch(profile, row, managed=False):
         env.update(PYTHONPATH=profile["checkout"], ALPHA_NUMERICAL_OFFLINE="1", OPENBLAS_NUM_THREADS="1",
                    OMP_NUM_THREADS="2", PATH=profile["checkout"]+"/.venv/bin:"+env["PATH"])
         root = Path(profile["checkout"])
-    run = subprocess.run([*command, row["path"]], cwd=root, env=env, creationflags=HIDDEN,
+    command.append(row["path"])
+    if software and profile["server"]:
+        command.append("--software")
+    run = subprocess.run(command, cwd=root, env=env, creationflags=HIDDEN,
                          encoding="utf-8", errors="replace", capture_output=managed, check=True)
     if managed:
         for line in (run.stdout or "").splitlines():

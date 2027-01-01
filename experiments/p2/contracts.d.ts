@@ -769,6 +769,7 @@ export type Op43 = "change-study";
 export type Study5 = string;
 export type Bdf = "1" | "2";
 export type HeatMonitors = string[] | null;
+export type InitialTemperatureRun = string | null;
 export type Interval = string;
 export type Monitor = boolean | null;
 export type Op44 = "configure-time";
@@ -2236,6 +2237,7 @@ export interface ChangeStudy {
 export interface TimeSettings {
   bdf: Bdf;
   heat_monitors?: HeatMonitors;
+  initial_temperature_run?: InitialTemperatureRun;
   interval: Interval;
   monitor?: Monitor;
   op: Op44;

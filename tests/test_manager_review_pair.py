@@ -13,6 +13,21 @@ from tools.install_review_service import checked_archive, unpack
 from studio.core.solver_storage import FileLock, SolverError
 
 
+def test_remote_project_can_reopen_with_software_graphics(tmp_path, monkeypatch):
+    launch = Mock(return_value=Mock(stdout=""))
+    monkeypatch.setattr(manager, "client_root", lambda profile: tmp_path)
+    monkeypatch.setattr(manager, "node_for", lambda root: (str(tmp_path/"node"), "test"))
+    monkeypatch.setattr(manager.subprocess, "run", launch)
+    profile = {"server": "lab", "checkout": "/work/Studio"}
+    project = {"path": "/work/projects/Heat study", "title": "Heat study"}
+
+    manager.launch(profile, project, managed=True, software=True)
+    assert launch.call_args.args[0][-4:] == ["lab", "/work/Studio", project["path"], "--software"]
+
+    manager.launch(profile, project, managed=True)
+    assert launch.call_args.args[0][-3:] == ["lab", "/work/Studio", project["path"]]
+
+
 def test_review_service_archive_rejects_truncated_and_changed_bytes(tmp_path):
     original = b"approved review artifact"
     digest = hashlib.sha256(original).hexdigest()

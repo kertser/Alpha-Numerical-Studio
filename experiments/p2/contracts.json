@@ -12524,6 +12524,19 @@
           "default": null,
           "title": "Heat Monitors"
         },
+        "initial_temperature_run": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Temperature Run"
+        },
         "interval": {
           "maxLength": 160,
           "title": "Interval",

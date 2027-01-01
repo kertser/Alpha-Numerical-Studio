@@ -538,11 +538,17 @@ def imported_elmer_study(model, scope):
     if len(steps) != 1:
         return False
     step, = steps
-    if {node.kind for node in interfaces} == {"physics.ec", "physics.ht"}:
+    kinds = {node.kind for node in interfaces}
+    if kinds in ({"physics.ec", "physics.ht"}, {"physics.solid", "physics.ht"}):
+        if len(scope["entities"]["domain"]) != 1 or component.child("physics.ht").child("ht.fluid"):
+            return False
         coupling = component.child("multiphysics")
-        joule = coupling and coupling.child("mp.jh")
-        return (step.kind == "study.stationary" and len(scope["entities"]["domain"]) == 1 and
-                bool(joule and joule.enabled) and not component.child("physics.ht").child("ht.fluid"))
+        if "physics.ec" in kinds:
+            joule = coupling and coupling.child("mp.jh")
+            return step.kind in ("study.stationary", "study.time") and bool(joule and joule.enabled)
+        expansion = coupling and coupling.child("mp.te")
+        return (step.kind == "study.stationary" and bool(expansion and expansion.enabled)
+                and not component.child("physics.solid").get("nlgeom"))
     if len(interfaces) != 1:
         return False
     physics, = interfaces
@@ -1885,7 +1891,8 @@ def configure_flow(model, change):
 
 _STEP_INPUTS = {
     "stationary": (("coupling", "coupling_tol", "coupling_relax"), ("coupling_set",)),
-    "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency", "monitor_enabled", "heat_monitors")),
+    "time": (("substeps", "bdf", "coupling"),
+             ("interval", "outputs", "sine_frequency", "monitor_enabled", "heat_monitors", "initial_temperature_run")),
     "freq": ((), ("frequencies",)),
     "eigen": (("analysis", "neig"), ("shift",)),
 }
@@ -2055,6 +2062,13 @@ def apply(state, model, change, lookup):
         if change.op == "configure-time" and change.monitor is not None:
             require(monitor_field(solve_model(model)), "monitor-unavailable")
             step.meta["monitor_enabled"] = change.monitor
+        if change.op == "configure-time" and "initial_temperature_run" in change.model_fields_set:
+            from . import temperature_restart
+            if change.initial_temperature_run:
+                require(temperature_restart.supported(model), "initial-temperature-unavailable")
+                step.meta["initial_temperature_run"] = change.initial_temperature_run
+            else:
+                step.meta.pop("initial_temperature_run", None)
         if change.op == "configure-time" and change.heat_monitors is not None:
             if change.heat_monitors:
                 choices = {state["ids"][n.tag]: n.tag for n in eligible_heat_monitors(solve_model(model), current(state, model))}
@@ -2617,7 +2631,8 @@ def issues(state, model, refs=None):
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
-              "stationary electric currents or electrostatics. A single solid also supports stationary Joule heating "
+              "stationary electric currents or electrostatics. A single solid also supports Joule heating, "
+              "stationary thermal expansion "
               "and linear time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
@@ -3881,6 +3896,19 @@ def inspect(state, model, db, revision):
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     issue_refs = {}
     diagnostics = issues(state, projected, issue_refs)
+    if timed and (view.get("mesh") or timed.meta.get("initial_temperature_run")):
+        from . import temperature_restart
+        selected = timed.meta.get("initial_temperature_run")
+        supported = temperature_restart.supported(model)
+        if supported or selected:
+            mesh_hash = (db.execute("SELECT json_extract(result,'$.artifact') FROM jobs WHERE run=?",
+                                    (view["mesh"],)).fetchone()[0] if view.get("mesh") else None)
+            choices = temperature_restart.choices(db, mesh_hash) if supported else []
+            view["initial_temperature"] = dict(run=selected, choices=choices)
+            if selected and not any(choice["run"] == selected for choice in choices):
+                issue_refs[str(len(diagnostics))] = dict(code="initial-temperature-source", severity="error",
+                    node=ids[timed.tag], study=view["study"], component=ids[comp.tag], field="initial-temperature-run")
+                diagnostics.append("Choose a stationary temperature solution on the current mesh, or use Initial Values.")
     if view.get("foam") and not view.get("solver"):
         view["mesh_issue"] = "Check the study’s OpenFOAM Foundation installation in Solver Manager."
     elif view.get("foam") and diagnostics:

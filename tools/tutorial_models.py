@@ -643,13 +643,14 @@ TUTORIALS = {
         "heat-sink", "Intermediate", "Engineering tutorials",
     ),
     "laminated-spreader": Tutorial(
-        "Laminated heat spreader", "Heat Transfer", "Stationary", 18,
+        "Laminated heat spreader", "Heat Transfer", "Stationary → Time Dependent", 23,
         "Spread heat from a power module to two cooling tabs separated by a connector relief. "
         "The planar model uses illustrative effective laminate conductivities aligned with the component axes. "
         "The broad faces are insulated.",
         "The heater supplies 24 W per metre. The two tabs have a combined length of 12 mm and an "
         "80 W/(m²·K) film coefficient. Their length-weighted mean is 318.15 K. "
-        "The peak rises from about 320.9 K to 330.6 K when the low-conductivity axis points toward the tabs.",
+        "The peak rises from about 320.9 K to 330.6 K when the low-conductivity axis points toward the tabs. "
+        "After switching off the heater, the rotated spreader's mean drops from 324.85 K to 324.15 K in 40 s.",
         ("Inspect connectorClearance, the two cooling tabs and the material’s X and Y conductivities.",
          "Build the mesh and solve. View Temperature and open Tutorial plot · Heater to upper tab. "
          "Check that the line stays above the connector relief.",
@@ -658,7 +659,11 @@ TUTORIALS = {
          "Apply the material and solve on the same mesh.",
          "Compare the two solutions along Heater to upper tab. Then choose the original Temperature dataset "
          "in Fields & probes, open Field difference and choose the rotated solution as B. The map peaks "
-         "near the heater at about 9.8 K and shows a slight decrease near part of the cooling tabs."),
+         "near the heater at about 9.8 K and shows a slight decrease near part of the cooling tabs.",
+         "Set the Power module contact heat flux to 0 W/m² and switch to Time Dependent. "
+         "In Time stepping choose the rotated stationary result as Initial temperature. Keep Cooling tabs, "
+         "reuse the mesh and solve five outputs at 8 s intervals. Compare the first and last temperature fields "
+         "and follow the falling mean in Temperature monitor."),
         "laminated-spreader", "Intermediate", "Engineering tutorials",
     ),
     "clamped-thermal-joint": Tutorial(

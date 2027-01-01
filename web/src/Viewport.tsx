@@ -1222,6 +1222,11 @@ export function Viewport(props: Props) {
               <>
                 <b>Graphics unavailable</b>
                 <span>{failure}</span>
+                {document.documentElement.dataset.manager === 'true' &&
+                  document.documentElement.dataset.connection !== 'Local workstation' &&
+                  document.documentElement.dataset.adapter?.startsWith('Browser default') && (
+                    <small>In Manager, use Project actions → Open with software graphics.</small>
+                  )}
                 <button
                   onClick={() => {
                     setReady(false)

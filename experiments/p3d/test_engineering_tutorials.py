@@ -422,6 +422,18 @@ def test_laminated_spreader(tmp_path):
         with pytest.raises(Error, match="analysis-field-unavailable"):
             a.call("evaluate-analysis", spec=dict(spec, reference=dict(reference, mesh="0"*64)))
         print("Laminated spreader peak temperatures (K):", extrema)
+        heating = next(row for row in a.science()["rows"] if row["label"] == "Power module contact")
+        a.edit("assign", kind="ht.heatflux", node=heating["node"], build=view["build"], variant="general",
+               numbers=heating["selection"]["entities"], fields=dict(q0="0[W/m^2]"))
+        a.edit("change-study", study=view["study"], kind="time")
+        a.edit("configure-time", study=view["study"], interval="8[s]", outputs=5, substeps=4, bdf="2",
+               initial_temperature_run=reference["run"])
+        cooled = run_job(a, "compute", study=view["study"], mesh=mesh)["result"]
+        assert cooled["initial_temperature"]["field_hash"] == reference["checksum"]
+        mean = [frame["values"]["volume_mean"] for frame in cooled["series"]]
+        print("Laminated spreader cooldown means (K):", mean)
+        assert 293.15 < mean[-1] < mean[0] < 330.6
+        assert all(b < a for a, b in zip(mean, mean[1:]))
 
 
 def test_offset_light_guide(tmp_path):

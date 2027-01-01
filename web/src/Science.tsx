@@ -168,6 +168,7 @@ export type Info = {
     sine_frequency?: string | null
     seconds: number
   }
+  initial_temperature?: { run: string | null; choices: { run: string; revision: number }[] }
   optical_design?: import('./OpticalDesign').DesignOptions
   optical?: TraceSettings
   route?: string
@@ -338,6 +339,7 @@ export type Job = {
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
     thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
+    initial_temperature?: { run: string; revision: number; artifact: string; mesh_hash: string; field_hash: string }
     heat_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
     load_schedules?: SubmittedSchedule[]
@@ -3094,7 +3096,7 @@ export function Science({
                 )}
                 {area === 'Study' && info.time && info.study && (
                   <form
-                    key={JSON.stringify(info.time)}
+                    key={JSON.stringify([info.time, info.initial_temperature?.run])}
                     onChange={() => dirty(true)}
                     className="scienceFields"
                     onSubmit={(e) => {
@@ -3122,12 +3124,31 @@ export function Science({
                               }
                             : { op: 'configure-time', ...grid, monitor: info.time?.monitor_field ? data.has('monitor') : undefined,
                                 heat_monitors: info.time?.heat_monitors ? data.getAll('heat-monitor').map(String) : undefined,
+                                initial_temperature_run: data.has('initial-temperature-run')
+                                  ? String(data.get('initial-temperature-run')) || null : undefined,
                                 bdf: data.get('bdf') === '1' ? '1' : '2' },
                       )
                     }}
                   >
                     <fieldset className="engineering-form" disabled={locked || !!running}>
                       <legend>Time stepping</legend>
+                      {info.initial_temperature && (info.initial_temperature.choices.length > 0 || info.initial_temperature.run) && (
+                        <EngineeringField label="Initial temperature" hint="Choose a converged stationary temperature on the current mesh.">
+                          <select id="input-initial-temperature-run" name="initial-temperature-run"
+                            defaultValue={info.initial_temperature.run ?? ''}>
+                            <option value="">Initial Values from the model</option>
+                            {info.initial_temperature.run && !info.initial_temperature.choices.some(item =>
+                              item.run === info.initial_temperature?.run) && (
+                              <option value={info.initial_temperature.run} disabled>Selected solution unavailable</option>
+                            )}
+                            {info.initial_temperature.choices.map(item => (
+                              <option key={item.run} value={item.run}>
+                                Stationary temperature · r{item.revision} · {item.run.slice(0, 8)}
+                              </option>
+                            ))}
+                          </select>
+                        </EngineeringField>
+                      )}
                       {info.time.monitor_field && <>
                         <label>
                           <input type="checkbox" name="monitor" defaultChecked={
@@ -3608,6 +3629,12 @@ export function Science({
                     ))}
                     <SubmittedSchedules title="Submitted heat schedules" kind="heat" schedules={result.heat_schedules}
                       artifact={result.source?.artifact} format={format} />
+                    {result.initial_temperature && (
+                      <p title={'Field SHA-256 ' + result.initial_temperature.field_hash}>
+                        Initial temperature from stationary solution r{result.initial_temperature.revision} ·{' '}
+                        {result.initial_temperature.run.slice(0, 8)}
+                      </p>
+                    )}
                     <SubmittedSchedules title="Submitted species schedules" kind="species" schedules={result.species_schedules}
                       artifact={result.source?.artifact} format={format} />
                     <SubmittedSchedules title="Submitted load schedules" kind="load" schedules={result.load_schedules}

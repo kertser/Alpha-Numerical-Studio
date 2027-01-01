@@ -6,13 +6,25 @@ from studio.engineering.contracts import Error
 from studio.engineering.service import Service
 
 
-def test_expansion(tmp_path):
+@pytest.mark.parametrize("imported", [False, True], ids=["block", "STEP"])
+def test_expansion(tmp_path, imported):
     project = tmp_path/"heated"
     with Service.blank(project) as service:
         a = Author(service)
         a.interface("ht")
         a.interface("solid")
-        a.insert("block", w="20[mm]", d="20[mm]", h="20[mm]")
+        if imported:
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            step = tmp_path/"restrained-block.step"
+            with geometry.session("restrained block") as gmsh:
+                gmsh.model.occ.addBox(0, 0, 0, 20, 20, 20)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(step))
+            a.insert("import", file=upload(a, step.read_bytes()))
+        else:
+            a.insert("block", w="20[mm]", d="20[mm]", h="20[mm]")
         a.prepare()
         with pytest.raises(Error, match="stationary-required"):
             a.interface("time")
@@ -35,6 +47,8 @@ def test_expansion(tmp_path):
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
+        if imported:
+            assert mesh["intent"]["isolated_import"]
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(project) as service:
         result = Author(service).call("run", run=job["run"])["result"]

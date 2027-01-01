@@ -36,6 +36,8 @@ def reservation(db, cmd, model, state):
         from . import sweeps
         require(sweeps.supported(model), "sweep-study-incompatible")
         study = model.studies()[0]
+        time = study.child("study.time")
+        require(not (time and time.meta.get("initial_temperature_run")), "initial-temperature-unavailable")
         require(cmd.study == state["ids"][study.tag], "missing-study")
         scope = science.current(state, model)
         trials = sweeps.cases(study.meta.get("sweep", dict(axes=[])))
@@ -98,8 +100,14 @@ def reservation(db, cmd, model, state):
     require(not issues, "incomplete-model", diagnostics=issues)
     require(cmd.study == state["ids"][model.studies()[0].tag], "missing-study")
     row = mesh_row(db, cmd.mesh, common["mesh_key"])
+    initial = {}
+    time = model.studies()[0].child("study.time")
+    if time and (run := time.meta.get("initial_temperature_run")):
+        from . import temperature_restart
+        require(temperature_restart.supported(model), "initial-temperature-unavailable")
+        initial = dict(initial_temperature=temperature_restart.reference(db, run, digest(row["artifact"])))
     return dict(**common, op="solve", study=cmd.study, profile=jobs.binding()[1],
-                policy="reuse pinned NPZ", mesh_run=cmd.mesh, mesh_artifact=digest(row["artifact"]))
+                policy="reuse pinned NPZ", mesh_run=cmd.mesh, mesh_artifact=digest(row["artifact"]), **initial)
 
 
 def validate(mesh):
@@ -360,7 +368,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
     physics = [n.kind[8:] for n in interfaces]
-    extra = {}
+    extra = ({"initial_temperature": intent["initial_temperature"]} if "initial_temperature" in intent else {})
     timed = model.studies()[0].child("study.time")
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")

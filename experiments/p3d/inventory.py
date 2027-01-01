@@ -1279,6 +1279,37 @@ def record_step_electrical(rows):
                           "Transient and multibody imported coupling remain open.")
 
 
+def record_archived_thermal_workflows(rows):
+    joule = rows["node:mp.jh"]
+    joule["scientific"] += " and experiments/p3d/test_joule_time.py::test_joule_time (3D-STEP)"
+    joule["limitation"] = joule["limitation"].replace(
+        "Transient and multibody imported coupling remain open.",
+        "Transient Joule heating on one STEP solid uses temperature-dependent conductivity and "
+        "reuses the stationary-study mesh. Multibody imported Joule heating remains open.")
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.ec", "node:physics.es"):
+        rows[key]["limitation"] = rows[key]["limitation"].replace(
+            "Transient and multibody Joule heating on imported geometry remain open.",
+            "Stationary and transient Joule heating use one imported STEP solid. Multibody Joule heating remains open.")
+    expansion = rows["node:mp.te"]
+    expansion["scientific"] += " and experiments/p3d/test_expansion.py::test_expansion (STEP)"
+    expansion["implementation"] = list(dict.fromkeys([*expansion["implementation"], "studio/engineering/science.py"]))
+    expansion["limitation"] += (" Stationary small-strain expansion on one imported STEP solid. "
+                                "Elastic and thermal calculations share the isolated tetrahedral mesh.")
+    for key in ("node:ht.init", "node:study.time"):
+        row = rows[key]
+        row["state"] = "Partially qualified"
+        row["ui"] = "Study > Time stepping > Initial temperature"
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"),
+            "experiments/p3d/test_transient.py::test_transient_heat_starts_from_archived_temperature",
+            "experiments/p3d/test_engineering_tutorials.py::test_laminated_spreader")))
+        row["interaction"] = "experiments/p3d/design-review/restart-study.png and experiments/p3d/design-review/restart-cooldown.png"
+        row["implementation"] = list(dict.fromkeys([*row.get("implementation", []), "studio/engineering/temperature_restart.py",
+                                                     "studio/core/study_runner.py", "web/src/Science.tsx"]))
+        row["limitation"] = (row.get("limitation", "") + " Restart from a sealed converged stationary nodal temperature "
+                             "on the identical mesh in standalone transient Elmer heat conduction. "
+                             "The new study starts at zero time and records the original field digest.").strip()
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2765,6 +2796,7 @@ def inventory(main, extended, baseline):
     record_two_species_computed_flow(ledger["rows"])
     record_planar_shared_species_flow(ledger["rows"])
     record_structural_load_tables(ledger["rows"])
+    record_archived_thermal_workflows(ledger["rows"])
     return ledger
 
 

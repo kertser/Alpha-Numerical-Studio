@@ -7,6 +7,60 @@ from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
 
+def test_transient_heat_starts_from_archived_temperature(tmp_path):
+    import math
+
+    project = tmp_path/"heat-start"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("ht")
+        a.insert("block", w="20[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], rho="1000", Cp="1000", k="1")
+        cold = a.assign("ht.temperature", [1], T0="300[K]")
+        hot = a.assign("ht.temperature", [6], T0="320[K]")
+        a.size("1.25[mm]")
+        view = a.science()
+        study = view["study"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        source = run_job(a, "compute", study=study, mesh=mesh["run"])
+        assert source["result"]["values"]["volume_mean"] == pytest.approx(310)
+        a.edit("change-study", study=study, kind="time")
+        a.edit("remove-input", node=cold)
+        a.edit("remove-input", node=hot)
+        a.assign("ht.init", T0="290[K]")
+        grid = dict(study=study, interval="0.5[s]", outputs=4, substeps=10, bdf="2")
+        a.edit("configure-time", **grid, initial_temperature_run=mesh["run"])
+        assert "initial-temperature-source" in [ref["code"] for ref in a.science()["issue_refs"].values()]
+        with pytest.raises(Error, match="initial-temperature-source"):
+            a.call("compute", key="0"*32, base=a.base, study=study, mesh=mesh["run"])
+        a.edit("configure-time", **grid, initial_temperature_run=source["run"])
+        assert not a.science()["diagnostics"]
+
+    with Service(project) as service:
+        a = Author(service)
+        assert a.science()["initial_temperature"]["run"] == source["run"]
+        a.edit("change-study", study=study, kind="stationary")
+        a.edit("change-study", study=study, kind="time")
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        provenance = job["result"]["initial_temperature"]
+        assert provenance == job["intent"]["initial_temperature"]
+        assert provenance["artifact"] == source["result"]["source"]["artifact"]
+        assert provenance["field_hash"] == source["result"]["source"]["field_hash"]
+        assert 'Restart File = File "initial.result"' in job["result"]["deck"]
+        for i, frame in enumerate(job["result"]["series"], 1):
+            t = i * .5
+            low = 310 - (80 / math.pi**2) * sum(
+                math.exp(-(n * math.pi / .02)**2 * 1e-6 * t) / n**2 for n in range(1, 100, 2))
+            assert frame["source"]["quantity"]["time_s"] == pytest.approx(t)
+            assert frame["values"]["volume_mean"] == pytest.approx(310, abs=1e-7)
+            assert frame["values"]["minimum"] == pytest.approx(low, abs=.055)
+            assert frame["values"]["maximum"] == pytest.approx(620 - low, abs=.055)
+        a.edit("configure-time", **grid, initial_temperature_run=None)
+        assert a.science()["initial_temperature"]["run"] is None
+
+
 @pytest.mark.parametrize("dimension", ["3D", "2D", "2Daxi"])
 def test_adiabatic(tmp_path, dimension):
     project = tmp_path/"adiabatic"

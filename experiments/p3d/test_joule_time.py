@@ -7,20 +7,38 @@ from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.service import Service
 
 
-@pytest.mark.parametrize("dimension,feedback", [("2D", True), ("2D", False), ("2Daxi", False), ("3D", False)])
+@pytest.mark.parametrize("dimension,feedback", [("2D", True), ("2D", False), ("2Daxi", False),
+                                                 ("3D", False), ("3D-STEP", True)])
 def test_joule_time(tmp_path, dimension, feedback):
+    imported = dimension == "3D-STEP"
     path = tmp_path/"heater"
     with Service.blank(path) as service:
         a = Author(service)
-        a.edit("component", dimension=dimension)
-        if dimension == "3D":
+        a.edit("component", dimension="3D" if imported else dimension)
+        if imported:
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            asset = tmp_path/"heater.step"
+            with geometry.session("Joule heater") as gmsh:
+                gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(asset))
+            a.insert("import", file=upload(a, asset.read_bytes()))
+        elif dimension == "3D":
             a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
             ends = (1, 6)
         else:
             a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
             ends = (2, 3)
         a.prepare()
-        for kind in (("ht", "time", "ec") if dimension == "2D" else ("ec", "ht", "time")):
+        if imported:
+            edges = a.shape["entities"]["boundary"]
+            ends = [next(edge["number"] for edge in edges if
+                         max(abs(edge["bounds"][i] - x) for i in (0, 3)) < 1e-9)
+                    for x in (0., .01)]
+        for kind in (("ht", "time", "ec") if dimension == "2D" else
+                     ("ec", "ht", "stationary" if imported else "time")):
             a.interface(kind)
         a.interface("mp.jh")
         a.size("3[mm]")
@@ -31,11 +49,18 @@ def test_joule_time(tmp_path, dimension, feedback):
         a.assign("ec.ground", [ends[0]])
         a.assign("ec.pot", [ends[1]], V0="1[V]")
         a.assign("ht.init", T0="300[K]")
-        a.edit("configure-time", study=a.science()["study"], interval="0.5[s]", outputs=4, substeps=8 if feedback else 2, bdf="2")
+        info = a.science()
+        mesh = None
+        if imported:
+            mesh = run_job(a, "generate-mesh", component=info["component"])
+            assert mesh["intent"]["isolated_import"]
+            a.edit("change-study", study=info["study"], kind="time")
+        a.edit("configure-time", study=info["study"], interval="0.5[s]", outputs=4, substeps=8 if feedback else 2, bdf="2")
         info = a.science()
         assert not info["diagnostics"], info["diagnostics"]
-        mesh = run_job(a, "generate-mesh", component=info["component"])
+        mesh = mesh or run_job(a, "generate-mesh", component=info["component"])
         job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        assert job["result"]["source"]["mesh_hash"] == mesh["result"]["artifact"]
     with Service(path) as service:
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
@@ -60,7 +85,8 @@ def test_joule_time(tmp_path, dimension, feedback):
                    frame=frame, mesh=f["mesh"], field="ohmic_loss", name="ohmic_loss", checksum=f["hash"], derived=True)
         report = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain",
                                                       entities=[], revolved=dimension == "2Daxi"))
-        volume = {"2D": .01**2, "3D": .01**3, "2Daxi": math.pi*(.02**2-.01**2)*.01}[dimension]
+        volume = {"2D": .01**2, "3D": .01**3, "3D-STEP": .01**3,
+                  "2Daxi": math.pi*(.02**2-.01**2)*.01}[dimension]
         assert report["integral"] == pytest.approx(volume*loss, rel=1e-5)
         if feedback:
             assert result["thermal_laws"][0]["property"] == "sigma"

@@ -1,3 +1,9 @@
+Initialize transient heat conduction from a converged stationary temperature field on the same mesh. Study records the archived source, and the laminated heat spreader tutorial uses it to model cooldown after shutdown.
+
+Use temperature-dependent conductivity in a transient Joule study on one imported STEP solid. Stationary small-strain thermal expansion also supports a single STEP solid.
+
+Open a remote project with software graphics from Manager's Project actions when the hardware viewport is unavailable.
+
 Run stationary electrostatics or electric currents on conforming STEP solids, or couple electric currents and heat conduction in a single STEP solid. The layered reference validates continuous voltage, capacitance and normal current across an imported interface.
 
 Run two dissolved species with the same computed laminar velocity in a planar stationary Elmer study. Open and analyse each species independently in Results.
