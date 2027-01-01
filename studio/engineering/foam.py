@@ -307,7 +307,8 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     tank = vof.Tank(**configuration)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source["mesh_hash"] = digest((Path(sol.folder)/"mesh.npz").read_bytes())
-    series, history = [], []
+    series, history, cell_frames = [], [], []
+    retain_cells = (len(sol.frames)-1)*pm.n_cells*6*8 <= 64 << 20
     native = Path(sol.folder)/"phase-fractions"
     native.mkdir(exist_ok=True)
 
@@ -340,6 +341,21 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
         row = integral(frame.value, path, fraction)
         require(math.isclose(row["liquid_area_m2"], history[0]["liquid_area_m2"], rel_tol=1e-3), "phase-volume-drift")
         history.append(row)
+        final = index == len(sol.frames)-1
+        if final or retain_cells:
+            output = path.parent
+            velocity = _read_field(str(output/"U"), 3, pm.n_cells)
+            pressure = _read_field(str(output/"p"), 1, pm.n_cells)
+            density = _read_field(str(output/"rho"), 1, pm.n_cells)
+            expected_density = tank.gas_density + fraction*(tank.liquid_density-tank.gas_density)
+            require(np.isfinite(pressure).all() and np.isfinite(velocity).all() and
+                    np.allclose(density, expected_density, rtol=1e-8, atol=1e-10), "invalid-foam-fields")
+            geometry = dict(points_m=pm.points, hexahedra=pm.cells, centres_m=pm.cell_centres) if final else {}
+            archive = Path(sol.folder)/("cells.npz" if final else cell_results.FRAME_NAME.format(frame=index))
+            np.savez_compressed(archive, velocity_m_s=velocity, pressure_Pa=pressure,
+                                liquid_fraction=fraction, density_kg_m3=density, **geometry)
+            cell_frames.append(dict(frame=index, time_s=frame.value, time_directory=output.name,
+                                    cell_hash=digest(archive.read_bytes())))
         arrays = {name: fields.field_record(sol, name, intent["component"], index, with_array=True)
                   for name in ("liquid_fraction", "velocity", "pressure")}
         record, display = arrays["liquid_fraction"]
@@ -351,7 +367,11 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
                            fields=[entry for entry, _ in arrays.values()], values=None,
                            projections={"liquid_fraction": {"liquid_fraction": dict(hash=record["hash"], derived=False,
                                minimum=extrema["minimum"], maximum=extrema["maximum"])}}))
-    return series, dict(**configuration, samples=history, checksum=digest(history))
+    last = cell_frames[-1]
+    cells = dict(cell_hash=last["cell_hash"], cell_frames=cell_frames, time_directory=last["time_directory"])
+    if not retain_cells:
+        cells["cell_history_issue"] = "archive-budget"
+    return series, dict(**configuration, samples=history, checksum=digest(history)), cells
 
 
 def package_result(model, work, series, report, sol, count, *, trajectory=None, timed=False, tetrahedral=False):
@@ -401,7 +421,8 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         configuration = report.get("tank", {})
         require(step is not None and report["app"] == vof.MODULE and intent["profile"]["version"] == "14"
                 and all(configuration.get(key) == value for key, value in tank.items()), "evidence-mismatch")
-        series, report["tank"] = tank_frames(sol, root, pm, intent, configuration, step.meta["seconds"], cancel)
+        series, report["tank"], cells = tank_frames(sol, root, pm, intent, configuration, step.meta["seconds"], cancel)
+        report.update(cells)
         if diagnostics := mesh_check_summary(root/"log.checkMesh"):
             report["mesh_check"] = diagnostics
         return package_result(model, work, series, report, sol, count, timed=True)

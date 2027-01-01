@@ -1113,29 +1113,41 @@ function ProfileOverlayForm({ client, spec, change }: {
   </>
 }
 
-function TimeWindowFields({ client, run, window, update, nativeCells = false }: {
-  client: Client; run: string; window: TemporalWindow; update: (window: TemporalWindow) => void; nativeCells?: boolean
+function TimeWindowFields({ client, run, window, update, cellQuantity }: {
+  client: Client; run: string; window: TemporalWindow; update: (window: TemporalWindow) => void
+  cellQuantity?: { value: string; change: (value: string) => void }
 }) {
   type SampleTime = { frame: number; time_s: number }
-  const [times, setTimes] = useState<SampleTime[]>()
+  const [samples, setSamples] = useState<{ times: SampleTime[]; phase: boolean }>()
   const [error, setError] = useState('')
+  const nativeCells = !!cellQuantity
   useEffect(() => {
     const request = new AbortController()
-    setTimes(undefined)
+    setSamples(undefined)
     setError('')
-    client.query<{ result?: { series?: { source: FieldSource }[]; foam?: { cell_frames?: SampleTime[] } } }>(
+    client.query<{ result?: { series?: { source: FieldSource }[]; foam?: { cell_frames?: SampleTime[]; tank?: unknown } } }>(
       { op: 'run', run }, request.signal)
       .then(row => {
         if (request.signal.aborted) return
         const frames = nativeCells ? row.result?.foam?.cell_frames : row.result?.series?.map(({ source }, frame) =>
           ({ frame, time_s: source.quantity.study === 'time' ? source.quantity.time_s : NaN }))
-        if (frames && frames.length > 1 && frames.every(frame => Number.isFinite(frame.time_s))) setTimes(frames)
+        if (frames && frames.length > 1 && frames.every(frame => Number.isFinite(frame.time_s)))
+          setSamples({ times: frames, phase: !!row.result?.foam?.tank })
         else setError('This archive does not contain a time series.')
       })
       .catch(reason => { if (!request.signal.aborted) setError(explain(reason)) })
     return () => request.abort()
   }, [client, run, nativeCells])
+  const times = samples?.times
   return <>
+    {cellQuantity && <EngineeringField label="Cell quantity">
+      <select value={cellQuantity.value} onChange={event => cellQuantity.change(event.target.value)}>
+        {(samples?.phase || cellQuantity.value === 'alpha') && <option value="alpha">Liquid volume fraction (1)</option>}
+        <option value="speed">Speed (m/s)</option>
+        <option value="p">Static pressure (Pa)</option>
+        {['x', 'y', 'z'].map(axis => <option key={axis} value={'u' + axis}>Velocity ({axis.toUpperCase()}) (m/s)</option>)}
+      </select>
+    </EngineeringField>}
     <EngineeringField label="Statistic" hint={nativeCells ? 'The native cell samples are interpolated linearly between saved times.'
       : 'Each node is weighted by physical time between the saved frames.'}>
       <select value={window.statistic} onChange={event => update({ ...window,
@@ -1156,18 +1168,10 @@ function TimeWindowFields({ client, run, window, update, nativeCells = false }: 
 
 function CellTimeForm({client, spec, change}: {client: Client; spec: CellDraft; change: (spec: CellDraft) => void}) {
   if (!spec.window) return null
-  return <>
-    <EngineeringField label="Cell quantity">
-      <select value={spec.expressions[0]} onChange={event => change({ ...spec, expressions: [event.target.value],
-        distribution: spec.distribution ? { ...spec.distribution, threshold: undefined } : undefined })}>
-        <option value="speed">Speed (m/s)</option>
-        <option value="p">Static pressure (Pa)</option>
-        {['x', 'y', 'z'].map(axis => <option key={axis} value={'u' + axis}>Velocity ({axis.toUpperCase()}) (m/s)</option>)}
-      </select>
-    </EngineeringField>
-    <TimeWindowFields client={client} run={spec.source.run} window={spec.window}
-      update={window => change({ ...spec, window })} nativeCells />
-  </>
+  return <TimeWindowFields client={client} run={spec.source.run} window={spec.window}
+    update={window => change({ ...spec, window })}
+    cellQuantity={{ value: spec.expressions[0], change: value => change({ ...spec, expressions: [value],
+      distribution: spec.distribution ? { ...spec.distribution, threshold: undefined } : undefined }) }} />
 }
 
 function StreamlineForm({spec, change}: {spec: StreamlineAnalysis; change: (spec: StreamlineAnalysis) => void}) {

@@ -74,12 +74,13 @@ type Report = Omit<CellReport, 'rows'> & {
   rows: Row[]
 }
 
-const format = (value: number) =>
-  Number(value.toPrecision(7)).toLocaleString(undefined, { maximumSignificantDigits: 7 })
 const smallMeasure = new Intl.NumberFormat(undefined, {
   notation: 'scientific',
   maximumSignificantDigits: 6,
 })
+const format = (value: number) => value !== 0 && Math.abs(value) < 1e-4
+  ? smallMeasure.format(value)
+  : value.toLocaleString(undefined, { maximumSignificantDigits: 7 })
 const measure = (value: number) => value > 0 && value < 1e-4 ? smallMeasure.format(value) : format(value)
 
 function evaluationFacts(row: Row): [string, string][] {
@@ -298,6 +299,7 @@ export function CellEvaluation({
   source,
   activeFrame,
   qualityOnly = false,
+  twoPhase = false,
   meshComparison,
   onAnalyze,
 }: {
@@ -305,11 +307,12 @@ export function CellEvaluation({
   source: FieldSource
   activeFrame?: { index: number; time: number; retained: boolean; archiveBudget: boolean }
   qualityOnly?: boolean
+  twoPhase?: boolean
   meshComparison?: NativeMeshComparison
   onAnalyze?: (draft: AnalysisDraft) => void
 }) {
   const [open, show] = useState(false)
-  const [draft, edit] = useState('speed\np')
+  const [draft, edit] = useState(twoPhase ? 'alpha\nrho' : 'speed\np')
   const [submitted, submit] = useState<[] | [string, ...string[]]>([])
   const [firstExpression, ...otherExpressions] = submitted
   const expressions = draft.split('\n').map(line => line.trim()).filter(Boolean)
@@ -409,8 +412,8 @@ export function CellEvaluation({
             Evaluate cells
           </button>
           {onAnalyze && frames.length > 1 && <button type="button" onClick={() => onAnalyze({
-            title: 'Native cell time statistics', evaluateOnOpen: true,
-            spec: { kind: 'cells', source: analysisSource, expressions: ['speed'],
+            title: twoPhase ? 'Liquid fraction over time' : 'Native cell time statistics', evaluateOnOpen: true,
+            spec: { kind: 'cells', source: analysisSource, expressions: [twoPhase ? 'alpha' : 'speed'],
               window: { first: frames[0].frame, last: frames.at(-1)!.frame, statistic: 'mean' },
               view: { normal: 2, percent: 50, palette: 'Viridis', index: 0, edges: false } },
           })}>Cell time statistics…</button>}

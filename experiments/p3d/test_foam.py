@@ -609,6 +609,33 @@ def test_foundation_free_surface_tank(tmp_path, collapse):
             for sample in samples:
                 name = next(n for n in archived.namelist() if n.endswith('/'+sample['native_entry']))
                 assert digest(gzip.decompress(archived.read(name))) == sample['native_sha256']
+            native_frame = result['foam']['cell_frames'][2]
+            entry = next(n for n in archived.namelist() if n.endswith('/cells-frame-0002.npz'))
+            cells = archived.read(entry)
+            assert digest(cells) == native_frame['cell_hash']
+            with np.load(io.BytesIO(cells)) as original:
+                dynamic_pressure = .5*original['density_kg_m3']*np.sum(original['velocity_m_s']**2, axis=1)
+        address = dict(run=job['run'], revision=job['revision'], artifact=source['artifact'])
+        cell_report = a.call('cell-evaluation', **address, frame=2, expressions=['alpha', 'rho', 'q'])
+        assert cell_report['cell_hash'] == native_frame['cell_hash']
+        assert cell_report['count'] == 512
+        assert cell_report['measure'] == pytest.approx(.32*.16)
+        assert 'p_kinematic' not in {field['symbol'] for field in cell_report['quantities']}
+        phase, density, dynamic = cell_report['rows']
+        assert phase['integral'] == pytest.approx(samples[3]['liquid_area_m2'], abs=1e-10)
+        assert density['weighted_mean'] == pytest.approx(1.2 + 998.8*phase['weighted_mean'])
+        assert dynamic['weighted_mean'] == pytest.approx(dynamic_pressure.mean(), rel=1e-12, abs=1e-20)
+        mapped = a.call('evaluate-analysis', spec=dict(kind='cells', source=address, frame=2,
+                        expressions=['alpha'], view=dict(normal=2, percent=50, index=0, palette='Viridis', edges=True),
+                        distribution=dict(index=0, bins=12, threshold=.5)))
+        assert mapped['cells']['cell_hash'] == native_frame['cell_hash']
+        assert sum(mapped['cells']['distribution']['intervals']) == pytest.approx(.32*.16)
+        averaged = a.call('evaluate-analysis', spec=dict(kind='cells', source=address, expressions=['alpha'],
+                          window=dict(first=0, last=4, statistic='mean')))['cells']
+        areas = np.array([sample['liquid_area_m2'] for sample in samples[1:]])
+        assert averaged['rows'][0]['integral'] == pytest.approx((areas[0]+2*areas[1:-1].sum()+areas[-1])/8)
+        assert [item['cell_hash'] for item in averaged['window']['inputs']] == [
+            item['cell_hash'] for item in result['foam']['cell_frames']]
         packet = render_data(service, Scene(version=1, project=service.project, op='scene', run=job['run'],
                              revision=job['revision'], artifact=source['artifact'], frame=4))
         assert source['field_hash'].encode() in packet

@@ -15,6 +15,7 @@ from .flow_gradients import cell_gradient, invariants
 
 SCALARS = {
     "p": ("pressure_Pa", "Pa", "Static pressure"),
+    "alpha": ("liquid_fraction", "1", "Liquid volume fraction"),
     "p_kinematic": ("kinematic_pressure_m2_s2", "m^2/s^2", "Kinematic pressure"),
     "k": ("k_m2_s2", "m^2/s^2", "Turbulent kinetic energy"),
     "nut": ("nut_m2_s", "m^2/s", "Turbulent kinematic viscosity"),
@@ -23,6 +24,7 @@ SCALARS = {
 }
 WINDOW_FIELDS = {
     "p": ("Pa", "Static pressure"), "speed": ("m/s", "Speed"),
+    "alpha": ("1", "Liquid volume fraction"),
     **{"u" + axis: ("m/s", "Velocity (" + axis + ")") for axis in "xyz"},
 }
 SOLUTION_ROOT = "work/std1/sol_0_0/"
@@ -309,8 +311,10 @@ def temporal_cell_frames(result, window):
 
 
 def _window_column(sample, quantity, count):
-    if quantity == "p":
-        values = sample["pressure_Pa"]
+    if quantity in SCALARS:
+        key = SCALARS[quantity][0]
+        require(key in sample, "native-cell-window-field")
+        values = sample[key]
     else:
         velocity = sample["velocity_m_s"]
         require(velocity.shape == (count, 3) and np.isfinite(velocity).all(), "field-mismatch")
@@ -395,6 +399,8 @@ def _sample_quantities(sample_data, centers, lengths, measures, measure_unit, li
     with sample_data as sample:
         available = {name: (sample[key], unit, label) for name, (key, unit, label) in SCALARS.items() if key in sample}
         velocity = sample["velocity_m_s"]
+        if "density_kg_m3" in sample:
+            density = sample["density_kg_m3"]
     require(velocity.shape == centers.shape and np.isfinite(velocity).all(), "field-mismatch")
     for axis, column in zip("xyz", velocity.T, strict=True):
         available["u"+axis] = (column, "m/s", f"Velocity ({axis})")
@@ -423,7 +429,7 @@ def _sample_quantities(sample_data, centers, lengths, measures, measure_unit, li
         available["shear_rate"] = (derivatives["strain_rate"], "1/s", "Shear rate")
         available["div_u"] = (derivatives["velocity_divergence"], "1/s", "Velocity divergence")
         available["rotation_q"] = (derivatives["rotation_q"], "1/s^2", "Q criterion")
-    available["rho"] = (density, "kg/m^3", "Density")
+    available["rho"] = (density, "kg/m^3", "Mixture density" if "alpha" in available else "Density")
     return available
 
 
@@ -469,7 +475,8 @@ def evaluate(result, blob, expressions, view=None, distribution=None, frame=None
         formulas["mu_t"] = "rho*nut"
     labels = {
         "q": ("Pa", "Dynamic pressure"),
-        "p_total": ("Pa", "Incompressible total pressure (archived static pressure reference)"),
+        "p_total": ("Pa", "Static plus local dynamic pressure" if "alpha" in available else
+                    "Incompressible total pressure (archived static pressure reference)"),
         "mu_t": ("Pa*s", "Turbulent dynamic viscosity"),
     }
     with np.errstate(all="ignore"):

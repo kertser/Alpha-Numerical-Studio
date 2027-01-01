@@ -3651,8 +3651,17 @@ export function Science({
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam?.tank && result.source && (
-                      <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
-                        anchor={resultAnchor + '-values'} frame={frame} show={showSample} />
+                      <>
+                        <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
+                          anchor={resultAnchor + '-values'} frame={frame} show={showSample} />
+                        {inResults && raw?.source && result.foam.cell_hash && frameTime !== undefined && (
+                          <CellEvaluation key={`phase-cells-${raw.source.run}`} client={client} source={raw.source}
+                            activeFrame={{ index: frame, time: frameTime,
+                              retained: !!result.foam.cell_frames?.some(sample => sample.frame === frame),
+                              archiveBudget: result.foam.cell_history_issue === 'archive-budget' }}
+                            twoPhase onAnalyze={onAnalyze} />
+                        )}
+                      </>
                     )}
                     {result.foam && !result.foam.tank && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
@@ -4335,9 +4344,10 @@ function nativeFlowFields(result: Job['result'], frame: number): NativeCatalogue
   const cellFrame = foam.cell_frames?.find(sample => sample.frame === frame)
   const cells: [string, string, string][] = [
     ['speed', 'Speed', 'm/s'], ['p', 'Static pressure', 'Pa'],
-    ['p_kinematic', 'Kinematic pressure', 'm^2/s^2'],
     ['ux', 'Velocity X', 'm/s'], ['uy', 'Velocity Y', 'm/s'], ['uz', 'Velocity Z', 'm/s'],
   ]
+  if (foam.tank) cells.unshift(['alpha', 'Liquid volume fraction', '1'], ['rho', 'Mixture density', 'kg/m^3'])
+  else cells.splice(2, 0, ['p_kinematic', 'Kinematic pressure', 'm^2/s^2'])
   const turbulence = foam.turbulence ?? {}
   if (turbulence.k_m2_s2) cells.push(['k', 'Turbulent kinetic energy', 'm^2/s^2'])
   if (turbulence.nut_m2_s) cells.push(['nut', 'Turbulent kinematic viscosity', 'm^2/s'])

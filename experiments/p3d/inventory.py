@@ -420,6 +420,12 @@ def record_free_surface_tank(rows):
         row["limitation"] += (" Foundation 14 runs two immiscible phases in a fixed planar rectangular tank with "
                               "impermeable walls. Native phase fractions give liquid volume per unit depth and centroid histories. "
                               "Moving meshes, open boundaries, turbulence, 3D and parallel phase transport remain open.")
+    row = rows["register:L9"]
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_free_surface_tank"
+    row["interaction"] += " and experiments/p3d/design-review/free-surface-native-cells.png"
+    row["limitation"] += (" Foundation 14 planar two-phase archives add the original liquid fraction and mixture density "
+                          "for cell maps, area distributions, integrals and local dynamic pressure. Time-weighted statistics "
+                          "can map the fraction over a window of retained native cell outputs.")
 
 
 def record_native_wall_results(rows):
