@@ -3407,7 +3407,7 @@ def issues(state, model, refs=None):
             problems.append(f"Remove explicit gravity when using Boussinesq buoyancy with gravity along {direction}.")
         if not buoyancy and not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
             problems.append("Set an inlet or a domain force")
-        closed_buoyancy = buoyancy and comp.get("sdim") == "2D" and "spf.inlet" not in kinds
+        closed_buoyancy = buoyancy and "spf.inlet" not in kinds
         if not closed_buoyancy and not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
         release = model.studies()[0].meta.get("particle") if model.studies() else None

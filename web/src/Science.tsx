@@ -390,6 +390,7 @@ export type Job = {
       values: Record<string, number>
     })[]
     elmer_balance?: FlowBalanceReport
+    pressure_reference_m?: number[]
     electrical_balance?: ElectricalBalanceReport
     conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
@@ -3630,6 +3631,9 @@ export function Science({
                             reference: nativeMeshReference, pin: pinNativeMesh,
                           } : undefined} />
                       </PropertySection>
+                    )}
+                    {!elmerBalance && result.pressure_reference_m && (
+                      <PropertyFacts rows={[[ 'Pressure reference', '0 Pa at (' + result.pressure_reference_m.map(describe).join(', ') + ') m' ]]} />
                     )}
                     {elmerBalance && <FlowBalance key={`elmer-balance-${job.run}`} report={elmerBalance} transient={!!series} time={frameTime}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact}

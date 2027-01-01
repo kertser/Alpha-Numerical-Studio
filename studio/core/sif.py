@@ -1396,8 +1396,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for k, v in kw.items():
             w(kw_line(k, v))
         w("End\n")
-    if (sd == 2 and not axi and len(domains) == 1 and nitf and nitf.enabled and nitf.get("buoy")
-            and {"ht", "spf"} <= active_kinds):
+    if len(domains) == 1 and nitf and nitf.enabled and nitf.get("buoy") and {"ht", "spf"} <= active_kinds:
         flow = next(ph for ph in ctx.active if ph.kind == "physics.spf")
         if not any(f.kind in ("spf.inlet", "spf.outlet", "spf.open") for f in _features(flow, "boundary")):
             # A pressure gauge fixes the additive null space without opening a wall.

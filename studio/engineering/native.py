@@ -555,6 +555,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             conductivity = [{k: v for k, v in law.items() if k != "property"} for law in laws if law["property"] == "k"]
             if conductivity:
                 extra["conductivity"] = conductivity
+    if (reference := meta.get("pressure_reference_m")) is not None:
+        extra["pressure_reference_m"] = reference
     if "cd" in physics and (metal := model.component.child("physics.cd").child("cd.electrode")):
         domains = set(sol.topo.bulk)
         solid = set(metal.selection.entities)

@@ -249,6 +249,70 @@ def test_closed_planar_buoyant_cavity(tmp_path):
             assert peak == pytest.approx(reference, rel=.035)
 
 
+@pytest.mark.parametrize("dimension", ["2Daxi", "3D"])
+def test_closed_cavity_pressure_references(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    length, depth, radius = .02, .003, .5
+    revolved = dimension == "2Daxi"
+    start = radius if revolved else 0.
+    density, viscosity, capacity, expansion = 1., 1.5e-5, 1000., 1/300
+    conductivity = viscosity*capacity/.71
+    diffusivity = conductivity/(density*capacity)
+    difference = 1000*(viscosity/density)*diffusivity/(9.80665*expansion*length**3)
+    with Service.blank(tmp_path/"buoyant-enclosure") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if revolved:
+            a.insert("rectangle", x="500[mm]", w="20[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="20[mm]", d="3[mm]", h="20[mm]")
+        a.prepare()
+        for interface in ("spf", "ht", "mp.nitf", "stationary"):
+            a.interface(interface)
+        a.edit("assign", kind="mp.nitf", variant="boussinesq", fields={"Tref": "300[K]"}, build=a.shape["build"])
+        a.assign("material", [1], rho=str(density), mu=str(viscosity), Cp=str(capacity), k=str(conductivity), alpha=str(expansion))
+        sides = a.shape["entities"]["boundary"]
+        hot, cold = [next(row["number"] for row in sides if np.allclose(row["bounds"][::3], x, atol=1e-9))
+                     for x in (start, start+length)]
+        a.assign("ht.temperature", [hot], T0=f"{300+difference/2:.16g}[K]")
+        a.assign("ht.temperature", [cold], T0=f"{300-difference/2:.16g}[K]")
+        a.assign("ht.init", T0="300[K]")
+        if not revolved:
+            symmetry = [row["number"] for row in sides if np.ptp(row["bounds"][1::3]) < 1e-9]
+            assert len(symmetry) == 2
+            a.assign("spf.symmetry", symmetry)
+        a.size(".55[mm]" if revolved else "1.5[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        position = result["pressure_reference_m"]
+        assert position == pytest.approx([start, 0., 0.], abs=1e-10)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as solution:
+            gauge = np.argmin(np.linalg.norm(solution.topo.nodes*solution.scale-position, axis=1))
+            assert solution.arrays(0)["pressure"][gauge] == pytest.approx(0, abs=1e-9)
+        wall = {row["boundary"]: row["outward_W"] for row in result["conductive_heat_balance"]["boundaries"]}
+        conduction_only = conductivity*difference*(2*np.pi*length/np.log1p(length/radius) if revolved else depth)
+        assert -wall[hot]/conduction_only == pytest.approx(1.118, abs=.03)
+        assert wall[cold]/conduction_only == pytest.approx(1.118, abs=.03)
+        field = next(record for record in result["fields"] if record["name"] == "velocity")
+        evaluation = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], mesh=field["mesh"],
+                          checksum=field["hash"], field="velocity", name="y" if revolved else "z", derived=False)
+        y, z = (length/2, 0.) if revolved else (depth/2, length/2)
+        profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=evaluation, count=81,
+                         start_m=[start, y, z], end_m=[start+length, y, z]))["primary"]["samples"]
+        rates = np.array([point["value"] for point in profile])*length/diffusivity
+        assert max(rates) == pytest.approx(3.697, rel=.06)
+        assert min(rates) == pytest.approx(-3.697, rel=.06)
+        print(f"{dimension} gauge at {position}, hot/cold Nusselt {-wall[hot]/conduction_only:.6f} "
+              f"and {wall[cold]/conduction_only:.6f}, vertical peaks {min(rates):.6f}, {max(rates):.6f}")
+
+
 def verify_section_ports(frame, revolved, outlet_rise):
     report = frame["elmer_balance"]
     assert report["unit"] == ("m^3/s" if revolved else "m^2/s")
