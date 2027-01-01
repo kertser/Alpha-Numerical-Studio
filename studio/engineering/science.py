@@ -332,8 +332,6 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     nt = node_type("mesh.size" if kind == "local.size" else kind)
     fields = []
     options = VARIANTS.get(kind, {})
-    if planar and kind == "mp.nitf":
-        options = {key: options[key] for key in ("forced", "conjugate")}
     if kind == "cd.es" and not planar:
         options = {key: keys for key, keys in options.items() if not key.startswith("moving_")}
     if kind == "mf.coil" and not circuit:
@@ -484,7 +482,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
                           stack="Electrode, electrolyte and interface activation")
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", conjugate="Conjugate heat transfer",
-                          boussinesq="Boussinesq buoyancy · gravity −Z")
+                          boussinesq="Boussinesq buoyancy · gravity " + ("−Y" if planar else "−Z"))
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
                       "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin",
@@ -1353,8 +1351,6 @@ def assign(state, model, scope, change, node):
     require(kind.startswith("tds.") or not change.species_interface, "unsupported-species-interface")
     if (change.variant or "").startswith("moving_"):
         require(model.component.get("sdim") == "2D", "planar-component-required")
-    if kind == "mp.nitf" and change.variant == "boussinesq":
-        require(model.component.get("sdim") == "3D", "spatial-buoyancy-required")
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
@@ -3407,7 +3403,8 @@ def issues(state, model, refs=None):
                         problems.append(f"Face {number}: slip or symmetry needs axis-aligned normals and exterior-end inlets")
         buoyancy = variant_of(comp.child("multiphysics").child("mp.nitf")) == "boussinesq" if comp.child("multiphysics") else False
         if buoyancy and "spf.gravity" in kinds:
-            problems.append("Remove explicit gravity when using Boussinesq buoyancy with gravity along −Z.")
+            direction = "−Z" if comp.get("sdim") == "3D" else "−Y"
+            problems.append(f"Remove explicit gravity when using Boussinesq buoyancy with gravity along {direction}.")
         if not buoyancy and not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
             problems.append("Set an inlet or a domain force")
         if not kinds.intersection(("spf.outlet", "spf.open")):
@@ -3588,7 +3585,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
                    backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
-                   description="Laminar or Stokes flow transports heat in one fluid domain, with optional conduction through adjacent solids."
+                   description="Laminar or Stokes flow transports heat in one fluid domain. Choose conjugate heat transfer or buoyancy along −Y."
                    if (planar or axial) and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else

@@ -51,7 +51,9 @@ def test_derivative():
         assert "time" in science.study_options(["spf", "ht"], dimension)
 
 
-@pytest.mark.parametrize(("buoyant", "dimension"), [(False, "3D"), (True, "3D"), (False, "2D"), (False, "2Daxi")])
+@pytest.mark.parametrize(("buoyant", "dimension"), [
+    (False, "3D"), (True, "3D"), (False, "2D"), (True, "2D"), (False, "2Daxi"), (True, "2Daxi"),
+])
 def test_startup(tmp_path, buoyant, dimension):
     path = tmp_path/"channel"
     with Service.blank(path) as service:
@@ -66,6 +68,8 @@ def test_startup(tmp_path, buoyant, dimension):
             a.insert("block", w="10[mm]" if buoyant else "40[mm]", d="10[mm]", h="40[mm]" if buoyant else "10[mm]")
         elif dimension == "2Daxi":
             a.insert("rectangle", x="5[mm]", w="10[mm]", h="40[mm]")
+        elif buoyant:
+            a.insert("rectangle", w="10[mm]", h="40[mm]")
         else:
             a.insert("rectangle", w="40[mm]", h="10[mm]")
         a.prepare()
@@ -75,7 +79,7 @@ def test_startup(tmp_path, buoyant, dimension):
         a.assign("material", [1], rho="1000", mu="0.01", Cp="1000", k="10",
                  **({"alpha": "1e-4[1/K]"} if buoyant else {}))
         faces = a.shape["entities"]["boundary"]
-        axis = 2 if buoyant else 1 if dimension == "2Daxi" else 0
+        axis = 2 if buoyant and dimension == "3D" else 1 if buoyant or dimension == "2Daxi" else 0
         inlet, = [i["number"] for i in faces if abs(i["bounds"][axis+3]) < 1e-9]
         outlet, = [i["number"] for i in faces if abs(i["bounds"][axis]-.04) < 1e-9]
         sides = [i["number"] for i in faces if i["number"] not in (inlet, outlet)]
@@ -113,11 +117,13 @@ def verify_startup(a, job, buoyant, dimension="3D"):
         t = (index+1)*5
         assert row["source"]["quantity"]["time_s"] == t
         stats = row["statistics"]
-        velocity = stats["velocity"]["z" if buoyant else "y" if dimension == "2Daxi" else "x"]
+        velocity = stats["velocity"]["z" if buoyant and dimension == "3D" else "y" if buoyant or dimension == "2Daxi" else "x"]
         for key in ("minimum", "maximum"):
             assert velocity[key] == pytest.approx(.001, abs=1e-9)
         if buoyant:
-            assert stats["pressure"]["pressure"]["minimum"] == pytest.approx(1-1000*1e-4*.1*t*9.80665*.04)
+            pressure = stats["pressure"]["pressure"]
+            assert pressure["minimum"] == pytest.approx(1-1000*1e-4*.1*t*9.80665*.04)
+            assert pressure["maximum"] == pytest.approx(1)
             for key in ("minimum", "maximum"):
                 assert row["values"][key] == pytest.approx(300+.1*t, abs=1e-7)
                 for field in thermal.TEMPORAL:
@@ -143,6 +149,56 @@ def verify_startup(a, job, buoyant, dimension="3D"):
         verify_section_port_history(a, job)
     if dimension == "2Daxi":
         verify_meridional_overlay(a, job)
+
+
+def test_revolved_buoyancy_drives_open_annulus(tmp_path):
+    inner, outer, length = .006, .010, .06
+    with Service.blank(tmp_path/"thermosiphon-annulus") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x="6[mm]", w="4[mm]", h="60[mm]")
+        a.prepare()
+        a.interface("spf")
+        a.edit("configure-flow", formulation="stokes")
+        a.interface("ht")
+        a.interface("mp.nitf")
+        a.interface("stationary")
+        a.edit("assign", kind="mp.nitf", variant="boussinesq", fields={"Tref": "300[K]"}, build=a.shape["build"])
+        a.assign("material", [1], rho="1000", mu=".01", Cp="1000", k="10", alpha="1e-4[1/K]")
+        bottom, top = [next(side["number"] for side in a.shape["entities"]["boundary"]
+                            if np.allclose(side["bounds"][1::3], axial, atol=1e-9)) for axial in (0, length)]
+        a.edit("assign", kind="spf.inlet", variant="pressure", numbers=[bottom],
+               fields={"p0": "0[Pa]"}, build=a.shape["build"])
+        a.assign("spf.outlet", [top], p0="0[Pa]")
+        thermostat = a.assign("ht.temperature", [bottom, top], T0="305[K]")
+        a.size(".5[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        discharges = []
+        for temperature in (305, 295):
+            if temperature == 295:
+                a.assign("ht.temperature", [bottom, top], node=thermostat, T0="295[K]")
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
+            assert result["values"]["volume_mean"] == pytest.approx(temperature)
+            force = 1000*1e-4*9.80665*(temperature-300)
+            flux = np.pi*force/(8*.01)*(outer**4-inner**4-(outer**2-inner**2)**2/np.log(outer/inner))
+            ports = {row["boundary"]: row for row in result["elmer_balance"]["boundaries"]}
+            discharges.append(ports[top]["outward"])
+            assert ports[top]["outward"] == pytest.approx(-ports[bottom]["outward"], rel=1e-5)
+            record = next(f for f in result["fields"] if f["name"] == "velocity")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          name="y", field="velocity", checksum=record["hash"], mesh=record["mesh"], derived=False)
+            profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                             start_m=[.00625, .03, 0], end_m=[.00975, .03, 0], count=19))["primary"]["samples"]
+            radius = np.array([point["xyz_m"][0] for point in profile])
+            axial = np.array([point["value"] for point in profile])
+            expected = force/(4*.01)*(outer**2-radius**2 - (outer**2-inner**2)*np.log(outer/radius)/np.log(outer/inner))
+            print(f"{temperature} K, upper port {ports[top]['outward']:.8g} m³/s, reference {flux:.8g} m³/s")
+            assert ports[top]["outward"] == pytest.approx(flux, rel=.035)
+            np.testing.assert_allclose(axial, expected, atol=1.4e-5, rtol=.02)
+        assert discharges[0] == pytest.approx(-discharges[1], rel=1e-6)
 
 
 def verify_section_ports(frame, revolved, outlet_rise):
