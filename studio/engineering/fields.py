@@ -630,12 +630,15 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
-        if (thermal_domains and sol.kind == "study.stationary" and sol.physics_kinds == ("ht",)
+        closed_buoyancy = "pressure_reference_m" in sol.meta and getattr(sol, "computed_convection", False)
+        if (thermal_domains and sol.kind == "study.stationary" and (sol.physics_kinds == ("ht",) or closed_buoyancy)
                 and not sol.meta.get("thermal_contacts")
                 and 1 <= len(sol.topo.bulk) <= thermal.MAX_BALANCE_DOMAINS
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
-            if not re.search(r"(?im)^\s*(Convection\s*=|Radiation\s*=\s*(?:String\s+)?\"?Diffuse Gray)", deck):
+            convection = re.search(r"(?im)^\s*Convection\s*=", deck)
+            radiation = re.search(r'(?im)^\s*Radiation\s*=\s*(?:String\s+)?"?Diffuse Gray', deck)
+            if not radiation and (not convection or closed_buoyancy):
                 sol.thermal_domain_coefficients = {
                     domain: thermal.conductivity_law(material_block(deck, domain), material_constant)
                     for domain in sol.topo.bulk

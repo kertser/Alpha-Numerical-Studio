@@ -840,12 +840,12 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     # multiphysics couplings
     electrode_heat = False
     internal_electrode_heat = False
-    active_ids = {physics_def(p.kind).id for p in ctx.active}
+    active_kinds = {physics_def(p.kind).id for p in ctx.active}
     for c in (mp.children if mp and mp.enabled else []):
         if not c.enabled or c.kind not in COUPLINGS:
             continue
         cp = COUPLINGS[c.kind]
-        if not set(cp["requires"]) <= active_ids:
+        if not set(cp["requires"]) <= active_kinds:
             ctx.warnings.append(f"{c.label} skipped: requires {', '.join(cp['requires'])} in this study step")
             continue
         if c.kind == "mp.ech":
@@ -1396,6 +1396,19 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for k, v in kw.items():
             w(kw_line(k, v))
         w("End\n")
+    if (sd == 2 and not axi and len(domains) == 1 and nitf and nitf.enabled and nitf.get("buoy")
+            and {"ht", "spf"} <= active_kinds):
+        flow = next(ph for ph in ctx.active if ph.kind == "physics.spf")
+        if not any(f.kind in ("spf.inlet", "spf.outlet", "spf.open") for f in _features(flow, "boundary")):
+            # A pressure gauge fixes the additive null space without opening a wall.
+            corner = min(geo.bbox_of.get("point", {}).values(), default=geo.bbox)
+            position = [0.5*(a+b)*geo.scale for a, b in zip(corner[:3], corner[3:], strict=True)]
+            w(f"Boundary Condition {len(order) + 1}")
+            w('  Name = "Cavity pressure reference"')
+            w("  Target Coordinates(1,3) = Real " + " ".join(f"{value:.16g}" for value in position))
+            w("  Pressure = Real 0.0")
+            w("End\n")
+            meta["pressure_reference_m"] = position
     meta["solvers"] = [{"sid": s.sid, "physics": s.physics.tag if s.physics else None,
                         "equation": s.keywords.get("Equation"), "post": s.post} for s in solvers]
     if ctx.plane_thermal is not None:

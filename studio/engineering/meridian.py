@@ -169,6 +169,8 @@ def frame_balance(sol, basis, records, values, density, labels=None, *, heat_cap
             report["density_kg_m3"] = density
         if "temperature" in records and heat_capacity is not None:
             report["heat_capacity_J_kg_K"] = heat_capacity
+        if (reference := sol.meta.get("pressure_reference_m")) is not None:
+            report["pressure_reference_m"] = reference
     return report
 
 

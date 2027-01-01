@@ -201,6 +201,54 @@ def test_revolved_buoyancy_drives_open_annulus(tmp_path):
         assert discharges[0] == pytest.approx(-discharges[1], rel=1e-6)
 
 
+def test_closed_planar_buoyant_cavity(tmp_path):
+    from studio.engineering.fields import solution_archive
+    from tools.tutorial_models import author
+
+    # De Vahl Davis, Table V, Ra = 1000 and Pr = 0.71.
+    length, density, viscosity, capacity = .020, 1., 1.5e-5, 1000.
+    conductivity = viscosity*capacity/.71
+    diffusivity = conductivity/(density*capacity)
+    expansion = 1/300
+    delta = 1000*(viscosity/density)*diffusivity/(9.80665*expansion*length**3)
+    with Service.blank(tmp_path/"heated-square-cavity") as service:
+        author(service, "buoyant-cavity")
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        walls = {row["label"]: row["selection"]["entities"][0]
+                 for row in view["rows"] if row["kind"] == "ht.temperature"}
+        hot, cold = walls["Hot wall"], walls["Cold wall"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        balance = result["elmer_balance"]
+        assert all(abs(row["outward"]) < 1e-12 for row in balance["boundaries"])
+        assert balance["pressure_reference_m"] == [0., 0., 0.]
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as solution:
+            gauge = np.argmin(np.linalg.norm(solution.topo.nodes, axis=1))
+            assert solution.arrays(0)["pressure"][gauge] == pytest.approx(0, abs=1e-9)
+        wall = {row["boundary"]: row for row in result["conductive_heat_balance"]["boundaries"]}
+        nusselt = -wall[hot]["outward_W_per_m"]/(conductivity*delta)
+        assert wall[cold]["outward_W_per_m"]/(conductivity*delta) == pytest.approx(1.118, abs=.022)
+        assert nusselt == pytest.approx(1.118, abs=.022)
+        velocity = next(f for f in result["fields"] if f["name"] == "velocity")
+        for axis, start, end, reference in [
+            ("x", [.01, 0, 0], [.01, .02, 0], 3.649),
+            ("y", [0, .01, 0], [.02, .01, 0], 3.697),
+        ]:
+            query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], field="velocity",
+                         name=axis, checksum=velocity["hash"], mesh=velocity["mesh"], derived=False)
+            profile = a.call("evaluate-analysis", spec=dict(kind="profile", source=query,
+                             start_m=start, end_m=end, count=81))["primary"]["samples"]
+            peak = max(point["value"] for point in profile)*length/diffusivity
+            print(f"Cavity Nu {nusselt:.6f}, dimensionless {axis} peak {peak:.6f}")
+            assert peak == pytest.approx(reference, rel=.035)
+
+
 def verify_section_ports(frame, revolved, outlet_rise):
     report = frame["elmer_balance"]
     assert report["unit"] == ("m^3/s" if revolved else "m^2/s")

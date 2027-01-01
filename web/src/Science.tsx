@@ -245,6 +245,7 @@ type FlowBalanceReport = {
   inputs?: Record<string, string>
   density_kg_m3?: number
   heat_capacity_J_kg_K?: number
+  pressure_reference_m?: number[]
   revolved?: boolean
   unit: 'm^2/s' | 'm^3/s'
   pressure_drop_Pa: number | null
@@ -3630,16 +3631,16 @@ export function Science({
                           } : undefined} />
                       </PropertySection>
                     )}
-                    {elmerBalance && <FlowBalance key={job.run} report={elmerBalance} transient={!!series} time={frameTime}
+                    {elmerBalance && <FlowBalance key={`elmer-balance-${job.run}`} report={elmerBalance} transient={!!series} time={frameTime}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact}
                       onSectionHistory={series && series.length > 1 && series.every(entry => !!entry.elmer_balance)
                         ? onAnalyze : undefined} />}
-                    {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
+                    {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
-                      <ConductiveBalance key={job.run} report={result.conductive_heat_balance} source={result.source} />
+                      <ConductiveBalance key={`conductive-balance-${job.run}`} report={result.conductive_heat_balance} source={result.source} />
                     )}
-                    {result.support_reactions && <SupportReactions key={job.run} report={result.support_reactions}
+                    {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
@@ -4719,6 +4720,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
     if (time !== undefined) columns.push('time_s')
     if (density) columns.push('density_kg_m3')
+    if (report.pressure_reference_m) columns.push('reference_pressure_Pa', 'reference_x_m', 'reference_y_m', 'reference_z_m')
     if (thermal) columns.push('mixed_K', 'bidirectional')
     if (hasHeat) columns.push('outward_advected_heat', 'heat_unit', 'reference_temperature_K', 'heat_capacity_J_kg_K')
     for (const key of speciesList) {
@@ -4732,6 +4734,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       run, revision, artifact, row.boundary, row.label || '', row.outward * scale, unit === 'm³/s' || unit === 'm²/s' ? report.unit : unit, row.pressure_Pa,
       ...(time !== undefined ? [time] : []),
       ...(density ? [density] : []),
+      ...(report.pressure_reference_m ? [0, ...report.pressure_reference_m] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(hasHeat ? [heatRate(row) ?? '', heatUnit, reference ?? '', capacity] : []),
       ...speciesList.flatMap(key => [readings(row, key)?.advective ?? '', molarUnit,
@@ -4757,6 +4760,8 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       </EngineeringField>}
       <PropertyFacts rows={[
         ['Net outward flow', flowText(report.net_outward) + ' ' + unit],
+        ...(report.pressure_reference_m ? [['Pressure reference', '0 Pa at (' +
+          report.pressure_reference_m.map(describe).join(', ') + ') m'] as [string, string]] : []),
         ...(report.pressure_drop_Pa == null ? [] : [['Flow-weighted pressure drop', report.pressure_drop_Pa.toPrecision(5) + ' Pa'] as [string, string]]),
       ]} />
       {onAnalyze && <button type="button" onClick={() => onAnalyze({

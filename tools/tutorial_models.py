@@ -1013,6 +1013,22 @@ TUTORIALS = {
          "Evaluate Resistive losses. Compare the result with current times voltage, 2.5 W."),
         "current",
     ),
+    "buoyant-cavity": Tutorial(
+        "Natural convection in a sealed square cavity", "Fluid flow and heat transfer", "Stationary", 15,
+        "Verify buoyancy-driven circulation in a closed square air cavity. The vertical walls hold different "
+        "temperatures and the horizontal walls are insulated. The reference is the de Vahl Davis benchmark at Ra = 1000.",
+        "The mean Nusselt number is about 1.118. The maximum nondimensional vertical speed on the horizontal centreline "
+        "is 3.697. A single zero-pressure reference sets the gauge for the closed fluid.",
+        ("Open the Rayleigh number, heat capacity and viscosity in Definitions. The lesson derives the wall "
+         "temperature difference for Pr = 0.71.",
+         "Check that Nonisothermal Flow uses Boussinesq buoyancy along −Y. The walls are stationary and no slip. "
+         "Both horizontal walls use default thermal insulation.",
+         "Build the mesh and solve. In Results open Boundary flow and pressure to check the gauge and zero exterior flow. "
+         "Export Conductive heat balance. Divide the inward heat rate at the hot wall by conductivity times the temperature difference.",
+         "Open Vertical speed across the cavity. The flow rises near the hot wall. Divide the peak by the thermal diffusivity "
+         "over the cavity side length and compare with 3.697."),
+        "buoyant-cavity", "Intermediate",
+    ),
     "column": Tutorial(
         "Hydrostatic column", "Single-Phase Flow", "Stationary", 8,
         "Balance gravity against pressure in a stationary 40 mm column.",
@@ -1089,11 +1105,11 @@ BENCHMARK = {
 }
 
 TOPICS = {
-    "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
+    "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
-    "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
+    "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
@@ -1106,7 +1122,7 @@ TOPICS = {
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
-                        "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket"),
+                        "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity"),
 }
 
 
@@ -1187,6 +1203,7 @@ def author(service, key):
         "species-decay": ("tds", .04, .01, .01),
         "current": ("ec", .04, .01, .01),
         "column": ("spf", .04, .01, .01),
+        "buoyant-cavity": ("spf", .02, .02, None),
         "duct": ("acpr", 1., .05, None),
         "vent-panel": ("plate", .24, .16, None),
         "plate": ("plate", 1., 1., None),
@@ -1215,7 +1232,18 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "pulse-latch":
+    if key == "buoyant-cavity":
+        edit("parameters", rows=[
+            dict(name="cavitySide", expr="20[mm]"), dict(name="referenceT", expr="300[K]"),
+            dict(name="rayleigh", expr="1000"), dict(name="prandtl", expr="0.71"),
+            dict(name="airDensity", expr="1[kg/m^3]"), dict(name="airViscosity", expr="1.5e-5[Pa*s]"),
+            dict(name="airCapacity", expr="1000[J/(kg*K)]"), dict(name="airExpansion", expr="1/referenceT"),
+            dict(name="airConductivity", expr="airViscosity*airCapacity/prandtl"),
+            dict(name="cavityVolume", expr="cavitySide*cavitySide*cavitySide"),
+            dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
+        ])
+        named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "pulse-latch":
         edit("parameters", rows=[dict(name="sheet", expr=f"{depth}[m]"), dict(name="boreR", expr="1.7[mm]"),
                                  dict(name="pulsePeak", expr="2[N]")])
         plane = named(edit("insert", parent=geom, kind="geom.workplane", fields=dict(plane="xy")), "Latch blank profile")
@@ -1738,7 +1766,7 @@ def author(service, key):
     if key == "thermal-flexure":
         edit("interface", kind="solid")
         edit("interface", kind="mp.te")
-    if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket"):
+    if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket", "buoyant-cavity"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
     if key in ("copper-link", "foil-heater", "ceramic-heater"):
@@ -2201,6 +2229,14 @@ def author(service, key):
         assign("material", [1], sigma="1000[S/m]")
         assign("ec.pot", left, V0="1[V]")
         assign("ec.ground", right)
+    elif key == "buoyant-cavity":
+        require(len(left) == len(right) == 1, "tutorial-topology")
+        assign("mp.nitf", [], "boussinesq", Tref="referenceT")
+        named(assign("material", [1], rho="airDensity", mu="airViscosity", Cp="airCapacity",
+                     k="airConductivity", alpha="airExpansion"), "Air at reference temperature")
+        named(assign("ht.temperature", left, T0="referenceT+deltaT/2"), "Hot wall")
+        named(assign("ht.temperature", right, T0="referenceT-deltaT/2"), "Cold wall")
+        assign("ht.init", [], T0="referenceT")
     elif key == "column":
         edit("configure-flow", formulation="stokes")
         assign("material", [1], rho="1000", mu="0.01")
@@ -2324,6 +2360,8 @@ def author(service, key):
              ])
     if key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
+    elif key == "buoyant-cavity":
+        assign("mesh.size", [], hmax=".45[mm]", hmin=".225[mm]", hcurve="0.2")
     elif key == "conjugate-plate":
         assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
     elif key == "cyclone":

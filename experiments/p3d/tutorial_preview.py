@@ -260,6 +260,7 @@ def render(key, solution, destination):
         "sleeve-cell": ("temperature", 1, "Bath · K"),
         "oil-heater": ("temperature", 1, "Oil · K"),
         "capillary-jacket": ("temperature", 1, "Temperature · K"),
+        "buoyant-cavity": ("temperature", 1, "Temperature · K"),
         "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
