@@ -186,7 +186,7 @@ The next candidate includes stationary and BDF2 revolved multispecies transport,
 
 The next candidate includes the capillary jacket lesson, archived advected heat, buoyancy in open and sealed sections and spatial cavities, physical heat rates at solver steps, revolved volume distributions and thermal contacts, and planar and axisymmetric transient thermoelasticity.
 
-Draft PR #23 advanced to `5316b4f494f5a12bb2c4f0ac540187e4fcfdc817`. The exact revision is under [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182178722) and [Windows and Linux Manager package checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182170981). Standalone structural section dynamics is a subsequent local change.
+Candidate `5316b4f494f5a12bb2c4f0ac540187e4fcfdc817` passed the [Windows and Linux Manager package checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182170981). [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182178722) found that validation expected a layout key in older ordinary field records. Publication did not start. Field validation once again accepts those records and still checks explicit layouts for derived quantities. The affected scientific archive test passed locally. The replacement includes the qualified structural section dynamics, meridional time statistics, sleeve pulse lesson and Foundation 14 free-surface tank.
 
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The existing `P3B2-review/` working files were left in place.
 

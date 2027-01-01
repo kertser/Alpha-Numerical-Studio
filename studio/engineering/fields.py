@@ -81,23 +81,24 @@ CYLINDRICAL_STRESS = ["Radial", "Axial", "Hoop", "Radial–axial shear"]
 
 def validate(record, array, count):
     alias, unit, components = POINT[record["name"]]
-    if record.get("layout") in ("Elmer plane stress components", "Elmer planar stress components"):
+    native_layout = record.get("layout", "")
+    if native_layout in ("Elmer plane stress components", "Elmer planar stress components"):
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = components[:4]
-    if record.get("layout") == "Elmer axisymmetric stress components":
+    if native_layout == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
-    layout = record["layout"].removeprefix(FLUID_LAYOUT + " · ")
+    layout = native_layout.removeprefix(FLUID_LAYOUT + " · ")
     if record["name"] in thermal.TEMPORAL:
         require(record["study"] == "study.time" and layout.startswith("Temporal derivative · "), "field-mismatch")
     elif record["name"] == "dynamic_viscosity":
-        require(record["layout"] == thermal.VISCOSITY_LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
+        require(native_layout == thermal.VISCOSITY_LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
     elif record["name"] in thermal.QUANTITIES:
         require(layout.startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
-        require(record["layout"] == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
+        require(native_layout == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
-        require(record["layout"] == strain.LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
+        require(native_layout == strain.LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
         if record["dimension"] == 2:
             require(record["components"] in (strain.PLANE, strain.AXIAL), "field-mismatch")
             components = record["components"]
