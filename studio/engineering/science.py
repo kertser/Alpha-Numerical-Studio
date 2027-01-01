@@ -2203,7 +2203,7 @@ def apply(state, model, change, lookup):
             tank = (change.free_surface.model_dump() if change.free_surface else None) if (
                 "free_surface" in change.model_fields_set) else foam.free_surface(study)
             if tank:
-                require(dimension == "2D" and timed_flow and not ras and version == "14"
+                require(timed_flow and not ras and version == "14"
                         and (change.processes or 1) == 1, "free-surface-foundation")
                 require(change.numerics is None or (change.numerics.nonorthogonal == 0 and
                         change.numerics.outer_correctors in (None, 1)), "free-surface-corrections")
@@ -3516,7 +3516,7 @@ INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive or inertial particle releases in the study."),
     ("Fluid Flow", "OpenFOAM turbulence", "Study settings", "Create a 2D Single-Phase Flow study. Under Stationary choose OpenFOAM k-epsilon or k-omega SST."),
-    ("Fluid Flow", "Free-surface tank", "Study settings", "For planar time-dependent laminar flow, select Tank · free surface in Configure solver. Use walls or add a pressure outlet on the top edge."),
+    ("Fluid Flow", "Free-surface tank", "Study settings", "For time-dependent laminar flow, select Tank · free surface in Configure solver. Use a rectangular section or block. A pressure outlet can open the top to atmosphere."),
     ("Fluid Flow", "Open-channel flow", "Planned", "Inlet and outlet conditions with a free surface."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
     ("Structural Mechanics", "Prescribed motion in transient studies", "Planned", "Time-dependent motion of boundary supports."),

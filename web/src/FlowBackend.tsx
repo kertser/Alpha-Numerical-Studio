@@ -257,7 +257,7 @@ export function FlowSettings({
   const turbulence = settings?.turbulence
   const numerics = settings?.numerics
   const tank = settings?.free_surface
-  const tankAvailable = transient && !tetrahedral && !turbulence && (versions.includes('14') || !!tank)
+  const tankAvailable = transient && !turbulence && (versions.includes('14') || !!tank)
   const freeSurface = tankAvailable && (draft?.freeSurface === undefined ? !!tank : draft.freeSurface === 'true')
   const initial = (key: string, value: string | number) => draft?.[key] ?? value
   const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
@@ -330,7 +330,7 @@ export function FlowSettings({
         <legend>Finite volume · OpenFOAM Foundation</legend>
         <p>
           {transient ? 'Time-dependent' : 'Stationary'}{' '}
-          {tetrahedral
+          {freeSurface && tetrahedral ? '3D flow with a rectangular block mesh.' : tetrahedral
             ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.'
             : 'planar flow with a block mesh.'}
         </p>
@@ -342,7 +342,8 @@ export function FlowSettings({
         </EngineeringField>}
         {freeSurface && <>
           <small>Foundation 14, one process. The material assignment supplies the liquid. The initial fill starts at
-            the lower-left corner. Use no-slip walls. To vent the tank, add an Outlet with Pressure to the top edge.</small>
+            the lower-left corner.{tetrahedral && ' The fill spans the tank depth in Z.'} Use no-slip walls.
+            {' '}To vent the tank, add an Outlet with Pressure to the top {tetrahedral ? 'face' : 'edge'}.</small>
           {tankFields.map(([key, label, fallback]) => <EngineeringField key={key} label={label}>
             <input name={key} required type="number" step="any" min={key === 'gravity' || key === 'surface_tension' ? 0 : 1e-12}
               defaultValue={initial(key, tank?.[key] ?? fallback)} />

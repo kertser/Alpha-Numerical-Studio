@@ -1,6 +1,7 @@
 """Native Foundation channel checks against the legacy verification cases."""
 import gzip
 import io
+import json
 import zipfile
 
 import numpy as np
@@ -722,3 +723,84 @@ def test_foundation_atmospheric_tank(tmp_path, collapse):
                 count=3, start_m=[.16, .025, 0.], end_m=[.16, .075, 0.]))
             p = [point['value'] for point in profile['primary']['samples']]
             assert p == pytest.approx(75+1.2*9.81*.04+1000*9.81*np.linspace(.095, .045, 3), abs=.02)
+
+
+@pytest.mark.parametrize('collapse', (False, True), ids=('vented-hydrostatic', 'closed-collapse'))
+def test_foundation_spatial_free_surface_tank(tmp_path, collapse):
+    from studio.engineering import foam
+
+    if '14' not in foam.choices():
+        pytest.skip('OpenFOAM Foundation 14 is not installed')
+    with Service.blank(tmp_path/'spatial-tank') as service:
+        a = Author(service)
+        a.edit('component', dimension='3D')
+        a.insert('block', w='320[mm]', d='160[mm]', h='80[mm]')
+        a.prepare()
+        a.interface('spf')
+        a.interface('time')
+        a.assign('material', [1], rho='1000[kg/m^3]', mu='1e-3[Pa*s]')
+        if not collapse:
+            top = next(row['number'] for row in a.shape['entities']['boundary']
+                       if all(abs(row['bounds'][i]-.16) < 1e-8 for i in (1, 4)))
+            a.edit('assign', build=a.shape['build'], kind='spf.outlet', variant='traction', numbers=[top],
+                   fields=dict(p0='25[Pa]'))
+        width = .12 if collapse else .32
+        study = a.science()['study']
+        a.edit('flow-backend', study=study, backend='openfoam', version='14', processes=1, cell_size_m=.02,
+               numerics=dict(linear_tolerance=1e-9, linear_iterations=500, pressure_correctors=3),
+               free_surface=dict(liquid_width=width, liquid_height=.12, gas_density=1.2, gas_viscosity=1.8e-5,
+                                 surface_tension=.072, gravity=9.81))
+        a.edit('configure-time', study=study, interval='30[ms]', outputs=5, substeps=30, bdf='1')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        if collapse:
+            mesh = run_job(a, 'generate-mesh', component=view['component'])
+            assert mesh['result']['mesh']['family'] == 'hexahedron'
+            assert mesh['result']['foam_mesh']['mesh_check']['status'] == 'passed'
+            mesh_packet = render_data(service, Scene(version=1, project=service.project, op='scene', run=mesh['run'],
+                                      revision=mesh['revision'], artifact=mesh['result']['artifact']))
+            assert b'nativeHexEdges' in mesh_packet
+        job = run_job(a, 'solve-foam', study=study)
+        result, source = job['result'], job['result']['source']
+        assert result['mesh']['family'] == 'hexahedron' and result['mesh']['elements'] == 512
+        tank = result['foam']['tank']
+        assert tank['dimension'] == 3
+        samples = tank['samples']
+        volume = width*.12*.08
+        assert [row['liquid_volume_m3'] for row in samples] == pytest.approx([volume]*6, rel=2e-6)
+        assert samples[0]['centroid_m'] == pytest.approx([width/2, .06, .04])
+        column_grid = tank['column_grid']
+        assert column_grid['span_m'] == .08
+        widths = np.diff(column_grid['edges_m'])
+        assert np.dot(widths, samples[-1]['column_depths_m'])*.08 == pytest.approx(volume, rel=2e-6)
+        address = dict(run=job['run'], revision=job['revision'], artifact=source['artifact'])
+        report = a.call('evaluate-analysis', spec=dict(kind='cells', source=address, frame=2, expressions=['alpha'],
+                        view=dict(normal=2, percent=50, index=0, palette='Viridis', edges=True),
+                        distribution=dict(index=0, bins=12, threshold=.5)))['cells']
+        assert not report['planar'] and report['measure_unit'] == 'm^3'
+        assert report['rows'][0]['integral'] == pytest.approx(samples[3]['liquid_volume_m3'])
+        assert sum(report['distribution']['intervals']) == pytest.approx(.32*.16*.08)
+        assert len(report['section']['polygons']) == 16*8
+        assert report['section']['offset'] == pytest.approx(.04)
+        packet = render_data(service, Scene(version=1, project=service.project, op='scene', frame=4, **address))
+        assert source['field_hash'].encode() in packet
+        cut = render_data(service, Scene(version=1, project=service.project, op='scene', frame=4, **address,
+                          cut=dict(normal=[0, 0, 1], position=.5)))
+        end = 4+int.from_bytes(cut[:4], 'little')
+        section = json.loads(cut[4:end])
+        assert section['representation'] == 'Linearized hex8 cut'
+        assert section['section']['area'] == pytest.approx(.32*.16)
+        if collapse:
+            assert samples[-1]['centroid_m'][0] > .09
+            assert samples[-1]['centroid_m'][1] < .04
+        else:
+            assert tank['vent_pressure_Pa'] == 25.
+            assert samples[-1]['vent_flux']['gas_in_m3_s'] < 1e-7
+            assert samples[-1]['centroid_m'] == pytest.approx([.16, .06, .04], abs=1e-7)
+            record = next(row for row in result['fields'] if row['name'] == 'pressure')
+            query = dict(**address, mesh=record['mesh'], field='pressure', checksum=record['hash'], name='pressure',
+                         frame=4, derived=False)
+            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=query, count=3,
+                             start_m=[.16, .025, .04], end_m=[.16, .075, .04]))
+            p = [point['value'] for point in profile['primary']['samples']]
+            assert p == pytest.approx(25+1.2*9.81*.04+1000*9.81*np.linspace(.095, .045, 3), abs=.02)

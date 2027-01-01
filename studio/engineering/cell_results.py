@@ -34,22 +34,30 @@ QUANTILES = (0.05, 0.5, 0.95)
 FACE_PAGE_SIZE = 1200
 
 
+def _connectivity(data):
+    if "tetrahedra" in data:
+        return data["tetrahedra"], False
+    if "spatial_hexahedra" in data:
+        return data["spatial_hexahedra"], False
+    return data["hexahedra"], True
+
+
 def _geometry(data, centers):
     xyz = data["points_m"]
-    linear = "tetrahedra" in data
-    cells = data["tetrahedra" if linear else "hexahedra"]
+    cells, planar = _connectivity(data)
+    tetrahedral = "tetrahedra" in data
     require(xyz.ndim == 2 and xyz.shape[1] == 3 and np.isfinite(xyz).all()
-            and cells.shape == (len(centers), 4 if linear else 8)
+            and cells.shape == (len(centers), 4 if tetrahedral else 8)
             and np.issubdtype(cells.dtype, np.integer)
             and cells.min() >= 0 and cells.max() < len(xyz), "invalid-cell-geometry")
     corners = xyz[cells]
-    if linear:
+    if tetrahedral:
         measures = np.abs(np.linalg.det(corners[:, 1:] - corners[:, :1])) / 6
         edges = np.stack([np.hypot.reduce(corners[:, j] - corners[:, i], axis=1)
                           for i in range(4) for j in range(i+1, 4)], axis=1)
         return measures, "m^3", "Volume-weighted cell data", edges
-    # The planar adapter stores a Cartesian extrusion. Prove every cell has
-    # the eight distinct box corners before using the native in-plane measure.
+    # Both block adapters store axis-aligned boxes. Check all eight distinct
+    # corners before using the native area or volume.
     low, high = corners.min(axis=1), corners.max(axis=1)
     tolerance = 1e-9 * (high - low)
     at_low = np.abs(corners - low[:, None]) <= tolerance[:, None]
@@ -57,8 +65,9 @@ def _geometry(data, centers):
     codes = at_high @ np.array([1, 2, 4])
     require(np.logical_xor(at_low, at_high).all() and
             (np.sort(codes, axis=1) == np.arange(8)).all(), "invalid-cell-geometry")
-    sizes = (high - low)[:, :2]
-    return np.prod(sizes, axis=1), "m^2", "Area-weighted cell data per unit depth", sizes
+    sizes = (high - low)[:, :2 if planar else 3]
+    return (np.prod(sizes, axis=1), "m^2" if planar else "m^3",
+            "Area-weighted cell data per unit depth" if planar else "Volume-weighted cell data", sizes)
 
 
 def _edge_ratio(lengths, centers):
@@ -89,9 +98,8 @@ def _distribution(values):
 
 def _physical_faces(data):
     """Recover internal and exterior faces from the sealed native cell connectivity."""
-    linear = "tetrahedra" in data
-    cells = data["tetrahedra" if linear else "hexahedra"]
-    face_slots = ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)) if linear else (
+    cells, planar = _connectivity(data)
+    face_slots = ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)) if cells.shape[1] == 4 else (
         (0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))
     faces = cells[:, face_slots].reshape(-1, len(face_slots[0]))
     signatures = np.sort(faces, axis=1)
@@ -103,10 +111,10 @@ def _physical_faces(data):
         return None
     pairs = starts[counts == 2]
     singles = order[starts[counts == 1]]
-    if not linear:
+    if planar:
         # Planar Foundation cases have two empty extrusion caps per cell.
         singles = singles[singles % len(face_slots) >= 2]
-    return cells, faces, len(face_slots), linear, order[pairs], order[pairs+1], singles
+    return cells, faces, len(face_slots), planar, order[pairs], order[pairs+1], singles
 
 
 def _face_quality(data, centers, *, adjacency=None):
@@ -114,16 +122,16 @@ def _face_quality(data, centers, *, adjacency=None):
     if topology is None:
         issue = dict(unavailable="More than two cells use a face.")
         return issue, issue
-    cells, faces, per_cell, linear, first, second, singles = topology
+    cells, faces, per_cell, planar, first, second, singles = topology
     if adjacency is not None:
         adjacency.extend([first // per_cell, second // per_cell])
     xyz = data["points_m"]
-    internal = _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second)
-    boundary = _face_metrics(xyz, centers, cells, faces, singles, per_cell, linear)
+    internal = _face_metrics(xyz, centers, cells, faces, first, per_cell, planar, second)
+    boundary = _face_metrics(xyz, centers, cells, faces, singles, per_cell, planar)
     return internal, boundary
 
 
-def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=None, *, selection=None, summary=False):
+def _face_metrics(xyz, centers, cells, faces, first, per_cell, planar, second=None, *, selection=None, summary=False):
     boundary = second is None
     if not len(first):
         return dict(unavailable="No physical boundary faces." if boundary else "This mesh has no shared internal faces.")
@@ -171,7 +179,7 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
     def geometry_at(index, adjacent):
         normal = normals[index]
         intersection_at = centers[adjacent[0]] + intersection[index]
-        return dict(planar=not linear, face_m=nodes[index].tolist(), centre_m=face_centres[index].tolist(),
+        return dict(planar=planar, face_m=nodes[index].tolist(), centre_m=face_centres[index].tolist(),
                     unit_normal=(normal / np.linalg.norm(normal)).tolist(),
                     cells=[dict(cell=i, centre_m=centers[i].tolist(), vertices_m=xyz[cells[i]].tolist()) for i in adjacent],
                     intersection_m=intersection_at.tolist() if np.isfinite(intersection_at).all() else None,
@@ -186,7 +194,7 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
             matches &= values <= selection.maximum
         indices = np.flatnonzero(matches)
         population = dict(count=len(indices), undefined=int(len(values) - valid.sum()), total=len(values),
-                          planar=not linear)
+                          planar=planar)
         if summary:
             return population
         start = selection.page * FACE_PAGE_SIZE
@@ -200,8 +208,8 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
         report = dict(population, page=selection.page, page_size=FACE_PAGE_SIZE,
                       bounds_m=[xyz.min(axis=0).tolist(), xyz.max(axis=0).tolist()],
                       faces=[dict(face=int(i), cells=adjacent_at(i), value=float(values[i]),
-                                  vertices_m=nodes[i].tolist() if linear else
-                                  np.unique(nodes[i, :, :2], axis=0).tolist()) for i in page])
+                                  vertices_m=np.unique(nodes[i, :, :2], axis=0).tolist() if planar else
+                                  nodes[i].tolist()) for i in page])
         if len(indices):
             selected = nodes[indices].reshape(-1, 3)
             report["selection_bounds_m"] = [selected.min(axis=0).tolist(), selected.max(axis=0).tolist()]
@@ -214,7 +222,7 @@ def _face_metrics(xyz, centers, cells, faces, first, per_cell, linear, second=No
             centre = face_centres[largest]
             adjacent = adjacent_at(largest)
             result.update(mean=float(values[np.isfinite(values)].mean()), cells=adjacent,
-                          xyz_m=centre.tolist() if linear else [float(centre[0]), float(centre[1]), 0.])
+                          xyz_m=[float(centre[0]), float(centre[1]), 0.] if planar else centre.tolist())
             result["geometry"] = geometry_at(largest, adjacent)
         metrics[key] = result
     return metrics
@@ -243,6 +251,12 @@ def cell_section(xyz, cells, planar, view, values):
     heights = xyz[cells, normal]
     # A face lying exactly on the plane belongs to the positive half-space.
     ids = np.flatnonzero((heights.min(axis=1) <= offset) & (heights.max(axis=1) > offset))
+    if cells.shape[1] == 8:
+        xy = xyz[cells[ids]][:, :, axes]
+        lower, upper = xy.min(axis=1), xy.max(axis=1)
+        section["polygons"] = np.column_stack((ids, values[ids], lower, upper[:, 0], lower[:, 1],
+                                             upper, lower[:, 0], upper[:, 1])).tolist()
+        return section
     # Group by the signs of the four vertex distances. Vertices on the plane are
     # emitted once, including when the section coincides with a whole face.
     side = np.sign(heights[ids] - offset).astype(int)
@@ -361,11 +375,11 @@ def face_range(result, blob, selection, *, summary=False):
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
         topology = _physical_faces(data)
         require(topology is not None, "invalid-face-topology")
-        cells, faces, per_cell, linear, first, second, singles = topology
+        cells, faces, per_cell, planar, first, second, singles = topology
         if selection.region == "boundary":
             first, second = singles, None
         require(len(first), "invalid-face-topology")
-        measured = _face_metrics(data["points_m"], centers, cells, faces, first, per_cell, linear, second,
+        measured = _face_metrics(data["points_m"], centers, cells, faces, first, per_cell, planar, second,
                                  selection=selection, summary=summary)
     return dict(source=result.get("source") or foam["source"], cell_hash=foam["cell_hash"], **measured)
 
@@ -443,7 +457,7 @@ def evaluate(result, blob, expressions, view=None, distribution=None, frame=None
         require(np.isfinite(measures).all() and (measures > 0).all(), "invalid-cell-geometry")
         planar = measure_unit == "m^2"
         if view is not None:
-            geometry = data["points_m"], data["hexahedra" if planar else "tetrahedra"]
+            geometry = data["points_m"], _connectivity(data)[0]
         links = []
         internal_faces, boundary_faces = _face_quality(data, centers, adjacency=links)
         quality = mesh_quality(foam, measures, measure_unit, lengths, centers, internal_faces, boundary_faces)

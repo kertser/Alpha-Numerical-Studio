@@ -87,8 +87,10 @@ export function PlotControls({
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined && manifest.domain3D === undefined
-  const quadrilateral = !!manifest?.elementFamily
+  const quadrilateral = !!manifest?.elementFamily && manifest.elementFamily !== 'hex8'
   const mixedPlanar = manifest?.elementFamily === 'triQuad4' || manifest?.elementFamily === 'triQuad9'
+  const cutCells = manifest?.elementFamily === 'hex8' ? 'Linearized hexahedra' :
+    manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'
   const plotField = layer.mirrored || layer.source?.difference || layer.source?.temporal ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation
   const m = manifest?.metrics
   const [range, setRange] = useState<Layer['qualityBins']>()
@@ -648,7 +650,7 @@ export function PlotControls({
                 <output>
                   {title}{!manifest?.isosurfaces && <> · {temperature(iso)} {displayUnit(unit)}　Area {displayUnits.number(s.area)} m²</>} · Nodal range{' '}
                   {bounds.map(displayUnits.number).join(' to ')} {nativeUnit} ·{' '}
-                  {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
+                  {cutCells}
                 </output>
               )}
               {manifest?.isosurfaces && <div className="row wrap" aria-label="Isosurface areas">
@@ -816,7 +818,7 @@ export function PlotControls({
               </div> : s && (
                 <output>
                   n · x = {short(s.offset)} m　Area {short(s.area)} m²　Area mean {temperature(s.mean)}{' '}
-                  {displayUnit(unit)}　· {manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'}
+                  {displayUnit(unit)}　· {cutCells}
                 </output>
               )}
             </>
@@ -831,7 +833,7 @@ export function PlotControls({
             {!measure && <button type="button" onClick={geometry}>
               Geometry
             </button>}
-            <select
+            {manifest?.elementFamily === 'hex8' ? <small>Hex8 · use Native mesh quality for cell and face statistics.</small> : <select
               aria-label="Mesh display"
               value={layer.metric || ''}
               onChange={(e) => {
@@ -855,7 +857,7 @@ export function PlotControls({
                     {isQuality(id) ? 'Quality · ' + name : name}
                   </option>
                 ))}
-            </select>
+            </select>}
             {measure && <button type="button" aria-pressed={histogram}
               onClick={() => { highlightQuality(); setRange(undefined); showHistogram(!histogram) }}>Histogram</button>}
             {measure && layer.qualityBins && <button onClick={() => update({ metric: measure, cut: layer.cut })}>Reset range</button>}

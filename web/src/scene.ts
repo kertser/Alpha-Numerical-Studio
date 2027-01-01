@@ -287,8 +287,9 @@ export type Manifest = Geometry &
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
-    elementFamily?: 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9'
+    elementFamily?: 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
     nativePlanarEdges?: boolean
+    nativeHexEdges?: boolean
     plotEvaluation?: Evaluation
     deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
@@ -477,6 +478,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.volumeGrid?.resolution !== expected.volume ||
     (m.nativePlanarEdges !== undefined && (m.nativePlanarEdges !== true || !l || m.surface !== 'domain' ||
       !['triQuad4', 'triQuad9'].includes(m.elementFamily ?? '') || !!m.cut || !!m.metric)) ||
+    (m.nativeHexEdges !== undefined && (m.nativeHexEdges !== true || !l || m.elementFamily !== 'hex8' || !!m.cut || !!m.metric)) ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
       ((!s && m.metric && !isQuality(m.metric)) ||

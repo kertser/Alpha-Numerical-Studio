@@ -21,6 +21,7 @@ export type FaceView = 'iso' | 'xy' | 'xz' | 'yz'
 type View = FaceView
 const orthographic: Record<Exclude<View, 'iso'>, [number, number]> = { xy: [0, 1], xz: [0, 2], yz: [1, 2] }
 const tetrahedron = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]] as const
+const hexahedron = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]] as const
 const planarOutline = [[0,1],[1,2],[2,3],[3,0]] as const
 const width = 640, height = 320
 
@@ -123,7 +124,7 @@ export function MeshFaceInspector({ geometry, name, value, unit, run, revision, 
             </marker>
           </defs>
           {geometry.cells.map(cell => <g key={cell.cell} className="face-neighbourhood">
-            {(geometry.planar ? planarOutline : tetrahedron).map(([i,j]) =>
+            {(geometry.planar ? planarOutline : cell.vertices_m.length === 8 ? hexahedron : tetrahedron).map(([i,j]) =>
               <line key={`${i}-${j}`} {...line(cell.vertices_m[i], cell.vertices_m[j])} />)}
           </g>)}
           <polygon className="observed-face" points={geometry.face_m.map(p => draw(p).join(',')).join(' ')} />

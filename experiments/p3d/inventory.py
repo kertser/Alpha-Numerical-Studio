@@ -502,6 +502,20 @@ def record_structural_body_force(rows):
                               "Results retains the original SI table and domain scope.")
 
 
+def record_spatial_free_surface(rows):
+    for key in ("node:physics.spf", "node:study.time", "node:results", "node:spf.outlet",
+                "file:app/core/backends/openfoam/runner.py", "register:L9"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_spatial_free_surface_tank"
+        row["interaction"] += " and experiments/p3d/design-review/spatial-vof-cut.png and spatial-vof-cells.png"
+        row["limitation"] = row["limitation"].replace("turbulence, 3D and parallel phase transport",
+                                                       "turbulence and parallel phase transport")
+        row["limitation"] += (" Foundation 14 also solves and archives a three-dimensional rectangular tank on "
+                              "native hexahedra. Results retains liquid volume, three centroid coordinates and "
+                              "volumetric phase rates at the optional atmospheric opening. The exact native cell "
+                              "section and the interpolated nodal section each retain the original source.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3266,6 +3280,7 @@ def inventory(main, extended, baseline):
     record_planar_stability(ledger["rows"])
     record_prescribed_motion(ledger["rows"])
     record_structural_body_force(ledger["rows"])
+    record_spatial_free_surface(ledger["rows"])
     return ledger
 
 

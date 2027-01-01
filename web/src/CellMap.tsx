@@ -197,12 +197,22 @@ function Drawing({ report, section, view }: { report: CellReport; section: Secti
   }, [cells, row, view, section, a, b, title, plane, selected])
   if (!cells.length) return <p>No cells on this plane. Change the position or plane.</p>
   return <>
-    <canvas aria-label={'Native cell field · '+title} ref={canvas} style={{ width:'100%', display:'block', cursor:'crosshair' }}
+    <canvas aria-label={'Native cell field · '+title} aria-keyshortcuts="ArrowLeft ArrowRight Home End" tabIndex={0}
+      ref={canvas} style={{ width:'100%', display:'block', cursor:'crosshair' }}
+      onKeyDown={event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        const current = selected ? cells.indexOf(selected) : -1
+        const target = { ArrowLeft: current < 0 ? cells.length-1 : current-1,
+          ArrowRight: current+1, Home: 0, End: cells.length-1 }
+        if (!Object.hasOwn(target, event.key)) return
+        event.preventDefault()
+        select(cells[Math.min(cells.length-1, Math.max(0, target[event.key as keyof typeof target]))])
+      }}
       onClick={e => select(pick.current(e.clientX, e.clientY))} />
     <div className="analysis-chart-tools">
       <output>{selected
         ? 'Cell '+selected[0]+' · '+Number(selected[1].toPrecision(8))+' '+unit
-        : 'Click a cell to inspect its value.'}</output>
+        : 'Click a cell or use the arrow keys to inspect its value.'}</output>
       <button type="button" onClick={() => exportSection(report, section, cells)}>Cell map CSV</button>
     </div>
     <small>{cells.length.toLocaleString()} cells on plane · Constant within each cell · Range and statistics use all cells</small>

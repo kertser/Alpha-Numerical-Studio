@@ -1,4 +1,4 @@
-"""Native Foundation case inputs for a planar two-phase tank."""
+"""Native Foundation case inputs for a rectangular two-phase tank."""
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,7 +26,7 @@ class Tank:
 
 
 def initial_fraction(mesh, tank):
-    """Intersect each block cell with the initial rectangle in the XY plane."""
+    """Intersect each cell with the XY fill profile extended through the tank depth."""
     points = mesh.points[mesh.cells]
     origin = mesh.points.min(axis=0)[:2]
     ends = origin + (tank.liquid_width, tank.liquid_height)

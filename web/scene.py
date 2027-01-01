@@ -123,8 +123,14 @@ def surface(topo):
             regions.append(np.repeat(grid.cell_data["dom"][indices], len(pattern)))
         return topo.nodes * topo.scale, np.concatenate(cells), np.concatenate(regions)
     if topo.order == 1:
-        require(set(grid.celltypes) == {5} and topo.scale > 0, "unsupported-mesh")
-        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), np.asarray(grid.cell_data["bnd"])
+        kinds = set(grid.celltypes)
+        require(kinds in ({5}, {9}) and topo.scale > 0, "unsupported-mesh")
+        ids = np.asarray(grid.cell_data["bnd"])
+        if kinds == {9}:
+            quad = grid.cell_connectivity.reshape(-1, 4)
+            cells = quad[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
+            return topo.nodes * topo.scale, cells, np.repeat(ids, 2)
+        return topo.nodes * topo.scale, grid.cell_connectivity.reshape(-1, 3), ids
     require(topo.order == 2 and set(grid.celltypes) == {22} and topo.scale > 0, "unsupported-mesh")
     # Retain the three midside nodes and the source boundary on every child.
     tri = grid.cell_connectivity.reshape(-1, 6)
@@ -414,6 +420,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["elementFamily"] = "quad9"
             elif types in ({2, 3}, {9, 10}):
                 info["elementFamily"] = "triQuad4" if topo.order == 1 else "triQuad9"
+        elif topo.order == 1 and {t for blocks in topo.bulk.values() for t, _ in blocks} == {5}:
+            info["elementFamily"] = "hex8"
         vector = None
         fluid_domain = None
         if source and topo.sdim == 3:
@@ -540,8 +548,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                     # Unused points on the wire actor never enter the scalar surface.
                     temp = np.concatenate((temp,np.full(len(ids),temp.min())))
 
-            elif request.metric or (scope and not source):
+            elif request.metric or (scope and not source and info.get("elementFamily") != "hex8"):
                 require(not source, "mesh-only")
+                require(info.get("elementFamily") != "hex8", "unsupported-mesh")
                 field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, mesh_section)
                 if request.qualityBins is not None or mesh_section:
                     xyz, face, field = field
@@ -581,6 +590,12 @@ def render_data(service: Service, request: Scene) -> bytes:
         if native_edges:
             lines = planar_mesh_lines(topo)
             info["nativePlanarEdges"] = True
+        elif (info.get("elementFamily") == "hex8" and not request.cut and not request.metric
+              and request.worst is None and (not source or source["quantity"]["selection"] == "all domains")):
+            ring = topo.boundary_grid().cell_connectivity.reshape(-1, 4)
+            pairs = np.stack((ring, np.roll(ring, -1, axis=1)), axis=2).reshape(-1, 2)
+            lines = np.unique(np.sort(pairs, axis=1), axis=0)
+            info["nativeHexEdges"] = True
         else:
             lines = outline(xyz, tri, face)
     # Reflect only scalars invariant across the axis. A radial velocity
@@ -649,15 +664,18 @@ def render_data(service: Service, request: Scene) -> bytes:
                     world="m", representation=(("Detector triangles" if request.optical.detector is not None else
                                                "Exterior optical triangles") if request.optical else
                                                   ("Native quality section" if request.metric else "Mesh section") if mesh_section else
-                                                  (("tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
+                                                  (("Linearized hex8 isosurface" if info.get("elementFamily") == "hex8" else
+                                                    "tet4 isosurface" if info.get("elementOrder") == 1 else "Linearized tet10 isosurface")
                                                    + ("s" if levels else ""))
                                                   if request.cut and request.cut.level is not None else
                                                   "Scalar volume grid" if request.volume is not None else
                                                   ("Sections" if request.cut.additionalNormals else "Parallel sections") if multiple else
-                                                  ("tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
+                                                  ("Linearized hex8 cut" if info.get("elementFamily") == "hex8" else
+                                                   "tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "quad4 × 2" if info.get("elementFamily") == "quad4" else
+                                                  "Hex8 · quadrilateral boundary" if info.get("elementFamily") == "hex8" else
                                                   "Triangle 3 and Quadrilateral 4" if info.get("elementFamily") == "triQuad4" else
                                                   "Triangle 6 and Quadrilateral 9" if info.get("elementFamily") == "triQuad9" else
                                                   "tri3" if info.get("elementOrder") == 1 else "tri6 × 4" if request.run else "CAD tessellation"),

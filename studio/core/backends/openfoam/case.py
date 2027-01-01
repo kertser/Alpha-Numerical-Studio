@@ -363,9 +363,9 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.out_times = [times[0] + (i + 1) * dt for i in range(n)]
         P.ddt = "backward" if str(step.get("bdf", "2")) == "2" else "Euler"
     if tank := study.meta.get("foam_options", {}).get("free_surface"):
-        if (pid != "spf" or not transient or P.sdim != 2 or P.turbulence or P.nproc != 1 or P.t0 != 0.
+        if (pid != "spf" or not transient or P.sdim not in (2, 3) or P.turbulence or P.nproc != 1 or P.t0 != 0.
                 or len(doms) != 1 or len(layout.block_list()) != 1):
-            raise FoamRefusal("The free-surface study requires a fixed planar rectangular tank.")
+            raise FoamRefusal("The free-surface study requires one fixed rectangular tank.")
         if any(ex.const(e, "Initial flow") != 0. for initial in P.init.values() for e in initial.values()):
             raise FoamRefusal("Start the two-phase tank from rest with the computed hydrostatic pressure.")
         width, height = (np.ptp(layout.coords[axis])*geo.scale for axis in (0, 1))
@@ -380,7 +380,8 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
             bounds = geo.bbox_of["boundary"][b]
             if (len(openings) != 1 or per[b].kind != "spf.outlet" or P.bcs[b][0] != "pressure"
                     or any(abs(bounds[i]-top)*geo.scale > height*1e-10 for i in (1, 4))):
-                raise FoamRefusal("Use no-slip walls and at most one Outlet with the Pressure condition on the top edge.")
+                face = "edge" if P.sdim == 2 else "face"
+                raise FoamRefusal(f"Use no-slip walls and at most one Outlet with the Pressure condition on the top {face}.")
             pressure = ex.const(per[b].get("p0", "0"), f"{per[b].label}: atmospheric pressure")
             if not np.isfinite(pressure):
                 raise FoamRefusal("Use a finite constant pressure at the atmospheric opening.")

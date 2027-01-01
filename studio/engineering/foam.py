@@ -139,32 +139,35 @@ def issues(model, scope):
         return
     ras = turbulence_settings(ph, study)
     if tank := free_surface(study):
-        if dimension != "2D" or steps != ["study.time"] or study_version(study) != "14" or study_processes(study) != 1 or ras:
-            yield "Select time-dependent planar laminar flow on one Foundation 14 process for a free surface."
+        if steps != ["study.time"] or study_version(study) != "14" or study_processes(study) != 1 or ras:
+            yield "Select time-dependent laminar flow on one Foundation 14 process for a free surface."
         from studio.core.sif import cartesian_face
-        domains, edges = (scope["entities"][key] for key in ("domain", "boundary"))
+        domains, boundaries = (scope["entities"][key] for key in ("domain", "boundary"))
+        dimensions = 2 if dimension == "2D" else 3
         top = None
-        if len(domains) != 1 or len(edges) != 4 or any(cartesian_face(e["bounds"], 2) is None for e in edges):
+        if (len(domains) != 1 or len(boundaries) != 2*dimensions
+                or any(cartesian_face(e["bounds"], dimensions) is None for e in boundaries)):
             yield "Use one axis-aligned rectangular tank for the free-surface study."
         else:
             bounds = domains[0]["bounds"]
             width, height = (bounds[axis+3]-bounds[axis] for axis in (0, 1))
-            top = next((edge["number"] for edge in edges if
-                        all(abs(edge["bounds"][i]-bounds[4]) <= height*1e-8 for i in (1, 4))), None)
+            top = next((face["number"] for face in boundaries if
+                        all(abs(face["bounds"][i]-bounds[4]) <= height*1e-8 for i in (1, 4))), None)
             if not 0 < tank["liquid_width"] <= width*(1+1e-10) or not 0 < tank["liquid_height"] < height:
                 yield "Set the initial liquid width and height inside the tank, with space for gas above the liquid."
         other = [n for n in ph.children if n.enabled and n.meta.get("assignment") and n.selection.level == "boundary"
                  and (n.kind != "spf.wall" or n.get("cond", "noslip") != "noslip")]
         if other and (len(other) != 1 or top is None or other[0].kind != "spf.outlet"
                       or other[0].get("normal", False) or list(other[0].selection.entities) != [top]):
-            yield "Use no-slip walls and at most one Outlet with the Pressure condition on the top edge."
+            face = "edge" if dimensions == 2 else "face"
+            yield f"Use no-slip walls and at most one Outlet with the Pressure condition on the top {face}."
         if study.meta.get("particle") or study.meta.get("sweep", {}).get("axes"):
             yield "Remove particle tracing and parameter sweeps before solving the free-surface tank."
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
         yield "Select OpenFOAM Foundation 14 for this turbulence model and dimension."
     if dimension == "3D" and ras and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic":
         yield "Enter the turbulence length in Single-Phase Flow."
-    if dimension == "2D" and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
+    if (dimension == "2D" or tank) and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
            for n in model.component.child("mesh").children):
         yield "Remove local Gmsh sizing or distributions before using the OpenFOAM block mesh."
     reason = case.check_model(model, study)
@@ -192,7 +195,7 @@ def prepare(root, model, state, fds):
             turb_length="" if ras.get("length_m") is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
     spacing = study.meta.get("block_size_m")
-    is_tetrahedral = model.component.get("sdim") == "3D"
+    is_tetrahedral = model.component.get("sdim") == "3D" and not free_surface(study)
     if not is_tetrahedral or spacing:
         mesh.props["sequence"] = "user" if grid or spacing else "physics"
     size = next((node for node in mesh.children
@@ -308,7 +311,11 @@ def native_cell_fields(output, count, density, turbulence, *, final=False):
 
 
 def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
-    area = np.ptp(pm.points[pm.cells, :2], axis=1).prod(axis=1)
+    spatial = sol.sdim == 3
+    measure = np.ptp(pm.points[pm.cells, :sol.sdim], axis=1).prod(axis=1)
+    measure_key = "liquid_volume_m3" if spatial else "liquid_area_m2"
+    depth = float(np.ptp(pm.points[:, 2]))
+    require(depth > 0., "invalid-cell-geometry")
     cell_edges = np.unique(pm.points[:, 0])
     # Keep the whole tank in the profile, including dry columns. For long
     # grids, form wider strips by grouping complete adjacent cell columns.
@@ -316,7 +323,10 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     edges = cell_edges[edge_indices]
     widths = np.diff(edges)
     columns = np.searchsorted(edges[1:-1], pm.cell_centres[:, 0], side="right")
-    grid = dict(edges_m=edges.tolist(), checksum=digest(edges.tolist()))
+    grid = dict(edges_m=edges.tolist())
+    if spatial:
+        grid["span_m"] = depth
+    grid["checksum"] = digest(grid if spatial else grid["edges_m"])
     tank = vof.Tank(**configuration)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source["mesh_hash"] = digest((Path(sol.folder)/"mesh.npz").read_bytes())
@@ -324,9 +334,8 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     vent_name = f"bnd{tank.vent_boundary}" if tank.vent_boundary is not None else None
     vent_faces = pm.patch_faces(vent_name) if vent_name else None
     vent_data = []
-    depth = float(np.ptp(pm.points[:, 2]))
     if vent_name:
-        require(len(vent_faces) > 0 and depth > 0., "invalid-native-boundary-flow")
+        require(len(vent_faces) > 0, "invalid-native-boundary-flow")
     retain_cells = (len(sol.frames)-1)*pm.n_cells*6*8 <= 64 << 20
     native = Path(sol.folder)/"phase-fractions"
     native.mkdir(exist_ok=True)
@@ -339,15 +348,15 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
         return path, values
 
     def integral(time, path, values):
-        selected = area*values
+        selected = measure*values
         total = float(selected.sum())
         require(total > 0 and math.isfinite(total), "invalid-phase-fraction")
-        centroid = np.average(pm.cell_centres[:, :2], axis=0, weights=selected)
+        centroid = np.average(pm.cell_centres[:, :sol.sdim], axis=0, weights=selected)
         raw = path.read_bytes()
         entry = f"liquid-{len(history):04d}.foam.gz"
         (native/entry).write_bytes(gzip.compress(raw, mtime=0))
-        depths = np.bincount(columns, weights=selected, minlength=len(widths))/widths
-        return dict(time_s=time, liquid_area_m2=total, centroid_m=centroid.tolist(),
+        depths = np.bincount(columns, weights=selected, minlength=len(widths))/(widths*(depth if spatial else 1.))
+        return dict(time_s=time, **{measure_key: total}, centroid_m=centroid.tolist(),
                     column_depths_m=depths.tolist(),
                     native_sha256=digest(raw), native_entry=f"phase-fractions/{entry}")
 
@@ -370,12 +379,12 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
             mixture, liquid = (flux(path.parent, name) for name in ("phi", "alphaPhi.liquid"))
             gas = mixture-liquid
             vent_data.append((mixture, liquid))
-            row["vent_flux"] = dict(liquid_out_m2_s=float(np.maximum(liquid, 0).sum()/depth),
-                                   liquid_in_m2_s=float(-np.minimum(liquid, 0).sum()/depth),
-                                   gas_out_m2_s=float(np.maximum(gas, 0).sum()/depth),
-                                   gas_in_m2_s=float(-np.minimum(gas, 0).sum()/depth))
+            suffix, divisor = ("m3_s", 1.) if spatial else ("m2_s", depth)
+            row["vent_flux"] = {f"{phase}_{direction}_{suffix}": float(np.maximum(sign*values, 0).sum()/divisor)
+                                for phase, values in (("liquid", liquid), ("gas", gas))
+                                for direction, sign in (("out", 1), ("in", -1))}
         else:
-            require(math.isclose(row["liquid_area_m2"], history[0]["liquid_area_m2"], rel_tol=1e-3), "phase-volume-drift")
+            require(math.isclose(row[measure_key], history[0][measure_key], rel_tol=1e-3), "phase-volume-drift")
         history.append(row)
         final = index == len(sol.frames)-1
         if final or retain_cells:
@@ -386,7 +395,8 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
             expected_density = tank.gas_density + fraction*(tank.liquid_density-tank.gas_density)
             require(np.isfinite(pressure).all() and np.isfinite(velocity).all() and
                     np.allclose(density, expected_density, rtol=1e-8, atol=1e-10), "invalid-foam-fields")
-            geometry = dict(points_m=pm.points, hexahedra=pm.cells, centres_m=pm.cell_centres) if final else {}
+            cell_key = "spatial_hexahedra" if spatial else "hexahedra"
+            geometry = dict(points_m=pm.points, centres_m=pm.cell_centres, **{cell_key: pm.cells}) if final else {}
             archive = Path(sol.folder)/("cells.npz" if final else cell_results.FRAME_NAME.format(frame=index))
             np.savez_compressed(archive, velocity_m_s=velocity, pressure_Pa=pressure,
                                 liquid_fraction=fraction, density_kg_m3=density, **geometry)
@@ -407,7 +417,7 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     cells = dict(cell_hash=last["cell_hash"], cell_frames=cell_frames, time_directory=last["time_directory"])
     if not retain_cells:
         cells["cell_history_issue"] = "archive-budget"
-    report = dict(**configuration, samples=history, column_grid=grid, checksum=digest(history))
+    report = dict(**configuration, dimension=sol.sdim, samples=history, column_grid=grid, checksum=digest(history))
     if vent_name:
         target = Path(sol.folder)/"vent-flux.npz"
         mixture, liquid = zip(*vent_data, strict=True)
@@ -415,6 +425,10 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
                             extrusion_depth_m=depth, mixture_m3_s=mixture, liquid_m3_s=liquid)
         report["vent_source"] = dict(entry=target.name, checksum=digest(target.read_bytes()))
     return series, report, cells
+
+
+def mesh_family(dimension, tetrahedral):
+    return "tetrahedron" if tetrahedral else "hexahedron" if dimension == 3 else "quadrilateral"
 
 
 def package_result(model, work, series, report, sol, count, *, trajectory=None, timed=False, tetrahedral=False):
@@ -428,7 +442,7 @@ def package_result(model, work, series, report, sol, count, *, trajectory=None, 
     return dict(**series[-1], **({"series": series} if timed else {}),
                 **({"trajectory": trajectory} if trajectory else {}), foam=report,
                 mesh=dict(nodes=len(sol.topo.nodes), elements=count,
-                          family="tetrahedron" if tetrahedral else "quadrilateral", order=1),
+                          family=mesh_family(sol.sdim, tetrahedral), order=1),
                 execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
                 diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
                 verification="not evaluated", physical_validation="unknown"), blob
@@ -440,11 +454,12 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     meta = sol.meta
     step = model.studies()[0].child("study.time")
     frame_count = step.meta["outputs"] if step else 1
+    dimension = 3 if model.component.get("sdim") == "3D" else 2
     require(meta["backend"] == "openfoam" and meta["returncode"] == 0
             and meta["comp"] == model.component.tag and meta["foam"]["family"] == "Foundation"
             and meta["foam"]["version"] == intent["profile"]["version"]
             and meta["computational_environment"]["processes"] == intent["profile"]["processes"]
-            and len(sol.frames) == frame_count and sol.sdim == (3 if cad_mesh is not None else 2)
+            and len(sol.frames) == frame_count and sol.sdim == dimension
             and sol.kind == ("study.time" if step else "study.stationary"), "evidence-mismatch")
     require(meta["status"] == "converged", "openfoam-not-converged",
             diagnostics=meta["diagnostics"],
@@ -454,7 +469,7 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
     root = path/"foam"
     if cad_mesh is None:
         pm = PolyMesh(str(root))
-        connectivity = {"hexahedra": pm.cells}
+        connectivity = {"spatial_hexahedra" if dimension == 3 else "hexahedra": pm.cells}
     else:
         from studio.core.backends.openfoam.tetra import cells_from_mesh
         pm = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
@@ -571,16 +586,16 @@ def measure_mesh(intent, folder, cad_mesh=None):
     log = root/"log.checkMesh"
     checks = mesh_check_summary(log)
     require(checks, "openfoam-check-mesh-unavailable")
+    topology_path = path/"mesh.npz"
+    topo = Topology(topology_path)
     if cad_mesh is None:
         mesh = PolyMesh(str(root))
-        connectivity = {"hexahedra": mesh.hexes}
+        connectivity = {"spatial_hexahedra" if topo.sdim == 3 else "hexahedra": mesh.hexes}
     else:
         from studio.core.backends.openfoam.tetra import cells_from_mesh
         mesh = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
         connectivity = {"tetrahedra": mesh.cells}
-    topology_path = path/"mesh.npz"
-    topo = Topology(topology_path)
-    require(topo.sdim == (3 if cad_mesh is not None else 2) and topo.order == 1 and
+    require(topo.sdim in ((3,) if cad_mesh is not None else (2, 3)) and topo.order == 1 and
             sum(len(cells) for group in topo.bulk.values() for _, cells in group) == mesh.n_cells,
             "mesh-mismatch")
     raw_log = log.read_bytes()
@@ -598,7 +613,7 @@ def measure_mesh(intent, folder, cad_mesh=None):
     source["artifact"] = artifact
     return dict(artifact=artifact, execution="mesh-built", asset=dict(frame="Cartesian"),
                 mesh=dict(nodes=len(topo.nodes), elements=mesh.n_cells, order=topo.order,
-                          family="tetrahedron" if cad_mesh is not None else "quadrilateral"),
+                          family=mesh_family(topo.sdim, cad_mesh is not None)),
                 foam_mesh=dict(version=intent["profile"]["version"], source=source, cells=mesh.n_cells,
                                mesh_check=checks, cell_hash=digest(cells))), blob
 

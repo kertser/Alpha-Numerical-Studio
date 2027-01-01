@@ -1,16 +1,20 @@
-"""Bounded, read-only display operations on verified planar and tetrahedral meshes."""
+"""Bounded, read-only display operations on verified finite-element and block meshes."""
 import numpy as np
 from studio.core.results import TET10_SUBCELLS as SUB
 from studio.engineering.contracts import require
+
+HEX8_SUBCELLS = ((0, 1, 2, 6), (0, 1, 5, 6), (0, 3, 2, 6),
+                 (0, 3, 7, 6), (0, 4, 5, 6), (0, 4, 7, 6))
 
 
 def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=None, vectors=None, domain=None):
     grid = topo.bulk_grid()
     order = topo.order
-    require((order == 1 and set(grid.celltypes) == {10}) or
-            (order == 2 and set(grid.celltypes) == {24}), "unsupported-mesh")
+    kinds = set(grid.celltypes)
+    require((order == 1 and kinds in ({10}, {12})) or (order == 2 and kinds == {24}), "unsupported-mesh")
+    hexes = kinds == {12}
     xyz = topo.nodes * topo.scale
-    cells = grid.cell_connectivity.reshape(-1, 4 if order == 1 else 10)
+    cells = grid.cell_connectivity.reshape(-1, 8 if hexes else 4 if order == 1 else 10)
     scope = np.asarray(grid.cell_data["dom"]) == domain if domain is not None else None
     if scope is not None:
         require(scope.any() and cell_values is None and keep is None, "invalid-projection")
@@ -55,7 +59,7 @@ def cut(topo, values, normal, fraction, *, cell_values=None, keep=None, level=No
     domains = np.asarray(grid.cell_data["dom"])[hit]
     pieces, ids, parents, count = [], [], [], 0
     coincident = set()
-    for sub in ([[0,1,2,3]] if order == 1 else SUB):
+    for sub in (HEX8_SUBCELLS if hexes else [[0,1,2,3]] if order == 1 else SUB):
         tet = cells[:, sub]
         positive = d[tet] > 0
         ordered = np.take_along_axis(tet, positive.argsort(axis=1), axis=1)
