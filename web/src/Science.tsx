@@ -240,6 +240,7 @@ function complexValue(real: number, imaginary?: number) {
   return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
 }
 type FlowBalanceReport = {
+  inputs?: Record<string, string>
   density_kg_m3?: number
   revolved?: boolean
   unit: 'm^2/s' | 'm^3/s'
@@ -4666,12 +4667,15 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
     if (density) columns.push('density_kg_m3')
     if (thermal) columns.push('mixed_K', 'bidirectional')
     if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
+    const inputs = Object.entries(report.inputs ?? {})
+    columns.push(...inputs.map(([key]) => key))
     const rows = report.boundaries.map((row) => [
       run, revision, artifact, row.boundary, row.label || '', row.outward * scale, unit === 'm³/s' || unit === 'm²/s' ? report.unit : unit, row.pressure_Pa,
       ...(time !== undefined ? [time] : []),
       ...(density ? [density] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
       ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
+      ...inputs.map(([, hash]) => hash),
     ])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), run + '-boundary-flow.csv')

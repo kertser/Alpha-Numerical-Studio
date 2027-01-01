@@ -564,10 +564,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if sol.sdim == 3:
             names = (*names, *fields.ELECTRODE_CURRENTS)
     require(bool(meta.get("axi")) == (model.component.get("sdim") == "2Daxi"), "coordinate-system-mismatch")
-    ring_basis = meridian.boundary_weights(sol) if route == "spf" and timed and meta.get("axi") else None
-    if ring_basis:
-        ring_labels = meridian.boundary_labels(model.component.child("physics.spf"))
-        ring_density = fields.material_constant((path/"case.sif").read_text(), "Density")
+    section_basis = meridian.boundary_weights(sol) if timed and "spf" in physics else None
+    if section_basis:
+        section_labels = meridian.boundary_labels(model.component.child("physics.spf"))
+        section_density = fields.material_constant((path/"case.sif").read_text(), "Density")
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
@@ -644,10 +644,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"], i)
             if contacts:
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
-            if ring_basis:
-                flow = meridian.balance(sol, arrays["velocity"][1], arrays["pressure"][1], basis=ring_basis, labels=ring_labels)
+            if section_basis and (ports := meridian.port_inputs(entry["fields"])):
+                values = {name: arrays[name][1] for name in ports}
+                flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels)
                 if flow is not None:
-                    entry["elmer_balance"] = dict(flow, density_kg_m3=ring_density)
+                    entry["elmer_balance"] = flow
             if impedances and impedances[i]:
                 entry["boundary_impedance"] = impedances[i]
             if acoustic_sides:

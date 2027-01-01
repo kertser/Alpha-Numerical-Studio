@@ -94,6 +94,13 @@ def test_startup(tmp_path, buoyant, dimension):
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        if dimension != "3D":
+            from studio.engineering import jobs
+            from studio.engineering.contracts import decode
+
+            with service.tx() as db:
+                sealed = decode(jobs.get(db, job["run"])["result"])
+            assert all("elmer_balance" in frame for frame in sealed["series"])
     with Service(path) as service:
         a = Author(service)
         verify_startup(a, a.call("run", run=job["run"]), buoyant, dimension)
@@ -118,6 +125,8 @@ def verify_startup(a, job, buoyant, dimension="3D"):
             continue
         mean, outlet_rise, derivative = heating_reference(t)
         assert row["values"]["volume_mean"] == pytest.approx(mean, abs=.003)
+        if dimension != "3D":
+            verify_section_ports(row, dimension == "2Daxi", outlet_rise)
         if index not in (0, 2, 5):
             continue
         rates = {}
@@ -132,6 +141,24 @@ def verify_startup(a, job, buoyant, dimension="3D"):
         assert rates["material_temperature_rate"] == pytest.approx(rates["local_temperature_rate"] + rates["advective_rate"])
     if dimension == "2Daxi":
         verify_meridional_overlay(a, job)
+
+
+def verify_section_ports(frame, revolved, outlet_rise):
+    report = frame["elmer_balance"]
+    assert report["unit"] == ("m^3/s" if revolved else "m^2/s")
+    cross_section = np.pi*(.015**2-.005**2) if revolved else .01
+    discharge = .001*cross_section
+    assert abs(report["net_outward"]) < 1e-10*discharge
+    inlet = min(report["boundaries"], key=lambda side: side["outward"])
+    outlet = max(report["boundaries"], key=lambda side: side["outward"])
+    assert inlet["outward"] == pytest.approx(-discharge, rel=1e-9)
+    assert outlet["outward"] == pytest.approx(discharge, rel=1e-9)
+    assert inlet["mixed_K"] == pytest.approx(300.)
+    assert outlet["mixed_K"] == pytest.approx(300.+outlet_rise, abs=.003)
+    assert report["inputs"]["mesh_sha256"] == frame["source"]["mesh_hash"]
+    for field in ("pressure", "temperature", "velocity"):
+        original = next(item for item in frame["fields"] if item["name"] == field)
+        assert report["inputs"][f"{field}_sha256"] == original["hash"]
 
 
 def verify_meridional_overlay(a, job):

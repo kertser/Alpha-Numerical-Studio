@@ -1544,6 +1544,12 @@ The single-fluid forced-convection route also supports time-dependent planar and
 
 Time overlays also accept fixed meridional profiles. They sample the original R–Y section at each saved time. The frame identities, nodal field checksums and path are verified before sampling. The [annular temperature-rate overlay](design-review/meridional-time-profiles.png) agrees sample for sample with the two individually evaluated profiles. The direct archive test includes an endpoint beyond the duct and keeps the gap in both curves. Chromium verified the 5 s and 30 s curves and CSV at 825 px.
 
+### Flow and temperature at saved section ports
+
+[Boundary flow and pressure](design-review/transient-section-ports.png) evaluates each saved Elmer frame from the original linear boundary elements. It reports signed flow, area-mean pressure and volume-flow-weighted temperature when present. The planar rate is per unit depth. The axisymmetric rate and area cover the full revolution. One transported scalar can include outward advective molar rate. The two-solute report currently shows the shared hydraulic values. The CSV carries the frame time, original field digests and mesh digest. Eligible earlier archives recover the balance in memory without changing the saved solution.
+
+The two heated channel references give opposite port rates of 10⁻⁵ m²/s and 6.283185 × 10⁻⁷ m³/s, respectively. The largest mixed outlet-temperature error is 0.002239 K across the 12 archived frames. A fresh Elmer run sealed the frame reports, and archived runs reproduced the reported values. Chromium switched the ribbed preheater from 10 to 60 s. The mixed return rises from 300.00894 to 302.17578 K. The export includes the original velocity, pressure and temperature checksums.
+
 ### Changing the study step
 
 A [Study action](design-review/switch-study.png) changes an eligible Elmer step with one undoable revision. Model and solver identities stay in place. Step-specific settings follow the same interface set and authored time expressions resolve against current parameters. Active sweep axes block the change. Independent preflight still checks for missing stationary constraints or dynamic material data. Moving meshes, nonlinear solids, turbulence, magnetic circuits and changes requiring a different backend are excluded.

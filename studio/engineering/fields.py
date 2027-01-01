@@ -770,6 +770,52 @@ def flow_labels(blob, balance):
         row["label"] = names.get(row["boundary"])
 
 
+def section_flow_catalogue(result, blob, seal):
+    """Recover missed per-frame port balances without modifying a verified archive."""
+    from .contracts import decode, encode
+
+    source = result.get("source") or {}
+    if source.get("quantity", {}).get("study") != "time":
+        return {}
+    frames = result["series"]
+    eligible = {i: records for i, frame in enumerate(frames) if not frame.get("elmer_balance")
+                and (records := meridian.port_inputs(frame.get("fields", ())))}
+    if not eligible:
+        return {}
+    key = ("section-flow", seal)
+    with _vector_lock:
+        if key in _vector_catalogues:
+            _vector_catalogues.move_to_end(key)
+            return decode(_vector_catalogues[key])
+    reports = {}
+    with solution_archive(blob, source) as sol:
+        basis = meridian.boundary_weights(sol) if "spf" in sol.meta.get("physics", ()) else None
+        if basis:
+            require(len(frames) == len(sol.frames), "field-mismatch")
+            labels = None
+            for i, records in eligible.items():
+                origin = frames[i]["source"]
+                identity = ("project", "revision", "run", "artifact", "mesh_hash")
+                require(fixed_snapshot(origin) and all(origin[key] == source[key] for key in identity)
+                        and origin["quantity"]["time_s"] == sol.frames[i].value, "field-mismatch")
+                samples = {}
+                for name, record in records.items():
+                    actual, values = field_record(sol, name, record["component"], i, with_array=True)
+                    require(actual == record and actual["mesh"] == origin["mesh_hash"], "field-mismatch")
+                    samples[name] = values
+                report = meridian.frame_balance(sol, basis, records, samples, getattr(sol, "flow_density", None), labels)
+                if report:
+                    if labels is None:
+                        flow_labels(blob, report)
+                        labels = {row["boundary"]: row["label"] for row in report["boundaries"] if row["label"]}
+                    reports[str(i)] = report
+    with _vector_lock:
+        _vector_catalogues[key] = encode(reports)
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return reports
+
+
 def transport_records(sol, result):
     concentration = next((f for f in result["fields"] if f["name"] == "concentration"
                           and f["layout"] == "native" and len(f["regions"]) == 1), None)

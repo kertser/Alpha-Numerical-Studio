@@ -118,6 +118,31 @@ def balance(sol, velocity, pressure, *, concentration=None, temperature=None, ba
                 net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
 
 
+def port_inputs(records):
+    """Select complete native section fields for one flow frame."""
+    usable = {record["name"]: record for record in records
+              if record.get("dimension") == 2 and record.get("layout") == "native"
+              and record.get("association") == "point" and len(record.get("regions", ())) == 1}
+    keys = ["velocity", "pressure"]
+    if "temperature" in usable:
+        keys.append("temperature")
+    elif "concentration" in usable and "concentration_c2" not in usable:
+        keys.append("concentration")
+    if all(key in usable for key in keys):
+        return {key: usable[key] for key in keys}
+
+
+def frame_balance(sol, basis, records, values, density, labels=None):
+    scalars = {name: values[name] for name in ("temperature", "concentration") if name in records}
+    report = balance(sol, values["velocity"], values["pressure"], basis=basis, labels=labels, **scalars)
+    if report:
+        report["inputs"] = {f"{key}_sha256": record["hash"] for key, record in records.items()}
+        report["inputs"]["mesh_sha256"] = records["velocity"]["mesh"]
+        if density is not None:
+            report["density_kg_m3"] = density
+    return report
+
+
 def edge_rule(quadratic):
     t, w = np.polynomial.legendre.leggauss(5 if quadratic else 2)
     t, w = (t+1)/2, w/2

@@ -1185,6 +1185,19 @@ def record_meridian_flow(rows):
                               "Pressure-driven Stokes pipe with symmetry axis. No axisymmetric RANS or transient flow.")
 
 
+def record_transient_section_ports(rows):
+    for key in ("node:physics.spf", "node:spf.inlet", "node:spf.outlet", "node:physics.ht",
+                "node:physics.tds", "node:results"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"],
+            "studio/engineering/meridian.py", "studio/engineering/fields.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_transient_convection.py::verify_section_ports"
+        row["interaction"] += " and experiments/p3d/design-review/transient-section-ports.png"
+        row["limitation"] += (" Fixed linear planar or meridional Elmer frames report signed flow, mean pressure "
+                              "and the mixed temperature or a single species from their original fields. "
+                              "Existing archives recover the verified balance without a new solve.")
+
+
 def record_cell_sections(rows):
     for key, image in (("register:L9", "cell-vorticity"), ("register:M3", "cell-quality")):
         row = rows[key]
@@ -2973,6 +2986,7 @@ def inventory(main, extended, baseline):
     record_composed_selections(ledger["rows"])
     record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
+    record_transient_section_ports(ledger["rows"])
     record_meridian_derivatives(ledger["rows"])
     record_cylindrical_elasticity(ledger["rows"])
     record_meridian_transport(ledger["rows"])

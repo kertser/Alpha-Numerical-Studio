@@ -357,7 +357,10 @@ def display_result(row):
                     entry["statistics"][field["name"]] = statistics
                 entry.setdefault("projections", {})[field["name"]] = projections
     if row["op"] == "solve":
-        from .fields import quantity_names
+        from .fields import quantity_names, section_flow_catalogue
+        if frames:
+            for index, report in section_flow_catalogue(result, row["artifact"], row["seal"]).items():
+                frames[int(index)]["elmer_balance"] = report
         # A native scalar already seals the exact column used by playback.
         for entry in frames:
             for field in entry.get("fields", ()):
