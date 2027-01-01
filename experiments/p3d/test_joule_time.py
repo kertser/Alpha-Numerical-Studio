@@ -51,11 +51,21 @@ def test_joule_time(tmp_path, dimension, feedback):
         a.assign("ht.init", T0="300[K]")
         info = a.science()
         mesh = None
+        preheat = None
+        initial_kelvin = 305 if imported else 300
         if imported:
             mesh = run_job(a, "generate-mesh", component=info["component"])
             assert mesh["intent"]["isolated_import"]
+            currents = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ec")
+            heater = a.assign("ht.temperature", [ends[0]], T0=f"{initial_kelvin}[K]")
+            a.edit("disable", node=currents)
+            preheat = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+            assert preheat["result"]["values"]["volume_mean"] == pytest.approx(initial_kelvin)
+            a.edit("enable", node=currents)
+            a.edit("remove-input", node=heater)
             a.edit("change-study", study=info["study"], kind="time")
-        a.edit("configure-time", study=info["study"], interval="0.5[s]", outputs=4, substeps=8 if feedback else 2, bdf="2")
+        a.edit("configure-time", study=info["study"], interval="0.5[s]", outputs=4, substeps=8 if feedback else 2,
+               bdf="2", **({"initial_temperature_run": preheat["run"]} if preheat else {}))
         info = a.science()
         assert not info["diagnostics"], info["diagnostics"]
         mesh = mesh or run_job(a, "generate-mesh", component=info["component"])
@@ -65,6 +75,9 @@ def test_joule_time(tmp_path, dimension, feedback):
         a = Author(service)
         result = a.call("run", run=job["run"])["result"]
         assert result["convergence"] == "converged"
+        if preheat:
+            assert result["initial_temperature"]["run"] == preheat["run"]
+            assert result["initial_temperature"]["field_hash"] == preheat["result"]["source"]["field_hash"]
         assert len(result["series"]) == 4
         for frame, row in enumerate(result["series"]):
             t = row["source"]["quantity"]["time_s"]
@@ -73,8 +86,8 @@ def test_joule_time(tmp_path, dimension, feedback):
                     "temperature_gradient"} <= fields.keys()
             assert all(f["frame"] == frame and f["axes"]["time_s"] == t for f in fields.values())
             # dT/dt = 0.8 - 0.016 (T-300) when conductivity falls linearly with temperature.
-            expected = 300 - 50*math.expm1(-.016*t) if feedback else 300+.8*t
-            loss = 8e5*math.exp(-.016*t) if feedback else 8e5
+            expected = initial_kelvin - (350-initial_kelvin)*math.expm1(-.016*t) if feedback else 300+.8*t
+            loss = 8e5*((350-initial_kelvin)/50)*math.exp(-.016*t) if feedback else 8e5
             for statistic in ("minimum", "maximum"):
                 assert row["statistics"]["ohmic_loss"]["ohmic_loss"][statistic] == pytest.approx(loss, rel=1e-5)
             for value in row["values"].values():
@@ -90,7 +103,7 @@ def test_joule_time(tmp_path, dimension, feedback):
         assert report["integral"] == pytest.approx(volume*loss, rel=1e-5)
         if feedback:
             assert result["thermal_laws"][0]["property"] == "sigma"
-            verify_disabled_currents(a)
+            verify_disabled_currents(a, initial_kelvin)
             return
         currents = next(n["node"] for n in a.snap["nodes"] if n["kind"] == "physics.ec")
         a.edit("remove-input", node=currents)
@@ -98,7 +111,7 @@ def test_joule_time(tmp_path, dimension, feedback):
         assert not a.science()["diagnostics"]
 
 
-def verify_disabled_currents(a):
+def verify_disabled_currents(a, initial_kelvin):
     initial = a.science()
     before = a.snap["model_hash"]
     nodes = {n["kind"]: n["node"] for n in a.snap["nodes"]}
@@ -113,7 +126,7 @@ def verify_disabled_currents(a):
     assert job["intent"]["solve_scope"] == view["solve_scope"]
     for frame in job["result"]["series"]:
         assert not {"potential", "ohmic_loss"}.intersection(f["name"] for f in frame["fields"])
-        assert frame["values"]["volume_mean"] == pytest.approx(300)
+        assert frame["values"]["volume_mean"] == pytest.approx(initial_kelvin)
     a.edit("enable", node=currents)
     assert a.snap["model_hash"] == before
     assert "solve_scope" not in a.science()

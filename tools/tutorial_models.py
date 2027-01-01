@@ -159,7 +159,9 @@ TUTORIALS = {
          "Open Prescribed-temperature heat reaction. Compare the 1 W removed by the clamps with the total ohmic power.",
          "Select Temperature and use Line profile along the centre from (0, 5, 5) to (30, 5, 5) mm. "
          "Check the 325 K peak at the interface, then select Electric potential and compare its slopes.",
-         "Set driveVoltage to 0.5 V and solve on the same mesh. Expect 0.5 A, 0.25 W and a peak near 306.25 K."),
+         "Set driveVoltage to 0.5 V and solve on the same mesh. Expect 0.5 A, 0.25 W and a peak near 306.25 K.",
+         "To model the transition, keep 0.5 V and switch to Time Dependent. In Time stepping use the original "
+         "1 V solution as Initial temperature. Solve on the same mesh and watch the centre cool toward the 0.5 V result."),
         "ceramic-heater", "Intermediate", "Engineering tutorials",
     ),
     "sleeve-cell": Tutorial(

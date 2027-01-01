@@ -1376,10 +1376,14 @@ def record_interpolated_temperature(rows):
         row["limitation"] = row["limitation"].replace(
             "on the identical mesh in standalone transient Elmer heat conduction. The new study starts at zero time and "
             "records the original field digest.",
-            "in standalone transient Elmer heat conduction. The new study starts at zero time. Exact-copy restart uses "
+            "in transient Elmer heat conduction and Joule heating. The new study starts at zero time. Exact-copy restart uses "
             "the original mesh. Cross-mesh restart uses nodal interpolation on identical conforming CAD and requires "
             "complete target coverage, with both mesh identities and the mapped field digest in Results.")
-        row["interaction"] += " and experiments/p3d/design-review/remeshed-start-study.png and remeshed-start-results.png"
+        row["interaction"] += (" and experiments/p3d/design-review/remeshed-start-study.png and remeshed-start-results.png "
+                               "and joule-preheat-results.png")
+        row["scientific"] += " and experiments/p3d/test_joule_time.py::test_joule_time (3D-STEP archived preheat)"
+    rows["node:mp.jh"]["limitation"] += " A transient study can use a sealed stationary temperature and recompute the potential."
+    rows["node:mp.jh"]["interaction"] += " and experiments/p3d/design-review/joule-preheat-results.png"
 
 
 def record_composed_selections(rows):

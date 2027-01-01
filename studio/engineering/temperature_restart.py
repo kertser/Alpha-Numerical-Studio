@@ -1,4 +1,4 @@
-"""Initialize transient conduction from a sealed stationary temperature field."""
+"""Initialize an Elmer heat step from a sealed stationary temperature field."""
 from __future__ import annotations
 
 import numpy as np
@@ -11,10 +11,17 @@ from .storage import transaction
 
 
 def supported(model):
-    physics = builder.physics_nodes(model)
-    return bool(len(physics) == 1 and physics[0].kind == "physics.ht"
-                and not physics[0].child("ht.fluid")
-                and not model.studies()[0].meta.get("sweep", {}).get("axes"))
+    model = science.solve_model(model)
+    comp = model.component
+    heat = comp.child("physics.ht")
+    if not heat or not heat.enabled or heat.child("ht.fluid") or model.studies()[0].meta.get("sweep", {}).get("axes"):
+        return False
+    physics = {node.kind for node in builder.physics_nodes(model)}
+    if physics == {"physics.ht"}:
+        return True
+    mp = comp.child("multiphysics")
+    joule = mp and mp.enabled and mp.child("mp.jh")
+    return bool(physics == {"physics.ht", "physics.ec"} and joule and joule.enabled and comp.child("physics.ec").enabled)
 
 
 def geometry_key(state, model, scope):

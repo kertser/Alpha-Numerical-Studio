@@ -4,7 +4,7 @@ Solve stationary and transient Joule heating on connected STEP solids. The layer
 
 Inspect current or electric charge balance in a stationary 3D layered model. Filter shared boundary sides, compare signed rates for each material and export the balance with the archived potential and mesh identities.
 
-Initialize transient heat conduction from a converged stationary temperature field. Reuse the mesh or interpolate to a new mesh on the same conforming CAD geometry. The laminated heat spreader tutorial uses an archived field to model cooldown after shutdown.
+Initialize transient heat conduction or Joule heating from a converged stationary temperature field. Reuse the mesh or interpolate to a new mesh on the same conforming CAD geometry. The laminated heat spreader tutorial uses an archived field to model cooldown after shutdown.
 
 Use a separate temperature-dependent conductivity in each material of a transient Joule study.
 

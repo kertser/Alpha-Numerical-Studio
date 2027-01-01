@@ -159,7 +159,7 @@ export function explain(e: unknown) {
   if (p?.error === 'initial-temperature-coverage')
     return 'The archived mesh does not cover every node in the target mesh. Reuse the source mesh or choose Initial Values.'
   if (p?.error === 'initial-temperature-unavailable')
-    return 'Archived initial temperature is available for standalone transient heat conduction without a parameter sweep.'
+    return 'Archived initial temperature is available for transient heat conduction and Joule heating without a parameter sweep.'
   if (p?.error === 'species-interface-required') return 'Choose the dissolved species that owns this input.'
   if (p?.error === 'independent-species-study-required')
     return 'Two independent dissolved species require a stationary or time-dependent planar or 3D Elmer study.'
