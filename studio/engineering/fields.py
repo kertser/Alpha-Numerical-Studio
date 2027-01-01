@@ -85,7 +85,7 @@ def validate(record, array, count):
     if record["name"] in thermal.TEMPORAL:
         require(record["study"] == "study.time" and record["layout"].startswith("Temporal derivative · "), "field-mismatch")
     elif record["name"] == "dynamic_viscosity":
-        require(record["layout"] == thermal.VISCOSITY_LAYOUT and record["dimension"] == 3, "field-mismatch")
+        require(record["layout"] == thermal.VISCOSITY_LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
     elif record["name"] in thermal.QUANTITIES:
         require(record["layout"].startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
@@ -605,7 +605,7 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False)
                 sol.computed_convection = ('Convection = String "Computed"' in deck
                     and 'Procedure = "HeatSolve" "HeatSolver"' in deck)
                 sol.fluid_cp = material_constant(deck, "Heat Capacity")
-                if sol.sdim == 3 and len(sol.topo.bulk) == 1:
+                if sol.computed_convection and len(sol.topo.bulk) == 1:
                     sol.viscosity_table = thermal.temperature_property_table(deck, "Viscosity")
         if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):

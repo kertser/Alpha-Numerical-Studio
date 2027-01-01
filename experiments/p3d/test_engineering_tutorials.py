@@ -1776,10 +1776,48 @@ def test_oil_heater(tmp_path):
                 editor.assign("mesh.size", node=size, hmax=h, hmin=".06[mm]", hcurve=".2")
             mesh = run_job(editor, "generate-mesh", component=info["component"])
             runs.append(run_job(editor, "compute", study=info["study"], mesh=mesh["run"])["run"])
+        material = next(row["node"] for row in editor.science()["rows"] if row["kind"] == "material")
+        editor.assign("material", [1], node=material, rho="870", mu="oilViscosity(T)", k=".135", Cp="1900")
+        assert editor.science()["mesh"] == mesh["run"]
+        viscous = run_job(editor, "compute", study=info["study"], mesh=mesh["run"])["run"]
     with Service(path) as service:
         editor = Author(service)
-        coarse, fine = (heater_readings(editor, editor.call("run", run=run)) for run in runs)
+        coarse_job, fine_job = (editor.call("run", run=run) for run in runs)
+        coarse, fine = (heater_readings(editor, job) for job in (coarse_job, fine_job))
         assert fine < .005 and fine < coarse < .01
+        verify_oil_viscosity(editor, fine_job, editor.call("run", run=viscous))
+
+
+def verify_oil_viscosity(editor, baseline, variable):
+    result = variable["result"]
+    assert baseline["result"]["source"]["mesh_hash"] == result["source"]["mesh_hash"]
+    assert result["convergence"] == "converged"
+    viscosity = next(field for field in result["fields"] if field["name"] == "dynamic_viscosity")
+    assert viscosity["dimension"] == 2 and viscosity["unit"] == "Pa*s"
+    law = next(item for item in result["thermal_laws"] if item["property"] == "mu")
+    assert law["valid_interval_K"] == [295., 320.]
+    temperature = result["statistics"]["temperature"]["temperature"]
+    stats = result["statistics"]["dynamic_viscosity"]["dynamic_viscosity"]
+    knots_K, knots_mu = [295., 300., 310., 320.], [.075, .065, .045, .033]
+    assert stats["minimum"] == pytest.approx(np.interp(temperature["maximum"], knots_K, knots_mu), abs=1e-9)
+    assert stats["maximum"] == pytest.approx(np.interp(temperature["minimum"], knots_K, knots_mu), abs=1e-9)
+    source = dict(run=variable["run"], revision=variable["revision"], artifact=result["source"]["artifact"],
+                  field=viscosity["name"], name=viscosity["name"], checksum=viscosity["hash"],
+                  mesh=viscosity["mesh"], derived=True)
+    profile = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                          start_m=[.0061, .024, 0], end_m=[.0072, .024, 0], count=33))["primary"]
+    assert profile["samples"][0]["value"] < profile["samples"][-1]["value"]
+    flow = result["elmer_balance"]
+    assert flow["revolved"] and abs(flow["net_outward"]) < 1e-12
+    feed, = [row for row in flow["boundaries"] if row["label"] == "Oil supply"]
+    drain, = [row for row in flow["boundaries"] if row["label"] == "Oil return"]
+    control, = [row for row in baseline["result"]["elmer_balance"]["boundaries"] if row["label"] == "Oil return"]
+    assert drain["outward"] > control["outward"]
+    assert drain["mixed_K"] < control["mixed_K"]
+    heat = 870*1900*drain["outward"]*(drain["mixed_K"]-feed["mixed_K"])
+    assert heat == pytest.approx(2*np.pi*.006*.028*250, rel=.01)
+    print("Oil tutorial: constant and variable mL/min", control["outward"]*6e7, drain["outward"]*6e7,
+          "viscosity minimum", stats["minimum"], "mixed temperature", drain["mixed_K"], "heat W", heat)
 
 
 def ion_throat_profiles(editor, job, bias):

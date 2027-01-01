@@ -207,8 +207,7 @@ def recover(sol, frame=0):
     if t is None or t.shape not in ((n,), (n, 1)) or not np.isfinite(t).all():
         return {}
     result = {}
-    if (physics == {"ht", "spf"} and sol.sdim == 3 and not sol.meta.get("axi")
-            and (law := getattr(sol, "viscosity_table", None)) is not None):
+    if (law := getattr(sol, "viscosity_table", None)) is not None:
         xs, ys = law
         tolerance = 1e-8*(xs[-1]-xs[0])
         if xs[0]-tolerance <= t.min() and t.max() <= xs[-1]+tolerance:

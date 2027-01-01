@@ -615,11 +615,13 @@ def record_thermoviscous_flow(rows):
     for key in ("node:mp.nitf", "node:physics.spf", "node:spf.fp", "node:physics.ht",
                 "node:results.derived"):
         row = rows[key]
-        row["scientific"] += " and experiments/p3d/test_convection.py::test_thermoviscous_channel"
-        row["interaction"] += " and experiments/p3d/design-review/thermoviscous-viscosity.png"
+        row["scientific"] += (" and experiments/p3d/test_convection.py::test_thermoviscous_channel"
+                              " and experiments/p3d/test_engineering_tutorials.py::test_oil_heater")
+        row["interaction"] += " and experiments/p3d/design-review/thermoviscous-viscosity.png and oil-viscosity.png"
         row["limitation"] += (" Elmer laminar and Stokes nonisothermal flow accepts positive viscosity tables in absolute temperature. "
                               "The solved fluid interval is checked against the table. The archive exposes nodal viscosity in "
-                              "a single 3D fluid domain. The variable-viscosity slit benchmark qualifies stationary Stokes flow.")
+                              "single-domain flow. The slit benchmark checks 3D Stokes flow and the oil preheater compares "
+                              "axisymmetric results against the constant-viscosity baseline.")
 
 
 def record_field_focus(rows):
