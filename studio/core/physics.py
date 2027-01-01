@@ -262,7 +262,9 @@ def _ht_solvers(ph, ctx):
          "Stabilize": True, "Optimize Bandwidth": True}
     mp = ctx.comp.child("multiphysics")
     coupling = mp.child("mp.nitf") if mp and mp.enabled else None
-    if coupling and coupling.enabled and coupling.meta.get("conjugate"):
+    joule = mp.child("mp.jh") if mp and mp.enabled else None
+    if (coupling and coupling.enabled and coupling.meta.get("conjugate")
+            or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1):
         s["Calculate Loads"] = True
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20), tol=1e-7)))
     flux = {"Equation": "Heat Flux Solver", "Procedure": ("FluxSolver", "FluxSolver"),

@@ -1982,6 +1982,23 @@ def test_foil_heater(tmp_path):
         verify_foil_probes(Author(service), saved)
 
 
+def test_ceramic_heater(tmp_path):
+    project = tmp_path / "ceramic-heater"
+    with Service.blank(project) as service:
+        author(service, "ceramic-heater")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert result["values"]["maximum"] == pytest.approx(325., abs=1e-6)
+        balance = result["electrical_balance"]
+        assert result["thermal_reaction"]["outward_W"] == pytest.approx(balance["integral"], rel=1e-7)
+        assert balance["integral"] == pytest.approx(1.)
+        shared = [row["outward"] for row in balance["boundaries"] if row["neighbor"] is not None]
+        np.testing.assert_allclose(sorted(shared), [-1., 1.], rtol=1e-7)
+
+
 def verify_gel_cassette(editor, job):
     result = job["result"]
     frames = result["series"]

@@ -1324,6 +1324,27 @@ def record_electrical_balance(rows):
                               "fluxes, integrated power or energy and exact source identifiers export to CSV.")
 
 
+def record_layered_joule(rows):
+    evidence = "experiments/p3d/test_electrical.py::test_multibody_step_joule"
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.ec",
+                "node:physics.es", "node:mp.jh"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Stationary and transient Joule heating use one imported STEP solid. Multibody Joule heating remains open.",
+            "Stationary and transient Joule heating support conforming connected STEP solids.")
+        if key == "node:mp.jh":
+            row["limitation"] = row["limitation"].replace(" Multibody imported Joule heating remains open.", "")
+            row["limitation"] += (" On two conforming STEP solids, stationary power integrates separately per material "
+                                  "and the temperature-clamp reactions give the removed heat. The transient reuses "
+                                  "the same mesh and evaluates a separate conductivity curve in each material.")
+        row["scientific"] += " and " + evidence
+    row = rows["node:mp.jh"]
+    row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/core/physics.py",
+                                                "studio/engineering/electric.py", "tools/tutorial_models.py"]))
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_ceramic_heater"
+    row["interaction"] += " and experiments/p3d/design-review/ceramic-heater-balance.png"
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2812,6 +2833,7 @@ def inventory(main, extended, baseline):
     record_structural_load_tables(ledger["rows"])
     record_archived_thermal_workflows(ledger["rows"])
     record_electrical_balance(ledger["rows"])
+    record_layered_joule(ledger["rows"])
     return ledger
 
 

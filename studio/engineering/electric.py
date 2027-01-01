@@ -170,7 +170,7 @@ def boundary_flux(xyz, flux, triangles, tetrahedra):
 def domain_balance(sol, potential, coefficients):
     """Recover flux independently on each material and integrate in SI units."""
     physics = set(sol.physics_kinds)
-    if (sol.sdim != 3 or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"})
+    if (sol.sdim != 3 or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"}, {"ec", "ht"})
             or sol.meta.get("var_domains") or sol.meta.get("backend") == "openfoam"
             or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS
             or set(coefficients) != set(sol.topo.bulk) or not all(coefficients.values())):
@@ -179,7 +179,7 @@ def domain_balance(sol, potential, coefficients):
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
     xyz = sol.topo.nodes*sol.scale
-    current = physics == {"ec"}
+    current = "ec" in physics
     grid = sol.topo.bulk_grid()
     domains, boundaries = [], []
     sides_by_domain = defaultdict(list)

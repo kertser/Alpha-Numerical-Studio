@@ -489,7 +489,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts)
     reaction_scope = None
     if "ht" in physics:
-        if science.conjugate_heat(model.component):
+        if science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
             # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children
                             if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")

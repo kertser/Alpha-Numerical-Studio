@@ -145,6 +145,23 @@ TUTORIALS = {
          "300 K fall by a factor of four. What assumptions make this scaling possible?"),
         "foil-heater", "Intermediate", "Engineering tutorials",
     ),
+    "ceramic-heater": Tutorial(
+        "Layered ceramic heater", "Electric Currents and Heat Transfer", "Stationary", 12,
+        "Size a two-layer resistive ceramic stack between isothermal electrodes. "
+        "The 10 mm square layers are 10 and 20 mm long with illustrative constant material properties. "
+        "Assume perfect electrical and thermal contact and insulated side walls.",
+        "At 1 V the terminal current is 1 A. Each layer dissipates 0.5 W, and the two clamps remove 1 W. "
+        "The interface reaches 325 K even though the two materials have different potential slopes.",
+        ("Inspect both ceramic domains, the heat-sunk electrodes and the Joule heating coupling. "
+         "Compare the electrical and thermal conductivities of the two layers.",
+         "Build the mesh and solve. Open Current balance. Select Shared boundaries only and compare both signs. "
+         "Switch between Domain 1 and Domain 2 to verify that each dissipates 0.5 W.",
+         "Open Prescribed-temperature heat reaction. Compare the 1 W removed by the clamps with the total ohmic power.",
+         "Select Temperature and use Line profile along the centre from (0, 5, 5) to (30, 5, 5) mm. "
+         "Check the 325 K peak at the interface, then select Electric potential and compare its slopes.",
+         "Set driveVoltage to 0.5 V and solve on the same mesh. Expect 0.5 A, 0.25 W and a peak near 306.25 K."),
+        "ceramic-heater", "Intermediate", "Engineering tutorials",
+    ),
     "sleeve-cell": Tutorial(
         "Twin-land electrode jacket", "Electrochemical Heating", "Stationary", 20,
         "Does the region with the highest Joule heating also have the hottest anode surface? "
@@ -1004,21 +1021,21 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "oil-heater": "column", "foil-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
+    "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
-                      "clamped-thermal-joint", "sensor-carrier"),
+                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell"),
@@ -1026,7 +1043,7 @@ TOPICS = {
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
-                        "conjugate-plate"),
+                        "conjugate-plate", "ceramic-heater"),
 }
 
 
@@ -1068,6 +1085,7 @@ def author(service, key):
         "sensor-carrier": ("ht", .056, .024, .003),
         "instrument-fork": ("solid", .053, .028, .0024),
         "foil-heater": ("ht", .054, .026, None),
+        "ceramic-heater": ("ht", .030, .010, .010),
         "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
@@ -1493,6 +1511,11 @@ def author(service, key):
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
                  ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)], title="Insulator section")
+    elif key == "ceramic-heater":
+        edit("parameters", rows=[dict(name="driveVoltage", expr="1[V]")])
+        for title, origin, thickness in (("Ceramic A", 0, 10), ("Ceramic B", 10, 20)):
+            named(edit("insert", parent=geom, kind="geom.block",
+                       fields=dict(x=f"{origin}[mm]", w=f"{thickness}[mm]", d=f"{width}[m]", h=f"{depth}[m]")), title)
     elif key == "foil-heater":
         edit("parameters", rows=[dict(name="bias", expr="1.5[V]"), dict(name="halfTrack", expr="0.8[mm]"),
                                  dict(name="clampT", expr="300[K]"), dict(name="sampling", expr="0.2[s]")])
@@ -1626,7 +1649,7 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater", "conjugate-plate"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key in ("copper-link", "foil-heater"):
+    if key in ("copper-link", "foil-heater", "ceramic-heater"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
@@ -1893,6 +1916,14 @@ def author(service, key):
         assign("material", [1], epsr="4")
         assign("es.pot", left, V0="10000[V]")
         assign("es.ground", right)
+    elif key == "ceramic-heater":
+        ceramics = sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])
+        for region, title, k, sigma, rho in zip(ceramics, ("A", "B"), (1, 2), (200, 400), (2000, 1000), strict=True):
+            named(assign("material", [region["number"]], k=f"{k}[W/(m*K)]", sigma=f"{sigma}[S/m]",
+                         rho=f"{rho}[kg/m^3]", Cp="1000[J/(kg*K)]"), "Resistive ceramic " + title)
+        named(assign("ec.pot", left, V0="driveVoltage"), "Powered electrode")
+        named(assign("ec.ground", right), "Return electrode")
+        named(assign("ht.temperature", left + right, T0="300[K]"), "Heat-sunk clamps")
     elif key == "foil-heater":
         named(assign("material", [1], k="16[W/(m*K)]", rho="8000", Cp="500", sigma="1e6[S/m]"),
               "Resistive alloy · constant properties")
@@ -2150,7 +2181,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "sensor-carrier": .003}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

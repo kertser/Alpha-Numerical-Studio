@@ -540,14 +540,15 @@ def imported_elmer_study(model, scope):
     step, = steps
     kinds = {node.kind for node in interfaces}
     if kinds in ({"physics.ec", "physics.ht"}, {"physics.solid", "physics.ht"}):
-        if len(scope["entities"]["domain"]) != 1 or component.child("physics.ht").child("ht.fluid"):
+        if component.child("physics.ht").child("ht.fluid"):
             return False
+        single = len(scope["entities"]["domain"]) == 1
         coupling = component.child("multiphysics")
         if "physics.ec" in kinds:
             joule = coupling and coupling.child("mp.jh")
             return step.kind in ("study.stationary", "study.time") and bool(joule and joule.enabled)
         expansion = coupling and coupling.child("mp.te")
-        return (step.kind == "study.stationary" and bool(expansion and expansion.enabled)
+        return (single and step.kind == "study.stationary" and bool(expansion and expansion.enabled)
                 and not component.child("physics.solid").get("nlgeom"))
     if len(interfaces) != 1:
         return False
@@ -2631,8 +2632,8 @@ def issues(state, model, refs=None):
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
-              "stationary electric currents or electrostatics. A single solid also supports Joule heating, "
-              "stationary thermal expansion "
+              "stationary electric currents or electrostatics, and stationary or transient Joule heating. "
+              "A single solid also supports stationary thermal expansion "
               "and linear time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")

@@ -1,12 +1,14 @@
+Solve stationary and transient Joule heating on connected STEP solids. The layered ceramic heater tutorial compares power in each material with the heat removed by the clamps.
+
 Inspect current or electric charge balance in a stationary 3D layered model. Filter shared boundary sides, compare signed rates for each material and export the balance with the archived potential and mesh identities.
 
 Initialize transient heat conduction from a converged stationary temperature field on the same mesh. Study records the archived source, and the laminated heat spreader tutorial uses it to model cooldown after shutdown.
 
-Use temperature-dependent conductivity in a transient Joule study on one imported STEP solid. Stationary small-strain thermal expansion also supports a single STEP solid.
+Use a separate temperature-dependent conductivity in each material of a transient Joule study. Stationary small-strain thermal expansion also supports a single STEP solid.
 
 Open a remote project with software graphics from Manager's Project actions when the hardware viewport is unavailable.
 
-Run stationary electrostatics or electric currents on conforming STEP solids, or couple electric currents and heat conduction in a single STEP solid. The layered reference validates continuous voltage, capacitance and normal current across an imported interface.
+Run stationary electrostatics or electric currents on conforming STEP solids. The layered reference validates continuous voltage, capacitance and normal current across an imported interface.
 
 Run two dissolved species with the same computed laminar velocity in a planar stationary Elmer study. Open and analyse each species independently in Results.
 

@@ -439,6 +439,90 @@ def test_layered_electrical(tmp_path, kind, dimension):
             check_angular_profile(a, job, planar)
 
 
+def test_multibody_step_joule(tmp_path):
+    """Two resistive inserts with the same thermal/electrical conductivity ratio."""
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+    from studio.engineering.fields import solution_archive
+
+    step = tmp_path / "resistor.step"
+    with geometry.session("Layered resistor") as gmsh:
+        gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+        gmsh.model.occ.addBox(10, 0, 0, 20, 10, 10)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(step))
+    with Service.blank(tmp_path / "resistor") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.interface("ec")
+        a.interface("ht")
+        a.insert("import", file=upload(a, step.read_bytes()))
+        a.prepare()
+        a.interface("mp.jh")
+        a.interface("stationary")
+        a.size("2[mm]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda item: item["bounds"][0])
+        materials = []
+        for item, therm, sigma, rho in zip(domains, (1, 2), (200, 400), (2000, 1000), strict=True):
+            properties = dict(k=f"{therm}[W/(m*K)]", Cp="1000[J/(kg*K)]", rho=f"{rho}[kg/m^3]")
+            node = a.assign("material", [item["number"]], sigma=f"{sigma}[S/m]", **properties)
+            materials.append((item["number"], node, sigma, properties))
+        edges = a.shape["entities"]["boundary"]
+        left, right = [next(e["number"] for e in edges if max(abs(e["bounds"][i]-x) for i in (0, 3)) < 1e-8)
+                       for x in (0., .03)]
+        a.assign("ec.ground", [right])
+        a.assign("ec.pot", [left], V0="1[V]")
+        clamps = a.assign("ht.temperature", [left, right], T0="300[K]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        assert mesh["intent"]["isolated_import"]
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        balance = result["electrical_balance"]
+        assert balance["integral"] == pytest.approx(1., rel=1e-7)
+        assert all(row["integral"] == pytest.approx(.5, abs=1e-7) for row in balance["domains"])
+        assert result["thermal_reaction"]["outward_W"] == pytest.approx(1., rel=1e-6)
+        assert set(result["thermal_reaction"]["boundaries"]) == {left, right}
+        source = result["source"]
+        with solution_archive(service.artifact(dict(version=1, project=service.project,
+                                                   run=job["run"], artifact=source["artifact"])), source) as sol:
+            x = sol.topo.nodes[:, 0] * sol.scale
+            expected_v = np.where(x < .01, 1 - 50*x, .75 - 25*x)
+            potential = sol.arrays(0)["potential"]
+            temperature = sol.arrays(0)["temperature"]
+            np.testing.assert_allclose(potential, expected_v, rtol=0, atol=1e-7)
+            expected_t = 300 + 100*expected_v*(1-expected_v)
+            print("Layered STEP stationary Joule heating maximum error (K)", np.max(np.abs(temperature-expected_t)))
+            np.testing.assert_allclose(temperature, expected_t, rtol=0, atol=1e-6)
+
+        a.edit("remove-input", node=clamps)
+        a.assign("ht.init", T0="300[K]")
+        for i, (domain, material, sigma, properties) in enumerate(materials, 1):
+            name = f"ceramicSigma{i}"
+            a.edit("define", kind="func.interp", name=name, argument="temperature", argument_unit="K",
+                   output_unit="S/m", table=[dict(x="290[K]", y=f"{.8*sigma:g}[S/m]"),
+                                              dict(x="350[K]", y=f"{2*sigma:g}[S/m]")])
+            a.assign("material", [domain], node=material, sigma=f"{name}(T)", **properties)
+        a.edit("change-study", study=info["study"], kind="time")
+        a.edit("configure-time", study=info["study"], interval="1[s]", outputs=4, substeps=4, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        transient = run_job(a, "compute", study=info["study"], mesh=mesh["run"])["result"]
+        assert transient["convergence"] == "converged"
+        assert transient["source"]["mesh_hash"] == source["mesh_hash"]
+        assert [law["property"] for law in transient["thermal_laws"]] == ["sigma", "sigma"]
+        assert len(transient["series"]) == 4
+        for entry in transient["series"]:
+            time = entry["source"]["quantity"]["time_s"]
+            # Equal power per heat capacity in both materials: 4 J/K total,
+            # and conductivity feedback multiplies the initial 1 W by 1 + .02 (T-300).
+            expected = 300 + np.expm1(.005*time)/.02
+            maximum_error = max(abs(value-expected) for value in entry["values"].values())
+            print("Layered STEP transient Joule heating maximum error (K)", time, maximum_error)
+            assert maximum_error < .0002
+
+
 def check_angular_profile(a, job, planar):
     """In the first layer the exact potential is 1 - 50 x with x in metres."""
     result = job["result"]
