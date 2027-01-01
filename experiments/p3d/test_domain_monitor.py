@@ -90,3 +90,47 @@ def test_native_boundary_heat_monitors_have_independent_substep_output(tmp_path)
             for previous, current in zip(history[0]["samples"], history[0]["samples"][1:])))
         a.edit("configure-time", **config, heat_monitors=[])
         assert "heat_monitors" not in a.science()["output_schedule"]
+
+
+def test_revolved_boundary_heat_monitors_use_full_revolution(tmp_path):
+    import math
+
+    with Service.blank(tmp_path/"annular-wall-monitors") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x="20[mm]", w="10[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("ht")
+        a.interface("time")
+        a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="1[J/(kg*K)]")
+        clamps = []
+        for radius, temperature in ((.02, "310[K]"), (.03, "300[K]")):
+            boundary, = [e["number"] for e in a.shape["entities"]["boundary"]
+                         if all(abs(x-radius) < 1e-9 for x in e["bounds"][::3])]
+            clamps.append(a.assign("ht.temperature", [boundary], T0=temperature))
+        a.assign("ht.init", T0="300[K]")
+        a.size(".65[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-time", study=study, interval="2[s]", outputs=3, substeps=4, bdf="2", heat_monitors=clamps)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert [monitor["node"] for monitor in view["time"]["heat_monitors"] if monitor["selected"]] == clamps
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=study, mesh=mesh)
+        history = job["result"]["heat_monitors"]
+        expected = 2*math.pi*.02*10*10/math.log(1.5)
+        source = {key: job["result"]["source"][key] for key in ("run", "revision", "artifact")}
+        for monitor, direction in zip(history, (-1, 1), strict=True):
+            assert monitor["revolved"] and monitor["unit"] == "W"
+            assert [time for time, _ in monitor["samples"]] == [i/2 for i in range(1, 13)]
+            print("Annular boundary heat", monitor["samples"][-1][1], "reference", direction*expected)
+            assert monitor["samples"][-1][1] == pytest.approx(direction*expected, rel=.002)
+            spec = dict(kind="thermal-reaction", monitor=monitor["tag"], source=source, quantity="power")
+            power = a.call("evaluate-analysis", spec=spec)
+            assert power["heat_monitor"]["checksum"] == monitor["checksum"]
+            assert power["thermal_reaction"]["unit"] == "W"
+            assert [sample["frame"] for sample in power["samples"] if sample["frame"] >= 0] == [0, 1, 2]
+            energy = a.call("evaluate-analysis", spec=dict(spec, quantity="energy"))
+            assert energy["thermal_reaction"]["unit"] == "J"
+            assert energy["samples"][-1]["value"] == pytest.approx(power["time_statistics"]["integral"])

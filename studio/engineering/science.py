@@ -970,12 +970,14 @@ def transient_pair(interfaces, dimension):
     return pair in ({"ec", "ht"}, {"spf", "ht"}, {"spf", "tds"}) or dimension == "3D" and pair == {"solid", "ht"}
 
 
-def monitor_field(model):
-    if foam_study(model) or model.component.get("sdim") == "2Daxi":
+def monitor_field(model, *, boundary_heat=False):
+    if foam_study(model) or model.component.get("sdim") == "2Daxi" and not boundary_heat:
         return None
     active = {p.kind[8:] for p in builder.physics_nodes(model)}
     if active in ({"ht"}, {"ec", "ht"}, {"spf", "ht"}):
         return "temperature"
+    if boundary_heat:
+        return None
     if active in ({"tds"}, {"spf", "tds"}) and not model.component.child("definitions").child("dg.pnmv"):
         species = dissolved_species(model)
         return "concentration" if len(species) == 1 and species[0].get("species", "c") == "c" else None
@@ -985,9 +987,11 @@ def monitor_field(model):
 
 
 def eligible_heat_monitors(model, scope):
-    if monitor_field(model) != "temperature" or not scope:
+    if monitor_field(model, boundary_heat=True) != "temperature" or not scope:
         return []
     exterior = {item["number"] for item in scope["entities"]["boundary"] if len(item["up"]) == 1}
+    if model.component.get("sdim") == "2Daxi":
+        exterior -= symmetry_axis_edges(scope)
     return [n for n in model.component.child("physics.ht").children
             if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")
             and n.selection.entities and set(n.selection.entities) <= exterior]
@@ -3614,12 +3618,14 @@ def output_schedule(model):
             unit = {"temperature": "K", "concentration": "mol/m^3", "pressure": "Pa"}[field]
             schedule["monitor"] = dict(field=field, unit=unit, count=count*substeps, interval_s=interval/substeps,
                                        measure="area" if model.component.get("sdim") == "2D" else "volume")
-        if step.meta.get("heat_monitors") and monitor_field(model) == "temperature":
+        if step.meta.get("heat_monitors") and monitor_field(model, boundary_heat=True) == "temperature":
             from studio.core.sif import heat_monitor_faces
 
             selected = heat_monitor_faces(model, step)
+            dimension = model.component.get("sdim")
             schedule["heat_monitors"] = [dict(item, index=index, count=count*substeps, interval_s=interval/substeps,
-                                              unit="W/m" if model.component.get("sdim") == "2D" else "W")
+                                              unit="W/m" if dimension == "2D" else "W",
+                                              **({"revolved": True} if dimension == "2Daxi" else {}))
                                          for index, item in enumerate(selected, 1)]
         return schedule
     if step := study.child("study.freq"):
@@ -3706,11 +3712,12 @@ def inspect(state, model, db, revision):
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
         if field := monitor_field(projected):
             view["time"]["monitor_field"] = field
-        if monitor_field(projected) == "temperature":
+        if monitor_field(projected, boundary_heat=True) == "temperature":
             selected = timed.meta.get("heat_monitors", [])
+            choices = eligible_heat_monitors(projected, state.get("science"))
             view["time"]["heat_monitors"] = [dict(node=ids[n.tag], label=n.label, selected=n.tag in selected)
-                                              for n in eligible_heat_monitors(projected, state.get("science"))]
-            valid = {n.tag for n in eligible_heat_monitors(projected, state.get("science"))}
+                                              for n in choices]
+            valid = {n.tag for n in choices}
             view["time"]["heat_monitor_repair"] = any(tag not in valid for tag in selected)
         if "motion" in timed.meta:
             view["time"].pop("bdf")

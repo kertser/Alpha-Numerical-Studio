@@ -471,12 +471,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 require(intent["output_schedule"] == science.output_schedule(model), "monitor-mismatch")
                 steps = timed.get("substeps", 1)
                 histories = []
+                _, _, scale = thermal.reaction_measure(sol)
                 for monitor in monitors:
                     mask = sol._node_mask("boundary", monitor["boundaries"])
                     require(mask is not None and mask.any(), "heat-monitor-selection")
                     history = domain_monitor.read_heat(path, monitor)
                     for index, (_, rate) in enumerate(history[steps-1::steps]):
-                        native_power = -float(thermal.reaction_values(sol, mask, index).sum())
+                        native_power = -scale*float(thermal.reaction_values(sol, mask, index).sum())
                         require(np.isclose(native_power, rate, rtol=1e-8, atol=1e-10), "monitor-mismatch")
                     histories.append(dict(**monitor, samples=history, checksum=digest(history)))
                 extra["heat_monitors"] = histories

@@ -916,9 +916,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     heat_monitors = heat_monitor_faces(model, step)
     if step.meta.get("heat_monitors"):
-        if (step.kind != "study.time" or quasi_static_time is not None or nproc != 1 or ctx.axi
+        if (step.kind != "study.time" or quasi_static_time is not None or nproc != 1
                 or len(heat_monitors) != len(step.meta["heat_monitors"])):
-            raise SifError("Boundary heat monitoring requires a prepared serial Cartesian transient study.")
+            raise SifError("Boundary heat monitoring requires a prepared serial transient study on a fixed mesh.")
         for index, monitor in enumerate(heat_monitors, 1):
             for face in monitor["boundaries"]:
                 if face not in bc or "Temperature" not in bc[face]:

@@ -6,6 +6,7 @@ import { describe, XYChart } from './ScientificChart'
 
 export type HeatMonitorPlan = {
   tag: string; label: string; boundaries: number[]; index: number; count: number; interval_s: number; unit: 'W' | 'W/m'
+  revolved?: boolean
 }
 export type HeatSamples = [number, number][]
 export type HeatMonitorArchive = HeatMonitorPlan & { samples: HeatSamples; checksum: string }
@@ -51,11 +52,12 @@ export function BoundaryHeatMonitor({ plans, archived, progress, live, source, a
   const unit = quantity === 'rate' ? plans[0].unit : plans[0].unit === 'W' ? 'J' : 'J/m'
   const title = quantity === 'rate' ? 'Outward heat rate' : 'Cumulative outward heat'
   function exportHistory() {
+    const revolved = plans.some(plan => plan.revolved)
     const header = ['run','revision','artifact_sha256','history_sha256','condition','boundaries','time_s',
-      'heat_rate','rate_unit','cumulative_heat','energy_unit']
+      'heat_rate','rate_unit','cumulative_heat','energy_unit', ...(revolved ? ['revolved'] : [])]
     const csv = [header, ...rows.flatMap(({plan, verified, samples}) => samples.map(({time, rate, energy}) =>
       [source.run, source.revision, source.artifact, verified?.checksum, plan.label, plan.boundaries.join(' '), time,
-        rate, plan.unit, energy, plan.unit === 'W' ? 'J' : 'J/m']))]
+        rate, plan.unit, energy, plan.unit === 'W' ? 'J' : 'J/m', ...(revolved ? [!!plan.revolved] : [])]))]
       .map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], {type:'text/csv'}), `${source.run}-boundary-heat-monitors.csv`)
   }
@@ -74,7 +76,7 @@ export function BoundaryHeatMonitor({ plans, archived, progress, live, source, a
       active={active} select={select} logarithmic={false} />}
     <PropertyFacts rows={rows.map(({plan,samples}) => [plan.label, samples[active]
       ? `${describe(samples[active][quantity])} ${unit} · ${describe(samples[active].time)} s` : 'Awaiting this step'])} />
-    <small>Positive heat leaves the model. Cumulative heat starts at the first recorded step.</small>
+    <small>{plans[0].revolved && 'Full revolution. '}Positive heat leaves the model. Cumulative heat starts at the first recorded step.</small>
     {live && selection != null && <button type="button" onClick={() => select(undefined)}>Follow latest step</button>}
     {!live && archived && <div className="engineering-actions">
       <button type="button" onClick={exportHistory}>Export boundary heat CSV</button>

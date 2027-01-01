@@ -16,7 +16,12 @@ def read_heat(solution, plan, *, partial=False):
     index = plan["index"]
     labels = ["1: value: time scalar variable", f"2: boundary sum: temperature loads over bc studio heat monitor {index}"]
     rows = read_scalars(solution, f"heat-monitor-{index}.dat", plan, labels, partial=partial)
-    return [[time, -reaction] for time, reaction in rows]
+    scale = math.tau if plan.get("revolved") else 1.
+    history = [[time, -scale*reaction] for time, reaction in rows]
+    if not all(math.isfinite(rate) for _, rate in history):
+        require(partial, "monitor-mismatch")
+        return []
+    return history
 
 
 def read_scalars(solution, name, plan, labels, valid=lambda _: True, *, partial=False):

@@ -3558,9 +3558,9 @@ export function Science({
                 {job.intent.op !== 'mesh' && (
                   <Monitor job={job} live={active(job.status)} expanded={context.input === 'monitor'} />
                 )}
-                {sampling && historyRows?.length ? <DomainMonitor key={job.run} plan={sampling}
+                {sampling && historyRows?.length ? <DomainMonitor key={`domain-monitor-${job.run}`} plan={sampling}
                   rows={historyRows} live={active(job.status)} run={job.run} /> : null}
-                {!!heatMonitoring?.length && <BoundaryHeatMonitor key={job.run} plans={heatMonitoring}
+                {!!heatMonitoring?.length && <BoundaryHeatMonitor key={`heat-monitor-${job.run}`} plans={heatMonitoring}
                   archived={raw?.heat_monitors} progress={active(job.status) ? job.progress?.heat_history : undefined}
                   live={active(job.status)} source={{run:job.run, revision:job.revision, artifact:raw?.source?.artifact}}
                   analyze={raw?.source && ((monitor, quantity) => onAnalyze({

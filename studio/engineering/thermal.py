@@ -365,8 +365,10 @@ def boundary_monitor_history(spec, result, blob):
     cumulative = spec.quantity == "energy"
     samples, increments = [], []
     with fields.solution_archive(blob, anchor, heat_monitor=stored["index"]) as sol:
-        require(sol.kind == "study.time" and sol.sdim in (2, 3) and not sol.moving and not sol.meta.get("axi")
-                and stored["unit"] == ("W/m" if sol.sdim == 2 else "W"), "heat-reaction-history-mismatch")
+        _, rate_unit, _ = reaction_measure(sol)
+        require(sol.kind == "study.time" and sol.sdim in (2, 3) and not sol.moving
+                and bool(stored.get("revolved")) == bool(sol.meta.get("axi"))
+                and stored["unit"] == rate_unit, "heat-reaction-history-mismatch")
         history = domain_monitor.read_heat(sol.folder, stored)
         require(history == stored["samples"] and digest(history) == stored["checksum"], "monitor-mismatch")
     frame = 0
@@ -385,6 +387,8 @@ def boundary_monitor_history(spec, result, blob):
     require(frame == len(times), "heat-reaction-history-mismatch")
     unit = stored["unit"].replace("W", "J") if cumulative else stored["unit"]
     description = "Native prescribed-temperature boundary reaction at every solver step. Positive heat leaves the model."
+    if stored.get("revolved"):
+        description += " Full revolution."
     if cumulative:
         description += " Integrated linearly from the first recorded step."
     report = dict(kind="series", axis="time", axis_unit="s", source=anchor, samples=samples, method=description,
