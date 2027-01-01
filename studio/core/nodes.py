@@ -44,12 +44,14 @@ register(NodeType("definitions", "Definitions", "defs", "definitions", label="De
 # interfaces keep their fields continuous across them (Elmer: mortar projection between the two sides)
 register(NodeType("pair.identity", "Identity Boundary Pair", "ap", "selection_node", deletable=False,
                   description="Coinciding boundaries of two assembly objects, with independent meshes on the two sides. "
-                              "An areal thermal resistance allows a temperature jump proportional to the normal heat flux.",
+                              "An areal contact resistance allows a jump in temperature or electric potential.",
                   props=[Prop("objects", "Objects:", "info", "", section="Pair"),
                          Prop("source", "Source boundaries:", "info", "", section="Source Boundaries"),
                          Prop("destination", "Destination boundaries:", "info", "", section="Destination Boundaries"),
                          Prop("rth", "Areal thermal resistance", default="0[m^2*K/W]", unit="m^2*K/W",
-                              section="Thermal contact", tip="Zero enforces continuous temperature.")]))
+                              section="Thermal contact", tip="Zero enforces continuous temperature."),
+                         Prop("electrical_resistance", "Areal electrical resistance", default="0[ohm*m^2]", unit="ohm*m^2",
+                              section="Electrical contact", tip="Zero enforces continuous electric potential.")]))
 # Deformed geometry (COMSOL: Definitions > Deforming Domain, Prescribed Normal Mesh Velocity): in a Time Dependent
 # study the physics are solved on the present shape at every step and moving boundaries carry the mesh along
 register(NodeType("dg.ddom", "Deforming Domain", "dd", "feature_domain", selection="domain", selection_all=True,

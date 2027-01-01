@@ -783,6 +783,22 @@ def record_finite_load_continuation(rows):
                               "Adaptive increments and path-dependent material histories remain open.")
 
 
+def record_paired_electrical_contact(rows):
+    for key in ("node:pair.identity", "node:geom.finalize", "node:physics.ec", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["studio/core/sif.py", "studio/engineering/electric.py", "web/src/Science.tsx"]
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_paired_electrical_contact_resistance"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-electrical-contact-editor.png "
+                               "and p3d-electrical-contact-results.png")
+        row["limitation"] += (" Stationary Electric Currents accepts complete rectangular faces and matching section "
+                              "edges with constant areal contact resistance. Paired meshes retain independent "
+                              "potentials and signed current with planar or full-revolution units. Interface power "
+                              "and thermal coupling remain open.")
+    row = rows["node:ec.ncd"]
+    row["scientific"] += " and experiments/p3d/test_electrical.py::test_revolved_current_density_source"
+    row["limitation"] = row["limitation"].replace("single planar domain", "planar slab or axisymmetric annulus")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3570,6 +3586,7 @@ def inventory(main, extended, baseline):
     record_finite_support_reactions(ledger["rows"])
     record_compressible_neo_hookean(ledger["rows"])
     record_finite_load_continuation(ledger["rows"])
+    record_paired_electrical_contact(ledger["rows"])
     return ledger
 
 

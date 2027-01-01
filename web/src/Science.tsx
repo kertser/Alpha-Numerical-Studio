@@ -351,6 +351,20 @@ type ResolvedInlet = {
 }
 type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
+type ElectricalContact = {
+  pair: string
+  label: string
+  source: number[]
+  destination: number[]
+  resistance_ohm_m2: number
+  source_V: number
+  destination_V: number
+  current_density_A_m2: number
+  current: number
+  current_unit: 'A' | 'A/m'
+  measure: number
+  revolved?: boolean
+}
 type ThermalContactReport = {
   pair: string
   label?: string
@@ -418,6 +432,7 @@ export type Job = {
     elmer_balance?: FlowBalanceReport
     pressure_reference_m?: number[]
     electrical_balance?: ElectricalBalanceReport
+    electrical_contacts?: ElectricalContact[]
     conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
     finite_material?: NonNullable<ConfigureSolid['finite_material']>
@@ -3712,6 +3727,9 @@ export function Science({
                       run={job.run} revision={job.revision} artifact={result.source!.artifact}
                       onSectionHistory={series && series.length > 1 && series.every(entry => !!entry.elmer_balance)
                         ? onAnalyze : undefined} />}
+                    {!!result.electrical_contacts?.length && result.source && (
+                      <ElectricalContacts key={job.run} contacts={result.electrical_contacts} source={result.source} />
+                    )}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
@@ -4395,6 +4413,45 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
 
+function ElectricalContacts({ contacts, source }: { contacts: ElectricalContact[]; source: FieldSource }) {
+  const [selected, select] = useState(contacts[0].pair)
+  const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
+  const measureUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'm²' : 'm'
+  function exportContacts() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256', 'pair', 'label',
+      'source_boundaries', 'destination_boundaries', 'contact_measure', 'measure_unit', 'resistance_ohm_m2',
+      'source_V', 'destination_V', 'voltage_jump_V', 'current_density_A_m2', 'current', 'current_unit']
+    const rows = contacts.map(row => [source.run, source.revision, source.artifact, source.mesh_hash, source.field_hash,
+      row.pair, row.label, row.source.join(' '), row.destination.join(' '), row.measure, measureUnit(row),
+      row.resistance_ohm_m2, row.source_V, row.destination_V, row.source_V - row.destination_V,
+      row.current_density_A_m2, row.current, row.current_unit])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-electrical-contacts.csv')
+  }
+  return <PropertySection title="Electrical contact">
+    {contacts.length > 1 && <EngineeringField label="Contact pair">
+      <select value={contact.pair} onChange={event => select(event.target.value)}>
+        {contacts.map(row => <option key={row.pair} value={row.pair}>{row.label}</option>)}
+      </select>
+    </EngineeringField>}
+    <PropertyFacts rows={[
+      ['Contact boundaries', contact.source.join(', ') + ' → ' + contact.destination.join(', ')],
+      [contact.revolved ? 'Revolved contact area' : contact.current_unit === 'A' ? 'Contact area' : 'Contact length',
+        describe(contact.measure) + ' ' + measureUnit(contact)],
+      ['Areal resistance', describe(contact.resistance_ohm_m2) + ' Ω·m²'],
+      ['Source potential', describe(contact.source_V) + ' V'],
+      ['Destination potential', describe(contact.destination_V) + ' V'],
+      ['Voltage jump', describe(contact.source_V - contact.destination_V) + ' V'],
+      ['Current density', describe(contact.current_density_A_m2) + ' A/m²'],
+      ['Current', describe(contact.current) + ' ' + contact.current_unit],
+    ]} />
+    <small>Positive current goes from source to destination. The calculation uses the mean potential on each side.</small>
+    <div className="engineering-actions">
+      <button type="button" onClick={exportContacts}>Export electrical contacts (CSV)</button>
+    </div>
+  </PropertySection>
+}
+
 function ThermalContacts({ contacts, run, revision, source, format }: {
   contacts: ThermalContactReport[]; run: string; revision: number; source: FieldSource; format: (value: number) => string
 }) {
@@ -4815,7 +4872,7 @@ function ElectricalBalance({ report, run, revision, artifact }: {
   const [sharedOnly, showSharedOnly] = useState(false)
   const current = report.unit === 'A' || report.unit === 'A/m'
   const quantity = current ? 'Current' : 'Displacement flux'
-  const integrated = current ? 'Ohmic power' : 'Stored electric energy'
+  const integrated = current ? 'Bulk ohmic power' : 'Stored electric energy'
   const domain = report.domains.find(row => String(row.domain) === selected)
   const sides = report.boundaries.filter(side =>
     (!domain || side.domain === domain.domain) && (!sharedOnly || side.neighbor !== null))

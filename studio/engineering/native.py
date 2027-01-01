@@ -278,7 +278,7 @@ def verify_assembly_cells(sol):
                 "assembly-result-connectivity")
 
 
-def thermal_contact_report(sol, values, contacts, model):
+def assembly_contact_means(sol, values, contacts):
     from . import quadrature
 
     revolved = bool(sol.meta.get("axi"))
@@ -292,23 +292,48 @@ def thermal_contact_report(sol, values, contacts, model):
         require(result is not None, "assembly-result-connectivity")
         return result
 
-    reports = []
     for item in contacts:
         source_total, source_measure = integrate(item["source"])
         target_total, target_measure = integrate(item["destination"])
+        require(np.isfinite([source_total, source_measure, target_total, target_measure]).all()
+                and source_measure > 0 and np.isclose(source_measure, target_measure, rtol=1e-6, atol=0),
+                "assembly-result-connectivity")
+        yield item, source_total/source_measure, target_total/target_measure, source_measure
+
+
+def thermal_contact_report(sol, values, contacts, model):
+    revolved = bool(sol.meta.get("axi"))
+    reports = []
+    for item, from_K, to_K, measure in assembly_contact_means(sol, values, contacts):
         resistance = item["resistance_m2K_W"]
-        require(np.isfinite([source_total, source_measure, target_total, target_measure, resistance]).all()
-                and source_measure > 0 and np.isclose(source_measure, target_measure, rtol=1e-6, atol=0)
-                and resistance > 0, "assembly-result-connectivity")
-        from_K = source_total / source_measure
-        to_K = target_total / target_measure
+        require(np.isfinite(resistance) and resistance > 0, "assembly-result-connectivity")
         flux = float((from_K - to_K) / resistance)
-        power = flux * source_measure
+        power = flux * measure
         require(np.isfinite([flux, power]).all(), "invalid-values")
         pair = model.by_tag(item["pair"])
         reports.append(dict(**item, label=pair.label if pair else item["pair"],
                             source_K=from_K, destination_K=to_K, heat_flux_W_m2=flux,
-                            measure=source_measure, heat_rate=power, rate_unit="W" if revolved or sol.sdim == 3 else "W/m",
+                            measure=measure, heat_rate=power, rate_unit="W" if revolved or sol.sdim == 3 else "W/m",
+                            **({"revolved": True} if revolved else {})))
+    return reports
+
+
+def electrical_contact_report(sol, contacts, model):
+    potential = sol.arrays(0).get("potential")
+    require(potential is not None and potential.shape == (len(sol.topo.nodes),) and np.isfinite(potential).all(),
+            "invalid-values")
+    revolved = bool(sol.meta.get("axi"))
+    reports = []
+    for item, from_V, to_V, measure in assembly_contact_means(sol, potential, contacts):
+        resistance = item["resistance_ohm_m2"]
+        require(np.isfinite(resistance) and resistance > 0, "assembly-result-connectivity")
+        density = (from_V-to_V)/resistance
+        current = density*measure
+        require(np.isfinite([density, current]).all(), "invalid-values")
+        pair = model.by_tag(item["pair"])
+        reports.append(dict(**item, label=pair.label if pair else item["pair"],
+                            source_V=from_V, destination_V=to_V, current_density_A_m2=density, current=current,
+                            measure=measure, current_unit="A" if revolved or sol.sdim == 3 else "A/m",
                             **({"revolved": True} if revolved else {})))
     return reports
 
@@ -565,6 +590,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         verify_assembly_cells(sol)
         if contacts and not timed:
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
+        if electrical_contacts := meta.get("electrical_contacts"):
+            extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:

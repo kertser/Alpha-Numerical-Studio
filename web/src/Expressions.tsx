@@ -41,6 +41,7 @@ const reasons: Record<string, string> = {
   'no-domains': 'No closed domains. Check profiles, inputs and enabled features.',
   overlap: 'A tool cannot also be a base object.',
   'invalid-thermal-resistance': 'Enter a nonnegative thermal resistance in m²·K/W.',
+  'invalid-electrical-resistance': 'Enter a nonnegative electrical resistance in Ω·m².',
 }
 export function feedback(e: unknown) {
   const p = e as { error?: string; details?: Record<string, unknown> }

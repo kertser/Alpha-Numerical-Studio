@@ -206,11 +206,13 @@ export function explain(e: unknown) {
   if (p?.error === 'empty-section')
     return 'The selected plane or level does not intersect the displayed domain. Choose another value.'
   if (p?.error === 'assembly-contact-geometry')
-    return 'The thermal assembly needs two solids meeting at one complete rectangular face or straight edge.'
+    return 'Use solids meeting at complete rectangular faces or straight edges.'
   if (p?.error === 'invalid-thermal-resistance')
     return 'Enter a nonnegative thermal resistance in m²·K/W.'
+  if (p?.error === 'invalid-electrical-resistance')
+    return 'Enter a nonnegative electrical resistance in Ω·m².'
   if (p?.error === 'assembly-result-connectivity')
-    return 'The solver output did not preserve both sides of the thermal contact.'
+    return 'The solver output did not preserve both sides of the contact.'
   if (p?.error === 'spatial-distribution-unavailable')
     return 'Area and volume weighting require a fixed result on planar or meridional triangles or on spatial tetrahedra.'
   if (p?.error === 'spatial-distribution-domains')

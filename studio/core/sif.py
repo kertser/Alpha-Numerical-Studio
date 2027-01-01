@@ -936,7 +936,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     from .geometry import active_pairs
     mortar = set()
     pair_names: list[tuple[str, list, list]] = []
-    thermal_contacts = []
+    thermal_contacts, electrical_contacts = [], []
     for tag, src, dst in active_pairs(model, geo):
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]
@@ -944,11 +944,15 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             continue
         mortar |= {ph.tag for ph in users}
         pair = model.by_tag(tag)
-        resistance = 0.
+        resistance, electric_resistance = 0., 0.
         if pair and any(ph.kind == "physics.ht" for ph in users):
             resistance = float(units.evaluate(pair.get("rth", "0"), ctx.params))
             if not math.isfinite(resistance) or resistance < 0:
                 raise SifError("Areal thermal resistance must be nonnegative and finite.")
+        if pair and any(ph.kind == "physics.ec" for ph in users):
+            electric_resistance = float(units.evaluate(pair.get("electrical_resistance", "0"), ctx.params))
+            if not math.isfinite(electric_resistance) or electric_resistance < 0:
+                raise SifError("Areal electrical resistance must be nonnegative and finite.")
         for b in dst:
             if b in bc:
                 bc[b]["Name"] = f"{tag} destination"
@@ -958,9 +962,16 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[b]["Mortar BC"] = ("__pair__", tag)
                 if resistance:
                     bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
+                if electric_resistance:
+                    # Scalar StatCurrentSolve uses full-revolution bulk weights.
+                    # The mortar resistivity is assembled on the meridian.
+                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(
+                        electric_resistance/math.tau if ctx.axi else electric_resistance)
         pair_names.append((tag, src, dst))
         if resistance:
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
+        if electric_resistance:
+            electrical_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_ohm_m2=electric_resistance))
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
@@ -990,7 +1001,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             s.keywords["Calculate Loads"] = True
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
-            if thermal_contacts and s.physics.kind == "physics.ht":
+            if (thermal_contacts and s.physics.kind == "physics.ht"
+                    or electrical_contacts and s.physics.kind == "physics.ec"):
                 s.keywords["Calculate Loads"] = True
     _check_solvers(solvers, phys_domains)
     if skip_post:                  # an intermediate solve (e.g. a deforming-electrode predictor): no derived fields
@@ -1032,6 +1044,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     meta["pairs"] = meta_pairs
     if thermal_contacts:
         meta["thermal_contacts"] = thermal_contacts
+    if electrical_contacts:
+        meta["electrical_contacts"] = electrical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
     if eigen:

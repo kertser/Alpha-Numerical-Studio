@@ -36,7 +36,11 @@ def visible(model, n):
     if n.kind == "geom.finalize":
         return {"action": n.type.prop("action")}
     if n.kind == "pair.identity":
-        return {"rth": n.type.prop("rth")}
+        component = model.component_of(n)
+        heat = component and component.child("physics.ht")
+        currents = component and component.child("physics.ec")
+        keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
+        return {key: n.type.prop(key) for key in keys}
     if n.kind not in CONFIGURABLE:
         return {}
     sd = 2 if n.parent.kind == "geom.workplane" else space_dim(model.component_of(n))
@@ -186,8 +190,9 @@ def evaluate_draft(model, ids, cmd):
                 elif prop.unit == "deg":
                     value, unit = builder.A(n, key), "rad"
                 elif n.kind == "pair.identity":
-                    require(evaluated >= 0, "invalid-thermal-resistance")
-                    value, unit = evaluated, "m²·K/W"
+                    electrical = key == "electrical_resistance"
+                    require(evaluated >= 0, "invalid-electrical-resistance" if electrical else "invalid-thermal-resistance")
+                    value, unit = evaluated, "Ω·m²" if electrical else "m²·K/W"
                 else:
                     value, unit = builder.N(n, key), units.fmt_dim(units.unit_dims(prop.unit))
                 quantities[key] = dict(value=value, unit=unit)
@@ -203,9 +208,10 @@ def validate(model, db):
     require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
     for n in model.root.walk():
         if n.kind == "pair.identity":
-            prop = n.type.prop("rth")
-            value = expression(n.get("rth", prop.default), values, dims, n.tag+".rth", prop.unit)
-            require(value >= 0, "invalid-thermal-resistance")
+            for key, code in (("rth", "invalid-thermal-resistance"), ("electrical_resistance", "invalid-electrical-resistance")):
+                prop = n.type.prop(key)
+                value = expression(n.get(key, prop.default), values, dims, n.tag+"."+key, prop.unit)
+                require(value >= 0, code, field=key)
         if n.kind not in FEATURES:
             continue
         require(n.kind in children(n.parent), "unsupported-kind")

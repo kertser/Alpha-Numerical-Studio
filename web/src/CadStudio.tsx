@@ -3520,9 +3520,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             repair and body counts.
           </p>
         )}
-        {node.kind === 'geom.finalize' && <p>Form Assembly keeps each solid and its mesh separate. Build all to create matching thermal contacts under Definitions.</p>}
+        {node.kind === 'geom.finalize' && <p>Form Assembly keeps each solid and its mesh separate. Build all to create matching boundary pairs under Definitions.</p>}
         {node.kind === 'pair.identity' && <>
-          <p>The solver transfers heat across this contact. Enter the areal thermal resistance to allow a temperature jump.</p>
+          <p>An areal resistance allows temperature or electric potential to jump across the paired boundaries.</p>
           {live && thermalPair && <div className="row wrap">
             <button type="button" onClick={() => set('boundary', thermalPair.source)}>Show source side</button>
             <button type="button" onClick={() => set('boundary', thermalPair.destination)}>Show destination side</button>
@@ -3628,7 +3628,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       .map((p) => {
                         const value = fields[p.key] ?? p.value
                         if (p.editor === 'expr') {
-                          const unit = node.kind === 'pair.identity' ? 'm²·K/W'
+                          const unit = node.kind === 'pair.identity'
+                            ? p.key === 'electrical_resistance' ? 'Ω·m²' : 'm²·K/W'
                             : p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit
                           return (
                             <EngineeringField key={p.key} title={p.help}

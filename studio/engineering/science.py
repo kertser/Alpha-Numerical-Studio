@@ -2724,7 +2724,7 @@ def mesh_key(state, model):
 
 
 def connected_domains(scope, pairs=(), enclosure=()):
-    """Join domains across interfaces, thermal contacts or the same radiation enclosure."""
+    """Join domains across interfaces, contact pairs or the same radiation enclosure."""
     graph = {item["number"]: set() for item in scope["entities"]["domain"]}
     faces = scope["entities"]["boundary"]
     for face in faces:
@@ -2843,9 +2843,12 @@ def issues(state, model, refs=None):
         from types import SimpleNamespace
         from studio.core.geometry import active_pairs
 
-        if ([p.kind for p in physics] != ["physics.ht"] or physics[0].child("ht.fluid")
-                or not study or not (study.child("study.stationary") or transient)):
-            issue("Use stationary or time-dependent Heat Transfer in Solids for this paired assembly.",
+        kinds = [ph.kind for ph in physics]
+        stationary = study and study.child("study.stationary")
+        heat_assembly = kinds == ["physics.ht"] and not physics[0].child("ht.fluid") and (stationary or transient)
+        electrical_assembly = kinds == ["physics.ec"] and stationary
+        if not (heat_assembly or electrical_assembly):
+            issue("Use Heat Transfer in Solids or stationary Electric Currents for this paired assembly.",
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
@@ -2912,8 +2915,11 @@ def issues(state, model, refs=None):
             if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Assign one domain as the solid Electrode.")
         elif route in ("es", "ec"):
-            if any(len(b["up"]) > 2 for b in scope["entities"]["boundary"]) or len(list(connected_domains(scope))) != 1:
-                problems.append("Join electrical domains along shared faces or edges with continuous potential.")
+            electrical_pairs = contacts if route == "ec" else ()
+            if (any(len(b["up"]) > 2 for b in scope["entities"]["boundary"])
+                    or len(list(connected_domains(scope, electrical_pairs))) != 1):
+                problems.append("Join electrical domains at shared or paired boundaries." if route == "ec"
+                                else "Join electrical domains along shared faces or edges with continuous potential.")
             if any(n.kind == "es.infinity" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
         elif route == "acpr" or (route == "spf" and foam_study(model)):

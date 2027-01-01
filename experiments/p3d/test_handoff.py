@@ -601,3 +601,93 @@ def test_revolved_thermal_contact_resistance(tmp_path, direction):
                     assert row[side] == pytest.approx(contact[side]+delta, abs=.002)
                 assert row['heat_rate'] == pytest.approx(contact['heat_rate'], rel=2e-4)
                 assert frame['thermal_reaction']['outward_W'] == pytest.approx(0., abs=2e-4)
+
+
+@pytest.mark.parametrize("dimension", ("2D", "2Daxi", "3D"))
+def test_paired_electrical_contact_resistance(tmp_path, dimension):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    revolved = dimension == "2Daxi"
+    spatial = dimension == "3D"
+    conductivity = (10., 20.)
+    contact_resistance = .0015
+    with Service.blank(tmp_path/"electrical-contact") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if revolved:
+            a.insert("rectangle", x="20[mm]", w="10[mm]", h="20[mm]")
+            a.insert("rectangle", x="30[mm]", w="15[mm]", h="20[mm]")
+            limits = (.02, .045)
+            area = math.tau*.03*.02
+            bulk = [math.log(1.5)/(math.tau*.02*value) for value in conductivity]
+        else:
+            shape = "block" if spatial else "rectangle"
+            cross_section = dict(h="10[mm]", **({"d": "10[mm]"} if spatial else {}))
+            a.insert(shape, w="10[mm]", **cross_section)
+            a.insert(shape, x="10[mm]", w="20[mm]", **cross_section)
+            limits = (0., .03)
+            area = .0001 if spatial else .01
+            bulk = [length/(area*value) for length, value in zip((.01, .02), conductivity, strict=True)]
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        a.interface("ec")
+        a.interface("stationary")
+        a.size("1.6[mm]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for body, value in zip(domains, conductivity, strict=True):
+            a.assign("material", [body["number"]], sigma=f"{value}[S/m]")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        with pytest.raises(Error, match="invalid-electrical-resistance"):
+            a.edit("configure", node=pair, fields=dict(electrical_resistance="-1[ohm*m^2]"))
+        a.edit("configure", node=pair, fields=dict(electrical_resistance=f"{contact_resistance}[ohm*m^2]"))
+        electrodes = []
+        for at, voltage in zip(limits, (1, 0), strict=True):
+            boundary, = (row["number"] for row in a.shape["entities"]["boundary"]
+                         if all(abs(row["bounds"][i]-at) < 1e-9 for i in (0, 3)))
+            if voltage:
+                a.assign("ec.pot", [boundary], V0="1[V]")
+            else:
+                a.assign("ec.ground", [boundary])
+            electrodes.append(boundary)
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])["run"]
+        job = run_job(a, "compute", study=info["study"], mesh=mesh)
+        result = job["result"]
+        contact, = result["electrical_contacts"]
+        expected = 1/(sum(bulk)+contact_resistance/area)
+        assert contact["current_unit"] == ("A" if spatial or revolved else "A/m")
+        assert bool(contact.get("revolved")) == revolved
+        assert contact["measure"] == pytest.approx(area, rel=1e-7)
+        assert abs(contact["current"]) == pytest.approx(expected, rel=2e-4)
+        assert abs(contact["current_density_A_m2"]) == pytest.approx(expected/area, rel=2e-4)
+        assert sorted((contact["source_V"], contact["destination_V"])) == pytest.approx(
+            [expected*bulk[1], 1-expected*bulk[0]], abs=2e-5)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            native = sol.arrays(0)["potential loads"]
+            terminal_currents = [float(native[sol._node_mask("boundary", [boundary])].sum())
+                                 for boundary in electrodes]
+        assert terminal_currents == pytest.approx([expected, -expected], rel=2e-4)
+        assert abs(sum(terminal_currents)) < expected*1e-7
+        balance = result["electrical_balance"]
+        contact_sides = [row for row in balance["boundaries"]
+                         if row["boundary"] in contact["source"] + contact["destination"]]
+        assert len(contact_sides) == 2 and all(row["neighbor"] for row in contact_sides)
+        assert sorted(row["outward"] for row in contact_sides) == pytest.approx([-expected, expected], rel=.003)
+        assert abs(balance["exterior_outward"]) < expected*.003
+        print(dimension, contact, terminal_currents, flush=True)
+
+        if dimension == "2D":
+            a.edit("configure", node=pair, fields=dict(electrical_resistance="0[ohm*m^2]"))
+            perfect = run_job(a, "compute", study=info["study"], mesh=mesh)
+            assert "electrical_contacts" not in perfect["result"]
+            assert perfect["result"]["source"]["mesh_hash"] == source["mesh_hash"]
+            address = dict(version=1, project=service.project, run=perfect["run"],
+                           artifact=perfect["result"]["source"]["artifact"])
+            with solution_archive(service.artifact(address), perfect["result"]["source"]) as sol:
+                mask = sol._node_mask("boundary", contact["source"] + contact["destination"])
+                np.testing.assert_allclose(sol.arrays(0)["potential"][mask], .5, atol=1e-7)

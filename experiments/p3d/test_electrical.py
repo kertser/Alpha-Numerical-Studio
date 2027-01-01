@@ -311,6 +311,35 @@ def test_prescribed_source(tmp_path, feature):
             assert abs(voltage-expected).max() < 1e-6
 
 
+def test_revolved_current_density_source(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    with Service.blank(tmp_path/"radial-current") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x="20[mm]", w="20[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("ec")
+        a.interface("stationary")
+        a.size("1.6[mm]")
+        a.assign("material", [1], sigma="2[S/m]")
+        faces = a.shape["entities"]["boundary"]
+        inner, outer = [next(row["number"] for row in faces if all(
+            abs(row["bounds"][i]-at) < 1e-9 for i in (0, 3))) for at in (.02, .04)]
+        a.assign("ec.ncd", [inner], Jn="50[A/m^2]")
+        a.assign("ec.ground", [outer])
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        source = job["result"]["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            radius = sol.topo.nodes[:, 0]*sol.scale
+            expected = .5*np.log(.04/radius)
+            assert np.max(abs(sol.arrays(0)["potential"]-expected)) < 1e-5
+
+
 def test_infinity_scope(tmp_path):
     with Service.blank(tmp_path/"section") as service:
         a = Author(service)

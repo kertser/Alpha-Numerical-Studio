@@ -708,6 +708,9 @@ feature("ec.ncd", "Normal Current Density", "ncd", "feature_boundary", "boundary
 def _ec_solvers(ph, ctx):
     s = {"Equation": "Static Current", "Procedure": ("StatCurrentSolve", "StatCurrentSolver"), "Variable": "Potential",
          "Variable DOFs": 1, "Calculate Volume Current": True, "Calculate Joule Heating": True}
+    if ctx.axi:
+        # Elmer's scalar assembly uses full-revolution weights in the bulk and at Neumann boundaries.
+        s["Vector Assembly"] = False
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     return [s]
 

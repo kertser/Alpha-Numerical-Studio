@@ -125,6 +125,17 @@ def domain_balance(sol, potential, coefficients):
     sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
+    paired_neighbors = {}
+    if pairs := sol.meta.get("pairs"):
+        owners = {boundary: domain for domain, boundary, neighbor in sides if not neighbor}
+        for pair in pairs:
+            source, destination = pair["source"], pair["destination"]
+            left = {owners.get(boundary) for boundary in source}
+            right = {owners.get(boundary) for boundary in destination}
+            if len(left) != 1 or len(right) != 1 or None in left or None in right or left == right:
+                return
+            paired_neighbors.update(dict.fromkeys(source, next(iter(right))))
+            paired_neighbors.update(dict.fromkeys(destination, next(iter(left))))
     xyz = sol.topo.nodes*sol.scale
     section = sol.sdim == 2
     revolved = section and bool(sol.meta.get("axi"))
@@ -135,7 +146,8 @@ def domain_balance(sol, potential, coefficients):
     domains, boundaries = [], []
     sides_by_domain = defaultdict(list)
     for (domain, boundary, neighbor), (boundary_cells, incident_cells) in sorted(sides.items()):
-        sides_by_domain[domain].append((boundary, neighbor, boundary_cells, incident_cells))
+        sides_by_domain[domain].append((boundary, neighbor or paired_neighbors.get(boundary),
+                                        boundary_cells, incident_cells))
     for domain, coefficient in sorted(coefficients.items()):
         gradient = on_simplices(sol, potential[:, None], domain=domain, grid=grid)
         if gradient is None:
