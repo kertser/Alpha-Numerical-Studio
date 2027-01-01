@@ -602,6 +602,16 @@ def record_vented_source_cavity_lesson(rows):
                           "five frequencies. The guide links the original pressure probes and per-depth power balance.")
 
 
+def record_waisted_elastomer_lesson(rows):
+    row = rows["file:tools/dev_manager.py"]
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_waisted_elastomer_bushing"
+    row["interaction"] += (" and experiments/p3d/design-review/p3d-elastomer-bushing-gallery.png "
+                           "and p3d-elastomer-bushing-profile.png and p3d-elastomer-bushing-reaction.png")
+    row["limitation"] += (" The editable axisymmetric bushing compares two compressive tractions and full-revolution "
+                          "support reactions on the same mesh. Its native results include the load increments and "
+                          "the signed radial displacement along the waist.")
+
+
 def record_domain_flow_history(rows):
     for key in ("node:results.derived", "node:study.time", "register:L9"):
         row = rows[key]
@@ -3549,6 +3559,7 @@ def inventory(main, extended, baseline):
     record_pde_diffusive_flux(ledger["rows"])
     record_acoustic_monopoles(ledger["rows"])
     record_vented_source_cavity_lesson(ledger["rows"])
+    record_waisted_elastomer_lesson(ledger["rows"])
     record_acoustic_source_spectra(ledger["rows"])
     record_revolved_species_conversion(ledger["rows"])
     record_computed_species_conversion(ledger["rows"])

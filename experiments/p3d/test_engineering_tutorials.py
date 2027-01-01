@@ -2302,3 +2302,70 @@ def test_vented_source_cavity(tmp_path):
         assert after["exterior_active_W_per_m"] < .6*first["exterior_active_W_per_m"]
         assert all(new < previous for new, previous in zip(after_p, first_p, strict=True))
         assert a.call("run", run=original["run"])["result"]["series"][2]["acoustic_power"] == first
+
+
+def test_waisted_elastomer_bushing(tmp_path):
+    from studio.engineering.quadrature import integrate
+
+    with Service.blank(tmp_path/"elastomer-bushing") as service:
+        author(service, "elastomer-bushing")
+        a = Author(service)
+        info = a.science()
+        study = info["study"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+
+        def solve(native_mesh, traction):
+            job = run_job(a, "compute", study=study, mesh=native_mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged" and result["finite_material"] == "neo-hookean"
+            assert [row["factor"] for row in result["load_continuation"]] == [i/6 for i in range(1, 7)]
+            support = result["support_reactions"]
+            assert support["revolved"] and support["configuration"] == "deformed"
+            seat, = support["values"]
+            force = seat["force_N"][1]
+            assert seat["label"] == "Bonded mounting seat" and force > 0
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                xy = sol.topo.nodes*sol.scale
+                top = np.isclose(xy[:, 1], .020, atol=1e-10, rtol=0)
+                assert top.any()
+                displacement = sol.arrays(0)["displacement"]
+                travel = -displacement[top, 1]
+                assert travel.min() > 0
+                shortening = float(travel.mean())
+                edges = [(kind, conn[np.all(top[conn], axis=1)]) for groups in sol.topo.bnd.values() for kind, conn in groups]
+                top_edges = [(kind, conn) for kind, conn in edges if len(conn)]
+                _, area = integrate(xy+displacement, top_edges, np.ones(len(xy)), True)
+                assert force == pytest.approx(traction*area, rel=1e-5)
+            field = next(row for row in result["fields"] if row["name"] == "displacement")
+            query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                         mesh=field["mesh"], checksum=field["hash"], field="displacement", name="x",
+                         derived=False)
+            report = a.call("evaluate-analysis", spec=dict(kind="profile", source=query,
+                            start_m=[.013, 0, 0], end_m=[.013, .020, 0], count=81))
+            values = np.array([row["value"] for row in report["primary"]["samples"]])
+            assert np.isfinite(values).all() and abs(values[0]) < 1e-10 and values[40] > 0
+            print("Bushing", job["run"], result["mesh"]["elements"], force, shortening, values[40], values.max(), flush=True)
+            return result, shortening, values
+
+        def prescribe_compression(value):
+            parameters = dict(bushingHeight="20[mm]", boreRadius="8[mm]", flangeRadius="16[mm]",
+                              waistRadius="14.5[mm]", compressiveTraction=value)
+            a.edit("parameters", rows=[dict(name=name, expr=expr) for name, expr in parameters.items()])
+
+        original, travel, bulge = solve(mesh, 80000.)
+        prescribe_compression("40[kPa]")
+        half, half_travel, half_bulge = solve(mesh, 40000.)
+        assert half["source"]["mesh_hash"] == original["source"]["mesh_hash"]
+        assert .35 < half_travel/travel < .65
+        assert .65 < half_bulge[40]/bulge[40] < .78
+        assert .32 < half_bulge.max()/bulge.max() < .45
+        prescribe_compression("80[kPa]")
+        a.prepare()
+        size = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "mesh.size")
+        a.assign("mesh.size", node=size, hmax=".8[mm]", hmin=".4[mm]", hcurve=".2")
+        fine_mesh = run_job(a, "generate-mesh", component=info["component"])
+        _, fine_travel, fine_bulge = solve(fine_mesh, 80000.)
+        assert fine_travel == pytest.approx(travel, rel=.015)
+        assert fine_bulge[40] == pytest.approx(bulge[40], abs=2e-5)

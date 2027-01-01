@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['elastomer-bushing', { title: 'Radial bulge along the waist', field: 'displacement', quantity: 'x', count: 81,
+    start_m: [.013, 0, 0], end_m: [.013, .020, 0] }],
   ['sleeve-pulse', { title: 'Axial travel at face and sensor', field: 'displacement', quantity: 'y', history_axis: 'time',
     start_m: [.015, .4, 0] }],
   ['pulse-latch', { title: 'Latch travel', field: 'displacement', quantity: 'z', history_axis: 'time',

@@ -37,6 +37,25 @@ TUTORIALS = {
          "At x = 160 mm, use a pressure profile from y = 25 to 75 mm to check the hydrostatic pressure change."),
         "tank-release", "Intermediate", "Engineering tutorials",
     ),
+    "elastomer-bushing": Tutorial(
+        "Compression of a waisted elastomer bushing", "Solid Mechanics", "Stationary · Axisymmetric", 16,
+        "Estimate axial shortening and radial bulging when a uniform axial load compresses a waisted elastomer "
+        "bushing. The bottom face is bonded to its seat. The illustrative elastomer uses a compressible "
+        "neo-Hookean law.",
+        "An 80 kPa axial traction advances in six stationary increments and gives a seat reaction of about 52.48 N. "
+        "At mid-height, the radial probe travels about 114 µm. At 40 kPa the reaction is about 24.98 N "
+        "and the same probe travels about 81 µm.",
+        ("Inspect the bore, tapered shoulders and narrow waist in the meridional view. The bushing height is 20 mm.",
+         "Open Finite Elastic Material and check the compressible neo-Hookean law. Inspect the bonded base "
+         "and the axial traction on the upper face.",
+         "In Study → Solver settings, open Nonlinear convergence and check the six load increments. "
+         "Build the mesh and solve. In Results read the converged load fractions and the axial seat reaction.",
+         "Open Radial bulge along the waist. Inspect the signed radial travel along the original meridian. "
+         "Display the radial displacement on the 1× deformed shape with the reference outline.",
+         "Set compressiveTraction to 40 kPa and solve again on the same mesh. Compare the seat reaction and the "
+         "radial profile with the original archived result."),
+        "elastomer-bushing", "Intermediate", "Engineering tutorials",
+    ),
     "sleeve-pulse": Tutorial(
         "Axial pulse in a compliant sleeve", "Solid Mechanics", "Time Dependent · Axisymmetric", 14,
         "Estimate when a brief axial load reaches a sensor halfway along a compliant protective sleeve. "
@@ -1161,7 +1180,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
-    "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial",
+    "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial", "elastomer-bushing": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
@@ -1178,7 +1197,7 @@ TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1231,6 +1250,7 @@ def author(service, key):
         "tank-release": ("spf", .320, .160, None),
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
+        "elastomer-bushing": ("solid", .020, .016, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
         "vented-source-cavity": ("acpr", .235, .097, None),
@@ -1293,7 +1313,7 @@ def author(service, key):
     }
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
-                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse") else "3D" if depth else "2D")
+                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse", "elastomer-bushing") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1317,6 +1337,14 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "elastomer-bushing":
+        edit("parameters", rows=[dict(name="bushingHeight", expr="20[mm]"), dict(name="boreRadius", expr="8[mm]"),
+                                 dict(name="flangeRadius", expr="16[mm]"), dict(name="waistRadius", expr="14.5[mm]"),
+                                 dict(name="compressiveTraction", expr="80[kPa]")])
+        outline([("boreRadius", 0), ("flangeRadius", 0), ("flangeRadius", ".2*bushingHeight"),
+                 ("waistRadius", ".4*bushingHeight"), ("waistRadius", ".6*bushingHeight"),
+                 ("flangeRadius", ".8*bushingHeight"), ("flangeRadius", "bushingHeight"),
+                 ("boreRadius", "bushingHeight")], title="Waisted bushing meridian")
     elif key == "sleeve-pulse":
         edit("parameters", rows=[dict(name="sleeveLength", expr=f"{length}[m]"), dict(name="boreRadius", expr="10[mm]"),
                                  dict(name="wall", expr=f"{width}[m]"), dict(name="peakTraction", expr="300[Pa]")])
@@ -1874,7 +1902,7 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "sleeve-pulse":
+    if key in ("sleeve-pulse", "elastomer-bushing"):
         edges = build["entities"]["boundary"]
         left, right = [[edge["number"] for edge in edges if
                         max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
@@ -2055,6 +2083,12 @@ def author(service, key):
              free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
                                gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
         edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
+    elif key == "elastomer-bushing":
+        named(assign("material", [1], E="1.2[MPa]", nu=".34", rho="1100[kg/m^3]"), "Illustrative compressible elastomer")
+        edit("configure-solid", kinematics="finite-axisymmetric", finite_material="neo-hookean")
+        edit("configure-solver", study=study, interface="solid", load_increments=6)
+        named(assign("solid.fixed", left), "Bonded mounting seat")
+        named(assign("solid.bload", right, "force", Fx="0[Pa]", Fy="-compressiveTraction"), "Uniform axial compression")
     elif key == "sleeve-pulse":
         named(assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]"), "Illustrative compliant sleeve")
         named(assign("solid.fixed", left), "Fixed sleeve base")
@@ -2493,6 +2527,8 @@ def author(service, key):
              ])
     if key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
+    elif key == "elastomer-bushing":
+        assign("mesh.size", [], hmax="1.1[mm]", hmin=".55[mm]", hcurve="0.2")
     elif key == "sleeve-pulse":
         assign("mesh.size", [], hmax="12[mm]", hmin="6[mm]", hcurve="0.2")
     elif key == "buoyant-cavity":

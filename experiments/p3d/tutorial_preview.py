@@ -299,6 +299,7 @@ def render(key, solution, destination):
         "oil-heater": ("temperature", 1, "Oil · K"),
         "capillary-jacket": ("temperature", 1, "Temperature · K"),
         "sleeve-pulse": ("displacement", 8, "Axial travel · µm"),
+        "elastomer-bushing": ("displacement", 1, "Radial travel · mm"),
         "buoyant-cavity": ("temperature", 1, "Temperature · K"),
         "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
@@ -333,6 +334,9 @@ def render(key, solution, destination):
         values = np.linalg.norm(values, axis=1) * 1e6
     if key == "sleeve-pulse":
         values = values[:, 1] * 1e6
+    if key == "elastomer-bushing":
+        x, y = x + values[:, 0], y + values[:, 1]
+        values = values[:, 0] * 1e3
     if key in ("silencer", "vented-source-cavity"):
         values = np.linalg.norm(values[:, :2], axis=1)
     # Retain the node values on all four subtriangles of each quadratic triangle.
@@ -354,6 +358,11 @@ def render(key, solution, destination):
         x, y = np.r_[y, y], np.r_[x, -x]
         triangles = np.vstack((triangles, np.array(triangles)[:, ::-1] + n))
         values = np.tile(values, 2) / (1e3 if key == "bushing" else 1)
+    if key == "elastomer-bushing":
+        n = len(x)
+        x, y = np.r_[x, -x], np.r_[y, y]
+        triangles = np.vstack((triangles, np.array(triangles)[:, ::-1] + n))
+        values = np.tile(values, 2)
     grid = Triangulation(x, y, triangles)
     fig = Figure(figsize=(2, 1.04), dpi=100, facecolor="#edf2f6")
     axes = fig.add_axes([.02, .26, .96, .72])
