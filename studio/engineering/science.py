@@ -2188,12 +2188,13 @@ def apply(state, model, change, lookup):
                 step.meta.pop("heat_monitors", None)
         step.props["substeps"] = change.substeps
         motion = "motion" in step.meta
+        solid = model.component.child("physics.solid")
         require(motion == (change.op == "configure-motion"), "unsupported-combination")
         if motion:
             step.meta["motion"] = dict(integrator=change.integrator, cfl=change.cfl)
         elif dynamic:
             step.meta["sine_frequency"] = change.sine_frequency
-        else:
+        elif not (solid and solid.enabled and maxwell_materials(solid)):
             step.props["bdf"] = change.bdf
         return step
     if change.op == "configure-solid":
@@ -3119,10 +3120,8 @@ def issues(state, model, refs=None):
         if "solid.damp" in kinds and not (harmonic or transient):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if maxwell := maxwell_materials(solid):
-            if (not time or expansion or solid.get("nlgeom")
-                    or comp.get("sdim") == "2D" and solid.get("plane") == "stress"
-                    or len(scope["entities"]["domain"]) != 1 or has_import(model)):
-                issue("Use one solid with small strains in a time-dependent 3D, plane strain or axisymmetric study.",
+            if not time or solid.get("nlgeom") or len(scope["entities"]["domain"]) != 1 or has_import(model):
+                issue("Use one solid with small strains in a time-dependent study.",
                       "maxwell-study", node=maxwell[0])
             if kinds.intersection(("solid.damp", "solid.roller", "solid.symmetry")) or time and time.meta.get("sine_frequency"):
                 issue("Use fixed or component displacement restraints and mechanical loads for Maxwell viscoelasticity.",
@@ -3911,6 +3910,8 @@ def inspect(state, model, db, revision):
     if timed:
         view["time"] = dict(interval=timed.meta["interval"], outputs=timed.meta["outputs"],
                             seconds=timed.meta["seconds"], substeps=timed.get("substeps"), bdf=timed.get("bdf"))
+        if (solid := projected.component.child("physics.solid")) and maxwell_materials(solid):
+            view["time"].update(maxwell=True, bdf="1")
         if field := monitor_field(projected):
             view["time"]["monitor_field"] = field
         if monitor_field(projected, boundary_heat=True) == "temperature":
@@ -3926,8 +3927,6 @@ def inspect(state, model, db, revision):
         if route == "solid":
             view["time"].pop("bdf")
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
-            if maxwell_materials(projected.component.child("physics.solid")):
-                view["time"]["maxwell"] = True
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]
         view["output_schedule"] = output_schedule(projected)

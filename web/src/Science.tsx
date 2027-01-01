@@ -3312,7 +3312,7 @@ export function Science({
                                 heat_monitors: info.time?.heat_monitors ? data.getAll('heat-monitor').map(String) : undefined,
                                 initial_temperature_run: data.has('initial-temperature-run')
                                   ? String(data.get('initial-temperature-run')) || null : undefined,
-                                bdf: data.get('bdf') === '1' ? '1' : '2' },
+                                bdf: info.time?.maxwell ? info.time.bdf ?? '1' : data.get('bdf') === '1' ? '1' : '2' },
                       )
                     }}
                   >
@@ -3396,6 +3396,8 @@ export function Science({
                             Adaptive stepping may subdivide the requested intervals. No remeshing.
                           </p>
                         </>
+                      ) : info.time.maxwell ? (
+                        <p>First-order backward differentiation · heat conduction and Maxwell relaxation</p>
                       ) : (
                         <label>
                           {info.rows.some(row => row.kind === 'mp.te') ? 'Thermal method' : 'Method'}
@@ -3406,7 +3408,7 @@ export function Science({
                         </label>
                       )}
                       {info.rows.some(row => row.kind === 'mp.te') && (
-                        <p>Heat Transfer advances first. Solid Mechanics uses that temperature in the Bossak step.</p>
+                        <p>Heat Transfer advances first. Solid Mechanics uses the temperature at the same time step.</p>
                       )}
                       <p>
                         Limit ·{' '}

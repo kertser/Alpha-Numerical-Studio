@@ -899,6 +899,21 @@ def record_support_reaction_history(rows):
                               "Moment histories remain open.")
 
 
+def record_thermal_maxwell_relaxation(rows):
+    for key in ("node:solid.maxwell", "feature:solid.maxwell", "node:mp.te", "node:physics.ht",
+                "node:physics.solid", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_expansion.py::test_thermoviscoelastic_maxwell"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-thermal-maxwell-study.png and "
+                               "experiments/p3d/design-review/p3d-thermal-maxwell-results.png")
+        row["limitation"] = row["limitation"].replace(
+            "Spatial viscoelastic stresses, plane stress and coupled or multi-domain models remain open.",
+            "Spatial viscoelastic stresses and multi-domain models remain open.")
+        row["limitation"] += (" One-way thermal expansion passes the updated temperature to the Maxwell material "
+                              "with first-order time stepping. Analytic plane-stress, plane-strain and 3D restraints "
+                              "qualify the archived temperature, displacement and reactions.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3708,6 +3723,7 @@ def inventory(main, extended, baseline):
     record_pulsed_annular_heater(ledger["rows"])
     record_maxwell_relaxation(ledger["rows"])
     record_support_reaction_history(ledger["rows"])
+    record_thermal_maxwell_relaxation(ledger["rows"])
     return ledger
 
 

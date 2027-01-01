@@ -314,3 +314,64 @@ def test_transient_thermoelastic_section(tmp_path, kinematics):
             for extreme in ('minimum', 'maximum'):
                 assert report[extreme]['value'] == pytest.approx(1/np.sqrt(3), abs=1e-8)
         print(kinematics, result['series'][-1]['statistics']['stress'])
+
+
+@pytest.mark.parametrize("kinematics", ["plane-stress", "plane-strain", "3D"])
+def test_thermoviscoelastic_maxwell(tmp_path, kinematics):
+    spatial = kinematics == "3D"
+    area = .01**2 if spatial else .01
+    with Service.blank(tmp_path/"maxwell-thermal-ramp") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D" if spatial else "2D")
+        if spatial:
+            a.insert("block", w="20[mm]", d="10[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", w="20[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("ht")
+        a.interface("solid")
+        if kinematics == "plane-stress":
+            a.edit("configure-solid", kinematics=kinematics)
+        a.interface("mp.te")
+        a.interface("time")
+        a.assign("mp.te", Tref="300[K]")
+        a.assign("material", [1], E="1[MPa]", nu=".25", rho="1000[kg/m^3]", k="3[W/(m*K)]",
+                 Cp="1000[J/(kg*K)]", alpha="1e-3[1/K]")
+        a.assign("solid.maxwell", [1], eta="200[kPa*s]")
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", [1], Q0="2e6[W/m^3]")
+        for axis in range(3 if spatial else 2):
+            faces = [row["number"] for row in a.shape["entities"]["boundary"]
+                     if np.isclose(row["bounds"][axis], row["bounds"][axis+3], atol=1e-10, rtol=0)]
+            assert len(faces) == 2
+            # Restrain the normal on each face so reactions at the axial
+            # faces include every corner without sharing that component.
+            for face in faces:
+                component = "xyz"[axis]
+                a.edit("assign", kind="solid.disp", variant=component, build=a.shape["build"],
+                       numbers=[face], fields={"u"+component: "0[m]"})
+        a.size("3[mm]")
+        view = a.science()
+        a.edit("configure-time", study=view["study"], interval=".2[s]", outputs=4, substeps=4, bdf="2")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["time"]["maxwell"] and view["time"]["bdf"] == "1"
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        constrained_modulus = 1e6/(.75 if kinematics == "plane-stress" else .5)
+        stress = 0.
+        for i, entry in enumerate(result["series"], 1):
+            instant = entry["source"]["quantity"]["time_s"]
+            assert instant == pytest.approx(i*.2)
+            assert entry["values"]["volume_mean"] == pytest.approx(300+2*instant, abs=1e-7)
+            assert set(field["name"] for field in entry["fields"]) >= {"temperature", "displacement"}
+            assert "stress" not in entry["statistics"]
+            for _ in range(4):
+                stress = (stress-constrained_modulus*.001*.1)/1.1
+            output = entry["support_reactions"]
+            key = "force_N" if spatial else "force_N_per_m"
+            axial = [row[key][0] for row in output["values"] if row[key][0] is not None]
+            assert sorted(axial) == pytest.approx([stress*area, -stress*area], rel=1e-7)
+            print(kinematics, instant, entry["values"]["volume_mean"], axial, flush=True)

@@ -519,7 +519,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if maxwell:
-            names = ("displacement",)
+            if route == "solid":
+                names = ("displacement",)
             extra["maxwell"] = [dict(domain=domain, viscosity_Pa_s=intent["inputs"][node.tag]["eta"]["si"])
                                 for node in maxwell for domain in node.selection.entities]
         if route == "tds":
@@ -530,7 +531,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if "spf" in physics:
                 names.extend(("pressure", "velocity"))
             if "solid" in physics:
-                names.extend(formulations.ROUTES["solid"].fields)
+                names.extend(("displacement",) if maxwell else formulations.ROUTES["solid"].fields)
         if route == "spf" and science.turbulent(model.component):
             names = (*names, "kinetic_energy", "dissipation_rate")
         if route == "cd" and "tds" in physics:
