@@ -192,7 +192,9 @@ Replacement revision `aa063cefbda41b70fb05684053fb16883dcb2e71` passed [Source C
 
 The next candidate adds native phase cell maps and statistics, the editable tank lesson, equivalent-depth profiles and the atmospheric top boundary with independent liquid and gas face rates.
 
-Draft PR #23 is pinned at `3afc487443e709dedc065a3011a993956e21d128`. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53187595147) and the [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53187588354) passed. The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189075013) verified the exact candidate and is waiting for `kertser` in `preview-signing`. Section harmonic response and unloaded modes are subsequent local changes.
+Revision `3afc487443e709dedc065a3011a993956e21d128` passed [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53187595147) and the [Windows and Linux Manager package checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53187588354). The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189075013) published it after `kertser` approved. The canonical Preview is version `53189075013001`, expiring at `2027-01-08T19:39:08Z`. The signed manifest matches the exact revision and all four package targets.
+
+The next candidate adds section harmonic response with Rayleigh damping, unloaded modes and in-plane deformation, plus planar prestressed frequencies and linear buckling.
 
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
