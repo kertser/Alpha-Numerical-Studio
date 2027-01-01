@@ -2495,15 +2495,17 @@ def _pde_eq(n, ctx, d):
     out = {"Diffusion Coefficient": _pde_weighted(ctx, n.get("c")), "Reaction Coefficient": _pde_weighted(ctx, n.get("a")),
            "Time Derivative Coefficient": _pde_weighted(ctx, n.get("da"))}
     beta = [str(n.get(f"b{c}", "0")).strip() for c in "xyz"[:ctx.sdim]]
-    if any(b not in ("0", "") for b in beta):
-        out["Convection Coefficient"] = 1.0
+    out["Convection Coefficient"] = float(any(b not in ("0", "") for b in beta))
+    if out["Convection Coefficient"]:
         for i, b in enumerate(beta):
             out[f"Convection Velocity {i + 1}"] = _pde_weighted(ctx, b or "0")
     return out
 
 
 feature("pde.cfeq", "Coefficient Form PDE", "cfeq", "feature_domain", "domain", "material", _pde_eq, default=True,
-        props=[Prop("c", "Diffusion coefficient c:", default="1", section="Diffusion Coefficient"),
+        props=[Prop("scope", "Coefficients:", "choice", "background",
+                    choices=[("background", "Default coefficients"), ("domain_override", "Domain coefficients")]),
+               Prop("c", "Diffusion coefficient c:", default="1", section="Diffusion Coefficient"),
                Prop("a", "Absorption coefficient a:", default="0", section="Absorption Coefficient"),
                Prop("f", "Source term f:", default="1", section="Source Term"),
                Prop("da", "Damping or mass coefficient dₐ:", default="1", section="Damping or Mass Coefficient"),

@@ -129,3 +129,78 @@ def test_axisymmetric_source(tmp_path, axial):
             error = np.max(np.abs(sol.arrays(0)["u"]-expected))
             print("source error", error)
             assert error < 1e-6
+
+
+@pytest.mark.parametrize('dimension', ['2D', '2Daxi', '3D'])
+def test_coefficient_domains_keep_value_and_normal_flux_continuous(tmp_path, dimension):
+    with Service.blank(tmp_path/'coefficient-layers') as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        shape = 'block' if dimension == '3D' else 'rectangle'
+        depth = {'d': '10[mm]'} if dimension == '3D' else {}
+        left = a.insert(shape, x='10[mm]', w='20[mm]', h='10[mm]', **depth)
+        right = a.insert(shape, x='30[mm]', w='20[mm]', h='10[mm]', **depth)
+        a.insert('union', input=[left, right], interior=True)
+        a.prepare()
+        a.interface('pde')
+        a.interface('stationary')
+        coefficients = dict(c='1e-3[m^2/s]', a='0', f='0', da='1', bx='0', by='0')
+        if dimension == '3D':
+            coefficients['bz'] = '0'
+        a.assign('pde.cfeq', **coefficients)
+        outer = max(a.shape['entities']['domain'], key=lambda row: row['bounds'][3])['number']
+        layer = dict(coefficients, c='4e-3[m^2/s]')
+        override = a.edit('assign', build=a.shape['build'], kind='pde.cfeq', variant='domain_override',
+                          numbers=[outer], fields=layer)
+        constraints = []
+        for radius, value in ((.01, '0'), (.05, '1')):
+            edge, = [row['number'] for row in a.shape['entities']['boundary'] if
+                     np.allclose([row['bounds'][0], row['bounds'][3]], radius, atol=1e-8, rtol=0)]
+            constraints.append(a.assign('pde.dir', [edge], r=value))
+        a.size('1[mm]')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        source = job['result']['source']
+        addr = dict(version=1, project=service.project, run=job['run'], artifact=source['artifact'])
+        with solution_archive(service.artifact(addr), source) as sol:
+            r = sol.topo.nodes[:, 0]*sol.scale
+            assert set(sol.topo.bulk) == {1, 2}
+            low = np.minimum(r, .03)
+            high = np.maximum(r, .03)
+            if dimension == '2Daxi':
+                ref = 1000*np.log(low/.01)+250*np.log(high/.03)
+                ref /= 1000*np.log(3)+250*np.log(5/3)
+            else:
+                ref = (1000*(low-.01)+250*(high-.03))/25
+            u = sol.arrays(0)['u']
+            np.testing.assert_allclose(u, ref, atol=3e-5, rtol=0)
+        field, = job['result']['fields']
+        query = dict(run=job['run'], revision=job['revision'], artifact=source['artifact'],
+                     mesh=field['mesh'], field='u', checksum=field['hash'], name='u', derived=False)
+        z = .005 if dimension == '3D' else 0.
+        report = a.call('evaluate-analysis', spec=dict(kind='profile', source=query, count=3,
+                         start_m=[.029, .005, z], end_m=[.031, .005, z]))
+        inner, at, outer_value = [point['value'] for point in report['primary']['samples']]
+        flux_in = .001*(at-inner)
+        flux_out = .004*(outer_value-at)
+        if dimension == '2Daxi':
+            flux_in /= math.log(.030/.029)
+            flux_out /= math.log(.031/.030)
+        assert flux_in == pytest.approx(flux_out, rel=.003)
+        if dimension == '2Daxi':
+            for node in constraints:
+                a.edit('remove-input', node=node)
+            a.edit('change-study', study=view['study'], kind='time')
+            a.assign('pde.init', u0='1')
+            a.assign('pde.cfeq', **dict(coefficients, a='1[1/s]'))
+            a.edit('assign', node=override, build=a.shape['build'], kind='pde.cfeq', variant='domain_override',
+                   numbers=[outer], fields=dict(layer, a='2[1/s]', da='2'))
+            a.edit('configure-time', study=view['study'], interval='0.1[s]', outputs=3, substeps=10, bdf='2')
+            run = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+            assert run['result']['source']['mesh_hash'] == source['mesh_hash']
+            for index, sample in enumerate(run['result']['series'], 1):
+                stats = sample['statistics']['u']['u']
+                assert stats['maximum'] == pytest.approx(math.exp(-index*.1), rel=3e-4)
+                assert stats['minimum'] == pytest.approx(stats['maximum'], abs=3e-8)

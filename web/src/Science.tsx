@@ -1951,8 +1951,8 @@ export function Science({
                     </p>
                   </>
                 )}
-                {spec?.variants && (spec.kind !== 'optics.medium' || !form?.node) && (
-                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : spec.kind === 'optics.medium' ? 'Scope' :
+                {spec?.variants && (!form?.node || !['optics.medium', 'pde.cfeq'].includes(spec.kind)) && (
+                  <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : ['optics.medium', 'pde.cfeq'].includes(spec.kind) ? 'Scope' :
                     spec.kind === 'optics.detector' ? 'Measurement' : 'Formulation'}
                     stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
                     {spec.kind === 'tds.tp' && spec.variants.length === 1 ? (
@@ -2754,7 +2754,8 @@ export function Science({
                           >
                             <Expression
                               id={'input-' + p.key}
-                              label={'Value ' + p.key}
+                              label={spec.kind === 'pde.cfeq' && spec.variant === 'domain_override'
+                                ? p.label.replace(/:$/, '') : 'Value ' + p.key}
                               value={rendered[p.key] ?? inputs[p.key] ?? ''}
                               symbols={
                                 spec.kind.endsWith('size')

@@ -39,7 +39,7 @@ ROUTES = {
                 "Single electrolyte or one solid electrode coupled to one electrolyte in stationary Cartesian studies. Full stack heating adds both phases’ Joule losses and interface activation."),
     "pde": Route("Scalar coefficient form", (), ("pde.dir", "pde.flux"), ("u",),
                  "experiments/p3d/test_pde.py",
-                 "Dimensionless u, SI diffusion, absorption, source and convection. One domain."),
+                 "Dimensionless u with SI diffusion, absorption, source and convection on conforming domains."),
     "tds": Route("Advection–diffusion · SUPG or Galerkin", (), ("tds.conc", "tds.flux", "tds.sym", "tds.outflow"),
                  ("concentration",), "experiments/p3d/test_species.py",
                  "One species and domain, prescribed or computed velocity. First-order reactions require Galerkin."),

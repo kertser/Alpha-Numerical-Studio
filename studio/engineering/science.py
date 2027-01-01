@@ -113,6 +113,7 @@ VARIANTS = {
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
     "tds.esc": {"faraday": PROPS["tds.esc"], "nernst": ("nel", "cb")},
     "tds.reac": {"general": PROPS["tds.reac"], "conversion": ("k",)},
+    "pde.cfeq": {"background": PROPS["pde.cfeq"], "domain_override": PROPS["pde.cfeq"]},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
@@ -171,6 +172,8 @@ def variant_of(node):
         return node.get("angular")
     if node.kind == "optics.surfsrc":
         return "exitance" if node.get("power_kind") == "exitance" else node.get("angular", "normal")
+    if node.kind == "pde.cfeq":
+        return node.get("scope", "background")
     if node.kind == "optics.finish":
         return node.get("finish")
     if node.kind == "optics.detector":
@@ -333,7 +336,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     level = "boundary" if kind in (*BOUNDARY, "mesh.bl") else "domain" if kind in ("material", "local.size", *DOMAIN) else None
     if kind == "mp.nitf" and variant == "conjugate":
         level = "domain"
-    if kind == "optics.medium" and variant == "domain_override":
+    if kind in ("optics.medium", "pde.cfeq") and variant == "domain_override":
         level = "domain"
     if kind == "mesh.distribution":
         level = "boundary" if planar else "edge"
@@ -493,6 +496,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", conjugate="Conjugate heat transfer",
                           boussinesq="Boussinesq buoyancy · gravity " + ("−Y" if planar else "−Z"))
+        elif kind == "pde.cfeq":
+            labels = dict(nt.prop("scope").choices)
         elif kind == "tds.tp":
             labels = {"supg": "Streamline diffusion · SUPG", "galerkin": "Galerkin · ModelPDE",
                       "flow_supg": "Computed velocity · SUPG", "flow_galerkin": "Computed velocity · Galerkin",
@@ -518,7 +523,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         for key in options:
             spec = descriptor(kind, key, planar=planar, circuit=circuit, ke=ke)
             choice = dict(key=key, label=labels[key], fields=spec["fields"])
-            if kind in ("mp.nitf", "optics.medium"):
+            if kind in ("mp.nitf", "optics.medium", "pde.cfeq"):
                 choice["level"] = spec["level"]
             choices.append(choice)
         result.update(variant=selected, variants=choices)
@@ -1392,7 +1397,7 @@ def assign(state, model, scope, change, node):
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
     if model.component.get("sdim") in ("2D", "2Daxi"):
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
-    variant = change.variant or (variant_of(node) if node and kind in ("optics.medium", "optics.detector") else None)
+    variant = change.variant or (variant_of(node) if node and kind in ("optics.medium", "optics.detector", "pde.cfeq") else None)
     spec = descriptor(kind, variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
@@ -1576,7 +1581,11 @@ def assign(state, model, scope, change, node):
                                 and numbers.intersection(other.selection.entities) for other in ph.children),
                         "optical-medium-overlap")
                 node = node or builder.add_feature(model, ph, kind)
-        elif kind in INITIAL or kind in ("plate.lemm", "tds.tp", "pde.cfeq"):
+        elif kind == "pde.cfeq":
+            scope_kind = variant or "background"
+            require(not node or variant_of(node) == scope_kind, "pde-coefficient-scope")
+            node = ph.child(kind) if scope_kind == "background" else node or builder.add_feature(model, ph, kind)
+        elif kind in INITIAL or kind in ("plate.lemm", "tds.tp"):
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
@@ -1648,6 +1657,8 @@ def assign(state, model, scope, change, node):
                     if migration:
                         node.props.update(ux="0", uy="0", uz="0")
                     ph.props["stab"] = choice.endswith("supg")
+            elif kind == "pde.cfeq":
+                node.props["scope"] = choice
             elif kind == "spf.inlet":
                 if choice in ("normal", "field"):
                     node.props.update(type="velocity", spec=choice)
@@ -1709,7 +1720,7 @@ def assign(state, model, scope, change, node):
         if kind in ("local.size", "mesh.distribution"):
             sel.level = spec["level"]
         require(sel.level == spec["level"] and (not node.type.selection_locked or
-                kind in ("spf.wall", "optics.medium") and not node.meta.get("default")), "selection-locked")
+                kind in ("spf.wall", "optics.medium", "pde.cfeq") and not node.meta.get("default")), "selection-locked")
         bind_selection(node, scope, selected, change.repair_named or change.named)
     node.meta["configured"] = True
     return node
@@ -2305,7 +2316,7 @@ def apply(state, model, change, lookup):
         return definitions.define(model, node, change)
     if change.op == "remove-input":
         require(not node.meta.get("default"), "protected-node")
-        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS)
+        require(node.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "pde.cfeq", "material", *definitions.KINDS)
                 or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped", "mesh.bl"), "protected-node")
         parent = node.parent
         parent.remove(node)
@@ -2857,6 +2868,9 @@ def issues(state, model, refs=None):
         elif route == "acpr" or (route == "spf" and foam_study(model)):
             if not conforming_domains(scope):
                 problems.append("Join the fluid domains at conforming shared boundaries.")
+        elif route == "pde":
+            if not conforming_domains(scope):
+                problems.append("Join the PDE domains at conforming shared boundaries.")
         elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
                 and study and (study.child("study.stationary") or transient or route == "solid"
@@ -3312,11 +3326,16 @@ def issues(state, model, refs=None):
             if len(surfaces) < 2 and "cd.ncd" not in kinds:
                 problems.append("Set a counter electrode, electrolyte potential or current density.")
     elif route == "pde":
-        eq = comp.child("physics.pde").child("pde.cfeq")
-        if not eq.meta.get("configured"):
-            problems.append("Set coefficients in Coefficient Form PDE.")
-        elif transient and evaluate(model)[eq.tag]["da"]["si"] <= 0:
-            problems.append("Set a positive time derivative coefficient for a transient study.")
+        equations = [node for node in comp.child("physics.pde").children if node.kind == "pde.cfeq" and node.enabled]
+        default = next((node for node in equations if variant_of(node) == "background"), None)
+        if not default or not default.meta.get("configured"):
+            problems.append("Set the default coefficients in Coefficient Form PDE.")
+        if transient:
+            values = evaluate(model)
+            for node in equations:
+                if node.tag in values and values[node.tag]["da"]["si"] <= 0:
+                    issue("Set a positive time derivative coefficient for a transient study.",
+                          "pde-transient-coefficient", node=node, field="da")
         if not transient and "pde.dir" not in kinds:
             problems.append("Set a Dirichlet value on at least one face.")
     species = dissolved_species(model)
@@ -4145,7 +4164,7 @@ def inspect(state, model, db, revision):
                          emitting_domain=n.meta.get("emitting_domain"),
                          snapshot=material_snapshot(n) if n.kind == "material" else None,
                          variant=variant_of(n), fields=expressions(n), values=n.get("values") if n.kind == "material" else None,
-                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "material", *definitions.KINDS,
+                         evaluated=facts.get(n.tag), removable=not n.meta.get("default") and n.kind in (*BOUNDARY, *DOMAIN, "cd.er", "cir.resistor", "optics.medium", "optics.raysrc", "optics.regsrc", "pde.cfeq", "material", *definitions.KINDS,
                                                                         *COUPLINGS) or kind_of(n) in ("local.size", "mesh.distribution", "mesh.mapped", "mesh.bl")))
     configs = model.studies()[0].child("study.solvers") if model.studies() else None
     view["coupling"] = stationary_coupling(projected)

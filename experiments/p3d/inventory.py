@@ -589,6 +589,19 @@ def record_domain_flow_history(rows):
                               "and history checksums. The visual cursor reopens the selected archived field frame.")
 
 
+def record_pde_domain_coefficients(rows):
+    for key in ("node:physics.pde", "node:pde.cfeq", "feature:pde.cfeq", "node:study.time"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/science.py", "studio/core/physics.py", "web/src/Science.tsx"]
+        row["scientific"] += " and experiments/p3d/test_pde.py::test_coefficient_domains_keep_value_and_normal_flux_continuous"
+        row["interaction"] += " and experiments/p3d/design-review/pde-domains-input.png and pde-domains-profile.png"
+        row["limitation"] += (" Conforming planar, meridional and spatial ModelPDE regions can override the default "
+                              "diffusion, reaction, source, time derivative and convection coefficients on named or explicit domains. "
+                              "The scalar and diffusive flux are continuous in the manufactured layered controls. "
+                              "Meridional transient coefficients use the full radial weight. Coupled PDE systems and "
+                              "nonconforming interfaces remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3360,6 +3373,7 @@ def inventory(main, extended, baseline):
     record_species_conversion(ledger["rows"])
     record_tracer_conversion_lesson(ledger["rows"])
     record_domain_flow_history(ledger["rows"])
+    record_pde_domain_coefficients(ledger["rows"])
     return ledger
 
 
