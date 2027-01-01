@@ -48,20 +48,26 @@ def test_derivative():
     assert thermal.local_rate(sample([1]), 0) is None
     assert thermal.local_rate(sample([1, 1, 2]), 0) is None
     for dimension in ("2D", "2Daxi", "3D"):
-        assert ("time" in science.study_options(["spf", "ht"], dimension)) == (dimension == "3D")
+        assert "time" in science.study_options(["spf", "ht"], dimension)
 
 
-@pytest.mark.parametrize("buoyant", [False, True])
-def test_startup(tmp_path, buoyant):
+@pytest.mark.parametrize(("buoyant", "dimension"), [(False, "3D"), (True, "3D"), (False, "2D"), (False, "2Daxi")])
+def test_startup(tmp_path, buoyant, dimension):
     path = tmp_path/"channel"
     with Service.blank(path) as service:
         a = Author(service)
+        a.edit("component", dimension=dimension)
         a.interface("spf")
         if buoyant:
             a.edit("configure-flow", formulation="stokes")
         a.interface("ht")
         a.interface("mp.nitf")
-        a.insert("block", w="10[mm]" if buoyant else "40[mm]", d="10[mm]", h="40[mm]" if buoyant else "10[mm]")
+        if dimension == "3D":
+            a.insert("block", w="10[mm]" if buoyant else "40[mm]", d="10[mm]", h="40[mm]" if buoyant else "10[mm]")
+        elif dimension == "2Daxi":
+            a.insert("rectangle", x="5[mm]", w="10[mm]", h="40[mm]")
+        else:
+            a.insert("rectangle", w="40[mm]", h="10[mm]")
         a.prepare()
         a.interface("time")
         if buoyant:
@@ -69,11 +75,12 @@ def test_startup(tmp_path, buoyant):
         a.assign("material", [1], rho="1000", mu="0.01", Cp="1000", k="10",
                  **({"alpha": "1e-4[1/K]"} if buoyant else {}))
         faces = a.shape["entities"]["boundary"]
-        axis = 2 if buoyant else 0
+        axis = 2 if buoyant else 1 if dimension == "2Daxi" else 0
         inlet, = [i["number"] for i in faces if abs(i["bounds"][axis+3]) < 1e-9]
         outlet, = [i["number"] for i in faces if abs(i["bounds"][axis]-.04) < 1e-9]
         sides = [i["number"] for i in faces if i["number"] not in (inlet, outlet)]
-        a.assign("spf.init", ux="0" if buoyant else ".001", uy="0", uz=".001" if buoyant else "0", p0="1")
+        velocity = {"u"+"xyz"[i]: ".001" if i == axis else "0" for i in range(3 if dimension == "3D" else 2)}
+        a.assign("spf.init", **velocity, p0="1")
         a.assign("spf.inlet", [inlet], U0=".001")
         a.assign("spf.outlet", [outlet], p0="1[Pa]")
         a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=sides, variant="slip")
@@ -81,7 +88,7 @@ def test_startup(tmp_path, buoyant):
         if not buoyant:
             a.assign("ht.temperature", [inlet], T0="300[K]")
         a.assign("ht.source", [1], Q0="1e5[W/m^3]")
-        a.size("5[mm]")
+        a.size("5[mm]" if dimension == "3D" else "2[mm]")
         a.edit("configure-time", study=a.science()["study"], interval="5[s]", outputs=6, substeps=5, bdf="2")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
@@ -89,17 +96,17 @@ def test_startup(tmp_path, buoyant):
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
     with Service(path) as service:
         a = Author(service)
-        verify_startup(a, a.call("run", run=job["run"]), buoyant)
+        verify_startup(a, a.call("run", run=job["run"]), buoyant, dimension)
 
 
-def verify_startup(a, job, buoyant):
+def verify_startup(a, job, buoyant, dimension="3D"):
     rows = job["result"]["series"]
     assert len(rows) == 6
     for index, row in enumerate(rows):
         t = (index+1)*5
         assert row["source"]["quantity"]["time_s"] == t
         stats = row["statistics"]
-        velocity = stats["velocity"]["z" if buoyant else "x"]
+        velocity = stats["velocity"]["z" if buoyant else "y" if dimension == "2Daxi" else "x"]
         for key in ("minimum", "maximum"):
             assert velocity[key] == pytest.approx(.001, abs=1e-9)
         if buoyant:
@@ -119,7 +126,7 @@ def verify_startup(a, job, buoyant):
             src = dict(run=job["run"], revision=job["revision"], artifact=row["source"]["artifact"],
                        name=name, field=name, checksum=f["hash"], mesh=f["mesh"], frame=index, derived=True)
             rates[name] = a.call("evaluate-analysis", spec=dict(kind="integral", source=src, level="domain",
-                                                               entities=[], revolved=False))["mean"]
+                                                               entities=[], revolved=dimension == "2Daxi"))["mean"]
         assert rates["local_temperature_rate"] == pytest.approx(derivative, abs=.001)
         assert rates["advective_rate"] == pytest.approx(outlet_rise/40, abs=.0001)
         assert rates["material_temperature_rate"] == pytest.approx(rates["local_temperature_rate"] + rates["advective_rate"])

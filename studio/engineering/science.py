@@ -971,7 +971,7 @@ def transient_pair(interfaces, dimension):
     pair = set(interfaces)
     if pair == {"spf", "tds"}:
         return dimension in ("2D", "3D")
-    return pair == {"ec", "ht"} or dimension == "3D" and pair in ({"spf", "ht"}, {"solid", "ht"})
+    return pair in ({"ec", "ht"}, {"spf", "ht"}) or dimension == "3D" and pair == {"solid", "ht"}
 
 
 def monitor_field(model):
@@ -1116,7 +1116,7 @@ def section_migration(comp):
 AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
 
 
-# One set of stationary pairs for planar and meridional sections.
+# Interface pairs for planar and meridional sections.
 # Only the indicated couplings are meaningful for each pair.
 SECTION_PAIRS = {
     frozenset(("cd", "tds")): None,
@@ -1139,16 +1139,17 @@ def add_interface(model, kind):
         require(not any(n.kind in MIGRATION_EXCLUDED and n.meta.get("assignment")
                         for n in model.component.walk()), "migration-boundaries-required")
     pair = frozenset(active)
-    coupled = (len(active) == 1 and pair.union([kind]) in SECTION_PAIRS or
-               pair in SECTION_PAIRS and kind in ("stationary", SECTION_PAIRS[pair])
-               or pair == {"ec", "ht"} and kind == "time")
-    if model.component.get("sdim") == "2Daxi":
+    dimension = model.component.get("sdim")
+    coupled = (len(active) == 1 and pair.union([kind]) in SECTION_PAIRS or pair in SECTION_PAIRS
+               and (kind in ("stationary", SECTION_PAIRS[pair])
+                    or kind == "time" and transient_pair(active, dimension)))
+    if dimension == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active == ["acpr"] and kind == "freq")
                 or (active in (["ht"], ["pde"], ["tds"], ["spf"]) and kind == "time"),
                 "unsupported-axisymmetric-interface")
-    elif model.component.get("sdim") == "2D":
+    elif dimension == "2D":
         require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
@@ -1970,7 +1971,8 @@ def study_alternatives(model, scope):
         return []
     if ("cd" in active or "cir" in active or comp.child("definitions").child("dg.pnmv")
             or "spf" in active and (turbulent(comp)
-                                    or dimension == "2D" and "tds" not in active and current == "stationary")):
+                                    or dimension == "2D" and not {"tds", "ht"}.intersection(active)
+                                    and current == "stationary")):
         return []
     target = "stationary" if current == "time" else "time"
     option = dict(kind=target)
@@ -3362,7 +3364,7 @@ def issues(state, model, refs=None):
             elif evaluate(model)[terminals[0].tag]["V0"]["si"] != 1:
                 problems.append("Set the capacitance terminal to 1 V")
     if flow:
-        if transient and comp.get("sdim") == "2D" and not foam_study(model) and not species:
+        if transient and comp.get("sdim") == "2D" and not foam_study(model) and not species and not h:
             issue("Select OpenFOAM for standalone planar transient flow or switch Study to Stationary.",
                   "transient-openfoam-required", node=study)
         from studio.core.sif import flow_axis
@@ -3548,19 +3550,22 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
     for kind, entry in physics.PHYSICS.items():
         # The established Joule route has its own qualification and domain scope.
         route = None if kind == "ec" and "ht" in active else formulations.ROUTES.get(kind)
-        shared_species = kind in ("spf", "tds") and set(active) | {kind} == {"spf", "tds"} and not axial
+        pair = set(active) | {kind}
+        shared_species = kind in ("spf", "tds") and pair == {"spf", "tds"} and not axial
+        convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
-                   "Elmer / OpenFOAM Foundation" if kind == "spf" and not shared_species
+                   "Elmer / OpenFOAM Foundation" if kind == "spf" and not (shared_species or convection)
                    else "Elmer" if kind in INTERFACES else None,
                    features=list(feature_index(kind, planar)) if kind in INTERFACES else [],
                    material=list(route.material) if route else [],
                    formulation=("Laminar, Stokes or RANS k-epsilon" if planar and kind == "spf"
                                 else route.formulation if route else None),
-                   description=("Laminar or Stokes flow supplies velocity for dissolved species in a stationary or time-dependent Elmer study." if kind == "spf" and shared_species else
+                   description=("Laminar or Stokes flow transports heat in a stationary or time-dependent Elmer study." if kind == "spf" and convection else
+                                "Laminar or Stokes flow supplies velocity for dissolved species in a stationary or time-dependent Elmer study." if kind == "spf" and shared_species else
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
@@ -3577,7 +3582,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
                    backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
-                   description="Computed convection by a stationary laminar or Stokes velocity." if planar and key == "mp.nitf" else description,
+                   description="Laminar or Stokes flow transports heat in one fluid domain." if planar and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
                           "Requires interfaces" if compatible else "Incompatible")
@@ -3752,13 +3757,13 @@ def inspect(state, model, db, revision):
         if planar and timed and interfaces == ["tds"] and supports_shared_species_flow(model):
             available += ("spf",)
         if timed and interfaces == ["ht"] and not comp.child("physics.ht").child("ht.fluid"):
-            available += ("ec",) if planar else ("ec", "spf")
+            available += ("ec", "spf")
             if comp.get("sdim") == "3D":
                 available += ("solid",)
         if timed and interfaces == ["solid"] and comp.get("sdim") == "3D" and not finite:
             available += ("ht",)
-        if timed and interfaces == ["spf"] and not planar and not turbulent(comp):
-            available += ("ht", "tds")
+        if timed and interfaces == ["spf"] and not (turbulent(comp) or foam_study(model)):
+            available += ("ht",) if axial else ("ht", "tds")
         if timed and interfaces == ["tds"] and not planar:
             available += ("spf",)
         if (timed or planar) and interfaces == ["tds", "tds"] and supports_shared_species_flow(model):
@@ -3849,9 +3854,11 @@ def inspect(state, model, db, revision):
                 view["formulations"][entry["kind"]].update(restriction=rule)
     if planar and set(interfaces) == {"ht", "spf"}:
         for entry in view["physics"]:
-            if entry["kind"] == "spf":
-                entry.update(backend="Elmer", studies=["stationary"], formulation="Laminar or Stokes flow",
-                             description="Stationary single fluid with computed heat convection.")
+            if entry["kind"] in ("spf", "ht", "mp.nitf"):
+                entry.update(studies=["stationary", "time"])
+                if entry["kind"] == "spf":
+                    entry.update(backend="Elmer", formulation="Laminar or Stokes flow",
+                                 description="Computed heat convection in one fluid domain.")
     if len(interfaces) == 2 and set(interfaces) == {"spf", "tds"}:
         rule = ("One species advected by " + ("stationary " if axial else "") +
                 "laminar or Stokes flow. Choose computed velocity in Transport Properties.")

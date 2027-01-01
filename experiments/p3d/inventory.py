@@ -714,6 +714,16 @@ def record_transient_flow_heat(rows):
                 row["implementation"].append(item)
 
 
+def record_transient_section_heat(rows):
+    for key in ("node:physics.ht", "node:physics.spf", "node:mp.nitf", "node:study.time"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Transient nonisothermal flow uses 3D Elmer with laminar or Stokes velocity.",
+            "Transient forced convection uses planar, axisymmetric or 3D Elmer with laminar or Stokes velocity "
+            "in one fluid domain. Boussinesq buoyancy and fluid-solid conjugate heat use the 3D routes.")
+        row["interaction"] += " and experiments/p3d/design-review/transient-planar-heat-convection.png"
+
+
 def record_probe_histories(rows):
     for key in ("node:probe.point", "node:results.datasets"):
         row = rows[key]
@@ -2978,6 +2988,7 @@ def inventory(main, extended, baseline):
     record_probe_histories(ledger["rows"])
     record_temporal_field(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])
+    record_transient_section_heat(ledger["rows"])
     record_study_change(ledger["rows"])
     record_flow_species(ledger["rows"])
     record_domain_monitor(ledger["rows"])
