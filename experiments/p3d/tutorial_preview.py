@@ -6,6 +6,22 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "tank-release":
+        from matplotlib.collections import PolyCollection
+
+        with np.load(solution/"cells.npz") as cells:
+            xy = cells["points_m"][cells["hexahedra"][:, :4], :2]
+            alpha = cells["liquid_fraction"]
+        figure = Figure(figsize=(2, 1.04), dpi=120, facecolor="#edf2f6")
+        axes = figure.add_axes([.02, .26, .96, .72])
+        plot = PolyCollection(xy, cmap="viridis", edgecolors="face", linewidths=.15)
+        plot.set_array(alpha)
+        plot.set_clim(0, 1)
+        axes.add_collection(plot)
+        axes.autoscale_view()
+        axes.set(aspect="equal")
+        axes.set_axis_off()
+        return save(figure, plot, 0., 1., "Liquid fraction · 150 ms", destination / f"{key}.png")
     if key == "conjugate-plate":
         import pyvista as pv
         from matplotlib.collections import PolyCollection

@@ -428,6 +428,16 @@ def record_free_surface_tank(rows):
                           "can map the fraction over a window of retained native cell outputs.")
 
 
+def record_tank_release_lesson(rows):
+    row = rows["file:tools/dev_manager.py"]
+    row["implementation"] = list(dict.fromkeys([*row["implementation"], "tools/tutorial_models.py"]))
+    row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_free_surface_tank"
+    row["interaction"] += " and experiments/p3d/design-review/tank-release-gallery.png and tank-release-tutorial.png"
+    row["limitation"] += (" The editable water-release lesson checks the liquid area and centroid through 150 ms. "
+                          "A full-width fill uses the same mesh to check hydrostatic pressure. "
+                          "The Manager thumbnail comes from the exact native cell archive.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3186,6 +3196,7 @@ def inventory(main, extended, baseline):
     record_interpolated_temperature(ledger["rows"])
     record_step_conjugate_geometry(ledger["rows"])
     record_thermoviscous_flow(ledger["rows"])
+    record_tank_release_lesson(ledger["rows"])
     return ledger
 
 

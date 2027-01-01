@@ -18,6 +18,25 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "tank-release": Tutorial(
+        "Sudden water release in a test tank", "Laminar Flow · Two Phases", "Time Dependent", 15,
+        "Follow the early motion of a released water column in a closed rectangular test tank. "
+        "The planar model represents a section of uniform depth. OpenFOAM Foundation 14 follows "
+        "water and air under gravity with no-slip walls.",
+        "After 150 ms the centre of the liquid is about 98 mm from the left wall and 33 mm above the bottom. "
+        "The volume per unit depth stays close to 0.0144 m². A full-width initial fill remains horizontal "
+        "and gives a pressure difference of about 490.5 Pa over 50 mm of water.",
+        ("Inspect the 320 by 160 mm tank section. In Materials check the water density and viscosity.",
+         "Open Study → Solver settings. Check the 120 by 120 mm initial fill, gravity of 9.81 m/s² "
+         "and gas properties. The mesh uses 10 mm cells and the time step is 1 ms.",
+         "Solve through 150 ms. In Results open Free-surface results. Read the final liquid centroid and "
+         "export the phase history. Compare the liquid volume per unit depth with the initial value.",
+         "Choose the 90 ms output. In Cell calculations evaluate alpha and rho. Map the original cell "
+         "fractions and compare the integrated alpha with the volume history at the same time.",
+         "Change the initial liquid width to 320 mm in Solver settings. Solve on the same mesh. "
+         "At x = 160 mm, use a pressure profile from y = 25 to 75 mm to check the hydrostatic pressure change."),
+        "tank-release", "Intermediate", "Engineering tutorials",
+    ),
     "sleeve-pulse": Tutorial(
         "Axial pulse in a compliant sleeve", "Solid Mechanics", "Time Dependent · Axisymmetric", 14,
         "Estimate when a brief axial load reaches a sensor halfway along a compliant protective sleeve. "
@@ -1126,7 +1145,7 @@ TOPICS = {
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket"),
+                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer"),
@@ -1174,6 +1193,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "tank-release": ("spf", .320, .160, None),
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
         "gel-cassette": ("tds", .009, .0026, None),
@@ -1801,7 +1821,7 @@ def author(service, key):
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time",
-                            "sleeve-pulse": "time"}.get(key, "stationary"))
+                            "sleeve-pulse": "time", "tank-release": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
@@ -1982,6 +2002,13 @@ def author(service, key):
         assign("tds.conc", upper, c0="tracer")
         assign("tds.conc", [n for n in left if n not in upper], c0="0")
         assign("tds.outflow", right)
+    elif key == "tank-release":
+        named(assign("material", [1], rho="1000[kg/m^3]", mu="0.001[Pa*s]"), "Water")
+        edit("flow-backend", study=study, backend="openfoam", version="14", processes=1, cell_size_m=.010,
+             numerics=dict(linear_tolerance=1e-9, linear_iterations=500, pressure_correctors=3),
+             free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
+                               gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
+        edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
     elif key == "sleeve-pulse":
         named(assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]"), "Illustrative compliant sleeve")
         named(assign("solid.fixed", left), "Fixed sleeve base")
@@ -2410,7 +2437,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif key == "gel-cassette":
         assign("mesh.size", [], hmax="0.25[mm]", hmin="0.125[mm]", hcurve="0.2")
-    elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
+    elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
                 "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)

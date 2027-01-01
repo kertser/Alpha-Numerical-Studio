@@ -566,17 +566,13 @@ def test_rans(tmp_path, version, closure):
 @pytest.mark.parametrize('collapse', (False, True), ids=('hydrostatic', 'collapse'))
 def test_foundation_free_surface_tank(tmp_path, collapse):
     from studio.engineering import foam
+    from tools.tutorial_models import author
 
     if '14' not in foam.choices():
         pytest.skip('OpenFOAM Foundation 14 is not installed')
     with Service.blank(tmp_path/'two-phase-tank') as service:
+        author(service, 'tank-release')
         a = Author(service)
-        a.edit('component', dimension='2D')
-        a.insert('rectangle', w='320[mm]', h='160[mm]')
-        a.prepare()
-        a.interface('spf')
-        a.interface('time')
-        a.assign('material', [1], rho='1000[kg/m^3]', mu='.001[Pa*s]')
         study = a.science()['study']
         width = .12 if collapse else .32
         tank = dict(liquid_width=width, liquid_height=.12, gas_density=1.2,
@@ -586,8 +582,8 @@ def test_foundation_free_surface_tank(tmp_path, collapse):
                        free_surface=tank)
         with pytest.raises(Error, match='free-surface-foundation'):
             a.edit('flow-backend', **options, version='13')
-        a.edit('flow-backend', **options, version='14')
-        a.edit('configure-time', study=study, interval='30[ms]', outputs=5, substeps=30, bdf='1')
+        if not collapse:
+            a.edit('flow-backend', **options, version='14')
         assert not a.science()['diagnostics'], a.science()['diagnostics']
         job = run_job(a, 'solve-foam', study=study)
         result = job['result']
