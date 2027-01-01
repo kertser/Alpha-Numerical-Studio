@@ -953,6 +953,7 @@ def sync_modes(model):
         require(step.get("analysis") == "modal", "unloaded-plate-required")
     else:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
+        require(model.component.get("sdim") == "3D" or step.get("analysis") == "modal", "unloaded-section-required")
     shift = step.meta.get("shift", "0[Hz]")
     hz, _ = definitions.scalar(declared(shift, "Hz"), modeling.parameters(model), "Hz", "shift")
     require(hz >= 0, "negative-frequency")
@@ -1152,6 +1153,7 @@ def add_interface(model, kind):
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["acpr"], ["solid"]) and kind == "freq")
+                or (active == ["solid"] and kind == "eigen")
                 or (kind == "spf" and active == ["tds", "tds"])
                 or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"], ["solid"]) or transient_pair(active, dimension))),
                 "unsupported-axisymmetric-interface")
@@ -1165,7 +1167,7 @@ def add_interface(model, kind):
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "spf" and active == ["tds", "tds"])
                 or (kind in ("stationary", "time") and set(active) == {"spf", "tds"})
-                or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
+                or (kind == "eigen" and active in (["plate"], ["solid"])), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
     if kind in INTERFACES and model.component.child("physics.ht") and model.component.child("physics.ht").child("ht.fluid"):
@@ -2997,13 +2999,15 @@ def issues(state, model, refs=None):
                   "structural-time-excitation", node=study, field="sine_frequency")
         if "solid.damp" in kinds and not (harmonic or transient):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
+        axis_symmetry = False
+        if comp.get("sdim") == "2Daxi" and (harmonic or transient or modal):
+            edges = symmetry_axis_edges(scope)
+            axis_symmetry = all(set(n.selection.entities) <= edges for n in solid.children
+                                if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment"))
         if harmonic or transient:
             allowed = {"solid.damp", "solid.fixed", "solid.bload"}
-            if comp.get("sdim") == "2Daxi":
-                edges = symmetry_axis_edges(scope)
-                if all(set(n.selection.entities) <= edges for n in solid.children
-                       if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment")):
-                    allowed.add("solid.symmetry")
+            if axis_symmetry:
+                allowed.add("solid.symmetry")
             if expansion:
                 if {kind for kind in kinds if kind.startswith("solid.")} - allowed:
                     problems.append("Use fixed constraints with optional structural boundary loads and Rayleigh damping for transient thermal expansion.")
@@ -3076,8 +3080,13 @@ def issues(state, model, refs=None):
             problems.append("Set a fixed constraint or constrain translations and rotations with prescribed displacements.")
         if modal:
             if modal.get("analysis") == "modal":
-                if kinds - {"material", "solid.fixed"}:
-                    problems.append("Unloaded modes support fixed faces only. Remove loads or choose a loaded analysis.")
+                supports = {"material", "solid.fixed"}
+                if axis_symmetry:
+                    supports.add("solid.symmetry")
+                if kinds - supports:
+                    problems.append("Use fixed supports and zero external loads for unloaded modes."
+                                    if comp.get("sdim") != "3D" else
+                                    "Unloaded modes support fixed faces only. Remove loads or choose a loaded analysis.")
             else:
                 if kinds - {"material", "solid.fixed", "solid.bload"}:
                     problems.append("Use fixed faces and boundary loads for this analysis.")
@@ -3549,7 +3558,7 @@ def study_options(interfaces, dimension, finite=False):
         options.append("time")
     if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (active == {"solid"} and not finite):
         options.append("freq")
-    if active == {"plate"} or active == {"solid"} and dimension == "3D" and not finite:
+    if active == {"plate"} or active == {"solid"} and not finite:
         options.append("eigen")
     return options
 
@@ -3590,7 +3599,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary", "time", "freq"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
                    "Elmer / OpenFOAM Foundation" if kind == "spf" and not (shared_species or convection)

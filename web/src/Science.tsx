@@ -672,6 +672,8 @@ const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].i
 
 function ModeSettings({
   plate,
+  section,
+  axial,
   study,
   settings,
   locked,
@@ -679,10 +681,13 @@ function ModeSettings({
   commit,
 }: Pick<Props, 'dirty' | 'commit' | 'locked'> & {
   plate: boolean
+  section: boolean
+  axial: boolean
   study: string
   settings: NonNullable<Info['eigen']>
 }) {
-  const [analysis, setAnalysis] = useState(settings.analysis)
+  const [draftAnalysis, setAnalysis] = useState(settings.analysis)
+  const analysis = plate || section ? 'modal' : draftAnalysis
   return (
     <form
       className="scienceFields"
@@ -700,8 +705,9 @@ function ModeSettings({
       }}
     >
       <fieldset className="engineering-form" disabled={locked}>
-        <legend>{plate ? 'Plate modes · unloaded' : 'Structural modes · fixed supports'}</legend>
-        {!plate && (
+        <legend>{plate ? 'Plate modes · unloaded' : section ? 'Section modes · unloaded' : 'Structural modes · fixed supports'}</legend>
+        {axial && <p>Axisymmetric modes are uniform around the axis.</p>}
+        {!plate && !section && (
           <EngineeringField label="Analysis">
             <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
               <option value="modal">Unloaded eigenfrequency</option>
@@ -3128,6 +3134,8 @@ export function Science({
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
                     plate={info.route === 'plate'}
+                    section={planar && info.route === 'solid'}
+                    axial={axial}
                     key={JSON.stringify(info.eigen)}
                     study={info.study}
                     settings={info.eigen}

@@ -1948,8 +1948,8 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
 def shape_field(frame):
     """The displacement source is independent of the scalar used for coloring."""
     for item in frame.get("fields", ()):
-        if ((item["dimension"] == 3 and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
-                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "displacement"))):
+        if ((item["dimension"] in (2, 3) and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
+                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode"))):
             return item
 
 
@@ -1957,7 +1957,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
     """Project only display coordinates, using the sealed vector on the same mesh."""
     with verified_array(cmd, result, blob) as (sol, record, values, _):
         plate = record["name"] in ("deflection", "plate_mode")
-        section = sol.sdim == 2 and record["name"] == "displacement"
+        section = sol.sdim == 2 and not plate
         require(not sol.moving and sol.sdim == (2 if plate or section else 3) and len(xyz) == len(values),
                 "deformation-unavailable")
         if plate:

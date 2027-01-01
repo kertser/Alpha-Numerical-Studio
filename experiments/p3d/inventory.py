@@ -460,6 +460,18 @@ def record_harmonic_sections(rows):
                               "and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution.")
 
 
+def record_section_modes(rows):
+    for key in ("node:study.eigen", "node:physics.solid"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/fields.py",
+                                                   "web/src/PlotControls.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_modal.py::test_section_modes"
+        row["interaction"] += " and experiments/p3d/design-review/section-modes.png"
+        row["limitation"] += (" Fixed planar and axisymmetric sections support unloaded modes. The latter are uniform "
+                              "around the axis. Saved modal and harmonic vectors in both geometries support in-plane deformation, "
+                              "with the original field values and arbitrary mode normalization retained.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3220,6 +3232,7 @@ def inventory(main, extended, baseline):
     record_thermoviscous_flow(ledger["rows"])
     record_tank_release_lesson(ledger["rows"])
     record_harmonic_sections(ledger["rows"])
+    record_section_modes(ledger["rows"])
     return ledger
 
 

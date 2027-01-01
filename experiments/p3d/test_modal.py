@@ -66,6 +66,70 @@ def test_cantilever(tmp_path):
             assert row["source"]["field_hash"].encode() in packet
 
 
+@pytest.mark.parametrize('dimension', ('2D', '2Daxi'))
+def test_section_modes(tmp_path, dimension):
+    project = tmp_path/'section-modes'
+    radius, length, speed = .02, .4, 50.
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        a.insert('rectangle', w='20[mm]', h='400[mm]')
+        a.prepare()
+        a.interface('solid')
+        a.interface('stationary')
+        faces = a.shape['entities']['boundary']
+
+        def edge(axis):
+            boundary, = [row['number'] for row in faces
+                         if all(abs(row['bounds'][i]) < 1e-9 for i in (axis, axis+3))]
+            return boundary
+
+        a.assign('material', [1], E='2.5[MPa]', nu='0', rho='1000[kg/m^3]')
+        a.assign('solid.fixed', [edge(1)])
+        if dimension == '2Daxi':
+            a.assign('solid.symmetry', [edge(0)])
+        else:
+            a.edit('configure-solid', kinematics='plane-stress')
+        a.size('8[mm]')
+        study = a.science()['study']
+        a.edit('change-study', study=study, kind='eigen')
+        with pytest.raises(Error, match='unloaded-section-required'):
+            a.edit('configure-eigen', study=study, modes=2, shift='0[Hz]', analysis='buckling')
+        a.edit('configure-eigen', study=study, modes=2, shift='0[Hz]')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        job = run_job(a, 'compute', study=study, mesh=mesh['run'])
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call('run', run=job['run'])['result']
+        series = result['series']
+        frequencies = [row['source']['quantity']['frequency_Hz'] for row in series]
+        if dimension == '2Daxi':
+            assert frequencies == pytest.approx([speed/4/length, 3*speed/4/length], rel=1e-3)
+        else:
+            expected = np.array([1.875104, 4.694091])**2 * (speed*radius/np.sqrt(12))/(2*np.pi*length**2)
+            assert frequencies == pytest.approx(expected, rel=.02)
+        for i, row in enumerate(series):
+            field, = row['fields']
+            source = row['source']
+            assert field['axes'] == dict(mode=i+1, frequency_Hz=frequencies[i])
+            addr = dict(run=job['run'], revision=job['revision'], artifact=source['artifact'])
+            packet = render_data(service, Scene(version=1, project=service.project, op='scene', frame=i, **addr))
+            assert source['field_hash'].encode() in packet
+            deformed = render_data(service, Scene(version=1, project=service.project, op='scene', frame=i,
+                                   deformation=dict(scale='auto', outline=True), **addr))
+            assert b'deformationFactor' in deformed and source['field_hash'].encode() in deformed
+            query = dict(**addr, mesh=field['mesh'], field='mode_shape', checksum=field['hash'], frame=i,
+                         name='y' if dimension == '2Daxi' else 'x', derived=False)
+            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=query, count=3,
+                             start_m=[radius/2, 0., 0.], end_m=[radius/2, length, 0.]))
+            clamped, mid, tip = [point['value'] for point in profile['primary']['samples']]
+            assert abs(clamped) < abs(tip)*1e-10
+            if dimension == '2Daxi':
+                assert mid/tip == pytest.approx((-1)**i/np.sqrt(2), rel=1e-3)
+
+
 def test_loaded(tmp_path):
     with Service.blank(tmp_path/"column") as service:
         a = Author(service)

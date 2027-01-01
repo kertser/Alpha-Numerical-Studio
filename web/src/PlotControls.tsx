@@ -539,9 +539,9 @@ export function PlotControls({
                       Reference outline
                     </label>
                     <button type="submit">Apply shape</button>
-                    {planar && <small>{manifest?.deformationField === 'displacement'
-                      ? 'In-plane deformation · probes and integrals use the reference mesh.'
-                      : 'Plate midsurface · only transverse displacement is shown.'}</small>}
+                    {planar && <small>{manifest?.deformationField === 'deflection' || manifest?.deformationField === 'plate_mode'
+                      ? 'Plate midsurface · transverse displacement'
+                      : 'In-plane deformation · probes and integrals use the reference mesh.'}</small>}
                     {manifest && (
                       <output>
                         {short(manifest.deformationFactor ?? 0)}×{' '}

@@ -659,8 +659,9 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
+    const bendsPlate = scene?.m.deformation && (scene.m.deformationField === 'deflection' || scene.m.deformationField === 'plate_mode')
     const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && scene.m.fluidDomain === undefined && scene.m.domain3D === undefined &&
-      (!scene.m.deformation || scene.m.deformationField === 'displacement') ? 'XY' : 'Iso') : g.orient
+      !bendsPlate ? 'XY' : 'Iso') : g.orient
     if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
         orient
