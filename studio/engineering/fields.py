@@ -940,7 +940,7 @@ def conduction_catalogue(result, blob, seal):
     if result.get("convergence") != "converged" or source.get("quantity", {}).get("field") != "T":
         return
     base = next((field for field in result.get("fields", ())
-                 if field["name"] == "temperature" and field["dimension"] == 3
+                 if field["name"] == "temperature" and field["dimension"] in (2, 3)
                  and 1 <= len(field["regions"]) <= thermal.MAX_BALANCE_DOMAINS), None)
     if base is None:
         return

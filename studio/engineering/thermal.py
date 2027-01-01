@@ -61,11 +61,15 @@ def conductivity_law(block, material_constant):
         return "constant", value
     if (table := temperature_property_table(block, key)) is not None:
         return "temperature_table", table
-    tensor = re.search(r"(?im)^[ \t]*Heat Conductivity\(3,3\) = Real ([0-9.eE+ \t-]+)\r?$", block)
-    if tensor is None or len(numbers := tensor[1].split()) != 9:
+    tensor = re.search(r"(?im)^[ \t]*Heat Conductivity\(([23]),\1\) = Real ([0-9.eE+ \t-]+)\r?$", block)
+    if tensor is None:
+        return
+    dimension = int(tensor[1])
+    numbers = tensor[2].split()
+    if len(numbers) != dimension**2:
         return
     try:
-        matrix = np.array(list(map(float, numbers))).reshape(3, 3)
+        matrix = np.array(list(map(float, numbers))).reshape(dimension, dimension)
     except ValueError:
         return
     scale = np.max(np.abs(matrix))
@@ -82,28 +86,40 @@ MAX_BALANCE_DOMAINS = 16
 
 
 def conduction_balance(sol, temperature, coefficients):
-    """Integrate Fourier heat flow on each side using the owning tetrahedron."""
+    """Integrate Fourier heat flow on each side using the owning simplex."""
     from . import quadrature
 
-    if (sol.kind != "study.stationary" or sol.sdim != 3 or sol.moving
+    if (sol.kind != "study.stationary" or sol.sdim not in (2, 3) or sol.moving
             or not 1 <= len(coefficients) <= MAX_BALANCE_DOMAINS or any(law is None for law in coefficients.values())):
         return
     sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
-    xyz = sol.topo.nodes*sol.scale
+    xyz = sol.topo.nodes[:, :sol.sdim]*sol.scale
+    section = sol.sdim == 2
+    revolved = section and bool(sol.meta.get("axi"))
+    if revolved and np.any(xyz[:, 0] < 0):
+        return
+    planar = section and not revolved
+    scale = "W_per_m" if planar else "W"
+    measure = "length_m" if planar else "area_m2"
+    method = quadrature.exterior_edges if section else quadrature.exterior_faces
     totals = defaultdict(float)
     interface = defaultdict(float)
     boundaries = []
-    for (domain, boundary, neighbor), (triangles, tetrahedra) in sorted(sides.items()):
-        faces = [(kind, np.asarray(rows)) for kind, rows in triangles.items()]
-        owners = [(kind, np.asarray(list(rows.values()))) for kind, rows in tetrahedra.items()]
-        area = outward = 0.
+    for (domain, boundary, neighbor), (boundary_cells, incident_cells) in sorted(sides.items()):
+        faces = [(kind, np.asarray(rows)) for kind, rows in boundary_cells.items()]
+        owners = [(kind, np.asarray(list(rows.values()))) for kind, rows in incident_cells.items()]
+        size = outward = 0.
         law, conductivity = coefficients[domain]
+        if law == "tensor" and conductivity.shape != (sol.sdim, sol.sdim):
+            return
 
-        def accumulate(ids, weights, shape, _at, normals, gradient):
-            nonlocal area, outward
-            area += float(np.sum(np.linalg.norm(normals, axis=-1)*weights))
+        def accumulate(ids, weights, shape, points, normals, gradient):
+            nonlocal size, outward
+            if revolved:
+                normals = (2*np.pi*points[..., :1])*normals
+            size += float(np.sum(np.linalg.norm(normals, axis=-1)*weights))
             if law == "tensor":
                 flux = gradient @ conductivity
             elif law == "temperature_table":
@@ -119,22 +135,27 @@ def conduction_balance(sol, temperature, coefficients):
                 flux = conductivity*gradient
             outward -= float(np.einsum("q,cqd,cqd->", weights, flux, normals))
 
-        if not quadrature.exterior_faces(xyz, owners, faces, accumulate, gradient_of=temperature):
+        if not method(xyz, owners, faces, accumulate, gradient_of=temperature):
             return
-        if not np.isfinite([outward, area]).all() or area <= 0:
+        if revolved and size == 0 and outward == 0:
+            continue
+        if not np.isfinite([outward, size]).all() or size <= 0:
             return
-        boundaries.append(dict(domain=domain, boundary=boundary, neighbor=neighbor or None,
-                               area_m2=area, outward_W=outward))
+        boundaries.append({"domain": domain, "boundary": boundary, "neighbor": neighbor or None,
+                           measure: size, f"outward_{scale}": outward})
         totals[domain] += outward
         if neighbor:
             interface[(boundary, min(domain, neighbor), max(domain, neighbor))] += outward
-    exterior = sum(side["outward_W"] for side in boundaries if side["neighbor"] is None)
-    if np.isfinite([exterior, *totals.values(), *interface.values()]).all():
-        return dict(exterior_outward_W=exterior,
-                    max_interface_imbalance_W=max(map(abs, interface.values()), default=None),
-                    domains=[dict(domain=domain, net_outward_W=net, conductivity_law=coefficients[domain][0])
-                             for domain, net in sorted(totals.items())],
-                    boundaries=boundaries)
+    exterior = sum(side[f"outward_{scale}"] for side in boundaries if side["neighbor"] is None)
+    if boundaries and np.isfinite([exterior, *totals.values(), *interface.values()]).all():
+        report = {"unit": "W/m" if planar else "W", f"exterior_outward_{scale}": exterior,
+                  f"max_interface_imbalance_{scale}": max(map(abs, interface.values()), default=None),
+                  "domains": [{"domain": domain, f"net_outward_{scale}": net, "conductivity_law": coefficients[domain][0]}
+                              for domain, net in sorted(totals.items())],
+                  "boundaries": boundaries}
+        if revolved:
+            report["revolved"] = True
+        return report
 
 
 def validate_enclosure(mesh, surfaces):

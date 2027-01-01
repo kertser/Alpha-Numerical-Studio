@@ -1467,6 +1467,16 @@ def record_conductive_balance(rows):
                               "gradients, physical surface measures and the sealed scalar, tensor or temperature-dependent conductivity.")
 
 
+
+def record_section_heat_balance(rows):
+    for key in ("node:physics.ht", "node:ht.solid", "node:results"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_convection.py::test_conductive_heat_across_section_materials"
+        row["interaction"] += (" and experiments/p3d/design-review/planar-conductive-balance.png"
+                               " and experiments/p3d/design-review/revolved-conductive-balance.png")
+        row["limitation"] += (" Planar and meridional Fourier balances integrate the owning triangle on each side. "
+                              "The planar tensor and radial scalar controls verify the signed boundary rates.")
+
 def record_step_thermoelastic_reactions(rows):
     evidence = "experiments/p3d/test_expansion.py::test_step_series_expansion"
     for key in ("register:G7", "node:geom.import", "node:physics.solid", "node:solid.fixed",
@@ -3093,6 +3103,7 @@ def inventory(main, extended, baseline):
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
     record_conductive_balance(ledger["rows"])
+    record_section_heat_balance(ledger["rows"])
     record_radiation_enclosure(ledger["rows"])
     record_transient_thermoelasticity(ledger["rows"])
     record_support_moments(ledger["rows"])

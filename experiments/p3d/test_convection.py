@@ -203,6 +203,59 @@ def test_quadratic_tetrahedron_face_gradients():
                                rtol=0, atol=1e-12)
 
 
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_conductive_heat_across_section_materials(tmp_path, dimension):
+    import numpy as np
+
+    radial = dimension == "2Daxi"
+    start, join, end = (.01, .02, .04) if radial else (0., .01, .03)
+    height = .015
+    with Service.blank(tmp_path/"layered-wall") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.insert("rectangle", x=f"{start}[m]", w=f"{join-start}[m]", h=f"{height}[m]")
+        a.insert("rectangle", x=f"{join}[m]", w=f"{end-join}[m]", h=f"{height}[m]")
+        a.prepare()
+        a.interface("ht")
+        a.interface("stationary")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        first, second = [domain["number"] for domain in domains]
+        a.assign("material", [first], k="2", rho="1000", Cp="800")
+        a.assign("material", [second], k="4", rho="1000", Cp="800")
+
+        def edge_at(x):
+            edge, = [row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(row["bounds"][::3], x, atol=1e-9)]
+            return edge
+
+        hot, shared, cold = map(edge_at, (start, join, end))
+        a.assign("ht.temperature", [hot], T0="330[K]")
+        a.assign("ht.temperature", [cold], T0="300[K]")
+        a.size(".8[mm]" if radial else "2[mm]")
+        view = a.science()
+        assert not view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        result = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        balance = result["conductive_heat_balance"]
+        arc = 2*np.pi*height
+        resistance = (np.log(join/start)/2+np.log(end/join)/4)/arc if radial else (
+            (join-start)/2+(end-join)/4)/height
+        reference = 30/resistance
+        tolerance = .004 if radial else 1e-8
+        suffix = "W" if radial else "W_per_m"
+        assert balance["unit"] == ("W" if radial else "W/m")
+        assert balance.get("revolved", False) is radial
+        assert balance[f"exterior_outward_{suffix}"] == pytest.approx(0., abs=tolerance*reference)
+        assert balance[f"max_interface_imbalance_{suffix}"] < tolerance*reference
+        source = next(field for field in result["fields"] if field["name"] == "temperature")
+        assert balance["temperature"] == {key: source[key] for key in ("name", "hash", "mesh")}
+        sides = {(row["domain"], row["boundary"]): row for row in balance["boundaries"]}
+        for domain, edge, radius, sign in ((first, hot, start, -1.), (first, shared, join, 1.),
+                                            (second, shared, join, -1.), (second, cold, end, 1.)):
+            side = sides[domain, edge]
+            assert side["area_m2" if radial else "length_m"] == pytest.approx(arc*radius if radial else height)
+            assert side[f"outward_{suffix}"] == pytest.approx(sign*reference, rel=tolerance)
+
+
 def test_step_domains_keep_a_shared_thermal_interface(tmp_path):
     import numpy as np
 
@@ -395,9 +448,8 @@ def test_rotated_orthotropic_heat_flux(tmp_path, dimension, angles, flux):
             for coordinate, sign in ((0., 1), (extent, -1)):
                 target, = [face["number"] for face in a.shape["entities"]["boundary"]
                            if all(abs(face["bounds"][i] - coordinate) < 1e-9 for i in (axis, axis+3))]
-                if not planar:
-                    area = math.prod(length for i, length in enumerate(lengths) if i != axis)
-                    exterior[target] = -sign*flux[axis]*area
+                measure = math.prod(length for i, length in enumerate(lengths[:2] if planar else lengths) if i != axis)
+                exterior[target] = -sign*flux[axis]*measure
                 if axis == 0:
                     a.assign("ht.temperature", [target], T0=f"{300+sign*10}[K]")
                 else:
@@ -410,6 +462,11 @@ def test_rotated_orthotropic_heat_flux(tmp_path, dimension, angles, flux):
         job = run_job(a, "compute", mesh=mesh, study=view["study"])
         result = job["result"]
         assert result["convergence"] == "converged"
+        balance = result["conductive_heat_balance"]
+        assert balance["domains"][0]["conductivity_law"] == "tensor"
+        rate = "outward_W_per_m" if planar else "outward_W"
+        for row in balance["boundaries"]:
+            assert row[rate] == pytest.approx(exterior[row["boundary"]], abs=1e-6)
         address = dict(version=1, project=service.project, run=job["run"], artifact=result["source"]["artifact"])
         with solution_archive(service.artifact(address), result["source"]) as solution:
             native = solution.arrays(0)
