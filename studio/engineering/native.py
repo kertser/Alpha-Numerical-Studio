@@ -562,9 +562,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         require(len(domains) == 2 and len(solid) == 1 and solid < domains
                 and active.get("phis") == sorted(solid) and active.get("phil") == sorted(domains-solid),
                 "field-mismatch")
-        names = (*names, "phis")
-        if sol.sdim == 3:
-            names = (*names, *fields.ELECTRODE_CURRENTS)
+        names = (*names, "phis", *fields.ELECTRODE_CURRENTS)
     require(bool(meta.get("axi")) == (model.component.get("sdim") == "2Daxi"), "coordinate-system-mismatch")
     section_basis = meridian.boundary_weights(sol) if timed and "spf" in physics else None
     if section_basis:

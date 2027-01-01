@@ -1102,6 +1102,15 @@ def record_revolved_electrode_stack(rows):
                                   "potential and normal-current feed have revolved numerical controls.")
 
 
+def record_section_electrode_currents(rows):
+    for key in ("node:physics.cd", "node:cd.electrode", "node:cd.ies", "feature:cd.ies", "node:results"):
+        row = rows[key]
+        row["scientific"] += " and current-vector interface integrals in experiments/p3d/test_stack.py"
+        row["interaction"] += " and experiments/p3d/design-review/revolved-electrode-current-flux.png"
+        row["limitation"] += (" Archived current-density vectors are scoped to the named phase. Planar and "
+                              "meridional boundary integrals use the normal of that phase and the physical measure.")
+
+
 def record_revolved_stack_heating(rows):
     for key in ("node:physics.cd", "node:cd.ies", "feature:cd.ies", "node:physics.ht", "node:mp.ech", "node:results"):
         row = rows[key]
@@ -3113,6 +3122,7 @@ def inventory(main, extended, baseline):
     record_meridional_time_profiles(ledger["rows"])
     record_revolved_electrode_stack(ledger["rows"])
     record_revolved_stack_heating(ledger["rows"])
+    record_section_electrode_currents(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])

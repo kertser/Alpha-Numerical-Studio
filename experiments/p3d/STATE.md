@@ -544,6 +544,8 @@ At 250 mV, the concentric layers with radii 10, 20 and 40 mm carry 93.38665 mA f
 
 The solid StatCurrent solve uses scalar assembly to give the same radial measure to the bulk and normal-current terms. In the installed build, the vector assembly trial gave different full-turn factors and an inconsistent current. Chromium reopened the converged temperature field and heat report and exported the 65-point temperature profile. [Elmer static current assembly](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/StatCurrentSolve.F90)
 
+[Current density on each phase](design-review/revolved-electrode-current-flux.png) uses the archived Elmer projection on that phase's own elements. The boundary integral projects the vector on the outward normal of the selected phase. On the concentric Butler–Volmer interface the two projected rates are +105.0067 and −105.0080 mA against 105.0289 mA from the kinetic law. The planar control gives opposite rates of 1.9726753 A/m. Chromium opened the archived solid-current field, selected the shared radius and exported the full-revolution rate with the original field identity at 825 px.
+
 ### Electrolyte heating across a conducting interface
 
 Two-domain stationary stack with 1.5 V, Butler–Volmer interface and 293.15 K

@@ -83,11 +83,18 @@ def test_stack(tmp_path, law, terminal):
         assert result["statistics"]["phis"]["phis"]["minimum"] == pytest.approx(offset+voltage-.001*expected, rel=1e-5)
         assert result["statistics"]["phil"]["phil"]["maximum"] == pytest.approx(offset+.005*expected/20, rel=1e-5)
         addr = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"])
-        for field, edge in zip(result["fields"], (top, bottom), strict=True):
-            name = field["name"]
+        a = Author(service)
+        fields = {field["name"]: field for field in result["fields"]}
+        for name, sign in (("electrode_current", 1.), ("electrolyte_current", -1.)):
+            record = fields[name]
+            origin = dict(**addr, field=name, mesh=record["mesh"], checksum=record["hash"], name="y", derived=False)
+            flux = a.call("evaluate-analysis", spec=dict(kind="integral", source=origin, level="boundary", entities=[shared], revolved=False))
+            assert flux["outward"]["unit"] == "A/m"
+            assert flux["outward"]["value"] == pytest.approx(sign*.01*expected, rel=.002)
+        for name, edge in (("phil", top), ("phis", bottom)):
+            field = fields[name]
             assert field["regions"] == edge["up"]
             query = dict(**addr, mesh=field["mesh"], field=name, checksum=field["hash"])
-            a = Author(service)
             stats = a.call("nodal-statistics", **query)["statistics"][name]
             for k in ("minimum", "maximum"):
                 assert stats[k]["value"] == result["statistics"][name][name][k]
@@ -324,7 +331,18 @@ def test_revolved_electrode_stack(tmp_path, heated):
             stretch = result["statistics"]
             assert stretch["phis"]["phis"]["minimum"] == pytest.approx(applied-expected*metal_r, abs=.0003)
             assert stretch["phil"]["phil"]["maximum"] == pytest.approx(expected*liquid_r, abs=.0003)
-            assert {field["name"] for field in result["fields"]} >= {"phis", "phil"}
+            fields = {field["name"]: field for field in result["fields"]}
+            assert fields.keys() >= {"phis", "phil", "electrode_current", "electrolyte_current"}
+            for phase, domain, sign in (("electrode_current", solid, 1.), ("electrolyte_current", liquid, -1.)):
+                record = fields[phase]
+                assert record["unit"] == "A/m^2" and record["regions"] == [domain]
+                origin = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                              field=phase, mesh=record["mesh"], checksum=record["hash"], name="x", derived=False)
+                flux = a.call("evaluate-analysis", spec=dict(kind="integral", source=origin,
+                              level="boundary", entities=[shared], revolved=True))
+                assert flux["measure"] == pytest.approx(area)
+                assert flux["outward"]["unit"] == "A"
+                assert flux["outward"]["value"] == pytest.approx(sign*expected, rel=.002)
             return job
 
         if heated:

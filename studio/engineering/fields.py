@@ -221,7 +221,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         layout = electric.layout(sol, name)
     elif name in TRANSPORT:
         primary, physics, layout, _, _ = TRANSPORT[name]
-        scoped = name in ELECTRODE_CURRENTS and sol.sdim == 3 and primary in sol.meta.get("var_domains", {})
+        scoped = name in ELECTRODE_CURRENTS and sol.sdim in (2, 3) and primary in sol.meta.get("var_domains", {})
         require(sol.kind == "study.stationary" and physics in sol.meta.get("physics", ())
                 and (len(sol.topo.bulk) == 1 or scoped) and layout in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[layout])
@@ -836,6 +836,13 @@ def transport_records(sol, result):
             validate(record, values, len(sol.topo.nodes))
             yield record, summary(values, record)
     for name, (primary, physics, layout, alias, unit) in TRANSPORT.items():
+        if name in ELECTRODE_CURRENTS and primary in sol.meta.get("var_domains", {}):
+            base = next((f for f in result["fields"] if f["name"] == primary), None)
+            if base and name not in result["statistics"] and layout in sol.arrays(0):
+                record, values = field_record(sol, name, base["component"], with_array=True)
+                require(record["mesh"] == base["mesh"], "field-mismatch")
+                yield record, summary(values, record, field_nodes(sol, record))
+            continue
         base = next((f for f in result["fields"] if f["name"] == primary and f["layout"] == "native"
                      and len(f["regions"]) == 1 and f["association"] == "point"), None)
         if (not base or len(sol.topo.bulk) != 1 or physics not in sol.meta.get("physics", ())
@@ -972,7 +979,7 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] in ("native", FLUID_LAYOUT) and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if any(len(f["regions"]) == 1 and (
+        if {"phil", "phis"} <= {f["name"] for f in result.get("fields", ())} or any(len(f["regions"]) == 1 and (
                 (f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
                  and f.get("layout") in ("native", "potential ConstraintMode1"))
                 or (f["name"] == "deflection" and f.get("layout") == "Deflection 1"))
@@ -2270,7 +2277,14 @@ def normal_rate(sol, record, array, ids, revolved):
     if record["layout"].startswith(ELECTRODE_CURRENT_LAYOUT):
         faces = [group for entity in ids for group in sol.topo.bnd[entity]]
         domain, = record["regions"]
-        weights = quadrature.outward_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[domain], faces)
+        xyz = sol.topo.nodes*sol.scale
+        bulk = sol.topo.bulk[domain]
+        if sol.sdim == 2:
+            if bool(sol.meta.get("axi")) != revolved:
+                return
+            rate = meridian.outward_flux(xyz, bulk, faces, array, revolved)
+            return dict(value=rate, unit="A" if revolved else "A/m") if rate is not None else None
+        weights = quadrature.outward_weights(xyz, bulk, faces)
         if weights is not None:
             rate = float(np.sum(weights*array))
             if np.isfinite(rate):
