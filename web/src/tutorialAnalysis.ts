@@ -167,9 +167,15 @@ export function tutorialAnalysis(id: string, data: Dataset & {
       },
     }
   }
-  const template: Template | undefined = id === 'metering-sleeve' && historyAxis === 'time' ? {
-    title: 'Land centre startup', field: 'velocity', quantity: 'y', history_axis: 'time', start_m: [.0045, .018, 0],
-  } : templates.get(id)
+  let template = templates.get(id)
+  if (historyAxis === 'time') {
+    if (id === 'metering-sleeve') template = {
+      title: 'Land centre startup', field: 'velocity', quantity: 'y', history_axis: 'time', start_m: [.0045, .018, 0],
+    }
+    if (id === 'oil-heater') template = {
+      title: 'Startup temperatures', field: 'temperature', history_axis: 'time', start_m: [.00615, .024, 0],
+    }
+  }
   if (!template || template.history_axis !== historyAxis) return
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
@@ -180,6 +186,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
+  if (id === 'oil-heater' && historyAxis === 'time' &&
+      (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'cyclone' && (native.dimension !== 3 || native.unit !== 'm/s' || native.axes)) return
   return {
     title,
@@ -354,6 +362,7 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     return list
   }
   if (args[0] === 'oil-heater' && spec.kind === 'profile') {
+    if (spec.history_axis === 'time') return [{ ...main, spec: { ...spec, probes_m: [[.007, .046, 0]] } }]
     const list: AnalysisDraft[] = [main, {
       title: 'Return profile',
       spec: { ...spec, start_m: [.005, .048, 0], end_m: [.0085, .048, 0] },

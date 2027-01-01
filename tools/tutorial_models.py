@@ -246,14 +246,15 @@ TUTORIALS = {
         "ion-throat", "Intermediate", "Engineering tutorials",
     ),
     "oil-heater": Tutorial(
-        "Ribbed oil preheater", "Heat Transfer in Fluids", "Axisymmetric forced convection", 25,
+        "Ribbed oil preheater", "Heat Transfer in Fluids", "Axisymmetric forced convection", 35,
         "Size the heat input to a cartridge inside an oil conditioning jacket. Three tapered annular "
         "ribs narrow the flow. Resolve both the warm film on the cartridge and the cooler bypass near "
         "the casing. Only the oil is meshed. Start with constant properties, then compare an illustrative viscosity curve. Viscous heating is excluded.",
         "At 8 Pa expect about 3.91 mL/min and 302.47 K at the return. The film reaches about 303.5 K "
         "before the heated band ends. The 28 mm band supplies 0.264 W. A simple throughflow estimate "
         "gives a rise of 2.45 K. It neglects axial conduction at the inlet and spatial discretization error. "
-        "With the illustrative viscosity table, the refined model gives about 4.10 mL/min and 302.35 K.",
+        "With the illustrative viscosity table, the refined model gives about 4.10 mL/min and 302.35 K. "
+        "At 10 s, the startup probes read about 301.19 K beside the heated cartridge and 300.03 K near the return.",
         ("Open Jacket ribs and cartridge shoulders. X is radius. Follow the oil from Y = 0 to 48 mm "
          "through the 1.3 mm clearances. Find Heated band on the cartridge at radius 6 mm.",
          "Check the 300 K supply and 250 W/m² inward heating. Generate the mesh and solve. "
@@ -271,7 +272,11 @@ TUTORIALS = {
          "estimate and the film peak before changing the clearance.",
          "Open oilViscosity in Global Definitions. In Materials, change Dynamic viscosity to oilViscosity(T). "
          "Solve on the same mesh. Compare the oil return flow at the same pressure and plot Dynamic viscosity. "
-         "Read the material table range in Results and check that the warmer film has lower viscosity."),
+         "Read the material table range in Results and check that the warmer film has lower viscosity.",
+         "Under Study, switch to Time Dependent. Start with oil at 300 K and keep the refined mesh. "
+         "Save six outputs at 10 s intervals using four substeps per output. Solve and open Startup temperatures. "
+         "Compare Probe A beside the heated cartridge with Probe B near the return. "
+         "Switch back to Stationary to compare with the original solved film."),
         "oil-heater", "Intermediate", "Engineering tutorials",
     ),
     "pressure-adapter": Tutorial(
@@ -1854,6 +1859,7 @@ def author(service, key):
         named(assign("spf.inlet", feed, "pressure", p0="drive"), "Oil supply")
         named(assign("spf.outlet", drain, "normal", p0="0[Pa]"), "Oil return")
         named(assign("ht.temperature", feed, T0="300[K]"), "Incoming oil")
+        named(assign("ht.init", [], T0="300[K]"), "Oil initially at 300 K")
         named(assign("ht.heatflux", band, "general", q0="wallFlux"), "Heated band")
     elif key == "metering-sleeve":
         assign("material", [1], rho="870[kg/m^3]", mu="0.06[Pa*s]")

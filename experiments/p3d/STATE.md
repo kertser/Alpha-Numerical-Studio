@@ -1279,6 +1279,8 @@ At 1190 × 720 both tables fit a 270 px content width with all twenty rows
 and with only the two ports. Only table headers stick while scrolling.
 CSV keeps numeric values and quotes potentially active spreadsheet labels.
 
+The [startup exercise](design-review/oil-preheater-startup.png) starts from oil at 300 K and uses the same 12,979-triangle mesh and temperature-dependent viscosity as the stationary refinement. At 10 s the cartridge probe reads 301.1900 K and the near-return probe reads 300.0326 K. At 60 s the two values reach 301.8715 and 302.2827 K. The volume mean after 60 s is 301.1856 K. Chromium opened step nine of the existing lesson and exported both six-frame traces from the saved archive at 825 px.
+
 ### Graphical assignment drafts
 
 The explicit Pick action in the input editor stages target changes in a

@@ -724,6 +724,14 @@ def record_transient_section_heat(rows):
         row["interaction"] += " and experiments/p3d/design-review/transient-planar-heat-convection.png"
 
 
+def record_preheater_startup(rows):
+    for key in ("node:physics.ht", "node:physics.spf", "node:mp.nitf", "node:study.time", "file:tools/dev_manager.py"):
+        row = rows[key]
+        row["limitation"] += (" The ribbed oil preheater lesson reuses the refined axisymmetric mesh for six "
+                              "startup frames with temperature-dependent viscosity and two archived probe histories.")
+        row["interaction"] += " and experiments/p3d/design-review/oil-preheater-startup.png"
+
+
 def record_probe_histories(rows):
     for key in ("node:probe.point", "node:results.datasets"):
         row = rows[key]
@@ -2998,6 +3006,7 @@ def inventory(main, extended, baseline):
     record_temporal_field(ledger["rows"])
     record_transient_flow_heat(ledger["rows"])
     record_transient_section_heat(ledger["rows"])
+    record_preheater_startup(ledger["rows"])
     record_study_change(ledger["rows"])
     record_flow_species(ledger["rows"])
     record_domain_monitor(ledger["rows"])

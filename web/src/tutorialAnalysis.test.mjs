@@ -154,6 +154,18 @@ test('preheater profiles use the same saved temperature along the cartridge and 
   assert.deepEqual(outlet.spec.end_m, [.0085, .048, 0])
 })
 
+test('preheater startup compares two fixed places on the sealed transient field', () => {
+  const temperature = {name: 'temperature', mesh: 'fluid', hash: 'T', dimension: 2,
+    association: 'point', components: [], unit: 'K', axes: {time_s: 20}, frame: 1}
+  const [history] = tutorialAnalyses('oil-heater', {fields: [temperature]}, 'run', 'archive', 40, 'time')
+  assert.equal(history.title, 'Startup temperatures')
+  assert.equal(history.spec.source.checksum, 'T')
+  assert.equal(history.spec.source.frame, 1)
+  assert.equal(history.spec.history_axis, 'time')
+  assert.deepEqual(history.spec.start_m, [.00615, .024, 0])
+  assert.deepEqual(history.spec.probes_m, [[.007, .046, 0]])
+})
+
 test('rail comparison follows the solid bridge with a verified x displacement', () => {
   const load = components => tutorialAnalyses('thermal-flexure', {fields: [
     {name:'displacement', association:'point', components, mesh:'grid', hash:'seal'},
