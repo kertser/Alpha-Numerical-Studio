@@ -339,6 +339,7 @@ type ThermalContactReport = {
   measure: number
   heat_rate: number
   rate_unit: 'W' | 'W/m'
+  revolved?: true
 }
 type SubmittedSchedule = {
   label: string; field: string; level: string; entities: number[]; table: string; unit: string
@@ -658,7 +659,7 @@ function explainGeometry(code: string) {
     'planar-component-required': 'Create a 2D component to model the plate midsurface.',
     'single-component-required': 'Choose a model with one Cartesian component.',
     'single-3d-component-required': 'Choose a model with one 3D component for this study.',
-    'unsupported-assembly': 'Use a Cartesian assembly for stationary Heat Transfer in Solids, or form a union for other studies.',
+    'unsupported-assembly': 'Use a paired assembly for stationary or time-dependent Heat Transfer in Solids, or form a union for other studies.',
     'assembly-contact-geometry': 'Use two solids that meet across one complete rectangular face or straight edge.',
     'import-meshing-unavailable': 'Imported geometry supports inspection only in this study.',
     'unsupported-construction': 'This study cannot mesh retained Boolean inputs or selected-edge rounding.',
@@ -4276,16 +4277,18 @@ function ThermalContacts({ contacts, run, revision, source, format }: {
   const [selected, select] = useState(contacts[0].pair)
   const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
   const multiple = contacts.length > 1
+  const revolved = contact.revolved === true
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   function exportContacts() {
     const columns = ['run', 'revision', 'artifact_sha256', 'temperature_sha256', 'source',
       'destination', 'resistance_m2K_W', 'source_K', 'destination_K', 'temperature_jump_K',
       'contact_measure', 'measure_unit', 'heat_flux_W_m2', 'heat_rate', 'rate_unit', ...(time !== undefined ? ['time_s'] : []),
-      ...(multiple ? ['pair', 'label'] : [])]
+      ...(multiple ? ['pair', 'label'] : []), ...(revolved ? ['revolved'] : [])]
     const rows = contacts.map(row => [run, revision, source.artifact, source.field_hash,
       row.source.join(' '), row.destination.join(' '), row.resistance_m2K_W, row.source_K, row.destination_K,
       row.source_K - row.destination_K, row.measure, row.rate_unit === 'W' ? 'm^2' : 'm', row.heat_flux_W_m2,
-      row.heat_rate, row.rate_unit, ...(time !== undefined ? [time] : []), ...(multiple ? [row.pair, row.label ?? ''] : [])])
+      row.heat_rate, row.rate_unit, ...(time !== undefined ? [time] : []), ...(multiple ? [row.pair, row.label ?? ''] : []),
+      ...(revolved ? [row.revolved === true] : [])])
     const csv = [columns, ...rows].map(row => (multiple ? row.map(csvCell) : row).join(',')).join(multiple ? '\r\n' : '\n')
     const frame = time === undefined ? run : `${run}-frame${source.quantity.frame + 1}`
     const name = multiple ? `${frame}-thermal-contacts.csv` : `${frame}-${contact.pair}-thermal-contact.csv`
@@ -4300,7 +4303,7 @@ function ThermalContacts({ contacts, run, revision, source, format }: {
     </EngineeringField>}
     <PropertyFacts rows={[
       ['Contact boundaries', `${contact.source.join(', ')} → ${contact.destination.join(', ')}`],
-      [contact.rate_unit === 'W' ? 'Contact area' : 'Contact length',
+      [revolved ? 'Revolved contact area' : contact.rate_unit === 'W' ? 'Contact area' : 'Contact length',
         format(contact.measure) + (contact.rate_unit === 'W' ? ' m²' : ' m')],
       ['Areal resistance', format(contact.resistance_m2K_W) + ' m²·K/W'],
       ['Source temperature', format(contact.source_K) + ' K'],

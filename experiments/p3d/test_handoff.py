@@ -1,4 +1,6 @@
 """Final topology is projected without writing, and committed with the first edit."""
+import math
+
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
@@ -516,3 +518,86 @@ def test_translation_suggestions_require_one_common_exterior_match():
         changed["boundary"][0].update(update)
         assert boundary_preview(before, changed, [1,2]) is None
     assert boundary_preview(before, inventory([3,5,7]), [1,2]) is None
+
+
+@pytest.mark.parametrize('direction', ('radial', 'axial'))
+def test_revolved_thermal_contact_resistance(tmp_path, direction):
+    from studio.engineering.fields import solution_archive
+    from studio.engineering.thermal import reaction_measure, reaction_values
+
+    radial = direction == 'radial'
+    with Service.blank(tmp_path / f'{direction}-annular-contact') as service:
+        a = Author(service)
+        a.edit('component', dimension='2Daxi')
+        a.insert('rectangle', x='20[mm]', w='10[mm]', h='20[mm]')
+        a.insert('rectangle', **(dict(x='30[mm]', w='15[mm]', h='20[mm]') if radial else
+                                 dict(x='20[mm]', w='10[mm]', y='20[mm]', h='15[mm]')))
+        finalizer = next(node['node'] for node in a.snap['nodes'] if node['kind'] == 'geom.finalize')
+        a.edit('configure', node=finalizer, fields=dict(action='none'))
+        a.prepare()
+        a.interface('ht')
+        a.interface('stationary')
+        a.size('1.2[mm]')
+        axis = 0 if radial else 1
+        domains = sorted(a.shape['entities']['domain'], key=lambda row: row['bounds'][axis])
+        for domain, k in zip(domains, (10, 20), strict=True):
+            a.assign('material', [domain['number']], k=f'{k}[W/(m*K)]', rho='2000', Cp='1000')
+        pair, = [node['node'] for node in a.snap['nodes'] if node['kind'] == 'pair.identity']
+        resistance = .0015
+        a.edit('configure', node=pair, fields=dict(rth=f'{resistance}[m^2*K/W]'))
+        faces = a.shape['entities']['boundary']
+        clamps = []
+        clamp_features = []
+        for coordinate, temperature in zip((.02, .045) if radial else (0., .035), (340, 300), strict=True):
+            boundary, = [face['number'] for face in faces if all(
+                abs(face['bounds'][i]-coordinate) < 1e-8 for i in (axis, axis+3))]
+            clamp_features.append(a.assign('ht.temperature', [boundary], T0=f'{temperature}[K]'))
+            clamps.append(boundary)
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])['run']
+        stationary = run_job(a, 'compute', study=view['study'], mesh=mesh)
+        if radial:
+            area = math.tau*.03*.02
+            hot_solid = math.log(.03/.02)/(math.tau*.02*10)
+            cold_solid = math.log(.045/.03)/(math.tau*.02*20)
+        else:
+            area = math.pi*(.03**2-.02**2)
+            hot_solid, cold_solid = .02/(area*10), .015/(area*20)
+        power = 40/(hot_solid + resistance/area + cold_solid)
+        result = stationary['result']
+        contact, = result['thermal_contacts']
+        assert contact['revolved'] and contact['rate_unit'] == 'W'
+        assert contact['measure'] == pytest.approx(area, rel=1e-7)
+        print(direction, 'contact', contact['heat_rate'], 'reference', power)
+        assert abs(contact['heat_rate']) == pytest.approx(power, rel=.002)
+        assert sorted([contact['source_K'], contact['destination_K']]) == pytest.approx(
+            [300+power*cold_solid, 340-power*hot_solid], abs=.03)
+        source = result['source']
+        blob = service.artifact(dict(version=1, project=service.project, run=stationary['run'], artifact=source['artifact']))
+        with solution_archive(blob, source) as sol:
+            _, _, factor = reaction_measure(sol)
+            rates = [factor*reaction_values(sol, sol._node_mask('boundary', [boundary]), 0).sum()
+                     for boundary in clamps]
+        assert rates == pytest.approx([power, -power], rel=.002)
+        assert sum(rates) == pytest.approx(0, abs=power*1e-6)
+
+        if radial:
+            a.edit('change-study', study=view['study'], kind='time')
+            for name, start, boundary, node in zip(('hotRamp', 'coldRamp'), (340, 300), clamps, clamp_features, strict=True):
+                a.edit('define', kind='func.interp', name=name, argument='time', argument_unit='s', output_unit='K',
+                       table=[dict(x='0[s]', y=f'{start}[K]'), dict(x='2[s]', y=f'{start+4}[K]')])
+                a.assign('ht.temperature', [boundary], node=node, T0=f'{name}(t)')
+            a.assign('ht.source', [domain['number'] for domain in domains], Q0='4e6[W/m^3]')
+            a.edit('configure-time', study=view['study'], interval='1[s]', outputs=2, substeps=2,
+                   bdf='2', initial_temperature_run=stationary['run'])
+            timed = run_job(a, 'compute', study=view['study'], mesh=mesh)['result']
+            assert timed['source']['mesh_hash'] == source['mesh_hash']
+            for frame in timed['series']:
+                delta = 2*frame['source']['quantity']['time_s']
+                row, = frame['thermal_contacts']
+                assert row['revolved'] and row['rate_unit'] == 'W'
+                for side in ('source_K', 'destination_K'):
+                    assert row[side] == pytest.approx(contact[side]+delta, abs=.002)
+                assert row['heat_rate'] == pytest.approx(contact['heat_rate'], rel=2e-4)
+                assert frame['thermal_reaction']['outward_W'] == pytest.approx(0., abs=2e-4)

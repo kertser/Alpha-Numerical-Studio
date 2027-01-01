@@ -279,10 +279,23 @@ def verify_assembly_cells(sol):
 
 
 def thermal_contact_report(sol, values, contacts, model):
+    from . import quadrature
+
+    revolved = bool(sol.meta.get("axi"))
+    xyz = sol.topo.nodes*sol.scale if revolved else None
+
+    def integrate(boundaries):
+        if not revolved:
+            return sol._integral(values, "boundary", boundaries)
+        groups = [group for boundary in boundaries for group in sol.topo.bnd[boundary]]
+        result = quadrature.integrate(xyz, groups, values, True)
+        require(result is not None, "assembly-result-connectivity")
+        return result
+
     reports = []
     for item in contacts:
-        source_total, source_measure = sol._integral(values, "boundary", item["source"])
-        target_total, target_measure = sol._integral(values, "boundary", item["destination"])
+        source_total, source_measure = integrate(item["source"])
+        target_total, target_measure = integrate(item["destination"])
         resistance = item["resistance_m2K_W"]
         require(np.isfinite([source_total, source_measure, target_total, target_measure, resistance]).all()
                 and source_measure > 0 and np.isclose(source_measure, target_measure, rtol=1e-6, atol=0)
@@ -295,7 +308,8 @@ def thermal_contact_report(sol, values, contacts, model):
         pair = model.by_tag(item["pair"])
         reports.append(dict(**item, label=pair.label if pair else item["pair"],
                             source_K=from_K, destination_K=to_K, heat_flux_W_m2=flux,
-                            measure=source_measure, heat_rate=power, rate_unit="W" if sol.sdim == 3 else "W/m"))
+                            measure=source_measure, heat_rate=power, rate_unit="W" if revolved or sol.sdim == 3 else "W/m",
+                            **({"revolved": True} if revolved else {})))
     return reports
 
 

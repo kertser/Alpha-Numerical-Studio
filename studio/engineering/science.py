@@ -596,8 +596,7 @@ def supported(model, *, allow_import=False):
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
                     or n.kind in modeling.BOOLEANS and n.get("keep") for n in geom.walk()), "unsupported-construction")
     mode = geom.child("geom.finalize").get("action")
-    require(mode == "union" or (mode == "none" and model.component.get("sdim") in ("2D", "3D")
-                                and geom.child("geom.finalize").get("pairs", True)), "unsupported-assembly")
+    require(mode == "union" or mode == "none" and geom.child("geom.finalize").get("pairs", True), "unsupported-assembly")
     return geom
 
 

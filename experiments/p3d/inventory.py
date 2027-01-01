@@ -2281,13 +2281,16 @@ def record_sweep_repair_ux(rows):
 
 def record_thermal_contact(rows):
     scientific = ("tests/test_assembly_pairs.py and experiments/p3d/test_engineering_tutorials.py::test_clamped_thermal_joint "
-                  "and experiments/p3d/test_handoff.py::test_three_layer_thermal_contacts")
+                  "and experiments/p3d/test_handoff.py::test_three_layer_thermal_contacts "
+                  "and experiments/p3d/test_handoff.py::test_revolved_thermal_contact_resistance")
     interaction = ("experiments/p3d/design-review/thermal-contact-editor.png and experiments/p3d/design-review/thermal-contact-results.png "
-                   "and experiments/p3d/design-review/multiple-thermal-contacts.png and transient-thermal-contacts.png")
-    limits = (" Stationary and transient Cartesian solid heat transfer across distinct pairs of complete rectangular faces or straight edges. "
+                   "and experiments/p3d/design-review/multiple-thermal-contacts.png and transient-thermal-contacts.png "
+                   "and annular-thermal-contact.png")
+    limits = (" Stationary and transient solid heat transfer across pairs of complete Cartesian rectangular faces or straight section edges. "
               "Independent Elmer mortar meshes, constant areal resistance and signed heat rate. The transient reuses "
               "an archived temperature on the same mesh and exports the contact data for each retained time. "
-              "Partial overlap, curved contact and coupling to other physics remain open.")
+              "Meridional contacts integrate both temperatures over the full revolved area. "
+              "Partial overlap, curved CAD edges and coupling to other physics remain open.")
     for key in ("node:pair.identity", "register:G8", "register:P2"):
         rows[key].update(state="Partially qualified", ui="Geometry > Form Assembly and Definitions > Identity Boundary Pair",
                          scientific=scientific, interaction=interaction, limitation=limits.strip(),
