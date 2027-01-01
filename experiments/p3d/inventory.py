@@ -426,6 +426,9 @@ def record_free_surface_tank(rows):
     row["limitation"] += (" Foundation 14 planar two-phase archives add the original liquid fraction and mixture density "
                           "for cell maps, area distributions, integrals and local dynamic pressure. Time-weighted statistics "
                           "can map the fraction over a window of retained native cell outputs.")
+    row["interaction"] += " and experiments/p3d/design-review/tank-depth.png"
+    row["limitation"] += (" The equivalent-depth profile integrates complete native columns over vertical strips "
+                          "with distance, liquid area and original fraction checksums in the CSV.")
 
 
 def record_tank_release_lesson(rows):

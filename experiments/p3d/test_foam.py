@@ -595,6 +595,14 @@ def test_foundation_free_surface_tank(tmp_path, collapse):
         assert [entry['time_s'] for entry in samples] == pytest.approx(np.arange(6)*.03)
         assert [entry['liquid_area_m2'] for entry in samples] == pytest.approx([width*.12]*6, rel=2e-6)
         assert samples[0]['centroid_m'] == pytest.approx([width/2, .06])
+        columns = history['column_grid']
+        edges = columns['edges_m']
+        assert columns['checksum'] == digest(edges)
+        assert edges == pytest.approx(np.linspace(0, .32, 33))
+        depths = [sample['column_depths_m'] for sample in samples]
+        assert np.array(depths) @ np.diff(edges) == pytest.approx([sample['liquid_area_m2'] for sample in samples])
+        wet_columns = round(100*width)
+        assert depths[0] == pytest.approx([.12]*wet_columns + [0.]*(32-wet_columns))
         fields = {row['name']: row for row in result['fields']}
         assert set(fields) == {'liquid_fraction', 'pressure', 'velocity'}
         source = result['source']
@@ -638,8 +646,11 @@ def test_foundation_free_surface_tank(tmp_path, collapse):
         if collapse:
             assert samples[-1]['centroid_m'][0] > .09
             assert samples[-1]['centroid_m'][1] < .04
+            assert depths[-1][15] > .04
+            assert depths[-1][31] < 5e-5
         else:
             assert samples[-1]['centroid_m'] == pytest.approx([.16, .06], abs=1e-6)
+            assert depths[-1] == pytest.approx([.12]*32, abs=1e-8)
             for axis in 'xy':
                 limits = result['statistics']['velocity'][axis]
                 assert max(abs(limits['minimum']), abs(limits['maximum'])) < 1e-5

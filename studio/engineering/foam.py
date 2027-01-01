@@ -304,6 +304,14 @@ def native_cell_fields(output, count, density, turbulence, *, final=False):
 
 def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     area = np.ptp(pm.points[pm.cells, :2], axis=1).prod(axis=1)
+    cell_edges = np.unique(pm.points[:, 0])
+    # Keep the whole tank in the profile, including dry columns. For long
+    # grids, form wider strips by grouping complete adjacent cell columns.
+    edge_indices = np.linspace(0, len(cell_edges)-1, min(len(cell_edges), 257), dtype=int)
+    edges = cell_edges[edge_indices]
+    widths = np.diff(edges)
+    columns = np.searchsorted(edges[1:-1], pm.cell_centres[:, 0], side="right")
+    grid = dict(edges_m=edges.tolist(), checksum=digest(edges.tolist()))
     tank = vof.Tank(**configuration)
     source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
     source["mesh_hash"] = digest((Path(sol.folder)/"mesh.npz").read_bytes())
@@ -327,7 +335,9 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
         raw = path.read_bytes()
         entry = f"liquid-{len(history):04d}.foam.gz"
         (native/entry).write_bytes(gzip.compress(raw, mtime=0))
+        depths = np.bincount(columns, weights=selected, minlength=len(widths))/widths
         return dict(time_s=time, liquid_area_m2=total, centroid_m=centroid.tolist(),
+                    column_depths_m=depths.tolist(),
                     native_sha256=digest(raw), native_entry=f"phase-fractions/{entry}")
 
     initial, fraction = read(0.)
@@ -371,7 +381,7 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     cells = dict(cell_hash=last["cell_hash"], cell_frames=cell_frames, time_directory=last["time_directory"])
     if not retain_cells:
         cells["cell_history_issue"] = "archive-budget"
-    return series, dict(**configuration, samples=history, checksum=digest(history)), cells
+    return series, dict(**configuration, samples=history, column_grid=grid, checksum=digest(history)), cells
 
 
 def package_result(model, work, series, report, sol, count, *, trajectory=None, timed=False, tetrahedral=False):

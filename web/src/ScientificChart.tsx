@@ -99,7 +99,8 @@ export function ProfileChart({
 }
 
 export function XYChart({ series, ordinate, active, select, unit, logarithmic, logArgument = false,
-  argument, argumentUnit, label, vertices, markSamples = false, separateMarkers = false, stems = false, integerTicks = false }: {
+  argument, argumentUnit, label, vertices, markSamples = false, separateMarkers = false, stems = false,
+  integerTicks = false, table = true }: {
   ordinate?: string
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
@@ -115,6 +116,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
   separateMarkers?: boolean
   stems?: boolean
   integerTicks?: boolean
+  table?: boolean
 }) {
   const samples = series[0].samples
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -386,7 +388,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
             event.stopPropagation()
             moveTo(target[event.key as keyof typeof target])
           }}
-          aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. Use left and right arrows to select samples. Drag over a range to zoom. The samples are available in the table.`}
+          aria-label={`${label} in ${unit} by ${argument.toLowerCase()} in ${argumentUnit}. Use left and right arrows to select samples. Drag over a range to zoom.${table ? ' The samples are available in the table.' : ''}`}
           onPointerDown={event => {
             if (event.button !== 0 || !event.isPrimary) return
             event.currentTarget.setPointerCapture(event.pointerId)
