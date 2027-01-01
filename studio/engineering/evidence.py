@@ -72,7 +72,7 @@ def mesh_metadata(mesh):
                 topology=topology(mesh.geometry), order=mesh.order, family=family)
 
 
-def convergence(meta, log, *, transient=False):
+def convergence(meta, log, *, one_pass=False):
     """Require the iteration evidence for the solver's actual coupling mode."""
     history = elmer.RunState()
     for line in log.splitlines():
@@ -82,9 +82,9 @@ def convergence(meta, log, *, transient=False):
     coupled = criteria["ss_maxit"] > 1 or any(s.get("cross_depends") for s in criteria["solvers"] if not s["post"])
     has_coupling_history = any(kind == "SS" and eq.strip().lower() in required
                                for _, eq, kind, _, _ in history.conv)
-    # A completed one-pass transient solve can emit only NS records, even
-    # for linear equations. A coupled solve still needs its SS history.
-    iteration_kind = "NS" if transient and not coupled and not has_coupling_history else "SS"
+    # Transient steps and independent frequency points can each run as a
+    # one-pass solve. An iterated coupling still needs its SS history.
+    iteration_kind = "NS" if one_pass and not coupled and not has_coupling_history else "SS"
     observed = {eq.strip().lower(): {"iteration": it, "relative_change": rel}
                 for _, eq, kind, rel, it in history.conv if kind == iteration_kind and np.isfinite(rel)}
     status = meta["status"]

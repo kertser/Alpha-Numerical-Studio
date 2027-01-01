@@ -201,6 +201,7 @@ const art: Record<string, LucideIcon> = {
   'physics.ht': Thermometer,
   'mp.ech': FlaskConical,
   'mp.jh': Cable,
+  'mp.ih': Cable,
   global: SquareFunction,
   definitions: SquareFunction,
   multiphysics: Network,

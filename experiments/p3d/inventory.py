@@ -946,6 +946,29 @@ def record_revolved_eddy_currents(rows):
                               "cycle-averaged power were checked at 1 and 4 kHz.")
 
 
+def record_induction_heating(rows):
+    scientific = "experiments/p3d/test_magnetic.py::test_induction_heat_balance"
+    interaction = ("experiments/p3d/design-review/p3d-induction-physics.png and "
+                   "experiments/p3d/design-review/p3d-induction-balance.png and "
+                   "experiments/p3d/design-review/p3d-induction-temperature.png")
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                      "studio/engineering/native.py", "web/src/Science.tsx"]
+    limitation = ("One conducting section with fixed conductivity in 2D or axisymmetry. Each frequency supplies "
+                  "cycle-averaged native loss to stationary heat conduction. Prescribed temperatures and thermal "
+                  "insulation support a signed energy balance. Transient heating and temperature feedback remain open.")
+    for key in ("node:mp.ih", "feature:mp.ih"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Induction Heating",
+                                        implementation=implementation, scientific=scientific,
+                                        interaction=interaction, limitation=limitation)
+    for key in ("node:physics.ht", "node:physics.mf", "node:study.freq", "node:results.datasets",
+                "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and " + scientific
+        row["interaction"] = " and ".join(filter(None, (row["interaction"], interaction)))
+        row["limitation"] += " " + limitation
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3758,6 +3781,7 @@ def inventory(main, extended, baseline):
     record_thermal_maxwell_relaxation(ledger["rows"])
     record_domain_side_resultants(ledger["rows"])
     record_revolved_eddy_currents(ledger["rows"])
+    record_induction_heating(ledger["rows"])
     return ledger
 
 

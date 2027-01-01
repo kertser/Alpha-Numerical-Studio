@@ -216,12 +216,17 @@ class SifContext:
     # -- active physics
     def _active_physics(self) -> list[Node]:
         sel = self.step.props.get("physics", {})
+        mp = self.comp.child("multiphysics")
+        induction = mp.child("mp.ih") if mp and mp.enabled and self.step.kind == "study.freq" else None
+        magnetic = self.comp.child("physics.mf")
+        heat_from_eddy_currents = (induction and induction.enabled and magnetic and magnetic.enabled
+                                  and sel.get(magnetic.tag, True))
         out = []
         for ph in physics_nodes(self.model):
             if ph.enabled and sel.get(ph.tag, True) and physics_def(ph.kind).elmer:
                 pd = physics_def(ph.kind)
                 skind = self.step.kind.split(".", 1)[1]
-                if skind not in pd.studies and not (skind == "time" and "time" in pd.studies):
+                if skind not in pd.studies and not (ph.kind == "physics.ht" and heat_from_eddy_currents):
                     raise SifError(f"{ph.label} does not support the {self.step.type.title} study step")
                 out.append(ph)
         if not out:
@@ -981,7 +986,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     expansion = mp.child("mp.te") if mp and mp.enabled and step.kind == "study.time" else None
     thermal_first = bool(expansion and expansion.enabled and
                          {p.kind for p in ctx.active} == {"physics.ht", "physics.solid"})
-    for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", not (thermal_first and p.kind == "physics.ht"))):
+    induction = mp.child("mp.ih") if mp and mp.enabled and step.kind == "study.freq" else None
+    first = "physics.ht" if thermal_first else "physics.mf" if induction and induction.enabled else None
+    for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", p.kind != first)):
         ctx._current_physics = ph
         pd = physics_def(ph.kind)
         for s in pd.solvers(ph, ctx):

@@ -18,6 +18,10 @@ def solve(a):
     return run_job(a, "compute", study=view["study"], mesh=mesh["run"])
 
 
+def modified_bessel(order, z):
+    return sum((z/2)**(2*m+order)/(math.factorial(m)*math.factorial(m+order)) for m in range(15))
+
+
 def test_wire(tmp_path):
     project = tmp_path/"wire"
     with Service.blank(project) as service:
@@ -225,13 +229,9 @@ def test_axisymmetric_eddy_loss(tmp_path):
                 omega = 2*np.pi*f
                 k = np.sqrt(1j*omega*4e-7*np.pi*conductivity)
 
-                def bessel(order, z):
-                    return sum((z/2)**(2*m+order)/(math.factorial(m)*math.factorial(m+order))
-                               for m in range(15))
-
-                coefficient = amplitude/bessel(1, k*radius)
-                exact = coefficient*bessel(1, k*r)
-                axial_flux = coefficient*k*bessel(0, k*r)
+                coefficient = amplitude/modified_bessel(1, k*radius)
+                exact = coefficient*modified_bessel(1, k*r)
+                axial_flux = coefficient*k*modified_bessel(0, k*r)
                 azimuthal_current = -1j*omega*conductivity*exact
 
                 actual = sol.point_eval("az_re", index, points[:, :2]) + 1j*sol.point_eval("az_im", index, points[:, :2])
@@ -254,7 +254,7 @@ def test_axisymmetric_eddy_loss(tmp_path):
                         np.testing.assert_allclose(samples, part, atol=.006*max(abs(expected)), rtol=.005)
                 x, weights = np.polynomial.legendre.leggauss(20)
                 radial = (1+x)*radius/2
-                exact_power = np.dot(weights, .5*conductivity*omega**2*abs(coefficient*bessel(1, k*radial))**2
+                exact_power = np.dot(weights, .5*conductivity*omega**2*abs(coefficient*modified_bessel(1, k*radial))**2
                                      * 2*np.pi*radial*height)*radius/2
                 reference_powers.append(exact_power)
         loss = records["eddy_loss"]
@@ -266,3 +266,70 @@ def test_axisymmetric_eddy_loss(tmp_path):
         assert series["integration"]["unit"] == "W"
         assert [sample["coordinate"] for sample in series["samples"]] == frequencies
         np.testing.assert_allclose([sample["value"] for sample in series["samples"]], reference_powers, rtol=1e-5)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_induction_heat_balance(tmp_path, dimension):
+    revolved = dimension == "2Daxi"
+    project = tmp_path/("revolved-induction-heat" if revolved else "planar-induction-heat")
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        # Author thermal physics first to exercise solver dependency ordering.
+        if revolved:
+            a.interface("ht")
+            a.interface("mf")
+            a.interface("freq")
+        else:
+            a.interface("mf")
+            a.interface("freq")
+            a.interface("ht")
+        a.interface("mp.ih")
+        a.insert("rectangle", w="10[mm]", h="20[mm]")
+        a.prepare()
+        a.edit("configure-frequency", study=a.science()["study"], frequencies=["1[kHz]", "4[kHz]"])
+        edges = a.shape["entities"]["boundary"]
+        outer, = [edge["number"] for edge in edges if edge["bounds"][0] > .009]
+        ends = [edge["number"] for edge in edges if edge["bounds"][0] < 1e-10 < edge["bounds"][3]]
+        a.assign("material", [1], library="Copper", sigma="1e6[S/m]", k="10[W/(m*K)]")
+        a.assign("mf.pot", [outer], A0="0.0001[Wb/m]")
+        a.assign("mf.pmc", ends)
+        a.assign("ht.temperature", [outer], T0="300[K]")
+        a.size("0.6[mm]")
+        job = solve(a)
+        check_induction_archive(service, job, dimension, outer)
+
+
+def check_induction_archive(service, job, dimension, outer):
+    revolved = dimension == "2Daxi"
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    source = result["source"]
+    addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+    second = result["series"][1]
+    temperature = next(field for field in second["fields"] if field["name"] == "temperature")
+    scene = Scene(**addr, op="scene", revision=job["revision"], frame=1,
+                  evaluation=dict(field="temperature", name="temperature", derived=False, checksum=temperature["hash"]))
+    assert temperature["hash"].encode() in render_data(service, scene)
+    radius, height, sigma, conductivity = .01, .02, 1e6, 10.
+    gauss, weights = np.polynomial.legendre.leggauss(40)
+    x = radius*(1+gauss)/2
+    with solution_archive(service.artifact(addr), source) as sol:
+        for index, f in enumerate((1000, 4000)):
+            omega = 2*np.pi*f
+            k = np.sqrt(1j*omega*4e-7*np.pi*sigma)
+            profile = modified_bessel(1, k*x)/modified_bessel(1, k*radius) if revolved else np.sinh(k*x)/np.sinh(k*radius)
+            loss = .5*sigma*omega**2*abs(.0001*profile)**2
+            moment = x*np.log(radius/x) if revolved else radius-x
+            exact_peak = 300 + radius/2*np.dot(weights, loss*moment)/conductivity
+            exact_power = radius/2*np.dot(weights, loss*(2*np.pi*x if revolved else 1))*height
+            frame = result["series"][index]
+            report = frame["bulk_joule_heat"]
+            field = next(record for record in frame["fields"] if record["name"] == "eddy_loss")
+            peak = sol.evaluate("T", index).max()
+            print(dimension, f, peak, exact_peak, report["generated"], exact_power, report["residual"], flush=True)
+            assert peak == pytest.approx(exact_peak, abs=4e-5)
+            assert report["generated"] == pytest.approx(exact_power, rel=1e-5)
+            assert abs(report["residual"]) < 1e-8
+            assert report["unit"] == ("W" if revolved else "W/m")
+            assert report["checksum"] == field["hash"] and report["reaction_boundaries"] == [outer]

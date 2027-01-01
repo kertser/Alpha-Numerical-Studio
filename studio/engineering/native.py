@@ -450,6 +450,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
     physics = [n.kind[8:] for n in interfaces]
+    induction = set(physics) == science.INDUCTION_INTERFACES
     volume_weights = None
     extra = ({"initial_temperature": dict(intent["initial_temperature"], **intent.get("temperature_transfer", {}))}
              if "initial_temperature" in intent else {})
@@ -483,7 +484,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                          for node, key, law, entities in tables]
             if schedules:
                 extra["pde_schedules"] = [dict(report, checksum=digest(report)) for report in schedules]
-    if route or timed:
+    if route or timed or induction:
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
@@ -602,7 +603,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
         if electrical_contacts := meta.get("electrical_contacts"):
             extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
-    if set(physics) == {"ec", "ht"}:
+    if induction:
+        bulk_heat = thermal.bulk_heat_weights(sol)
+    elif set(physics) == {"ec", "ht"}:
         from .quadrature import simplex_groups
 
         if mesh.geometry.pairs or extra.get("electrical_schedules") and all(map(simplex_groups, sol.topo.bulk.values())):
@@ -617,7 +620,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         heated_stack = electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")
         if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
-        if (enclosure or contacts or science.conjugate_heat(model.component)
+        if (induction or enclosure or contacts or science.conjugate_heat(model.component)
                 or heated_stack and bool(sol.meta.get("axi"))
                 or ("ec" in physics or heated_stack) and sol.sdim == 3 and len(mesh.bulk) > 1):
             # Dirichlet reactions use the union of the prescribed faces.
@@ -628,7 +631,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 mask = sol._node_mask("boundary", faces)
                 require(mask is not None and mask.any(), "heat-reaction-missing")
                 reaction_scope = faces, mask
-                if not timed:
+                if not step:
                     extra["thermal_reaction"] = heat_reaction(sol, faces, mask, 0)
         laws = []
         conjugate = science.conjugate_heat(model.component)
@@ -712,8 +715,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
-        if harmonic and route == "mf":
-            names = ("az_phasor", "eddy_loss")
+        if harmonic and (route == "mf" or induction):
+            names = ("az_phasor", "eddy_loss", "temperature") if induction else ("az_phasor", "eddy_loss")
         if route == "spf":
             names = ("pressure", "velocity")
         primary = names[0]
@@ -785,7 +788,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     "RMS · Nodal maximum": maximum / np.sqrt(2),
                     "RMS · Nodal minimum": minimum / np.sqrt(2),
                 }
-            if timed and reaction_scope:
+            if reaction_scope and (timed or induction):
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
             if enclosure:
                 entry["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"], i)
@@ -793,6 +796,17 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
+                if induction:
+                    report = entry["bulk_joule_heat"]
+                    key, _, _ = thermal.reaction_measure(sol)
+                    outward = entry["thermal_reaction"][key]
+                    require(report["checksum"] == arrays["eddy_loss"][0]["hash"]
+                            and np.isclose(outward, report["generated"], rtol=1e-5, atol=1e-8),
+                            "induction-heat-balance")
+                    report.update(outward=outward, residual=report["generated"] - outward,
+                                  reaction_boundaries=reaction_scope[0])
+                    entry["values"], entry["volume_method"] = heat_values(sol, arrays["temperature"][1],
+                                                                         volume_weights)
             if maxwell:
                 from .traction import support_reactions
 
@@ -992,7 +1006,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
                                    quantity=dict(quantity, study=step.kind.split(".")[1], frame=i, **entry["fields"][0]["axes"]))
         source = extra["series"][selected]["source"]
-    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"), transient=bool(timed))
+    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"),
+                                            one_pass=bool(timed or harmonic and (induction or route == "mf")))
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
                 criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],

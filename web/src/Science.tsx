@@ -357,6 +357,9 @@ type BulkJouleHeatReport = {
   generated: number
   unit: 'W' | 'W/m'
   checksum: string
+  outward?: number
+  residual?: number
+  reaction_boundaries?: number[]
 }
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ElectricalContact = {
@@ -4067,7 +4070,7 @@ export function Science({
                               ['Boundaries', result.thermal_reaction.boundaries.join(', ')],
                             ]} />
                             <small>Sum of Elmer nodal reactions on the specified boundaries, with shared nodes counted once.</small>
-                            {inResults && result.source && !!series && series.length > 1 && (
+                            {inResults && result.source?.quantity.study === 'time' && !!series && series.length > 1 && (
                               <button type="button" onClick={() => onAnalyze({
                                 title: 'Prescribed-temperature heat reaction', evaluateOnOpen: true,
                                 spec: {kind: 'thermal-reaction', quantity: 'power', source: {
@@ -4445,24 +4448,37 @@ const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL
 
 function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source: FieldSource }) {
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
+  const frequency = source.quantity.study === 'freq' ? source.quantity.frequency_Hz : undefined
+  const verifiedBalance = report.outward !== undefined && report.residual !== undefined
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'joule_heating_sha256', 'domain',
-      'generated_power', 'unit', ...(time === undefined ? [] : ['frame', 'time_s'])]
+      'generated_power', 'unit', ...(time === undefined ? [] : ['frame', 'time_s']),
+      ...(frequency === undefined ? [] : ['frame', 'frequency_Hz']),
+      ...(verifiedBalance ? ['outward_power', 'residual', 'reaction_boundaries'] : [])]
     const rows = [...report.domains, {domain: 'total', power: report.generated}].map(row => [
       source.run, source.revision, source.artifact, source.mesh_hash, report.checksum, row.domain, row.power, report.unit,
       ...(time === undefined ? [] : [source.quantity.frame, time]),
+      ...(frequency === undefined ? [] : [source.quantity.frame, frequency]),
+      ...(verifiedBalance ? row.domain === 'total' ? [report.outward, report.residual, report.reaction_boundaries?.join(' ')]
+        : ['', '', ''] : []),
     ])
     const csv = [columns,...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
-    const frame = time === undefined ? '' : '-frame' + (source.quantity.frame + 1)
+    const frame = time === undefined && frequency === undefined ? '' : '-frame' + (source.quantity.frame + 1)
     download(new Blob([csv], {type:'text/csv'}), source.run + frame + '-bulk-joule-heat.csv')
   }
-  return <PropertySection title="Bulk Joule heat">
+  return <PropertySection title={frequency === undefined ? 'Bulk Joule heat' : 'Induction heat balance'}>
     <PropertyFacts rows={[
       ...report.domains.map<[string, string]>(row => ['Domain ' + row.domain, describe(row.power) + ' ' + report.unit]),
       ['Total generated', describe(report.generated) + ' ' + report.unit],
       ...(time === undefined ? [] : [['Time', describe(time) + ' s'] as [string, string]]),
+      ...(frequency === undefined ? [] : [['Frequency', describe(frequency) + ' Hz'] as [string, string]]),
+      ...(verifiedBalance ? [
+        ['Outward heat', describe(report.outward!) + ' ' + report.unit],
+        ['Residual', describe(report.residual!) + ' ' + report.unit],
+      ] as [string, string][] : []),
     ]} />
-    <small>Volume integral of the native heat source used by Heat Transfer.</small>
+    <small>{frequency === undefined ? 'Volume integral of the native heat source used by Heat Transfer.'
+      : 'Cycle-averaged loss feeds stationary conduction at this frequency. Outward heat is the signed sum at the prescribed-temperature edges.'}</small>
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export Joule heat (CSV)</button></div>
   </PropertySection>
 }

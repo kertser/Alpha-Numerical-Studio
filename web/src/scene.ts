@@ -103,7 +103,7 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
 } & (
     | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
     | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
-    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' }
+    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' | 'K' }
     | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
@@ -660,7 +660,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
                 (s.evaluation.field === 'scattered_level' && s.evaluation.name === 'Scattered sound pressure level'))
             : !['m', 'Pa', 'Wb/m'].includes(s.quantity.unit) &&
               ((['m/s', 'm/s^2', 'W/m^2'].includes(s.quantity.unit) && !s.evaluation?.derived) ||
-              !['W/m^3:eddy_loss', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
+              !['W/m^3:eddy_loss', 'K:temperature', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
                 'm/s:acoustic_velocity', 'm/s:solid_velocity_phasor', 'm/s^2:solid_acceleration_phasor',
                 'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
                 'A/m^2:current_density_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))

@@ -268,9 +268,11 @@ def _ht_solvers(ph, ctx):
     mp = ctx.comp.child("multiphysics")
     coupling = mp.child("mp.nitf") if mp and mp.enabled else None
     joule = mp.child("mp.jh") if mp and mp.enabled else None
+    induction = mp.child("mp.ih") if mp and mp.enabled else None
     electrochemical = mp.child("mp.ech") if mp and mp.enabled else None
     if (coupling and coupling.enabled and coupling.meta.get("conjugate")
             or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1
+            or induction and induction.enabled
             or electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")):
         s["Calculate Loads"] = True
     if any(node.enabled and node.kind == "ht.enclosure" for node in ph.children):
@@ -2597,7 +2599,7 @@ define_physics(PhysicsDef(
 
 # =========================================================================== Multiphysics couplings
 register(NodeType("multiphysics", "Multiphysics", "mp", "multiphysics", label="Multiphysics", numbered=False,
-                  deletable=True, children=["mp.ech", "mp.jh", "mp.te", "mp.nitf"]))
+                  deletable=True, children=["mp.ech", "mp.jh", "mp.ih", "mp.te", "mp.nitf"]))
 
 
 def coupling(kind, title, prefix, requires, fn_by_section, description, equation, props=()):
@@ -2632,6 +2634,13 @@ coupling("mp.jh", "Electromagnetic Heating", "emh", ("ec", "ht"),
          {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},
          "Joule heating: resistive losses from Electric Currents act as a heat source in Heat Transfer.",
          r"$Q_e = \mathbf{J}\cdot\mathbf{E}$")
+
+
+coupling("mp.ih", "Induction Heating", "indh", ("mf", "ht"),
+         {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},
+         "Magnetic Fields supplies cycle-averaged eddy-current loss to stationary conduction at each frequency.",
+         r"$\overline{Q}=\tfrac12\operatorname{Re}(\mathbf{J}\cdot\mathbf{E}^{*})$")
+
 
 def _thermal_expansion(n, ctx, d):
     from . import units

@@ -57,7 +57,8 @@ TIME_TABLE_FIELDS = {
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
 SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c", "sound_damping")
-COUPLINGS = ("mp.ech", "mp.jh", "mp.te", "mp.nitf")
+COUPLINGS = ("mp.ech", "mp.jh", "mp.ih", "mp.te", "mp.nitf")
+INDUCTION_INTERFACES = frozenset(("mf", "ht"))
 PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL[:1] + materials.DIRECTIONAL_CONDUCTIVITY + MATERIAL[1:] + SUPPLEMENTARY,
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
@@ -959,8 +960,8 @@ def prepare(state, model, scene):
 def sync_frequencies(model):
     step = model.studies()[0].child("study.freq")
     route = formulations.route(model)
-    require(route in ("solid", "acpr", "mf"), "unsupported-combination")
-    require(route in ("acpr", "mf") or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
+    require(route in ("solid", "acpr", "mf") or induction_interfaces(model), "unsupported-combination")
+    require(route != "solid" or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     frequencies = step.meta.get("frequencies", ["500[Hz]"])
     env = modeling.parameters(model)
     hz = [definitions.scalar(declared(f, "Hz"), env, "Hz", "frequency")[0] for f in frequencies]
@@ -1068,6 +1069,10 @@ def coupling_for(interfaces):
     return next((k for k in COUPLINGS if set(physics.COUPLINGS[k]["requires"]) == set(interfaces)), None)
 
 
+def induction_interfaces(model):
+    return {n.kind[8:] for n in builder.physics_nodes(model)} == INDUCTION_INTERFACES
+
+
 def compatible(interfaces):
     return sorted(interfaces) == ["spf", "tds", "tds"] or (len(interfaces) == 2 and (
         set(interfaces) in ({"mf", "cir"}, {"spf", "tds"}, {"cd", "tds"}) or bool(coupling_for(interfaces))))
@@ -1122,6 +1127,8 @@ def material_keys(model):
     interfaces = [n.kind[8:] for n in builder.physics_nodes(model)]
     if not interfaces:
         return ()
+    if set(interfaces) == INDUCTION_INTERFACES:
+        return MATERIAL[:3] + formulations.ROUTES["mf"].material
     if route:
         return formulations.ROUTES["spf" if "spf" in interfaces else route].material
     if "spf" in interfaces:
@@ -1163,6 +1170,7 @@ SECTION_PAIRS = {
     frozenset(("solid", "ht")): "mp.te",
     frozenset(("ec", "ht")): "mp.jh",
     frozenset(("cd", "ht")): "mp.ech",
+    INDUCTION_INTERFACES: "mp.ih",
 }
 
 
@@ -1179,7 +1187,8 @@ def add_interface(model, kind):
     pair = frozenset(active)
     dimension = model.component.get("sdim")
     coupled = (len(active) == 1 and pair.union([kind]) in SECTION_PAIRS or pair in SECTION_PAIRS
-               and (kind in ("stationary", SECTION_PAIRS[pair])
+               and (kind == SECTION_PAIRS[pair]
+                    or kind == ("freq" if pair == INDUCTION_INTERFACES else "stationary")
                     or kind == "time" and transient_pair(active, dimension)))
     if dimension == "2Daxi":
         require(coupled
@@ -1201,7 +1210,7 @@ def add_interface(model, kind):
                 or (kind in ("stationary", "time") and set(active) == {"spf", "tds"})
                 or (kind == "eigen" and active in (["plate"], ["solid"])), "unsupported-planar-interface")
     else:
-        require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
+        require(kind not in (*PLANAR_ONLY, "cir", "mp.ih"), "planar-component-required")
     if kind in INTERFACES and model.component.child("physics.ht") and model.component.child("physics.ht").child("ht.fluid"):
         raise Error("prescribed-heat-velocity")
     if kind == "raytrace":
@@ -1218,7 +1227,8 @@ def add_interface(model, kind):
             require(model.component.get("sdim") == "2D", "planar-component-required")
         require(not model.studies(), "duplicate-study")
         require("acpr" not in active or kind == "freq", "frequency-study-required")
-        require(len(active) < 2 or active == ["mf", "cir"] or kind == "stationary"
+        require(pair != INDUCTION_INTERFACES or kind == "freq", "frequency-study-required")
+        require(len(active) < 2 or active == ["mf", "cir"] or pair == INDUCTION_INTERFACES or kind == "stationary"
                 or kind == "time" and transient_pair(active, model.component.get("sdim")), "stationary-required")
         study = builder.add_study(model, kind)
         if active == ["spf"]:
@@ -1252,9 +1262,13 @@ def add_interface(model, kind):
             require(not foam_study(model) and not foam.turbulence_settings(flow, study),
                     "openfoam-single-phase-required")
         require(compatible(active + [kind]), "unsupported-combination")
-        require(not model.studies() or model.studies()[0].child("study.stationary")
-                or model.studies()[0].child("study.time")
-                and transient_pair([*active, kind], model.component.get("sdim")), "stationary-required")
+        if model.studies():
+            study = model.studies()[0]
+            if pair | {kind} == INDUCTION_INTERFACES:
+                require(study.child("study.freq"), "frequency-study-required")
+            else:
+                require(study.child("study.stationary") or study.child("study.time")
+                        and transient_pair([*active, kind], dimension), "stationary-required")
         require("solid" not in active or not model.component.child("physics.solid").get("nlgeom"),
                 "small-strain-required")
     if kind == "cir":
@@ -1781,7 +1795,8 @@ def physics_lifecycle(model, node):
     transport = {n.kind for n in interfaces} == {"physics.spf", "physics.tds"}
     species_pair = len(dissolved_species(model)) == 2
     if len(interfaces) > 1 and not (transport or species_pair) and (not coupling or study and not saved_step
-                                and not (coupling in ("mp.jh", "mp.nitf") and study.child("study.time"))):
+                                and not (coupling in ("mp.jh", "mp.nitf") and study.child("study.time"))
+                                and not (coupling == "mp.ih" and study.child("study.freq"))):
         return None
     if mp and (not coupling or [n.kind for n in mp.children] != [coupling]):
         return None
@@ -2921,6 +2936,13 @@ def issues(state, model, refs=None):
         return problems + list(optical.issues(model, next(iter(model.studies()), None), scope, state["ids"]))
     h, e = comp.child("physics.ht"), comp.child("physics.ec")
     route = formulations.route(model)
+    induction = induction_interfaces(model)
+    if induction:
+        if not mp:
+            problems.append("Add Induction Heating to supply eddy-current loss to Heat Transfer.")
+        if (not harmonic or len(scope["entities"]["domain"]) != 1 or scope.get("assembly")
+                or comp.get("sdim") not in ("2D", "2Daxi")):
+            problems.append("Use one connected conducting section in a Frequency Domain study.")
     heating = h and comp.child("physics.cd")
     if heating and not comp.child("multiphysics"):
         problems.append("Add Electrochemical Heating to couple current distribution to heat transfer.")
@@ -3079,7 +3101,7 @@ def issues(state, model, refs=None):
                                          or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"].get("si", 0) > 0):
                 constrained[key[0]].update(items[number-1]["up"])
     required = material_keys(model)
-    electrical = "sigma" in required and (e or comp.child("physics.cd"))
+    electrical = "sigma" in required and (e or comp.child("physics.cd") or induction)
     material_facts = evaluate(model) if electrical else {}
     for item in scope["entities"]["domain"]:
         i = item["number"]
@@ -3106,6 +3128,10 @@ def issues(state, model, refs=None):
                   selection=dict(level="domain", entities=[i]))
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
+            if induction and conductivity and conductivity.get("variable"):
+                issue("Use constant conductivity for one-way Induction Heating.", "induction-conductivity",
+                      node=node, field="sigma", selection=dict(level="domain", entities=[i]))
+                continue
             if conductivity and conductivity.get("variable") == "T":
                 continue  # temperature_table verified every knot of the piecewise linear law.
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
@@ -3238,7 +3264,10 @@ def issues(state, model, refs=None):
                     problems.append("Apply a nonzero boundary load for prestress or buckling.")
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
-    elif route == "mf":
+    elif route == "mf" or induction:
+        if induction and (h.child("ht.fluid") or kinds.intersection(("ht.source", "ht.heatflux", "ht.radiation",
+                                                                     "ht.enclosure")) or "ht.temperature" not in kinds):
+            problems.append("Use prescribed temperatures and insulated thermal edges for the induction heat balance.")
         if comp.get("sdim") == "2Daxi":
             for condition in comp.child("physics.mf").children:
                 if (condition.enabled and condition.meta.get("assignment") and condition.kind in ("mf.pot", "mf.pmc")
@@ -3728,7 +3757,7 @@ def study_options(interfaces, dimension, finite=False):
     active = frozenset(interfaces)
     if active == {"optics"}:
         return ["raytrace"]
-    if active == {"acpr"}:
+    if active in ({"acpr"}, INDUCTION_INTERFACES):
         return ["freq"]
     options = ["stationary"]
     if (transient_pair(interfaces, dimension) and not finite or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
@@ -3804,7 +3833,9 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
             description += " Add " + " and ".join(missing) + " first."
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
-                   backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
+                   backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"),
+                   dimensions=["2D", "2D axisymmetric"] if key == "mp.ih" else
+                   ["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
                    description="Laminar or Stokes flow transports heat in one fluid domain. Choose conjugate heat transfer or buoyancy along −Y."
                    if (planar or axial) and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
@@ -4122,6 +4153,10 @@ def inspect(state, model, db, revision):
                 entry.update(studies=["stationary", "time"])
                 if entry["kind"] == "mp.jh":
                     entry.update(description="DC conduction supplies Joule heat. Time Dependent recomputes the potential at each thermal step.")
+    if set(interfaces) == INDUCTION_INTERFACES:
+        for entry in view["physics"]:
+            if entry["kind"] in ("mf", "ht", "mp.ih"):
+                entry.update(studies=["freq"])
     create = [dict(kind=k, title=node_type("physics."+k).title) for k in available if k not in interfaces]
     if coupling_for(interfaces) and not comp.child("multiphysics"):
         key = coupling_for(interfaces)
@@ -4138,7 +4173,7 @@ def inspect(state, model, db, revision):
         ids[n.tag]: dict(label=modeling.displayed_label(n), description=(
             "Domains with a prescribed fluid velocity include convective heat transport. Remaining domains use solid conduction."
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
-            "The symmetry axis is natural. Other exterior edges have zero azimuthal vector potential."
+            "The azimuthal vector potential stays zero on the symmetry axis and on other exterior edges without an explicit condition."
             if axial and n.kind == "mf.mi" else
             "Explicitly assign all edges. No-slip walls use Reichardt wall functions and require the wall distance."
             if turbulent(comp) and n.kind == "spf.wall" else

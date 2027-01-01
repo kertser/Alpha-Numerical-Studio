@@ -43,6 +43,7 @@ EM_VECTORS = {
     "magnetic_field_phasor": ("mf.H", "magnetic field strength", "A/m"),
     "current_density_phasor": ("mf.J", "current density", "A/m^2"),
 }
+HARMONIC_MAGNETICS = ({"mf"}, {"mf", "cir"}, {"mf", "ht"})
 VECTOR_PARTS = ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]
 ACOUSTIC_VECTORS = {
     "acoustic_velocity": ("acpr.v", "m/s", VECTOR_PARTS),
@@ -242,12 +243,13 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         layout = "Derived from nodal electrolyte current and potential gradient"
     elif name in EM_VECTORS:
         require(sol.kind == "study.freq" and sol.sdim == 2
-                and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
+                and set(sol.physics_kinds) in HARMONIC_MAGNETICS, "field-mismatch")
         array = harmonic_vector(grid, stem, len(sol.topo.nodes))
         require(array is not None, "field-mismatch")
         layout = magnetic_phasor_layout(sol, stem)
     elif name in ("az_phasor", "eddy_loss"):
-        require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
+        require(sol.sdim == 2 and sol.kind == "study.freq"
+                and set(sol.physics_kinds) in HARMONIC_MAGNETICS, "field-mismatch")
         if name == "az_phasor":
             raw = sol.arrays(frame)
             require("az re" in raw and "az im" in raw, "field-mismatch")
@@ -1106,7 +1108,7 @@ def series_catalogue(result, blob, seal):
         acoustic = sol.meta.get("physics") == ["acpr"]
         harmonic_solid = is_harmonic_solid(sol)
         if not (heat or solute or acoustic or harmonic_solid or transient_solid) and (
-                sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+                sol.sdim != 2 or set(sol.physics_kinds) not in HARMONIC_MAGNETICS):
             return []
         for index, entry in enumerate(frames):
             origin = ("concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else
