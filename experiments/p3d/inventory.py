@@ -602,6 +602,17 @@ def record_pde_domain_coefficients(rows):
                               "nonconforming interfaces remain open.")
 
 
+def record_pde_diffusive_flux(rows):
+    for key in ("node:physics.pde", "node:pde.cfeq", "feature:pde.cfeq", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/native.py", "studio/engineering/thermal.py", "web/src/PdeDiffusion.tsx"]
+        row["scientific"] += " and experiments/p3d/test_pde.py::test_coefficient_domains_keep_value_and_normal_flux_continuous"
+        row["interaction"] += " and experiments/p3d/design-review/pde-diffusive-flux.png"
+        row["limitation"] += (" Stationary simplex scalar fields include one-sided diffusive rates weighted by the "
+                              "domain coefficient. Results retains the original field checksum and integrates "
+                              "planar sections per unit depth and meridians over the full revolution.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3374,6 +3385,7 @@ def inventory(main, extended, baseline):
     record_tracer_conversion_lesson(ledger["rows"])
     record_domain_flow_history(ledger["rows"])
     record_pde_domain_coefficients(ledger["rows"])
+    record_pde_diffusive_flux(ledger["rows"])
     return ledger
 
 

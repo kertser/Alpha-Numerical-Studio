@@ -17,6 +17,7 @@ import { OutputProfiles } from './OutputProfiles'
 import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
 import { DomainFlow, type DomainFlowReport } from './DomainFlow'
 import { SpeciesConversion, type SpeciesConversionReport } from './SpeciesConversion'
+import { PdeDiffusion, type PdeDiffusionReport } from './PdeDiffusion'
 import { BoundaryHeatMonitor, BoundaryHeatSetup, type HeatMonitorArchive } from './BoundaryHeatMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
@@ -437,6 +438,7 @@ export type Job = {
     heat_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
     species_conversion?: SpeciesConversionReport
+    pde_diffusion?: PdeDiffusionReport
     load_schedules?: SubmittedSchedule[]
     energy_J?: number
     energy_J_per_m?: number
@@ -1633,6 +1635,7 @@ export function Science({
     if (result.statistics) resultLinks.push([resultAnchor + '-fields', 'Fields & probes'])
     if (result.foam || result.values) resultLinks.push([resultAnchor + '-values', 'Derived values'])
     if (result.species_conversion) resultLinks.push([resultAnchor + '-conversion', 'Species conversion'])
+    if (result.pde_diffusion) resultLinks.push([resultAnchor + '-pde-diffusion', 'Diffusive flux'])
     if (result.optical || result.dose) resultLinks.push([resultAnchor + '-reports', 'Reports'])
     resultLinks.push([resultAnchor + '-export', 'Export'])
   }
@@ -3790,6 +3793,8 @@ export function Science({
                       artifact={result.source?.artifact} format={format} />
                     {result.species_conversion && result.source && <SpeciesConversion report={result.species_conversion}
                       source={result.source} anchor={resultAnchor + '-conversion'} frame={frame} show={showSample} />}
+                    {result.pde_diffusion && result.source && <PdeDiffusion report={result.pde_diffusion}
+                      source={result.source} anchor={resultAnchor + '-pde-diffusion'} key={result.source.run} />}
                     <SubmittedSchedules title={result.load_schedules?.some(schedule => schedule.unit === 'm')
                       ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
                       artifact={result.source?.artifact} format={format} />

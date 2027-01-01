@@ -163,6 +163,14 @@ def test_coefficient_domains_keep_value_and_normal_flux_continuous(tmp_path, dim
         mesh = run_job(a, 'generate-mesh', component=view['component'])
         job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
         source = job['result']['source']
+        balance = job['result']['pde_diffusion']
+        assert balance['field_sha256'] == source['field_hash']
+        assert balance['unit'] == ('m^2/s' if dimension == '2D' else 'm^3/s')
+        expected_rate = {'2D': 4e-4, '3D': 4e-6,
+                         '2Daxi': 2*math.pi*.01/(1000*math.log(3)+250*math.log(5/3))}[dimension]
+        sides = [row['outward_diffusive_rate'] for row in balance['boundaries'] if row['neighbor'] is not None]
+        assert sorted(sides) == pytest.approx([-expected_rate, expected_rate], rel=.003)
+        assert balance['max_interface_imbalance_diffusive_rate'] < .003*expected_rate
         addr = dict(version=1, project=service.project, run=job['run'], artifact=source['artifact'])
         with solution_archive(service.artifact(addr), source) as sol:
             r = sol.topo.nodes[:, 0]*sol.scale

@@ -87,8 +87,8 @@ def conductivity_law(block, material_constant):
 MAX_BALANCE_DOMAINS = 16
 
 
-def conduction_balance(sol, temperature, coefficients):
-    """Integrate Fourier heat flow on each side using the owning simplex."""
+def conduction_balance(sol, field, coefficients, *, planar_units=("W/m", "W_per_m"), spatial_units=("W", "W")):
+    """Integrate one-sided diffusive flux using the owning simplex."""
     from . import quadrature
 
     if (sol.kind != "study.stationary" or sol.sdim not in (2, 3) or sol.moving
@@ -103,7 +103,7 @@ def conduction_balance(sol, temperature, coefficients):
     if revolved and np.any(xyz[:, 0] < 0):
         return
     planar = section and not revolved
-    scale = "W_per_m" if planar else "W"
+    unit, scale = planar_units if planar else spatial_units
     measure = "length_m" if planar else "area_m2"
     method = quadrature.exterior_edges if section else quadrature.exterior_faces
     totals = defaultdict(float)
@@ -126,7 +126,7 @@ def conduction_balance(sol, temperature, coefficients):
                 flux = gradient @ conductivity
             elif law == "temperature_table":
                 knots, values = conductivity
-                local = temperature[ids]
+                local = field[ids]
                 at = local[:, :1] + (local-local[:, :1]) @ shape.T
                 margin = 32*np.spacing(knots[-1])
                 if not ((at >= knots[0]-margin) & (at <= knots[-1]+margin)).all():
@@ -137,7 +137,7 @@ def conduction_balance(sol, temperature, coefficients):
                 flux = conductivity*gradient
             outward -= float(np.einsum("q,cqd,cqd->", weights, flux, normals))
 
-        if not method(xyz, owners, faces, accumulate, gradient_of=temperature):
+        if not method(xyz, owners, faces, accumulate, gradient_of=field):
             return
         if revolved and size == 0 and outward == 0:
             continue
@@ -150,7 +150,7 @@ def conduction_balance(sol, temperature, coefficients):
             interface[(boundary, min(domain, neighbor), max(domain, neighbor))] += outward
     exterior = sum(side[f"outward_{scale}"] for side in boundaries if side["neighbor"] is None)
     if boundaries and np.isfinite([exterior, *totals.values(), *interface.values()]).all():
-        report = {"unit": "W/m" if planar else "W", f"exterior_outward_{scale}": exterior,
+        report = {"unit": unit, f"exterior_outward_{scale}": exterior,
                   f"max_interface_imbalance_{scale}": max(map(abs, interface.values()), default=None),
                   "domains": [{"domain": domain, f"net_outward_{scale}": net, "conductivity_law": coefficients[domain][0]}
                               for domain, net in sorted(totals.items())],

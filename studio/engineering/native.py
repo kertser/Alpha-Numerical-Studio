@@ -400,6 +400,27 @@ def circuit_results(model, sol, frame=0):
     return entries
 
 
+def pde_diffusive_balance(sol, model, intent, record, values):
+    inputs = intent["inputs"]
+    equations = [node for node in model.component.child("physics.pde").children
+                 if node.kind == "pde.cfeq" and node.enabled and node.tag in inputs]
+    coefficients = {}
+    for equation in equations:
+        for domain_id in equation.selection.resolve(sol.topo.bulk):
+            coefficients[domain_id] = inputs[equation.tag]["c"]["si"]
+    if set(coefficients) != set(sol.topo.bulk):
+        return None
+    laws = {domain_id: ("constant", coefficient) for domain_id, coefficient in coefficients.items()}
+    report = thermal.conduction_balance(sol, values, laws, planar_units=("m^2/s", "diffusive_rate"),
+                                       spatial_units=("m^3/s", "diffusive_rate"))
+    if report:
+        for domain in report["domains"]:
+            domain.pop("conductivity_law")
+            domain["diffusivity_m2_s"] = coefficients[domain["domain"]]
+        report["field_sha256"] = record["hash"]
+        return report
+
+
 def conversion_sample(sol, arrays, rate, weights, frame=None):
     first, second = [arrays[fields.SPECIES_FIELDS[name]] for name in ("c", "c2")]
     amounts = [float(np.dot(weights, values)) if weights is not None else sol._integrate_values(values)
@@ -812,6 +833,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
         values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
+        if route == "pde" and (balance := pde_diffusive_balance(sol, model, intent, record, values)):
+            extra["pde_diffusion"] = balance
         quantity = dict(evidence.FIELD, field="displacement_norm" if primary == "displacement" else primary,
                         unit=record["unit"], selection=fields.selection(record))
         data = None
