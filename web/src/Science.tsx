@@ -1,7 +1,7 @@
 import { isQuality, type MeshComparisonReference, type NativeMeshReference } from './meshQuality'
 import { describe, XYChart } from './ScientificChart'
 import { RegionGeometry, type Emission } from './RegionGeometry'
-import { fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
+import { chartScale, fieldIdentity, plottedField, recordChoice } from './fieldCatalogue'
 import { createPortal } from 'react-dom'
 import { ResultNavigator } from './ResultNavigator'
 import { CircuitResponse } from './CircuitResponse'
@@ -942,8 +942,8 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    const structuralLoad = kind === 'solid.bload' && !planar
-    if ((!structuralLoad && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
+    const structuralSchedule = kind === 'solid.bload' || kind === 'solid.disp'
+    if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
       'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
@@ -3770,7 +3770,8 @@ export function Science({
                     )}
                     <SubmittedSchedules title="Submitted species schedules" kind="species" schedules={result.species_schedules}
                       artifact={result.source?.artifact} format={format} />
-                    <SubmittedSchedules title="Submitted load schedules" kind="load" schedules={result.load_schedules}
+                    <SubmittedSchedules title={result.load_schedules?.some(schedule => schedule.unit === 'm')
+                      ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
                       artifact={result.source?.artifact} format={format} />
                     {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
@@ -4219,18 +4220,25 @@ function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
 }) {
   if (!schedules?.length) return null
   return <PropertySection title={title}>
-    {schedules.map(law => <details key={law.checksum}>
-      <summary>{law.species && law.species + ' · '}{law.label} · {law.field}</summary>
-      <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
-      <Graph name={law.field} argument="Time" knots format={format}
-        plot={{ x: law.samples.map(row => row[0]), y: law.samples.map(row => row[1]), x_unit: 's', y_unit: law.unit }} />
-      <button type="button" onClick={() => download(new Blob([
-        [(law.species ? 'species,' : '') + 'time_s,value,unit,schedule_sha256,artifact_sha256',
-          ...law.samples.map(([time, value]) =>
-            [...(law.species ? [law.species] : []), time, value, law.unit, law.checksum, artifact].join(',')),
-        ].join('\n'),
-      ], {type: 'text/csv'}), [kind, 'schedule', law.species, law.table].filter(Boolean).join('-') + '.csv')}>Export table CSV</button>
-    </details>)}
+    {schedules.map(law => {
+      const motion = law.unit === 'm'
+      const [xUnit, timeScale] = motion ? chartScale('s', law.samples.at(-1)![0]) : ['s', 1] as const
+      const [yUnit, valueScale] = motion ? chartScale('m', Math.max(...law.samples.map(row => Math.abs(row[1])))) :
+        [law.unit, 1] as const
+      return <details key={law.checksum}>
+        <summary>{law.species && law.species + ' · '}{law.label} · {law.field}</summary>
+        <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
+        <Graph name={law.field} argument="Time" knots format={format}
+          plot={{ x: law.samples.map(row => row[0]*timeScale), y: law.samples.map(row => row[1]*valueScale),
+            x_unit: xUnit, y_unit: yUnit }} />
+        <button type="button" onClick={() => download(new Blob([
+          [(law.species ? 'species,' : '') + 'time_s,value,unit,schedule_sha256,artifact_sha256',
+            ...law.samples.map(([time, value]) =>
+              [...(law.species ? [law.species] : []), time, value, law.unit, law.checksum, artifact].join(',')),
+          ].join('\n'),
+        ], {type: 'text/csv'}), [kind, 'schedule', law.species, law.table].filter(Boolean).join('-') + '.csv')}>Export table CSV</button>
+      </details>
+    })}
   </PropertySection>
 }
 

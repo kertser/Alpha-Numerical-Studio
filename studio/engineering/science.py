@@ -33,6 +33,9 @@ TIME_TABLE_FIELDS = {
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
+    ("solid.disp", "ux"): "Prescribed X displacement",
+    ("solid.disp", "uy"): "Prescribed Y displacement",
+    ("solid.disp", "uz"): "Prescribed Z displacement",
     ("solid.bload", "Fx"): "X traction",
     ("solid.bload", "Fy"): "Y traction",
     ("solid.bload", "Fz"): "Z traction",
@@ -3005,14 +3008,17 @@ def issues(state, model, refs=None):
             axis_symmetry = all(set(n.selection.entities) <= edges for n in solid.children
                                 if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment"))
         if harmonic or transient:
-            allowed = {"solid.damp", "solid.fixed", "solid.bload"}
+            excitation = {"solid.bload", "solid.disp"} if transient else {"solid.bload"}
+            allowed = {"solid.damp", "solid.fixed"} | excitation
             if axis_symmetry:
                 allowed.add("solid.symmetry")
             if expansion:
                 if {kind for kind in kinds if kind.startswith("solid.")} - allowed:
-                    problems.append("Use fixed constraints with optional structural boundary loads and Rayleigh damping for transient thermal expansion.")
-            elif "solid.bload" not in kinds or kinds - allowed - {"material"}:
-                problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
+                    problems.append("Use fixed supports, prescribed displacement or boundary loads with optional Rayleigh damping for transient thermal expansion.")
+            elif not excitation.intersection(kinds) or kinds - allowed - {"material"}:
+                problems.append("Use prescribed displacement or structural boundary loads with fixed supports and optional Rayleigh damping."
+                                if transient else
+                                "Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
         if comp.get("sdim") == "2Daxi":
             # A full solid of revolution permits only axial rigid translation.
             # Every edge on the axis additionally needs radial regularity.

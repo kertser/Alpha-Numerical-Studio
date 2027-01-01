@@ -481,6 +481,16 @@ def record_planar_stability(rows):
                           "and reports either hertz or the dimensionless load factor in the original mode archive.")
 
 
+def record_prescribed_motion(rows):
+    for key in ("node:solid.disp", "feature:solid.disp", "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_dynamics.py::test_section_prescribed_motion"
+        row["interaction"] += " and experiments/p3d/design-review/prescribed-motion.png"
+        row["limitation"] += (" Native Bossak studies accept independent time tables for prescribed displacement components. "
+                              "The planar and axisymmetric axial-drive checks compare imposed boundary motion and the "
+                              "delayed interior wave. Results retains each submitted table in SI.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3243,6 +3253,7 @@ def inventory(main, extended, baseline):
     record_harmonic_sections(ledger["rows"])
     record_section_modes(ledger["rows"])
     record_planar_stability(ledger["rows"])
+    record_prescribed_motion(ledger["rows"])
     return ledger
 
 
