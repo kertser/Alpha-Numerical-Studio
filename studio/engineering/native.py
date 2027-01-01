@@ -831,7 +831,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if conversion:
             conversion["samples"].append(conversion_sample(sol, arrays, conversion["rate_s_inv"], conversion_weights))
         extra["statistics"] = {k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()}
-        if "solid" in physics and sol.sdim == 3 and not model.component.child("physics.solid").get("nlgeom"):
+        if "solid" in physics:
             from .traction import support_reactions
 
             reactions = support_reactions(sol, model.component.child("physics.solid"))

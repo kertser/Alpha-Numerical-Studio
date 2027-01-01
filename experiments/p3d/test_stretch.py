@@ -36,6 +36,10 @@ def test_stretch(tmp_path):
             print(theory, displacement, result["convergence"], flush=True)
             assert displacement/.04 == pytest.approx(extension, rel=1e-6, abs=1e-9)
             saved = a.call("run", run=job["run"])["result"]
+            support = saved["support_reactions"]
+            row, = support["values"]
+            assert row["force_N"] == pytest.approx([-11.55, 0, 0], abs=1e-7)
+            assert support.get("configuration") == ("deformed" if theory == "finite-deformation" else None)
             for field, value in (("small_strain", extension), ("green_strain", extension + extension**2/2)):
                 for bound in ("minimum", "maximum"):
                     assert saved["statistics"][field]["xx"][bound] == pytest.approx(value, abs=2e-6)
@@ -92,6 +96,17 @@ def test_finite_extension_of_constrained_section(tmp_path, kinematics):
             print(kinematics, displacement[:,axis].max(), np.max(abs(displacement[:,axis]-(stretch-1)*x)))
             np.testing.assert_allclose(displacement[:,axis], (stretch-1)*x, atol=2e-8, rtol=0)
             np.testing.assert_allclose(displacement[:,1-axis], 0., atol=2e-9)
+        support = result["support_reactions"]
+        clamp = next(row for row in support["values"] if inlet in row["boundaries"])
+        assert support["configuration"] == "deformed"
+        if revolved:
+            assert support["revolved"]
+            assert clamp["force_N"] == [None, pytest.approx(-traction*np.pi*.01**2, rel=1e-9), None]
+            assert clamp["moment_N_m"] == pytest.approx([0, 0, 0])
+        else:
+            assert support["per_depth"]
+            assert clamp["force_N_per_m"][0] == pytest.approx(-traction*.01, rel=1e-9)
+            assert clamp["moment_N_m_per_m"][2] == pytest.approx(traction*.01*.005, rel=1e-9)
         bounds = result["statistics"]["green_strain"]["Axial" if revolved else "xx"]
         for bound in ("minimum", "maximum"):
             assert bounds[bound] == pytest.approx(strain, abs=2e-6)

@@ -718,6 +718,19 @@ def record_finite_solid_sections(rows):
                               "Green–Lagrange strain on the original geometry.")
 
 
+def record_finite_support_reactions(rows):
+    for key in ("node:physics.solid", "node:solid.fixed", "node:solid.disp", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/traction.py", "web/src/Science.tsx"]
+        row["scientific"] += (" and experiments/p3d/test_stretch.py::test_stretch and "
+                              "experiments/p3d/test_stretch.py::test_finite_extension_of_constrained_section")
+        row["interaction"] += (" and experiments/p3d/design-review/planar-support-reactions.png "
+                               "and revolved-support-reactions.png")
+        row["limitation"] += (" Native fixed and prescribed-displacement reactions cover stationary planar, "
+                              "axisymmetric and spatial sections, including finite deformation. Planar forces and moments "
+                              "are per depth. The revolved result reports axial force. Finite moments use deformed positions.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3500,6 +3513,7 @@ def inventory(main, extended, baseline):
     record_pde_diffusion_history(ledger["rows"])
     record_pde_time_tables(ledger["rows"])
     record_finite_solid_sections(ledger["rows"])
+    record_finite_support_reactions(ledger["rows"])
     return ledger
 
 

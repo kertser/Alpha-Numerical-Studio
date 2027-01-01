@@ -8,12 +8,18 @@ from .quadrature import exterior_faces
 
 
 def support_reactions(sol, solid):
-    """Sum native nodal reactions on restrained degrees of freedom."""
-    loads = sol.arrays(0).get("displacement loads")
+    """Sum native residual forces on restrained degrees of freedom."""
+    arrays = sol.arrays(0)
+    loads = arrays.get("displacement loads")
     if loads is None or loads.shape != (len(sol.topo.nodes), 3) or not np.isfinite(loads).all():
         return
     if any(node.enabled and node.kind in ("solid.roller", "solid.symmetry") for node in solid.children):
         return
+    revolved = sol.sdim == 2 and bool(sol.meta.get("axi"))
+    per_depth = sol.sdim == 2 and not revolved
+    finite = bool(solid.get("nlgeom"))
+    active_axes = (1,) if revolved else tuple(range(sol.sdim))
+    force_key, moment_key = ("force_N_per_m", "moment_N_m_per_m") if per_depth else ("force_N", "moment_N_m")
     counts = np.zeros(loads.shape, dtype=np.int32)
     constraints = []
     for node in solid.children:
@@ -24,12 +30,18 @@ def support_reactions(sol, solid):
         if mask is None or not mask.any():
             return
         ids = np.flatnonzero(mask)
-        axes = [i for i, axis in enumerate("xyz") if node.kind == "solid.fixed" or node.get("on"+axis)]
-        counts[np.ix_(ids, axes)] += 1
-        constraints.append((node, faces, ids, axes))
+        axes = [i for i in active_axes if node.kind == "solid.fixed" or node.get("on"+"xyz"[i])]
+        if axes:
+            counts[np.ix_(ids, axes)] += 1
+            constraints.append((node, faces, ids, axes))
     if not constraints:
         return
     xyz = sol.topo.nodes*sol.scale
+    if finite:
+        displacement = arrays.get("displacement")
+        if displacement is None or displacement.shape != xyz.shape or not np.isfinite(displacement).all():
+            return
+        xyz = xyz + displacement
 
     def resultant_components(groups):
         force = [None, None, None]
@@ -37,20 +49,34 @@ def support_reactions(sol, solid):
         for axis, ids in enumerate(groups):
             if len(ids):
                 values = loads[ids, axis]
-                force[axis] = float(values.sum())
-                moment += np.cross(values @ xyz[ids], np.eye(3)[axis])
+                if revolved:
+                    # Native meridional reactions include radius. The radial
+                    # resultant and the moment at the axis cancel around Y.
+                    force[axis] = float(2*np.pi*values.sum())
+                else:
+                    force[axis] = float(values.sum())
+                    moment += np.cross(values @ xyz[ids], np.eye(3)[axis])
         return force, moment.tolist() if any(value is not None for value in force) else None
 
     rows = []
     for node, faces, ids, axes in constraints:
         force, moment = resultant_components([ids[counts[ids, i] == 1] if i in axes else [] for i in range(3)])
-        rows.append(dict(tag=node.tag, label=node.label, boundaries=faces, force_N=force, moment_N_m=moment))
+        rows.append(dict(tag=node.tag, label=node.label, boundaries=faces) | {force_key: force, moment_key: moment})
     shared, shared_moment = resultant_components([np.flatnonzero(counts[:, i] > 1) for i in range(3)])
-    numbers = [value for row in rows for value in row["force_N"] if value is not None]
-    moments = [value for row in rows for value in (row["moment_N_m"] or ())]
+    numbers = [value for row in rows for value in row[force_key] if value is not None]
+    moments = [value for row in rows for value in (row[moment_key] or ())]
     if np.isfinite(numbers + [value for value in shared if value is not None] + moments + (shared_moment or [])).all():
-        return dict(values=rows, shared_N=shared, shared_moment_N_m=shared_moment, origin_m=[0., 0., 0.],
-                    field="displacement loads", checksum=digest(loads.astype("<f8").tobytes()))
+        report = dict(values=rows, origin_m=[0., 0., 0.], field="displacement loads",
+                      checksum=digest(loads.astype("<f8").tobytes()))
+        if per_depth:
+            report.update(shared_N_per_m=shared, shared_moment_N_m_per_m=shared_moment, per_depth=True)
+        else:
+            report.update(shared_N=shared, shared_moment_N_m=shared_moment)
+        if revolved:
+            report["revolved"] = True
+        if finite:
+            report["configuration"] = "deformed"
+        return report
 
 
 def archived_support_reactions(db, row, result, intent):

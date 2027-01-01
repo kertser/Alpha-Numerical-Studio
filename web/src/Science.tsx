@@ -317,10 +317,16 @@ type AcousticPowerReport = {
 type ReactionVector = [number, number, number]
 type ReactionForce = [number | null, number | null, number | null]
 type SupportReactionsReport = {
-  values: { tag: string; label: string; boundaries: number[]; force_N: ReactionForce; moment_N_m?: ReactionVector | null }[]
-  shared_N: ReactionForce
+  values: { tag: string; label: string; boundaries: number[]; force_N?: ReactionForce;
+    force_N_per_m?: ReactionForce; moment_N_m?: ReactionVector | null; moment_N_m_per_m?: ReactionVector | null }[]
+  shared_N?: ReactionForce
+  shared_N_per_m?: ReactionForce
   shared_moment_N_m?: ReactionVector | null
+  shared_moment_N_m_per_m?: ReactionVector | null
   origin_m?: ReactionVector
+  per_depth?: true
+  revolved?: true
+  configuration?: 'deformed'
   field: string
   checksum: string
 }
@@ -4465,30 +4471,48 @@ function SupportReactions({ report, run, revision, source }: {
   const [origin, setOrigin] = useState<ReactionVector>(base ?? [0, 0, 0])
   const [draft, setDraft] = useState(() => origin.map(String))
   const axes = ['X', 'Y', 'Z']
+  const forceAxes = report.revolved ? [1] : report.per_depth ? [0, 1] : [0, 1, 2]
+  const momentAxes = report.per_depth ? [2] : [0, 1, 2]
+  const originAxes = report.per_depth ? [0, 1] : [0, 1, 2]
+  const missing: ReactionForce = [null, null, null]
   const parsed = draft.map(Number) as ReactionVector
   const valid = draft.every((value, i) => value.trim() && Number.isFinite(parsed[i]))
   const moment = quantity === 'moment' && !!base
-  const rows = report.shared_N.some(value => value !== null)
-    ? [...report.values, { tag: '', label: 'Shared constrained nodes', boundaries: [], force_N: report.shared_N,
-      moment_N_m: report.shared_moment_N_m }]
-    : report.values
+  const visibleAxes = moment ? momentAxes : forceAxes
+  const unit = moment ? report.per_depth ? 'N·m/m' : 'N·m' : report.per_depth ? 'N/m' : 'N'
+  const rows = report.values.map(row => ({
+    tag: row.tag, label: row.label, boundaries: row.boundaries, force: row.force_N ?? row.force_N_per_m ?? missing,
+    moment: row.moment_N_m ?? row.moment_N_m_per_m,
+  }))
+  const shared = report.shared_N ?? report.shared_N_per_m
+  if (shared?.some(value => value !== null)) rows.push({
+    tag: '', label: 'Shared constrained nodes', boundaries: [], force: shared,
+    moment: report.shared_moment_N_m ?? report.shared_moment_N_m_per_m,
+  })
 
   function momentAtOrigin(row: (typeof rows)[number]): ReactionForce {
-    if (!base || !row.moment_N_m) return [null, null, null]
+    if (!base || !row.moment) return missing
     const [x, y, z] = origin.map((value, i) => value - base[i])
-    const [fx, fy, fz] = row.force_N.map(value => value ?? 0)
-    const [mx, my, mz] = row.moment_N_m
+    const [fx, fy, fz] = row.force.map(value => value ?? 0)
+    const [mx, my, mz] = row.moment
     const shifted = [mx - (y*fz - z*fy), my - (z*fx - x*fz), mz - (x*fy - y*fx)] as ReactionVector
     return shifted.map(value => Number.isFinite(value) ? value : null) as ReactionForce
   }
 
   function exportReactions() {
+    const dimensions = report.per_depth ? '_per_m' : ''
     const columns = ['run', 'revision', 'artifact', 'mesh_sha256', 'field', 'field_sha256',
-      'support', 'label', 'boundaries', 'Fx_N', 'Fy_N', 'Fz_N']
-    if (base) columns.push('origin_x_m', 'origin_y_m', 'origin_z_m', 'Mx_N_m', 'My_N_m', 'Mz_N_m')
-    const values = rows.map(row => [run, revision, source.artifact, source.mesh_hash, report.field,
-      report.checksum, row.tag, row.label, row.boundaries.join(' '), ...row.force_N.map(value => value ?? ''),
-      ...(base ? [...origin, ...momentAtOrigin(row).map(value => value ?? '')] : [])])
+      'support', 'label', 'boundaries', ...forceAxes.map(i => 'F' + axes[i].toLowerCase() + '_N' + dimensions)]
+    if (base) columns.push(...originAxes.map(i => 'origin_' + axes[i].toLowerCase() + '_m'),
+      ...momentAxes.map(i => 'M' + axes[i].toLowerCase() + '_N_m' + dimensions))
+    if (report.configuration) columns.push('configuration')
+    const values = rows.map(row => {
+      const moments = momentAtOrigin(row)
+      return [run, revision, source.artifact, source.mesh_hash, report.field, report.checksum,
+        row.tag, row.label, row.boundaries.join(' '), ...forceAxes.map(i => row.force[i] ?? ''),
+        ...(base ? [...originAxes.map(i => origin[i]), ...momentAxes.map(i => moments[i] ?? '')] : []),
+        ...(report.configuration ? [report.configuration] : [])]
+    })
     const csv = [columns, ...values].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), run + '-support-reactions.csv')
   }
@@ -4496,7 +4520,9 @@ function SupportReactions({ report, run, revision, source }: {
   return <details>
     <summary>Support reactions</summary>
     <p>Elmer nodal reactions exerted by the supports on the model.
-      Shared constrained components are counted together.</p>
+      Shared constrained components are counted together.
+      {report.per_depth && ' Forces and moments are per metre of section depth.'}
+      {report.revolved && ' The axial resultant covers the full revolution about Y.'}</p>
     {base && <div className="engineering-form">
       <EngineeringField label="Reaction quantity">
         <select value={quantity} onChange={event => selectQuantity(event.target.value === 'moment' ? 'moment' : 'force')}>
@@ -4507,8 +4533,8 @@ function SupportReactions({ report, run, revision, source }: {
         event.preventDefault()
         if (valid) setOrigin(parsed)
       }}>
-        <p>Reference origin (m) · {origin.map(describe).join(', ')}. Moments use the undeformed mesh.</p>
-        {axes.map((axis, i) => <EngineeringField key={axis} label={`Origin ${axis} (m)`}>
+        <p>Reference origin (m) · {origin.map(describe).join(', ')}. Moments use the {report.configuration === 'deformed' ? 'deformed' : 'reference'} coordinates.</p>
+        {originAxes.map(i => <EngineeringField key={axes[i]} label={`Origin ${axes[i]} (m)`}>
           <input type="number" step="any" required value={draft[i]}
             onChange={event => setDraft(draft.map((value, j) => j === i ? event.target.value : value))} />
         </EngineeringField>)}
@@ -4516,14 +4542,17 @@ function SupportReactions({ report, run, revision, source }: {
       </form>}
     </div>}
     <div className="scientificTable portTable" tabIndex={0} role="region"
-      aria-label={moment ? 'Support reaction moments in newton metres' : 'Support reaction forces in newtons'}>
+      aria-label={moment ? 'Support reaction moments in newton metres' + (report.per_depth ? ' per metre' : '')
+        : 'Support reaction forces in newtons' + (report.per_depth ? ' per metre' : '')}>
       <table>
-        <thead><tr><th scope="col">Support</th>{axes.map(axis => <th key={axis} scope="col">{axis} ({moment ? 'N·m' : 'N'})</th>)}</tr></thead>
+        <thead><tr><th scope="col">Support</th>{visibleAxes.map(i => <th key={i} scope="col">{axes[i]} ({unit})</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.tag || 'shared'}>
           <th scope="row">{row.label}
             {!!row.boundaries.length && <small> · {row.boundaries.join(', ')}</small>}</th>
-          {(moment ? momentAtOrigin(row) : row.force_N).map((value, index) => <td key={index}>
-            {value === null ? <span aria-label="No separate reaction">—</span> : value.toPrecision(5)}</td>)}
+          {visibleAxes.map(i => {
+            const value = (moment ? momentAtOrigin(row) : row.force)[i]
+            return <td key={i}>{value === null ? <span aria-label="No separate reaction">—</span> : value.toPrecision(5)}</td>
+          })}
         </tr>)}</tbody>
       </table>
     </div>
