@@ -945,7 +945,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     solvers: list[SolverEntry] = []
     coupling_min = 0            # a solver may demand more coupling iterations than the study default
     coupling_tol_min = 0.0      # ... and a looser coupling tolerance (a tighter one is unreachable for it)
-    for ph in sorted(ctx.active, key=lambda p: physics_def(p.kind).id == "tds"):
+    expansion = mp.child("mp.te") if mp and mp.enabled and step.kind == "study.time" else None
+    thermal_first = bool(expansion and expansion.enabled and
+                         {p.kind for p in ctx.active} == {"physics.ht", "physics.solid"})
+    for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", not (thermal_first and p.kind == "physics.ht"))):
         ctx._current_physics = ph
         pd = physics_def(ph.kind)
         for s in pd.solvers(ph, ctx):
@@ -1147,7 +1150,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             outs.append(sub)
         sim.update({"Simulation Type": "Transient", "Timestepping Method": "BDF", "BDF Order": int(step.get("bdf", "2")),
                     "Timestep Sizes": sizes, "Timestep Intervals": counts, "Output Intervals": outs,
-                    "Steady State Max Iterations": coupling if n_primary > 1 else 1})
+                    # One-way expansion uses the current heat solution for each mechanical step.
+                    "Steady State Max Iterations": coupling if n_primary > 1 and not thermal_first else 1})
         meta["times"], t = [], times[0]
         for dt, n in groups:
             meta["times"] += [t + (i + 1) * dt for i in range(n)]

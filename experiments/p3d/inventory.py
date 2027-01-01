@@ -1394,6 +1394,17 @@ def record_step_thermoelastic_reactions(rows):
                               "Cartesian displacements. The CSV binds the nodal-load checksum to the source.")
 
 
+def record_transient_thermoelasticity(rows):
+    for key in ("node:mp.te", "node:physics.ht", "node:physics.solid", "node:study.time", "node:geom.import",
+                "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_expansion.py::test_time_dependent_thermoelastic_stack"
+        row["interaction"] += " and experiments/p3d/design-review/transient-step-thermoelastic.png"
+        row["limitation"] += (" Time-dependent small-strain 3D thermoelasticity solves heat first, then advances Bossak "
+                              "structural dynamics. Conforming STEP and fixed supports are supported. The archive retains "
+                              "temperature, stress and displacement at each saved time.")
+
+
 def record_support_moments(rows):
     for key in ("node:physics.solid", "node:solid.fixed", "node:solid.disp", "node:results.derived"):
         row = rows[key]
@@ -2913,6 +2924,7 @@ def inventory(main, extended, baseline):
     record_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
+    record_transient_thermoelasticity(ledger["rows"])
     record_support_moments(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
     record_step_conjugate_geometry(ledger["rows"])

@@ -3238,12 +3238,15 @@ export function Science({
                         </>
                       ) : (
                         <label>
-                          Method
+                          {info.rows.some(row => row.kind === 'mp.te') ? 'Thermal method' : 'Method'}
                           <select name="bdf" defaultValue={info.time.bdf}>
                             <option value="1">Backward Euler</option>
                             <option value="2">BDF 2</option>
                           </select>
                         </label>
+                      )}
+                      {info.rows.some(row => row.kind === 'mp.te') && (
+                        <p>Heat Transfer advances first. Solid Mechanics uses that temperature in the Bossak step.</p>
                       )}
                       <p>
                         Limit ·{' '}

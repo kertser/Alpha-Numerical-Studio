@@ -352,7 +352,7 @@ def display_result(row):
                 if field["name"] not in entry["statistics"]:
                     entry["fields"].append(field)
                     entry["statistics"][field["name"]] = statistics
-                    entry.setdefault("projections", {})[field["name"]] = projections
+                entry.setdefault("projections", {})[field["name"]] = projections
     if row["op"] == "solve":
         from .fields import quantity_names
         # A native scalar already seals the exact column used by playback.

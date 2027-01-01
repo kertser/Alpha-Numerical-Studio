@@ -135,6 +135,65 @@ def test_step_series_expansion(tmp_path):
             np.testing.assert_allclose(sol.arrays(0)["displacement"], expected, rtol=0, atol=1e-10)
 
 
+def test_time_dependent_thermoelastic_stack(tmp_path):
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+
+    path = tmp_path / "restrained-transient-stack.step"
+    with geometry.session("Insulated thermoelastic stack") as gmsh:
+        gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+        gmsh.model.occ.addBox(10, 0, 0, 10, 10, 10)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(path))
+
+    with Service.blank(tmp_path / "restrained-transient-stack") as service:
+        a = Author(service)
+        a.interface("solid")
+        a.interface("ht")
+        a.insert("import", file=upload(a, path.read_bytes()))
+        a.prepare()
+        a.interface("mp.te")
+        a.interface("time")
+        a.assign("mp.te", Tref="300[K]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda item: item["bounds"][0])
+        numbers = [item["number"] for item in domains]
+        # E alpha is the same on both sides. Uniform heating and zero displacement
+        # give identical normal tractions across the shared internal face.
+        for domain, modulus, alpha in zip(numbers, (100, 200), (1e-5, .5e-5), strict=True):
+            a.assign("material", [domain], E=f"{modulus}[GPa]", nu="0", alpha=f"{alpha}[1/K]",
+                     rho="8000[kg/m^3]", Cp="500[J/(kg*K)]", k="20[W/(m*K)]")
+        exterior = [face["number"] for face in a.shape["entities"]["boundary"] if len(face["up"]) == 1]
+        a.assign("solid.fixed", exterior)
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ht.source", numbers, Q0="8e6[W/m^3]")
+        a.size("4[mm]")
+        info = a.science()
+        a.edit("configure-time", study=info["study"], interval=".5[s]", outputs=4, substeps=2, bdf="2")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        assert mesh["intent"]["isolated_import"]
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        verify_time_dependent_thermoelastic_stack(job)
+
+
+def verify_time_dependent_thermoelastic_stack(job):
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    for i, frame in enumerate(result["series"], 1):
+        assert frame["source"]["quantity"]["time_s"] == .5*i
+        assert frame["values"]["volume_mean"] == pytest.approx(300.+i, abs=1e-9)
+        for axis in ("x", "y", "z"):
+            for statistic in ("minimum", "maximum"):
+                assert frame["statistics"]["displacement"][axis][statistic] == pytest.approx(0, abs=1e-9)
+        for statistic in ("minimum", "maximum"):
+            for axis in ("xx", "yy", "zz"):
+                assert frame["statistics"]["stress"][axis][statistic] == pytest.approx(-i*1e6, abs=5.)
+                assert frame["projections"]["stress"][axis][statistic] == frame["statistics"]["stress"][axis][statistic]
+            for axis in ("xy", "yz", "xz"):
+                assert frame["statistics"]["stress"][axis][statistic] == pytest.approx(0, abs=5.)
+
+
 @pytest.mark.parametrize("case", ["plane-stress", "plane-strain", "2Daxi", "restrained"])
 def test_uniform_heating(tmp_path, case):
     dimension = "2Daxi" if case == "2Daxi" else "2D"

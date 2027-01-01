@@ -981,12 +981,8 @@ def series_catalogue(result, blob, seal):
                 vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), stem + " re, im")
                            for key, (_, stem, _) in EM_VECTORS.items()}
             records = []
-            for key, (values, layout) in vectors.items():
-                if values is None:
-                    continue
-                alias, unit, components = POINT[key]
-                record = dict(base, name=key, alias=alias, components=components, unit=unit,
-                              layout=layout, hash=digest(values.astype("<f8").tobytes()))
+
+            def add_projected(record, values):
                 validate(record, values, len(sol.topo.nodes))
                 projections = {
                     name: dict(derived=derived, hash=digest(column.astype("<f8").tobytes()),
@@ -994,6 +990,21 @@ def series_catalogue(result, blob, seal):
                     for name, column, derived in nodal_columns(record, values, sol.topo.nodes)
                 }
                 records.append((record, summary(values, record), projections))
+
+            for key, (values, layout) in vectors.items():
+                if values is None:
+                    continue
+                alias, unit, components = POINT[key]
+                record = dict(base, name=key, alias=alias, components=components, unit=unit,
+                              layout=layout, hash=digest(values.astype("<f8").tobytes()))
+                add_projected(record, values)
+            if sol.kind == "study.time" and "solid" in sol.physics_kinds:
+                native = sol.arrays(index)
+                for record in entry["fields"]:
+                    if record["name"] in ("stress", "displacement") and record["layout"] == "native":
+                        require(all(record[key] == base[key] for key in ("frame", "mesh", "native", "axes")),
+                                "field-mismatch")
+                        add_projected(record, native[record["name"]])
             extras.append(records)
     packed = encode(extras)
     with _vector_lock:

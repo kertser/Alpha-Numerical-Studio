@@ -550,7 +550,7 @@ def imported_elmer_study(model, scope):
             joule = coupling and coupling.child("mp.jh")
             return step.kind in ("study.stationary", "study.time") and bool(joule and joule.enabled)
         expansion = coupling and coupling.child("mp.te")
-        return (step.kind == "study.stationary" and bool(expansion and expansion.enabled)
+        return (step.kind in ("study.stationary", "study.time") and bool(expansion and expansion.enabled)
                 and not component.child("physics.solid").get("nlgeom"))
     if len(interfaces) != 1:
         return False
@@ -950,7 +950,7 @@ def transient_pair(interfaces, dimension):
     if interfaces == ("tds", "tds"):
         return dimension in ("2D", "3D")
     pair = set(interfaces)
-    return pair == {"ec", "ht"} or dimension == "3D" and pair in ({"spf", "ht"}, {"spf", "tds"})
+    return pair == {"ec", "ht"} or dimension == "3D" and pair in ({"spf", "ht"}, {"spf", "tds"}, {"solid", "ht"})
 
 
 def monitor_field(model):
@@ -987,7 +987,7 @@ def sync_times(model):
     require(not motion or model.component.get("sdim") == "2D", "planar-component-required")
     require(dynamic or motion or transient_pair((k[8:] for k in interfaces), model.component.get("sdim"))
             or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
-    if dynamic:
+    if "physics.solid" in interfaces:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
     outputs = step.meta.get("outputs", 10)
@@ -2709,7 +2709,7 @@ def issues(state, model, refs=None):
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
-              "stationary electric currents, electrostatics or thermal expansion, and stationary or transient Joule heating. "
+              "stationary electric currents or electrostatics, and stationary or transient thermal expansion or Joule heating. "
               "Connected linear elastic solids also support time-dependent, unloaded modal and frequency-domain studies. "
               "For conjugate heat transfer, select one laminar or Stokes fluid domain under Nonisothermal Flow. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
@@ -2764,8 +2764,8 @@ def issues(state, model, refs=None):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
         elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
-                and study and (study.child("study.stationary") or route == "solid"
-                               and (transient or harmonic or modal and modal.get("analysis") == "modal"))):
+                and study and (study.child("study.stationary") or transient or route == "solid"
+                               and (harmonic or modal and modal.get("analysis") == "modal"))):
             if not conforming_domains(scope):
                 problems.append("Use a connected solid with shared faces between domains.")
         else:
@@ -2924,8 +2924,13 @@ def issues(state, model, refs=None):
                   "structural-time-excitation", node=study, field="sine_frequency")
         if "solid.damp" in kinds and not (harmonic or transient):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
-        if (harmonic or transient) and ("solid.bload" not in kinds or kinds - {"material", "solid.damp", "solid.fixed", "solid.bload"}):
-            problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
+        if harmonic or transient:
+            allowed = {"solid.damp", "solid.fixed", "solid.bload"}
+            if expansion:
+                if {kind for kind in kinds if kind.startswith("solid.")} - allowed:
+                    problems.append("Use fixed constraints with optional structural boundary loads and Rayleigh damping for transient thermal expansion.")
+            elif "solid.bload" not in kinds or kinds - allowed - {"material"}:
+                problems.append("Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
         if comp.get("sdim") == "2Daxi":
             # A full solid of revolution permits only axial rigid translation.
             # Every edge on the axis additionally needs radial regularity.
@@ -3427,7 +3432,7 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"acpr"}:
         return ["freq"]
     options = ["stationary"]
-    if (transient_pair(interfaces, dimension) or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
+    if (transient_pair(interfaces, dimension) and not finite or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and dimension == "3D" and not finite):
         options.append("time")
@@ -3671,6 +3676,10 @@ def inspect(state, model, db, revision):
             available += ("tds", "ht") if interfaces == ["spf"] else ("spf",)
         if timed and interfaces == ["ht"] and not comp.child("physics.ht").child("ht.fluid"):
             available += ("ec",) if planar else ("ec", "spf")
+            if comp.get("sdim") == "3D":
+                available += ("solid",)
+        if timed and interfaces == ["solid"] and comp.get("sdim") == "3D" and not finite:
+            available += ("ht",)
         if timed and interfaces == ["spf"] and not planar and not turbulent(comp):
             available += ("ht", "tds")
         if timed and interfaces == ["tds"] and not planar:
@@ -3781,6 +3790,12 @@ def inspect(state, model, db, revision):
                 entry.update(backend="Elmer", studies=["stationary", "time"])
                 if entry["kind"] == "spf":
                     entry.update(description="Computed heat convection with laminar or Stokes flow.")
+    if comp.get("sdim") == "3D" and set(interfaces) == {"solid", "ht"}:
+        for entry in view["physics"]:
+            if entry["kind"] in ("solid", "ht", "mp.te"):
+                entry.update(studies=["stationary", "time"])
+                if entry["kind"] == "mp.te":
+                    entry.update(description="Heat Transfer supplies the temperature before each small-strain mechanical step.")
     if set(interfaces) == {"ec", "ht"}:
         for entry in view["physics"]:
             if entry["kind"] in ("ec", "ht", "mp.jh"):

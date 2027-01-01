@@ -434,6 +434,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 names.append("potential")
             if "spf" in physics:
                 names.extend(("pressure", "velocity"))
+            if "solid" in physics:
+                names.extend(formulations.ROUTES["solid"].fields)
         if route == "spf" and science.turbulent(model.component):
             names = (*names, "kinetic_energy", "dissipation_rate")
         if route == "cd" and "tds" in physics:
