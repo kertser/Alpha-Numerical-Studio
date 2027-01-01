@@ -808,6 +808,21 @@ def record_electrical_contact_power(rows):
             "Results integrates local contact Joule loss from both archived meshes. Coupling that loss into heat transfer remains open.")
 
 
+def record_paired_joule_heating(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/science.py", "studio/engineering/native.py",
+            "studio/engineering/thermal.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-paired-joule-editor.png, "
+                               "p3d-paired-joule-bulk-results.png and p3d-paired-joule-contact-results.png")
+        row["limitation"] += (" Stationary Joule heating works through matching contact sides with continuous "
+                              "electric potential, independent meshes and optional areal thermal resistance. "
+                              "Results integrates native Joule power by domain and reports heat transmitted at the "
+                              "contact. Transient coupling and dissipation at a resistive electrical joint remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3597,6 +3612,7 @@ def inventory(main, extended, baseline):
     record_finite_load_continuation(ledger["rows"])
     record_paired_electrical_contact(ledger["rows"])
     record_electrical_contact_power(ledger["rows"])
+    record_paired_joule_heating(ledger["rows"])
     return ledger
 
 

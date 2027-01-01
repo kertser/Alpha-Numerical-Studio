@@ -351,6 +351,12 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
+type BulkJouleHeatReport = {
+  domains: { domain: number; power: number }[]
+  generated: number
+  unit: 'W' | 'W/m'
+  checksum: string
+}
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ElectricalContact = {
   pair: string
@@ -487,6 +493,7 @@ export type Job = {
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
+    bulk_joule_heat?: BulkJouleHeatReport
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
       electrode: number
@@ -3732,6 +3739,9 @@ export function Science({
                       <ElectricalContacts key={job.run} contacts={result.electrical_contacts} source={result.source}
                         losses={result.electrical_balance?.contact_power} />
                     )}
+                    {result.bulk_joule_heat && result.source && (
+                      <BulkJouleHeat report={result.bulk_joule_heat} source={result.source} />
+                    )}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
@@ -4414,6 +4424,26 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 }
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
+function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source: FieldSource }) {
+  function exportPower() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'joule_heating_sha256', 'domain',
+      'generated_power', 'unit']
+    const rows = [...report.domains, {domain: 'total', power: report.generated}].map(row => [
+      source.run, source.revision, source.artifact, source.mesh_hash, report.checksum, row.domain, row.power, report.unit,
+    ])
+    const csv = [columns,...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], {type:'text/csv'}), source.run + '-bulk-joule-heat.csv')
+  }
+  return <PropertySection title="Bulk Joule heat">
+    <PropertyFacts rows={[
+      ...report.domains.map<[string, string]>(row => ['Domain ' + row.domain, describe(row.power) + ' ' + report.unit]),
+      ['Total generated', describe(report.generated) + ' ' + report.unit],
+    ]} />
+    <small>Volume integral of the native heat source used by Heat Transfer.</small>
+    <div className="engineering-actions"><button type="button" onClick={exportPower}>Export Joule heat (CSV)</button></div>
+  </PropertySection>
+}
 
 function ElectricalContacts({ contacts, source, losses }: {
   contacts: ElectricalContact[]; source: FieldSource; losses?: Record<string, number>

@@ -259,6 +259,23 @@ def enclosure_summary(sol, surfaces, inputs, frame=0):
     return rows
 
 
+def bulk_joule_heat(sol):
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    revolved = bool(sol.meta.get("axi"))
+    heat = sol.arrays(0).get("joule heating")
+    require(heat is not None and heat.shape == (len(xyz),) and np.isfinite(heat).all(), "field-mismatch")
+    rows = []
+    for domain, elements in sorted(sol.topo.bulk.items()):
+        reduced = quadrature.integrate(xyz, elements, heat, revolved)
+        require(reduced is not None and np.isfinite(reduced).all() and reduced[1] > 0, "field-mismatch")
+        rows.append(dict(domain=domain, power=reduced[0]))
+    _, power_unit, _ = reaction_measure(sol)
+    return dict(domains=rows, generated=math.fsum(row["power"] for row in rows),
+                unit=power_unit, checksum=digest(heat.astype("<f8").tobytes()))
+
+
 def electrochemical_stack_heat(sol, surfaces):
     """Integrate the irreversible bulk and interface heat on the solved phases."""
     from . import quadrature

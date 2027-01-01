@@ -592,6 +592,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
         if electrical_contacts := meta.get("electrical_contacts"):
             extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
+        if set(physics) == {"ec", "ht"} and not timed:
+            extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol)
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:

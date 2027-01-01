@@ -2843,20 +2843,34 @@ def issues(state, model, refs=None):
         from types import SimpleNamespace
         from studio.core.geometry import active_pairs
 
-        kinds = [ph.kind for ph in physics]
+        kinds = {ph.kind for ph in physics}
         stationary = study and study.child("study.stationary")
-        heat_assembly = kinds == ["physics.ht"] and not physics[0].child("ht.fluid") and (stationary or transient)
-        electrical_assembly = kinds == ["physics.ec"] and stationary
-        if not (heat_assembly or electrical_assembly):
-            issue("Use Heat Transfer in Solids or stationary Electric Currents for this paired assembly.",
+        heat = comp.child("physics.ht")
+        solid_heat = heat and not heat.child("ht.fluid")
+        heat_assembly = kinds == {"physics.ht"} and solid_heat and (stationary or transient)
+        electrical_assembly = kinds == {"physics.ec"} and stationary
+        multiphysics = comp.child("multiphysics")
+        joule = multiphysics and multiphysics.enabled and multiphysics.child("mp.jh")
+        joule_assembly = kinds == {"physics.ht", "physics.ec"} and solid_heat and stationary and joule and joule.enabled
+        if not (heat_assembly or electrical_assembly or joule_assembly):
+            issue("Use Heat Transfer in Solids, stationary Electric Currents or stationary Joule Heating for this paired assembly.",
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
+        if joule_assembly:
+            parameters = model.parameters()
+            for tag, _, _ in contacts:
+                pair = model.by_tag(tag)
+                if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
+                    issue("Joule Heating in this assembly requires continuous electric potential at the contact.",
+                          "joule-resistive-contact", node=pair, field="electrical_resistance")
         contact_faces = {face for _, source, destination in contacts for face in source + destination}
-        for node in physics[0].children:
-            if (node.enabled and node.kind in BOUNDARY and node.meta.get("assignment") and
-                    contact_faces.intersection(node.selection.entities)):
-                issue("Remove the separate boundary condition from the paired contact face.", "assembly-contact-condition", node=node)
+        for ph in physics:
+            for node in ph.children:
+                if (node.enabled and node.kind in BOUNDARY and node.meta.get("assignment") and
+                        contact_faces.intersection(node.selection.entities)):
+                    issue("Remove the separate boundary condition from the paired contact face.",
+                          "assembly-contact-condition", node=node)
     mp = comp.child("multiphysics")
     disabled = [node for node in (*physics, *(mp.children if mp else ())) if not node.enabled]
     if disabled:

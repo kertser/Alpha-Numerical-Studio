@@ -702,3 +702,84 @@ def test_paired_electrical_contact_resistance(tmp_path, dimension):
             with solution_archive(service.artifact(address), perfect["result"]["source"]) as sol:
                 mask = sol._node_mask("boundary", contact["source"] + contact["destination"])
                 np.testing.assert_allclose(sol.arrays(0)["potential"][mask], .5, atol=1e-7)
+
+
+@pytest.mark.parametrize("dimension", ("2D", "2Daxi", "3D"))
+def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
+    import numpy as np
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    revolved = dimension == "2Daxi"
+    spatial = dimension == "3D"
+    axis = 1 if revolved else 0
+    area = math.pi*(.03**2-.02**2) if revolved else .0001 if spatial else .01
+    with Service.blank(tmp_path/"joule-contact") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if revolved:
+            a.insert("rectangle", x="20[mm]", w="10[mm]", h="10[mm]")
+            a.insert("rectangle", x="20[mm]", y="10[mm]", w="10[mm]", h="20[mm]")
+        else:
+            shape = "block" if spatial else "rectangle"
+            cross_section = {"h": "10[mm]", **({"d": "10[mm]"} if spatial else {})}
+            a.insert(shape, w="10[mm]", **cross_section)
+            a.insert(shape, x="10[mm]", w="20[mm]", **cross_section)
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        a.interface("ec")
+        a.interface("ht")
+        a.interface("mp.jh")
+        a.interface("stationary")
+        a.size("2.5[mm]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][axis])
+        for body, sigma, k in zip(domains, (10, 20), (6, 12), strict=True):
+            a.assign("material", [body["number"]], sigma=f"{sigma}[S/m]", k=f"{k}[W/(m*K)]",
+                     rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        inlet, outlet = (next(item["number"] for item in a.shape["entities"]["boundary"]
+                              if all(abs(item["bounds"][i]-x) < 1e-9 for i in (axis, axis+3))) for x in (0., .03))
+        a.assign("ec.pot", [inlet], V0="2[V]")
+        a.assign("ec.ground", [outlet])
+        a.assign("ht.temperature", [inlet], T0="302[K]")
+        a.assign("ht.temperature", [outlet], T0="300[K]")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]"))
+        view = a.science()
+        assert any(row["code"] == "joule-resistive-contact" for row in view["issue_refs"].values())
+        a.edit("configure", node=pair, fields=dict(electrical_resistance="0[ohm*m^2]"))
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        contact, = result["thermal_contacts"]
+        assert contact["heat_rate"] == pytest.approx(375*area, rel=3e-4)
+        assert contact["source_K"] - contact["destination_K"] == pytest.approx(.75, abs=2e-4)
+        unit = "W" if spatial or revolved else "W/m"
+        reaction = "outward_W" if unit == "W" else "outward_W_per_m"
+        assert result["thermal_reaction"][reaction] == pytest.approx(2000*area, rel=2e-5)
+        power = result["bulk_joule_heat"]
+        assert power["unit"] == unit
+        assert [row["power"] for row in power["domains"]] == pytest.approx([1000*area]*2, rel=2e-5)
+        assert power["generated"] == pytest.approx(result["thermal_reaction"][reaction], rel=1e-7)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            nodes = sol.topo.nodes*sol.scale
+            arrays = sol.arrays(0)
+            assert digest(arrays["joule heating"].astype("<f8").tobytes()) == power["checksum"]
+            for body, sigma, k, heat in zip(domains, (10, 20), (6, 12), (1e5, 5e4), strict=True):
+                mask = sol._node_mask("domain", [body["number"]])
+                if sigma == 10:
+                    x = nodes[mask, axis]
+                    analytical_T = 302 + 625*x/k - heat*x**2/(2*k)
+                    analytical_V = 2 - 1000*x/sigma
+                else:
+                    x = .03 - nodes[mask, axis]
+                    analytical_T = 300 + 1375*x/k - heat*x**2/(2*k)
+                    analytical_V = 1000*x/sigma
+                np.testing.assert_allclose(arrays["temperature"][mask], analytical_T, atol=.0015, rtol=0)
+                np.testing.assert_allclose(arrays["potential"][mask], analytical_V, atol=.002, rtol=0)
+            print(dimension, contact, power, result["thermal_reaction"], flush=True)
