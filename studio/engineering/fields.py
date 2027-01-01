@@ -612,13 +612,15 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
-        if (thermal_domains and sol.physics_kinds == ("ht",) and not sol.meta.get("thermal_contacts")
-                and 2 <= len(sol.topo.bulk) <= thermal.MAX_BALANCE_DOMAINS
+        if (thermal_domains and sol.kind == "study.stationary" and sol.physics_kinds == ("ht",)
+                and not sol.meta.get("thermal_contacts")
+                and 1 <= len(sol.topo.bulk) <= thermal.MAX_BALANCE_DOMAINS
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
             if not re.search(r"(?im)^\s*(Convection\s*=|Radiation\s*=\s*(?:String\s+)?\"?Diffuse Gray)", deck):
                 sol.thermal_domain_coefficients = {
-                    domain: material_constant(deck, "Heat Conductivity", domain=domain) for domain in sol.topo.bulk
+                    domain: thermal.conductivity_law(material_block(deck, domain), material_constant)
+                    for domain in sol.topo.bulk
                 }
         if (sol.kind in ("study.stationary", "study.time") and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
@@ -650,7 +652,7 @@ def material_body(deck, domain):
     return owners[0] if len(owners) == 1 else None
 
 
-def material_constant(deck, name, *, positive=True, domain=None):
+def material_block(deck, domain=None):
     number = r"\d+"
     if domain is not None:
         body = material_body(deck, domain)
@@ -660,10 +662,16 @@ def material_constant(deck, name, *, positive=True, domain=None):
         if len(refs) != 1:
             return None
         number = refs[0]
-    blocks = re.findall(rf"(?ims)^[ \t]*Material[ \t]+{number}[ \t]*\r?$(.*?)^[ \t]*End[ \t]*\r?$", deck)
-    if len(blocks) != 1 or len(re.findall(rf"(?im)^[ \t]*{name}\b", blocks[0])) != 1:
+    blocks = re.findall(rf"(?ims)^Material[ \t]+{number}[ \t]*\r?$.*?^End[ \t]*\r?$", deck)
+    return blocks[0] if len(blocks) == 1 else None
+
+
+def material_constant(deck, name, *, positive=True, domain=None):
+    block = material_block(deck, domain)
+    key = re.escape(name)
+    if block is None or len(re.findall(rf"(?im)^[ \t]*{key}\b", block)) != 1:
         return None
-    entries = re.findall(rf"(?im)^[ \t]*{name}[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", blocks[0])
+    entries = re.findall(rf"(?im)^[ \t]*{key}[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", block)
     if len(entries) != 1:
         return None
     try:
@@ -877,7 +885,7 @@ def conduction_catalogue(result, blob, seal):
         return
     base = next((field for field in result.get("fields", ())
                  if field["name"] == "temperature" and field["dimension"] == 3
-                 and 2 <= len(field["regions"]) <= thermal.MAX_BALANCE_DOMAINS), None)
+                 and 1 <= len(field["regions"]) <= thermal.MAX_BALANCE_DOMAINS), None)
     if base is None:
         return
     key = ("conduction-balance", seal)

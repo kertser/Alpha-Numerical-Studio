@@ -52,6 +52,32 @@ def temperature_property_table(deck, keyword):
         knots.append((x, y))
 
 
+def conductivity_law(block, material_constant):
+    """Read scalar, tensor or tabulated heat conductivity from one Elmer material."""
+    key = "Heat Conductivity"
+    if block is None or len(re.findall(rf"(?im)^[ \t]*{key}\b", block)) != 1:
+        return
+    if (value := material_constant(block, key)) is not None:
+        return "constant", value
+    if (table := temperature_property_table(block, key)) is not None:
+        return "temperature_table", table
+    tensor = re.search(r"(?im)^[ \t]*Heat Conductivity\(3,3\) = Real ([0-9.eE+ \t-]+)\r?$", block)
+    if tensor is None or len(numbers := tensor[1].split()) != 9:
+        return
+    try:
+        matrix = np.array(list(map(float, numbers))).reshape(3, 3)
+    except ValueError:
+        return
+    scale = np.max(np.abs(matrix))
+    if not 0 < scale < np.inf:
+        return
+    normalized = matrix/scale
+    if np.allclose(normalized, normalized.T, rtol=0, atol=32*np.finfo(float).eps):
+        symmetric = (normalized+normalized.T)/2
+        if (np.linalg.eigvalsh(symmetric) > 0).all():
+            return "tensor", symmetric*scale
+
+
 MAX_BALANCE_DOMAINS = 16
 
 
@@ -60,7 +86,7 @@ def conduction_balance(sol, temperature, coefficients):
     from . import quadrature
 
     if (sol.kind != "study.stationary" or sol.sdim != 3 or sol.moving
-            or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS or not all(coefficients.values())):
+            or not 1 <= len(coefficients) <= MAX_BALANCE_DOMAINS or any(law is None for law in coefficients.values())):
         return
     sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
@@ -73,12 +99,25 @@ def conduction_balance(sol, temperature, coefficients):
         faces = [(kind, np.asarray(rows)) for kind, rows in triangles.items()]
         owners = [(kind, np.asarray(list(rows.values()))) for kind, rows in tetrahedra.items()]
         area = outward = 0.
-        conductivity = coefficients[domain]
+        law, conductivity = coefficients[domain]
 
-        def accumulate(_ids, weights, _shape, _at, normals, gradient):
+        def accumulate(ids, weights, shape, _at, normals, gradient):
             nonlocal area, outward
             area += float(np.sum(np.linalg.norm(normals, axis=-1)*weights))
-            outward -= conductivity*float(np.einsum("q,cqd,cqd->", weights, gradient, normals))
+            if law == "tensor":
+                flux = gradient @ conductivity
+            elif law == "temperature_table":
+                knots, values = conductivity
+                local = temperature[ids]
+                at = local[:, :1] + (local-local[:, :1]) @ shape.T
+                margin = 32*np.spacing(knots[-1])
+                if not ((at >= knots[0]-margin) & (at <= knots[-1]+margin)).all():
+                    outward = np.nan
+                    return
+                flux = np.interp(at, knots, values)[..., None]*gradient
+            else:
+                flux = conductivity*gradient
+            outward -= float(np.einsum("q,cqd,cqd->", weights, flux, normals))
 
         if not quadrature.exterior_faces(xyz, owners, faces, accumulate, gradient_of=temperature):
             return
@@ -93,7 +132,8 @@ def conduction_balance(sol, temperature, coefficients):
     if np.isfinite([exterior, *totals.values(), *interface.values()]).all():
         return dict(exterior_outward_W=exterior,
                     max_interface_imbalance_W=max(map(abs, interface.values()), default=None),
-                    domains=[dict(domain=domain, net_outward_W=net) for domain, net in sorted(totals.items())],
+                    domains=[dict(domain=domain, net_outward_W=net, conductivity_law=coefficients[domain][0])
+                             for domain, net in sorted(totals.items())],
                     boundaries=boundaries)
 
 

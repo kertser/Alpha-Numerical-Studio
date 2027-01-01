@@ -1407,10 +1407,12 @@ def record_conductive_balance(rows):
         row["implementation"] = list(dict.fromkeys([*row["implementation"],
             "studio/engineering/thermal.py", "studio/engineering/quadrature.py", "web/src/Science.tsx"]))
         row["scientific"] += (" and experiments/p3d/test_convection.py::test_step_domains_keep_a_shared_thermal_interface"
-                              " and ::test_quadratic_tetrahedron_face_gradients")
-        row["interaction"] += " and experiments/p3d/design-review/step-conductive-balance.png"
-        row["limitation"] += (" Stationary 3D isotropic constant-property conduction reports interior and exterior heat rates "
-                              "with the original one-sided tetrahedral gradients and physical surface measures.")
+                              " and ::test_quadratic_tetrahedron_face_gradients and ::test_rotated_orthotropic_heat_flux"
+                              " and experiments/p3d/test_conductivity.py::test_stationary_wall_uses_conductivity_interpolated_at_temperature")
+        row["interaction"] += (" and experiments/p3d/design-review/step-conductive-balance.png"
+                               " and experiments/p3d/design-review/temperature-law-heat-balance.png")
+        row["limitation"] += (" Stationary 3D conduction reports interior and exterior heat rates with one-sided tetrahedral "
+                              "gradients, physical surface measures and the sealed scalar, tensor or temperature-dependent conductivity.")
 
 
 def record_step_thermoelastic_reactions(rows):

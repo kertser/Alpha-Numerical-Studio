@@ -36,6 +36,14 @@ def test_stationary_wall_uses_conductivity_interpolated_at_temperature(tmp_path)
             x = sol.topo.nodes[:, 0]*sol.topo.scale
             exact = 280 + 10*np.sqrt(9 - 8*x/.1)
             np.testing.assert_allclose(sol.evaluate("T", 0), exact, atol=.045, rtol=0)
+        balance = result["conductive_heat_balance"]
+        assert balance["domains"][0]["conductivity_law"] == "temperature_table"
+        clamps = {face: row["fields"]["T0"] for row in view["rows"] if row["kind"] == "ht.temperature"
+                  for face in row["selection"]["entities"]}
+        # Integrating k(T) from 290 to 310 K gives 40 W/m at both ends.
+        for side in balance["boundaries"]:
+            direction = {"290[K]": 1, "310[K]": -1}.get(clamps.get(side["boundary"]), 0)
+            assert side["outward_W"]/side["area_m2"] == pytest.approx(direction*400, abs=7)
         hot, = [row for row in view["rows"] if row["kind"] == "ht.temperature" and row["fields"]["T0"] == "310[K]"]
         a.assign("ht.temperature", hot["selection"]["entities"], node=hot["node"], T0="320[K]")
         issues = a.science()["issue_refs"].values()

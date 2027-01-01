@@ -326,6 +326,10 @@ def test_directional_heat_conductivity(tmp_path, dimension, axis, length, conduc
         job = run_job(a, "compute", mesh=mesh, study=study)
         result = job["result"]
         assert result["convergence"] == "converged"
+        if not planar:
+            balance = result["conductive_heat_balance"]
+            assert balance["domains"][0]["conductivity_law"] == "tensor"
+            assert {side["boundary"]: side["outward_W"] for side in balance["boundaries"]} == pytest.approx(exterior, abs=1e-7)
         address = dict(version=1, project=service.project, run=job["run"], artifact=result["source"]["artifact"])
         with solution_archive(service.artifact(address), result["source"]) as solution:
             native = solution.arrays(0)
@@ -386,10 +390,14 @@ def test_rotated_orthotropic_heat_flux(tmp_path, dimension, angles, flux):
         material = a.edit("assign", **assignment, conductivity_orientation=angles)
         # Older callers can edit the existing material without resetting its axes.
         a.edit("assign", **dict(assignment, fields=dict(values, Cp="801")), node=material)
+        exterior = {}
         for axis, extent in enumerate(lengths[:2] if planar else lengths):
             for coordinate, sign in ((0., 1), (extent, -1)):
                 target, = [face["number"] for face in a.shape["entities"]["boundary"]
                            if all(abs(face["bounds"][i] - coordinate) < 1e-9 for i in (axis, axis+3))]
+                if not planar:
+                    area = math.prod(length for i, length in enumerate(lengths) if i != axis)
+                    exterior[target] = -sign*flux[axis]*area
                 if axis == 0:
                     a.assign("ht.temperature", [target], T0=f"{300+sign*10}[K]")
                 else:

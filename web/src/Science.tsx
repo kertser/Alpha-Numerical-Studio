@@ -257,11 +257,17 @@ type ElectricalBalanceReport = {
   domains: { domain: number; integral: number; net_outward: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
 }
+const conductivityLawLabels = {
+  constant: 'Constant scalar',
+  tensor: 'Conductivity tensor',
+  temperature_table: 'Temperature table',
+} as const
+
 type ConductiveHeatBalance = {
   exterior_outward_W: number
   max_interface_imbalance_W: number | null
   temperature: { name: string; hash: string; mesh: string }
-  domains: { domain: number; net_outward_W: number }[]
+  domains: { domain: number; net_outward_W: number; conductivity_law: keyof typeof conductivityLawLabels }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number; outward_W: number }[]
 }
 type ReactionVector = [number, number, number]
@@ -4371,7 +4377,9 @@ function SupportReactions({ report, run, revision, source }: {
 function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; source: FieldSource }) {
   const [selected, select] = useState('all')
   const [sharedOnly, showSharedOnly] = useState(false)
-  const domain = report.domains.find(row => String(row.domain) === selected)
+  const singleDomain = report.domains.length === 1
+  const domain = singleDomain ? report.domains[0] : report.domains.find(row => String(row.domain) === selected)
+  const domainLaws = new Map(report.domains.map(row => [row.domain, row.conductivity_law]))
   const sides = report.boundaries.filter(row =>
     (!domain || row.domain === domain.domain) && (!sharedOnly || row.neighbor !== null))
 
@@ -4379,12 +4387,12 @@ function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; 
     const prefix = [source.run, source.revision, source.artifact,
       report.temperature.name, report.temperature.hash, report.temperature.mesh]
     const columns = ['run', 'revision', 'artifact', 'temperature_field', 'temperature_sha256', 'mesh_sha256',
-      'scope', 'domain', 'boundary', 'neighbor_domain', 'area_m2', 'outward_W']
+      'scope', 'domain', 'boundary', 'neighbor_domain', 'area_m2', 'outward_W', 'conductivity_law']
     const rows = [
-      [...prefix, 'exterior', '', '', '', '', report.exterior_outward_W],
-      ...report.domains.map(row => [...prefix, 'domain', row.domain, '', '', '', row.net_outward_W]),
+      [...prefix, 'exterior', '', '', '', '', report.exterior_outward_W, ''],
+      ...report.domains.map(row => [...prefix, 'domain', row.domain, '', '', '', row.net_outward_W, row.conductivity_law]),
       ...report.boundaries.map(row => [...prefix, 'boundary-side', row.domain, row.boundary,
-        row.neighbor ?? '', row.area_m2, row.outward_W]),
+        row.neighbor ?? '', row.area_m2, row.outward_W, domainLaws.get(row.domain) ?? '']),
     ]
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-conductive-heat-balance.csv')
@@ -4392,20 +4400,23 @@ function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; 
 
   return <details>
     <summary>Conductive heat balance</summary>
-    <p>Fourier heat flow from the temperature gradient inside each material. Positive values leave the listed domain.</p>
-    <EngineeringField label="Domain">
+    <p>Fourier heat flow uses each material’s conductivity and the one-sided temperature gradient.
+      Positive values leave the listed domain.</p>
+    {!singleDomain && <EngineeringField label="Domain">
       <select value={selected} onChange={event => select(event.target.value)}>
         <option value="all">All domains</option>
-        {report.domains.map(row => <option key={row.domain} value={row.domain}>Domain {row.domain}</option>)}
+        {report.domains.map(row => <option key={row.domain} value={row.domain}>Domain {row.domain} · {conductivityLawLabels[row.conductivity_law]}</option>)}
       </select>
-    </EngineeringField>
+    </EngineeringField>}
     <PropertyFacts rows={[
       [domain ? 'Net outward' : 'Net on exterior', describe(domain?.net_outward_W ?? report.exterior_outward_W) + ' W'],
+      ...(domain ? [['Conductivity', conductivityLawLabels[domain.conductivity_law]] as [string, string]] : []),
       ...(!domain && report.max_interface_imbalance_W !== null
         ? [['Largest shared-face imbalance', describe(report.max_interface_imbalance_W) + ' W'] as [string, string]] : []),
     ]} />
-    <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
-      {' '}Shared boundaries only</label>
+    {report.max_interface_imbalance_W !== null &&
+      <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
+        {' '}Shared boundaries only</label>}
     <div className="scientificTable portTable" role="region" aria-label="Conductive heat across boundary sides" tabIndex={0}>
       <table>
         <thead><tr>{['Domain', 'Boundary', 'Other side', 'Area (m²)', 'Outward heat (W)'].map(label =>
