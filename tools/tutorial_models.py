@@ -71,6 +71,23 @@ TUTORIALS = {
          "The linear model gives half the original displacement."),
         "pulse-latch", "Intermediate", "Engineering tutorials",
     ),
+    "tracer-conversion": Tutorial(
+        "Tracer conversion in a diffusion cell", "Chemical Species Transport", "Stationary", 14,
+        "Estimate how much of a dissolved tracer survives in a 20 mm diffusion cell between two maintained reservoirs. "
+        "The side walls are impermeable. The dissolved parent c converts to its product c2 with first-order kinetics.",
+        "With the rate set to 0.8 s⁻¹, expect a centre concentration of about 0.147 mol/m³ for c "
+        "and 1.353 mol/m³ for c2. Both species have the same diffusivity, so their sum falls linearly "
+        "between the two fixed reservoir totals. The combined dissolved amount is 3 µmol.",
+        ("Inspect the 20 × 10 × 10 mm cell. The end faces represent the fixed reservoirs and the four side walls have zero flux.",
+         "Open Conversion to product in Physics. Check that it belongs to c2 and uses the conversionRate parameter. "
+         "The same molar rate consumes c and produces c2 throughout the cell.",
+         "Build the mesh and solve. In Results open Precursor along the cell and Product along the cell. "
+         "Read both concentrations at the centre, 10 mm from the left reservoir.",
+         "Open Species conversion. Check the combined dissolved amount and export the rate and both source checksums.",
+         "Set conversionRate to 0.4 s⁻¹ and solve using the existing mesh. Compare the same centre probes. "
+         "The centre precursor rises to about 0.332 mol/m³ and the combined dissolved amount stays close to 3 µmol."),
+        "tracer-conversion", "Intermediate", "Engineering tutorials",
+    ),
     "gel-cassette": Tutorial(
         "Two-tracer hydrogel cassette", "Chemical Species Transport", "Time Dependent", 18,
         "Estimate when two soluble tracers reach an observation window in a molded hydrogel cassette. "
@@ -1136,7 +1153,7 @@ BENCHMARK = {
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
-    "capillary-jacket": "wall",
+    "capillary-jacket": "wall", "tracer-conversion": "species-decay",
 }
 
 TOPICS = {
@@ -1153,7 +1170,7 @@ TOPICS = {
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
-    "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat", "gel-cassette"),
+    "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat", "gel-cassette", "tracer-conversion"),
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
@@ -1197,6 +1214,7 @@ def author(service, key):
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
         "gel-cassette": ("tds", .009, .0026, None),
+        "tracer-conversion": ("tds", .020, .010, .010),
         "lined-silencer": ("acpr", .38, .052, None),
         "sensor-carrier": ("ht", .056, .024, .003),
         "instrument-fork": ("solid", .053, .028, .0024),
@@ -1798,7 +1816,7 @@ def author(service, key):
     build = call("construct", target=geom, base=call("snapshot")["revision"], attempt=uid())
     edit("prepare", build=build["build"])
     edit("interface", kind=interface)
-    if key == "gel-cassette":
+    if key in ("gel-cassette", "tracer-conversion"):
         edit("interface", kind="tds", second_species=True)
     if key in ("sleeve-cell", "cooled-coupon"):
         edit("interface", kind="ht")
@@ -2257,6 +2275,19 @@ def author(service, key):
         assign("material", [1], E="100[GPa]", nu="0", rho="7800")
         assign("solid.fixed", left)
         assign("solid.bload", right, "force", Fx="1[MPa]", Fy="0", Fz="0")
+    elif key == "tracer-conversion":
+        edit("parameters", rows=[dict(name="conversionRate", expr="0.8[1/s]"),
+                                 dict(name="molarDiffusivity", expr="1e-5[m^2/s]")])
+        species = call("science", base=call("snapshot")["revision"])["species"]
+        for item, start, end in zip(species, (2., .4), (.5, .1), strict=True):
+            owner = item["node"]
+            edit("assign", kind="tds.tp", build=build["build"], species_interface=owner,
+                 variant="supg", fields=dict(D="molarDiffusivity", ux="0", uy="0", uz="0"))
+            for port, concentration, label in ((left, start, "Left reservoir"), (right, end, "Right reservoir")):
+                named(edit("assign", kind="tds.conc", build=build["build"], species_interface=owner,
+                           numbers=port, fields=dict(c0=f"{concentration}[mol/m^3]")), label+" · "+item["symbol"])
+        named(edit("assign", kind="tds.reac", build=build["build"], species_interface=species[1]["node"],
+                   numbers=[1], variant="conversion", fields=dict(k="conversionRate")), "Conversion to product")
     elif key == "gel-cassette":
         species = call("science", base=call("snapshot")["revision"])["species"]
         for item, port, diffusivity, bath, table in zip(species, (left, right), ("fastD", "slowD"),
@@ -2439,7 +2470,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="0.25[mm]", hmin="0.125[mm]", hcurve="0.2")
     elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
-                "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
+                "species-decay": .005, "tracer-conversion": .0015, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
                 "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])

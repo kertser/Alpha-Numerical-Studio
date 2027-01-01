@@ -570,6 +570,15 @@ def record_species_conversion(rows):
                               "reaction networks remain open.")
 
 
+def record_tracer_conversion_lesson(rows):
+    row = rows["file:tools/dev_manager.py"]
+    row["scientific"] += " and experiments/p3d/test_species.py::test_stationary_spatial_species_conversion"
+    row["interaction"] += (" and experiments/p3d/design-review/tracer-conversion-gallery.png "
+                           "and tracer-conversion-tutorial.png")
+    row["limitation"] += (" The editable diffusion-cell lesson compares two first-order conversion rates on one native mesh. "
+                          "Its gallery image and the two centreline profiles come from the verified fields.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3339,6 +3348,7 @@ def inventory(main, extended, baseline):
     record_hexahedral_volume(ledger["rows"])
     record_conforming_openfoam_domains(ledger["rows"])
     record_species_conversion(ledger["rows"])
+    record_tracer_conversion_lesson(ledger["rows"])
     return ledger
 
 

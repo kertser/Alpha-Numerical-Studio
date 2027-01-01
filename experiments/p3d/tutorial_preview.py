@@ -6,6 +6,28 @@ import numpy as np
 
 def render(key, solution, destination):
     from matplotlib.figure import Figure
+    if key == "tracer-conversion":
+        import pyvista as pv
+        from matplotlib.tri import Triangulation
+
+        grid = pv.read(solution / "case_t0001.vtu")
+        grid.cell_data.clear()
+        section = grid.slice(normal="z", origin=(0., 0., .005)).triangulate()
+        x, y = section.points[:, :2].T
+        triangles = section.faces.reshape(-1, 4)[:, 1:]
+        triangulation = Triangulation(x, y, triangles)
+        figure = Figure(figsize=(2, 1.04), dpi=120, facecolor="#edf2f6")
+        names = ("concentration", "concentration_c2")
+        lo = float(min(grid[name].min() for name in names))
+        hi = float(max(grid[name].max() for name in names))
+        for position, name, title in zip((.035, .517), names, ("Precursor", "Product"), strict=True):
+            axes = figure.add_axes([position, .26, .448, .62])
+            plot = axes.tripcolor(triangulation, section[name].ravel(), cmap="viridis", shading="gouraud",
+                                  vmin=lo, vmax=hi)
+            axes.set_aspect("equal")
+            axes.set_axis_off()
+            axes.set_title(title, fontsize=8, color="#233447", pad=2)
+        return save(figure, plot, lo, hi, "Concentration · mol/m³", destination / f"{key}.png")
     if key == "tank-release":
         from matplotlib.collections import PolyCollection
 

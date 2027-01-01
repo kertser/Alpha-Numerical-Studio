@@ -70,6 +70,8 @@ const templates = new Map<string, Template>([
     history_axis: 'frequency', phasor: 'amplitude', start_m: [.58, 0, 0] }],
   ['species-decay', { title: 'Centre concentration', field: 'concentration',
     history_axis: 'time', start_m: [.02, .005, .005] }],
+  ['tracer-conversion', { title: 'Precursor along the cell', field: 'concentration', count: 61,
+    start_m: [0, .005, .005], end_m: [.020, .005, .005] }],
   ['gel-cassette', { title: 'Tracer c at the observation neck', field: 'concentration',
     history_axis: 'time', start_m: [.00435, .00025, 0] }],
   ['wall', { title: 'Wall temperature', field: 'temperature',
@@ -296,6 +298,12 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'sleeve-pulse' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.015, .2, 0]] } }]
+  }
+  if (args[0] === 'tracer-conversion' && spec.kind === 'profile') {
+    const product = args[1].fields?.find(field => field.name === 'concentration_c2' && field.unit === 'mol/m^3' &&
+      field.dimension === 3 && field.association === 'point' && field.mesh === spec.source.mesh && !field.axes)
+    if (product) return [main, { title: 'Product along the cell',
+      spec: { ...spec, source: { ...spec.source, field: product.name, name: product.name, checksum: product.hash } } }]
   }
   if (args[0] === 'gel-cassette' && spec.kind === 'profile') {
     const second = args[1].fields?.find(f => f.name === 'concentration_c2' && f.unit === 'mol/m^3' &&

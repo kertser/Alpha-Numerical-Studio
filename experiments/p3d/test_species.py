@@ -622,48 +622,40 @@ def test_first_order_conversion_of_two_dissolved_species(tmp_path):
 
 
 def test_stationary_spatial_species_conversion(tmp_path):
+    from tools.tutorial_models import author
+
     with Service.blank(tmp_path/'conversion-3d') as service:
+        author(service, 'tracer-conversion')
         a = Author(service)
-        a.edit('component', dimension='3D')
-        a.insert('block', w='20[mm]', d='10[mm]', h='10[mm]')
-        a.prepare()
-        a.interface('tds')
-        a.edit('interface', kind='tds', second_species=True)
-        a.interface('stationary')
-        first, second = (item['node'] for item in a.science()['species'])
-        left, right = ([row['number'] for row in a.shape['entities']['boundary']
-                        if np.allclose([row['bounds'][0], row['bounds'][3]], x, atol=1e-8)]
-                       for x in (0., .02))
-        build = a.shape['build']
-        for owner, start, end in ((first, 2., .5), (second, .4, .1)):
-            a.edit('assign', kind='tds.tp', build=build, species_interface=owner, variant='supg',
-                   fields=dict(D='1e-5[m^2/s]', ux='0[m/s]', uy='0[m/s]', uz='0[m/s]'))
-            for boundary, concentration in ((left, start), (right, end)):
-                a.edit('assign', kind='tds.conc', build=build, species_interface=owner, numbers=boundary,
-                       fields=dict(c0=f'{concentration}[mol/m^3]'))
-        a.edit('assign', kind='tds.reac', build=build, species_interface=second, variant='conversion', numbers=[1],
-               fields=dict(k='.8[1/s]'))
-        a.size('1.5[mm]')
         view = a.science()
         assert not view['diagnostics'], view['diagnostics']
         mesh = run_job(a, 'generate-mesh', component=view['component'])
-        job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
-        result = job['result']
-        report = result['species_conversion']
-        assert report['amount_unit'] == 'mol'
-        sample, = report['samples']
-        assert sample['total'] == pytest.approx(3e-6, abs=1e-9)
-        records = []
-        for field in result['fields']:
-            address = dict(run=job['run'], revision=job['revision'], artifact=result['source']['artifact'],
-                           mesh=field['mesh'], field=field['name'], checksum=field['hash'], name=field['name'],
-                           derived=False)
-            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=address, count=11,
-                             start_m=[0., .005, .005], end_m=[.02, .005, .005]))
-            records.append([point['value'] for point in profile['primary']['samples']])
         x = np.linspace(0., .02, 11)
-        scale = np.sqrt(.8/1e-5)
-        first_reference = (2*np.sinh(scale*(.02-x)) + .5*np.sinh(scale*x))/np.sinh(scale*.02)
-        total_reference = 2.4 - 90*x
-        np.testing.assert_allclose(records[0], first_reference, atol=.005, rtol=0)
-        np.testing.assert_allclose(np.sum(records, axis=0), total_reference, atol=.005, rtol=0)
+
+        def solve(rate):
+            job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+            result = job['result']
+            report = result['species_conversion']
+            assert report['rate_s_inv'] == rate and report['amount_unit'] == 'mol'
+            sample, = report['samples']
+            assert sample['total'] == pytest.approx(3e-6, abs=1e-9)
+            records = []
+            for field in result['fields']:
+                address = dict(run=job['run'], revision=job['revision'], artifact=result['source']['artifact'],
+                               mesh=field['mesh'], field=field['name'], checksum=field['hash'], name=field['name'],
+                               derived=False)
+                profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=address, count=len(x),
+                                 start_m=[0., .005, .005], end_m=[.02, .005, .005]))
+                records.append([point['value'] for point in profile['primary']['samples']])
+            scale = np.sqrt(rate/1e-5)
+            first_reference = (2*np.sinh(scale*(.02-x)) + .5*np.sinh(scale*x))/np.sinh(scale*.02)
+            np.testing.assert_allclose(records[0], first_reference, atol=.005, rtol=0)
+            np.testing.assert_allclose(np.sum(records, axis=0), 2.4-90*x, atol=.005, rtol=0)
+            return records[0][5], job
+
+        centre, original = solve(.8)
+        a.edit('parameters', rows=[dict(name='conversionRate', expr='0.4[1/s]'),
+                                   dict(name='molarDiffusivity', expr='1e-5[m^2/s]')])
+        relaxed, updated = solve(.4)
+        assert relaxed > centre
+        assert updated['result']['source']['mesh_hash'] == original['result']['source']['mesh_hash']
