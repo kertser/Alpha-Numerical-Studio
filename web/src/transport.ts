@@ -18,6 +18,7 @@ export type StressResultant = {
   moment: number[]
   origin_m: number[]
   per_depth: boolean
+  stress_domain?: number
 }
 
 export function loadReadings(load: StressResultant): [string, number, string][] {

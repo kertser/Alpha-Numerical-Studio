@@ -138,6 +138,7 @@ function failureText(reason: unknown) {
     'integration-selection': 'Choose one or more distinct entities from this archived mesh.',
     'integration-source': 'This quantity or geometry does not support the selected integration method.',
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
+    'traction-domain-side': 'Select boundary faces connected to the chosen domain in the archived 3D solid.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
     'foam-flow-history-unavailable': 'This archived solution lacks native boundary samples.',
     'foam-domain-history-unavailable': 'This archive lacks native interface flow at saved times.',
@@ -1450,6 +1451,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
     ]} />
     {report.resultant && <>
       <h3>Force and moment · stress estimate</h3>
+      {report.resultant.stress_domain !== undefined && <p>Outward normal of domain {report.resultant.stress_domain}</p>}
       <PropertyFacts rows={loadReadings(report.resultant).map(([label, value, unit]) =>
         [label, reading(value, unit)] as [string, string])} />
     </>}

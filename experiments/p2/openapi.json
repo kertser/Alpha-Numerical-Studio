@@ -6155,6 +6155,19 @@
           },
           "source": {
             "$ref": "#/components/schemas/AnalysisField"
+          },
+          "stress_domain": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stress Domain"
           }
         },
         "required": [

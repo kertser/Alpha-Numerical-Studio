@@ -914,6 +914,18 @@ def record_thermal_maxwell_relaxation(rows):
                               "qualify the archived temperature, displacement and reactions.")
 
 
+def record_domain_side_resultants(rows):
+    for key in ("node:physics.solid", "node:results.derived", "node:results.datasets"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/traction.py", "studio/engineering/fields.py", "web/src/IntegralForm.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-interface-stress-results.png"
+        row["limitation"] += (" A stationary small-strain 3D model can integrate the stress resultant on either "
+                              "side of a conforming shared CAD face. The explicit domain anchors the normal and "
+                              "remains in the saved analysis and CSV. Arbitrary interior cutting planes remain open.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3724,6 +3736,7 @@ def inventory(main, extended, baseline):
     record_maxwell_relaxation(ledger["rows"])
     record_support_reaction_history(ledger["rows"])
     record_thermal_maxwell_relaxation(ledger["rows"])
+    record_domain_side_resultants(ledger["rows"])
     return ledger
 
 

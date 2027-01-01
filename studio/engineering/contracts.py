@@ -960,6 +960,7 @@ class IntegralAnalysis(Record):
     revolved: bool
     magnetic_force: Literal[True] | None = None
     moment_origin_m: Point3 | None = None
+    stress_domain: Annotated[int, Field(gt=0)] | None = None
     history_axis: Literal["time", "frequency"] | None = None
     reduction: Literal["mean", "integral", "outward"] | None = None
     plot_scale: ProfilePlotScale | None = None

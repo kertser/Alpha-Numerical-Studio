@@ -1399,6 +1399,7 @@ export type Reduction = ("mean" | "integral" | "outward") | null;
 export type Revolved = boolean;
 export type Checksum8 = string;
 export type Label2 = string;
+export type StressDomain = number | null;
 /**
  * @minItems 1
  * @maxItems 64
@@ -2996,6 +2997,7 @@ export interface IntegralAnalysis {
   revolved: Revolved;
   selection?: ArchivedSelection | null;
   source: AnalysisField;
+  stress_domain?: StressDomain;
 }
 export interface ArchivedSelection {
   checksum: Checksum8;

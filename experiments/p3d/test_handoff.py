@@ -344,6 +344,21 @@ def test_linear_elasticity_on_imported_step_domains(tmp_path):
         np.testing.assert_allclose([row["value"] for row in samples], expected, atol=1e-12, rtol=0)
         for extremum in ("minimum", "maximum"):
             assert result["statistics"]["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-5)
+        stress = next(row for row in result["fields"] if row["name"] == "stress")
+        source = dict(source, field="stress", name="xx", checksum=stress["hash"])
+        integral = dict(kind="integral", source=source, level="boundary", entities=[shared["number"]], revolved=False)
+        for side, sign in ((left, 1.), (right, -1.)):
+            report = a.call("evaluate-analysis", spec=dict(integral, stress_domain=side))
+            assert report["measure"] == pytest.approx(16e-6)
+            resultant = report["resultant"]
+            assert resultant["stress_domain"] == side
+            np.testing.assert_allclose(resultant["force"], [16*sign, 0., 0.], atol=1e-7, rtol=0)
+            np.testing.assert_allclose(resultant["moment"], [0., .032*sign, -.032*sign], atol=1e-9, rtol=0)
+            assert report["source"]["evaluation"]["checksum"] == stress["hash"]
+        centered = a.call("evaluate-analysis", spec=dict(integral, stress_domain=left, moment_origin_m=[.004, .002, .002]))
+        np.testing.assert_allclose(centered["resultant"]["moment"], [0., 0., 0.], atol=1e-9, rtol=0)
+        with pytest.raises(Error, match="traction-domain-side"):
+            a.call("evaluate-analysis", spec=dict(integral, entities=[end], stress_domain=left))
         a.edit("change-study", study=view["study"], kind="time")
         assert a.science()["mesh"] == mesh["run"]
 

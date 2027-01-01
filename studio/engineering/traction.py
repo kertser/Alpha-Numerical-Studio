@@ -156,12 +156,17 @@ def face_integral(xyz, bulk, faces, stresses, origin):
         return total
 
 
-def resultant(sol, stress, ids, revolved, origin):
+def resultant(sol, stress, ids, revolved, origin, *, domain=None):
     if (not getattr(sol, "small_strain_solver", False) or sol.kind != "study.stationary" or sol.moving
-            or len(sol.topo.bulk) != 1 or sol.sdim not in (2, 3) or bool(sol.meta.get("axi")) != revolved):
+            or sol.sdim not in (2, 3) or bool(sol.meta.get("axi")) != revolved):
+        return
+    if domain is None:
+        if len(sol.topo.bulk) != 1:
+            return
+        bulk = next(iter(sol.topo.bulk.values()))
+    elif sol.sdim != 3 or not (bulk := sol.topo.bulk.get(domain)):
         return
     xyz = sol.topo.nodes*sol.scale
-    bulk = next(iter(sol.topo.bulk.values()))
     faces = [group for entity in ids for group in sol.topo.bnd[entity]]
     origin = np.asarray(origin if origin is not None else [0., 0., 0.])
 
@@ -195,4 +200,5 @@ def resultant(sol, stress, ids, revolved, origin):
         force, moment = data[:3], data[3:]
     if np.isfinite([force, moment]).all():
         return dict(force=force.tolist(), moment=moment.tolist(), origin_m=origin.tolist(),
-                    per_depth=sol.sdim == 2 and not revolved)
+                    per_depth=sol.sdim == 2 and not revolved,
+                    **({"stress_domain": domain} if domain is not None else {}))

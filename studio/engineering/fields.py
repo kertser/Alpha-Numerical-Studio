@@ -2170,6 +2170,9 @@ def integration_scope(sol, record, xyz=None):
                  axisymmetric=bool(sol.sdim == 2 and sol.meta.get("axi")), dimension=sol.sdim)
     if record["name"] == "flux_density" and getattr(sol, "magnetic_air", ()):
         scope["magnetic_domains"] = sorted(n for n in scope["domain"] if n not in sol.magnetic_air)
+    if (record["name"] == "stress" and sol.sdim == 3 and len(domains) > 1 and
+            sol.kind == "study.stationary" and not sol.moving and getattr(sol, "small_strain_solver", False)):
+        scope["stress_domains"] = scope["domain"]
     if not sol.moving and len(sol.frames) > 1 and sol.kind in ("study.time", "study.freq"):
         scope["history_axis"] = "time" if sol.kind == "study.time" else "frequency"
     if xyz is not None:
@@ -2407,6 +2410,10 @@ def integrate(spec, project, result, blob):
         available = scope[spec.level]
         ids = sorted(spec.entities) if spec.entities else available
         require(ids and set(ids) <= set(available), "integration-selection")
+        if spec.stress_domain is not None:
+            require(spec.stress_domain in scope.get("stress_domains", ()) and spec.level == "boundary"
+                    and spec.entities and not spec.expression and not spec.history_axis and not spec.magnetic_force,
+                    "traction-domain-side")
         original = selected_column(record, array, sol.topo.nodes, spec.source)
         if spec.magnetic_force:
             require(spec.revolved and spec.level == "domain" and spec.entities
@@ -2522,9 +2529,10 @@ def integrate(spec, project, result, blob):
                 method += " Rates are per metre of depth."
         load = None
         if spec.level == "boundary" and record["name"] == "stress":
-            load = traction.resultant(sol, array, ids, spec.revolved, spec.moment_origin_m)
+            load = traction.resultant(sol, array, ids, spec.revolved, spec.moment_origin_m, domain=spec.stress_domain)
             if load:
-                method += (" Force on the solid integrates σ·n over the exterior using the outward normal. "
+                side = " on the selected side of domain "+str(spec.stress_domain) if spec.stress_domain else " over the exterior"
+                method += (" Force integrates σ·n"+side+" using its outward normal. "
                            "Moment integrates (x−origin) × (σ·n). Recovered nodal stress gives an estimate "
                            "that can differ from solver reactions, particularly near constraints.")
                 if spec.revolved:
@@ -2534,6 +2542,8 @@ def integrate(spec, project, result, blob):
             else:
                 method += (" No force estimate. Use a stationary small-strain solid with a single simplex "
                            "domain, exterior boundaries and full revolution for axial symmetry.")
+        if spec.stress_domain is not None:
+            require(load is not None, "traction-domain-side")
         require(load is not None or spec.moment_origin_m is None, "traction-unavailable")
         port = boundary_transport(sol, record, column, spec, result)
         if port and "advective_mol_s" in port:

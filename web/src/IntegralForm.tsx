@@ -15,6 +15,7 @@ export type IntegrationScope = {
   dimension: number
   axisymmetric: boolean
   magnetic_domains?: number[]
+  stress_domains?: number[]
   history_axis?: 'time' | 'frequency'
   bounds_m?: Record<IntegralAnalysis['level'], Record<string, [number[], number[]]>>
   surface?: FaceMesh | null
@@ -203,6 +204,7 @@ export function IntegralForm({
           <input maxLength={160} value={spec.expression ?? ''} placeholder="value"
             onChange={event => change({ ...spec, expression: event.target.value || undefined,
               moment_origin_m: event.target.value ? undefined : spec.moment_origin_m,
+              stress_domain: event.target.value ? undefined : spec.stress_domain,
               reduction: event.target.value && spec.reduction === 'outward' ? 'mean' : spec.reduction })} />
         </EngineeringField>
         <details>
@@ -223,7 +225,7 @@ export function IntegralForm({
             search('')
             highlight(undefined)
             change({ ...spec, level: e.target.value as IntegralAnalysis['level'], entities: [], selection: undefined,
-              moment_origin_m: undefined, magnetic_force: undefined,
+              moment_origin_m: undefined, magnetic_force: undefined, stress_domain: undefined,
               reduction: spec.reduction === 'outward' ? 'integral' : spec.reduction })
           }}
         >
@@ -271,8 +273,18 @@ export function IntegralForm({
         </> : 'Enable revolution to calculate outward acoustic power in watts.'}</small>}
       {!spec.expression && !spec.history_axis && level === 'boundary' && field === 'stress' && (
         scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
-          <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
-            {scope.dimension === 2 && !scope.axisymmetric && ' Resultants are per metre of thickness.'}</small>
+          {scope.stress_domains ? <EngineeringField label="Domain side"
+            hint="Choose the domain whose outward normal defines the force on the selected boundary.">
+            <select value={spec.stress_domain ?? ''} onChange={event => change({
+              ...spec, stress_domain: event.target.value ? Number(event.target.value) : undefined,
+              moment_origin_m: event.target.value ? spec.moment_origin_m : undefined,
+            })}>
+              <option value="">Scalar integral and mean</option>
+              {scope.stress_domains.map(domain => <option key={domain} value={domain}>{'Domain ' + domain}</option>)}
+            </select>
+          </EngineeringField> : <small>For a stationary small-strain solid, estimate force from the full stress tensor and outward normals.
+            {scope.dimension === 2 && !scope.axisymmetric && ' Resultants are per metre of thickness.'}</small>}
+          {(!scope.stress_domains || spec.stress_domain !== undefined && spec.stress_domain !== null) && <>
           <label>
             <input type="checkbox" checked={!!spec.moment_origin_m}
               onChange={e => change({ ...spec, moment_origin_m: e.target.checked ? [0, 0, 0] : undefined })} />
@@ -283,6 +295,7 @@ export function IntegralForm({
             <Position name="Moment origin" point={spec.moment_origin_m} unit={originUnit.unit}
               planar={scope.dimension === 2 && !scope.axisymmetric}
               change={moment_origin_m => change({ ...spec, moment_origin_m })} />
+          </>}
           </>}
         </>
       )}
