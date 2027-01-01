@@ -1877,6 +1877,10 @@ def record_layered_acoustics(rows):
             "experiments/p3d/design-review/layered-acoustic-power.png"]))
         row["limitation"] += (" Conforming planar and imported 3D fluid domains support distinct densities and speeds. "
                               "The 3D active and reactive power table uses one-sided pressure gradients on the original mesh.")
+        row["scientific"] += " and experiments/p3d/test_acoustics.py::test_damped_duct"
+        row["interaction"] += " and experiments/p3d/design-review/damped-acoustic-power.png"
+        row["limitation"] += (" Optional material sound damping contributes to the native Helmholtz equation. "
+                              "The archived 3D power report includes volume absorption and its active balance residual.")
 
 
 def record_lined_silencer(rows):

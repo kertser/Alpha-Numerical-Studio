@@ -43,7 +43,7 @@ TIME_TABLE_FIELDS = {
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
-SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c")
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c", "sound_damping")
 COUPLINGS = ("mp.ech", "mp.jh", "mp.te", "mp.nitf")
 PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
          "material": MATERIAL[:1] + materials.DIRECTIONAL_CONDUCTIVITY + MATERIAL[1:] + SUPPLEMENTARY,
@@ -2423,7 +2423,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1 and (kind != "ht.enclosure" or val > 0), "range", field=k)
-            elif kind == "material" and k == "sigma":
+            elif kind == "material" and k in ("sigma", "sound_damping"):
                 require(val >= 0, "range", field=k)
             elif (kind == "optics.regsrc" and k in REGION_FIELDS) or (kind == "optics.detector" and k in DETECTOR_AXIS):
                 pass  # signed Cartesian components
@@ -2493,8 +2493,10 @@ def bind_constants(model, facts):
     # The legacy solver dispatch distinguishes a literal zero reaction
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
-        if n.kind == "material" and model.component.child("physics.acpr") and "c" in facts[n.tag]:
-            n.props["values"]["c"] = format(facts[n.tag]["c"]["si"], ".17g")
+        if n.kind == "material" and model.component.child("physics.acpr"):
+            for key in ("c", "sound_damping"):
+                if key in facts.get(n.tag, {}):
+                    n.props["values"][key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind == "cd.es" and n.get("control") in ("current", "avg_current"):
             for key in ("iavg" if n.get("control") == "avg_current" else "Iset", "phis"):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
@@ -3123,6 +3125,9 @@ def issues(state, model, refs=None):
             problems.append("Use at most 32 exterior observation points per study.")
         if waves or observers:
             facts = evaluate(model)
+            if any(n.enabled and facts.get(n.tag, {}).get("sound_damping", {}).get("si", 0) > 0
+                   for n in comp.child("materials").children):
+                problems.append("Spherical radiation and exterior pressure evaluation require a lossless fluid.")
             for n in observers:
                 wave = next((w for w in waves if w.selection.entities == n.selection.entities), None)
                 if not wave:
@@ -3421,7 +3426,7 @@ NATURAL = {
     "ec.ins": "Zero normal current on exterior boundaries without an imposed potential, ground or normal current density.",
 }
 CONSTITUTIVE = {
-    "acpr.pam": "Helmholtz pressure waves use sound speed and density from the assigned fluid.",
+    "acpr.pam": "Helmholtz pressure waves use density, sound speed and optional sound damping from the assigned fluid.",
     "cd.elyte": "Charge conservation uses the assigned conductivity on domains outside the solid electrode selection.",
     "solid.lemm": "Isotropic small-strain elasticity uses Young’s modulus and Poisson’s ratio from each domain material.",
     "spf.fp": "Incompressible laminar flow uses density and dynamic viscosity from the domain material.",
@@ -3992,7 +3997,7 @@ def inspect(state, model, db, revision):
                 item.update(variant=scheme, fields=selected["fields"], variants=[selected])
         if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
-                              and ("acpr" in interfaces or p["key"] != "c")]
+                              and ("acpr" in interfaces or p["key"] not in ("c", "sound_damping"))]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []

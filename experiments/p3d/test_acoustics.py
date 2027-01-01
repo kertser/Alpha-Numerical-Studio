@@ -399,3 +399,58 @@ def test_layered_duct(tmp_path, dimension):
                     assert actual == pytest.approx(expected_power, rel=.018)
                 assert abs(report["exterior_active_W"]) < .015*power(p_right, v_right).real
                 assert report["max_interface_imbalance_W"] < .015*abs(power(p_join, v_join))
+
+
+def test_damped_duct(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    length, width, height = .16, .02, .015
+    density, speed, damping = 1.25, 340., 8.
+    frequencies = (1800., 3200.)
+
+    def wavenumber(frequency):
+        lossless = 2*np.pi*frequency/speed
+        return np.sqrt(lossless**2 - 1j*lossless*damping)
+
+    with Service.blank(tmp_path / "damped-duct") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w=f"{length}[m]", d=f"{width}[m]", h=f"{height}[m]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("freq")
+        material = dict(rho=f"{density}[kg/m^3]", c=f"{speed}[m/s]")
+        with pytest.raises(Error, match="range"):
+            a.assign("material", [1], **material, sound_damping="-1[1/m]")
+        a.assign("material", [1], **material, sound_damping=f"{damping}[1/m]")
+        inlet, outlet = [
+            next(face["number"] for face in a.shape["entities"]["boundary"] if np.allclose(face["bounds"][::3], x, atol=1e-9))
+            for x in (0., length)
+        ]
+        a.assign("acpr.pressure", [inlet], p0="1[Pa]")
+        impedances = [2*np.pi*f*density/wavenumber(f) for f in frequencies]
+        knots = [[f, float(z.real), float(z.imag)] for f, z in zip(frequencies, impedances, strict=True)]
+        a.edit("assign", kind="acpr.imp", build=a.shape["build"], numbers=[outlet],
+               acoustic_impedance=dict(citation="Analytical damped-duct termination", samples_hz=knots))
+        a.size("9[mm]")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            for i, frequency in enumerate(frequencies):
+                k = wavenumber(frequency)
+                wave = sol.arrays(i)["pressure wave"]
+                pressure = wave[:, 0]+1j*wave[:, 1]
+                reference = np.exp(-1j*k*x)
+                assert np.linalg.norm(pressure-reference)/np.linalg.norm(reference) < .002
+                report = result["series"][i]["acoustic_power"]
+                integral = np.expm1(2*k.imag*length)/(2*k.imag)
+                expected_loss = width*height*damping*integral/(2*density*speed)
+                assert report["absorbed_W"] == pytest.approx(expected_loss, rel=.003)
+                assert abs(report["active_balance_residual_W"]) < .012*expected_loss

@@ -2049,10 +2049,17 @@ define_physics(PhysicsDef(
                           "coupling tolerance. The study's Max coupling iterations applies instead when larger.")])
 
 # =========================================================================== Pressure Acoustics, Frequency Domain
+def _acpr_material(node, ctx, domain):
+    values = {"Sound Speed": ctx.matval(node, "c", domain), "Density": ctx.matval(node, "rho", domain)}
+    material = ctx.material_for(domain)
+    if material and material.get("values").get("sound_damping"):
+        values["Sound Damping"] = ctx.matval(node, "sound_damping", domain)
+    return values
+
+
 feature("acpr.pam", "Pressure Acoustics", "pam", "feature_domain", "domain", "material",
-        lambda n, ctx, d: {"Sound Speed": ctx.matval(n, "c", d), "Density": ctx.matval(n, "rho", d)}, default=True,
-        props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
-        equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{\omega^2 p}{\rho c^2} = 0$")
+        _acpr_material, default=True, props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
+        equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) + \frac{-k^2+i k\beta}{\rho}p=0,\quad k=\frac{\omega}{c}$")
 feature("acpr.init", "Initial Values", "init", "initial_values", "domain", "ic", lambda n, ctx, d: {}, default=True)
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")

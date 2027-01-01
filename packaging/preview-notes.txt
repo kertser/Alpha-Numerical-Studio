@@ -1,4 +1,4 @@
-Solve pressure transmission between conforming acoustic media with independent densities and sound speeds. Inspect and export active and reactive power on each side of a 3D interface at the selected frequency.
+Solve pressure transmission between conforming acoustic media with independent densities and sound speeds. Inspect and export active and reactive power on each side of a 3D interface at the selected frequency. Set fluid sound damping and compare absorbed power with incoming and outgoing active power.
 
 Use the cooled electrochemical coupon lesson to compare bulk and interfacial heat and verify the cooling reaction at two voltages on one mesh.
 

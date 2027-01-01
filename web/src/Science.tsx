@@ -272,6 +272,8 @@ type ConductiveHeatBalance = {
 }
 type AcousticPowerReport = {
   exterior_active_W: number
+  absorbed_W?: number
+  active_balance_residual_W?: number
   max_interface_imbalance_W: number | null
   pressure: { name: string; hash: string; mesh: string }
   boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number;
@@ -4467,9 +4469,11 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
 
   function exportPower() {
     const header = ['run', 'revision', 'artifact', 'pressure_field', 'pressure_sha256', 'mesh_sha256', 'frequency_Hz',
+      'exterior_active_W', 'absorbed_W', 'active_balance_residual_W',
       'domain', 'boundary', 'neighbor_domain', 'density_kg_m3', 'area_m2', 'active_W', 'reactive_W']
     const prefix = [source.run, source.revision, source.artifact, report.pressure.name,
-      report.pressure.hash, report.pressure.mesh, frequency ?? '']
+      report.pressure.hash, report.pressure.mesh, frequency ?? '', report.exterior_active_W,
+      report.absorbed_W ?? '', report.active_balance_residual_W ?? '']
     const rows = report.boundaries.map(row => [...prefix, row.domain, row.boundary, row.neighbor ?? '',
       row.density_kg_m3, row.area_m2, row.active_W, row.reactive_W])
     const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
@@ -4482,17 +4486,22 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
     <PropertyFacts rows={[
       ['Frequency', frequency === undefined ? '' : describe(frequency) + ' Hz'],
       ['Net exterior active power', describe(report.exterior_active_W) + ' W'],
+      ...(report.absorbed_W === undefined ? [] : [['Absorbed in the fluid', describe(report.absorbed_W) + ' W'] as [string, string]]),
+      ...(report.active_balance_residual_W === undefined ? [] :
+        [['Active power balance residual', describe(report.active_balance_residual_W) + ' W'] as [string, string]]),
       ...(report.max_interface_imbalance_W === null ? [] :
         [['Largest interface imbalance', describe(report.max_interface_imbalance_W) + ' W'] as [string, string]]),
     ]} />
-    <EngineeringField label="Fluid domain">
-      <select value={domain} onChange={event => selectDomain(event.target.value)}>
-        <option value="all">All domains</option>
-        {domains.map(id => <option value={id} key={id}>Domain {id}</option>)}
-      </select>
-    </EngineeringField>
-    <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
-      {' '}Interfaces only</label>
+    {domains.length > 1 && <>
+      <EngineeringField label="Fluid domain">
+        <select value={domain} onChange={event => selectDomain(event.target.value)}>
+          <option value="all">All domains</option>
+          {domains.map(id => <option value={id} key={id}>Domain {id}</option>)}
+        </select>
+      </EngineeringField>
+      <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
+        {' '}Interfaces only</label>
+    </>}
     <div className="scientificTable portTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
       <table>
         <thead><tr>{['Domain', 'Boundary', 'Other side', 'Area (m²)', 'Active (W)', 'Reactive (W)'].map(label =>

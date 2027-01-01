@@ -26,6 +26,7 @@ MATPROPS = {
     "mur": ("Relative permeability", "μᵣ", "1", "Relative Permeability", "Basic"),
     "mu": ("Dynamic viscosity", "μ", "Pa*s", "Viscosity", "Basic"),
     "c": ("Speed of sound", "c", "m/s", "Sound Speed", "Basic"),
+    "sound_damping": ("Sound damping", "β", "1/m", "Sound Damping", "Acoustics"),
     "eps": ("Surface emissivity", "ε", "1", "Emissivity", "Basic"),
 }
 
