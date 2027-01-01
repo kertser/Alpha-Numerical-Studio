@@ -586,14 +586,17 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         volume_weights = revolved_volume_weights(sol)
         data, extra["volume_method"] = heat_values(sol, values, volume_weights)
     contacts = meta.get("thermal_contacts")
+    bulk_heat = None
     if mesh.geometry.pairs:
         verify_assembly_cells(sol)
         if contacts and not timed:
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
         if electrical_contacts := meta.get("electrical_contacts"):
             extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
-        if set(physics) == {"ec", "ht"} and not timed:
-            extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol)
+        if set(physics) == {"ec", "ht"}:
+            bulk_heat = thermal.bulk_heat_weights(sol)
+            if not timed:
+                extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -776,6 +779,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"], i)
             if contacts:
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
+            if bulk_heat is not None:
+                entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
             if section_basis and (ports := meridian.port_inputs(entry["fields"])):
                 values = {name: arrays[name][1] for name in ports}
                 flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels,
@@ -849,7 +854,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure"):
+                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat"):
                     if key in entry:
                         extra[key] = entry[key]
                 if "boundary_impedance" in entry:

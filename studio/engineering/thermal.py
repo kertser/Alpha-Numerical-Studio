@@ -259,18 +259,25 @@ def enclosure_summary(sol, surfaces, inputs, frame=0):
     return rows
 
 
-def bulk_joule_heat(sol):
+def bulk_heat_weights(sol):
     from . import quadrature
 
     xyz = sol.topo.nodes*sol.scale
     revolved = bool(sol.meta.get("axi"))
-    heat = sol.arrays(0).get("joule heating")
-    require(heat is not None and heat.shape == (len(xyz),) and np.isfinite(heat).all(), "field-mismatch")
-    rows = []
+    domains = []
     for domain, elements in sorted(sol.topo.bulk.items()):
-        reduced = quadrature.integrate(xyz, elements, heat, revolved)
-        require(reduced is not None and np.isfinite(reduced).all() and reduced[1] > 0, "field-mismatch")
-        rows.append(dict(domain=domain, power=reduced[0]))
+        integral = quadrature.nodal_weights(xyz, elements, revolved)
+        require(integral is not None and np.isfinite(integral[1]) and integral[1] > 0, "field-mismatch")
+        weights, _ = integral
+        nodes = np.flatnonzero(weights)
+        domains.append((domain, nodes, weights[nodes]))
+    return domains
+
+
+def bulk_joule_heat(sol, domains, frame):
+    heat = sol.arrays(frame).get("joule heating")
+    require(heat is not None and heat.shape == (len(sol.topo.nodes),) and np.isfinite(heat).all(), "field-mismatch")
+    rows = [dict(domain=domain, power=float(weights @ heat[nodes])) for domain, nodes, weights in domains]
     _, power_unit, _ = reaction_measure(sol)
     return dict(domains=rows, generated=math.fsum(row["power"] for row in rows),
                 unit=power_unit, checksum=digest(heat.astype("<f8").tobytes()))

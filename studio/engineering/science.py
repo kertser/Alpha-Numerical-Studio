@@ -2851,9 +2851,9 @@ def issues(state, model, refs=None):
         electrical_assembly = kinds == {"physics.ec"} and stationary
         multiphysics = comp.child("multiphysics")
         joule = multiphysics and multiphysics.enabled and multiphysics.child("mp.jh")
-        joule_assembly = kinds == {"physics.ht", "physics.ec"} and solid_heat and stationary and joule and joule.enabled
+        joule_assembly = kinds == {"physics.ht", "physics.ec"} and solid_heat and (stationary or transient) and joule and joule.enabled
         if not (heat_assembly or electrical_assembly or joule_assembly):
-            issue("Use Heat Transfer in Solids, stationary Electric Currents or stationary Joule Heating for this paired assembly.",
+            issue("Use Heat Transfer in Solids, stationary Electric Currents or Joule Heating for this paired assembly.",
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))

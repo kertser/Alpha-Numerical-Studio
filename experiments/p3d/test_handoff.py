@@ -741,8 +741,8 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                               if all(abs(item["bounds"][i]-x) < 1e-9 for i in (axis, axis+3))) for x in (0., .03))
         a.assign("ec.pot", [inlet], V0="2[V]")
         a.assign("ec.ground", [outlet])
-        a.assign("ht.temperature", [inlet], T0="302[K]")
-        a.assign("ht.temperature", [outlet], T0="300[K]")
+        hot = a.assign("ht.temperature", [inlet], T0="302[K]")
+        cold = a.assign("ht.temperature", [outlet], T0="300[K]")
         pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
         a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]"))
         view = a.science()
@@ -783,3 +783,37 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 np.testing.assert_allclose(arrays["temperature"][mask], analytical_T, atol=.0015, rtol=0)
                 np.testing.assert_allclose(arrays["potential"][mask], analytical_V, atol=.002, rtol=0)
             print(dimension, contact, power, result["thermal_reaction"], flush=True)
+
+        a.edit("change-study", study=view["study"], kind="time")
+        for name, initial, boundary, node in (("hotRamp", 302, inlet, hot), ("coldRamp", 300, outlet, cold)):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit="K", table=[dict(x="0[s]", y=f"{initial}[K]"), dict(x="2[s]", y=f"{initial+4}[K]")])
+            a.assign("ht.temperature", [boundary], node=node, T0=f"{name}(t)")
+        a.assign("ht.source", [domain["number"] for domain in domains], Q0="2e6[W/m^3]")
+        a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
+               bdf="2", initial_temperature_run=job["run"])
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        transient = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        timed = transient["result"]
+        assert timed["convergence"] == "converged" and timed["source"]["mesh_hash"] == source["mesh_hash"]
+        assert timed["initial_temperature"]["run"] == job["run"]
+        timed_blob = service.artifact(dict(version=1, project=service.project, run=transient["run"],
+                                           artifact=timed["source"]["artifact"]))
+        with solution_archive(blob, source) as stationary, solution_archive(timed_blob, timed["source"]) as sol:
+            for i, frame in enumerate(timed["series"]):
+                dt = frame["source"]["quantity"]["time_s"]
+                assert dt == i+1
+                arrays, before = sol.arrays(i), stationary.arrays(0)
+                np.testing.assert_allclose(arrays["temperature"], before["temperature"]+2*dt, atol=.002, rtol=0)
+                np.testing.assert_allclose(arrays["potential"], before["potential"], atol=1e-7, rtol=0)
+                row, = frame["thermal_contacts"]
+                for field in ("source_K", "destination_K"):
+                    assert row[field] == pytest.approx(contact[field]+2*dt, abs=.002)
+                assert row["heat_rate"] == pytest.approx(contact["heat_rate"], rel=3e-4)
+                generated = frame["bulk_joule_heat"]
+                assert generated["unit"] == unit
+                assert [row["power"] for row in generated["domains"]] == pytest.approx([1000*area]*2, rel=2e-5)
+                assert generated["generated"] == pytest.approx(frame["thermal_reaction"][reaction], rel=2e-5)
+                assert generated["checksum"] == digest(arrays["joule heating"].astype("<f8").tobytes())
+                print(dimension, dt, float(np.max(np.abs(arrays["temperature"]-before["temperature"]-2*dt))),
+                      row["heat_rate"], generated["generated"], frame["thermal_reaction"][reaction], flush=True)

@@ -414,6 +414,7 @@ export type Job = {
       thermal_reaction?: HeatReaction
       radiation_enclosure?: RadiationSurface[]
       thermal_contacts?: ThermalContactReport[]
+      bulk_joule_heat?: BulkJouleHeatReport
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
       electrode_motion?: {
@@ -4426,19 +4427,23 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
 
 function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source: FieldSource }) {
+  const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'joule_heating_sha256', 'domain',
-      'generated_power', 'unit']
+      'generated_power', 'unit', ...(time === undefined ? [] : ['frame', 'time_s'])]
     const rows = [...report.domains, {domain: 'total', power: report.generated}].map(row => [
       source.run, source.revision, source.artifact, source.mesh_hash, report.checksum, row.domain, row.power, report.unit,
+      ...(time === undefined ? [] : [source.quantity.frame, time]),
     ])
     const csv = [columns,...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
-    download(new Blob([csv], {type:'text/csv'}), source.run + '-bulk-joule-heat.csv')
+    const frame = time === undefined ? '' : '-frame' + (source.quantity.frame + 1)
+    download(new Blob([csv], {type:'text/csv'}), source.run + frame + '-bulk-joule-heat.csv')
   }
   return <PropertySection title="Bulk Joule heat">
     <PropertyFacts rows={[
       ...report.domains.map<[string, string]>(row => ['Domain ' + row.domain, describe(row.power) + ' ' + report.unit]),
       ['Total generated', describe(report.generated) + ' ' + report.unit],
+      ...(time === undefined ? [] : [['Time', describe(time) + ' s'] as [string, string]]),
     ]} />
     <small>Volume integral of the native heat source used by Heat Transfer.</small>
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export Joule heat (CSV)</button></div>

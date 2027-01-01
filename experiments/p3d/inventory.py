@@ -809,18 +809,21 @@ def record_electrical_contact_power(rows):
 
 
 def record_paired_joule_heating(rows):
-    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:results.derived"):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:results.derived"):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys(row["implementation"] + [
             "studio/engineering/science.py", "studio/engineering/native.py",
             "studio/engineering/thermal.py", "web/src/Science.tsx"]))
         row["scientific"] += " and experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact"
         row["interaction"] += (" and experiments/p3d/design-review/p3d-paired-joule-editor.png, "
-                               "p3d-paired-joule-bulk-results.png and p3d-paired-joule-contact-results.png")
-        row["limitation"] += (" Stationary Joule heating works through matching contact sides with continuous "
-                              "electric potential, independent meshes and optional areal thermal resistance. "
+                               "p3d-paired-joule-bulk-results.png, p3d-paired-joule-contact-results.png, "
+                               "p3d-paired-joule-startup-heat.png and p3d-paired-joule-startup-joint.png")
+        row["limitation"] += (" Stationary and transient Joule heating work through matching contact sides with "
+                              "continuous electric potential, independent meshes and optional areal thermal resistance. "
                               "Results integrates native Joule power by domain and reports heat transmitted at the "
-                              "contact. Transient coupling and dissipation at a resistive electrical joint remain open.")
+                              "contact for each saved time. Coupling dissipation at a resistive electrical joint "
+                              "into the heat equation remains open.")
 
 
 def record_native_wall_results(rows):
