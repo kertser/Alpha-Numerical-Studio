@@ -3392,7 +3392,11 @@
               "small-strain",
               "finite-deformation",
               "plane-stress",
-              "plane-strain"
+              "plane-strain",
+              "finite-plane-stress",
+              "finite-plane-strain",
+              "axisymmetric",
+              "finite-axisymmetric"
             ],
             "title": "Kinematics",
             "type": "string"

@@ -39,3 +39,64 @@ def test_stretch(tmp_path):
             for field, value in (("small_strain", extension), ("green_strain", extension + extension**2/2)):
                 for bound in ("minimum", "maximum"):
                     assert saved["statistics"][field]["xx"][bound] == pytest.approx(value, abs=2e-6)
+
+
+@pytest.mark.parametrize("kinematics", ["finite-plane-strain", "finite-plane-stress", "finite-axisymmetric"])
+def test_finite_extension_of_constrained_section(tmp_path, kinematics):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    stretch, nu, young, length = 1.12, .25, 1e6, .04
+    revolved = kinematics == "finite-axisymmetric"
+    plane_stress = kinematics == "finite-plane-stress"
+    axis = 1 if revolved else 0
+    section_modulus = young/(1-nu**2) if plane_stress else young*(1-nu)/((1+nu)*(1-2*nu))
+    strain = .5*(stretch**2-1)
+    traction = stretch*section_modulus*strain
+    with Service.blank(tmp_path/"finite-section") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi" if revolved else "2D")
+        a.interface("solid")
+        a.edit("configure-solid", kinematics=kinematics)
+        assert a.science()["kinematics"] == kinematics
+        with pytest.raises(Error, match="stationary-required"):
+            a.interface("freq")
+        a.interface("stationary")
+        if revolved:
+            a.insert("rectangle", w="10[mm]", h="40[mm]")
+        else:
+            a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("material", [1], E="1[MPa]", nu=".25", rho="1000")
+        edges = a.shape["entities"]["boundary"]
+        inlet, outlet = [next(row["number"] for row in edges
+                              if np.allclose(row["bounds"][axis::3], x, atol=1e-9))
+                         for x in (0., length)]
+        a.assign("solid.fixed", [inlet])
+        lateral = [row["number"] for row in edges if row["number"] not in (inlet, outlet)]
+        a.edit("assign", kind="solid.disp", variant="x" if revolved else "y", build=a.shape["build"],
+               numbers=lateral, fields={"ux" if revolved else "uy": "0[m]"})
+        a.assign("solid.bload", [outlet], Fx="0[Pa]" if revolved else f"{traction}[Pa]",
+                 Fy=f"{traction}[Pa]" if revolved else "0[Pa]")
+        a.size("3[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = a.call("run", run=job["run"])["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, axis]*sol.scale
+            displacement = sol.arrays(0)["displacement"]
+            print(kinematics, displacement[:,axis].max(), np.max(abs(displacement[:,axis]-(stretch-1)*x)))
+            np.testing.assert_allclose(displacement[:,axis], (stretch-1)*x, atol=2e-8, rtol=0)
+            np.testing.assert_allclose(displacement[:,1-axis], 0., atol=2e-9)
+        bounds = result["statistics"]["green_strain"]["Axial" if revolved else "xx"]
+        for bound in ("minimum", "maximum"):
+            assert bounds[bound] == pytest.approx(strain, abs=2e-6)
+        normal_stress = result["statistics"]["stress"]["Axial" if revolved else "xx"]
+        for bound in ("minimum", "maximum"):
+            assert normal_stress[bound] == pytest.approx(traction, rel=1e-8)
+            if plane_stress:
+                assert result["statistics"]["stress"]["zz"][bound] == pytest.approx(0, abs=1e-6)

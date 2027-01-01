@@ -749,7 +749,15 @@ export type Period1 = number;
 export type Pulses1 = number;
 export type Seed2 = number;
 export type Step2 = number;
-export type Kinematics = "small-strain" | "finite-deformation" | "plane-stress" | "plane-strain";
+export type Kinematics =
+  | "small-strain"
+  | "finite-deformation"
+  | "plane-stress"
+  | "plane-strain"
+  | "finite-plane-stress"
+  | "finite-plane-strain"
+  | "axisymmetric"
+  | "finite-axisymmetric";
 export type Op41 = "configure-solid";
 export type Backend = "elmer" | "openfoam";
 export type CellSizeM = number | null;

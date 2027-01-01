@@ -1805,10 +1805,19 @@ export function Science({
                   })
                 }
               >
-                {planar ? (
+                {axial ? (
+                  <>
+                    <option value="axisymmetric">Axisymmetric · small strain</option>
+                    <option value="finite-axisymmetric">Axisymmetric · finite deformation</option>
+                  </>
+                ) : planar ? (
                   <>
                     <option value="plane-strain">Plane strain · εzz = 0</option>
                     <option value="plane-stress">Plane stress · σzz = 0</option>
+                    {!info.rows.some(row => row.kind === 'physics.ht') && <>
+                      <option value="finite-plane-strain">Plane strain · finite deformation</option>
+                      <option value="finite-plane-stress">Plane stress · finite deformation</option>
+                    </>}
                   </>
                 ) : (
                   <>
@@ -1826,10 +1835,10 @@ export function Science({
             {(info.eigen || info.frequency || info.time) && (
               <p>Dynamic studies require small strain. Use a stationary study for finite deformation.</p>
             )}
-            {info.kinematics === 'finite-deformation' && (
+            {info.kinematics?.startsWith('finite-') && (
               <p>
-                Stationary Newton solve. Pressure follows the surface. Traction keeps its direction. Large
-                loads may require load stepping, currently unavailable.
+                Stationary Saint Venant–Kirchhoff solve. Pressure follows the deformed surface.
+                Traction keeps its original direction.
               </p>
             )}
           </>
@@ -3374,7 +3383,7 @@ export function Science({
                           ? 'Check the study’s OpenFOAM Foundation installation in Solver Manager'
                           : 'Solver unavailable'}
                     </small>
-                    {info.kinematics === 'finite-deformation' && (
+                    {info.kinematics?.startsWith('finite-') && (
                       <p>Finite deformation · Newton iteration</p>
                     )}
                     {info.flow && info.solve_scope?.interface !== 'spf' && (

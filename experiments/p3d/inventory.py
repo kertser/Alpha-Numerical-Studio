@@ -707,6 +707,17 @@ def record_pde_time_tables(rows):
                               "and retains the submitted tables with their SI units and checksums.")
 
 
+def record_finite_solid_sections(rows):
+    for key in ("node:physics.solid", "node:solid.lemm", "feature:solid.lemm", "node:study.stationary"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_stretch.py::test_finite_extension_of_constrained_section"
+        row["interaction"] += (" and experiments/p3d/design-review/finite-plane-stress-input.png "
+                               "and finite-axisymmetric-input.png and finite-axisymmetric-result.png")
+        row["limitation"] += (" Standalone stationary Saint Venant–Kirchhoff solids support plane strain, plane stress and "
+                              "axisymmetry. The native extension controls retain the chosen finite kinematics and "
+                              "Green–Lagrange strain on the original geometry.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3488,6 +3499,7 @@ def inventory(main, extended, baseline):
     record_transient_pde_diffusion(ledger["rows"])
     record_pde_diffusion_history(ledger["rows"])
     record_pde_time_tables(ledger["rows"])
+    record_finite_solid_sections(ledger["rows"])
     return ledger
 
 

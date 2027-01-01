@@ -2196,11 +2196,21 @@ def apply(state, model, change, lookup):
         require(model.components() and model.component.child("physics.solid") and (
             formulations.route(model) == "solid" or model.component.get("sdim") == "2D"), "solid-interface-required")
         ph = model.component.child("physics.solid")
-        planar = model.component.get("sdim") == "2D"
-        require(model.component.get("sdim") != "2Daxi" and planar == change.kinematics.startswith("plane-"), "unsupported-kinematics")
-        if planar:
-            ph.props["plane"] = change.kinematics.removeprefix("plane-")
-        ph.props["nlgeom"] = change.kinematics == "finite-deformation"
+        dimension = model.component.get("sdim")
+        choices = {
+            "2D": ("plane-strain", "plane-stress", "finite-plane-strain", "finite-plane-stress"),
+            "2Daxi": ("axisymmetric", "finite-axisymmetric"),
+            "3D": ("small-strain", "finite-deformation"),
+        }
+        mode = change.kinematics
+        require(mode in choices[dimension], "unsupported-kinematics")
+        finite = mode.startswith("finite-")
+        if finite:
+            require(formulations.route(model) == "solid", "small-strain-required")
+            require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
+        if dimension == "2D":
+            ph.props["plane"] = mode.removeprefix("finite-").removeprefix("plane-")
+        ph.props["nlgeom"] = finite
         return ph
     if change.op == "flow-backend":
         require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
@@ -3893,9 +3903,13 @@ def inspect(state, model, db, revision):
         if version in view["foam_versions"]:
             view["foam_default"] = version
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
-    if "solid" in interfaces and not axial and (route == "solid" or planar):
-        view["kinematics"] = ("plane-"+comp.child("physics.solid").get("plane", "strain") if planar else
-                              "finite-deformation" if finite else "small-strain")
+    if "solid" in interfaces and (route == "solid" or planar and not axial):
+        if axial:
+            view["kinematics"] = "finite-axisymmetric" if finite else "axisymmetric"
+        elif planar:
+            view["kinematics"] = ("finite-" if finite else "") + "plane-" + comp.child("physics.solid").get("plane", "strain")
+        else:
+            view["kinematics"] = "finite-deformation" if finite else "small-strain"
     if interfaces:
         available = tuple(interfaces)
         if not axial and interfaces == ["mf"] and not harmonic and not comp.child("physics.mf").child("mf.coil"):

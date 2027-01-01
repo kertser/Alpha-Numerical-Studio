@@ -208,6 +208,8 @@ After approval by `kertser`, the [protected publisher](https://github.com/kertse
 
 The next reviewable block includes saved native conforming-domain flow histories, layered scalar PDE coefficients and transient diffusive flux histories, independent scalar PDE time tables, native monopole acoustics with complex power and saved spectra, the vented source-cavity lesson, and conversion on fixed meridians and with computed Elmer flow. The local finite-deformation section experiments follow this candidate.
 
+The draft PR is pinned to `2d13fb501cb14ba91f05352ac996ade621d39f05` for that block. [Source checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53203302602) and [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53203296326) run on that exact revision.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -1969,6 +1971,10 @@ The [imported control](design-review/step-conduction-import.png) is a 40 mm bar 
 Elmer conducts across conforming shared faces in a connected STEP solid set. Each body retains its material, load and mesh region. The isolated mesher builds the same Tet10 mesh for the stationary and time-dependent studies. The mesh validator checks element quality in every preserved region.
 
 The [two-body section](design-review/step-interface-result.png) uses conductivities of 10 and 25 W/(m·K) and has a 100 mm² shared face. The heat-transport solution on 915 quadratic tetrahedra reaches 309 K at the interface. The [axial profile](design-review/step-interface-profile.png) agrees with the analytical slopes of −1,250 and −500 K/m to within 10⁻⁷ K at all 31 checked positions. In a time-dependent study on the same mesh, each region receives heating proportional to its own volumetric heat capacity. Four outputs match the uniform 0.25 K/s rise within 10⁻⁷ K, ending at 300.5 K. The previous stationary archive remains available. Imported contact assemblies remain open.
+
+### Finite deformation of planar and axisymmetric sections
+
+Standalone stationary solids now accept Saint Venant–Kirchhoff finite deformation in plane strain, plane stress and full axisymmetry. The restrained 40 mm section reaches 4.8 mm axial extension and 0.1272 axial Green–Lagrange strain in all three controls. Displacements match the affine analytical fields to within 2 × 10⁻¹⁶ m. The plane-strain and axisymmetric sections have 170.9568 kPa axial native stress. The plane-stress section has 151.9616 kPa axial native stress and zero out-of-plane stress. Chromium inspected the [plane stress](design-review/finite-plane-stress-input.png) and [axisymmetric](design-review/finite-axisymmetric-input.png) settings at 825 pixels and plotted the [original axisymmetric strain at physical deformation scale](design-review/finite-axisymmetric-result.png). [Elmer ElasticSolver](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/ElasticSolve.F90)
 
 ### Small-strain elasticity on imported STEP
 

@@ -459,7 +459,8 @@ class DynamicsSettings(OutputGrid):
 
 class ConfigureSolid(Record):
     op: Literal["configure-solid"]
-    kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain"]
+    kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain",
+                        "finite-plane-stress", "finite-plane-strain", "axisymmetric", "finite-axisymmetric"]
 
 
 class BlockDistribution(Record):
