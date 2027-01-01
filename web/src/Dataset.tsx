@@ -840,6 +840,17 @@ function Probe({ field, client, run, artifact, revision }: Address & { field: Fi
     </form>
   )
 }
+export type NativeCatalogueField = {
+  id: string
+  label: string
+  symbol: string
+  unit: string
+  association: 'cell' | 'face'
+  method: string
+  analysis?: AnalysisDraft
+  unavailable?: string
+}
+
 const fieldAssociations: Record<string, string> = {
   point: 'Nodes',
   cell: 'Cells',
@@ -858,6 +869,7 @@ export function DatasetView({
   previewPath,
   workbench = false,
   onAnalyze,
+  nativeFields = [],
   historyAxis,
   timeFrames,
   particleStart,
@@ -869,6 +881,7 @@ export function DatasetView({
     previewPath?: (path?: ParticlePath) => void
     workbench?: boolean
     onAnalyze?: (draft: AnalysisDraft) => void
+    nativeFields?: NativeCatalogueField[]
     historyAxis?: 'time' | 'frequency'
     timeFrames?: number
     particleStart?: number
@@ -905,7 +918,11 @@ export function DatasetView({
   const observer = data.exterior?.find(o => o.tag === receiver) ?? data.exterior?.[0]
   const nameOf = (field: Field) => fieldLabel(field.name)
   const associationName = (key: string) => fieldAssociations[key] ?? key
-  const associations = [...new Set(data.fields?.map((field) => field.association))]
+  const associations = [...new Set([...(data.fields ?? []).map(field => field.association),
+    ...nativeFields.map(field => field.association)])]
+  const nativeMatches = nativeFields.filter(field => (!association || association === field.association) &&
+    matchesField(query, { name:field.id, unit:field.unit, association:field.association, components:[] },
+      associationName(field.association), [field.label, field.symbol, field.method]))
   const fields = data.fields?.filter((field) => {
     if (associations.includes(association) && association !== field.association) return false
     return matchesField(query, field, associationName(field.association), data.quantity_names?.[field.name])
@@ -957,7 +974,8 @@ export function DatasetView({
       title={name + ' · ' + displayUnit(field.unit)} aria-pressed={plotted?.checksum === field.hash &&
         plotted.field === field.name && plotted.name === item.name}>{name}</button>
   }
-  const active = fields?.find((f) => f.name === selected) || fields?.[0]
+  const activeNative = nativeMatches.find(field => field.id === selected) ?? (fields?.length ? undefined : nativeMatches[0])
+  const active = activeNative ? undefined : fields?.find(f => f.name === selected) ?? fields?.[0]
   const scopedName = (field: Field) =>
     [
       nameOf(field),
@@ -1031,22 +1049,39 @@ export function DatasetView({
               </select>
             </EngineeringField>
           )}
-          {workbench && active && (
+          {workbench && (active || activeNative) && (
             <EngineeringField label="Field" stacked>
-              <select value={active.name} title={scopedName(active)} onChange={(event) => { cancelRecall(); choose(event.target.value) }}>
+              <select value={active?.name ?? activeNative?.id} title={active ? scopedName(active) : activeNative?.label}
+                onChange={(event) => { cancelRecall(); choose(event.target.value) }}>
                 {fields?.map((field) => (
-                  <option key={field.name} value={field.name}>
-                    {scopedName(field)}
-                  </option>
+                  <option key={field.name} value={field.name}>{scopedName(field)}</option>
+                ))}
+                {nativeMatches.map(field => (
+                  <option key={field.id} value={field.id}>{field.label} · {associationName(field.association)}</option>
                 ))}
               </select>
             </EngineeringField>
           )}
         </div>
       )}
-      {(query.trim() || association) && !fields?.length && (
+      {(query.trim() || association) && !fields?.length && !nativeMatches.length && (
         <p role="status">No matching fields in this dataset.</p>
       )}
+      {activeNative && <details open key={activeNative.id}>
+        <summary>Field details</summary>
+        <PropertyFacts rows={[
+          ['Field ID', activeNative.symbol],
+          ['Unit', displayUnit(activeNative.unit) || 'Dimensionless'],
+          ['Association', associationName(activeNative.association)],
+          ['Source', activeNative.method],
+        ]} />
+        {activeNative.unavailable && <p role="status">{activeNative.unavailable}</p>}
+        {activeNative.analysis && onAnalyze && (
+          <button type="button" onClick={() => onAnalyze(activeNative.analysis!)}>
+            {activeNative.association === 'face' ? 'Inspect native faces…' : 'Evaluate native cells…'}
+          </button>
+        )}
+      </details>}
       {(workbench ? (active ? [active] : []) : fields)?.map((field) => (
         <details key={field.name + '/' + field.frame} open>
           <summary>{workbench ? 'Field details' : representation(field)}</summary>

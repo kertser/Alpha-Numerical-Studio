@@ -67,7 +67,7 @@ import type {
   RayTable,
 } from '../../experiments/p2/contracts'
 import { type Client, download, explain, type Row } from './api'
-import { ParticleSetup, DatasetView, type Dataset } from './Dataset'
+import { ParticleSetup, DatasetView, type Dataset, type NativeCatalogueField } from './Dataset'
 import { fieldTitle, modeLabel, plotQuantity, sameQuantity, sceneKey, type FieldSource, type FrameRequest, type Camera, type Layer, type Style, type ParticlePath } from './scene'
 import { combine, parseIds } from './selection'
 import { initialStyle, Viewport } from './Viewport'
@@ -3860,6 +3860,7 @@ export function Science({
                             workbench={inResults}
                             onAnalyze={onAnalyze}
                             particleControls={inResults ? particleControls : undefined}
+                            nativeFields={inResults ? nativeFlowFields(raw, frame) : undefined}
                             shortcuts={inResults ? shortcuts : undefined}
                             historyAxis={(series?.length ?? 0) > 1 ?
                               result.source?.quantity.study === 'time' ? 'time' :
@@ -4209,6 +4210,52 @@ function ThermalContacts({ contacts, run, revision, source, format }: {
     <small>Positive heat flux goes from source to destination. The calculation uses the mean temperature on each side.</small>
     <button type="button" onClick={exportContacts}>{multiple ? 'Export contacts CSV' : 'Export contact CSV'}</button>
   </PropertySection>
+}
+
+function nativeFlowFields(result: Job['result'], frame: number): NativeCatalogueField[] {
+  const foam = result?.foam
+  const anchor = result?.source
+  if (!foam || !anchor) return []
+  const source = { run: anchor.run, revision: anchor.revision, artifact: anchor.artifact }
+  const final = !result.series || frame === result.series.length - 1
+  const cellFrame = foam.cell_frames?.find(sample => sample.frame === frame)
+  const cells: [string, string, string][] = [
+    ['speed', 'Speed', 'm/s'], ['p', 'Static pressure', 'Pa'],
+    ['p_kinematic', 'Kinematic pressure', 'm^2/s^2'],
+    ['ux', 'Velocity X', 'm/s'], ['uy', 'Velocity Y', 'm/s'], ['uz', 'Velocity Z', 'm/s'],
+  ]
+  const turbulence = foam.turbulence ?? {}
+  if (turbulence.k_m2_s2) cells.push(['k', 'Turbulent kinetic energy', 'm^2/s^2'])
+  if (turbulence.nut_m2_s) cells.push(['nut', 'Turbulent kinematic viscosity', 'm^2/s'])
+  if (turbulence.epsilon_m2_s3) cells.push(['epsilon', 'Turbulent dissipation', 'm^2/s^3'])
+  if (turbulence.omega_per_s) cells.push(['omega', 'Specific turbulent dissipation', '1/s'])
+  const fields: NativeCatalogueField[] = foam.cell_hash ? cells.map(([symbol, label, unit]) => ({
+    id: 'cell:' + symbol, label, symbol, unit, association: 'cell', method: 'Native OpenFOAM cell values',
+    ...(final || cellFrame ? { analysis: {
+      title: label + ' · Native cells', evaluateOnOpen: true,
+      spec: { kind: 'cells', source, frame: cellFrame?.frame, expressions: [symbol],
+        view: { normal: 2, percent: 50, palette: 'Viridis', index: 0, edges: false } },
+    } } : { unavailable: 'Native cell values were not retained at this time. Choose a saved cell output.' }),
+  })) : []
+  const wall = foam.wall
+  if (wall?.status !== 'available') return fields
+  const wallFrame = wall.frames?.find(sample => sample.frame === frame)
+  const wallQuantities = [
+    { symbol: 'wallShearStress', label: 'Wall shear magnitude', unit: 'Pa', quantity: 'shear' as const },
+    { symbol: 'yPlus', label: 'Wall y⁺', unit: '1', quantity: 'y_plus' as const },
+  ]
+  for (const { symbol, label, unit, quantity } of wallQuantities) {
+    const boundary = wall.boundaries.find(item => quantity === 'shear' || item.y_plus)
+    if (!boundary) continue
+    fields.push({
+      id: 'face:' + symbol, label, symbol, unit, association: 'face', method: 'Native OpenFOAM no-slip wall faces',
+      ...(final || wallFrame ? { analysis: {
+        title: label, evaluateOnOpen: true,
+        spec: { kind: 'wall', source, frame: wallFrame?.frame, boundary: boundary.boundary, quantity },
+      } } : { unavailable: 'Native face values were not retained at this time. Choose a saved wall output.' }),
+    })
+  }
+  return fields
 }
 
 function SupportReactions({ report, run, revision, source }: {

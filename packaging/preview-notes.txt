@@ -1,3 +1,5 @@
+Search nodal fields, native OpenFOAM cells and wall faces from one Results catalogue. Open cell pressure or wall shear analysis at the selected archived time.
+
 Run time-dependent small-strain thermal expansion on bonded 3D STEP assemblies. Play back temperature, displacement or stress on the original mesh.
 
 Inspect and export moments from native support reactions about an editable reference point in stationary 3D linear elasticity.

@@ -442,6 +442,16 @@ def record_wall_face_maps(rows):
             "Earlier archives retain the final output.")
 
 
+def record_native_association_catalogue(rows):
+    for key in ("node:results", "node:results.datasets", "node:results.derived", "node:dset.solution", "node:spf.wall"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "web/src/Dataset.tsx", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_transient_foundation_channel"
+        row["interaction"] += " and experiments/p3d/design-review/native-catalogue-cells.png and native-catalogue-faces.png"
+        row["limitation"] += (" One Results catalogue searches nodes, native flow cells and native wall faces. "
+                              "It opens the corresponding analysis on the selected archived frame and exposes unavailable outputs.")
+
+
 def record_wall_friction(rows):
     for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall"):
         row = rows[key]
@@ -2885,6 +2895,7 @@ def inventory(main, extended, baseline):
     record_native_wall_results(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
+    record_native_association_catalogue(ledger["rows"])
     record_pin_insert_lesson(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])
