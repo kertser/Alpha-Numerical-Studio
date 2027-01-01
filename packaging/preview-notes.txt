@@ -1,3 +1,5 @@
+Inspect current or electric charge balance in a stationary 3D layered model. Filter shared boundary sides, compare signed rates for each material and export the balance with the archived potential and mesh identities.
+
 Initialize transient heat conduction from a converged stationary temperature field on the same mesh. Study records the archived source, and the laminated heat spreader tutorial uses it to model cooldown after shutdown.
 
 Use temperature-dependent conductivity in a transient Joule study on one imported STEP solid. Stationary small-strain thermal expansion also supports a single STEP solid.

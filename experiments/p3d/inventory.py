@@ -1310,6 +1310,20 @@ def record_archived_thermal_workflows(rows):
                              "The new study starts at zero time and records the original field digest.").strip()
 
 
+def record_electrical_balance(rows):
+    for kind, title, screenshot in (("ec", "Current balance", "step-current-balance.png"),
+                                     ("es", "Electric charge balance", "step-charge-balance.png")):
+        row = rows["node:physics."+kind]
+        row["ui"] += " and Results > " + title
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/electric.py",
+                                                    "studio/engineering/fields.py", "web/src/Science.tsx"]))
+        row["interaction"] += " and experiments/p3d/design-review/" + screenshot
+        row["scientific"] += " and signed boundary sides and domain integrals in test_layered_electrical (3D, 3D-STEP)"
+        row["limitation"] += (" Results recovers per-material gradients from the sealed stationary potential in "
+                              "conforming 3D tetrahedra with constant scalar electrical properties. Domain-side "
+                              "fluxes, integrated power or energy and exact source identifiers export to CSV.")
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2797,6 +2811,7 @@ def inventory(main, extended, baseline):
     record_planar_shared_species_flow(ledger["rows"])
     record_structural_load_tables(ledger["rows"])
     record_archived_thermal_workflows(ledger["rows"])
+    record_electrical_balance(ledger["rows"])
     return ledger
 
 

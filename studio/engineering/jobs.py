@@ -326,10 +326,13 @@ def display_result(row):
     """Read-only projections of an already validated job. Never rewrite its seal."""
     result = decode(row["result"])
     if row["op"] == "solve" and not result.get("series") and result.get("statistics"):
-        from .fields import flow_catalogue
+        from .fields import electrical_catalogue, flow_catalogue
         catalogue, balance = flow_catalogue(result, row["artifact"], row["seal"])
         if balance:
             result["elmer_balance"] = balance
+        electrical = electrical_catalogue(result, row["artifact"], row["seal"])
+        if electrical:
+            result["electrical_balance"] = electrical
         for field, statistics in catalogue:
             if field["name"] not in result["statistics"]:
                 result["fields"].append(field)

@@ -53,8 +53,9 @@ def recovered_gradient(nodes, cells, values):
     return total / weights[:, None, None]
 
 
-def on_simplices(sol, values, domain=None):
-    grid = sol.topo.bulk_grid()
+def on_simplices(sol, values, domain=None, *, grid=None):
+    if grid is None:
+        grid = sol.topo.bulk_grid()
     if len(grid.celltypes) == 0 or len(grid.celltypes) > 150000:
         return None
     kind = grid.celltypes[0]

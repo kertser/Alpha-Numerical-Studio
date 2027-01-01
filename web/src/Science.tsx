@@ -248,6 +248,15 @@ type FlowBalanceReport = {
   boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number
     advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean }[]
 }
+type ElectricalBalanceReport = {
+  unit: 'A' | 'C'
+  integral_unit: 'W' | 'J'
+  exterior_outward: number
+  integral: number
+  potential: { field: string; checksum: string; mesh: string }
+  domains: { domain: number; integral: number; net_outward: number }[]
+  boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
+}
 type ResolvedInlet = {
   boundary: number
   label?: string
@@ -309,6 +318,7 @@ export type Job = {
       values: Record<string, number>
     })[]
     elmer_balance?: FlowBalanceReport
+    electrical_balance?: ElectricalBalanceReport
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
@@ -3544,6 +3554,8 @@ export function Science({
                     )}
                     {elmerBalance && <FlowBalance key={job.run} report={elmerBalance} transient={!!series} time={frameTime}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
+                    {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
+                      run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
                         <h4>
@@ -4153,6 +4165,64 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 }
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
+function ElectricalBalance({ report, run, revision, artifact }: {
+  report: ElectricalBalanceReport; run: string; revision: number; artifact: string
+}) {
+  const [selected, select] = useState('all')
+  const [sharedOnly, showSharedOnly] = useState(false)
+  const current = report.unit === 'A'
+  const quantity = current ? 'Current' : 'Displacement flux'
+  const integrated = current ? 'Ohmic power' : 'Stored electric energy'
+  const domain = report.domains.find(row => String(row.domain) === selected)
+  const sides = report.boundaries.filter(side =>
+    (!domain || side.domain === domain.domain) && (!sharedOnly || side.neighbor !== null))
+  const value = (number: number, unit: string) => (number === 0 ? '0' : number.toPrecision(5)) + ' ' + unit
+
+  function exportBalance() {
+    const prefix = [run, revision, artifact, report.potential.field, report.potential.checksum, report.potential.mesh]
+    const columns = ['run', 'revision', 'artifact', 'potential_field', 'potential_sha256', 'mesh_sha256',
+      'scope', 'domain', 'boundary', 'neighbor_domain', 'outward', 'outward_unit', 'integral', 'integral_unit']
+    const rows = [
+      [...prefix, 'exterior', '', '', '', report.exterior_outward, report.unit, report.integral, report.integral_unit],
+      ...report.domains.map(row => [...prefix, 'domain', row.domain, '', '', row.net_outward, report.unit,
+        row.integral, report.integral_unit]),
+      ...report.boundaries.map(row => [...prefix, 'boundary-side', row.domain, row.boundary, row.neighbor ?? '',
+        row.outward, report.unit, '', '']),
+    ]
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), run + '-electrical-balance.csv')
+  }
+
+  return <details>
+    <summary>{current ? 'Current balance' : 'Electric charge balance'}</summary>
+    <p>Recovered from the archived potential within each material. Positive values point out of the listed domain.
+      Each shared boundary has a row for each side.</p>
+    <EngineeringField label="Domain">
+      <select value={selected} onChange={event => select(event.target.value)}>
+        <option value="all">All domains</option>
+        {report.domains.map(row => <option key={row.domain} value={row.domain}>Domain {row.domain}</option>)}
+      </select>
+    </EngineeringField>
+    <PropertyFacts rows={[
+      [domain ? 'Net outward' : 'Net on exterior', value(domain?.net_outward ?? report.exterior_outward, report.unit)],
+      [integrated, value(domain?.integral ?? report.integral, report.integral_unit)],
+    ]} />
+    <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
+      {' '}Shared boundaries only</label>
+    <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Electrical boundary sides">
+      <table>
+        <thead><tr><th scope="col">Boundary side</th><th scope="col">{quantity} ({report.unit})</th></tr></thead>
+        <tbody>{sides.map(side => <tr key={[side.domain, side.boundary, side.neighbor].join('-')}>
+          <th scope="row">Boundary {side.boundary} · Domain {side.domain}
+            {side.neighbor !== null && <small> → Domain {side.neighbor}</small>}</th>
+          <td>{side.outward === 0 ? '0' : side.outward.toPrecision(5)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={exportBalance}>Export full balance (CSV)</button>
+  </details>
+}
 
 function FlowBalance({ report, transient, time, run, revision, artifact, onAnalyze }: {
   report: FlowBalanceReport

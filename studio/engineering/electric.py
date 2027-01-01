@@ -1,9 +1,11 @@
-"""Stationary fields recovered from an archived potential on one homogeneous domain."""
+"""Electric field recovery and one-sided balances from archived potential."""
 
+from collections import defaultdict
 import re
 
 import numpy as np
 
+from . import quadrature
 from .gradients import on_simplices
 
 
@@ -15,6 +17,10 @@ QUANTITIES = {
     "ohmic_loss": ("Q_J", "W/m^3", []),
 }
 LAYOUT = "Recovered from potential · local Jacobian weighting"
+MAX_BALANCE_DOMAINS = 16
+MAX_BALANCE_CELLS = 150_000
+MAX_BALANCE_SIDES = 1024
+TET_FACES = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
 
 
 def conductivity_table(deck):
@@ -51,14 +57,14 @@ def layout(sol, name):
     return LAYOUT
 
 
-def coefficient(deck, physics, material_constant):
+def coefficient(deck, physics, material_constant, *, domain=None):
     if "ec" in physics:
-        value = material_constant(deck, "Electric Conductivity")
-        if value is None and set(physics) == {"ec", "ht"}:
+        value = material_constant(deck, "Electric Conductivity", domain=domain)
+        if domain is None and value is None and set(physics) == {"ec", "ht"}:
             return conductivity_table(deck)
         return value
     if "es" in physics:
-        relative = material_constant(deck, "Relative Permittivity")
+        relative = material_constant(deck, "Relative Permittivity", domain=domain)
         values = re.findall(r"(?im)^[ \t]*Permittivity of Vacuum[ \t]*=[ \t]*Real[ \t]+([0-9.eE+-]+)[ \t]*\r?$", deck)
         if relative and len(values) == 1:
             try:
@@ -108,3 +114,106 @@ def recover(sol, frame=0):
             else:
                 data.update(conduction_current=flux, ohmic_loss=product)
     return data
+
+
+def boundary_sides(topology):
+    """Pair each tagged triangle with its adjacent bulk element on each side."""
+    if sum(len(cells) for groups in topology.bulk.values() for _, cells in groups) > MAX_BALANCE_CELLS:
+        return
+    if len(topology.bnd) > MAX_BALANCE_SIDES:
+        return
+    faces = {}
+    for boundary, groups in topology.bnd.items():
+        for kind, cells in groups:
+            if kind not in (2, 9):
+                return
+            for row in cells:
+                key = tuple(sorted(row[:3]))
+                if key in faces:
+                    return
+                faces[key] = (boundary, kind, row, [])
+    for domain, groups in topology.bulk.items():
+        for block, (kind, cells) in enumerate(groups):
+            if kind not in (4, 11):
+                return
+            for index, tet in enumerate(cells):
+                for corners in TET_FACES:
+                    face = faces.get(tuple(sorted(tet[j] for j in corners)))
+                    if face:
+                        face[3].append((domain, kind, (block, index), tet))
+    sides = {}
+    for boundary, face_kind, face, owners in faces.values():
+        if len(owners) not in (1, 2) or len(owners) == 2 and owners[0][0] == owners[1][0]:
+            return
+        for index, (domain, tet_kind, cell, tet) in enumerate(owners):
+            neighbor = owners[1-index][0] if len(owners) == 2 else 0
+            triangles, tetrahedra = sides.setdefault((domain, boundary, neighbor), (defaultdict(list), defaultdict(dict)))
+            triangles[face_kind].append(face)
+            tetrahedra[tet_kind][cell] = tet
+    if len(sides) <= MAX_BALANCE_SIDES:
+        return sides
+
+
+def boundary_flux(xyz, flux, triangles, tetrahedra):
+    faces = [(kind, np.asarray(rows)) for kind, rows in triangles.items()]
+    bulk = [(kind, np.asarray(list(rows.values()))) for kind, rows in tetrahedra.items()]
+    total = 0.
+
+    def accumulate(ids, weights, shape, at, normals):
+        nonlocal total
+        total += np.einsum("q,qn,cnd,cqd->", weights, shape, flux[ids], normals)
+
+    if quadrature.exterior_faces(xyz, bulk, faces, accumulate) and np.isfinite(total):
+        return float(total)
+
+
+def domain_balance(sol, potential, coefficients):
+    """Recover flux independently on each material and integrate in SI units."""
+    physics = set(sol.physics_kinds)
+    if (sol.sdim != 3 or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"})
+            or sol.meta.get("var_domains") or sol.meta.get("backend") == "openfoam"
+            or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS
+            or set(coefficients) != set(sol.topo.bulk) or not all(coefficients.values())):
+        return
+    sides = boundary_sides(sol.topo)
+    if not sides or {domain for domain, _, _ in sides} != set(coefficients):
+        return
+    xyz = sol.topo.nodes*sol.scale
+    current = physics == {"ec"}
+    grid = sol.topo.bulk_grid()
+    domains, boundaries = [], []
+    sides_by_domain = defaultdict(list)
+    for (domain, boundary, neighbor), (triangles, tetrahedra) in sorted(sides.items()):
+        sides_by_domain[domain].append((boundary, neighbor, triangles, tetrahedra))
+    for domain, coefficient in sorted(coefficients.items()):
+        gradient = on_simplices(sol, potential[:, None], domain=domain, grid=grid)
+        if gradient is None:
+            return
+        field = -gradient[:, 0, :]
+        with np.errstate(over="ignore", invalid="ignore"):
+            flux = coefficient*field
+        if not np.isfinite(flux).all():
+            return
+        groups = sol.topo.bulk[domain]
+        try:
+            with np.errstate(over="ignore", invalid="ignore"):
+                squared_field = sum(float(np.sum(measure*np.sum((basis @ field[ids])**2, axis=-1)))
+                                    for ids, measure, basis in quadrature.weighted_basis(xyz, groups, False))
+        except ValueError:
+            return
+        integral = coefficient*squared_field*(1 if current else .5)
+        if not np.isfinite(integral):
+            return
+        net = 0.
+        for boundary, neighbor, triangles, tetrahedra in sides_by_domain[domain]:
+            outward = boundary_flux(xyz, flux, triangles, tetrahedra)
+            if outward is None:
+                return
+            boundaries.append(dict(domain=domain, boundary=boundary, neighbor=neighbor or None, outward=outward))
+            net += outward
+        domains.append(dict(domain=domain, integral=integral, net_outward=net))
+    exterior = sum(side["outward"] for side in boundaries if side["neighbor"] is None)
+    integral = sum(row["integral"] for row in domains)
+    if np.isfinite([exterior, integral, *(row["net_outward"] for row in domains)]).all():
+        return dict(unit="A" if current else "C", integral_unit="W" if current else "J",
+                    exterior_outward=exterior, integral=integral, domains=domains, boundaries=boundaries)

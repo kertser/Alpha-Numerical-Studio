@@ -126,6 +126,8 @@ Study → Time stepping can [select a stationary temperature archive](design-rev
 
 The NV106 diagnosis reproduced the transparent default framebuffer in both headed and headless Chromium. Matching VTK's context attributes with a preserved drawing buffer advanced past startup on that GPU, then lost the context in the archived scene. The production worker retains the pixel check. Manager provides **Open with software graphics** under **Project actions** for a remote project, including while a job is active. An unavailable managed hardware viewport points to that command, which relaunches the same SSH project using the established SwiftShader path.
 
+Results now recovers a separate potential gradient for each material of a stationary conforming 3D tetrahedral electrical solve. The [current balance](design-review/step-current-balance.png) and [electric charge balance](design-review/step-charge-balance.png) integrate each side with its own outward normal. The STEP and native-block layer benchmarks give equal and opposite interface rates of 10 mA and 88.542 fC, respectively. The integrated ohmic power is 10 mW and stored electric energy is 44.271 fJ. The panel filters by domain or shared boundary. Chromium checked both reports at compact width and exported signed side values with the run, revision, artifact, potential and mesh identifiers from the sealed archives. These results cover positive constant isotropic electrical properties.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog

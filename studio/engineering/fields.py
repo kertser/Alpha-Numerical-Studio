@@ -518,7 +518,7 @@ def particle_reference(result, blob, model, inertia=None):
 
 
 @contextmanager
-def solution_archive(blob, source, *, heat_monitor=None):
+def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False):
     """Read bounded native output from an already sealed job."""
     from studio.core.results import Solution
     prefix = "work/std1/sol_0_0/"
@@ -610,8 +610,13 @@ def solution_archive(blob, source, *, heat_monitor=None):
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
         if (sol.kind in ("study.stationary", "study.time") and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
-            sol.electric_coefficient = electric.coefficient(
-                archive.read(sif).decode("utf-8", errors="replace"), sol.meta["physics"], material_constant)
+            deck = archive.read(sif).decode("utf-8", errors="replace")
+            sol.electric_coefficient = electric.coefficient(deck, sol.physics_kinds, material_constant)
+            if electric_domains and 2 <= len(sol.topo.bulk) <= electric.MAX_BALANCE_DOMAINS:
+                sol.electric_domain_coefficients = {
+                    domain: electric.coefficient(deck, sol.physics_kinds, material_constant, domain=domain)
+                    for domain in sol.topo.bulk
+                }
         if (sol.kind == "study.freq" and sol.meta.get("physics") == ["acpr"] and sif in archive.namelist()
                 and archive.getinfo(sif).file_size <= 4 << 20):
             sol.acoustic_density = acoustic_density(archive.read(sif).decode("utf-8", errors="replace"))
@@ -818,6 +823,37 @@ def transport_catalogue(result, blob, seal):
         if len(_vector_catalogues) > 8:
             _vector_catalogues.popitem(last=False)
     return records, None
+
+
+def electrical_catalogue(result, blob, seal):
+    """Expose a read-only balance for a sealed multi-domain potential in 3D."""
+    from .contracts import decode, encode
+
+    source = result.get("source", {})
+    if source.get("quantity", {}).get("study") != "stationary":
+        return
+    base = next((field for field in result.get("fields", ())
+                 if field["name"] in ("potential", "terminal_potential")
+                 and field["layout"] in ("native", "potential ConstraintMode1")
+                 and field["dimension"] == 3 and 2 <= len(field["regions"]) <= electric.MAX_BALANCE_DOMAINS), None)
+    if base is None:
+        return
+    key = ("electric-balance", seal)
+    with _vector_lock:
+        if key in _vector_catalogues:
+            _vector_catalogues.move_to_end(key)
+            return decode(_vector_catalogues[key])
+    with solution_archive(blob, source, electric_domains=True) as sol:
+        actual, potential = field_record(sol, base["name"], base["component"], with_array=True)
+        require(actual == base, "field-mismatch")
+        balance = electric.domain_balance(sol, potential, getattr(sol, "electric_domain_coefficients", {}))
+        if balance:
+            balance["potential"] = {"field": base["name"], "checksum": base["hash"], "mesh": base["mesh"]}
+    with _vector_lock:
+        _vector_catalogues[key] = encode(balance)
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return balance
 
 
 def flow_catalogue(result, blob, seal):
