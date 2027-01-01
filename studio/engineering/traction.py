@@ -7,9 +7,9 @@ from .meridian import edge_integral
 from .quadrature import exterior_faces
 
 
-def support_reactions(sol, solid):
+def support_reactions(sol, solid, frame=0):
     """Sum native residual forces on restrained degrees of freedom."""
-    arrays = sol.arrays(0)
+    arrays = sol.arrays(frame)
     loads = arrays.get("displacement loads")
     if loads is None or loads.shape != (len(sol.topo.nodes), 3) or not np.isfinite(loads).all():
         return

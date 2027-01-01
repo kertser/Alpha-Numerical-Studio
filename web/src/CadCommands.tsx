@@ -94,6 +94,7 @@ const art: Record<string, LucideIcon> = {
   'pde.init': Clock3,
   'plate.simple': Anchor,
   'solid.damp': SlidersHorizontal,
+  'solid.maxwell': SlidersHorizontal,
   'tds.esc': Zap,
   'tds.init': Clock3,
   'tds.sym': FlipHorizontal,

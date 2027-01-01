@@ -18,7 +18,7 @@ from . import units
 from .builder import ensure_solver_configs, physics_nodes
 from .materials import MATPROPS
 from .model import Model, Node, is_axisymmetric, space_dim
-from .physics import COUPLINGS, FEATURES, instance_variable, physics_def
+from .physics import COUPLINGS, FEATURES, instance_variable, maxwell_materials, physics_def
 
 SIGMA_SB = 5.670374419e-08
 
@@ -1187,7 +1187,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             sizes.append(fmt_num(dt / sub))
             counts.append((n - 1) * sub + 1)
             outs.append(sub)
-        sim.update({"Simulation Type": "Transient", "Timestepping Method": "BDF", "BDF Order": int(step.get("bdf", "2")),
+        maxwell = any(ph.kind == "physics.solid" and maxwell_materials(ph) for ph in ctx.active)
+        sim.update({"Simulation Type": "Transient", "Timestepping Method": "BDF",
+                    "BDF Order": 1 if maxwell else int(step.get("bdf", "2")),
                     "Timestep Sizes": sizes, "Timestep Intervals": counts, "Output Intervals": outs,
                     # One-way expansion uses the current heat solution for each mechanical step.
                     "Steady State Max Iterations": coupling if n_primary > 1 and not thermal_first else 1})

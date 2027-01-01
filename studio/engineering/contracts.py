@@ -630,7 +630,7 @@ class Assignment(Record):
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
                   "dg.pnmv", "tds.esc", "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
                   "spf.inlet", "spf.outlet", "spf.init", "spf.open", "spf.symmetry",
-                  "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
+                  "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp", "solid.maxwell",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
                   "ht.radiation", "ht.enclosure", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",

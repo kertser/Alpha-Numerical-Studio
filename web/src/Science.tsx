@@ -175,6 +175,7 @@ export type Info = {
     integrator?: 'heun' | 'euler'
     cfl?: number
     sine_frequency?: string | null
+    maxwell?: boolean
     seconds: number
   }
   initial_temperature?: { run: string | null; choices: { run: string; revision: number; interpolated?: boolean }[] }
@@ -415,6 +416,7 @@ export type Job = {
       radiation_enclosure?: RadiationSurface[]
       thermal_contacts?: ThermalContactReport[]
       bulk_joule_heat?: BulkJouleHeatReport
+      support_reactions?: SupportReactionsReport
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
       electrode_motion?: {
@@ -443,6 +445,7 @@ export type Job = {
     electrical_contacts?: ElectricalContact[]
     conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
+    maxwell?: { domain: number; viscosity_Pa_s: number }[]
     finite_material?: NonNullable<ConfigureSolid['finite_material']>
     load_continuation?: LoadIncrement[]
     capacitance_F?: number
@@ -3296,7 +3299,7 @@ export function Science({
                           ? {
                               op: 'configure-dynamics',
                               ...grid,
-                              sine_frequency: String(data.get('drive')).trim() || null,
+                              sine_frequency: String(data.get('drive') ?? '').trim() || null,
                             }
                           : info.time?.integrator
                             ? {
@@ -3347,20 +3350,21 @@ export function Science({
                       {info.time.heat_monitors && <BoundaryHeatSetup choices={info.time.heat_monitors} repair={info.time.heat_monitor_repair} />}
                       {structuralTime ? (
                         <>
-                          <p>Bossak integration · zero initial displacement and velocity</p>
-                          <label>
-                            Sinusoidal drive (Hz)
-                            <input
-                              id="input-sine_frequency"
-                              name="drive"
-                              defaultValue={info.time.sine_frequency || ''}
-                              placeholder="Optional"
-                            />
-                          </label>
-                          <small>
-                            Leave blank for constant loads or time tables. Enter a frequency to scale all
-                            constant boundary loads by sin(2πft). Save more than two samples per cycle.
-                          </small>
+                          <p>{info.time.maxwell ? 'First-order backward differentiation · Maxwell relaxation' :
+                            'Bossak integration · zero initial displacement and velocity'}</p>
+                          {(!info.time.maxwell || info.time.sine_frequency) && <>
+                            <label>
+                              Sinusoidal drive (Hz)
+                              <input
+                                id="input-sine_frequency"
+                                name="drive"
+                                defaultValue={info.time.sine_frequency || ''}
+                                placeholder="Optional"
+                              />
+                            </label>
+                            <small>{info.time.maxwell ? 'Clear this drive to use Maxwell viscoelasticity.' :
+                              'Leave blank for constant loads or time tables. Enter a frequency to scale all constant boundary loads by sin(2πft). Save more than two samples per cycle.'}</small>
+                          </>}
                         </>
                       ) : info.time.integrator ? (
                         <>
@@ -3756,6 +3760,12 @@ export function Science({
                     {result.load_continuation && result.source && (
                       <LoadContinuation history={result.load_continuation} source={result.source} />
                     )}
+                    {!!result.maxwell?.length && <PropertySection title="Maxwell viscoelasticity">
+                      <PropertyFacts rows={result.maxwell.map(row => [
+                        'Domain ' + row.domain + ' viscosity', describe(row.viscosity_Pa_s) + ' Pa·s',
+                      ])} />
+                      <small>The archived solution includes displacement and native support reactions.</small>
+                    </PropertySection>}
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam?.tank && result.source && (
@@ -4626,6 +4636,7 @@ function SupportReactions({ report, run, revision, source }: {
   const [origin, setOrigin] = useState<ReactionVector>(base ?? [0, 0, 0])
   const [draft, setDraft] = useState(() => origin.map(String))
   const axes = ['X', 'Y', 'Z']
+  const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   const forceAxes = report.revolved ? [1] : report.per_depth ? [0, 1] : [0, 1, 2]
   const momentAxes = report.per_depth ? [2] : [0, 1, 2]
   const originAxes = report.per_depth ? [0, 1] : [0, 1, 2]
@@ -4661,19 +4672,23 @@ function SupportReactions({ report, run, revision, source }: {
     if (base) columns.push(...originAxes.map(i => 'origin_' + axes[i].toLowerCase() + '_m'),
       ...momentAxes.map(i => 'M' + axes[i].toLowerCase() + '_N_m' + dimensions))
     if (report.configuration) columns.push('configuration')
+    if (time !== undefined) columns.push('frame', 'time_s')
     const values = rows.map(row => {
       const moments = momentAtOrigin(row)
       return [run, revision, source.artifact, source.mesh_hash, report.field, report.checksum,
         row.tag, row.label, row.boundaries.join(' '), ...forceAxes.map(i => row.force[i] ?? ''),
         ...(base ? [...originAxes.map(i => origin[i]), ...momentAxes.map(i => moments[i] ?? '')] : []),
-        ...(report.configuration ? [report.configuration] : [])]
+        ...(report.configuration ? [report.configuration] : []),
+        ...(time === undefined ? [] : [source.quantity.frame, time])]
     })
     const csv = [columns, ...values].map(row => row.map(csvCell).join(',')).join('\r\n')
-    download(new Blob([csv], { type: 'text/csv' }), run + '-support-reactions.csv')
+    const frame = time === undefined ? '' : '-frame' + (source.quantity.frame + 1)
+    download(new Blob([csv], { type: 'text/csv' }), run + frame + '-support-reactions.csv')
   }
 
   return <details>
     <summary>Support reactions</summary>
+    {time !== undefined && <p>Time {describe(time)} s</p>}
     <p>Elmer nodal reactions exerted by the supports on the model.
       Shared constrained components are counted together.
       {report.per_depth && ' Forces and moments are per metre of section depth.'}

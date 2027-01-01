@@ -321,3 +321,78 @@ def test_section_body_force_table(tmp_path):
         expected = 2*times**3/(6*.006)
         assert [row['value'] for row in history['samples']] == pytest.approx(expected, abs=.35e-6)
         assert [row['value'] for row in history['probes'][0]['samples']] == pytest.approx([0.]*3, abs=1e-12)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+def test_maxwell_relaxation_reactions(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    axial = dimension == "2Daxi"
+    spatial = dimension == "3D"
+    axis, tangent = (1, 0) if axial else (0, 1)
+    area = np.pi*.01**2 if axial else .01**2 if spatial else .01
+    with Service.blank(tmp_path/"maxwell-relaxation") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if spatial:
+            a.insert("block", w="40[mm]", h="10[mm]", d="10[mm]")
+        else:
+            a.insert("rectangle", w="10[mm]" if axial else "40[mm]", h="40[mm]" if axial else "10[mm]")
+        a.prepare()
+        a.interface("solid")
+        a.interface("stationary")
+        a.size("4[mm]")
+        a.assign("material", [1], E="1[MPa]", nu=".25", rho="1000[kg/m^3]")
+        with pytest.raises(Error, match="nonpositive"):
+            a.assign("solid.maxwell", [1], eta="0[Pa*s]")
+        law = a.assign("solid.maxwell", [1], eta="200[kPa*s]")
+
+        def face(direction, coordinate):
+            return next(item["number"] for item in a.shape["entities"]["boundary"]
+                        if np.allclose(item["bounds"][direction::3], coordinate, atol=1e-9, rtol=0))
+
+        fixed = face(axis, 0)
+        a.assign("solid.fixed", [fixed])
+        for direction in (1, 2) if spatial else (tangent,):
+            component = "xyz"[direction]
+            a.edit("assign", kind="solid.disp", variant=component, build=a.shape["build"],
+                   numbers=[face(direction, value) for value in (0., .01)], fields={"u"+component: "0[m]"})
+        info = a.science()
+        assert any(item["code"] == "maxwell-study" and item["node"] == law
+                   for item in info["issue_refs"].values())
+        a.edit("change-study", study=info["study"], kind="time")
+        a.edit("define", kind="func.interp", name="relaxationRamp", argument="time", argument_unit="s", output_unit="m",
+               table=[dict(x="0[s]", y="0[mm]"), dict(x=".1[s]", y=".4[mm]"), dict(x="1[s]", y=".4[mm]")])
+        component = "xyz"[axis]
+        a.edit("assign", kind="solid.disp", variant=component, build=a.shape["build"], numbers=[face(axis, .04)],
+               fields={"u"+component: "relaxationRamp(t)"})
+        a.edit("configure-dynamics", study=info["study"], interval=".1[s]", outputs=10, substeps=4)
+        info = a.science()
+        assert info["time"]["maxwell"] and not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert result["maxwell"] == [{"domain": 1, "viscosity_Pa_s": 200000.}]
+        assert len(result["series"]) == 10
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        dt, relaxation_time, constrained_modulus = .025, .5, 1.2e6
+        reference = [0.]
+        for i in range(1, 41):
+            increment = .0025 if i <= 4 else 0.
+            reference.append((reference[-1] + constrained_modulus*increment)/(1+dt/relaxation_time))
+        with solution_archive(blob, source) as sol:
+            coordinate = sol.topo.nodes[:, axis]*sol.scale
+            for i, entry in enumerate(result["series"], 1):
+                assert entry["source"]["quantity"]["time_s"] == pytest.approx(.1*i)
+                assert "stress" not in {field["name"] for field in entry["fields"]}
+                report = entry["support_reactions"]
+                row = next(record for record in report["values"] if fixed in record["boundaries"])
+                output = sol.arrays(i-1)
+                key = "force_N_per_m" if dimension == "2D" else "force_N"
+                assert row[key][axis] == pytest.approx(-area*reference[4*i], rel=2e-7)
+                assert report["checksum"] == digest(output["displacement loads"].astype("<f8").tobytes())
+                np.testing.assert_allclose(output["displacement"][:, axis], .01*coordinate, rtol=0, atol=1e-9)
+                if i in (1, 10):
+                    print(dimension, i, row[key][axis], flush=True)

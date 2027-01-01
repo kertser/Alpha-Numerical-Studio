@@ -434,6 +434,17 @@ feature("solid.damp", "Damping", "dmp", "feature_domain", "domain", "material", 
                     "frequency ω has the damping ratio ζ = α_dM/(2ω) + β_dK ω/2.")
 
 
+def maxwell_materials(solid):
+    return tuple(node for node in solid.children if node.kind == "solid.maxwell" and node.enabled
+                 and node.meta.get("assignment"))
+
+
+feature("solid.maxwell", "Maxwell Viscoelasticity", "maxwell", "feature_domain", "domain", "material",
+        lambda n, ctx, d: {"Maxwell Material": True, "Viscosity": ctx.value(n.get("eta"))},
+        props=[Prop("eta", "Viscosity:", default="200[kPa*s]", unit="Pa*s", section="Viscoelasticity", symbol="η")],
+        description="Small-strain Maxwell relaxation in a time-dependent study. The relaxation time is η/G.")
+
+
 def _solid_solvers(ph, ctx):
     s = {"Equation": "Linear Elasticity", "Procedure": ("StressSolve", "StressSolver"),
          "Variable": f"-dofs {ctx.sdim} Displacement", "Calculate Stresses": True, "Displace Mesh": False}
@@ -458,7 +469,12 @@ def _solid_solvers(ph, ctx):
     if ctx.step.kind == "study.stationary" and not any(
             n.enabled and n.kind in ("solid.roller", "solid.symmetry") for n in ph.children):
         s["Calculate Loads"] = True
-    if ctx.step.kind == "study.time":
+    if ctx.step.kind == "study.time" and maxwell_materials(ph):
+        # The ordinary VTU stress projector reports the elastic trial stress.
+        # Keep the assembled mechanical reactions and omit that projection.
+        s.update({"Timestepping Method": "BDF", "BDF Order": 1, "Time Derivative Order": 1,
+                  "Calculate Loads": True, "Calculate Stresses": False})
+    elif ctx.step.kind == "study.time":
         # second order in time: Elmer's Bossak scheme (its default for such systems, alpha = -0.05)
         s["Timestepping Method"] = "Bossak"
     elif ctx.step.kind == "study.freq":
@@ -494,7 +510,7 @@ define_physics(PhysicsDef(
              "v": ("Displacement 2", "Displacement field, y component", "m"),
              "w": ("Displacement 3", "Displacement field, z component", "m")},
     defaults=[("solid.lemm", "domain"), ("solid.init", "domain"), ("solid.free", "boundary")],
-    domain=["solid.lemm", "solid.damp", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
+    domain=["solid.lemm", "solid.damp", "solid.maxwell", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
     boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.bload", "solid.spring", "solid.free"],
     mat_props=["E", "nu", "rho"], solvers=_solid_solvers, plots=_solid_plots,
     description="Linear elastic stress analysis: stationary, transient (Bossak), eigenfrequencies and frequency "

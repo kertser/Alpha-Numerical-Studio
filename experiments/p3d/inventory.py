@@ -865,6 +865,28 @@ def record_native_joule_source(rows):
                               "The exported history retains the native field checksum at every sample.")
 
 
+def record_maxwell_relaxation(rows):
+    scientific = "experiments/p3d/test_dynamics.py::test_maxwell_relaxation_reactions"
+    interaction = ("experiments/p3d/design-review/p3d-maxwell-material.png and "
+                   "experiments/p3d/design-review/p3d-maxwell-reaction.png")
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                      "studio/engineering/native.py", "studio/engineering/traction.py", "web/src/Science.tsx"]
+    limit = ("Small-strain Maxwell relaxation uses the native first-order material update with positive viscosity. "
+             "A single solid in plane strain, full revolution or 3D retains displacement and support reactions at "
+             "every saved time. The native nodal stress projection lacks the relaxation state. "
+             "Spatial viscoelastic stresses, plane stress and coupled or multi-domain models remain open.")
+    for key in ("node:solid.maxwell", "feature:solid.maxwell"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Maxwell Viscoelasticity",
+                                        implementation=implementation, scientific=scientific, interaction=interaction,
+                                        limitation=limit)
+    for key in ("node:physics.solid", "node:study.time", "node:solid.disp", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] += " " + limit
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3672,6 +3694,7 @@ def inventory(main, extended, baseline):
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
     record_pulsed_annular_heater(ledger["rows"])
+    record_maxwell_relaxation(ledger["rows"])
     return ledger
 
 

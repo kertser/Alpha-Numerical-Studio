@@ -445,6 +445,7 @@ def conversion_sample(sol, arrays, rate, weights, frame=None):
 
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
+    from studio.core.physics import maxwell_materials
     route = formulations.route(model)
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
@@ -453,6 +454,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     extra = ({"initial_temperature": dict(intent["initial_temperature"], **intent.get("temperature_transfer", {}))}
              if "initial_temperature" in intent else {})
     timed = model.studies()[0].child("study.time")
+    solid = model.component.child("physics.solid")
+    maxwell = maxwell_materials(solid) if solid and timed else ()
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
     step = harmonic or modal or timed
@@ -515,6 +518,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if maxwell:
+            names = ("displacement",)
+            extra["maxwell"] = [dict(domain=domain, viscosity_Pa_s=intent["inputs"][node.tag]["eta"]["si"])
+                                for node in maxwell for domain in node.selection.entities]
         if route == "tds":
             names = tuple(fields.SPECIES_FIELDS[ph.get("species", "c")] for ph in science.dissolved_species(model))
         if timed and "ht" in physics:
@@ -785,6 +792,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
+            if maxwell:
+                from .traction import support_reactions
+
+                reactions = support_reactions(sol, solid, i)
+                require(reactions is not None, "support-reactions-unavailable")
+                entry["support_reactions"] = reactions
             if section_basis and (ports := meridian.port_inputs(entry["fields"])):
                 values = {name: arrays[name][1] for name in ports}
                 flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels,
@@ -858,7 +871,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat"):
+                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
+                            "support_reactions"):
                     if key in entry:
                         extra[key] = entry[key]
                 if "boundary_impedance" in entry:
