@@ -3790,7 +3790,7 @@ def inspect(state, model, db, revision):
                 entry.update(backend="Elmer", studies=["stationary", "time"])
                 if entry["kind"] == "spf":
                     entry.update(description="Computed heat convection with laminar or Stokes flow.")
-    if comp.get("sdim") == "3D" and set(interfaces) == {"solid", "ht"}:
+    if comp and comp.get("sdim") == "3D" and set(interfaces) == {"solid", "ht"}:
         for entry in view["physics"]:
             if entry["kind"] in ("solid", "ht", "mp.te"):
                 entry.update(studies=["stationary", "time"])
