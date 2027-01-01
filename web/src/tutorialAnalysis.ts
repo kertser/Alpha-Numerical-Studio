@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['sleeve-pulse', { title: 'Axial travel at face and sensor', field: 'displacement', quantity: 'y', history_axis: 'time',
+    start_m: [.015, .4, 0] }],
   ['pulse-latch', { title: 'Latch travel', field: 'displacement', quantity: 'z', history_axis: 'time',
     start_m: [.042, .001, .0011] }],
   ['sensor-carrier', { title: 'Seat and jaw temperatures', field: 'temperature', history_axis: 'time',
@@ -186,6 +188,7 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'pulse-latch' && (native.dimension !== 3 || native.unit !== 'm' || native.axes?.time_s == null)) return
+  if (id === 'sleeve-pulse' && (native.dimension !== 2 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
@@ -290,6 +293,9 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'pulse-latch' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.023, -.0005, .0011], [.008, 0, .0011]] } }]
+  }
+  if (args[0] === 'sleeve-pulse' && spec.kind === 'profile') {
+    return [{ ...main, spec: { ...spec, probes_m: [[.015, .2, 0]] } }]
   }
   if (args[0] === 'gel-cassette' && spec.kind === 'profile') {
     const second = args[1].fields?.find(f => f.name === 'concentration_c2' && f.unit === 'mol/m^3' &&

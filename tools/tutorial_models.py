@@ -18,6 +18,22 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "sleeve-pulse": Tutorial(
+        "Axial pulse in a compliant sleeve", "Solid Mechanics", "Time Dependent · Axisymmetric", 14,
+        "Estimate when a brief axial load reaches a sensor halfway along a compliant protective sleeve. "
+        "The meridian represents a hollow circular cylinder fixed at its base. The illustrative linear material "
+        "has zero Poisson ratio, so its axial wave speed is the square root of the ratio of modulus to density.",
+        "The wave speed is 50 m/s. The midpoint responds about 4 ms after the loaded face. "
+        "At 12 ms the face travels about 36 µm and the midpoint about 33 µm. "
+        "The first reflection reaches the loaded face at 16 ms, outside this study.",
+        ("Inspect the bore, wall and length in the R–Y plane. The base is held fixed. The inner and outer walls are free.",
+         "Open sleeveTraction in Definitions. The axial traction reaches 300 Pa at 4 ms, holds to 6 ms and returns to zero at 10 ms.",
+         "Build the mesh and solve. Open Axial travel at face and sensor. Compare the arrival at both points and the displacement at 12 ms.",
+         "Select Structural velocity · y at 5 ms and plot it. Use 300 Pa divided by density times wave speed "
+         "to estimate the approximately 6 mm/s velocity at the loaded face. Inspect the advancing wave in saved frames.",
+         "Set peakTraction to 150 Pa and solve on the same mesh. Compare the same two probes. The travel halves and the arrival time is unchanged."),
+        "sleeve-pulse", "Intermediate", "Engineering tutorials",
+    ),
     "pulse-latch": Tutorial(
         "Pulse-loaded cantilever latch", "Solid Mechanics", "Time Dependent", 18,
         "Estimate the release-tab travel and ring-down of a machined spring latch after a short actuator pulse. "
@@ -1091,7 +1107,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
-    "instrument-fork": "axial", "pulse-latch": "axial",
+    "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
@@ -1108,7 +1124,7 @@ TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1159,6 +1175,7 @@ def author(service, key):
 
     recipes = {
         "pulse-latch": ("solid", .044, .018, .0022),
+        "sleeve-pulse": ("solid", .400, .010, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "lined-silencer": ("acpr", .38, .052, None),
         "sensor-carrier": ("ht", .056, .024, .003),
@@ -1219,7 +1236,7 @@ def author(service, key):
     }
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
-                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket") else "3D" if depth else "2D")
+                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1243,6 +1260,11 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "sleeve-pulse":
+        edit("parameters", rows=[dict(name="sleeveLength", expr=f"{length}[m]"), dict(name="boreRadius", expr="10[mm]"),
+                                 dict(name="wall", expr=f"{width}[m]"), dict(name="peakTraction", expr="300[Pa]")])
+        named(edit("insert", parent=geom, kind="geom.rectangle",
+                   fields=dict(x="boreRadius", w="wall", h="sleeveLength")), "Sleeve meridian")
     elif key == "pulse-latch":
         edit("parameters", rows=[dict(name="sheet", expr=f"{depth}[m]"), dict(name="boreR", expr="1.7[mm]"),
                                  dict(name="pulsePeak", expr="2[N]")])
@@ -1778,14 +1800,20 @@ def author(service, key):
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "gel-cassette": "time", "pulse-latch": "time",
-                            "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time"}.get(key, "stationary"))
+                            "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time",
+                            "sleeve-pulse": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key == "gel-cassette":
+    if key == "sleeve-pulse":
+        edges = build["entities"]["boundary"]
+        left, right = [[edge["number"] for edge in edges if
+                        max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
+        require(len(left) == len(right) == 1, "tutorial-topology")
+    elif key == "gel-cassette":
         left, right = ends(0), ends(length*1000)
         require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
     elif key == "capillary-jacket":
@@ -1954,6 +1982,14 @@ def author(service, key):
         assign("tds.conc", upper, c0="tracer")
         assign("tds.conc", [n for n in left if n not in upper], c0="0")
         assign("tds.outflow", right)
+    elif key == "sleeve-pulse":
+        named(assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]"), "Illustrative compliant sleeve")
+        named(assign("solid.fixed", left), "Fixed sleeve base")
+        edit("define", kind="func.interp", name="sleeveTraction", argument="time", argument_unit="s", output_unit="Pa",
+             table=[dict(x=f"{time}[ms]", y=value) for time, value in (
+                 (0, "0[Pa]"), (4, "peakTraction"), (6, "peakTraction"), (10, "0[Pa]"), (12, "0[Pa]"))])
+        named(assign("solid.bload", right, "force", Fx="0[Pa]", Fy="sleeveTraction(t)"), "Axial traction pulse")
+        edit("configure-dynamics", study=study, interval="1[ms]", outputs=12, substeps=3)
     elif key == "pulse-latch":
         bores = [face["number"] for face in build["entities"]["boundary"]
                  if .0032 <= face["bounds"][0] and face["bounds"][3] <= .0068
@@ -2360,6 +2396,8 @@ def author(service, key):
              ])
     if key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
+    elif key == "sleeve-pulse":
+        assign("mesh.size", [], hmax="12[mm]", hmin="6[mm]", hcurve="0.2")
     elif key == "buoyant-cavity":
         assign("mesh.size", [], hmax=".45[mm]", hmin=".225[mm]", hcurve="0.2")
     elif key == "conjugate-plate":

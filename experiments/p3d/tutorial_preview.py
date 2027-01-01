@@ -260,6 +260,7 @@ def render(key, solution, destination):
         "sleeve-cell": ("temperature", 1, "Bath · K"),
         "oil-heater": ("temperature", 1, "Oil · K"),
         "capillary-jacket": ("temperature", 1, "Temperature · K"),
+        "sleeve-pulse": ("displacement", 8, "Axial travel · µm"),
         "buoyant-cavity": ("temperature", 1, "Temperature · K"),
         "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
@@ -291,6 +292,8 @@ def render(key, solution, destination):
         values = np.linalg.norm(values, axis=1) * 1e3
     if key == "bracket":
         values = np.linalg.norm(values, axis=1) * 1e6
+    if key == "sleeve-pulse":
+        values = values[:, 1] * 1e6
     if key == "silencer":
         values = np.linalg.norm(values[:, :2], axis=1)
     # Retain the node values on all four subtriangles of each quadratic triangle.
@@ -305,7 +308,8 @@ def render(key, solution, destination):
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
     if key == "pressure-adapter":
         values = values / 1e6
-    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell", "capillary-jacket"):
+    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell",
+               "capillary-jacket", "sleeve-pulse"):
         # Mirror the two radial halves of the meridional plane along the bore.
         n = len(x)
         x, y = np.r_[y, y], np.r_[x, -x]

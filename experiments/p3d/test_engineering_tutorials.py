@@ -132,6 +132,45 @@ def test_pulse_latch(tmp_path):
         verify_pulse_latch(editor, run_job(editor, "compute", study=view["study"], mesh=mesh["run"]))
 
 
+def test_sleeve_pulse(tmp_path):
+    with Service.blank(tmp_path / "sleeve-pulse") as service:
+        author(service, "sleeve-pulse")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])["run"]
+        knots = np.array([0., .004, .006, .010, .012])
+        pressure = np.array([0., 300., 300., 0., 0.])
+
+        def solve(amplitude):
+            job = run_job(editor, "compute", study=view["study"], mesh=mesh)
+            assert job["result"]["convergence"] == "converged"
+            source = job["result"]["source"]
+            field = next(f for f in job["result"]["fields"] if f["name"] == "displacement")
+            query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], mesh=field["mesh"],
+                         checksum=field["hash"], field="displacement", name="y", frame=field["frame"], derived=False)
+            report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=query, history_axis="time",
+                                 start_m=[.015, .4, 0.], probes_m=[[.015, .2, 0.]]))
+            assert report["source"]["mesh_hash"] == source["mesh_hash"]
+            values = []
+            for delay, probe in zip((0., .004), [report, *report["probes"]], strict=True):
+                trace = []
+                for reading in probe["samples"]:
+                    arrival = max(0., reading["coordinate"]-delay)
+                    times = np.r_[knots[knots < arrival], arrival]
+                    target = np.trapezoid(np.interp(times, knots, pressure), times)/50_000*amplitude
+                    assert reading["value"] == pytest.approx(target, abs=.16e-6)
+                    trace.append(reading["value"])
+                values.append(trace)
+            print("Sleeve pulse final travel", np.array(values)[:, -1])
+            return np.array(values)
+
+        baseline = solve(1.)
+        editor.edit("parameters", rows=[dict(name="sleeveLength", expr="0.4[m]"), dict(name="boreRadius", expr="10[mm]"),
+                                        dict(name="wall", expr="0.01[m]"), dict(name="peakTraction", expr="150[Pa]")])
+        reduced = solve(.5)
+        assert np.allclose(reduced, baseline/2, atol=1e-10, rtol=0)
+
+
 def check_link(project):
     _, xyz, temp = field(project, "temperature")
     _, _, potential = field(project, "potential")

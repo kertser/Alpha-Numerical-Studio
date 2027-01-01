@@ -2052,12 +2052,16 @@ def record_pulse_latch(rows):
     for key in ("node:physics.solid", "node:solid.bload", "file:tools/dev_manager.py"):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys([*row["implementation"], "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
-        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pulse_latch"
+        row["scientific"] += (" and experiments/p3d/test_engineering_tutorials.py::test_pulse_latch "
+                              "and experiments/p3d/test_engineering_tutorials.py::test_sleeve_pulse")
         row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
-            "experiments/p3d/design-review/pulse-latch-gallery.png, pulse-latch-field.png, pulse-latch-probes.png")
+            "experiments/p3d/design-review/pulse-latch-gallery.png, pulse-latch-field.png, pulse-latch-probes.png, "
+            "sleeve-pulse-gallery.png, sleeve-pulse-tutorial.png")
         row["limitation"] += (" The editable cantilever latch has two fixed mounting bores and a signed actuator force history. "
                               "Three archived probes expose motion at the tab, ligament and mounting pad. The lesson uses "
-                              "linear elasticity and illustrative damping with fixed constraints.")
+                              "linear elasticity and illustrative damping with fixed constraints. The axisymmetric sleeve "
+                              "lesson compares a prescribed traction pulse at two probes, with an independent incident-wave "
+                              "reference and two amplitudes on the same mesh.")
 
 
 def record_interval_rates(rows):
