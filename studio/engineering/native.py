@@ -458,7 +458,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     step = harmonic or modal or timed
     if timed:
         species = science.dissolved_species(model)
-        for kind, channel in (("ht", "heat_schedules"), ("tds", "species_schedules"), ("solid", "load_schedules")):
+        for kind, channel in (("ht", "heat_schedules"), ("ec", "electrical_schedules"),
+                              ("tds", "species_schedules"), ("solid", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
                 for node, key, law in science.time_tables(interface, intent["inputs"]):
@@ -593,7 +594,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
         if electrical_contacts := meta.get("electrical_contacts"):
             extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
-        if set(physics) == {"ec", "ht"}:
+    if set(physics) == {"ec", "ht"}:
+        from .quadrature import simplex_groups
+
+        if mesh.geometry.pairs or extra.get("electrical_schedules") and all(map(simplex_groups, sol.topo.bulk.values())):
             bulk_heat = thermal.bulk_heat_weights(sol)
             if not timed:
                 extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)

@@ -838,6 +838,21 @@ def record_paired_joule_heating(rows):
                               "into the heat equation remains open.")
 
 
+def record_scheduled_joule_drive(rows):
+    for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
+                "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] = (row["scientific"] or "") + " and experiments/p3d/test_joule_time.py::test_scheduled_joule_drive"
+        row["interaction"] = (row["interaction"] or "") + (" and experiments/p3d/design-review/p3d-joule-drive-editor.png, "
+                                    "p3d-joule-drive-schedule.png and p3d-joule-drive-power.png")
+        row["limitation"] = row["limitation"].replace("No capacitive current or drive waveform.", "No capacitive current.")
+        row["limitation"] += (" Signed voltage or inward current density can follow a time table during "
+                              "quasistatic Joule heating. Results retains the submitted table and frame-local "
+                              "power on native simplex meshes. Planar voltage and revolved current are qualified.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3629,6 +3644,7 @@ def inventory(main, extended, baseline):
     record_electrical_contact_power(ledger["rows"])
     record_paired_joule_heating(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
+    record_scheduled_joule_drive(ledger["rows"])
     return ledger
 
 

@@ -1,4 +1,4 @@
-"""DC potential coupled to transient heat, insulated except for volumetric Joule power."""
+"""Quasistatic electrical conduction coupled to transient heat."""
 import math
 
 import pytest
@@ -135,3 +135,85 @@ def verify_disabled_currents(a, initial_kelvin):
     a.edit("disable", node=nodes["physics.ht"])
     assert "solve_scope" not in a.science()
     assert any("Enable Heat Transfer" in text for text in a.science()["diagnostics"])
+
+
+@pytest.mark.parametrize("drive", ["voltage", "current"])
+def test_scheduled_joule_drive(tmp_path, drive):
+    import numpy as np
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    revolved = drive == "current"
+    axis = int(revolved)
+    start = 0. if revolved else .01
+    length = .01
+    volume = math.pi*(.02**2-.01**2)*length if revolved else length**2
+    conductivity, capacity = 80., 1e6
+    amplitude = conductivity/length if revolved else 1.
+    unit = "A/m^2" if revolved else "V"
+    kind, field = ("ec.ncd", "Jn") if revolved else ("ec.pot", "V0")
+    with Service.blank(tmp_path/"driven-heater") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi" if revolved else "2D")
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        a.prepare()
+        for physics in ("ec", "ht", "mp.jh", "stationary"):
+            a.interface(physics)
+        a.size("3[mm]")
+        a.assign("material", [1], k="1", sigma="80[S/m]", rho="1000", Cp="1000")
+        a.assign("ht.init", T0="300[K]")
+        inlet, outlet = [next(face["number"] for face in a.shape["entities"]["boundary"]
+                              if np.allclose(face["bounds"][axis::3], x, atol=1e-9)) for x in (start, start+length)]
+        a.assign("ec.ground", [outlet])
+
+        def define(stop):
+            a.edit("define", kind="func.interp", name="heaterDrive", argument="time", argument_unit="s",
+                   output_unit=unit, table=[dict(x="0[s]", y=f"{-amplitude}[{unit}]"),
+                                           dict(x=f"{stop}[s]", y=f"{amplitude*(stop-1)}[{unit}]")])
+
+        define(1.)
+        node = a.assign(kind, [inlet], **{field: "heaterDrive(t)"})
+        info = a.science()
+        assert any(issue["code"] == "electrical-time-study" and issue["node"] == node and issue["field"] == field
+                   for issue in info["issue_refs"].values())
+        a.edit("change-study", study=info["study"], kind="time")
+        a.edit("configure-time", study=info["study"], interval=".5[s]", outputs=4, substeps=16, bdf="2")
+        assert any(issue["code"] == "electrical-time-coverage" and issue["node"] == node
+                   for issue in a.science()["issue_refs"].values())
+        definition = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "func.interp")
+        a.edit("define", node=definition, kind="func.interp", name="heaterDrive", argument="time", argument_unit="s",
+               output_unit=unit, table=[dict(x="0[s]", y=f"{-amplitude}[{unit}]"),
+                                       dict(x="2[s]", y=f"{amplitude}[{unit}]")])
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        law, = result["electrical_schedules"]
+        assert law["unit"] == unit and law["entities"] == [inlet]
+        assert law["samples"] == [[0., -amplitude], [2., amplitude]]
+        assert law["checksum"] == digest({key: value for key, value in law.items() if key != "checksum"})
+        dt = .5/16
+        offsets = [0.]
+        for i in range(1, 65):
+            warming = conductivity*((i*dt-1)/length)**2/capacity
+            offsets.append(dt*warming if i == 1 else (4*offsets[-1]-offsets[-2]+2*dt*warming)/3)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            coordinate = (sol.topo.nodes[:, axis]*sol.scale-start)/length
+            for i, frame in enumerate(result["series"], 1):
+                time = frame["source"]["quantity"]["time_s"]
+                assert time == .5*i
+                arrays = sol.arrays(i-1)
+                np.testing.assert_allclose(arrays["potential"], (time-1)*(1-coordinate), atol=2e-6, rtol=0)
+                np.testing.assert_allclose(arrays["temperature"], 300+offsets[16*i], atol=.00015, rtol=0)
+                continuous = 300+.8*(time-time**2+time**3/3)
+                assert abs(frame["values"]["volume_mean"]-continuous) < .0015
+                heat = frame["bulk_joule_heat"]
+                expected = volume*conductivity*((time-1)/length)**2
+                assert heat["generated"] == pytest.approx(expected, rel=1e-5, abs=1e-10)
+                assert heat["unit"] == ("W" if revolved else "W/m")
+                assert heat["checksum"] == digest(arrays["joule heating"].astype("<f8").tobytes())
+                print(drive, time, frame["values"]["volume_mean"], continuous, heat["generated"], flush=True)

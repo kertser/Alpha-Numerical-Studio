@@ -31,6 +31,8 @@ TIME_TABLE_FIELDS = {
     ("ht.heatflux", "Text"): "External temperature",
     ("ht.radiation", "Tamb"): "Radiative ambient temperature",
     ("ht.radiation", "eps"): "Surface emissivity",
+    ("ec.pot", "V0"): "Prescribed electric potential",
+    ("ec.ncd", "Jn"): "Inward current density",
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
@@ -2421,7 +2423,8 @@ def time_table(model, expression, kind, key, unit, env):
         return None
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
-    category = {"ht": "thermal", "tds": "species", "pde": "pde", "solid": "structural"}[kind.split(".", 1)[0]]
+    category = {"ht": "thermal", "ec": "electrical", "tds": "species",
+                "pde": "pde", "solid": "structural"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
@@ -3605,8 +3608,11 @@ def issues(state, model, refs=None):
             problems.append("Save at least two velocity frames for particle tracing.")
         if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:
             problems.append("Particle tracing requires a designated outlet")
-    if e and ("ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd"))):
-        problems.append("Set ground and a potential or normal current density")
+    if e:
+        if "ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd")):
+            problems.append("Set ground and a potential or normal current density")
+        end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
+        check_time_coverage(time_tables(e, material_facts), end, "electrical", issue)
     return problems
 
 

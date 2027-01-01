@@ -481,6 +481,7 @@ export type Job = {
       target_mesh_hash?: string; mapped_field_hash?: string; mapped_nodes?: number
     }
     heat_schedules?: SubmittedSchedule[]
+    electrical_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
     pde_schedules?: SubmittedSchedule[]
     species_conversion?: SpeciesConversionReport
@@ -3862,6 +3863,8 @@ export function Science({
                     ))}
                     <SubmittedSchedules title="Submitted heat schedules" kind="heat" schedules={result.heat_schedules}
                       artifact={result.source?.artifact} format={format} />
+                    <SubmittedSchedules title="Submitted electrical schedules" kind="electrical" schedules={result.electrical_schedules}
+                      artifact={result.source?.artifact} format={format} />
                     {result.initial_temperature && (
                       <p title={'Field SHA-256 ' + result.initial_temperature.field_hash}>
                         Initial temperature from stationary solution r{result.initial_temperature.revision} ·{' '}
@@ -4336,7 +4339,7 @@ function includeKnots(plot: Plot, knots?: Plot): Plot {
 }
 
 function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
-  title: string; kind: 'heat' | 'species' | 'load' | 'pde'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
+  title: string; kind: 'heat' | 'electrical' | 'species' | 'load' | 'pde'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
 }) {
   if (!schedules?.length) return null
   return <PropertySection title={title}>

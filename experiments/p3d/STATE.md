@@ -1604,11 +1604,13 @@ Manufactured 3D, planar and axisymmetric plug flow recovered 100 K/m, 0.1 K/s an
 
 ### Transient Joule heating and serpentine foil
 
-Time Dependent now admits Electric Currents with Heat Transfer and Joule Heating. The electrical problem remains DC. Elmer recomputes it during the heat solve. Removing Electric Currents retains the thermal schedule. Opening a saved series reconstructs E, J, volumetric loss and ∇T on eligible single-domain meshes. Time and frequency probes can mark their sample location on the matching undeformed viewport frame.
+Time Dependent admits Electric Currents with Heat Transfer and Joule Heating. Elmer recomputes quasistatic conduction during the heat solve. Removing Electric Currents retains the thermal schedule. Opening a saved series reconstructs E, J, volumetric loss and ∇T on eligible single-domain meshes. Time and frequency probes can mark their sample location on the matching undeformed viewport frame.
 
-In test_joule_time.py the insulated 10 mm path at 1 V and 80 S/m gave 800 kW/m³ and 0.8 K/s in planar, axial and 3D cases. Integrated power includes the full revolution in the axial case. With σ = 80 − 1.6(T − 300) in SI the planar temperature followed 350 − 50 exp(−0.016 t) within 0.0002 K. This does not qualify arbitrary electrical waveforms.
+In test_joule_time.py the insulated 10 mm path at 1 V and 80 S/m gave 800 kW/m³ and 0.8 K/s in planar, axial and 3D cases. Integrated power includes the full revolution in the axial case. With σ = 80 − 1.6(T − 300) in SI the planar temperature followed 350 − 50 exp(−0.016 t) within 0.0002 K.
 
 Engineering lesson 26 uses five resistive strips, four circular returns and tapered pads. The 3362-element solution reached 325.66 K in the middle run after 2 s. At the inside bend the temperature initially rose faster but reached only 325.32 K. Integrated reconstructed loss was 17193.5 W/m, or 0.860 W for 50 µm thickness. Chromium verified the 0.2 s probe, loss profile, field transition and integral. See design-review/foil-time.png, foil-power.png and test_engineering_tutorials.py::test_foil_heater.
+
+Electric Potential and Normal Current Density accept signed interpolation tables over the complete transient study. Preflight locates the input for a stationary study or an incomplete time range. In the insulated 10 mm controls, the prescribed planar voltage changes from −1 to +1 V and the annular inward current density changes from −8000 to +8000 A/m². Power vanishes at the zero crossing. The annulus generates 1.884955592 W at 0.5 and 1.5 s and 7.539822369 W at 2 s. Both geometries finish at 300.533203 K against a continuous reference of 300.533333 K and match the discrete BDF2 reference. Chromium checked the [authored current table](design-review/p3d-joule-drive-editor.png), the [submitted schedule](design-review/p3d-joule-drive-schedule.png) and [native power by frame](design-review/p3d-joule-drive-power.png), including exact SI values and checksums, at 825 pixels.
 
 ### Simultaneous time and frequency probes
 

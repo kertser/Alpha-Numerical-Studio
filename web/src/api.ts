@@ -153,7 +153,7 @@ export function explain(e: unknown) {
     return 'Select an electrode edge with positive area after revolution. The symmetry axis has zero area.'
   if (p?.error === 'invalid-curved-mesh-quality')
     return 'The curved mesh contains inverted or degenerate elements. Reduce the minimum size or refine the nearby curved boundaries.'
-  if (p?.error === 'thermal-time-table' || p?.error === 'species-time-table' || p?.error === 'structural-time-table')
+  if (p?.error === 'thermal-time-table' || p?.error === 'electrical-time-table' || p?.error === 'species-time-table' || p?.error === 'structural-time-table')
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
   if (p?.error === 'initial-temperature-source')
