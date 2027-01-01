@@ -1982,9 +1982,11 @@ Crop volume retains a global axis-aligned box in metres. The VTK GPU mapper crop
 
 ### Time-weighted field maps
 
-Fields & probes opens a map of the mean or RMS deviation at every node of a sealed Cartesian field. The chosen start and end times include every archived frame between them. The calculation integrates the linear interpolant and retains each input field checksum and the output hash. A missing or incompatible frame rejects the query. The saved analysis restores the window, quantity and map, and Project Reports embeds the annotated figure. This measures variation resolved by the saved frames. Moving meshes, axisymmetric fields, native cell averages and unresolved turbulence remain open.
+Fields & probes opens a map of the mean or RMS deviation at every node of a sealed Cartesian or meridional field. The chosen start and end times include every archived frame between them. The calculation integrates the linear interpolant and retains each input field checksum and the output hash. A missing or incompatible frame rejects the query. The saved analysis restores the window, quantity and map, and Project Reports embeds the annotated figure. This measures variation resolved by the saved frames. Moving meshes, native cell averages and unresolved turbulence remain open.
 
 An irregular time grid with a linear reference recovered the analytical mean and RMS, including a small variation on a large offset. The archived species decay gave a mean of 0.7822197 mol/m³ and an RMS variation of 0.06770460 mol/m³ over 0.1–0.4 s. The foil heater over 0.4–1.6 s gave nodal means of 300–312.9704 K and RMS deviations of 0–4.444644 K. Independent integration matched all archived nodes. Chromium exercised the two statistics, linked map, checksummed CSV, saved analysis at 825 px and HTML report with its field image. [Foil map](design-review/temporal-field-map.png) · [Restored analysis](design-review/temporal-field-analysis.png)
+
+The insulated thermoelastic cylinder gives 302 K and 0.5773502692 K RMS deviation at each meridional node over the 0.5–1.5 s window. Both agree with the constant 2 K/s ramp. Chromium verified the original three field hashes, rendered the [meridional map](design-review/temporal-meridian-map.png), and reopened the [saved window](design-review/temporal-meridian-analysis.png) at 825 pixels. The exported HTML report includes the figure and the archived times.
 
 ### Spatial streamlines from saved CFD
 

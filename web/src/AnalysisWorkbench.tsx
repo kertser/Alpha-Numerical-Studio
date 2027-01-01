@@ -144,7 +144,7 @@ function failureText(reason: unknown) {
     'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
     'temporal-field-window': 'Choose two distinct saved times in increasing order.',
-    'temporal-field-source': 'The selected window must contain the same field on one fixed Cartesian mesh.',
+    'temporal-field-source': 'The selected window must contain the same nodal field on one fixed mesh.',
     'analysis-profile-overlay-path': 'Select a spatial path and use frames from a single solution.',
     'analysis-profile-overlay-times': 'Choose two to four distinct saved times.',
     'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed mesh.',

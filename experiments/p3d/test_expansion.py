@@ -302,4 +302,15 @@ def test_transient_thermoelastic_section(tmp_path, kinematics):
                     expected = 0 if zero else normal
                     assert stats['stress'][axis][key] == pytest.approx(expected, abs=5.)
                     assert frame['projections']['stress'][axis][key] == stats['stress'][axis][key]
+        if axial:
+            archived = result['source']
+            field = next(f for f in result['fields'] if f['name'] == 'temperature')
+            source = dict(run=archived['run'], revision=archived['revision'], artifact=archived['artifact'],
+                          mesh=field['mesh'], checksum=field['hash'], field='temperature', name='temperature',
+                          frame=field['frame'], derived=False)
+            report = a.call('evaluate-analysis', spec=dict(kind='temporal-field', source=source,
+                            window=dict(first=0, last=2, statistic='fluctuation')))
+            assert [sample['time_s'] for sample in report['frames']] == [.5, 1., 1.5]
+            for extreme in ('minimum', 'maximum'):
+                assert report[extreme]['value'] == pytest.approx(1/np.sqrt(3), abs=1e-8)
         print(kinematics, result['series'][-1]['statistics']['stress'])

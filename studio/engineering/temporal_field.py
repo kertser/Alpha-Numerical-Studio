@@ -63,8 +63,8 @@ def evaluate(spec, result, blob):
     anchor, field = descriptor(result, spec.source)
     entries = window_records(spec, result, anchor, field)
     with fields.solution_archive(blob, anchor) as solution:
-        require(not solution.moving and solution.sdim in (2, 3) and not solution.meta.get("axi"),
-                "temporal-field-source")
+        require(not solution.moving and solution.sdim in (2, 3), "temporal-field-source")
+        meridional = bool(solution.meta.get("axi"))
         topo = solution.topo
 
         def samples():
@@ -88,6 +88,8 @@ def evaluate(spec, result, blob):
                   temporal=window, temporal_interval_s=[first_time, last_time])
     method = ("Time-weighted mean" if spec.window.statistic == "mean" else "RMS deviation about the time-weighted mean")
     method += " at each archived node. Linear interpolation between consecutive saved frames."
+    if meridional:
+        method += " The map uses the original meridional mesh."
     report = dict(kind="temporal-field", source=source, window=window, duration_s=duration, count=len(values),
                   frames=[dict(frame=frame, time_s=time, field_sha256=record["hash"]) for frame, time, record in entries],
                   minimum=extreme(values.argmin()), maximum=extreme(values.argmax()), method=method)
