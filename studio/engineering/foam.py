@@ -525,8 +525,10 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                     wall["history_issue"] = wall_history
         report["wall"] = wall
     depth, patches = boundary_flow_patches(pm, conditions, sol.sdim)
+    interfaces = domain_interfaces(pm)
     if (last/"phi").is_file():
-        report["flow_balance"] = boundary_flow(patches, depth, last, pressure, sol.sdim, report["rho"])
+        report["flow_balance"] = boundary_flow(patches, depth, last, pressure, sol.sdim, report["rho"],
+                                             interfaces=interfaces, face_archive=path/"domain-flow-faces.npz")
     source = {k:intent[k] for k in ("project","revision","study","run","attempt","input_hash")}
     source["mesh_hash"] = digest((path/"mesh.npz").read_bytes())
     series, port_history = [], []
@@ -555,7 +557,7 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                     np.savez_compressed(frame_archive, **frame_cell_fields)
                     cell_hash = digest(frame_archive.read_bytes())
                 report["cell_frames"].append(dict(frame=i, time_s=frame.value, time_directory=output.name, cell_hash=cell_hash))
-            if patches:
+            if patches or interfaces:
                 port = dict(frame=i, time_s=frame.value, time_directory=output.name, balance=None, hashes=None)
                 if (output/"phi").is_file() and (output/"p").is_file():
                     if output == last:
@@ -563,7 +565,8 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
                     else:
                         sample_pressure = frame_cell_fields["kinematic_pressure_m2_s2"] if frame_cell_fields is not None else (
                             _read_field(str(output/"p"), 1, count))
-                        port["balance"] = boundary_flow(patches, depth, output, sample_pressure, sol.sdim, report["rho"])
+                        port["balance"] = boundary_flow(patches, depth, output, sample_pressure, sol.sdim, report["rho"],
+                                                        interfaces=interfaces)
                     port["hashes"] = {field: digest((output/field).read_bytes()) for field in ("phi", "p")}
                     frame_balance = port["balance"]
                 port_history.append(port)
@@ -641,7 +644,26 @@ def boundary_flow_patches(mesh, conditions, dimension):
     return depth, patches
 
 
-def boundary_flow(patches, depth, time, pressure, dimension, rho):
+def domain_interfaces(mesh):
+    """Group native internal faces by adjacent domain and orient from the smaller domain ID."""
+    if len(mesh.zones) < 2:
+        return None
+    labels = mesh.cell_zone()
+    owner, neighbour = labels[mesh.owner[:mesh.n_internal]], labels[mesh.neighbour]
+    crossed = np.flatnonzero(owner != neighbour)
+    if not len(crossed):
+        return None
+    pairs = np.sort(np.column_stack((owner[crossed], neighbour[crossed])), axis=1)
+    domains, groups = np.unique(pairs, axis=0, return_inverse=True)
+    ordered = np.argsort(groups, kind="stable")
+    batches = np.split(crossed[ordered], np.cumsum(np.bincount(groups))[:-1])
+    return mesh.n_internal, {
+        (int(a), int(b)): (faces, np.where(owner[faces] == a, 1, -1))
+        for (a, b), faces in zip(domains, batches, strict=True)
+    }
+
+
+def boundary_flow(patches, depth, time, pressure, dimension, rho, *, interfaces=None, face_archive=None):
     """Native face flux and static pressure metrics for the open boundaries."""
     phi = {name:values for name, _, values in dicts.scalar_patches(time/"phi")}
     pp = {name:(kind, values) for name, kind, values in dicts.scalar_patches(time/"p")}
@@ -667,5 +689,29 @@ def boundary_flow(patches, depth, time, pressure, dimension, rho):
         def mean(group):
             return np.average([row["pressure_Pa"] for row in group], weights=[abs(row["outward"]) for row in group])
         drop = float(mean(entering) - mean(leaving))
-    return dict(unit="m^2/s" if dimension == 2 else "m^3/s", boundaries=rows,
-                net_outward=float(sum(row["outward"] for row in rows)), pressure_drop_Pa=drop)
+    report = dict(unit="m^2/s" if dimension == 2 else "m^3/s", boundaries=rows,
+                  net_outward=float(sum(row["outward"] for row in rows)), pressure_drop_Pa=drop)
+    if interfaces:
+        report["interfaces"] = interface_flow(time/"phi", depth, interfaces, face_archive)
+    return report
+
+
+def interface_flow(source, depth, interfaces, archive):
+    # The native internal surfaceScalarField uses one oriented value per internal face.
+    count, groups = interfaces
+    flux = _read_field(str(source), 1, count)
+    require(np.isfinite(flux).all(), "invalid-native-interface-flow")
+    transfers = []
+    for (a, b), (faces, orientation) in groups.items():
+        oriented = flux[faces] * orientation / depth
+        transfers.append(dict(a=a, b=b, faces=len(faces), a_to_b=float(np.maximum(oriented, 0).sum()),
+                              b_to_a=float(np.maximum(-oriented, 0).sum()), net_a_to_b=float(oriented.sum())))
+    report = dict(rows=transfers, phi_sha256=digest(source.read_bytes()))
+    if archive is not None:
+        faces = np.concatenate([ids for ids, _ in groups.values()])
+        orientation = np.concatenate([sign for _, sign in groups.values()])
+        np.savez_compressed(archive, faces=faces, phi_m3_s=flux[faces], a_to_b_sign=orientation,
+                            domain_pairs=list(groups), pair_offsets=np.cumsum([0, *(r["faces"] for r in transfers)]),
+                            depth_m=depth)
+        report["face_source"] = dict(entry=archive.name, checksum=digest(archive.read_bytes()))
+    return report

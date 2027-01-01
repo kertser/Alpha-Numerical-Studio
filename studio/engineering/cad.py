@@ -69,7 +69,7 @@ def tetrahedral_mesh(root, state, model, fds, *, order=1):
     require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
     topo = Topology(io.BytesIO(raw[4+size:]))
     groups = scope["entities"]
-    domains = {1} if order == 1 else {item["number"] for item in groups["domain"]}
+    domains = {item["number"] for item in groups["domain"]}
     require(topo.sdim == 3 and topo.order == order and set(topo.bulk) == domains
             and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
             and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000

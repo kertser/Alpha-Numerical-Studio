@@ -831,3 +831,89 @@ def test_foundation_spatial_free_surface_tank(tmp_path, collapse, vented, proces
                              start_m=[.16, .025, .04], end_m=[.16, .075, .04]))
             p = [point['value'] for point in profile['primary']['samples']]
             assert p == pytest.approx(25+1.2*9.81*.04+1000*9.81*np.linspace(.095, .045, 3), abs=.02)
+
+
+@pytest.mark.parametrize(('version', 'transient'), [('14', False), ('13', True)],
+                         ids=('stationary-14-mpi', 'transient-13-mpi'))
+def test_foundation_conforming_spatial_flow_domains(tmp_path, version, transient):
+    from studio.engineering import foam
+    from studio.core.backends.openfoam import dicts
+
+    if version not in foam.choices():
+        pytest.skip(f'OpenFOAM Foundation {version} is not installed')
+    with Service.blank(tmp_path/'split-channel') as service:
+        a = Author(service)
+        a.edit('component', dimension='3D')
+        left = a.insert('block', w='40[mm]', d='10[mm]', h='10[mm]')
+        right = a.insert('block', x='40[mm]', w='40[mm]', d='10[mm]', h='10[mm]')
+        a.insert('union', input=[left, right], interior=True)
+        a.prepare()
+        a.interface('spf')
+        a.interface('time' if transient else 'stationary')
+        domains = sorted(a.shape['entities']['domain'], key=lambda row: row['bounds'][0])
+        assert len(domains) == 2
+        first, second = [row['number'] for row in domains]
+        a.assign('material', [first, second], rho='1000[kg/m^3]', mu='1e-3[Pa*s]')
+        boundaries = a.shape['entities']['boundary']
+
+        def aligned(axis, position):
+            return [row['number'] for row in boundaries if np.allclose(
+                [row['bounds'][axis], row['bounds'][axis+3]], position, atol=1e-8, rtol=0)]
+
+        shared, = aligned(0, .04)
+        assert next(row for row in boundaries if row['number'] == shared)['up'] == sorted([first, second])
+        a.assign('spf.inlet', aligned(0, 0.), U0='.002[m/s]')
+        a.assign('spf.outlet', aligned(0, .08), p0='0[Pa]')
+        a.assign('spf.symmetry', aligned(2, 0.)+aligned(2, .01))
+        study = a.science()['study']
+        a.edit('flow-backend', study=study, backend='openfoam', version=version, processes=2, cell_size_m=.0025)
+        if transient:
+            a.edit('configure-time', study=study, interval='200[ms]', outputs=3, substeps=4, bdf='1')
+        assert not a.science()['diagnostics'], a.science()['diagnostics']
+        job = run_job(a, 'solve-foam', study=study)
+        result = job['result']
+        assert result['environment']['processes'] == 2
+        assert result['mesh']['family'] == 'tetrahedron'
+        assert result['foam']['mesh_check']['status'] == 'passed'
+        balance = result['foam']['flow_balance']
+        exchange, = balance['interfaces']['rows']
+        assert (exchange['a'], exchange['b']) == tuple(sorted([first, second]))
+        direction = 1 if first < second else -1
+        flow = direction*exchange['net_a_to_b']
+        assert flow == pytest.approx(2e-7, abs=2e-12)
+        assert sum(row['outward'] < 0 for row in balance['boundaries']) == 1
+        np.testing.assert_allclose(sorted(row['outward'] for row in balance['boundaries']), [-flow, flow], atol=2e-12)
+        if transient:
+            assert [frame['source']['quantity']['time_s'] for frame in result['series']] == pytest.approx([.2, .4, .6])
+            for frame in result['series']:
+                sample, = frame['foam_balance']['interfaces']['rows']
+                assert direction*sample['net_a_to_b'] == pytest.approx(flow, abs=2e-11)
+            assert len({frame['foam_balance']['interfaces']['phi_sha256'] for frame in result['series']}) == 3
+        else:
+            assert balance['pressure_drop_Pa'] == pytest.approx(.0192, rel=.35)
+        source = result['source']
+        blob = service.artifact(dict(version=1, project=service.project, run=job['run'], artifact=source['artifact']))
+        faces_source = balance['interfaces']['face_source']
+        with zipfile.ZipFile(io.BytesIO(blob)) as archived:
+            raw = archived.read('work/std1/sol_0_0/'+faces_source['entry'])
+        assert digest(raw) == faces_source['checksum']
+        native = tmp_path/'split-channel'/job['attempt']/'std1'/'sol_0_0'/'foam'
+        mesh = native/'constant'/'polyMesh'
+        zones = dicts.read_cell_zones(mesh/'cellZones')
+        assert set(zones) == {f'dom{first}', f'dom{second}'}
+        owner = dicts.read_list(mesh/'owner', 1, np.int64)
+        neighbour = dicts.read_list(mesh/'neighbour', 1, np.int64)
+        assert f'bnd{shared}' not in [patch['name'] for patch in dicts.read_boundary(mesh/'boundary')]
+        faces = np.flatnonzero(np.isin(owner[:len(neighbour)], zones[f'dom{exchange["a"]}']) &
+                               np.isin(neighbour, zones[f'dom{exchange["b"]}']))
+        phi = native/result['foam']['time_directory']/'phi'
+        flux, uniform = dicts.read_internal_field(phi, 1)
+        assert uniform is None and len(faces) == exchange['faces']
+        assert exchange['net_a_to_b'] == pytest.approx(flux[faces].sum(), abs=1e-15)
+        assert balance['interfaces']['phi_sha256'] == digest(phi.read_bytes())
+        with np.load(io.BytesIO(raw)) as data:
+            np.testing.assert_array_equal(data['faces'], faces)
+            np.testing.assert_array_equal(data['phi_m3_s'], flux[faces])
+            np.testing.assert_array_equal(data['a_to_b_sign'], np.ones(len(faces), dtype=int))
+            np.testing.assert_array_equal(data['domain_pairs'], [[exchange['a'], exchange['b']]])
+            np.testing.assert_array_equal(data['pair_offsets'], [0, len(faces)])

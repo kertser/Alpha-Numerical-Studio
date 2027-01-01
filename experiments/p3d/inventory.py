@@ -539,6 +539,21 @@ def record_hexahedral_volume(rows):
                           "Volume settings and PNG exports retain the archived dataset and output time.")
 
 
+def record_conforming_openfoam_domains(rows):
+    for key in ("node:physics.spf", "node:study.time", "node:results.derived",
+                "file:app/core/backends/openfoam/runner.py", "register:L9", "register:M3"):
+        row = rows[key]
+        row["implementation"] += ["studio/core/backends/openfoam/tetra.py", "web/src/DomainFlow.tsx"]
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_conforming_spatial_flow_domains"
+        row["interaction"] += (" and experiments/p3d/design-review/conforming-flow-domains.png "
+                               "and conforming-flow-transient.png")
+        row["limitation"] += (" Conforming 3D single-phase flow preserves the Gmsh domains as cell zones with "
+                              "shared native internal faces. Stationary Foundation 14 and transient Foundation 13 "
+                              "runs on two MPI processes preserve signed domain-pair flow and archive the final exact "
+                              "face flux values. This route uses one fluid law. Nonconforming coupling, baffles and "
+                              "multiple fluids remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3306,6 +3321,7 @@ def inventory(main, extended, baseline):
     record_spatial_free_surface(ledger["rows"])
     record_parallel_free_surface(ledger["rows"])
     record_hexahedral_volume(ledger["rows"])
+    record_conforming_openfoam_domains(ledger["rows"])
     return ledger
 
 

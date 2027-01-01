@@ -15,6 +15,7 @@ import type { AnalysisDraft } from './AnalysisWorkbench'
 import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, PropertyLinks, PropertySection } from './EngineeringForm'
 import { OutputProfiles } from './OutputProfiles'
 import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
+import { DomainFlow, type DomainFlowReport } from './DomainFlow'
 import { BoundaryHeatMonitor, BoundaryHeatSetup, type HeatMonitorArchive } from './BoundaryHeatMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
@@ -243,6 +244,7 @@ function complexValue(real: number, imaginary?: number) {
 type PortSpecies = 'c' | 'c2'
 type PortSpeciesReading = { advective: number; mixed_mol_m3: number | null }
 type FlowBalanceReport = {
+  interfaces?: DomainFlowReport
   inputs?: Record<string, string>
   density_kg_m3?: number
   heat_capacity_J_kg_K?: number
@@ -1573,6 +1575,7 @@ export function Science({
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
   const elmerBalance = series ? series[frame].elmer_balance : result?.elmer_balance
   const frameTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
+  const finalFrameTime = raw?.source?.quantity.study === 'time' ? raw.source.quantity.time_s : undefined
   const plotted = displayedRun === run && !displayedSource?.difference && !displayedSource?.temporal
     ? plottedField(displayedSource, result?.source, result?.fields) : undefined
   // Native finite-volume extrema are recorded only at the last saved time.
@@ -3725,6 +3728,11 @@ export function Science({
                             time={result.foam_balance ? frameTime : undefined}
                             run={job.run} revision={job.revision} artifact={result.source!.artifact}
                             onAnalyze={result.foam.flow_history_hash ? onAnalyze : undefined} />
+                        )}
+                        {foamBalance?.interfaces && result.source && (
+                          <DomainFlow report={foamBalance.interfaces} unit={foamBalance.unit} run={job.run}
+                            revision={job.revision} artifact={result.source.artifact}
+                            time={result.foam_balance ? frameTime : finalFrameTime} />
                         )}
                         {inResults && result.foam.wall && result.source && (
                           <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}

@@ -2835,7 +2835,7 @@ def issues(state, model, refs=None):
                 problems.append("Join electrical domains along shared faces or edges with continuous potential.")
             if any(n.kind == "es.infinity" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
-        elif route == "acpr":
+        elif route == "acpr" or (route == "spf" and foam_study(model)):
             if not conforming_domains(scope):
                 problems.append("Join the fluid domains at conforming shared boundaries.")
         elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
