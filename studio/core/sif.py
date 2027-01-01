@@ -987,6 +987,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     thermal_first = bool(expansion and expansion.enabled and
                          {p.kind for p in ctx.active} == {"physics.ht", "physics.solid"})
     induction = mp.child("mp.ih") if mp and mp.enabled and step.kind == "study.freq" else None
+    magnetic = ctx.comp.child("physics.mf")
+    induction_feedback = bool(induction and induction.enabled and magnetic
+                              and "temperature" in ctx.phys_nonlinear.get(magnetic.tag, ()))
     first = "physics.ht" if thermal_first else "physics.mf" if induction and induction.enabled else None
     for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", p.kind != first)):
         ctx._current_physics = ph
@@ -1221,6 +1224,17 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             sim.update({"Simulation Type": "Scanning", "Timestep Intervals": [len(freqs)], "Timestep Sizes": ["1"],
                         "Output Intervals": [1], "Steady State Max Iterations": 1,
                         "Frequency": SifValue(f"Variable Time\n    Real\n{rows}\n    End")})
+        if induction_feedback:
+            sim["Steady State Max Iterations"] = 40
+            meta["induction_feedback"] = True
+            if len(freqs) == 1:
+                sim["Output Intervals"] = [0]
+            for s in solvers:
+                if not s.post:
+                    s.keywords["Steady State Convergence Tolerance"] = 1e-8
+                if len(freqs) == 1 and s.keywords.get("Procedure") in (
+                        ("ResultOutputSolve", "ResultOutputSolver"), ("SaveData", "SaveScalars")):
+                    s.keywords["Exec Solver"] = "After Simulation"
     else:
         sim.update({"Simulation Type": "Steady State", "Steady State Max Iterations": coupling if n_primary > 1 else 1,
                     "Output Intervals": [1]})
@@ -1285,6 +1299,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     phys_cross = {tag: False for tag in phys_depvars}
     for ph in ctx.active:
         if physics_def(ph.kind).id == "cd" and any(c.enabled and c.kind == "cd.electrode" for c in ph.children):
+            phys_cross[ph.tag] = True
+        if induction_feedback and ph.kind in ("physics.ht", "physics.mf"):
             phys_cross[ph.tag] = True
     for tag, deps in phys_deps.items():
         for other_tag in deps:

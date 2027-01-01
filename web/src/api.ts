@@ -234,7 +234,7 @@ export function explain(e: unknown) {
   if (p?.error === 'conjugate-no-particles')
     return 'Particle tracking is unavailable for this fluid and solid study.'
   if (p?.error === 'electrical-conductivity-needs-heat')
-    return 'Use a constant conductivity or combine Electric Currents and Heat Transfer with Joule heating.'
+    return 'Use a constant conductivity or link Heat Transfer through Joule heating or Induction Heating.'
   if (p?.error === 'electrical-conductivity-temperature-table')
     return 'Choose an interpolation table in K and S/m from Definitions and enter its name followed by (T).'
   if (p?.error === 'unsupported-conductivity-orientation')

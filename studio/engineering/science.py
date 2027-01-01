@@ -2423,7 +2423,8 @@ def temperature_table(model, expression, key):
         return None
     unit, name = TEMPERATURE_LAWS[key]
     if key == "sigma":
-        require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.ec"},
+        require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.ec"}
+                or induction_interfaces(model),
                 "electrical-conductivity-needs-heat", field=key)
     if key == "mu":
         require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.spf"}
@@ -3010,7 +3011,7 @@ def issues(state, model, refs=None):
         prescribed = [(n, {d for b in n.selection.entities for d in scope["entities"]["boundary"][b-1]["up"]})
                       for n in h.children if n.enabled and n.kind == "ht.temperature" and n.meta.get("assignment")]
         initial = h.child("ht.init")
-        if study.child("study.time") and initial and initial.enabled:
+        if (study.child("study.time") or induction) and initial and initial.enabled:
             prescribed.append((initial, {item["number"] for item in scope["entities"]["domain"]}))
         for material in comp.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):
@@ -3128,10 +3129,6 @@ def issues(state, model, refs=None):
                   selection=dict(level="domain", entities=[i]))
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
-            if induction and conductivity and conductivity.get("variable"):
-                issue("Use constant conductivity for one-way Induction Heating.", "induction-conductivity",
-                      node=node, field="sigma", selection=dict(level="domain", entities=[i]))
-                continue
             if conductivity and conductivity.get("variable") == "T":
                 continue  # temperature_table verified every knot of the piecewise linear law.
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:

@@ -805,6 +805,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             "induction-heat-balance")
                     report.update(outward=outward, residual=report["generated"] - outward,
                                   reaction_boundaries=reaction_scope[0])
+                    if meta.get("induction_feedback"):
+                        report["feedback"] = True
                     entry["values"], entry["volume_method"] = heat_values(sol, arrays["temperature"][1],
                                                                          volume_weights)
             if maxwell:
@@ -1008,6 +1010,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         source = extra["series"][selected]["source"]
     status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"),
                                             one_pass=bool(timed or harmonic and (induction or route == "mf")))
+    if induction and meta.get("induction_feedback"):
+        require(status == "converged" and criteria["iteration_kind"] == "SS", "induction-feedback-convergence")
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
                 criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],

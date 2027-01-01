@@ -333,3 +333,90 @@ def check_induction_archive(service, job, dimension, outer):
             assert abs(report["residual"]) < 1e-8
             assert report["unit"] == ("W" if revolved else "W/m")
             assert report["checksum"] == field["hash"] and report["reaction_boundaries"] == [outer]
+
+
+def axisymmetric_feedback_reference(frequency):
+    """Independent conservative radial differences for A_phi/r and temperature."""
+    radius, height = .01, .02
+    r = np.linspace(0, radius, 1601)
+    delta = r[1]
+    faces = (r[:-1] + r[1:])/2
+
+    def solve(power, coefficient, forcing, boundary):
+        right = faces**power/delta
+        left = np.r_[0, right[:-1]]
+        volume = np.diff(np.r_[0, faces**(power+1)])/(power+1)
+        diagonal = left + right + coefficient*volume
+        rhs = np.array(forcing*volume, dtype=diagonal.dtype)
+        for i in range(1, len(rhs)):
+            multiplier = -left[i]/diagonal[i-1]
+            diagonal[i] += multiplier*right[i-1]
+            rhs[i] -= multiplier*rhs[i-1]
+        values = np.r_[rhs, boundary]
+        for i in range(len(rhs)-1, -1, -1):
+            values[i] = (values[i] + right[i]*values[i+1])/diagonal[i]
+        return values
+
+    omega = 2*np.pi*frequency
+    temperature = np.full_like(r, 300.)
+    for _ in range(16):
+        sigma = 1e6 - 30_000*(temperature-300)
+        vector_potential = r*solve(3, 1j*omega*4e-7*np.pi*sigma[:-1], 0., .0001/radius)
+        loss = .5*sigma*omega**2*abs(vector_potential)**2
+        updated = solve(1, 0., loss[:-1]/10, 300)
+        if np.max(abs(updated-temperature)) < 1e-10:
+            return r, vector_potential, updated, np.trapezoid(loss*r, r)*2*np.pi*height
+        temperature = updated
+    raise AssertionError("radial reference did not converge")
+
+
+def test_temperature_dependent_induction(tmp_path):
+    with Service.blank(tmp_path/"induction-feedback") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("mf")
+        a.interface("ht")
+        a.interface("mp.ih")
+        a.insert("rectangle", w="10[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("freq")
+        study = a.science()["study"]
+        a.edit("define", kind="func.interp", name="sigmaFeedback", argument="temperature", argument_unit="K",
+               output_unit="S/m", table=[dict(x="270[K]", y="1900000[S/m]"), dict(x="330[K]", y="100000[S/m]")])
+        a.assign("material", [1], library="Copper", k="10[W/(m*K)]", sigma="sigmaFeedback(T)")
+        a.assign("ht.init", T0="300[K]")
+        edges = a.shape["entities"]["boundary"]
+        outer, = [edge["number"] for edge in edges if edge["bounds"][0] > .009]
+        ends = [edge["number"] for edge in edges if edge["bounds"][0] < 1e-10 < edge["bounds"][3]]
+        a.assign("mf.pot", [outer], A0="0.0001[Wb/m]")
+        a.assign("mf.pmc", ends)
+        a.assign("ht.temperature", [outer], T0="300[K]")
+        a.size(".6[mm]")
+        a.edit("configure-frequency", study=study, frequencies=["1[kHz]", "4[kHz]"])
+        view = a.science()
+        assert not view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        references = {f: axisymmetric_feedback_reference(f) for f in (1000, 4000)}
+        for frequencies in ((1000, 4000), (4000,)):
+            if len(frequencies) == 1:
+                a.edit("configure-frequency", study=study, frequencies=["4[kHz]"])
+            job = run_job(a, "compute", study=study, mesh=mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged" and result["criteria"]["iteration_kind"] == "SS"
+            assert [frame["source"]["quantity"]["frequency_Hz"] for frame in result["series"]] == list(frequencies)
+            source = result["source"]
+            addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(addr), source) as sol:
+                points = np.column_stack((np.linspace(.001, .009, 9), np.full(9, .01)))
+                for index, frequency in enumerate(frequencies):
+                    r, amplitude, temperature, power = references[frequency]
+                    real = sol.point_eval("az_re", index, points)
+                    imag = sol.point_eval("az_im", index, points)
+                    np.testing.assert_allclose(real + 1j*imag, np.interp(points[:, 0], r, amplitude), rtol=1e-4)
+                    np.testing.assert_allclose(sol.point_eval("T", index, points),
+                                               np.interp(points[:, 0], r, temperature), atol=3e-5, rtol=0)
+                    report = result["series"][index]["bulk_joule_heat"]
+                    print(frequency, report["generated"], power, sol.evaluate("T", index).max(), temperature.max(), flush=True)
+                    assert report["feedback"] is True
+                    assert report["generated"] == pytest.approx(power, rel=2e-5)
+                    assert result["thermal_laws"][0]["valid_interval_K"] == [270., 330.]

@@ -983,6 +983,26 @@ def record_induction_sleeve_lesson(rows):
                               "potential and thermal clamps represent idealized conditions.")
 
 
+def record_induction_temperature_feedback(rows):
+    for key in ("node:mp.ih", "feature:mp.ih", "node:physics.mf", "node:physics.ht", "node:study.freq",
+                "node:results.derived", "node:material"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
+            "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_magnetic.py::test_temperature_dependent_induction"
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-feedback-balance.png")))
+        row["limitation"] = row["limitation"].replace(
+            "One conducting section with fixed conductivity in 2D or axisymmetry.",
+            "One conducting section in 2D or axisymmetry.").replace(
+            "Transient heating and temperature feedback remain open.", "Transient induction heating remains open.")
+        row["limitation"] += (" The full-revolution cylinder qualifies positive tabulated conductivity σ(T), "
+                              "segregated frequency-point convergence and the original power balance. "
+                              "The temperature stays inside the submitted table. The planar feedback path "
+                              "and thermal runaway limits are not independently qualified.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3797,6 +3817,7 @@ def inventory(main, extended, baseline):
     record_revolved_eddy_currents(ledger["rows"])
     record_induction_heating(ledger["rows"])
     record_induction_sleeve_lesson(ledger["rows"])
+    record_induction_temperature_feedback(ledger["rows"])
     return ledger
 
 

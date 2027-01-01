@@ -360,6 +360,7 @@ type BulkJouleHeatReport = {
   outward?: number
   residual?: number
   reaction_boundaries?: number[]
+  feedback?: boolean
 }
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ElectricalContact = {
@@ -4478,7 +4479,9 @@ function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source
       ] as [string, string][] : []),
     ]} />
     <small>{frequency === undefined ? 'Volume integral of the native heat source used by Heat Transfer.'
-      : 'Cycle-averaged loss feeds stationary conduction at this frequency. Outward heat is the signed sum at the prescribed-temperature edges.'}</small>
+      : report.feedback ? 'The magnetic and thermal fields converge together using the conductivity table at this frequency.'
+        : 'Cycle-averaged loss feeds stationary conduction at this frequency.'}
+      {frequency !== undefined && ' Outward heat is the signed sum at the prescribed-temperature edges.'}</small>
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export Joule heat (CSV)</button></div>
   </PropertySection>
 }
