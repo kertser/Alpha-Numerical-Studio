@@ -3740,7 +3740,8 @@ export function Science({
                         {foamBalance?.interfaces && result.source && (
                           <DomainFlow report={foamBalance.interfaces} unit={foamBalance.unit} run={job.run}
                             revision={job.revision} artifact={result.source.artifact}
-                            time={result.foam_balance ? frameTime : finalFrameTime} />
+                            time={result.foam_balance ? frameTime : finalFrameTime}
+                            onHistory={result.foam.flow_history_hash && series ? onAnalyze : undefined} />
                         )}
                         {inResults && result.foam.wall && result.source && (
                           <WallDiagnostics key={job.run} report={result.foam.wall} source={result.source} transient={!!series}

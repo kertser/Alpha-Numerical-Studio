@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, meridian, plate, strain, streamlines, thermal
-from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SectionPortAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
+from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamDomainFlowAnalysis, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SectionPortAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -257,6 +257,10 @@ def inputs(db, spec, project):
         return primary[:2], reference[:2]
     if isinstance(spec, ParticleAnalysis):
         return particle_inputs(db, spec, *primary), None
+    if isinstance(spec, FoamDomainFlowAnalysis):
+        from .foam_flow import domain_selection
+        domain_selection(spec, primary[0])
+        return primary[:2], None
     if isinstance(spec, FoamFlowAnalysis):
         from .foam_flow import selection
         selection(spec, primary[0])
@@ -469,6 +473,9 @@ def evaluate(spec, project, primary, reference):
         return thermal.reaction_history(spec, *primary)
     if isinstance(spec, (AcousticPowerAnalysis, SectionPortAnalysis)):
         return primary
+    if isinstance(spec, FoamDomainFlowAnalysis):
+        from .foam_flow import evaluate_domains
+        return evaluate_domains(spec, *primary)
     if isinstance(spec, FoamFlowAnalysis):
         from .foam_flow import evaluate as evaluate_foam_flow
         return evaluate_foam_flow(spec, *primary)

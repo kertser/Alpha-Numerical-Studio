@@ -1002,6 +1002,14 @@ class FoamFlowAnalysis(Record):
     plot_scale: ProfilePlotScale | None = None
 
 
+class FoamDomainFlowAnalysis(Record):
+    kind: Literal["foam-domain-flow"]
+    source: AnalysisRun
+    domains: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=2, max_length=2)]
+    quantity: Literal["net", "a-to-b", "b-to-a"] = "net"
+    plot_scale: ProfilePlotScale | None = None
+
+
 class SectionPortAnalysis(Record):
     kind: Literal["section-port"]
     source: AnalysisRun
@@ -1104,7 +1112,7 @@ class StreamlineAnalysis(Record):
     direction: Literal["both", "forward", "backward"] = "both"
 
 
-AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
+AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis | FoamDomainFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
                          StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis | AcousticPowerAnalysis | SectionPortAnalysis,
                          Field(discriminator="kind")]

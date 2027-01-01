@@ -1,5 +1,5 @@
 import { loadReadings, type StressResultant, transportReadings, type BoundaryTransport } from './transport'
-import type { AcousticPowerAnalysis, AnalysisRun, CartesianGridAnalysis, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, WallAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis, SectionPortAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisRun, CartesianGridAnalysis, IntegralAnalysis, DistributionAnalysis, DifferenceAnalysis, CellAnalysis, ProfileAnalysis, DetectorAnalysis, ParticleAnalysis, PhotochemicalAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, WallAnalysis, FoamDomainFlowAnalysis, FoamFlowAnalysis, ThermalReactionAnalysis, SectionPortAnalysis } from '../../experiments/p2/contracts'
 import { download } from './api'
 import { fieldTitle, type FieldSource } from './scene'
 import type { ProfileSample } from './ScientificChart'
@@ -7,7 +7,7 @@ import { wallQuantity, type WallAnalysisReport } from './WallAnalysis'
 import type { Tracking } from './ParticleResults'
 
 export type AnalysisSpec = AcousticPowerAnalysis | SectionPortAnalysis | IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
-  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis
+  ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamDomainFlowAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
 export function sectionIntegralUnit(rate: string) {
   if (rate === 'W' || rate === 'W/m') return rate.replace('W', 'J')
@@ -142,7 +142,7 @@ export type SeriesReport = NamedIntegralResult & {
   axis_unit: 's' | 'Hz'
   xyz_m?: number[]
   expression?: NodalExpression
-  native_flow?: { label: string; unit: string; boundaries: number[]; labels: (string | null)[]; checksum: string }
+  native_flow?: { label: string; unit: string; domains?: [number, number]; boundaries: number[]; labels: (string | null)[]; checksum: string }
   native_wall?: { label: string; unit: string; boundary: number; boundary_label: string | null;
     measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number }
   section_port?: { label: string; unit: 'm^2/s' | 'm^3/s' | 'Pa' | 'K' | 'mol/m^3' | 'mol/s' | 'mol/(m·s)' | 'W' | 'W/m'; boundary: number;
@@ -426,6 +426,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           ...(heat ? ['Heat reference temperature (K)', 'Density (kg/m^3)', 'Heat capacity (J/(kg·K))'] : [])]
           : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] : ['Domain', 'Boundary']), 'Pressure SHA-256']
           : report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
+          : report.native_flow?.domains ? ['Domain A', 'Domain B', 'Native time directory', 'phi SHA-256', 'History SHA-256']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
             : wall ? ['Wall boundary', 'Wall label', 'Wall measure', 'Measure unit', 'Reference speed (m/s)',
               'Native time directory', 'Wall faces SHA-256', 'wallShearStress SHA-256', 'yPlus SHA-256', 'foamPostProcess SHA-256']
@@ -437,7 +438,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
-        ...(stats ? [`Time integral (${section ? sectionIntegralUnit(unit) : report.thermal_reaction ? unit.replace('W', 'J') : unit + '·s'})`, `Time mean (${unit})`, `Time RMS (${unit})`,
+        ...(stats ? [`Time integral (${section || report.native_flow?.domains ? sectionIntegralUnit(unit) : report.thermal_reaction ? unit.replace('W', 'J') : unit + '·s'})`, `Time mean (${unit})`, `Time RMS (${unit})`,
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: probes.flatMap(({ samples, xyz_m, time_statistics: summary }, i) => samples.map(sample => [
         ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame < 0 ? null : sample.frame,
@@ -452,7 +453,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           [report.acoustic_power.domain, report.acoustic_power.boundary]), sample.pressure_hash]
           : report.integration ? [report.integration.level, report.integration.entities.join(' '),
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
-          sample.source?.evaluation?.checksum] : report.native_flow ? [report.native_flow.boundaries.join(' '),
+          sample.source?.evaluation?.checksum] : report.native_flow?.domains ? [
+            ...report.native_flow.domains, sample.native_time, sample.native_inputs?.phi, report.native_flow.checksum]
+          : report.native_flow ? [report.native_flow.boundaries.join(' '),
             report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,
             report.native_flow.checksum] : wall ? [wall.boundary, wall.boundary_label, wall.measure, wall.measure_unit,
               wall.reference_speed_m_s, sample.native_time, sample.native_wall?.face_hash, sample.native_wall?.stress_hash,

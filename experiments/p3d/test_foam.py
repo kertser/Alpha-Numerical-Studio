@@ -893,6 +893,17 @@ def test_foundation_conforming_spatial_flow_domains(tmp_path, version, transient
             assert balance['pressure_drop_Pa'] == pytest.approx(.0192, rel=.35)
         source = result['source']
         blob = service.artifact(dict(version=1, project=service.project, run=job['run'], artifact=source['artifact']))
+        if transient:
+            address = dict(run=job['run'], revision=job['revision'], artifact=source['artifact'])
+            spec = dict(kind='foam-domain-flow', source=address, domains=[exchange['a'], exchange['b']])
+            history = a.call('evaluate-analysis', spec=spec)
+            assert history['native_flow']['unit'] == 'm^3/s'
+            assert history['time_statistics']['integral'] == pytest.approx(direction*flow*.4, abs=2e-12)
+            for reading, frame in zip(history['samples'], result['series'], strict=True):
+                assert reading['native_inputs']['phi'] == frame['foam_balance']['interfaces']['phi_sha256']
+                assert reading['coordinate'] == frame['source']['quantity']['time_s']
+            with pytest.raises(Error, match='foam-domain-selection'):
+                a.call('evaluate-analysis', spec=dict(spec, domains=list(reversed(spec['domains']))))
         faces_source = balance['interfaces']['face_source']
         with zipfile.ZipFile(io.BytesIO(blob)) as archived:
             raw = archived.read('work/std1/sol_0_0/'+faces_source['entry'])

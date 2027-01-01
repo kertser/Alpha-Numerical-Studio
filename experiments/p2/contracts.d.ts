@@ -1283,6 +1283,7 @@ export type Spec =
   | WallAnalysis
   | IntegralAnalysis
   | FoamFlowAnalysis
+  | FoamDomainFlowAnalysis
   | PhotochemicalAnalysis
   | DistributionAnalysis
   | ThermalReactionAnalysis
@@ -1385,10 +1386,17 @@ export type Label2 = string;
 export type Boundaries = [number, ...number[]];
 export type Kind12 = "foam-flow";
 export type Quantity5 = "flow" | "pressure" | "pressure-drop";
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type Domains = [number, number];
+export type Kind13 = "foam-domain-flow";
+export type Quantity6 = "net" | "a-to-b" | "b-to-a";
 export type Boundaries1 = [number, ...number[]] | null;
 export type Conditions2 = string;
 export type DurationS2 = number;
-export type Kind13 = "photochemistry";
+export type Kind14 = "photochemistry";
 export type PhysicalSpectrum = boolean;
 export type ProfileSource1 = string;
 export type Reaction = string;
@@ -1396,35 +1404,35 @@ export type Species = string;
 export type Spectrum1 = string;
 export type UseBandCentres1 = boolean;
 export type Bins1 = number;
-export type Domains = [number, ...number[]] | null;
-export type Kind14 = "distribution";
+export type Domains1 = [number, ...number[]] | null;
+export type Kind15 = "distribution";
 export type Threshold1 = number | null;
 export type Unit1 = string;
 export type Weight1 = "spatial" | null;
-export type Kind15 = "thermal-reaction";
+export type Kind16 = "thermal-reaction";
 export type Monitor1 = string | null;
-export type Quantity6 = "power" | "energy";
-export type Kind16 = "particle-trace";
+export type Quantity7 = "power" | "energy";
+export type Kind17 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
-export type Kind17 = "field-difference";
+export type Kind18 = "field-difference";
 export type Count6 = number;
 export type Direction1 = "both" | "forward" | "backward";
 export type EndM2 = [number | number, number | number, number | number] | null;
-export type Kind18 = "streamlines";
+export type Kind19 = "streamlines";
 export type MaximumLengthM = number;
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type StartM2 = [number | number, number | number, number | number];
-export type Kind19 = "temporal-field";
+export type Kind20 = "temporal-field";
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type Counts = [number, number, number];
 export type Dimension2 = 2 | 3;
-export type Kind20 = "cartesian-grid";
+export type Kind21 = "cartesian-grid";
 /**
  * @minItems 3
  * @maxItems 3
@@ -1437,11 +1445,11 @@ export type MaximumM = [number | number, number | number, number | number];
 export type MinimumM = [number | number, number | number, number | number];
 export type Boundary1 = number | null;
 export type Domain = number | null;
-export type Kind21 = "acoustic-power";
-export type Quantity7 = "active" | "reactive" | "absorption";
+export type Kind22 = "acoustic-power";
+export type Quantity8 = "active" | "reactive" | "absorption";
 export type Boundary2 = number;
-export type Kind22 = "section-port";
-export type Quantity8 =
+export type Kind23 = "section-port";
+export type Quantity9 =
   "flow" | "pressure" | "temperature" | "heat" | "advective-c" | "advective-c2" | "mixed-c" | "mixed-c2";
 export type ReferenceTemperatureK = number | null;
 export type Version57 = 1;
@@ -1457,6 +1465,7 @@ export type Spec1 =
   | WallAnalysis
   | IntegralAnalysis
   | FoamFlowAnalysis
+  | FoamDomainFlowAnalysis
   | PhotochemicalAnalysis
   | DistributionAnalysis
   | ThermalReactionAnalysis
@@ -1515,7 +1524,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind23 = string;
+export type Kind24 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1583,7 +1592,7 @@ export type Construction = string | null;
 export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind24 = string;
+export type Kind25 = string;
 export type Label3 = string;
 export type Node16 = string;
 export type PairKey = string | null;
@@ -1668,7 +1677,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind25 = string;
+export type Kind26 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node18 = string;
@@ -2964,11 +2973,18 @@ export interface FoamFlowAnalysis {
   quantity: Quantity5;
   source: AnalysisRun;
 }
+export interface FoamDomainFlowAnalysis {
+  domains: Domains;
+  kind: Kind13;
+  plot_scale?: ProfilePlotScale | null;
+  quantity?: Quantity6;
+  source: AnalysisRun;
+}
 export interface PhotochemicalAnalysis {
   boundaries?: Boundaries1;
   conditions: Conditions2;
   duration_s: DurationS2;
-  kind: Kind13;
+  kind: Kind14;
   physical_spectrum: PhysicalSpectrum;
   profile_source: ProfileSource1;
   reaction: Reaction;
@@ -2979,27 +2995,27 @@ export interface PhotochemicalAnalysis {
 }
 export interface DistributionAnalysis {
   bins: Bins1;
-  domains?: Domains;
-  kind: Kind14;
+  domains?: Domains1;
+  kind: Kind15;
   source: AnalysisField;
   threshold?: Threshold1;
   unit: Unit1;
   weight?: Weight1;
 }
 export interface ThermalReactionAnalysis {
-  kind: Kind15;
+  kind: Kind16;
   monitor?: Monitor1;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity6;
+  quantity: Quantity7;
   source: AnalysisRun;
 }
 export interface ParticleAnalysis {
-  kind: Kind16;
+  kind: Kind17;
   release: Release1;
   source: AnalysisRun;
 }
 export interface DifferenceAnalysis {
-  kind: Kind17;
+  kind: Kind18;
   reference: AnalysisField;
   source: AnalysisField;
 }
@@ -3007,20 +3023,20 @@ export interface StreamlineAnalysis {
   count?: Count6;
   direction?: Direction1;
   end_m?: EndM2;
-  kind: Kind18;
+  kind: Kind19;
   maximum_length_m: MaximumLengthM;
   source: AnalysisField;
   start_m: StartM2;
 }
 export interface TemporalFieldAnalysis {
-  kind: Kind19;
+  kind: Kind20;
   source: AnalysisField;
   window: TemporalWindow;
 }
 export interface CartesianGridAnalysis {
   counts: Counts;
   dimension: Dimension2;
-  kind: Kind20;
+  kind: Kind21;
   maximum_m: MaximumM;
   minimum_m: MinimumM;
   source: AnalysisField;
@@ -3028,16 +3044,16 @@ export interface CartesianGridAnalysis {
 export interface AcousticPowerAnalysis {
   boundary?: Boundary1;
   domain?: Domain;
-  kind: Kind21;
+  kind: Kind22;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity7;
+  quantity: Quantity8;
   source: AnalysisRun;
 }
 export interface SectionPortAnalysis {
   boundary: Boundary2;
-  kind: Kind22;
+  kind: Kind23;
   plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity8;
+  quantity: Quantity9;
   reference_temperature_K?: ReferenceTemperatureK;
   source: AnalysisRun;
 }
@@ -3112,7 +3128,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind23;
+  kind: Kind24;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3176,12 +3192,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project66;
-  quantity: Quantity9;
+  quantity: Quantity10;
   revision: Revision16;
   run: Run24;
   study: Study20;
 }
-export interface Quantity9 {
+export interface Quantity10 {
   association: Association1;
   components: Components;
   configuration: Configuration;
@@ -3248,7 +3264,7 @@ export interface CadNode {
   dimension: Dimension3;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind24;
+  kind: Kind25;
   label: Label3;
   node: Node16;
   operands: Operands;
@@ -3396,7 +3412,7 @@ export interface CadOption {
   label: Label4;
 }
 export interface CadKind {
-  kind: Kind25;
+  kind: Kind26;
   title: Title3;
 }
 export interface CadEvaluation {

@@ -579,6 +579,16 @@ def record_tracer_conversion_lesson(rows):
                           "Its gallery image and the two centreline profiles come from the verified fields.")
 
 
+def record_domain_flow_history(rows):
+    for key in ("node:results.derived", "node:study.time", "register:L9"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/foam_flow.py", "web/src/AnalysisWorkbench.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/domain-flow-history.png"
+        row["limitation"] += (" Engineering Analysis saves net or directional native flow across a selected pair of "
+                              "conforming domains over the retained output times. CSV carries the original face flux "
+                              "and history checksums. The visual cursor reopens the selected archived field frame.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3349,6 +3359,7 @@ def inventory(main, extended, baseline):
     record_conforming_openfoam_domains(ledger["rows"])
     record_species_conversion(ledger["rows"])
     record_tracer_conversion_lesson(ledger["rows"])
+    record_domain_flow_history(ledger["rows"])
     return ledger
 
 

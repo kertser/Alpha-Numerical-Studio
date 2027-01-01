@@ -4478,6 +4478,7 @@
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "field-difference": "#/components/schemas/DifferenceAnalysis",
+                "foam-domain-flow": "#/components/schemas/FoamDomainFlowAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
@@ -4509,6 +4510,9 @@
               },
               {
                 "$ref": "#/components/schemas/FoamFlowAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/FoamDomainFlowAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"
@@ -4956,6 +4960,57 @@
           "backend"
         ],
         "title": "FlowBackend",
+        "type": "object"
+      },
+      "FoamDomainFlowAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "domains": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Domains",
+            "type": "array"
+          },
+          "kind": {
+            "const": "foam-domain-flow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quantity": {
+            "default": "net",
+            "enum": [
+              "net",
+              "a-to-b",
+              "b-to-a"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "domains"
+        ],
+        "title": "FoamDomainFlowAnalysis",
         "type": "object"
       },
       "FoamFlowAnalysis": {
@@ -10947,6 +11002,7 @@
                 "detector": "#/components/schemas/DetectorAnalysis",
                 "distribution": "#/components/schemas/DistributionAnalysis",
                 "field-difference": "#/components/schemas/DifferenceAnalysis",
+                "foam-domain-flow": "#/components/schemas/FoamDomainFlowAnalysis",
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
@@ -10978,6 +11034,9 @@
               },
               {
                 "$ref": "#/components/schemas/FoamFlowAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/FoamDomainFlowAnalysis"
               },
               {
                 "$ref": "#/components/schemas/PhotochemicalAnalysis"

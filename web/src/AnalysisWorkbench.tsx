@@ -65,6 +65,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'temporal-field') return 'Time statistics map'
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
+  if (spec.kind === 'foam-domain-flow') return 'Native domain flow history'
   if (spec.kind === 'acoustic-power') return 'Acoustic power spectrum'
   if (spec.kind === 'section-port') return 'Elmer boundary history'
   if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
@@ -137,6 +138,8 @@ function failureText(reason: unknown) {
     'traction-unavailable': 'Choose exterior boundaries of a single stationary small-strain solid or reset the moment origin.',
     'integration-unavailable': 'The selection has no positive physical measure or valid integral.',
     'foam-flow-history-unavailable': 'This archived solution lacks native boundary samples.',
+    'foam-domain-history-unavailable': 'This archive lacks native interface flow at saved times.',
+    'foam-domain-selection': 'Choose a connected domain pair from the archived flow results.',
     'foam-flow-selection': 'Choose the required open boundaries for this quantity.',
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
     'section-port-selection': 'The selected boundary is missing from one or more saved frames.',
@@ -697,9 +700,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   }
 
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
+  const domainFlow = input?.spec.kind === 'foam-domain-flow' ? input.spec : undefined
   const displayField = (lines ?? difference ??
     (input?.spec.kind === 'streamlines' || input?.spec.kind === 'temporal-field' ? input.spec : undefined))?.source
-  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' || input?.spec.kind === 'acoustic-power' ||
+  const seriesSpec = lines || domainFlow || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' || input?.spec.kind === 'acoustic-power' ||
     input?.spec.kind === 'section-port' || input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
@@ -798,6 +802,16 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'streamlines' ? <StreamlineForm key={epoch} spec={input.spec} change={change} /> :
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
+                  domainFlow ? <>
+                    <PropertyFacts rows={[["Domain A", String(domainFlow.domains[0])], ["Domain B", String(domainFlow.domains[1])]]} />
+                    <EngineeringField label="Domain flow quantity">
+                      <select value={domainFlow.quantity ?? 'net'} onChange={event => change({ ...domainFlow,
+                        quantity: event.target.value as 'net' | 'a-to-b' | 'b-to-a' })}>
+                        <option value="net">Net A to B</option><option value="a-to-b">A to B</option>
+                        <option value="b-to-a">B to A</option>
+                      </select>
+                    </EngineeringField>
+                  </> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'section-port' ? <SectionPortForm key={input.spec.source.run + ':' + input.spec.boundary}
@@ -1727,8 +1741,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       </div>
       {report.expression && <p><code>{report.expression.text}</code></p>}
       {report.named_selection && <p>Archived named set · {report.named_selection.label}</p>}
-      {native && <p>{native.labels.map((label, i) =>
-        [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
+      {native && <p>{native.domains ? `Domain A ${native.domains[0]} · Domain B ${native.domains[1]}` :
+        native.labels.map((label, i) => [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
       {section && <p>{[section.boundary_label, 'Boundary ' + section.boundary].filter(Boolean).join(' · ')}</p>}
       {wall && <p>{[wall.boundary_label, 'Boundary ' + wall.boundary].filter(Boolean).join(' · ')}</p>}
       <div className="analysis-chart-tools">
@@ -1794,7 +1808,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section || native?.domains ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}
