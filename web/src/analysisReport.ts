@@ -441,7 +441,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
             ...(report.acoustic_power.boundary === null ? [] : ['Boundary']), 'Pressure SHA-256']
           : diffusion ? ['Domain', ...(diffusion.boundary === null ? [] : ['Boundary']), 'Diffusivity (m^2/s)', 'Full revolution']
           : support ? ['Support', 'Boundary IDs', 'Force component', 'Native reaction SHA-256']
-          : report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
+          : report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum', 'Mesh SHA-256']
           : report.native_flow?.domains ? ['Domain A', 'Domain B', 'Native time directory', 'phi SHA-256', 'History SHA-256']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
             : wall ? ['Wall boundary', 'Wall label', 'Wall measure', 'Measure unit', 'Reference speed (m/s)',
@@ -472,7 +472,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           : support ? [support.tag, support.boundaries.join(' '), support.axis, sample.support_checksum]
           : report.integration ? [report.integration.level, report.integration.entities.join(' '),
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
-          sample.source?.evaluation?.checksum] : report.native_flow?.domains ? [
+          sample.source?.evaluation?.checksum, sample.source?.mesh_hash] : report.native_flow?.domains ? [
             ...report.native_flow.domains, sample.native_time, sample.native_inputs?.phi, report.native_flow.checksum]
           : report.native_flow ? [report.native_flow.boundaries.join(' '),
             report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,

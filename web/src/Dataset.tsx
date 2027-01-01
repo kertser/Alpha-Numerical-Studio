@@ -1207,7 +1207,8 @@ export function DatasetView({
             field.layout && <p>{field.layout}</p>}
           {magneticVector(field.name) && (
             <p>Elmer averages these nodal vectors across material interfaces. Check mesh sensitivity near gaps
-              and corners. Magnitude is the complex vector norm. Use a component for amplitude or phase.</p>
+              and corners. Magnitude is the complex vector norm. Use a component for amplitude or phase.
+              {field.layout?.includes('Z azimuthal') && ' X is radial, Y is axial, and Z is azimuthal.'}</p>
           )}
           {field.name === 'flux_density' && (
             <p>Nodal magnitude. Material interfaces may average values from adjacent domains.</p>

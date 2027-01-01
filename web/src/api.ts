@@ -149,6 +149,8 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'acoustic-axis-regularity')
     return 'Move the boundary condition away from X = 0. At the symmetry axis, the pressure has zero radial gradient.'
+  if (p?.error === 'magnetic-axis-regularity')
+    return 'Select an edge away from the symmetry axis. The azimuthal magnetic potential is zero at X = 0.'
   if (p?.error === 'electrode-axis-area')
     return 'Select an electrode edge with positive area after revolution. The symmetry axis has zero area.'
   if (p?.error === 'invalid-curved-mesh-quality')

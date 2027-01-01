@@ -1151,7 +1151,7 @@ def section_migration(comp):
             and comp.child("physics.tds") is not None)
 
 
-AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil", "mf.pot", "mf.pmc")
+AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil")
 
 
 # Interface pairs for planar and meridional sections.
@@ -1184,7 +1184,7 @@ def add_interface(model, kind):
     if dimension == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
-                or (active in (["acpr"], ["solid"]) and kind == "freq")
+                or (active in (["acpr"], ["mf"], ["solid"]) and kind == "freq")
                 or (active == ["solid"] and kind == "eigen")
                 or (kind == "spf" and active == ["tds", "tds"])
                 or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"], ["solid"]) or transient_pair(active, dimension))),
@@ -1438,6 +1438,9 @@ def assign(state, model, scope, change, node):
         model.component.child("mesh").props["order"] = "1"
     if model.component.get("sdim") == "2Daxi" and kind.startswith("acpr.") and spec["level"] == "boundary":
         require(not ({item["number"] for item in selected} & symmetry_axis_edges(scope)), "acoustic-axis-regularity")
+    if model.component.get("sdim") == "2Daxi" and kind in ("mf.pot", "mf.pmc"):
+        require(not (set(item["number"] for item in selected) & magnetic_axis_exclusions(scope, kind)),
+                "magnetic-axis-regularity")
     if model.component.get("sdim") == "2Daxi" and kind in SOLID_ELECTRODE and spec["level"] == "boundary":
         require(not ({item["number"] for item in selected} & symmetry_axis_edges(scope)), "electrode-axis-area")
     if change.variant == "conjugate":
@@ -2779,6 +2782,14 @@ def symmetry_axis_edges(scope):
     return {edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (0, 3)) <= tolerance}
 
 
+def magnetic_axis_exclusions(scope, kind):
+    if kind == "mf.pmc":
+        return symmetry_axis_edges(scope)
+    edges = scope["entities"]["boundary"]
+    tolerance = 32 * math.ulp(max((abs(edge["bounds"][3]) for edge in edges), default=0.))
+    return {edge["number"] for edge in edges if abs(edge["bounds"][0]) <= tolerance}
+
+
 def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
@@ -3228,6 +3239,12 @@ def issues(state, model, refs=None):
         elif not expansion and not kinds.intersection(("solid.bload", "solid.disp", *DOMAIN)):
             problems.append("Set a structural load or prescribed displacement")
     elif route == "mf":
+        if comp.get("sdim") == "2Daxi":
+            for condition in comp.child("physics.mf").children:
+                if (condition.enabled and condition.meta.get("assignment") and condition.kind in ("mf.pot", "mf.pmc")
+                        and magnetic_axis_exclusions(scope, condition.kind).intersection(condition.selection.entities)):
+                    issue(f"Move {condition.label} away from the symmetry axis. The azimuthal potential is zero at X = 0.",
+                          "magnetic-axis-regularity", node=condition, field="selection")
         if comp.child("physics.cir"):
             sources = [n for n in comp.walk() if n.kind in ("cir.vsource", "cir.isource") and n.meta.get("assignment")]
             coils = [n for n in comp.walk() if n.kind == "mf.coil" and n.meta.get("assignment")]
@@ -3718,7 +3735,7 @@ def study_options(interfaces, dimension, finite=False):
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and not finite):
         options.append("time")
-    if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (active == {"solid"} and not finite):
+    if active == {"mf"} or (dimension != "2Daxi" and active == {"mf", "cir"}) or (active == {"solid"} and not finite):
         options.append("freq")
     if active == {"plate"} or active == {"solid"} and not finite:
         options.append("eigen")
@@ -4039,17 +4056,19 @@ def inspect(state, model, db, revision):
         for key in ("ec", "es"):
             view["formulations"][key]["restriction"] = formulations.ROUTES[key].restriction + " X is radius."
         label = "Axisymmetric magnetic fields · azimuthal vector potential"
-        view["formulations"]["mf"].update(formulation=label, boundaries=[])
+        mf_restriction = ("X is radius and Y is axial. Leave magnetic insulation at X = 0. "
+                          "In Frequency Domain, prescribe the real azimuthal potential on an edge off the axis.")
+        view["formulations"]["mf"].update(formulation=label, restriction=mf_restriction)
         acoustic = ("Axisymmetric pressure waves without azimuthal variation. X is radius and Y is axial. "
                     "Leave the axis at X = 0 free for regularity. Power integrates over a full revolution.")
         view["formulations"]["acpr"].update(formulation="Axisymmetric Helmholtz pressure waves", restriction=acoustic)
         for entry in view["physics"]:
             if entry["kind"] == "acpr":
                 entry.update(formulation="Axisymmetric Helmholtz pressure waves", description=acoustic)
-            if entry["kind"] == "mf":
-                entry.update(studies=["stationary"], formulation=label,
+            elif entry["kind"] == "mf":
+                entry.update(studies=["stationary", "freq"], formulation=label, description=mf_restriction,
                              features=[f for f in entry["features"] if f["kind"] not in AXIAL_EXCLUDED])
-            if entry["kind"] == "ht":
+            elif entry["kind"] == "ht":
                 entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
             elif entry["kind"] == "cd":
                 entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", axial=True)))
@@ -4212,6 +4231,8 @@ def inspect(state, model, db, revision):
         for item in specs:
             if item["kind"] == "mf.ecd":
                 item["fields"][0]["label"] = "Azimuthal current density"
+            elif item["kind"] == "mf.pot":
+                item["fields"][0].update(label="Azimuthal magnetic vector potential", symbol="A_φ")
     if enclosure_nodes(comp):
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free tetrahedra · linear"
     if planar:

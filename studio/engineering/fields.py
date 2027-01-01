@@ -241,18 +241,18 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = sol.evaluate(alias, frame)
         layout = "Derived from nodal electrolyte current and potential gradient"
     elif name in EM_VECTORS:
-        require(sol.kind == "study.freq" and sol.sdim == 2 and not sol.meta.get("axi")
+        require(sol.kind == "study.freq" and sol.sdim == 2
                 and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         array = harmonic_vector(grid, stem, len(sol.topo.nodes))
         require(array is not None, "field-mismatch")
-        layout = stem + " re, im"
+        layout = magnetic_phasor_layout(sol, stem)
     elif name in ("az_phasor", "eddy_loss"):
         require(sol.sdim == 2 and sol.kind == "study.freq" and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         if name == "az_phasor":
             raw = sol.arrays(frame)
             require("az re" in raw and "az im" in raw, "field-mismatch")
             array = np.column_stack((raw["az re"], raw["az im"]))
-            layout = "Az re, Az im"
+            layout = "A_phi re, A_phi im" if sol.meta.get("axi") else "Az re, Az im"
         else:
             array = sol.evaluate(alias, frame)
             layout = "Elmer nodal Joule heating"
@@ -762,6 +762,11 @@ def harmonic_vector(grid, stem, count):
     return np.column_stack([grid.point_data[k] for k in keys])
 
 
+def magnetic_phasor_layout(sol, stem):
+    axes = " · X radial, Y axial, Z azimuthal" if sol.meta.get("axi") else ""
+    return stem + " re, im" + axes
+
+
 # Only descriptors and extrema are retained. The seal covers the full original
 # job including the artifact digest. Callers verify it before consulting this
 # cache. Sampling and plotting still re-read and validate the requested array.
@@ -1101,7 +1106,7 @@ def series_catalogue(result, blob, seal):
         acoustic = sol.meta.get("physics") == ["acpr"]
         harmonic_solid = is_harmonic_solid(sol)
         if not (heat or solute or acoustic or harmonic_solid or transient_solid) and (
-                sol.meta.get("axi") or sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
+                sol.sdim != 2 or sol.meta.get("physics") not in (["mf"], ["mf", "cir"])):
             return []
         for index, entry in enumerate(frames):
             origin = ("concentration" if solute else "temperature" if heat else "acoustic_phasor" if acoustic else
@@ -1136,7 +1141,10 @@ def series_catalogue(result, blob, seal):
                 if stress is not None:
                     vectors[harmonic.PHASOR] = stress, harmonic.stress_layout(sol)
             else:
-                vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), stem + " re, im")
+                potential = np.column_stack([sol.arrays(index)[key] for key in ("az re", "az im")])
+                validate(base, potential, len(sol.topo.nodes))
+                require(base["axes"]["frequency_Hz"] == sol.frames[index].value, "field-mismatch")
+                vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), magnetic_phasor_layout(sol, stem))
                            for key, (_, stem, _) in EM_VECTORS.items()}
             records = []
 
@@ -1150,6 +1158,13 @@ def series_catalogue(result, blob, seal):
                                              minimum=float(selected.min()), maximum=float(selected.max()))
                 records.append((record, summary(values, record, indices), projections))
 
+            if origin == "az_phasor":
+                add_projected(base, potential)
+                loss = next((f for f in entry["fields"] if f["name"] == "eddy_loss"), None)
+                if loss:
+                    require(all(loss[key] == base[key] for key in ("frame", "mesh", "native", "axes")),
+                            "field-mismatch")
+                    add_projected(loss, sol.evaluate("mf.Q_loss", index))
             for key, (values, layout) in vectors.items():
                 if values is None:
                     continue
@@ -2499,7 +2514,8 @@ def integrate(spec, project, result, blob):
             method += " Shared nodes retain the archived interface values."
         if spec.level == "domain" and record["name"] == "plate_bending_energy":
             integral_unit = "J"
-        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss", "heat_advection", JOULE_SOURCE):
+        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss", "eddy_loss",
+                                                         "heat_advection", JOULE_SOURCE):
             integral_unit = "J" if record["name"] == "electric_energy" else "W"
             if dimension == 2:
                 integral_unit += "/m"

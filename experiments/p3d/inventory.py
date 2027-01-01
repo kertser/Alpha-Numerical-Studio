@@ -926,6 +926,26 @@ def record_domain_side_resultants(rows):
                               "remains in the saved analysis and CSV. Arbitrary interior cutting planes remain open.")
 
 
+def record_revolved_eddy_currents(rows):
+    for key in ("node:physics.mf", "node:mf.pot", "feature:mf.pot", "node:mf.pmc", "feature:mf.pmc",
+                "node:study.freq", "node:results.datasets", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/science.py", "studio/engineering/fields.py", "web/src/Dataset.tsx",
+            "web/src/analysisReport.ts"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_magnetic.py::test_axisymmetric_eddy_loss")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-revolved-eddy-physics.png",
+            "experiments/p3d/design-review/p3d-revolved-eddy-power.png")))
+        row["limitation"] = row["limitation"].replace(
+            "Axisymmetry restricted to stationary external azimuthal current density and default magnetic insulation.",
+            "Axisymmetric circuit excitation remains open.")
+        row["limitation"] += (" Axisymmetric frequency-domain fields use prescribed real azimuthal potential off "
+                              "the axis. Homogeneous conductor diffusion, complex B/H/J and full-revolution "
+                              "cycle-averaged power were checked at 1 and 4 kHz.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3737,6 +3757,7 @@ def inventory(main, extended, baseline):
     record_support_reaction_history(ledger["rows"])
     record_thermal_maxwell_relaxation(ledger["rows"])
     record_domain_side_resultants(ledger["rows"])
+    record_revolved_eddy_currents(ledger["rows"])
     return ledger
 
 

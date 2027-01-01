@@ -6,7 +6,7 @@ import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error
-from studio.engineering.fields import solution_archive
+from studio.engineering.fields import interpolate, solution_archive
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
@@ -164,8 +164,6 @@ def test_axisymmetric_coil(tmp_path):
         coil = a.insert("rectangle", w="10[mm]", h="40[mm]", x="15[mm]", y="-20[mm]")
         a.insert("union", input=[air, core, coil])
         a.prepare()
-        with pytest.raises(Error, match="unsupported-axisymmetric-interface"):
-            a.interface("freq")
         a.interface("stationary")
         winding, iron, outside = sorted(a.shape["entities"]["domain"], key=lambda d: d["measure"])
         target = [winding["number"]]
@@ -186,3 +184,85 @@ def test_axisymmetric_coil(tmp_path):
             print("work, B.H, Elmer", work, side, result["energy_J"])
             assert work == pytest.approx(result["energy_J"], rel=.03)
             assert side == pytest.approx(result["energy_J"], rel=.03)
+
+
+def test_axisymmetric_eddy_loss(tmp_path):
+    # Diffusion in an axially uniform cylinder with a prescribed real A_phi
+    # on its outer wall. The regular complex potential is proportional to I_1.
+    project = tmp_path/"revolved-eddy-current"
+    radius, height, amplitude, conductivity = .01, .02, .0001, 1e6
+    frequencies = [1000, 4000]
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("mf")
+        a.insert("rectangle", w="10[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("freq")
+        a.edit("configure-frequency", study=a.science()["study"],
+               frequencies=[f"{f}[Hz]" for f in frequencies])
+        sides = a.shape["entities"]["boundary"]
+        outer, = [edge["number"] for edge in sides if edge["bounds"][0] > .009]
+        axis, = [edge["number"] for edge in sides if edge["bounds"][3] < 1e-10]
+        ends = [edge["number"] for edge in sides if edge["number"] not in (outer, axis)]
+        a.assign("material", [1], library="Copper", sigma="1e6[S/m]")
+        with pytest.raises(Error, match="magnetic-axis-regularity"):
+            a.assign("mf.pot", ends, A0="0.0001[Wb/m]")
+        with pytest.raises(Error, match="magnetic-axis-regularity"):
+            a.assign("mf.pmc", [axis])
+        a.assign("mf.pot", [outer], A0="0.0001[Wb/m]")
+        a.assign("mf.pmc", ends)
+        a.size("0.6[mm]")
+        job = solve(a)
+        result = a.call("run", run=job["run"])["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            r = np.linspace(.001, .009, 9)
+            points = np.column_stack((r, np.full(len(r), height/2), np.zeros(len(r))))
+            reference_powers = []
+            for index, f in enumerate(frequencies):
+                omega = 2*np.pi*f
+                k = np.sqrt(1j*omega*4e-7*np.pi*conductivity)
+
+                def bessel(order, z):
+                    return sum((z/2)**(2*m+order)/(math.factorial(m)*math.factorial(m+order))
+                               for m in range(15))
+
+                coefficient = amplitude/bessel(1, k*radius)
+                exact = coefficient*bessel(1, k*r)
+                axial_flux = coefficient*k*bessel(0, k*r)
+                azimuthal_current = -1j*omega*conductivity*exact
+
+                actual = sol.point_eval("az_re", index, points[:, :2]) + 1j*sol.point_eval("az_im", index, points[:, :2])
+                np.testing.assert_allclose(actual, exact, rtol=.004)
+                loss = sol.point_eval("mf.Q_loss", index, points[:, :2])
+                np.testing.assert_allclose(loss, .5*conductivity*omega**2*abs(exact)**2, rtol=.015)
+                frame = result["series"][index]
+                records = {field["name"]: field for field in frame["fields"]}
+                for name, stem, axis_index, expected in (
+                    ("flux_density_phasor", "magnetic flux density", 1, axial_flux),
+                    ("magnetic_field_phasor", "magnetic field strength", 1, axial_flux/(4e-7*np.pi)),
+                    ("current_density_phasor", "current density", 2, azimuthal_current),
+                ):
+                    raw = sol.arrays(index)
+                    record = records[name]
+                    assert "Z azimuthal" in record["layout"]
+                    for suffix, part in (("re", expected.real), ("im", expected.imag)):
+                        samples, valid = interpolate(sol, record, raw[stem+" "+suffix][:, axis_index], points)
+                        assert valid.all()
+                        np.testing.assert_allclose(samples, part, atol=.006*max(abs(expected)), rtol=.005)
+                x, weights = np.polynomial.legendre.leggauss(20)
+                radial = (1+x)*radius/2
+                exact_power = np.dot(weights, .5*conductivity*omega**2*abs(coefficient*bessel(1, k*radial))**2
+                                     * 2*np.pi*radial*height)*radius/2
+                reference_powers.append(exact_power)
+        loss = records["eddy_loss"]
+        address = dict(run=job["run"], artifact=source["artifact"], revision=job["revision"],
+                       mesh=loss["mesh"], checksum=loss["hash"], field="eddy_loss",
+                       name="eddy_loss", derived=False, frame=1)
+        series = a.call("evaluate-analysis", spec=dict(kind="integral", level="domain", entities=[1],
+                        revolved=True, source=address, history_axis="frequency", reduction="integral"))
+        assert series["integration"]["unit"] == "W"
+        assert [sample["coordinate"] for sample in series["samples"]] == frequencies
+        np.testing.assert_allclose([sample["value"] for sample in series["samples"]], reference_powers, rtol=1e-5)
