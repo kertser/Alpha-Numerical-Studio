@@ -68,7 +68,7 @@ def reservation(db, cmd, model, state):
             require(cmd.study == study_id, "missing-study")
         problems = science.issues(state, model)
         require(not problems, "incomplete-model", diagnostics=problems)
-        tetrahedral = model.component.get("sdim") == "3D"
+        tetrahedral = foam.uses_tetrahedral_mesh(model, study)
         profile = foam.binding(foam.study_version(study), foam.study_processes(study),
                                tetrahedral=tetrahedral, tank=bool(foam.free_surface(study)))[1]
         if mesh_only:

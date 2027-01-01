@@ -182,7 +182,8 @@ def perform(root, run, fds):
             from . import foam, science
             study = model.studies()[0]
             foam_install, profile = foam.binding(foam.study_version(study), foam.study_processes(study),
-                                                 tetrahedral=model.component.get("sdim") == "3D", tank=bool(foam.free_surface(study)))
+                                                 tetrahedral=foam.uses_tetrahedral_mesh(model, study),
+                                                 tank=bool(foam.free_surface(study)))
             require(profile == intent["profile"], "profile-changed")
             require(science.foam_study(model) and not science.issues(state, model)
                     and intent["inputs"] == science.evaluate(model)

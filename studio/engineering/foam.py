@@ -77,6 +77,10 @@ def free_surface(study):
     return (study.meta.get("foam_options", {}).get("free_surface") if study and study.get("backend") == "openfoam" else None)
 
 
+def uses_tetrahedral_mesh(model, study):
+    return model.component.get("sdim") == "3D" and not free_surface(study)
+
+
 def binding(version, processes=1, *, tetrahedral=False, tank=False):
     inst, label = installation(version)
     inst = inst.snapshot()
@@ -195,7 +199,7 @@ def prepare(root, model, state, fds):
             turb_length="" if ras.get("length_m") is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
     spacing = study.meta.get("block_size_m")
-    is_tetrahedral = model.component.get("sdim") == "3D" and not free_surface(study)
+    is_tetrahedral = uses_tetrahedral_mesh(model, study)
     if not is_tetrahedral or spacing:
         mesh.props["sequence"] = "user" if grid or spacing else "physics"
     size = next((node for node in mesh.children

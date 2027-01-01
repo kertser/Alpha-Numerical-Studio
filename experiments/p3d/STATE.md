@@ -196,7 +196,9 @@ Revision `3afc487443e709dedc065a3011a993956e21d128` passed [Source CI](https://g
 
 The next candidate adds section harmonic response with Rayleigh damping, unloaded modes and in-plane deformation, plus planar prestressed frequencies and linear buckling.
 
-Draft PR #23 is pinned at `adf6cb3077752ecfcefed3f5bb78fdfa21890429`. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189656574) and the [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189650342) passed. The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53190922629) verified the candidate and received approval from `kertser` for `preview-signing`. Transient structural motion and body forces and the spatial free-surface route are subsequent local changes.
+Revision `adf6cb3077752ecfcefed3f5bb78fdfa21890429` passed [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189656574) and the [Windows and Linux Manager package checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53189650342). The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53190922629) published it after `kertser` approved. The canonical Preview is version `53190922629001`, expiring at `2027-01-08T20:01:29Z`. The signed manifest matches the exact revision and all four package targets.
+
+The next candidate adds time-dependent prescribed displacement and body force tables, plus three-dimensional block tanks, spatial free-surface flow and hexahedral Results.
 
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
