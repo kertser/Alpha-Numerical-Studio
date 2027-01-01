@@ -19,19 +19,58 @@ class Tank:
     gas_viscosity: float
     surface_tension: float
     gravity: float
-    liquid_width: float
-    liquid_height: float
+    liquid_width: float | None = None
+    liquid_height: float | None = None
     vent_boundary: int | None = None
     vent_pressure_Pa: float = 0.
+    initial_drop: dict | None = None
+
+
+def fill_diagnostic(lower, upper, dimension, width, height, drop=None):
+    if drop:
+        if dimension != 3:
+            return "Use a 3D rectangular tank for a spherical liquid fill."
+        center = np.asarray(drop["center_m"])
+        radius = drop["radius_m"]
+        if np.any(center-radius <= lower) or np.any(center+radius >= upper):
+            return "Place the whole initial droplet inside the tank with gas around it."
+    elif not (width and height and 0 < width <= (upper[0]-lower[0])*(1+1e-10) and 0 < height < upper[1]-lower[1]):
+        return "Set the initial liquid width and height inside the tank, with space for gas above the liquid."
+
+
+def spherical_fraction(lower, upper, center, radius):
+    """Integrate cut cells over X and Y with an exact spherical chord in Z."""
+    lo, hi = lower-center, upper-center
+    near = np.maximum(np.maximum(lo, -hi), 0.)
+    far = np.maximum(abs(lo), abs(hi))
+    radius2 = radius*radius
+    full = np.einsum("ij,ij->i", far, far) <= radius2
+    cut = np.flatnonzero(~full & (np.einsum("ij,ij->i", near, near) < radius2))
+    values = full.astype(float)
+    nodes, weights = np.polynomial.legendre.leggauss(12)
+    nodes, weights = (nodes+1)*.5, weights*.5
+    for start in range(0, len(cut), 512):
+        ids = cut[start:start+512]
+        left, right = lo[ids], hi[ids]
+        widths = right-left
+        x = left[:, :1]+widths[:, :1]*nodes
+        y = left[:, 1:2]+widths[:, 1:2]*nodes
+        chord = np.sqrt(np.maximum(radius2-x[:, :, None]**2-y[:, None, :]**2, 0.))
+        depth = np.maximum(np.minimum(chord, right[:, None, None, 2]) -
+                           np.maximum(-chord, left[:, None, None, 2]), 0.)
+        values[ids] = np.einsum("cij,i,j->c", depth, weights, weights)/widths[:, 2]
+    return np.clip(values, 0., 1.)
 
 
 def initial_fraction(mesh, tank):
-    """Intersect each cell with the XY fill profile extended through the tank depth."""
+    """Intersect native rectangular cells with the submitted liquid region."""
     points = mesh.points[mesh.cells]
+    lower, upper = points.min(axis=1), points.max(axis=1)
+    if drop := tank.initial_drop:
+        return spherical_fraction(lower, upper, np.asarray(drop["center_m"]), drop["radius_m"])
     origin = mesh.points.min(axis=0)[:2]
     ends = origin + (tank.liquid_width, tank.liquid_height)
-    lower, upper = points.min(axis=1)[:, :2], points.max(axis=1)[:, :2]
-    overlap = np.clip((ends-lower)/(upper-lower), 0., 1.)
+    overlap = np.clip((ends-lower[:, :2])/(upper[:, :2]-lower[:, :2]), 0., 1.)
     return overlap.prod(axis=1)
 
 
@@ -122,7 +161,13 @@ def write_fields(folder, mesh, tank):
     alpha = initial_fraction(mesh, tank)
     # Hydrostatic column pressure, with the pressure datum at the opening
     # when present. The closed case uses the PIMPLE cell reference.
-    p_rgh = alpha*(tank.liquid_density-tank.gas_density)*tank.gravity*(mesh.points[:, 1].min()+tank.liquid_height)
+    if drop := tank.initial_drop:
+        level = drop["center_m"][1]
+        capillary = 2*tank.surface_tension/drop["radius_m"]
+    else:
+        level = mesh.points[:, 1].min()+tank.liquid_height
+        capillary = 0.
+    p_rgh = alpha*((tank.liquid_density-tank.gas_density)*tank.gravity*level+capillary)
     if vent:
         p_rgh += tank.vent_pressure_Pa + tank.gas_density*tank.gravity*mesh.points[:, 1].max()
     atmosphere = {

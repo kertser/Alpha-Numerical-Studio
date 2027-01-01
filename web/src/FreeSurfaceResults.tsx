@@ -8,11 +8,14 @@ import type { FieldSource } from './scene'
 type VentFlux = Partial<Record<`${'liquid' | 'gas'}_${'in' | 'out'}_m${2 | 3}_s`, number>>
 type PhaseSample = { time_s: number; liquid_area_m2?: number; liquid_volume_m3?: number
   centroid_m: [number, number] | [number, number, number]; native_sha256: string
-  column_depths_m?: number[]; vent_flux?: VentFlux }
+  column_depths_m?: number[]; vent_flux?: VentFlux; phase_pressure_difference_Pa?: number; peak_cell_speed_m_s?: number }
 
 export type TankReport = {
-  liquid_width: number
-  liquid_height: number
+  liquid_width?: number | null
+  liquid_height?: number | null
+  initial_drop?: { center_m: [number, number, number]; radius_m: number } | null
+  initial_drop_volume_m3?: number
+  capillary_reference_Pa?: number
   liquid_density: number
   liquid_viscosity: number
   gas_density: number
@@ -51,10 +54,14 @@ export function FreeSurfaceResults({ report, source, anchor, frame, show }: {
     const columns = ['Run', 'Revision', 'Artifact SHA-256', 'Mesh SHA-256', 'Time (s)',
       spatial ? 'Liquid volume (m^3)' : 'Liquid area (m^2)', 'Centroid X (m)', 'Centroid Y (m)',
       ...(spatial ? ['Centroid Z (m)'] : []), 'Native phase fraction SHA-256', 'History SHA-256']
+    if (report.initial_drop) columns.push('Initial drop radius (m)', 'Initial drop volume (m^3)',
+      'Phase pressure difference (Pa)', 'Laplace reference (Pa)', 'Peak cell speed (m/s)')
     if (vent) columns.push(spatial ? 'Top face' : 'Top edge', 'Atmospheric pressure (Pa)',
       ...fluxRows.map(([label]) => label + (spatial ? ' (m^3/s)' : ' (m^2/s)')), 'Vent flux SHA-256')
     const rows = report.samples.map(sample => [source.run, source.revision, source.artifact, source.mesh_hash,
       sample.time_s, size(sample), ...sample.centroid_m, sample.native_sha256, report.checksum,
+      ...(report.initial_drop ? [report.initial_drop.radius_m, report.initial_drop_volume_m3,
+        sample.phase_pressure_difference_Pa, report.capillary_reference_Pa, sample.peak_cell_speed_m_s] : []),
       ...(vent ? [report.vent_boundary, report.vent_pressure_Pa,
         ...fluxRows.map(([, phase, direction]) => rate(sample, phase, direction)), report.vent_source?.checksum] : [])])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
@@ -68,8 +75,15 @@ export function FreeSurfaceResults({ report, source, anchor, frame, show }: {
       [spatial ? 'Liquid volume' : 'Liquid volume per unit depth', describe(size(current)) + ' ' + measureUnit],
       ['Change from initial fill', describe(100*(size(current)/initial-1)) + '%'],
       ['Liquid centroid', current.centroid_m.map(describe).join(', ') + ' m'],
+      ['Initial drop radius', report.initial_drop ? describe(report.initial_drop.radius_m) + ' m' : ''],
+      ['Phase pressure difference', current.phase_pressure_difference_Pa === undefined
+        ? '' : describe(current.phase_pressure_difference_Pa) + ' Pa'],
+      ['Laplace reference', report.capillary_reference_Pa === undefined ? '' : describe(report.capillary_reference_Pa) + ' Pa'],
+      ['Peak cell speed', current.peak_cell_speed_m_s === undefined ? '' : describe(current.peak_cell_speed_m_s) + ' m/s'],
     ]} />
-    <small>Integrals use the native cell volume fractions. The surface plot uses a bounded nodal average.</small>
+    <small>Integrals use the native cell volume fractions. The surface plot uses a bounded nodal average.
+      {report.initial_drop && ' Pressure compares volume-weighted means for liquid fraction ≥ 0.95 and ≤ 0.05.'}
+      {report.capillary_reference_Pa !== undefined && ' For a static drop, residual cell speed indicates parasitic flow.'}</small>
     <div className="engineering-actions">
       <button type="button" onClick={() => show(index-1)} disabled={index === 0}>Show saved phase field</button>
       <button type="button" onClick={exportHistory}>Export phase history CSV</button>

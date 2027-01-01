@@ -5369,30 +5369,57 @@
             "le": 1000.0,
             "title": "Gravity"
           },
+          "initial_drop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SphericalLiquidFill"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "liquid_height": {
             "anyOf": [
               {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "gt": 0,
+                "le": 1000000.0
               },
               {
-                "type": "number"
+                "type": "null"
               }
             ],
-            "gt": 0,
-            "le": 1000000.0,
+            "default": null,
             "title": "Liquid Height"
           },
           "liquid_width": {
             "anyOf": [
               {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "gt": 0,
+                "le": 1000000.0
               },
               {
-                "type": "number"
+                "type": "null"
               }
             ],
-            "gt": 0,
-            "le": 1000000.0,
+            "default": null,
             "title": "Liquid Width"
           },
           "surface_tension": {
@@ -5410,8 +5437,6 @@
           }
         },
         "required": [
-          "liquid_width",
-          "liquid_height",
           "gas_density",
           "gas_viscosity",
           "surface_tension"
@@ -12302,6 +12327,48 @@
           "reference"
         ],
         "title": "SpectralInterval",
+        "type": "object"
+      },
+      "SphericalLiquidFill": {
+        "additionalProperties": false,
+        "properties": {
+          "center_m": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": -1000000000.0,
+              "le": 1000000000.0
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Center M",
+            "type": "array"
+          },
+          "radius_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "gt": 0,
+            "le": 1000000.0,
+            "title": "Radius M"
+          }
+        },
+        "required": [
+          "center_m",
+          "radius_m"
+        ],
+        "title": "SphericalLiquidFill",
         "type": "object"
       },
       "StaticExposure": {

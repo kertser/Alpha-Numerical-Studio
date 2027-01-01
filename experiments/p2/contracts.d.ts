@@ -767,8 +767,14 @@ export type Ny = number;
 export type GasDensity = number;
 export type GasViscosity = number;
 export type Gravity = number;
-export type LiquidHeight = number;
-export type LiquidWidth = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type CenterM = [number | number, number | number, number | number];
+export type RadiusM = number;
+export type LiquidHeight = number | null;
+export type LiquidWidth = number | null;
 export type SurfaceTension = number;
 export type Iterations2 = number | null;
 export type LinearIterations = number;
@@ -1312,7 +1318,7 @@ export type Spectrum = string;
 export type UseBandCentres = boolean;
 export type Plane = "xy" | "yz" | "zx";
 export type Plot1 = "polar" | "angle" | "distance";
-export type RadiusM = number;
+export type RadiusM1 = number;
 export type StartDeg = number;
 export type StopDeg = number;
 export type Tangential = true | null;
@@ -2270,9 +2276,14 @@ export interface FreeSurfaceTank {
   gas_density: GasDensity;
   gas_viscosity: GasViscosity;
   gravity?: Gravity;
-  liquid_height: LiquidHeight;
-  liquid_width: LiquidWidth;
+  initial_drop?: SphericalLiquidFill | null;
+  liquid_height?: LiquidHeight;
+  liquid_width?: LiquidWidth;
   surface_tension: SurfaceTension;
+}
+export interface SphericalLiquidFill {
+  center_m: CenterM;
+  radius_m: RadiusM;
 }
 export interface FoamNumerics {
   iterations?: Iterations2;
@@ -2903,7 +2914,7 @@ export interface ProfileAnalysis {
 export interface ProfileArc {
   plane: Plane;
   plot?: Plot1;
-  radius_m: RadiusM;
+  radius_m: RadiusM1;
   start_deg: StartDeg;
   stop_deg: StopDeg;
   tangential?: Tangential;

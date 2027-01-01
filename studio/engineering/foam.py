@@ -154,11 +154,13 @@ def issues(model, scope):
             yield "Use one axis-aligned rectangular tank for the free-surface study."
         else:
             bounds = domains[0]["bounds"]
-            width, height = (bounds[axis+3]-bounds[axis] for axis in (0, 1))
+            height = bounds[4]-bounds[1]
             top = next((face["number"] for face in boundaries if
                         all(abs(face["bounds"][i]-bounds[4]) <= height*1e-8 for i in (1, 4))), None)
-            if not 0 < tank["liquid_width"] <= width*(1+1e-10) or not 0 < tank["liquid_height"] < height:
-                yield "Set the initial liquid width and height inside the tank, with space for gas above the liquid."
+            if warning := vof.fill_diagnostic(np.asarray(bounds[:3]), np.asarray(bounds[3:]), dimensions,
+                                              tank.get("liquid_width"), tank.get("liquid_height"),
+                                              tank.get("initial_drop")):
+                yield warning
         other = [n for n in ph.children if n.enabled and n.meta.get("assignment") and n.selection.level == "boundary"
                  and (n.kind != "spf.wall" or n.get("cond", "noslip") != "noslip")]
         if other and (len(other) != 1 or top is None or other[0].kind != "spf.outlet"
@@ -391,14 +393,22 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
             require(math.isclose(row[measure_key], history[0][measure_key], rel_tol=1e-3), "phase-volume-drift")
         history.append(row)
         final = index == len(sol.frames)-1
-        if final or retain_cells:
-            output = path.parent
-            velocity = _read_field(str(output/"U"), 3, pm.n_cells)
+        output = path.parent
+        if final or retain_cells or tank.initial_drop:
             pressure = _read_field(str(output/"p"), 1, pm.n_cells)
+            velocity = _read_field(str(output/"U"), 3, pm.n_cells)
+            require(np.isfinite(pressure).all() and np.isfinite(velocity).all(), "invalid-foam-fields")
+            if tank.initial_drop:
+                row["peak_cell_speed_m_s"] = float(np.linalg.norm(velocity, axis=1).max())
+                liquid, gas = fraction >= .95, fraction <= .05
+                if liquid.any() and gas.any():
+                    liquid_pressure = np.average(pressure[liquid], weights=measure[liquid])
+                    gas_pressure = np.average(pressure[gas], weights=measure[gas])
+                    row["phase_pressure_difference_Pa"] = float(liquid_pressure-gas_pressure)
+        if final or retain_cells:
             density = _read_field(str(output/"rho"), 1, pm.n_cells)
             expected_density = tank.gas_density + fraction*(tank.liquid_density-tank.gas_density)
-            require(np.isfinite(pressure).all() and np.isfinite(velocity).all() and
-                    np.allclose(density, expected_density, rtol=1e-8, atol=1e-10), "invalid-foam-fields")
+            require(np.allclose(density, expected_density, rtol=1e-8, atol=1e-10), "invalid-foam-fields")
             cell_key = "spatial_hexahedra" if spatial else "hexahedra"
             geometry = dict(points_m=pm.points, centres_m=pm.cell_centres, **{cell_key: pm.cells}) if final else {}
             archive = Path(sol.folder)/("cells.npz" if final else cell_results.FRAME_NAME.format(frame=index))
@@ -422,6 +432,11 @@ def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
     if not retain_cells:
         cells["cell_history_issue"] = "archive-budget"
     report = dict(**configuration, dimension=sol.sdim, samples=history, column_grid=grid, checksum=digest(history))
+    if tank.initial_drop:
+        radius = tank.initial_drop["radius_m"]
+        report["initial_drop_volume_m3"] = 4*np.pi*radius**3/3
+        if tank.gravity == 0 and not vent_name:
+            report["capillary_reference_Pa"] = 2*tank.surface_tension/radius
     if vent_name:
         target = Path(sol.folder)/"vent-flux.npz"
         mixture, liquid = zip(*vent_data, strict=True)

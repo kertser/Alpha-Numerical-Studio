@@ -368,11 +368,15 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
             raise FoamRefusal("The free-surface study requires one fixed rectangular tank.")
         if any(ex.const(e, "Initial flow") != 0. for initial in P.init.values() for e in initial.values()):
             raise FoamRefusal("Start the two-phase tank from rest with the computed hydrostatic pressure.")
-        width, height = (np.ptp(layout.coords[axis])*geo.scale for axis in (0, 1))
+        lower = np.asarray([axis[0] for axis in layout.coords])*geo.scale
+        upper = np.asarray([axis[-1] for axis in layout.coords])*geo.scale
+        height = upper[1]-lower[1]
         P.tank = vof.Tank(P.rho, P.mu, **tank)
-        if (not 0 < P.tank.liquid_width <= width or not 0 < P.tank.liquid_height < height
-                or P.tank.gas_density >= P.rho):
-            raise FoamRefusal("Keep the initial liquid rectangle inside the tank with a lighter gas above it.")
+        if P.tank.gas_density >= P.rho:
+            raise FoamRefusal("Use a gas density below the liquid density.")
+        if warning := vof.fill_diagnostic(lower, upper, P.sdim, P.tank.liquid_width, P.tank.liquid_height,
+                                          P.tank.initial_drop):
+            raise FoamRefusal(warning)
         openings = [b for b, (kind, _) in P.bcs.items() if kind != "wall"]
         if openings:
             b = openings[0]

@@ -487,9 +487,15 @@ class FoamNumerics(Record):
     outer_correctors: Annotated[int, Field(ge=1, le=8)] | None = None
 
 
+class SphericalLiquidFill(Record):
+    center_m: Point3
+    radius_m: Annotated[Number, Field(gt=0, le=1e6)]
+
+
 class FreeSurfaceTank(Record):
-    liquid_width: Annotated[Number, Field(gt=0, le=1e6)]
-    liquid_height: Annotated[Number, Field(gt=0, le=1e6)]
+    liquid_width: Annotated[Number, Field(gt=0, le=1e6)] | None = None
+    liquid_height: Annotated[Number, Field(gt=0, le=1e6)] | None = None
+    initial_drop: SphericalLiquidFill | None = None
     gas_density: Annotated[Number, Field(gt=0, le=1e6)]
     gas_viscosity: Annotated[Number, Field(gt=0, le=1e6)]
     surface_tension: Annotated[Number, Field(ge=0, le=1e6)]

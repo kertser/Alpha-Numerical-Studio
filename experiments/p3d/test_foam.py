@@ -928,3 +928,56 @@ def test_foundation_conforming_spatial_flow_domains(tmp_path, version, transient
             np.testing.assert_array_equal(data['a_to_b_sign'], np.ones(len(faces), dtype=int))
             np.testing.assert_array_equal(data['domain_pairs'], [[exchange['a'], exchange['b']]])
             np.testing.assert_array_equal(data['pair_offsets'], [0, len(faces)])
+
+
+def test_foundation_spherical_capillary_drop(tmp_path):
+    from studio.engineering import foam
+
+    if '14' not in foam.choices():
+        pytest.skip('OpenFOAM Foundation 14 is not installed')
+    radius, tension = .012, .072
+    center = [.0203, .0192, .0211]
+    volume = 4*np.pi*radius**3/3
+    with Service.blank(tmp_path/'capillary-drop') as service:
+        a = Author(service)
+        a.edit('component', dimension='3D')
+        a.insert('block', w='40[mm]', d='40[mm]', h='40[mm]')
+        a.prepare()
+        a.interface('spf')
+        a.interface('time')
+        a.assign('material', [1], rho='1000[kg/m^3]', mu='1e-3[Pa*s]')
+        study = a.science()['study']
+        settings = dict(study=study, backend='openfoam', version='14', processes=2, cell_size_m=.00125,
+                        numerics=dict(linear_tolerance=1e-9, linear_iterations=500, pressure_correctors=3))
+        drop = dict(gas_density=1.2, gas_viscosity=1.8e-5, surface_tension=tension, gravity=0.)
+        a.edit('flow-backend', **settings, free_surface=dict(drop, initial_drop=dict(center_m=[.005,.02,.02], radius_m=radius)))
+        assert any('whole initial droplet' in line for line in a.science()['diagnostics'])
+        a.edit('flow-backend', **settings, free_surface=dict(drop, initial_drop=dict(center_m=center, radius_m=radius)))
+        a.edit('configure-time', study=study, interval='2[ms]', outputs=3, substeps=10, bdf='1')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        job = run_job(a, 'solve-foam', study=study)
+        result, source = job['result'], job['result']['source']
+        assert result['mesh']['elements'] == 32768
+        tank = result['foam']['tank']
+        assert tank['initial_drop_volume_m3'] == pytest.approx(volume)
+        assert tank['capillary_reference_Pa'] == pytest.approx(12.)
+        volumes = [row['liquid_volume_m3'] for row in tank['samples']]
+        drops = [row['phase_pressure_difference_Pa'] for row in tank['samples'][1:]]
+        speeds = [row['peak_cell_speed_m_s'] for row in tank['samples'][1:]]
+        print('capillary drop', volumes, drops, speeds)
+        assert volumes[0] == pytest.approx(volume, rel=.0005)
+        assert volumes[-1] == pytest.approx(volumes[0], rel=1e-6)
+        # Native VOF curvature retains a measurable bias on this grid.
+        np.testing.assert_allclose(drops, [12.]*3, rtol=.2, atol=0)
+        assert tank['samples'][-1]['centroid_m'] == pytest.approx(center, abs=5e-5)
+        blob = service.artifact(dict(version=1, project=service.project, run=job['run'], artifact=source['artifact']))
+        with zipfile.ZipFile(io.BytesIO(blob)) as archived:
+            raw = archived.read(next(name for name in archived.namelist() if name.endswith('/cells.npz')))
+        assert digest(raw) == result['foam']['cell_hash']
+        with np.load(io.BytesIO(raw)) as cell:
+            pressure, phase = cell['pressure_Pa'], cell['liquid_fraction']
+            native_jump = pressure[phase>=.95].mean()-pressure[phase<=.05].mean()
+            assert native_jump == pytest.approx(drops[-1], abs=1e-10)
+            assert np.linalg.norm(cell['velocity_m_s'], axis=1).max() == pytest.approx(speeds[-1])
+        assert max(speeds) < .25

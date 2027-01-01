@@ -9,9 +9,16 @@ export type FoamSettings = Pick<
 type FoamVersion = NonNullable<FlowBackend['version']>
 export type Closure = NonNullable<FlowBackend['turbulence']>['closure']
 export type FlowDraft = Record<string, string>
+const rectangularFillFields = [
+  ['liquid_width', 'Initial liquid width (m)'],
+  ['liquid_height', 'Initial liquid height (m)'],
+] as const
+const dropCenterFields = [
+  ['dropCenterX', 'Drop centre X (m)'],
+  ['dropCenterY', 'Drop centre Y (m)'],
+  ['dropCenterZ', 'Drop centre Z (m)'],
+] as const
 const tankFields = [
-  ['liquid_width', 'Initial liquid width (m)', ''],
-  ['liquid_height', 'Initial liquid height (m)', ''],
   ['gas_density', 'Gas density (kg/m³)', 1.2],
   ['gas_viscosity', 'Gas dynamic viscosity (Pa·s)', 1.8e-5],
   ['surface_tension', 'Surface tension (N/m)', .072],
@@ -259,6 +266,7 @@ export function FlowSettings({
   const tank = settings?.free_surface
   const tankAvailable = transient && !turbulence && (versions.includes('14') || !!tank)
   const freeSurface = tankAvailable && (draft?.freeSurface === undefined ? !!tank : draft.freeSurface === 'true')
+  const spherical = tetrahedral && (draft?.fillShape === undefined ? !!tank?.initial_drop : draft.fillShape === 'drop')
   const initial = (key: string, value: string | number) => draft?.[key] ?? value
   const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
   const version = (freeSurface ? '14' : initial('version', settings?.version ?? defaultVersion ?? '')) as FoamVersion | ''
@@ -281,7 +289,8 @@ export function FlowSettings({
         const optional = (key: string) => (data.get(key) ? read(key) : null)
         if (!modelAvailable) return fail('Select a flow model available in this Foundation version.')
         const free_surface: FlowBackend['free_surface'] = freeSurface ? {
-          liquid_width: read('liquid_width'), liquid_height: read('liquid_height'),
+          ...(spherical ? { initial_drop: { center_m: [read('dropCenterX'), read('dropCenterY'), read('dropCenterZ')], radius_m: read('dropRadius') } }
+            : { liquid_width: read('liquid_width'), liquid_height: read('liquid_height') }),
           gas_density: read('gas_density'), gas_viscosity: read('gas_viscosity'),
           surface_tension: read('surface_tension'), gravity: read('gravity'),
         } : null
@@ -341,9 +350,31 @@ export function FlowSettings({
           </select>
         </EngineeringField>}
         {freeSurface && <>
-          <small>Foundation 14. The material assignment supplies the liquid. The initial fill starts at
-            the lower-left corner.{tetrahedral && ' The fill spans the tank depth in Z.'} Use no-slip walls.
+          <small>Foundation 14. The material assignment supplies the liquid. Use no-slip walls.
             {' '}To vent the tank, add an Outlet with Pressure to the top {tetrahedral ? 'face' : 'edge'}.</small>
+          {tetrahedral && <EngineeringField label="Initial liquid region">
+            <select value={spherical ? 'drop' : 'rectangle'}
+              onChange={event => edit({ ...draft, fillShape: event.target.value })}>
+              <option value="rectangle">Rectangular fill</option>
+              <option value="drop">Spherical drop</option>
+            </select>
+          </EngineeringField>}
+          {spherical ? <>
+            {dropCenterFields.map(([key, label], index) => <EngineeringField key={key} label={label}>
+              <input name={key} type="number" step="any" required
+                defaultValue={initial(key, tank?.initial_drop?.center_m[index] ?? '')} />
+            </EngineeringField>)}
+            <EngineeringField label="Drop radius (m)">
+              <input name="dropRadius" type="number" step="any" required min={1e-12}
+                defaultValue={initial('dropRadius', tank?.initial_drop?.radius_m ?? '')} />
+            </EngineeringField>
+          </> : <>
+            <small>The initial fill starts at the lower-left corner.{tetrahedral && ' It spans the tank depth in Z.'}</small>
+            {rectangularFillFields.map(([key, label]) => <EngineeringField key={key} label={label}>
+              <input name={key} required type="number" step="any" min={1e-12}
+                defaultValue={initial(key, tank?.[key] ?? '')} />
+            </EngineeringField>)}
+          </>}
           {tankFields.map(([key, label, fallback]) => <EngineeringField key={key} label={label}>
             <input name={key} required type="number" step="any" min={key === 'gravity' || key === 'surface_tension' ? 0 : 1e-12}
               defaultValue={initial(key, tank?.[key] ?? fallback)} />

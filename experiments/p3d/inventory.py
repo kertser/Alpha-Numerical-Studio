@@ -529,6 +529,20 @@ def record_parallel_free_surface(rows):
                               "native cell and patch face histories agree with the archived results and SI exports.")
 
 
+def record_spherical_liquid_drop(rows):
+    for key in ("node:physics.spf", "node:study.time", "node:results", "register:L9",
+                "file:app/core/backends/openfoam/runner.py"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_spherical_capillary_drop"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-spherical-drop-study.png "
+                               "and p3d-spherical-drop-results.png and p3d-spherical-drop-cut.png")
+        row["limitation"] += (" A spherical initial liquid region can be placed inside a fixed spatial tank. "
+                              "The sealed native history gives the signed phase pressure difference, peak cell speed, "
+                              "and the Laplace reference for a zero-gravity closed tank. The 32-cubed control keeps "
+                              "liquid volume within 4e-9 relative and retains 16 to 18% pressure bias and parasitic "
+                              "currents. Accurate static capillary equilibrium and wetting are still open.")
+
+
 def record_hexahedral_volume(rows):
     row = rows["node:plot.volume"]
     row["scientific"] += " and experiments/p3d/test_plots.py::test_hexahedral_volume_samples_nodal_values_and_masks_the_gap"
@@ -3497,6 +3511,7 @@ def inventory(main, extended, baseline):
     record_structural_body_force(ledger["rows"])
     record_spatial_free_surface(ledger["rows"])
     record_parallel_free_surface(ledger["rows"])
+    record_spherical_liquid_drop(ledger["rows"])
     record_hexahedral_volume(ledger["rows"])
     record_conforming_openfoam_domains(ledger["rows"])
     record_species_conversion(ledger["rows"])
