@@ -586,7 +586,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
           (['dynamic_pressure', 'total_pressure'].includes(s.evaluation.field) &&
             (s.quantity.unit !== 'Pa' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
-          (['small_strain', 'green_strain'].includes(s.evaluation.field) &&
+          (['small_strain', 'green_strain', 'volume_ratio'].includes(s.evaluation.field) &&
             (s.quantity.unit !== '1' || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           (s.evaluation.field === 'ohmic_loss' && s.quantity.unit !== 'W/m^3') ||
           (s.evaluation.field === 'electrolyte_current' && s.quantity.unit !== 'A/m^2') ||

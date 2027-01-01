@@ -1116,6 +1116,11 @@ export function DatasetView({
             {field.components.length === 3 && ' Only in-plane values are available.'}
             {field.components.includes('Hoop') && ' X is radial and Y is axial.'}
           </p>}
+          {field.name === 'volume_ratio' && <p>
+            J = det(I + H), with H recovered from physical displacement on the reference mesh.
+            Values below one indicate local compression and values above one indicate expansion.
+            J ≤ 0 indicates a singular or inverted recovered gradient.
+          </p>}
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}

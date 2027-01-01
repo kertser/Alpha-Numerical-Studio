@@ -1,4 +1,4 @@
-"""Total strain measures computed on the undeformed mesh from physical displacements."""
+"""Deformation measures computed on the reference mesh from physical displacements."""
 
 import numpy as np
 
@@ -8,7 +8,9 @@ from .gradients import on_simplices
 FULL = ["xx", "yy", "zz", "xy", "yz", "xz"]
 PLANE = ["xx", "yy", "xy"]
 AXIAL = ["Radial", "Axial", "Hoop", "Radial–axial shear"]
-QUANTITIES = {"small_strain": ("solid.eps", "1", FULL), "green_strain": ("solid.E", "1", FULL)}
+VOLUME_RATIO = "volume_ratio"
+QUANTITIES = {"small_strain": ("solid.eps", "1", FULL), "green_strain": ("solid.E", "1", FULL),
+              VOLUME_RATIO: ("det(F)", "1", [])}
 LAYOUT = "Displacement gradient · Jacobian-weighted nodal recovery"
 
 
@@ -49,7 +51,13 @@ def recover(sol):
         gradient = axisymmetric_gradient(sol, u, gradient)
         if gradient is None:
             return {}
-    return measures(gradient, components(sol))
+    result = measures(gradient, components(sol))
+    if getattr(sol, "finite_volume_kinematics", False):
+        with np.errstate(over="ignore", invalid="ignore"):
+            ratio = np.linalg.det(np.eye(gradient.shape[1]) + gradient)
+        if np.isfinite(ratio).all():
+            result[VOLUME_RATIO] = ratio
+    return result
 
 
 def measures(gradient, names):

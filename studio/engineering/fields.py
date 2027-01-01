@@ -99,7 +99,7 @@ def validate(record, array, count):
         require(native_layout == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
         require(native_layout == strain.LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
-        if record["dimension"] == 2:
+        if components and record["dimension"] == 2:
             require(record["components"] in (strain.PLANE, strain.AXIAL), "field-mismatch")
             components = record["components"]
     shape = (count, len(components)) if components else (count,)
@@ -219,7 +219,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         recovered = strain.recover(sol)
         require(name in recovered and frame == 0, "field-mismatch")
         array = recovered[name]
-        components = strain.components(sol)
+        if components:
+            components = strain.components(sol)
         layout = strain.LAYOUT
     elif name in electric.QUANTITIES:
         recovered = electric.recover(sol, frame)
@@ -638,6 +639,11 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
+            lines = {line.strip() for line in deck.splitlines()}
+            sol.finite_volume_kinematics = (
+                {'Procedure = "ElasticSolve" "ElasticSolver"', "Large Deflection = Logical True"} <= lines
+                and "Plane Stress = Logical True" not in lines
+            )
         closed_buoyancy = "pressure_reference_m" in sol.meta and getattr(sol, "computed_convection", False)
         if (thermal_domains and sol.kind == "study.stationary" and (sol.physics_kinds == ("ht",) or closed_buoyancy)
                 and not sol.meta.get("thermal_contacts")
@@ -907,8 +913,8 @@ def transport_catalogue(result, blob, seal):
         displacement = next((f for f in result["fields"] if f["name"] == "displacement"), None)
         if displacement:
             for name, values in strain.recover(sol).items():
-                alias, unit, _ = POINT[name]
-                record = dict(displacement, name=name, alias=alias, components=strain.components(sol), unit=unit,
+                alias, unit, components = POINT[name]
+                record = dict(displacement, name=name, alias=alias, components=strain.components(sol) if components else [], unit=unit,
                               layout=strain.LAYOUT, hash=digest(values.astype("<f8").tobytes()))
                 validate(record, values, len(sol.topo.nodes))
                 records.append((record, summary(values, record)))
@@ -1178,7 +1184,7 @@ def quantity_names(record):
         return [LEVELS[key]]
     if key in plate.QUANTITIES and components:
         return plate.invariants(key) + components
-    if key in strain.QUANTITIES:
+    if key in strain.QUANTITIES and components:
         return strain.invariants(components) + components
     if key == "stress":
         return STRESS_MEASURES + components
@@ -1225,7 +1231,7 @@ def nodal_columns(record, values, xyz):
         derived[LEVELS[record["name"]]] = columns.pop(record["name"])
     elif record["name"] in plate.QUANTITIES and names:
         derived = plate.invariants(record["name"], values)
-    elif record["name"] in strain.QUANTITIES:
+    elif record["name"] in strain.QUANTITIES and names:
         derived = strain.invariants(names, values)
     elif record["name"] == "stress":
         if record["dimension"] == 2:
@@ -1514,6 +1520,10 @@ def nodal_method(derived, field):
         return ("Isotropic Smitc bending from nodal rotation gradients. Tensor curvature sym(∇θ). "
                 "Moment per width M = −∫zσ dz. Top at +h/2. Excludes transverse shear. "
                 "Check convergence near clamps and corners.")
+    if field == strain.VOLUME_RATIO:
+        return ("Signed local volume ratio J = det(I + H), with H recovered from the archived physical "
+                "displacement on the reference mesh. Plane strain keeps the thickness stretch at one. "
+                "Axisymmetry includes hoop stretch. J ≤ 0 indicates a singular or inverted recovered gradient.")
     if field in strain.QUANTITIES:
         measure = "Infinitesimal" if field == "small_strain" else "Green–Lagrange"
         return (measure+" total strain from the recovered displacement gradient on the reference mesh. "

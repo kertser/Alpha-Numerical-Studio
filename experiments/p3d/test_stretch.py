@@ -43,6 +43,11 @@ def test_stretch(tmp_path):
             for field, value in (("small_strain", extension), ("green_strain", extension + extension**2/2)):
                 for bound in ("minimum", "maximum"):
                     assert saved["statistics"][field]["xx"][bound] == pytest.approx(value, abs=2e-6)
+            if theory == "finite-deformation":
+                extrema = saved["statistics"]["volume_ratio"]["volume_ratio"]
+                assert [extrema[bound] for bound in ("minimum", "maximum")] == pytest.approx([1+extension]*2, abs=2e-6)
+            else:
+                assert "volume_ratio" not in saved["statistics"]
 
 
 @pytest.mark.parametrize("kinematics", ["finite-plane-strain", "finite-plane-stress", "finite-axisymmetric"])
@@ -110,6 +115,11 @@ def test_finite_extension_of_constrained_section(tmp_path, kinematics):
         bounds = result["statistics"]["green_strain"]["Axial" if revolved else "xx"]
         for bound in ("minimum", "maximum"):
             assert bounds[bound] == pytest.approx(strain, abs=2e-6)
+        if plane_stress:
+            assert "volume_ratio" not in result["statistics"]
+        else:
+            extrema = result["statistics"]["volume_ratio"]["volume_ratio"]
+            assert [extrema[bound] for bound in ("minimum", "maximum")] == pytest.approx([stretch]*2, abs=2e-6)
         normal_stress = result["statistics"]["stress"]["Axial" if revolved else "xx"]
         for bound in ("minimum", "maximum"):
             assert normal_stress[bound] == pytest.approx(traction, rel=1e-8)
@@ -122,7 +132,7 @@ def test_finite_extension_of_constrained_section(tmp_path, kinematics):
 ])
 def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics, increments):
     import numpy as np
-    from studio.engineering.fields import solution_archive
+    from studio.engineering.fields import field_record, solution_archive
 
     revolved = kinematics == "finite-axisymmetric"
     planar = kinematics == "finite-plane-strain"
@@ -203,6 +213,10 @@ def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics, increme
             coordinates = sol.topo.nodes*sol.scale
             displacement = sol.arrays(0)["displacement"]
             np.testing.assert_allclose(displacement, coordinates*(stretches-1), atol=2e-8, rtol=0)
+            record, ratio = field_record(sol, "volume_ratio", info["component"], with_array=True)
+            assert record == next(field for field in result["fields"] if field["name"] == "volume_ratio")
+            assert record["unit"] == "1" and not record["components"]
+            np.testing.assert_allclose(ratio, jacobian, atol=2e-6, rtol=0)
         labels = ("Radial", "Axial", "Hoop") if revolved else ("xx", "yy", "zz")
         for i, label in enumerate(labels):
             stress = result["statistics"]["stress"][label]

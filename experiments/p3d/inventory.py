@@ -783,6 +783,18 @@ def record_finite_load_continuation(rows):
                               "Adaptive increments and path-dependent material histories remain open.")
 
 
+def record_finite_volume_ratio(rows):
+    for key in ("node:physics.solid", "node:study.stationary", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/strain.py", "studio/engineering/fields.py", "web/src/Dataset.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_stretch.py"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-finite-volume-ratio.png"
+        row["limitation"] += (" Archived stationary finite 3D, plane-strain and axisymmetric simplex solids expose "
+                              "the recovered local volume ratio from physical displacement. Full thickness "
+                              "kinematics for plane stress and multi-domain volume ratios remain open.")
+
+
 def record_paired_electrical_contact(rows):
     for key in ("node:pair.identity", "node:geom.finalize", "node:physics.ec", "node:results.derived"):
         row = rows[key]
@@ -3616,6 +3628,7 @@ def inventory(main, extended, baseline):
     record_paired_electrical_contact(ledger["rows"])
     record_electrical_contact_power(ledger["rows"])
     record_paired_joule_heating(ledger["rows"])
+    record_finite_volume_ratio(ledger["rows"])
     return ledger
 
 

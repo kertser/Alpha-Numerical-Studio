@@ -73,6 +73,7 @@ const catalogue = new Map<string, Description>([
   ['concentration_c2', ['Concentration · c2', 'c2', 'second dissolved species solute']],
   ['small_strain', ['Infinitesimal strain', 'ε', 'small linear total strain principal hoop shear deformation']],
   ['green_strain', ['Green–Lagrange strain', 'E', 'finite total strain principal hoop shear deformation']],
+  ['volume_ratio', ['Local volume ratio', 'det(F)', 'jacobian volumetric compression expansion dilatation finite deformation']],
   ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],
   ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
   ['mode_shape', ['Mode shape', 'solid.u_vec', 'eigenmode']],
