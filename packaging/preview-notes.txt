@@ -1,4 +1,4 @@
-Solve a stationary solid electrode and electrolyte across a conforming 3D STEP interface. Inspect each phase’s potential, current density and signed current on the common face.
+Solve a stationary solid electrode and electrolyte across a conforming 3D STEP interface. Inspect each phase’s potential, current density and signed current on the common face. Couple both phases and interfacial activation losses to heat transfer and check the generated heat against the cooling reaction.
 
 Solve stationary and transient surface-to-surface thermal radiation in a closed 3D enclosure. The vacuum capsule lesson compares coating temperatures and the cooling reaction with the concentric-sphere reference. Open the cooling-rate history from any saved output.
 

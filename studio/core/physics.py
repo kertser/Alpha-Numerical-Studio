@@ -268,8 +268,10 @@ def _ht_solvers(ph, ctx):
     mp = ctx.comp.child("multiphysics")
     coupling = mp.child("mp.nitf") if mp and mp.enabled else None
     joule = mp.child("mp.jh") if mp and mp.enabled else None
+    electrochemical = mp.child("mp.ech") if mp and mp.enabled else None
     if (coupling and coupling.enabled and coupling.meta.get("conjugate")
-            or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1):
+            or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1
+            or electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")):
         s["Calculate Loads"] = True
     if any(node.enabled and node.kind == "ht.enclosure" for node in ph.children):
         s.update({"Procedure": ("HeatSolveVec", "HeatSolver"), "Calculate Loads": True,
@@ -816,12 +818,12 @@ def cd_ech_active(model) -> bool:
 
 def cd_es_heat(n) -> str | None:
     """Irreversible activation overpotential boundary heat flux q_s = sum_k i_k(eta_k) * eta_k (W/m^2) on an
-    Electrode Surface, or None for a primary (equilibrium) electrode where eta = 0."""
+    external or internal electrode surface, or None for a primary electrode at equilibrium."""
     ph = n.parent
     if ph is None or ph.get("dist", "secondary") == "primary" or n.get("kin", "bv") == "primary":
         return None
     i0, _di0 = cd_kinetics(n)
-    eta0 = cd_eta(n)
+    eta0 = f"(phis-({n.get('Eeq', '0[V]')})-phil)" if n.kind == "cd.ies" else cd_eta(n)
     terms = [f"(({sub_eta(i0, eta0)})*({eta0}))"]
     for r in cd_er_children(n):
         ir, _dir = cd_kinetics(r)
@@ -1355,6 +1357,10 @@ def _cd_solvers(ph, ctx):
                   "Flux Variable": "phis", "Flux Coefficient": cond_s,
                   **projection_linsys(ctx), "Exec Solver": "After Timestep", "__post__": True,
                   "__domains__": elec_doms}
+        coupling = ctx.model.component.child("multiphysics")
+        heating = coupling and coupling.child("mp.ech")
+        if cd_ech_active(ctx.model) and heating.get("solid_heat"):
+            flux_s.update({"Calculate Grad": True, "Exec Solver": "Always"})
         # Solve phis first so Current Distribution sees the applied electrode potential on SS iteration 1
         out = [es_s, flux_s, s, flux]
     return out
@@ -2499,25 +2505,26 @@ def coupling(kind, title, prefix, requires, fn_by_section, description, equation
 
 
 def _mp_ech_bf(n, ctx, d):
-    # The electrolyte flux is undefined in metal, including shared trace nodes
-    # when integrated from the metal side of an interface.
+    # Use the gradient and current of the phase owning this element.
     ph = ctx.model.component.child("physics.cd")
-    if _cd_has_electrode(ph) and d in _cd_electrode_domains(ph, ctx):
+    solid = _cd_has_electrode(ph) and d in _cd_electrode_domains(ph, ctx)
+    if solid and not n.get("solid_heat"):
         return {}
-    comps = "xyz"[:ctx.sdim]
-    terms = "+".join(f"phil_flux_{c}*dphild{c}" for c in comps)
+    variable = "phis" if solid else "phil"
+    terms = "+".join(f"{variable}_flux_{c}*d{variable}d{c}" for c in "xyz"[:ctx.sdim])
     return {"Volumetric Heat Source": ctx.value(f"-({terms})")}
 
 
 coupling("mp.ech", "Electrochemical Heating", "ech", ("cd", "ht"),
          {"bodyforce": _mp_ech_bf},
-         "Electrolyte Joule heating and optional electrode overpotential boundary heating act as heat sources in "
-         "Heat Transfer.",
+         "Electrolyte Joule heating, optional solid electrode Joule heating and irreversible activation heat "
+         "supply the temperature solve.",
          r"$Q_l = -\mathbf{i}_l\cdot\nabla\phi_l = \sigma_l|\nabla\phi_l|^2,\quad q_s = i_{loc}\,\eta$",
          props=[Prop("bnd_heat", "Include electrode boundary heat source (i_loc · η)", "bool", True,
                      section="Heat Source",
                      tip="Adds irreversible activation overpotential heat flux q_s = i_loc * eta on active Electrode "
-                         "Surface boundaries (zero for primary electrodes)")])
+                         "Surface boundaries (zero for primary electrodes)"),
+                Prop("solid_heat", "Include solid electrode Joule heat", "bool", False, section="Heat Source")])
 
 coupling("mp.jh", "Electromagnetic Heating", "emh", ("ec", "ht"),
          {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},

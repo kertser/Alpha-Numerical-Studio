@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-358 partial and 424 pending entries include discovery leads. Function-level
+366 partially qualified and 420 migration-pending entries include discovery leads. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -1374,7 +1374,13 @@ The Project path switch overlays the sampled path and current point on the match
 
 Stationary Current Distribution solves separate potentials on the metal and electrolyte of a conforming two-body STEP assembly. Assign Internal Electrode Surface to the full common interface. Both phase current densities use the original Elmer nodal vectors. Results keeps the phase selection through plots, sections, samples and boundary integration. Positive outward current is measured from the phase selected, so a shared face has opposite signs for the two phases.
 
-For the 0.3 V, 70 mm² Butler–Volmer cell, Elmer reported 10.85864747 mA on the internal face. The independent series resistance and kinetics equations give 10.85864748 mA. Both terminal reactions match the shared current, and both spatial potential profiles meet a 0.2 µV absolute tolerance. The two outward integrations on the same archived face give +10.85864749 and −10.85864747 mA. [Chromium Results](design-review/spatial-step-electrode.png) reopened the solved solid current and its interface integration. The qualified 3D route is stationary with one solid and one electrolyte. Coupled heating was qualified previously only for the planar pair.
+For the 0.3 V, 70 mm² Butler–Volmer cell, Elmer reported 10.85864747 mA on the internal face. The independent series resistance and kinetics equations give 10.85864748 mA. Both terminal reactions match the shared current, and both spatial potential profiles meet a 0.2 µV absolute tolerance. The two outward integrations on the same archived face give +10.85864749 and −10.85864747 mA. [Chromium Results](design-review/spatial-step-electrode.png) reopened the solved solid current and its interface integration. The qualified 3D route is stationary with one solid and one electrolyte.
+
+### Full electrochemical heating in a conforming electrode stack
+
+The stack heating option uses each phase's electric current and potential gradient for bulk Joule heating. The interface adds irreversible activation heat from the current density and overpotential. Both phases share a continuous temperature on the conforming mesh. The damped outer iteration appears in Study and remains editable. The scope is stationary, Cartesian, with constant electrical conductivity and linear or Butler–Volmer interface kinetics without a resistive film or thermal feedback into kinetics.
+
+The heated STEP control reused the mesh of the 0.3 V electrical solution. The solid and electrolyte produce 1.684432 and 0.421108 mW. Interface activation contributes 1.152055 mW. Their sum, 3.257594 mW, matches both electrical input and native heat removal at the two 293.15 K clamps. The peak temperature is 293.176248 K. The largest nodal difference from the independent piecewise conduction solution with the interface flux jump is below 10⁻⁸ K. [Results](design-review/spatial-heated-stack.png) shows all three heat sources and the native cooling reaction on the original archived revision.
 
 ### Stationary electrochemical heating in revolved electrolytes
 

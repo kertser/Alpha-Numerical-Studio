@@ -36,7 +36,7 @@ ROUTES = {
     "cd": Route("Primary and secondary current distribution", ("sigma",),
                 ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.pot", "cd.es", "cd.ncd", "cd.sym"), ("phil",),
                 "experiments/p3d/test_electrodes.py",
-                "Single electrolyte or one solid electrode coupled to one electrolyte in stationary Cartesian studies. Planar two-domain heating includes electrolyte Joule losses."),
+                "Single electrolyte or one solid electrode coupled to one electrolyte in stationary Cartesian studies. Full stack heating adds both phases’ Joule losses and interface activation."),
     "pde": Route("Scalar coefficient form", (), ("pde.dir", "pde.flux"), ("u",),
                  "experiments/p3d/test_pde.py",
                  "Dimensionless u, SI diffusion, absorption, source and convection. One domain."),

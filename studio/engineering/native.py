@@ -502,9 +502,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
+        coupling = model.component.child("multiphysics")
+        electrochemical = coupling and coupling.child("mp.ech")
+        heated_stack = electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")
         if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
-        if enclosure or contacts or science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
+        if (enclosure or contacts or science.conjugate_heat(model.component)
+                or ("ec" in physics or heated_stack) and sol.sdim == 3 and len(mesh.bulk) > 1):
             # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children
                             if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")
@@ -754,6 +758,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         from studio.core.physics import _cd_backend
         ph = model.component.child("physics.cd")
         bind_results(model, sol, mesh.geometry)
+        if "ht" in physics and heated_stack:
+            interfaces = [node for node in ph.children if node.enabled and node.kind == "cd.ies"
+                          and node.meta.get("assignment")]
+            extra["electrochemical_heat"] = thermal.electrochemical_stack_heat(sol, interfaces)
         extra["electrolyte_backend"] = _cd_backend(ph)
         extra["electrode_geometry"] = model.component.get("sdim")
         extra["electrodes"] = []

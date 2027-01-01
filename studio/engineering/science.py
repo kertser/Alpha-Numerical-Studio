@@ -100,7 +100,7 @@ VARIANTS = {
     "cd.es": {"primary": PROPS["cd.es"], "linear": KINETIC, "bv": KINETIC,
               "lim": KINETIC + ("ilim",), "tafel_a": PROPS["cd.es"] + ("i0", "Aa"),
               "tafel_c": PROPS["cd.es"] + ("i0", "Ac")},
-    "mp.ech": {"activation": (), "electrolyte": ()},
+    "mp.ech": {"activation": (), "electrolyte": (), "stack": ()},
     "mp.nitf": {"forced": (), "conjugate": (), "boussinesq": ("Tref",)},
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
@@ -180,6 +180,8 @@ def variant_of(node):
             return "film_"+node.get("kin")
         return {"current": "current_", "avg_current": "avg_"}.get(node.get("control"), "") + node.get("kin", "bv")
     if node.kind == "mp.ech":
+        if node.get("solid_heat"):
+            return "stack"
         return "activation" if node.get("bnd_heat", True) else "electrolyte"
     if node.kind == "mp.nitf":
         if node.meta.get("conjugate"):
@@ -478,7 +480,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         elif kind == "tds.esc":
             labels = dict(faraday="Faraday flux", nernst="Faraday flux · linearized Nernst feedback")
         elif kind == "mp.ech":
-            labels = dict(activation="Electrolyte and electrode activation", electrolyte="Electrolyte only")
+            labels = dict(activation="Electrolyte and electrode activation", electrolyte="Electrolyte only",
+                          stack="Electrode, electrolyte and interface activation")
         elif kind == "mp.nitf":
             labels = dict(forced="Computed convection", conjugate="Conjugate heat transfer",
                           boussinesq="Boussinesq buoyancy · gravity −Z")
@@ -549,6 +552,11 @@ def imported_elmer_study(model, scope):
         coupling = conjugate_heat(component)
         return (step.kind in ("study.stationary", "study.time") and bool(coupling and coupling.enabled)
                 and not turbulent(component) and len(scope["entities"]["domain"]) > 1)
+    if kinds == {"physics.cd", "physics.ht"}:
+        coupling = component.child("multiphysics")
+        heating = coupling and coupling.child("mp.ech")
+        return (step.kind == "study.stationary" and len(scope["entities"]["domain"]) == 2
+                and bool(heating and heating.enabled and heating.get("solid_heat")))
     if kinds in ({"physics.ec", "physics.ht"}, {"physics.solid", "physics.ht"}):
         if component.child("physics.ht").child("ht.fluid"):
             return False
@@ -1509,7 +1517,7 @@ def assign(state, model, scope, change, node):
         node = parent.child(kind)
         if kind == "mp.ech":
             require(change.variant, "missing-variant")
-            node.props["bnd_heat"] = change.variant == "activation"
+            node.props.update(bnd_heat=change.variant in ("activation", "stack"), solid_heat=change.variant == "stack")
         if kind == "mp.nitf":
             require(change.variant, "missing-variant")
             node.props["buoy"] = change.variant == "boussinesq"
@@ -1696,6 +1704,10 @@ def stationary_coupling(model):
     if not stack and not any(n.enabled and n.kind in COUPLINGS for n in comp.walk()):
         return None
     minimum = 60 if stack else 2
+    coupling = comp.child("multiphysics")
+    heating = coupling and coupling.child("mp.ech")
+    if stack and heating and heating.enabled and heating.get("solid_heat") and not step.meta.get("coupling_set"):
+        return dict(minimum=minimum, iterations=120, tolerance=1e-9, relaxation=.35)
     return dict(minimum=minimum, iterations=max(minimum, int(step.get("coupling", 30))),
                 tolerance=float(step.get("coupling_tol", "1e-6")) if not stack or step.meta.get("coupling_set") else 1e-9,
                 relaxation=float(step.get("coupling_relax", "1")))
@@ -3130,13 +3142,18 @@ def issues(state, model, refs=None):
                     or not (study and study.child("study.stationary"))
                     or comp.child("physics.tds") or kinds.intersection(("cd.es", "cd.source"))):
                 problems.append("Use stationary Cartesian Current Distribution with two domains and no external electrode surface or volume source.")
-            if heating and comp.child("multiphysics"):
-                if dimension == "3D":
-                    problems.append("Use planar Current Distribution for a solid electrode with Electrochemical Heating.")
-                if comp.child("multiphysics").child("mp.ech").get("bnd_heat", True):
-                    problems.append("Select electrolyte heating only. Internal activation and solid losses are unsupported.")
-                if "cd.encd" in kinds or any(n.get("film_on") for n in comp.walk() if n.kind == "cd.ies"):
-                    problems.append("Use a solid voltage or ground without a film for electrolyte heating.")
+            if heating and (couplings := comp.child("multiphysics")) and (heat := couplings.child("mp.ech")):
+                stack_heat = heat.get("solid_heat", False)
+                interfaces = [n for n in comp.walk() if n.kind == "cd.ies" and n.enabled and n.meta.get("assignment")]
+                if dimension == "3D" and not stack_heat:
+                    problems.append("Select Electrode, electrolyte and interface activation for the 3D heated stack.")
+                if not stack_heat and heat.get("bnd_heat", True):
+                    problems.append("Select electrolyte heating only or enable the full stack including interface activation.")
+                if "cd.encd" in kinds or any(n.get("film_on") for n in interfaces):
+                    problems.append("Use a solid voltage or ground and an interface without a film for stack heating.")
+                if stack_heat and (comp.child("physics.cd").get("dist") == "primary"
+                                   or any(n.get("kin") not in ("linear", "bv") for n in interfaces)):
+                    problems.append("Use secondary Current Distribution and linear or Butler–Volmer interface kinetics for full stack heating.")
             if len(electrodes) != 1 or len(electrodes[0].selection.entities) != 1:
                 problems.append("Select exactly one solid electrode domain.")
             else:
@@ -3179,6 +3196,10 @@ def issues(state, model, refs=None):
                 problems.append("Use a planar electrolyte without other current sources for electrode motion.")
         if controls and heating:
             problems.append("Use potential-controlled electrodes for electrochemical heating.")
+        if heating and comp.child("multiphysics"):
+            heat = comp.child("multiphysics").child("mp.ech")
+            if heat and heat.get("solid_heat", False) and not kinds.intersection(SOLID_ELECTRODE):
+                problems.append("Assign a solid Electrode and Internal Electrode Surface for full stack heating.")
         if heating and "ht.source" in kinds:
             problems.append("Remove the competing volumetric source before adding electrochemical heating.")
         if heating and comp.child("multiphysics") and comp.child("multiphysics").child("mp.ech").get("bnd_heat", True):

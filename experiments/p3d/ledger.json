@@ -28514,7 +28514,7 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Electrochemical Heating",
-   "scientific": "experiments/p3d/test_ech.py, experiments/p3d/test_stack.py::test_stack_heating, experiments/p3d/test_engineering_tutorials.py::test_sleeve_cell",
+   "scientific": "experiments/p3d/test_ech.py, experiments/p3d/test_stack.py::test_stack_heating and experiments/p3d/test_stack.py::test_spatial_step_electrode, experiments/p3d/test_engineering_tutorials.py::test_sleeve_cell",
    "interaction": "web/qualify-authoring.mjs PROJECT ech or heated-stack and experiments/p3d/design-review/sleeve-cell.png",
    "implementation": [
     "studio/core/physics.py",
@@ -28529,7 +28529,7 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar and revolved Butler–Volmer cells with optional activation heat. Radial conduction verified for concentric electrodes. No competing volumetric source. Temperature-dependent feedback remains open. Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
+   "limitation": "Stationary single electrolyte with constant conductivity and potential control. Planar and revolved Butler–Volmer cells with optional activation heat. Radial conduction verified for concentric electrodes. No competing volumetric source. Temperature-dependent feedback remains open. The planar electrolyte-only option remains available. The full stationary Cartesian stack adds both phase Joule losses and interface activation heat. The 3D STEP benchmark closes the generated heat against the prescribed-temperature reactions. Linear or Butler–Volmer kinetics without films."
   },
   "node:optics.medium": {
    "extended": {

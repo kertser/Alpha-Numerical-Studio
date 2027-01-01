@@ -547,6 +547,7 @@ export type Variant =
       | "expr"
       | "electrolyte"
       | "activation"
+      | "stack"
       | "mirror"
       | "diffuse"
       | "absorber"

@@ -237,6 +237,8 @@ class SifContext:
              # derived fields other solvers provide (only written into the .sif where an expression uses them)
              "phil_flux_x": "phil Flux 1", "phil_flux_y": "phil Flux 2", "phil_flux_z": "phil Flux 3",
              "dphildx": "phil Grad 1", "dphildy": "phil Grad 2", "dphildz": "phil Grad 3",
+             "phis_flux_x": "phis Flux 1", "phis_flux_y": "phis Flux 2", "phis_flux_z": "phis Flux 3",
+             "dphisdx": "phis Grad 1", "dphisdy": "phis Grad 2", "dphisdz": "phis Grad 3",
              "u_spf_x": "Velocity 1", "u_spf_y": "Velocity 2", "u_spf_z": "Velocity 3"}
         if self.axi:
             f.update({"r": "Coordinate 1", "z": "Coordinate 2"})
@@ -837,6 +839,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                         _merge(target[d], fn(f, ctx, d), owners.setdefault((sec, d), {}), ph, f"domain {d}")
     # multiphysics couplings
     electrode_heat = False
+    internal_electrode_heat = False
     active_ids = {physics_def(p.kind).id for p in ctx.active}
     for c in (mp.children if mp and mp.enabled else []):
         if not c.enabled or c.kind not in COUPLINGS:
@@ -847,6 +850,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             continue
         if c.kind == "mp.ech":
             electrode_heat = c.get("bnd_heat", True)
+            internal_electrode_heat = electrode_heat and c.get("solid_heat", False)
         for d in _entities(ctx, c, "domain"):
             for sec, fn in cp["sections"].items():
                 target = {"material": mat, "bodyforce": bf, "ic": ic, "equation": eqx}[sec]
@@ -891,7 +895,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         ctx._current_physics = active["ht"]
         shared = phys_bnds[active["ht"].tag] & phys_bnds[active["cd"].tag]
         for f in _features(active["cd"], "boundary"):
-            if f.kind == "cd.es" and (expr := cd_es_heat(f)):
+            if (f.kind == "cd.es" or f.kind == "cd.ies" and internal_electrode_heat) and (expr := cd_es_heat(f)):
                 for b in _entities(ctx, f, "boundary", shared):
                     if b in shared and "Temperature" not in bc[b]:
                         if "Heat Flux" in bc[b]:

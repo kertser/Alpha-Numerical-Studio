@@ -751,6 +751,7 @@
                   "expr",
                   "electrolyte",
                   "activation",
+                  "stack",
                   "mirror",
                   "diffuse",
                   "absorber",

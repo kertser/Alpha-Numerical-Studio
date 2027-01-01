@@ -2733,7 +2733,11 @@ def inventory(main, extended, baseline):
     heating = ledger["rows"]["node:mp.ech"]
     heating["scientific"] += ", experiments/p3d/test_stack.py::test_stack_heating"
     heating["interaction"] += " or heated-stack"
-    heating["limitation"] += " Two-domain planar stack with electrolyte Joule losses only. No metal or internal activation heat. BV control uses nonlinear tolerance 1e-11."
+    heating["scientific"] += " and experiments/p3d/test_stack.py::test_spatial_step_electrode"
+    heating["interaction"] += " and experiments/p3d/design-review/spatial-heated-stack.png"
+    heating["limitation"] += (" The planar electrolyte-only option remains available. The full stationary Cartesian stack "
+                              "adds both phase Joule losses and interface activation heat. The 3D STEP benchmark closes the "
+                              "generated heat against the prescribed-temperature reactions. Linear or Butler–Volmer kinetics without films.")
     heating["implementation"].extend(["studio/engineering/native.py", "web/scene.py", "web/src/Science.tsx"])
     ledger["rows"]["node:mesh.mapped"].update(
         state="Partially qualified", ui="Mesh > Mapped and Mesh > Distribution",

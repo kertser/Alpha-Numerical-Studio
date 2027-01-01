@@ -146,6 +146,23 @@ def test_spatial_step_electrode(tmp_path):
         mesh = run_job(a, "generate-mesh", component=view["component"])
         run = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         verify_spatial_step_electrode(a, run, bottom, top, shared)
+        materials = {tuple(row["selection"]["entities"]): row["node"]
+                     for row in view["rows"] if row["kind"] == "material"}
+        a.interface("ht")
+        a.interface("mp.ech")
+        for face, sigma in ((bottom, "1[S/m]"), (top, "20[S/m]")):
+            domains = face["up"]
+            a.assign("material", domains, node=materials[tuple(domains)], sigma=sigma,
+                     k="1[W/(m*K)]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        a.assign("ht.temperature", [bottom["number"], top["number"]], T0="293.15[K]")
+        a.edit("assign", kind="mp.ech", variant="stack", build=a.shape["build"], fields={})
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["mesh"] == mesh["run"]
+        assert view["coupling"] == dict(minimum=60, iterations=120, tolerance=1e-9, relaxation=.35)
+        a.edit("configure-solver", study=view["study"], interface="cd", nonlinear=1e-11)
+        heated = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        verify_spatial_heated_stack(a, heated, shared["measure"])
 
 
 def verify_spatial_step_electrode(a, run, bottom, top, shared):
@@ -203,6 +220,42 @@ def verify_spatial_step_electrode(a, run, bottom, top, shared):
         assert xyz[:, 2].min() == pytest.approx(-.001 if sign > 0 else 0.)
         assert xyz[:, 2].max() == pytest.approx(0. if sign > 0 else .005)
     print("Three-dimensional electrode current", interface["current_A"], "reference", current)
+
+
+def verify_spatial_heated_stack(a, run, area):
+    from studio.engineering.fields import solution_archive
+
+    result = run["result"]
+    assert result["convergence"] == "converged"
+    current = result["electrodes"][0]["current_A"]
+    density = current/area
+    metal_span, liquid_span = .001, .005
+    length = metal_span + liquid_span
+    solid_joule, liquid_joule = density**2, density**2/20
+    overpotential = 2/f*math.asinh(density/40)
+    surface_heat = density*overpotential
+    expected_heat = area*(solid_joule*metal_span+liquid_joule*liquid_span+surface_heat)
+    assert expected_heat == pytest.approx(.3*current, rel=1e-6)
+    assert result["thermal_reaction"]["outward_W"] == pytest.approx(expected_heat, rel=1e-4)
+    budget = result["electrochemical_heat"]
+    assert budget["unit"] == "W"
+    for key, reference in (("electrode", solid_joule*metal_span), ("electrolyte", liquid_joule*liquid_span),
+                           ("activation", surface_heat)):
+        assert budget[key] == pytest.approx(reference*area, rel=1e-5)
+    assert budget["generated"] == pytest.approx(expected_heat, rel=1e-5)
+    source = result["source"]
+    blob = a.s.artifact(dict(version=1, project=a.s.project, run=run["run"], artifact=source["artifact"]))
+    with solution_archive(blob, source) as sol:
+        x = sol.topo.nodes[:, 2]*sol.scale + metal_span
+        beyond = np.maximum(0, x-metal_span)
+        # Continuous temperature with a negative slope jump of q_interface / k.
+        gradient = (.5*solid_joule*length**2+.5*(liquid_joule-solid_joule)*liquid_span**2
+                    + surface_heat*liquid_span)/length
+        expected = 293.15+gradient*x-.5*solid_joule*x**2-.5*(liquid_joule-solid_joule)*beyond**2-surface_heat*beyond
+        temperature = sol.evaluate("T", 0)
+        np.testing.assert_allclose(temperature, expected, rtol=0, atol=2e-4)
+    print("Stack heat balance", expected_heat, result["thermal_reaction"]["outward_W"],
+          "maximum temperature error", float(np.max(abs(temperature-expected))))
 
 
 def test_terminal_effect(tmp_path):

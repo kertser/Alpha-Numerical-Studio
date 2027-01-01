@@ -218,6 +218,41 @@ def enclosure_summary(sol, surfaces, inputs, frame=0):
     return rows
 
 
+def electrochemical_stack_heat(sol, surfaces):
+    """Integrate the irreversible bulk and interface heat on the solved phases."""
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    arrays = sol.arrays(0)
+    total = {}
+    for phase, variable in (("electrode", "phis"), ("electrolyte", "phil")):
+        domains = sol.meta["var_domains"][variable]
+        mask = sol._node_mask("domain", domains)
+        flux, gradient = (arrays.get(variable+" "+name) for name in ("flux", "grad"))
+        require(mask is not None and mask.any() and flux is not None and gradient is not None
+                and flux.shape == gradient.shape == xyz.shape, "field-mismatch")
+        nodal = np.zeros(len(mask))
+        nodal[mask] = -np.einsum("ij,ij->i", flux[mask], gradient[mask])
+        groups = [group for domain in domains for group in sol.topo.bulk[domain]]
+        result = quadrature.integrate(xyz, groups, nodal, False)
+        require(result is not None and result[1] > 0 and np.isfinite(result[0]), "field-mismatch")
+        total[phase] = result[0]
+    activation = []
+    for surface in surfaces:
+        boundaries = sorted(surface.selection.resolve(sol.topo.bnd))
+        mask = sol._node_mask("boundary", boundaries)
+        require(mask is not None and mask.any(), "field-mismatch")
+        prefix = f"cd.{surface.tag}."
+        heat = np.zeros(len(mask))
+        heat[mask] = sol.evaluate(prefix+"iloc", 0)[mask]*sol.evaluate(prefix+"eta", 0)[mask]
+        groups = [group for boundary in boundaries for group in sol.topo.bnd[boundary]]
+        result = quadrature.integrate(xyz, groups, heat, False)
+        require(result is not None and result[1] > 0 and np.isfinite(result[0]), "field-mismatch")
+        activation.append(result[0])
+    total["activation"] = math.fsum(activation)
+    return dict(**total, generated=math.fsum(total.values()), unit="W" if sol.sdim == 3 else "W/m")
+
+
 def reaction_values(sol, mask, frame):
     loads = sol.arrays(frame).get("temperature loads")
     require(loads is not None and loads.shape == (len(sol.topo.nodes),)

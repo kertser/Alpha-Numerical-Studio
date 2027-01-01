@@ -405,6 +405,13 @@ export type Job = {
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
+    electrochemical_heat?: {
+      unit: 'W' | 'W/m'
+      electrode: number
+      electrolyte: number
+      activation: number
+      generated: number
+    }
     electrodes?: {
       tag: string
       label: string
@@ -3821,6 +3828,14 @@ export function Science({
                             ))}
                           </section>
                         )}
+                        {result.electrochemical_heat && <PropertySection title="Electrochemical heat">
+                          <PropertyFacts rows={[
+                            ['Solid electrode Joule heat', describe(result.electrochemical_heat.electrode) + ' ' + result.electrochemical_heat.unit],
+                            ['Electrolyte Joule heat', describe(result.electrochemical_heat.electrolyte) + ' ' + result.electrochemical_heat.unit],
+                            ['Interface activation heat', describe(result.electrochemical_heat.activation) + ' ' + result.electrochemical_heat.unit],
+                            ['Total generated', describe(result.electrochemical_heat.generated) + ' ' + result.electrochemical_heat.unit],
+                          ]} />
+                        </PropertySection>}
                         {!!result.radiation_enclosure?.length && (
                           <PropertySection title="Radiation enclosure">
                             <p>Closed diffuse-gray exchange. Surface means are weighted by area on the solved mesh.</p>
