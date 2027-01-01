@@ -257,6 +257,13 @@ type ElectricalBalanceReport = {
   domains: { domain: number; integral: number; net_outward: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
 }
+type ConductiveHeatBalance = {
+  exterior_outward_W: number
+  max_interface_imbalance_W: number | null
+  temperature: { name: string; hash: string; mesh: string }
+  domains: { domain: number; net_outward_W: number }[]
+  boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number; outward_W: number }[]
+}
 type ReactionVector = [number, number, number]
 type ReactionForce = [number | null, number | null, number | null]
 type SupportReactionsReport = {
@@ -343,6 +350,7 @@ export type Job = {
     })[]
     elmer_balance?: FlowBalanceReport
     electrical_balance?: ElectricalBalanceReport
+    conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
     capacitance_F?: number
     capacitance_F_per_rad?: number
@@ -3577,6 +3585,9 @@ export function Science({
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
+                    {result.conductive_heat_balance && result.source && (
+                      <ConductiveBalance key={job.run} report={result.conductive_heat_balance} source={result.source} />
+                    )}
                     {result.support_reactions && <SupportReactions key={job.run} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam && (
@@ -4331,6 +4342,58 @@ function SupportReactions({ report, run, revision, source }: {
     <button type="button" onClick={exportReactions}>Export reactions (CSV)</button>
   </details>
 
+}
+
+function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; source: FieldSource }) {
+  const [selected, select] = useState('all')
+  const [sharedOnly, showSharedOnly] = useState(false)
+  const domain = report.domains.find(row => String(row.domain) === selected)
+  const sides = report.boundaries.filter(row =>
+    (!domain || row.domain === domain.domain) && (!sharedOnly || row.neighbor !== null))
+
+  function exportBalance() {
+    const prefix = [source.run, source.revision, source.artifact,
+      report.temperature.name, report.temperature.hash, report.temperature.mesh]
+    const columns = ['run', 'revision', 'artifact', 'temperature_field', 'temperature_sha256', 'mesh_sha256',
+      'scope', 'domain', 'boundary', 'neighbor_domain', 'area_m2', 'outward_W']
+    const rows = [
+      [...prefix, 'exterior', '', '', '', '', report.exterior_outward_W],
+      ...report.domains.map(row => [...prefix, 'domain', row.domain, '', '', '', row.net_outward_W]),
+      ...report.boundaries.map(row => [...prefix, 'boundary-side', row.domain, row.boundary,
+        row.neighbor ?? '', row.area_m2, row.outward_W]),
+    ]
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-conductive-heat-balance.csv')
+  }
+
+  return <details>
+    <summary>Conductive heat balance</summary>
+    <p>Fourier heat flow from the temperature gradient inside each material. Positive values leave the listed domain.</p>
+    <EngineeringField label="Domain">
+      <select value={selected} onChange={event => select(event.target.value)}>
+        <option value="all">All domains</option>
+        {report.domains.map(row => <option key={row.domain} value={row.domain}>Domain {row.domain}</option>)}
+      </select>
+    </EngineeringField>
+    <PropertyFacts rows={[
+      [domain ? 'Net outward' : 'Net on exterior', describe(domain?.net_outward_W ?? report.exterior_outward_W) + ' W'],
+      ...(!domain && report.max_interface_imbalance_W !== null
+        ? [['Largest shared-face imbalance', describe(report.max_interface_imbalance_W) + ' W'] as [string, string]] : []),
+    ]} />
+    <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
+      {' '}Shared boundaries only</label>
+    <div className="scientificTable portTable" role="region" aria-label="Conductive heat across boundary sides" tabIndex={0}>
+      <table>
+        <thead><tr>{['Domain', 'Boundary', 'Other side', 'Area (m²)', 'Outward heat (W)'].map(label =>
+          <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{sides.map(row => <tr key={`${row.domain}/${row.boundary}/${row.neighbor}`}>
+          <th scope="row">{row.domain}</th><td>{row.boundary}</td><td>{row.neighbor ?? 'Exterior'}</td>
+          <td>{describe(row.area_m2)}</td><td>{describe(row.outward_W)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={exportBalance}>Export conductive balance (CSV)</button>
+  </details>
 }
 
 function ElectricalBalance({ report, run, revision, artifact }: {

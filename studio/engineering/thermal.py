@@ -1,7 +1,8 @@
-"""Temperature gradients and the signed advective term in the heat equation."""
+"""Thermal field recovery and heat flow from sealed Elmer solutions."""
 
 import math
 import re
+from collections import defaultdict
 
 import numpy as np
 
@@ -49,6 +50,51 @@ def temperature_property_table(deck, keyword):
         if not (0 < x < np.inf and 0 < y < np.inf) or (knots and x <= knots[-1][0]):
             return
         knots.append((x, y))
+
+
+MAX_BALANCE_DOMAINS = 16
+
+
+def conduction_balance(sol, temperature, coefficients):
+    """Integrate Fourier heat flow on each side using the owning tetrahedron."""
+    from . import quadrature
+
+    if (sol.kind != "study.stationary" or sol.sdim != 3 or sol.moving
+            or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS or not all(coefficients.values())):
+        return
+    sides = quadrature.boundary_sides(sol.topo)
+    if not sides or {domain for domain, _, _ in sides} != set(coefficients):
+        return
+    xyz = sol.topo.nodes*sol.scale
+    totals = defaultdict(float)
+    interface = defaultdict(float)
+    boundaries = []
+    for (domain, boundary, neighbor), (triangles, tetrahedra) in sorted(sides.items()):
+        faces = [(kind, np.asarray(rows)) for kind, rows in triangles.items()]
+        owners = [(kind, np.asarray(list(rows.values()))) for kind, rows in tetrahedra.items()]
+        area = outward = 0.
+        conductivity = coefficients[domain]
+
+        def accumulate(_ids, weights, _shape, _at, normals, gradient):
+            nonlocal area, outward
+            area += float(np.sum(np.linalg.norm(normals, axis=-1)*weights))
+            outward -= conductivity*float(np.einsum("q,cqd,cqd->", weights, gradient, normals))
+
+        if not quadrature.exterior_faces(xyz, owners, faces, accumulate, gradient_of=temperature):
+            return
+        if not np.isfinite([outward, area]).all() or area <= 0:
+            return
+        boundaries.append(dict(domain=domain, boundary=boundary, neighbor=neighbor or None,
+                               area_m2=area, outward_W=outward))
+        totals[domain] += outward
+        if neighbor:
+            interface[(boundary, min(domain, neighbor), max(domain, neighbor))] += outward
+    exterior = sum(side["outward_W"] for side in boundaries if side["neighbor"] is None)
+    if np.isfinite([exterior, *totals.values(), *interface.values()]).all():
+        return dict(exterior_outward_W=exterior,
+                    max_interface_imbalance_W=max(map(abs, interface.values()), default=None),
+                    domains=[dict(domain=domain, net_outward_W=net) for domain, net in sorted(totals.items())],
+                    boundaries=boundaries)
 
 
 def reaction_values(sol, mask, frame):

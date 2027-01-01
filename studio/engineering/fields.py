@@ -520,7 +520,7 @@ def particle_reference(result, blob, model, inertia=None):
 
 
 @contextmanager
-def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False):
+def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False, thermal_domains=False):
     """Read bounded native output from an already sealed job."""
     from studio.core.results import Solution
     prefix = "work/std1/sol_0_0/"
@@ -612,6 +612,14 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False)
             deck = archive.read(sif).decode("utf-8", errors="replace")
             sol.small_strain_solver = ('Procedure = "StressSolve" "StressSolver"' in deck
                                        and "Large Deflection" not in deck and "ElasticSolver" not in deck)
+        if (thermal_domains and sol.physics_kinds == ("ht",) and not sol.meta.get("thermal_contacts")
+                and 2 <= len(sol.topo.bulk) <= thermal.MAX_BALANCE_DOMAINS
+                and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
+            deck = archive.read(sif).decode("utf-8", errors="replace")
+            if not re.search(r"(?im)^\s*Convection\s*=", deck):
+                sol.thermal_domain_coefficients = {
+                    domain: material_constant(deck, "Heat Conductivity", domain=domain) for domain in sol.topo.bulk
+                }
         if (sol.kind in ("study.stationary", "study.time") and {"ec", "es"}.intersection(sol.meta.get("physics", ()))
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
@@ -853,6 +861,36 @@ def electrical_catalogue(result, blob, seal):
         balance = electric.domain_balance(sol, potential, getattr(sol, "electric_domain_coefficients", {}))
         if balance:
             balance["potential"] = {"field": base["name"], "checksum": base["hash"], "mesh": base["mesh"]}
+    with _vector_lock:
+        _vector_catalogues[key] = encode(balance)
+        if len(_vector_catalogues) > 8:
+            _vector_catalogues.popitem(last=False)
+    return balance
+
+
+def conduction_catalogue(result, blob, seal):
+    """Expose independent conductive fluxes on shared faces of a sealed heat solution."""
+    from .contracts import decode, encode
+
+    source = result.get("source", {})
+    if result.get("convergence") != "converged" or source.get("quantity", {}).get("field") != "T":
+        return
+    base = next((field for field in result.get("fields", ())
+                 if field["name"] == "temperature" and field["dimension"] == 3
+                 and 2 <= len(field["regions"]) <= thermal.MAX_BALANCE_DOMAINS), None)
+    if base is None:
+        return
+    key = ("conduction-balance", seal)
+    with _vector_lock:
+        if key in _vector_catalogues:
+            _vector_catalogues.move_to_end(key)
+            return decode(_vector_catalogues[key])
+    with solution_archive(blob, source, thermal_domains=True) as sol:
+        actual, temperatures = field_record(sol, base["name"], base["component"], with_array=True)
+        require(actual == base, "field-mismatch")
+        balance = thermal.conduction_balance(sol, temperatures, getattr(sol, "thermal_domain_coefficients", {}))
+        if balance:
+            balance["temperature"] = {key: base[key] for key in ("name", "hash", "mesh")}
     with _vector_lock:
         _vector_catalogues[key] = encode(balance)
         if len(_vector_catalogues) > 8:

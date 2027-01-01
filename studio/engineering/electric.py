@@ -19,9 +19,6 @@ QUANTITIES = {
 }
 LAYOUT = "Recovered from potential · local Jacobian weighting"
 MAX_BALANCE_DOMAINS = 16
-MAX_BALANCE_CELLS = 150_000
-MAX_BALANCE_SIDES = 1024
-TET_FACES = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
 
 
 def layout(sol, name):
@@ -89,44 +86,6 @@ def recover(sol, frame=0):
     return data
 
 
-def boundary_sides(topology):
-    """Pair each tagged triangle with its adjacent bulk element on each side."""
-    if sum(len(cells) for groups in topology.bulk.values() for _, cells in groups) > MAX_BALANCE_CELLS:
-        return
-    if len(topology.bnd) > MAX_BALANCE_SIDES:
-        return
-    faces = {}
-    for boundary, groups in topology.bnd.items():
-        for kind, cells in groups:
-            if kind not in (2, 9):
-                return
-            for row in cells:
-                key = tuple(sorted(row[:3]))
-                if key in faces:
-                    return
-                faces[key] = (boundary, kind, row, [])
-    for domain, groups in topology.bulk.items():
-        for block, (kind, cells) in enumerate(groups):
-            if kind not in (4, 11):
-                return
-            for index, tet in enumerate(cells):
-                for corners in TET_FACES:
-                    face = faces.get(tuple(sorted(tet[j] for j in corners)))
-                    if face:
-                        face[3].append((domain, kind, (block, index), tet))
-    sides = {}
-    for boundary, face_kind, face, owners in faces.values():
-        if len(owners) not in (1, 2) or len(owners) == 2 and owners[0][0] == owners[1][0]:
-            return
-        for index, (domain, tet_kind, cell, tet) in enumerate(owners):
-            neighbor = owners[1-index][0] if len(owners) == 2 else 0
-            triangles, tetrahedra = sides.setdefault((domain, boundary, neighbor), (defaultdict(list), defaultdict(dict)))
-            triangles[face_kind].append(face)
-            tetrahedra[tet_kind][cell] = tet
-    if len(sides) <= MAX_BALANCE_SIDES:
-        return sides
-
-
 def boundary_flux(xyz, flux, triangles, tetrahedra):
     faces = [(kind, np.asarray(rows)) for kind, rows in triangles.items()]
     bulk = [(kind, np.asarray(list(rows.values()))) for kind, rows in tetrahedra.items()]
@@ -148,7 +107,7 @@ def domain_balance(sol, potential, coefficients):
             or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS
             or set(coefficients) != set(sol.topo.bulk) or not all(coefficients.values())):
         return
-    sides = boundary_sides(sol.topo)
+    sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
     xyz = sol.topo.nodes*sol.scale

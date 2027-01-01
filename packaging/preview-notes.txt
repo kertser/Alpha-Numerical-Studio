@@ -1,3 +1,5 @@
+Inspect the conductive heat balance on each side of a shared material boundary and export the signed heat rates from an archived stationary 3D heat solution.
+
 Search nodal fields, native OpenFOAM cells and wall faces from one Results catalogue. Open cell pressure or wall shear analysis at the selected archived time.
 
 Run time-dependent small-strain thermal expansion on bonded 3D STEP assemblies. Play back temperature, displacement or stress on the original mesh.

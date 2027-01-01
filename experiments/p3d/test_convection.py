@@ -61,6 +61,32 @@ def test_stationary_conduction_on_reviewed_step(tmp_path):
         assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
 
 
+def test_quadratic_tetrahedron_face_gradients():
+    import numpy as np
+
+    from studio.engineering import quadrature
+
+    corners = np.vstack([np.zeros(3), np.eye(3)])
+    xyz = np.vstack([corners, [(corners[i] + corners[j])/2 for i, j in quadrature.PAIRS]])
+    tet = np.arange(10)[None, :]
+    face = np.array([[1, 2, 3, 5, 8, 9]])
+    weights, barycentric, _ = quadrature.triangle_reference(True)
+    scalar = 300 + np.sum(xyz**2, axis=1)
+    expected = 2*barycentric
+    gradients = quadrature.face_gradient(xyz, tet, face, barycentric, True, scalar)
+    np.testing.assert_allclose(gradients[0], expected, rtol=0, atol=1e-12)
+
+    # Curved physical face, affine physical field. The curved geometry and field
+    # share the quadratic element mapping, so the spatial gradient is constant.
+    xyz[5, 0] += .06
+    xyz[8, 1] += .04
+    xyz[9, 2] += .05
+    scalar = 300 + xyz @ np.array([2., -3., .5])
+    gradients = quadrature.face_gradient(xyz, tet, face, barycentric, True, scalar)
+    np.testing.assert_allclose(gradients[0], np.broadcast_to([2., -3., .5], (len(weights), 3)),
+                               rtol=0, atol=1e-12)
+
+
 def test_step_domains_keep_a_shared_thermal_interface(tmp_path):
     import numpy as np
 
@@ -108,6 +134,15 @@ def test_step_domains_keep_a_shared_thermal_interface(tmp_path):
                          start_m=[0., .005, .005], end_m=[.03, .005, .005]))
         expected = np.interp(np.linspace(0, .03, 31), [0, .012, .03], [324, 309, 300])
         np.testing.assert_allclose([point["value"] for point in profile["primary"]["samples"]], expected, atol=1e-7, rtol=0)
+        balance = result["conductive_heat_balance"]
+        assert balance["temperature"] == {key: field[key] for key in ("name", "hash", "mesh")}
+        assert balance["exterior_outward_W"] == pytest.approx(0., abs=1e-8)
+        assert balance["max_interface_imbalance_W"] == pytest.approx(0., abs=1e-8)
+        shared_sides = [row for row in balance["boundaries"] if row["boundary"] == shared["number"]]
+        assert {row["domain"]: row["neighbor"] for row in shared_sides} == {left: right, right: left}
+        for side in shared_sides:
+            assert side["area_m2"] == pytest.approx(1e-4)
+            assert side["outward_W"] == pytest.approx(1.25 if side["domain"] == left else -1.25, abs=1e-8)
 
         a.edit("change-study", study=study, kind="time")
         for end in ends:

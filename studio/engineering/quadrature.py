@@ -1,11 +1,13 @@
 """Physical boundary and domain measures for native Gmsh simplex interpolation."""
 
+from collections import defaultdict
+
 import numpy as np
 
 from .meridian import edge_rule
 
 
-def face_rule(quadratic):
+def triangle_reference(quadratic):
     # P2 geometry, stress and cross product of tangents give a moment
     # integrand of degree six. The square-to-triangle map adds one degree.
     t, w = np.polynomial.legendre.leggauss(4 if quadratic else 2)
@@ -15,17 +17,89 @@ def face_rule(quadratic):
     a, b = u.ravel(), ((1-u)*v).ravel()
     basis = np.array([1-a-b, a, b]).T
     grad = np.array([[-1., -1.], [1., 0.], [0., 1.]])
-    return basis_rule(weights, basis, grad, quadratic, PAIRS[:3])
+    return weights, basis, grad
+
+
+def face_rule(quadratic):
+    return basis_rule(*triangle_reference(quadratic), quadratic, PAIRS[:3])
 
 
 # Gmsh type 11. The last two midpoints have a different order in VTK.
 PAIRS = ((0, 1), (1, 2), (2, 0), (0, 3), (2, 3), (1, 3))
 
 
-def exterior_faces(xyz, bulk, faces, accumulate):
-    """Visit exterior face quadrature batches with normals including the Jacobian."""
+MAX_BALANCE_CELLS = 150_000
+MAX_BALANCE_SIDES = 1024
+TET_FACES = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
+
+
+def boundary_sides(topology):
+    """Pair each tagged triangle with its adjacent bulk element on each side."""
+    if sum(len(cells) for groups in topology.bulk.values() for _, cells in groups) > MAX_BALANCE_CELLS:
+        return
+    if len(topology.bnd) > MAX_BALANCE_SIDES:
+        return
+    faces = {}
+    for boundary, groups in topology.bnd.items():
+        for kind, cells in groups:
+            if kind not in (2, 9):
+                return
+            for row in cells:
+                key = tuple(sorted(row[:3]))
+                if key in faces:
+                    return
+                faces[key] = (boundary, kind, row, [])
+    for domain, groups in topology.bulk.items():
+        for block, (kind, cells) in enumerate(groups):
+            if kind not in (4, 11):
+                return
+            for index, tet in enumerate(cells):
+                for corners in TET_FACES:
+                    face = faces.get(tuple(sorted(tet[j] for j in corners)))
+                    if face:
+                        face[3].append((domain, kind, (block, index), tet))
+    sides = {}
+    for boundary, face_kind, face, owners in faces.values():
+        if len(owners) not in (1, 2) or len(owners) == 2 and owners[0][0] == owners[1][0]:
+            return
+        for index, (domain, tet_kind, cell, tet) in enumerate(owners):
+            neighbor = owners[1-index][0] if len(owners) == 2 else 0
+            triangles, tetrahedra = sides.setdefault((domain, boundary, neighbor), (defaultdict(list), defaultdict(dict)))
+            triangles[face_kind].append(face)
+            tetrahedra[tet_kind][cell] = tet
+    if len(sides) <= MAX_BALANCE_SIDES:
+        return sides
+
+
+def face_gradient(xyz, tets, faces, triangle_basis, quadratic, field):
+    """Evaluate a scalar gradient in its owning tetrahedron at each face quadrature point."""
+    corners = faces[:, :3, None] == tets[:, None, :4]
+    barycentric = np.einsum("qi,cij->cqj", triangle_basis, corners)
+    corner_gradients = np.vstack([-np.ones(3), np.eye(3)])
+    derivatives = np.broadcast_to(corner_gradients, (*barycentric.shape[:2], 4, 3))
+    if quadratic:
+        derivatives = (4*barycentric[..., None]-1)*derivatives
+        midpoints = np.stack([
+            4*(barycentric[..., i, None]*corner_gradients[j] + barycentric[..., j, None]*corner_gradients[i])
+            for i, j in PAIRS
+        ], axis=2)
+        derivatives = np.concatenate([derivatives, midpoints], axis=2)
+    points = xyz[tets]
+    jacobian = np.einsum("cqnk,cnd->cqkd", derivatives, points-points[:, :1])
+    determinant = np.linalg.det(jacobian)
+    if not np.isfinite(determinant).all() or not (determinant*determinant[:, :1] > 0).all():
+        return
+    values = field[tets]
+    reference_gradient = np.einsum("cqnk,cn->cqk", derivatives, values-values[:, :1])
+    gradient = np.linalg.solve(jacobian, reference_gradient[..., None])[..., 0]
+    if np.isfinite(gradient).all():
+        return gradient
+
+
+def exterior_faces(xyz, bulk, faces, accumulate, *, gradient_of=None):
+    """Visit exterior batches with oriented normals and optional one-sided scalar gradients."""
     if (not faces or not bulk or any(k not in (4, 11) for k, _ in bulk)
-            or sum(len(cells) for _, cells in bulk) > 150000):
+            or sum(len(cells) for _, cells in bulk) > MAX_BALANCE_CELLS):
         return False
     adjacent = {}
     for kind, cells in faces:
@@ -45,20 +119,24 @@ def exterior_faces(xyz, bulk, faces, accumulate):
                 entries = adjacent.get(key)
                 if entries is not None:
                     mid = {tuple(sorted((tet[a], tet[b]))): tet[4+k] for k, (a, b) in enumerate(PAIRS)} if kind == 11 else {}
-                    entries.append((tet[i], mid))
+                    entries.append((tet[i], mid, tet))
     if any(len(group) != 1 for group in adjacent.values()):
         return False
     for kind, cells in faces:
-        weights, shape, grad = face_rule(kind == 9)
+        quadratic = kind == 9
+        weights, barycentric, derivatives = triangle_reference(quadratic)
+        _, shape, grad = basis_rule(weights, barycentric, derivatives, quadratic, PAIRS[:3])
         for start in range(0, len(cells), 1024):
             ids = cells[start:start+1024]
-            opposite = []
+            opposite, owners = [], []
             for row in ids:
-                inner, mid = adjacent[tuple(sorted(row[:3]))][0]
+                inner, mid, tet = adjacent[tuple(sorted(row[:3]))][0]
                 if bool(mid) != (kind == 9) or mid and any(
                         mid[tuple(sorted((row[a], row[b])))] != row[3+j] for j, (a, b) in enumerate(PAIRS[:3])):
                     return False
                 opposite.append(inner)
+                if gradient_of is not None:
+                    owners.append(tet)
             points = xyz[ids]
             relative = points-points[:, :1]
             tangents = np.einsum("qnk,cnd->cqkd", grad, relative)
@@ -67,7 +145,17 @@ def exterior_faces(xyz, bulk, faces, accumulate):
             side = np.sign((normal*(xyz[opposite, None]-at)).sum(axis=-1))
             if not side.all() or np.any(side != side[:, :1]):
                 return False
-            accumulate(ids, weights, shape, at, -normal*side[:, :, None])
+            args = (ids, weights, shape, at, -normal*side[:, :, None])
+            if gradient_of is None:
+                accumulate(*args)
+            else:
+                try:
+                    gradient = face_gradient(xyz, np.asarray(owners), ids, barycentric, quadratic, gradient_of)
+                except np.linalg.LinAlgError:
+                    return False
+                if gradient is None:
+                    return False
+                accumulate(*args, gradient)
     return True
 
 

@@ -1381,6 +1381,18 @@ def record_layered_joule(rows):
     row["interaction"] += " and experiments/p3d/design-review/ceramic-heater-balance.png"
 
 
+def record_conductive_balance(rows):
+    for key in ("node:physics.ht", "node:ht.solid", "node:geom.import", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"],
+            "studio/engineering/thermal.py", "studio/engineering/quadrature.py", "web/src/Science.tsx"]))
+        row["scientific"] += (" and experiments/p3d/test_convection.py::test_step_domains_keep_a_shared_thermal_interface"
+                              " and ::test_quadratic_tetrahedron_face_gradients")
+        row["interaction"] += " and experiments/p3d/design-review/step-conductive-balance.png"
+        row["limitation"] += (" Stationary 3D isotropic constant-property conduction reports interior and exterior heat rates "
+                              "with the original one-sided tetrahedral gradients and physical surface measures.")
+
+
 def record_step_thermoelastic_reactions(rows):
     evidence = "experiments/p3d/test_expansion.py::test_step_series_expansion"
     for key in ("register:G7", "node:geom.import", "node:physics.solid", "node:solid.fixed",
@@ -2935,6 +2947,7 @@ def inventory(main, extended, baseline):
     record_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
+    record_conductive_balance(ledger["rows"])
     record_transient_thermoelasticity(ledger["rows"])
     record_support_moments(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
