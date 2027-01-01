@@ -48,7 +48,7 @@ def cylindrical(gradient, radius, velocity):
 
 def fluid_domain(sol):
     regions = sol.meta.get("var_domains", {}).get("velocity", ())
-    if len(regions) == 1 and sol.sdim == 3 and set(regions) < set(sol.topo.bulk):
+    if len(regions) == 1 and sol.sdim in (2, 3) and set(regions) < set(sol.topo.bulk):
         return regions[0]
     return None
 

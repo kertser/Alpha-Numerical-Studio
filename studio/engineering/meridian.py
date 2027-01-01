@@ -4,6 +4,8 @@ import math
 
 import numpy as np
 
+from .flow_gradients import fluid_domain
+
 
 SPECIES_FIELDS = {"concentration": "c", "concentration_c2": "c2"}
 
@@ -34,9 +36,12 @@ def transported(speed, weights, scalar, flux, tolerance):
 
 def boundary_weights(sol):
     """Orient each exterior edge from its unique incident triangle."""
-    if sol.sdim != 2 or sol.moving or len(sol.topo.bulk) != 1:
+    if sol.sdim != 2 or sol.moving:
         return
-    bulk = next(iter(sol.topo.bulk.values()))
+    region = fluid_domain(sol)
+    if region is None and len(sol.topo.bulk) != 1:
+        return
+    bulk = sol.topo.bulk[region] if region is not None else next(iter(sol.topo.bulk.values()))
     if not all(kind == 2 for kind, _ in bulk) or sum(len(block) for _, block in bulk) > 150000:
         return
     xyz = sol.topo.nodes * sol.scale
@@ -59,12 +64,19 @@ def boundary_weights(sol):
                 adjacent = exterior.get((min(i, j), max(i, j)))
                 if adjacent is not None:
                     adjacent.append(k)
-    if not exterior or any(len(nodes) != 1 for nodes in exterior.values()):
+    if not exterior or any(len(nodes) > 1 for nodes in exterior.values()):
         return
     boundaries = []
     for number, blocks in sorted(sol.topo.bnd.items()):
         cells = np.vstack([block for _, block in blocks])
-        opposite = [exterior[min(a,b), max(a,b)][0] for a,b in cells]
+        neighbors = [exterior[min(a,b), max(a,b)] for a,b in cells]
+        if not any(neighbors):
+            if region is None:
+                return
+            continue
+        if not all(neighbors):
+            return
+        opposite = [nodes[0] for nodes in neighbors]
         points = xyz[cells, :2]
         tangent = points[:, 1]-points[:, 0]
         normal = np.column_stack((tangent[:, 1], -tangent[:, 0]))
@@ -127,16 +139,23 @@ def balance(sol, velocity, pressure, *, species=None, temperature=None, basis=No
 
 def port_inputs(records):
     """Select complete native section fields for one flow frame."""
-    usable = {record["name"]: record for record in records
-              if record.get("dimension") == 2 and record.get("layout") == "native"
-              and record.get("association") == "point" and len(record.get("regions", ())) == 1}
-    keys = ["velocity", "pressure"]
-    if "temperature" in usable:
-        keys.append("temperature")
+    from .fields import FLUID_LAYOUT
+
+    native = {record["name"]: record for record in records if record.get("dimension") == 2
+              and record.get("association") == "point" and record.get("layout") in ("native", FLUID_LAYOUT)}
+    velocity, pressure = native.get("velocity"), native.get("pressure")
+    if (not velocity or not pressure or len(velocity["regions"]) != 1 or pressure["regions"] != velocity["regions"]
+            or velocity["layout"] != pressure["layout"]):
+        return
+    selected = {"velocity": velocity, "pressure": pressure}
+    fluid = set(velocity["regions"])
+    temperature = native.get("temperature")
+    if temperature and temperature["layout"] == "native" and fluid <= set(temperature["regions"]):
+        selected["temperature"] = temperature
     else:
-        keys.extend(name for name in SPECIES_FIELDS if name in usable)
-    if all(key in usable for key in keys):
-        return {key: usable[key] for key in keys}
+        selected.update((name, native[name]) for name in SPECIES_FIELDS if name in native
+                        and native[name]["layout"] == "native" and native[name]["regions"] == velocity["regions"])
+    return selected
 
 
 def frame_balance(sol, basis, records, values, density, labels=None):

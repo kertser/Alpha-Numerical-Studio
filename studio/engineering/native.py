@@ -235,8 +235,8 @@ def heat_values(sol, values):
 
 
 def heat_reaction(sol, faces, mask, frame):
-    scale = 2*np.pi if sol.meta.get("axi") else 1.
-    return dict(boundaries=faces, outward_W=-scale*float(thermal.reaction_values(sol, mask, frame).sum()))
+    key, _, scale = thermal.reaction_measure(sol)
+    return {"boundaries": faces, key: -scale*float(thermal.reaction_values(sol, mask, frame).sum())}
 
 
 def verify_assembly_cells(sol):
@@ -567,7 +567,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     section_basis = meridian.boundary_weights(sol) if timed and "spf" in physics else None
     if section_basis:
         section_labels = meridian.boundary_labels(model.component.child("physics.spf"))
-        section_density = fields.material_constant((path/"case.sif").read_text(), "Density")
+        section_density = fields.material_constant((path/"case.sif").read_text(), "Density",
+                                                   domain=meridian.fluid_domain(sol))
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names

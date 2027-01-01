@@ -159,7 +159,7 @@ export type SeriesReport = NamedIntegralResult & {
     native_time?: string
     native_inputs?: { p: string; phi: string }
     native_wall?: { face_hash: string; stress_hash: string; y_plus_hash?: string }
-    heat_reaction?: { outward_W: number; checksum: string }
+    heat_reaction?: { outward_W?: number; outward_W_per_m?: number; checksum: string }
     complex?: {real: number; imaginary: number; amplitude: number; rms: number; phase: number | null} }[]
   time_statistics?: { integral: number; mean: number; rms: number; standard_deviation: number; start_s: number; end_s: number; method: string }
 }
@@ -420,7 +420,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
             : wall ? ['Wall boundary', 'Wall label', 'Wall measure', 'Measure unit', 'Reference speed (m/s)',
               'Native time directory', 'Wall faces SHA-256', 'wallShearStress SHA-256', 'yPlus SHA-256', 'foamPostProcess SHA-256']
             : report.heat_monitor ? ['Boundary IDs', `Solver reaction (${report.heat_monitor.rate_unit})`, 'History SHA-256']
-              : report.thermal_reaction ? ['Boundary IDs', 'Solver reaction (W)', 'Nodal reaction SHA-256'] : ['X (m)', 'Y (m)', 'Z (m)']),
+              : report.thermal_reaction ? ['Boundary IDs', `Solver reaction (${unit.endsWith('/m') ? 'W/m' : 'W'})`, 'Nodal reaction SHA-256']
+                : ['X (m)', 'Y (m)', 'Z (m)']),
         'Issue', 'Frame field hash',
         ...(report.expression ? formulaHeadings : []),
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
@@ -445,7 +446,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
               wall.reference_speed_m_s, sample.native_time, sample.native_wall?.face_hash, sample.native_wall?.stress_hash,
               sample.native_wall?.y_plus_hash, wall.utility_hash] : report.heat_monitor ? [report.thermal_reaction?.boundaries.join(' '),
                 sample.outward_rate, report.heat_monitor.checksum] : report.thermal_reaction ? [report.thermal_reaction.boundaries.join(' '),
-              sample.heat_reaction?.outward_W, sample.heat_reaction?.checksum] : xyz_m ?? []),
+              sample.heat_reaction?.outward_W ?? sample.heat_reaction?.outward_W_per_m, sample.heat_reaction?.checksum] : xyz_m ?? []),
         sample.issue, sample.source?.field_hash,
         ...(report.expression ? formulaCells(sample.expression) : []),
         ...(report.probes && report.axis === 'time' ? [

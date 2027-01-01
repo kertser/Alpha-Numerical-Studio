@@ -669,6 +669,132 @@ def test_conjugate_heat_transfer(tmp_path, imported):
         assert a.science()["fluid_domains"] == [fluid]
 
 
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi"])
+def test_conjugate_heat_in_sections(tmp_path, dimension):
+    import numpy as np
+
+    from studio.engineering.fields import solution_archive
+
+    revolved = dimension == "2Daxi"
+    radii = (.004, .006, .010)
+    length = .02
+    with Service.blank(tmp_path/"section-conjugate-channel") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        solid_shape = a.insert("rectangle", x="4[mm]", w="2[mm]", h="20[mm]")
+        fluid_shape = a.insert("rectangle", x="6[mm]", w="4[mm]", h="20[mm]")
+        a.insert("union", input=[solid_shape, fluid_shape], interior=True)
+        a.prepare()
+        a.interface("spf")
+        a.edit("configure-flow", formulation="stokes")
+        a.interface("ht")
+        a.interface("mp.nitf")
+        a.interface("stationary")
+        entities = a.shape["entities"]
+        solid, = [item["number"] for item in entities["domain"] if item["bounds"][0] < .005]
+        fluid, = [item["number"] for item in entities["domain"] if item["bounds"][3] > .009]
+
+        def boundary(region, axis, position):
+            number, = [item["number"] for item in entities["boundary"] if item["up"] == [region]
+                       and np.allclose(item["bounds"][axis::3], position, atol=1e-9)]
+            return number
+
+        hot, cold = boundary(solid, 0, radii[0]), boundary(fluid, 0, radii[-1])
+        inlet, outlet = boundary(fluid, 1, 0), boundary(fluid, 1, length)
+        shared, = [item["number"] for item in entities["boundary"] if len(item["up"]) == 2]
+        a.edit("assign", kind="mp.nitf", build=a.shape["build"], numbers=[fluid], variant="conjugate", fields={})
+        a.assign("material", [solid], rho="2700", Cp="900", k="1.2")
+        a.assign("material", [fluid], rho="1000", Cp="4200", mu=".01", k=".6")
+        feed = a.edit("assign", kind="spf.inlet", build=a.shape["build"], numbers=[inlet],
+                      variant="pressure", fields={"p0": "0[Pa]"})
+        a.assign("spf.outlet", [outlet], p0="0[Pa]")
+        thermostat = a.assign("ht.temperature", [hot], T0="305[K]")
+        sink = a.assign("ht.temperature", [cold], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        a.size("0.55[mm]")
+        view = a.science()
+        assert view["fluid_domains"] == [fluid] and not view["diagnostics"], view["diagnostics"]
+        wall = next(row for row in view["rows"] if row["kind"] == "spf.wall")
+        assert shared in wall["effective"]
+        study = view["study"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        steady = run_job(a, "compute", study=study, mesh=mesh)
+        result = steady["result"]
+        assert result["convergence"] == "converged"
+        scope = {field["name"]: field["regions"] for field in result["fields"]}
+        assert scope["velocity"] == [fluid] and set(scope["temperature"]) == {solid, fluid}
+        assert result["statistics"]["velocity"]["y"]["maximum"] == pytest.approx(0., abs=1e-10)
+
+        join_radius = radii[1]
+        radial_coordinate = np.log if revolved else lambda r: r
+        start, join, end = radial_coordinate(np.asarray(radii))
+        rate_factor = 5/((join-start)/1.2 + (end-join)/.6)
+        expected_power = length*rate_factor*(2*np.pi if revolved else 1)
+        artifact = dict(version=1, project=service.project, run=steady["run"], artifact=result["source"]["artifact"])
+        with solution_archive(service.artifact(artifact), result["source"]) as solution:
+            radius = solution.topo.nodes[:, 0]*solution.scale
+            position = radial_coordinate(radius)
+            resistance = np.where(radius <= join_radius, (position-start)/1.2, (join-start)/1.2+(position-join)/.6)
+            expected = 305-rate_factor*resistance
+            native = solution.arrays(0)
+            np.testing.assert_allclose(native["temperature"], expected, atol=.014, rtol=0)
+            scale = 2*np.pi if revolved else 1
+            for side, sign in [(hot, -1), (cold, 1)]:
+                reaction = -scale*native["temperature loads"][solution._node_mask("boundary", [side])].sum()
+                print(dimension, side, reaction, sign*expected_power)
+                assert reaction == pytest.approx(sign*expected_power, rel=.004)
+
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-time", study=study, interval=".5[s]", outputs=4, substeps=1, bdf="2")
+        assert a.science()["study_alternative"] == {"kind": "stationary"}
+        startup = run_job(a, "compute", study=study, mesh=mesh)
+        source = {key: startup["result"]["source"][key] for key in ("run", "revision", "artifact")}
+        report = a.call("evaluate-analysis", spec=dict(kind="thermal-reaction", source=source, quantity="power"))
+        assert report["thermal_reaction"]["unit"] == ("W" if revolved else "W/m")
+        values = []
+        for index, frame in enumerate(startup["result"]["series"]):
+            record = next(field for field in frame["fields"] if field["name"] == "temperature")
+            evaluation = dict(source, mesh=record["mesh"], checksum=record["hash"], field="temperature",
+                              name="temperature", frame=index, derived=False)
+            total = 0.
+            for domain, capacity in [(solid, 2700*900), (fluid, 1000*4200)]:
+                measurement = a.call("evaluate-analysis", spec=dict(kind="integral", source=evaluation, level="domain",
+                                     entities=[domain], revolved=revolved))
+                total += (measurement["mean"]-300)*measurement["measure"]*capacity
+            values.append(total)
+        reactions = [sample["value"] for sample in report["samples"]]
+        assert np.all(np.diff(values) > 0)
+        for i in (2, 3):
+            rate = (1.5*values[i]-2*values[i-1]+.5*values[i-2])/.5
+            print(dimension, "startup energy rate", rate, -reactions[i])
+            assert rate == pytest.approx(-reactions[i], rel=.005)
+
+        a.edit("change-study", study=study, kind="stationary")
+        a.edit("assign", kind="spf.inlet", node=feed, build=a.shape["build"], numbers=[inlet],
+               variant="pressure", fields={"p0": ".2[Pa]"})
+        a.edit("remove-input", node=thermostat)
+        a.edit("remove-input", node=sink)
+        a.assign("ht.temperature", [inlet], T0="300[K]")
+        a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=[hot],
+               variant="general", fields={"q0": "1000[W/m^2]"})
+        flowing = run_job(a, "compute", study=study, mesh=mesh)["result"]
+        balance = flowing["elmer_balance"]
+        assert balance["density_kg_m3"] == 1000
+        ports = {side["boundary"]: side for side in balance["boundaries"]}
+        assert hot not in ports and shared in ports
+        incoming, outgoing = ports[inlet], ports[outlet]
+        assert outgoing["outward"] > 0
+        assert incoming["outward"] == pytest.approx(-outgoing["outward"], rel=.002)
+        assert incoming["mixed_K"] == pytest.approx(300.)
+        assert outgoing["mixed_K"] > 300.03
+        source_power = 1000*length*(2*np.pi*radii[0] if revolved else 1)
+        carried = 1000*4200*outgoing["outward"]*(outgoing["mixed_K"]-incoming["mixed_K"])
+        reaction = flowing["thermal_reaction"]["outward_W" if revolved else "outward_W_per_m"]
+        print(dimension, "through-flow heat", outgoing["outward"], outgoing["mixed_K"],
+              carried, reaction, source_power)
+        assert carried + reaction == pytest.approx(source_power, rel=.015)
+
+
 def verify_reaction_history(a, job):
     import numpy as np
 

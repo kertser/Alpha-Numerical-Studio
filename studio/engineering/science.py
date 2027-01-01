@@ -333,7 +333,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
     fields = []
     options = VARIANTS.get(kind, {})
     if planar and kind == "mp.nitf":
-        options = {"forced": options["forced"]}
+        options = {key: options[key] for key in ("forced", "conjugate")}
     if kind == "cd.es" and not planar:
         options = {key: keys for key, keys in options.items() if not key.startswith("moving_")}
     if kind == "mf.coil" and not circuit:
@@ -2791,9 +2791,8 @@ def issues(state, model, refs=None):
         if (len(scope["entities"]["domain"]) < 2 or len(list(connected_domains(scope))) != 1
                 or any(len(face["up"]) > 2 for face in scope["entities"]["boundary"])):
             problems.append("Join the fluid and solid domains at conforming shared faces.")
-        if (comp.get("sdim") != "3D" or not study or not (study.child("study.stationary") or study.child("study.time"))
-                or foam_study(model) or turbulent(comp)):
-            problems.append("Use a stationary or time-dependent 3D Elmer study with laminar or Stokes flow.")
+        if not study or not (study.child("study.stationary") or study.child("study.time")) or foam_study(model) or turbulent(comp):
+            problems.append("Use a stationary or time-dependent Elmer study with laminar or Stokes flow.")
         if study and study.meta.get("particle"):
             problems.append("Remove the particle release. This study restricts velocity to the fluid domain.")
     elif route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
@@ -3589,7 +3588,8 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         yield dict(kind=key, category="Multiphysics Couplings",
                    title="Joule heating" if key == "mp.jh" else node_type(key).title,
                    backend="Elmer", studies=study_options(needs, "2D" if planar else "3D"), dimensions=["2D", "2D axisymmetric", "3D"] if key in SECTION_PAIRS.values() else ["3D"],
-                   description="Laminar or Stokes flow transports heat in one fluid domain." if planar and key == "mp.nitf" else description,
+                   description="Laminar or Stokes flow transports heat in one fluid domain, with optional conduction through adjacent solids."
+                   if (planar or axial) and key == "mp.nitf" else description,
                    features=list(feature_index(key, planar)), admitted=admitted,
                    status=("Available" if key == "mp.jh" else "Experimental") if admitted else
                           "Requires interfaces" if compatible else "Incompatible")
@@ -3860,13 +3860,13 @@ def inspect(state, model, db, revision):
             if entry["kind"] in ("cd", "tds"):
                 entry.update(backend="Elmer", studies=["stationary"], description=rule)
                 view["formulations"][entry["kind"]].update(restriction=rule)
-    if planar and set(interfaces) == {"ht", "spf"}:
+    if (planar or axial) and set(interfaces) == {"ht", "spf"}:
         for entry in view["physics"]:
             if entry["kind"] in ("spf", "ht", "mp.nitf"):
                 entry.update(studies=["stationary", "time"])
                 if entry["kind"] == "spf":
-                    entry.update(backend="Elmer", formulation="Laminar or Stokes flow",
-                                 description="Computed heat convection in one fluid domain.")
+                    entry.update(backend="Elmer", formulation="Axisymmetric laminar or Stokes flow" if axial else "Laminar or Stokes flow",
+                                 description="Computed convection in one fluid domain with optional conduction through adjacent solids.")
     if len(interfaces) == 2 and set(interfaces) == {"spf", "tds"}:
         rule = "One species advected by laminar or Stokes flow. Choose computed velocity in Transport Properties."
         if planar:

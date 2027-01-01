@@ -282,6 +282,14 @@ def reaction_values(sol, mask, frame):
     return loads[mask]
 
 
+def reaction_measure(sol):
+    if sol.meta.get("axi"):
+        return "outward_W", "W", 2*math.pi
+    if sol.sdim == 2:
+        return "outward_W_per_m", "W/m", 1.
+    return "outward_W", "W", 1.
+
+
 def reaction_scope(spec, result):
     frames = result.get("series", ())
     require(len(frames) > 1 and (not spec.plot_scale or not spec.plot_scale.frequency), "heat-reaction-history-unavailable")
@@ -305,31 +313,36 @@ def reaction_history(spec, result, blob):
     anchor = result["source"]
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     with fields.solution_archive(blob, anchor) as sol:
-        require(sol.kind == "study.time" and sol.sdim == 3 and not sol.moving and not sol.meta.get("axi")
+        require(sol.kind == "study.time" and sol.sdim in (2, 3) and not sol.moving
                 and "ht" in sol.meta.get("physics", ()) and len(sol.frames) == len(times)
                 and set(faces) <= sol.topo.bnd.keys(), "heat-reaction-history-mismatch")
         mask = sol._node_mask("boundary", faces)
         require(mask.any(), "heat-reaction-history-mismatch")
+        rate_key, rate_unit, scale = reaction_measure(sol)
         for i, (time, entry) in enumerate(zip(times, result["series"], strict=True)):
             source = entry["source"]
             require(sol.frames[i].value == time and source["quantity"]["configuration"] == "undeformed"
                     and all(source[name] == anchor[name] for name in identity), "heat-reaction-history-mismatch")
             loads = reaction_values(sol, mask, i)
-            power = -float(loads.sum())
-            require(math.isfinite(power) and power == entry["thermal_reaction"]["outward_W"], "heat-reaction-history-mismatch")
+            power = -scale*float(loads.sum())
+            require(math.isfinite(power) and power == entry["thermal_reaction"].get(rate_key), "heat-reaction-history-mismatch")
             if cumulative and i:
-                previous = samples[-1]["heat_reaction"]["outward_W"]
+                previous = samples[-1]["heat_reaction"][rate_key]
                 increments.append((power/2 + previous/2)*(time - times[i-1]))
                 require(math.isfinite(increments[-1]), "heat-reaction-history-mismatch")
             value = math.fsum(increments) if cumulative else power
             samples.append(dict(frame=i, coordinate=time, value=value, issue=None, source=source,
-                                heat_reaction=dict(outward_W=power, checksum=digest(loads.astype("<f8").tobytes()))))
-    method = "Sum of the signed Elmer temperature reactions on the prescribed faces, counting shared nodes once. Positive heat leaves the model."
+                                heat_reaction={rate_key: power, "checksum": digest(loads.astype("<f8").tobytes())}))
+    method = "Sum of the signed Elmer temperature reactions on prescribed boundaries, counting shared nodes once. Positive heat leaves the model."
+    if rate_unit == "W/m":
+        method += " Planar section with unit out-of-plane depth."
+    elif scale != 1:
+        method += " Full revolution."
     if cumulative:
         method += " Integrates linearly between saved outputs starting at the first saved time."
     report = dict(kind="series", axis="time", axis_unit="s", source=anchor, samples=samples, method=method,
                   thermal_reaction=dict(label="Cumulative outward heat" if cumulative else "Outward heat rate",
-                                        unit="J" if cumulative else "W", boundaries=faces))
+                                        unit=rate_unit.replace("W", "J") if cumulative else rate_unit, boundaries=faces))
     if not cumulative and (statistics := fields.time_statistics(samples)):
         report["time_statistics"] = statistics
     return report

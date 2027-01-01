@@ -323,7 +323,7 @@ type ResolvedInlet = {
   speed_m_s?: [number, number] | null
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
-type HeatReaction = { boundaries: number[]; outward_W: number }
+type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ThermalContactReport = {
   pair: string
@@ -3892,7 +3892,9 @@ export function Science({
                         {result.thermal_reaction && (
                           <PropertySection title="Prescribed-temperature heat reaction">
                             <PropertyFacts rows={[
-                              ['Outward heat', result.thermal_reaction.outward_W.toPrecision(6) + ' W'],
+                              ['Outward heat', 'outward_W_per_m' in result.thermal_reaction
+                                ? result.thermal_reaction.outward_W_per_m.toPrecision(6) + ' W/m'
+                                : result.thermal_reaction.outward_W.toPrecision(6) + ' W'],
                               ['Boundaries', result.thermal_reaction.boundaries.join(', ')],
                             ]} />
                             <small>Sum of Elmer nodal reactions on the specified boundaries, with shared nodes counted once.</small>
