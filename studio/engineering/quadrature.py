@@ -31,10 +31,18 @@ PAIRS = ((0, 1), (1, 2), (2, 0), (0, 3), (2, 3), (1, 3))
 MAX_BALANCE_CELLS = 150_000
 MAX_BALANCE_SIDES = 1024
 TET_FACES = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
+TRI_EDGES = ((1, 2), (2, 0), (0, 1))
 
 
 def boundary_sides(topology):
-    """Pair each tagged triangle with its adjacent bulk element on each side."""
+    """Pair each tagged boundary with its adjacent simplex on each side."""
+    if topology.sdim == 3:
+        face_types, bulk_types, local_faces = (2, 9), (4, 11), TET_FACES
+    elif topology.sdim == 2:
+        face_types, bulk_types, local_faces = (1, 8), (2, 9), TRI_EDGES
+    else:
+        return
+    corners = topology.sdim
     if sum(len(cells) for groups in topology.bulk.values() for _, cells in groups) > MAX_BALANCE_CELLS:
         return
     if len(topology.bnd) > MAX_BALANCE_SIDES:
@@ -42,20 +50,20 @@ def boundary_sides(topology):
     faces = {}
     for boundary, groups in topology.bnd.items():
         for kind, cells in groups:
-            if kind not in (2, 9):
+            if kind not in face_types:
                 return
             for row in cells:
-                key = tuple(sorted(row[:3]))
+                key = tuple(sorted(row[:corners]))
                 if key in faces:
                     return
                 faces[key] = (boundary, kind, row, [])
     for domain, groups in topology.bulk.items():
         for block, (kind, cells) in enumerate(groups):
-            if kind not in (4, 11):
+            if kind not in bulk_types:
                 return
             for index, tet in enumerate(cells):
-                for corners in TET_FACES:
-                    face = faces.get(tuple(sorted(tet[j] for j in corners)))
+                for local_face in local_faces:
+                    face = faces.get(tuple(sorted(tet[j] for j in local_face)))
                     if face:
                         face[3].append((domain, kind, (block, index), tet))
     sides = {}
@@ -71,25 +79,26 @@ def boundary_sides(topology):
         return sides
 
 
-def face_gradient(xyz, tets, faces, triangle_basis, quadratic, field):
-    """Evaluate a scalar gradient in its owning tetrahedron at each face quadrature point."""
-    corners = faces[:, :3, None] == tets[:, None, :4]
-    barycentric = np.einsum("qi,cij->cqj", triangle_basis, corners)
-    corner_gradients = np.vstack([-np.ones(3), np.eye(3)])
-    derivatives = np.broadcast_to(corner_gradients, (*barycentric.shape[:2], 4, 3))
+def face_gradient(xyz, elements, faces, side_basis, quadratic, field):
+    """Evaluate a scalar gradient in its owning simplex at each side quadrature point."""
+    dimension = xyz.shape[1]
+    corners = faces[:, :dimension, None] == elements[:, None, :dimension+1]
+    barycentric = np.einsum("qi,cij->cqj", side_basis, corners)
+    corner_gradients = np.vstack([-np.ones(dimension), np.eye(dimension)])
+    derivatives = np.broadcast_to(corner_gradients, (*barycentric.shape[:2], dimension+1, dimension))
     if quadratic:
         derivatives = (4*barycentric[..., None]-1)*derivatives
         midpoints = np.stack([
             4*(barycentric[..., i, None]*corner_gradients[j] + barycentric[..., j, None]*corner_gradients[i])
-            for i, j in PAIRS
+            for i, j in (PAIRS if dimension == 3 else PAIRS[:3])
         ], axis=2)
         derivatives = np.concatenate([derivatives, midpoints], axis=2)
-    points = xyz[tets]
+    points = xyz[elements]
     jacobian = np.einsum("cqnk,cnd->cqkd", derivatives, points-points[:, :1])
     determinant = np.linalg.det(jacobian)
     if not np.isfinite(determinant).all() or not (determinant*determinant[:, :1] > 0).all():
         return
-    values = field[tets]
+    values = field[elements]
     reference_gradient = np.einsum("cqnk,cn->cqk", derivatives, values-values[:, :1])
     gradient = np.linalg.solve(jacobian, reference_gradient[..., None])[..., 0]
     if np.isfinite(gradient).all():
@@ -156,6 +165,62 @@ def exterior_faces(xyz, bulk, faces, accumulate, *, gradient_of=None):
                 if gradient is None:
                     return False
                 accumulate(*args, gradient)
+    return True
+
+
+
+def exterior_edges(xyz, bulk, edges, accumulate, *, gradient_of):
+    """Visit a planar edge using the gradient and outward normal of its incident triangle."""
+    if not edges or not bulk or any(kind not in (2, 9) for kind, _ in bulk):
+        return False
+    adjacent = {}
+    for kind, cells in edges:
+        if kind not in (1, 8):
+            return False
+        for row in cells:
+            key = tuple(sorted(row[:2]))
+            if key in adjacent:
+                return False
+            adjacent[key] = []
+    for kind, cells in bulk:
+        for triangle in cells:
+            for i, (a, b) in enumerate(TRI_EDGES):
+                entries = adjacent.get(tuple(sorted((triangle[a], triangle[b]))))
+                if entries is not None:
+                    # The opposite corner is i. Gmsh midpoints follow (0,1), (1,2), (2,0).
+                    midpoint = triangle[3+(i+1)%3] if kind == 9 else None
+                    entries.append((triangle, triangle[i], midpoint))
+    if any(len(entries) != 1 for entries in adjacent.values()):
+        return False
+    for kind, cells in edges:
+        quadratic = kind == 8
+        weights, shape, derivative = edge_rule(quadratic)
+        t = shape[:, 1]+.5*shape[:, 2] if quadratic else shape[:, 1]
+        linear = np.column_stack((1-t, t))
+        for start in range(0, len(cells), 1024):
+            ids = cells[start:start+1024]
+            triangles, opposite = [], []
+            for row in ids:
+                triangle, inner, midpoint = adjacent[tuple(sorted(row[:2]))][0]
+                if (quadratic and midpoint != row[2]) or (not quadratic and midpoint is not None):
+                    return False
+                triangles.append(triangle)
+                opposite.append(inner)
+            points = xyz[ids]
+            relative = points-points[:, :1]
+            tangent = derivative @ relative
+            normal = np.stack((tangent[..., 1], -tangent[..., 0]), axis=-1)
+            at = points[:, :1]+shape @ relative
+            orientation = np.sign(np.sum(normal*(xyz[opposite, None]-at), axis=-1))
+            if not orientation.all() or np.any(orientation != orientation[:, :1]):
+                return False
+            try:
+                gradient = face_gradient(xyz, np.asarray(triangles), ids, linear, quadratic, gradient_of)
+            except np.linalg.LinAlgError:
+                return False
+            if gradient is None:
+                return False
+            accumulate(ids, weights, shape, at, -normal*orientation[:, :, None], gradient)
     return True
 
 

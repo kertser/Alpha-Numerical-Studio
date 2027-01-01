@@ -14,7 +14,7 @@ MAX_VOLUME_SAMPLES = 150_000
 def prepare(sol, deck):
     from .fields import material_constant
 
-    if sol.sdim != 3:
+    if sol.sdim not in (2, 3) or sol.meta.get("axi"):
         return
     damping = {domain: material_constant(deck, "Sound Damping", positive=False, domain=domain) or 0.
                for domain in sol.topo.bulk}
@@ -69,6 +69,9 @@ def power_absorption(xyz, bulk, pressure, coefficients):
 def balance(sol, frame, pressure, prepared):
     sides, loss = prepared
     xyz = sol.topo.nodes * sol.scale
+    planar = sol.sdim == 2
+    measure_key, power_suffix = ("length_m", "W_per_m") if planar else ("area_m2", "W")
+    integrate_sides = quadrature.exterior_edges if planar else quadrature.exterior_faces
     omega = 2*np.pi*sol.frames[frame].value
     if not np.isfinite(omega) or omega <= 0:
         return
@@ -87,21 +90,23 @@ def balance(sol, frame, pressure, prepared):
             normal_velocity = 1j*np.einsum("cqd,cqd->cq", gradient, normals)/(omega*density)
             outward += complex(.5*np.einsum("q,cq,cq->", weights, face_pressure, normal_velocity.conj()))
 
-        if not quadrature.exterior_faces(xyz, owners, faces, integrate, gradient_of=values):
+        if not integrate_sides(xyz[:, :sol.sdim], owners, faces, integrate, gradient_of=values):
             return
         if area <= 0 or not np.isfinite([area, outward]).all():
             return
-        rows.append(dict(domain=domain, boundary=boundary, neighbor=neighbor or None,
-                         density_kg_m3=density, area_m2=area, active_W=outward.real, reactive_W=outward.imag))
+        rows.append({"domain": domain, "boundary": boundary, "neighbor": neighbor or None, "density_kg_m3": density,
+                     measure_key: area, f"active_{power_suffix}": outward.real, f"reactive_{power_suffix}": outward.imag})
         if neighbor:
             shared[(boundary, min(domain, neighbor), max(domain, neighbor))] += outward
         else:
             exterior += outward
     residual = max(map(abs, shared.values()), default=None)
     if np.isfinite(exterior) and (residual is None or np.isfinite(residual)):
-        report = dict(exterior_active_W=exterior.real, max_interface_imbalance_W=residual, boundaries=rows)
+        report = {"unit": "W/m" if planar else "W", f"exterior_active_{power_suffix}": exterior.real,
+                  f"max_interface_imbalance_{power_suffix}": residual, "boundaries": rows}
         if loss:
             deposited = power_absorption(xyz, sol.topo.bulk, values, loss)
             if deposited is not None and np.isfinite(exterior.real+deposited):
-                report.update(absorbed_W=deposited, active_balance_residual_W=exterior.real+deposited)
+                report.update({f"absorbed_{power_suffix}": deposited,
+                               f"active_balance_residual_{power_suffix}": exterior.real+deposited})
         return report

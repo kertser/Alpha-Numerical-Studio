@@ -312,6 +312,9 @@ def test_layered_duct(tmp_path, dimension):
     fluids = ((1.25, 340.), (2.5, 270.))
     frequencies = [1800., 3200.]
     termination = 540 + 85j
+    planar = dimension == "2D"
+    measure = width if planar else width*height
+    suffix = "W_per_m" if planar else "W"
     with Service.blank(tmp_path / "layered-duct") as service:
         a = Author(service)
         a.edit("component", dimension=dimension)
@@ -377,15 +380,14 @@ def test_layered_duct(tmp_path, dimension):
                 observed = wave[:, 0] + 1j*wave[:, 1]
                 assert np.linalg.norm(observed-expected)/np.linalg.norm(expected) < .002
                 assert len(sol.topo.bulk) == 2
-                if dimension == "2D":
-                    continue
                 report = result["series"][i]["acoustic_power"]
+                assert report["unit"] == ("W/m" if planar else "W")
                 sides = {(row["domain"], row["boundary"]): row for row in report["boundaries"]}
                 record = next(r for r in result["series"][i]["fields"] if r["name"] == "acoustic_phasor")
                 assert report["pressure"] == {key: record[key] for key in ("name", "hash", "mesh")}
 
                 def power(pressure, velocity):
-                    return .5*width*height*pressure*velocity.conjugate()/abs(p_left)**2
+                    return .5*measure*pressure*velocity.conjugate()/abs(p_left)**2
 
                 for region, face, expected_power in (
                     (left, inlet, -power(p_left, v_left)),
@@ -394,19 +396,23 @@ def test_layered_duct(tmp_path, dimension):
                     (right, outlet, power(p_right, v_right)),
                 ):
                     row = sides[region["number"], face]
-                    assert row["area_m2"] == pytest.approx(width*height)
-                    actual = complex(row["active_W"], row["reactive_W"])
+                    assert row["length_m" if planar else "area_m2"] == pytest.approx(measure)
+                    actual = complex(row[f"active_{suffix}"], row[f"reactive_{suffix}"])
                     assert actual == pytest.approx(expected_power, rel=.018)
-                assert abs(report["exterior_active_W"]) < .015*power(p_right, v_right).real
-                assert report["max_interface_imbalance_W"] < .015*abs(power(p_join, v_join))
+                assert abs(report[f"exterior_active_{suffix}"]) < .015*power(p_right, v_right).real
+                assert report[f"max_interface_imbalance_{suffix}"] < .015*abs(power(p_join, v_join))
 
 
-def test_damped_duct(tmp_path):
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_damped_duct(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
 
     length, width, height = .16, .02, .015
     density, speed, damping = 1.25, 340., 8.
     frequencies = (1800., 3200.)
+    planar = dimension == "2D"
+    measure = width if planar else width*height
+    suffix = "W_per_m" if planar else "W"
 
     def wavenumber(frequency):
         lossless = 2*np.pi*frequency/speed
@@ -414,8 +420,11 @@ def test_damped_duct(tmp_path):
 
     with Service.blank(tmp_path / "damped-duct") as service:
         a = Author(service)
-        a.edit("component", dimension="3D")
-        a.insert("block", w=f"{length}[m]", d=f"{width}[m]", h=f"{height}[m]")
+        a.edit("component", dimension=dimension)
+        if planar:
+            a.insert("rectangle", w=f"{length}[m]", h=f"{width}[m]")
+        else:
+            a.insert("block", w=f"{length}[m]", d=f"{width}[m]", h=f"{height}[m]")
         a.prepare()
         a.interface("acpr")
         a.interface("freq")
@@ -451,6 +460,6 @@ def test_damped_duct(tmp_path):
                 assert np.linalg.norm(pressure-reference)/np.linalg.norm(reference) < .002
                 report = result["series"][i]["acoustic_power"]
                 integral = np.expm1(2*k.imag*length)/(2*k.imag)
-                expected_loss = width*height*damping*integral/(2*density*speed)
-                assert report["absorbed_W"] == pytest.approx(expected_loss, rel=.003)
-                assert abs(report["active_balance_residual_W"]) < .012*expected_loss
+                expected_loss = measure*damping*integral/(2*density*speed)
+                assert report[f"absorbed_{suffix}"] == pytest.approx(expected_loss, rel=.003)
+                assert abs(report[f"active_balance_residual_{suffix}"]) < .012*expected_loss

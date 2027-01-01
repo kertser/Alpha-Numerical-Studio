@@ -1879,8 +1879,10 @@ def record_layered_acoustics(rows):
                               "The 3D active and reactive power table uses one-sided pressure gradients on the original mesh.")
         row["scientific"] += " and experiments/p3d/test_acoustics.py::test_damped_duct"
         row["interaction"] += " and experiments/p3d/design-review/damped-acoustic-power.png"
+        row["interaction"] += " and experiments/p3d/design-review/planar-acoustic-power.png"
         row["limitation"] += (" Optional material sound damping contributes to the native Helmholtz equation. "
-                              "The archived 3D power report includes volume absorption and its active balance residual.")
+                              "The archived power report includes volume absorption and its active balance residual. "
+                              "Planar balances use the owning triangles and report power per metre of out-of-plane thickness.")
 
 
 def record_lined_silencer(rows):

@@ -271,13 +271,19 @@ type ConductiveHeatBalance = {
   boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number; outward_W: number }[]
 }
 type AcousticPowerReport = {
-  exterior_active_W: number
+  unit?: 'W' | 'W/m'
+  exterior_active_W?: number
+  exterior_active_W_per_m?: number
   absorbed_W?: number
+  absorbed_W_per_m?: number
   active_balance_residual_W?: number
-  max_interface_imbalance_W: number | null
+  active_balance_residual_W_per_m?: number
+  max_interface_imbalance_W?: number | null
+  max_interface_imbalance_W_per_m?: number | null
   pressure: { name: string; hash: string; mesh: string }
-  boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number;
-    density_kg_m3: number; active_W: number; reactive_W: number }[]
+  boundaries: { domain: number; boundary: number; neighbor: number | null; density_kg_m3: number;
+    area_m2?: number; length_m?: number; active_W?: number; active_W_per_m?: number;
+    reactive_W?: number; reactive_W_per_m?: number }[]
 }
 type ReactionVector = [number, number, number]
 type ReactionForce = [number | null, number | null, number | null]
@@ -4466,16 +4472,27 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
   const sides = report.boundaries.filter(row =>
     (domain === 'all' || String(row.domain) === domain) && (!sharedOnly || row.neighbor !== null))
   const frequency = source.quantity.study === 'freq' ? source.quantity.frequency_Hz : undefined
+  const unit = report.unit ?? 'W'
+  const planar = unit === 'W/m'
+  const units = planar ? 'W_per_m' : 'W'
+  const exterior = report.exterior_active_W_per_m ?? report.exterior_active_W
+  const absorbed = report.absorbed_W_per_m ?? report.absorbed_W
+  const residual = report.active_balance_residual_W_per_m ?? report.active_balance_residual_W
+  const interfaceError = report.max_interface_imbalance_W_per_m ?? report.max_interface_imbalance_W
+  const reading = (value?: number) => value === undefined ? '' : describe(value) + ' ' + unit
+  const cell = (value?: number) => value === undefined ? '—' : describe(value)
 
   function exportPower() {
     const header = ['run', 'revision', 'artifact', 'pressure_field', 'pressure_sha256', 'mesh_sha256', 'frequency_Hz',
-      'exterior_active_W', 'absorbed_W', 'active_balance_residual_W',
-      'domain', 'boundary', 'neighbor_domain', 'density_kg_m3', 'area_m2', 'active_W', 'reactive_W']
+      'exterior_active_' + units, 'absorbed_' + units, 'active_balance_residual_' + units,
+      'domain', 'boundary', 'neighbor_domain', 'density_kg_m3', planar ? 'length_m' : 'area_m2',
+      'active_' + units, 'reactive_' + units]
     const prefix = [source.run, source.revision, source.artifact, report.pressure.name,
-      report.pressure.hash, report.pressure.mesh, frequency ?? '', report.exterior_active_W,
-      report.absorbed_W ?? '', report.active_balance_residual_W ?? '']
+      report.pressure.hash, report.pressure.mesh, frequency ?? '', exterior ?? '',
+      absorbed ?? '', residual ?? '']
     const rows = report.boundaries.map(row => [...prefix, row.domain, row.boundary, row.neighbor ?? '',
-      row.density_kg_m3, row.area_m2, row.active_W, row.reactive_W])
+      row.density_kg_m3, row.length_m ?? row.area_m2 ?? '',
+      row.active_W_per_m ?? row.active_W ?? '', row.reactive_W_per_m ?? row.reactive_W ?? ''])
     const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-acoustic-power.csv')
   }
@@ -4485,12 +4502,10 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
     <p>Active and reactive power use the pressure gradient on the selected side. Positive values point outward.</p>
     <PropertyFacts rows={[
       ['Frequency', frequency === undefined ? '' : describe(frequency) + ' Hz'],
-      ['Net exterior active power', describe(report.exterior_active_W) + ' W'],
-      ...(report.absorbed_W === undefined ? [] : [['Absorbed in the fluid', describe(report.absorbed_W) + ' W'] as [string, string]]),
-      ...(report.active_balance_residual_W === undefined ? [] :
-        [['Active power balance residual', describe(report.active_balance_residual_W) + ' W'] as [string, string]]),
-      ...(report.max_interface_imbalance_W === null ? [] :
-        [['Largest interface imbalance', describe(report.max_interface_imbalance_W) + ' W'] as [string, string]]),
+      ['Net exterior active power', reading(exterior)],
+      ['Absorbed in the fluid', reading(absorbed)],
+      ['Active power balance residual', reading(residual)],
+      ['Largest interface imbalance', reading(interfaceError ?? undefined)],
     ]} />
     {domains.length > 1 && <>
       <EngineeringField label="Fluid domain">
@@ -4504,11 +4519,13 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
     </>}
     <div className="scientificTable portTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
       <table>
-        <thead><tr>{['Domain', 'Boundary', 'Other side', 'Area (m²)', 'Active (W)', 'Reactive (W)'].map(label =>
+        <thead><tr>{['Domain', 'Boundary', 'Other side', planar ? 'Length (m)' : 'Area (m²)',
+          'Active (' + unit + ')', 'Reactive (' + unit + ')'].map(label =>
           <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{sides.map(row => <tr key={`${row.domain}/${row.boundary}/${row.neighbor}`}>
           <th scope="row">{row.domain}</th><td>{row.boundary}</td><td>{row.neighbor ?? 'Exterior'}</td>
-          <td>{describe(row.area_m2)}</td><td>{describe(row.active_W)}</td><td>{describe(row.reactive_W)}</td>
+          <td>{cell(row.length_m ?? row.area_m2)}</td>
+          <td>{cell(row.active_W_per_m ?? row.active_W)}</td><td>{cell(row.reactive_W_per_m ?? row.reactive_W)}</td>
         </tr>)}</tbody>
       </table>
     </div>
