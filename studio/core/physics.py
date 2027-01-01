@@ -1201,7 +1201,8 @@ def _cd_ies(n, ctx, d=None):
         h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
         ext_l = f"(phis-({n.get('Eeq', '0[V]')}))"
         ext_s = f"(phil+({n.get('Eeq', '0[V]')}))"
-        out = {keys_l[0]: ctx.value(h), keys_l[1]: ctx.value(ext_l)}
+        coefficient_l = _pde_weighted(ctx, h) if back_l == "modelpde" else ctx.value(h)
+        out = {keys_l[0]: coefficient_l, keys_l[1]: ctx.value(ext_l)}
         if back_s == "modelpde":
             out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(ext_s)})
         else:
@@ -1245,7 +1246,8 @@ def _cd_ies(n, ctx, d=None):
     else:
         h = sub_eta(di, eta)
         i_tot = sub_eta(i, eta)
-    out = {keys_l[0]: ctx.value(h), keys_l[1]: ctx.value(f"phil+({i_tot})/({h})")}
+    coefficient_l = _pde_weighted(ctx, h) if back_l == "modelpde" else ctx.value(h)
+    out = {keys_l[0]: coefficient_l, keys_l[1]: ctx.value(f"phil+({i_tot})/({h})")}
     if back_s == "modelpde":
         out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(f"phis-({i_tot})/({h})")})
     else:
@@ -1349,6 +1351,9 @@ def _cd_solvers(ph, ctx):
             nl_s = nonlin(maxit=1, tol=1e-10, relax=1.0)
             es_s = {"Equation": "Electrode Potential", "Procedure": ("StatCurrentSolve", "StatCurrentSolver"),
                     "Variable": "phis", "Variable DOFs": 1, "Calculate Loads": True}
+            if ctx.axi:
+                # Use the scalar assembly so volume and Neumann terms use the same full-turn weight.
+                es_s["Vector Assembly"] = False
             cond_s = "Electric Conductivity"
         else:
             nl_s = nonlin(maxit=maxit, tol=1e-10, newton_after=1,

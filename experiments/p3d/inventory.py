@@ -1102,6 +1102,16 @@ def record_revolved_electrode_stack(rows):
                                   "potential and normal-current feed have revolved numerical controls.")
 
 
+def record_revolved_stack_heating(rows):
+    for key in ("node:physics.cd", "node:cd.ies", "feature:cd.ies", "node:physics.ht", "node:mp.ech", "node:results"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_stack.py::test_revolved_electrode_stack[heated]"
+        row["interaction"] = " and ".join(filter(None, [row["interaction"],
+            "experiments/p3d/design-review/revolved-stack-heating.png"]))
+        row["limitation"] += (" A stationary concentric stack includes Joule heat in both phases and interface "
+                              "activation heat. Native terminal heat reactions and volume heating use the full revolution.")
+
+
 def record_meridional_time_profiles(rows):
     for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8", "node:results"):
         row = rows[key]
@@ -3102,6 +3112,7 @@ def inventory(main, extended, baseline):
     record_profile_overlay(ledger["rows"])
     record_meridional_time_profiles(ledger["rows"])
     record_revolved_electrode_stack(ledger["rows"])
+    record_revolved_stack_heating(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])

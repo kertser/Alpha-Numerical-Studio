@@ -235,7 +235,8 @@ def heat_values(sol, values):
 
 
 def heat_reaction(sol, faces, mask, frame):
-    return dict(boundaries=faces, outward_W=-float(thermal.reaction_values(sol, mask, frame).sum()))
+    scale = 2*np.pi if sol.meta.get("axi") else 1.
+    return dict(boundaries=faces, outward_W=-scale*float(thermal.reaction_values(sol, mask, frame).sum()))
 
 
 def verify_assembly_cells(sol):
@@ -508,6 +509,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
         if (enclosure or contacts or science.conjugate_heat(model.component)
+                or heated_stack and bool(sol.meta.get("axi"))
                 or ("ec" in physics or heated_stack) and sol.sdim == 3 and len(mesh.bulk) > 1):
             # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children

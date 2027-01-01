@@ -258,7 +258,8 @@ def verify_spatial_heated_stack(a, run, area):
           "maximum temperature error", float(np.max(abs(temperature-expected))))
 
 
-def test_revolved_electrode_stack(tmp_path):
+@pytest.mark.parametrize("heated", [False, True], ids=["current", "heated"])
+def test_revolved_electrode_stack(tmp_path, heated):
     """Two concentric phases with distinct radial potential drops and a kinetic jump."""
     length, inner, interface, outer = .01, .01, .02, .04
     metal_sigma, liquid_sigma, exchange = 10., 20., 20.
@@ -267,19 +268,31 @@ def test_revolved_electrode_stack(tmp_path):
     metal_r = math.log(interface/inner)/(2*math.pi*length*metal_sigma)
     liquid_r = math.log(outer/interface)/(2*math.pi*length*liquid_sigma)
     series_r = metal_r + liquid_r
+    lo, hi = 0., voltage/series_r
+    for _ in range(60):
+        mid = (lo+hi)/2
+        if 2*exchange*area*math.sinh(.5*f*(voltage-series_r*mid)) > mid:
+            lo = mid
+        else:
+            hi = mid
+    bv_current = (lo+hi)/2
 
     with Service.blank(tmp_path/"annular-stack") as service:
         a = Author(service)
         a.edit("component", dimension="2Daxi")
         a.interface("cd")
+        if heated:
+            a.interface("ht")
+            a.interface("mp.ech")
         a.interface("stationary")
         for lo, hi in ((inner, interface), (interface, outer)):
             a.insert("rectangle", x=f"{lo}[m]", w=f"{hi-lo}[m]", h=f"{length}[m]")
         a.prepare()
         domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
         solid, liquid = [domain["number"] for domain in domains]
-        a.assign("material", [solid], sigma=f"{metal_sigma}[S/m]")
-        a.assign("material", [liquid], sigma=f"{liquid_sigma}[S/m]")
+        thermal = dict(k="0.1[W/(m*K)]", rho="1000", Cp="800") if heated else {}
+        a.assign("material", [solid], sigma=f"{metal_sigma}[S/m]", **thermal)
+        a.assign("material", [liquid], sigma=f"{liquid_sigma}[S/m]", **thermal)
         a.assign("cd.electrode", [solid])
         edges = a.shape["entities"]["boundary"]
 
@@ -292,14 +305,18 @@ def test_revolved_electrode_stack(tmp_path):
         a.assign("cd.pot", [return_edge], phil0="0[V]")
         conditions = dict(Eeq="0[V]", i0=f"{exchange}[A/m^2]", aa=".5", ac=".5", T="298.15[K]")
         reaction = a.edit("assign", kind="cd.ies", build=a.shape["build"], numbers=[shared],
-                          variant="linear", fields=conditions)
+                          variant="bv" if heated else "linear", fields=conditions)
+        if heated:
+            a.edit("assign", kind="mp.ech", variant="stack", build=a.shape["build"], fields={})
+            a.assign("ht.temperature", [feed, return_edge], T0="300[K]")
         a.size(".9[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
 
         def verify(expected, applied):
-            result = run_job(a, "compute", study=view["study"], mesh=mesh)["result"]
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
             assert result["convergence"] == "converged"
             assert result["electrode_geometry"] == "2Daxi"
             surface, = result["electrodes"]
@@ -308,24 +325,55 @@ def test_revolved_electrode_stack(tmp_path):
             assert stretch["phis"]["phis"]["minimum"] == pytest.approx(applied-expected*metal_r, abs=.0003)
             assert stretch["phil"]["phil"]["maximum"] == pytest.approx(expected*liquid_r, abs=.0003)
             assert {field["name"] for field in result["fields"]} >= {"phis", "phil"}
+            return job
 
+        if heated:
+            verify_revolved_stack_heating(a, verify(bv_current, voltage), bv_current, voltage,
+                                           resistance=(metal_r, liquid_r), geometry=(length, inner, interface, outer))
+            return
         linear_current = voltage/(series_r+1/(exchange*f*area))
         verify(linear_current, voltage)
         a.edit("assign", kind="cd.ies", node=reaction, build=a.shape["build"], numbers=[shared],
                variant="bv", fields=conditions)
-        lo, hi = 0., voltage/series_r
-        for _ in range(60):
-            mid = (lo+hi)/2
-            if 2*exchange*area*math.sinh(.5*f*(voltage-series_r*mid)) > mid:
-                lo = mid
-            else:
-                hi = mid
-        verify((lo+hi)/2, voltage)
+        verify(bv_current, voltage)
         a.edit("remove-input", node=terminal)
         a.assign("cd.encd", [feed], in_s=f"{linear_current/(2*math.pi*inner*length)}[A/m^2]")
         a.edit("assign", kind="cd.ies", node=reaction, build=a.shape["build"], numbers=[shared],
                variant="linear", fields=conditions)
         verify(linear_current, voltage)
+
+
+
+def verify_revolved_stack_heating(a, job, current, voltage, *, resistance, geometry):
+    from studio.engineering.fields import solution_archive
+
+    result = job["result"]
+    metal_r, liquid_r = resistance
+    length, inside, interface, outside = geometry
+    expected_heat = dict(electrode=current**2*metal_r, electrolyte=current**2*liquid_r,
+                         activation=current*(voltage-current*(metal_r+liquid_r)), generated=current*voltage)
+    heat = result["electrochemical_heat"]
+    assert heat["unit"] == "W"
+    for key, expected in expected_heat.items():
+        assert heat[key] == pytest.approx(expected, rel=.003)
+    assert result["thermal_reaction"]["outward_W"] == pytest.approx(expected_heat["generated"], rel=.005)
+
+    source = result["source"]
+    address = dict(version=1, project=a.s.project, run=job["run"], artifact=source["artifact"])
+    with solution_archive(a.s.artifact(address), source) as sol:
+        # In x = log(r/r_inner), bulk losses give piecewise constant curvature.
+        # Interface heat gives a downward slope jump on the shared radius.
+        x = np.log(sol.topo.nodes[:, 0]*sol.scale/inside)
+        shared, end = np.log(np.array([interface, outside])/inside)
+        radial_weight = 2*math.pi*length
+        a_s = expected_heat["electrode"]/(.1*radial_weight*shared)
+        a_l = expected_heat["electrolyte"]/(.1*radial_weight*(end-shared))
+        jump = expected_heat["activation"]/(.1*radial_weight)
+        span = end-shared
+        slope = (.5*a_s*end**2 + .5*(a_l-a_s)*span**2 + jump*span)/end
+        beyond = np.maximum(0., x-shared)
+        temperature = 300. + slope*x - .5*a_s*x*x - .5*(a_l-a_s)*beyond*beyond - jump*beyond
+        np.testing.assert_allclose(sol.arrays(0)["temperature"], temperature, atol=.003, rtol=0)
 
 
 def test_terminal_effect(tmp_path):

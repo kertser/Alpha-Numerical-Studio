@@ -3170,8 +3170,6 @@ def issues(state, model, refs=None):
                             and node.selection.level == "boundary" and axis.intersection(node.selection.entities)):
                         issue(f"Move {node.label} to an edge with positive revolved area.", "electrode-axis-area",
                               node=node, field="selection")
-                if heating:
-                    problems.append("Use the stationary axisymmetric electrode stack without Electrochemical Heating.")
             if heating and (couplings := comp.child("multiphysics")) and (heat := couplings.child("mp.ech")):
                 stack_heat = heat.get("solid_heat", False)
                 interfaces = [n for n in comp.walk() if n.kind == "cd.ies" and n.enabled and n.meta.get("assignment")]

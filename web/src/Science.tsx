@@ -3890,9 +3890,9 @@ export function Science({
                           <PropertySection title="Prescribed-temperature heat reaction">
                             <PropertyFacts rows={[
                               ['Outward heat', result.thermal_reaction.outward_W.toPrecision(6) + ' W'],
-                              ['Faces', result.thermal_reaction.boundaries.join(', ')],
+                              ['Boundaries', result.thermal_reaction.boundaries.join(', ')],
                             ]} />
-                            <small>Sum of Elmer nodal reactions over the prescribed-temperature faces, with shared nodes counted once.</small>
+                            <small>Sum of Elmer nodal reactions on the specified boundaries, with shared nodes counted once.</small>
                             {inResults && result.source && !!series && series.length > 1 && (
                               <button type="button" onClick={() => onAnalyze({
                                 title: 'Prescribed-temperature heat reaction', evaluateOnOpen: true,
