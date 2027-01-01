@@ -3805,7 +3805,16 @@ export function Science({
                     {result.species_conversion && result.source && <SpeciesConversion report={result.species_conversion}
                       source={result.source} anchor={resultAnchor + '-conversion'} frame={frame} show={showSample} />}
                     {result.pde_diffusion && result.source && <PdeDiffusion report={result.pde_diffusion}
-                      source={result.source} anchor={resultAnchor + '-pde-diffusion'} key={result.source.run} />}
+                      source={result.source} anchor={resultAnchor + '-pde-diffusion'} key={result.source.run}
+                      plot={inResults && series && series.length > 1 && series.every(output => output.pde_diffusion)
+                        ? (domain, boundary) => onAnalyze({
+                          title: boundary === undefined ? `Net diffusion from domain ${domain}`
+                            : `Diffusive flux · Domain ${domain} · Boundary ${boundary}`,
+                          evaluateOnOpen: true,
+                          spec: { kind: 'pde-diffusion', domain, boundary, source: {
+                            run: result.source!.run, revision: result.source!.revision, artifact: result.source!.artifact,
+                          } },
+                        }) : undefined} />}
                     <SubmittedSchedules title={result.load_schedules?.some(schedule => schedule.unit === 'm')
                       ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
                       artifact={result.source?.artifact} format={format} />

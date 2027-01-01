@@ -66,6 +66,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'foam-domain-flow') return 'Native domain flow history'
+  if (spec.kind === 'pde-diffusion') return 'Diffusive flux history'
   if (spec.kind === 'acoustic-power') return 'Acoustic power spectrum'
   if (spec.kind === 'section-port') return 'Elmer boundary history'
   if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
@@ -154,6 +155,8 @@ function failureText(reason: unknown) {
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
     'acoustic-power-selection': 'Choose an available boundary side or volume source in archived Results.',
+    'pde-diffusion-history-unavailable': 'The archived study has fewer than two available diffusive flux outputs.',
+    'pde-diffusion-selection': 'Choose a domain or boundary side from the archived diffusive flux report.',
     'acoustic-power-unavailable': 'The selected power is unavailable at one or more saved frequencies.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
@@ -704,7 +707,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const displayField = (lines ?? difference ??
     (input?.spec.kind === 'streamlines' || input?.spec.kind === 'temporal-field' ? input.spec : undefined))?.source
   const seriesSpec = lines || domainFlow || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' || input?.spec.kind === 'acoustic-power' ||
-    input?.spec.kind === 'section-port' || input?.spec.kind === 'integral' && input.spec.history_axis ||
+    input?.spec.kind === 'section-port' || input?.spec.kind === 'pde-diffusion' || input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
@@ -814,6 +817,9 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   </> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'pde-diffusion' ? <p>Domain {input.spec.domain}
+                    {input.spec.boundary === undefined || input.spec.boundary === null
+                      ? ' · Net outward diffusion' : ' · Boundary ' + input.spec.boundary}</p> :
                   input.spec.kind === 'section-port' ? <SectionPortForm key={input.spec.source.run + ':' + input.spec.boundary}
                     spec={input.spec} change={change}
                     port={report?.kind === 'series' ? report.section_port : undefined} /> :
@@ -1705,12 +1711,13 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const section = report.section_port
   const thermal = report.thermal_reaction
   const power = report.acoustic_power
+  const diffusion = report.pde_diffusion
   const wall = report.native_wall
   const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : section?.unit ?? power?.unit ?? wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : section?.unit ?? diffusion?.unit ?? power?.unit ?? wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
     thermal ? 'thermal_reaction' : section ? 'section_port' : native ? 'native_flow' : (power || scope?.reduction === 'outward') ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
@@ -1721,7 +1728,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   }))
   const samples = curves[delta ? 0 : location].samples
   const outward = report.source.evaluation?.field === 'reactive_intensity' ? 'Reactive' : 'Active'
-  const responseName = section?.label ?? power?.label ?? wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
+  const responseName = section?.label ?? diffusion?.label ?? power?.label ?? wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
     (scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
@@ -1784,7 +1791,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={argumentUnit}
-        label={power ? 'Archived acoustic power spectrum' : wall ? 'Archived wall history' : thermal || native || section ? 'Archived boundary response'
+        label={diffusion ? 'Archived diffusive flux history' : power ? 'Archived acoustic power spectrum' : wall ? 'Archived wall history' : thermal || native || section ? 'Archived boundary response'
           : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">{report.heat_monitor ? 'Solver step' : 'Frame'}
@@ -1809,6 +1816,8 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Prescribed-temperature faces', thermal?.boundaries.join(', ') ?? ''],
         ['Wall measure', wall ? reading(wall.measure, wall.measure_unit) : ''],
         ['Reference speed', wall?.reference_speed_m_s ? reading(wall.reference_speed_m_s, 'm/s') : ''],
+        ['Diffusion coefficient', diffusion ? reading(diffusion.diffusivity_m2_s, 'm²/s') : ''],
+        ['Integration', diffusion?.revolved ? 'Full revolution' : ''],
         ['Measure', scope ? reading(scope.measure, scope.measure_unit) + (scope.revolved ? ' · Full revolution' : '') : ''],
         ['Coverage', `${values.length} of ${report.samples.length} ${report.heat_monitor ? 'solver steps' : 'saved frames'}`],
         ['Method', report.method],
@@ -1816,7 +1825,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section || native?.domains ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section || diffusion || native?.domains ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

@@ -15,8 +15,8 @@ export type PdeDiffusionReport = {
     outward_diffusive_rate: number }[]
 }
 
-export function PdeDiffusion({ report, source, anchor }: {
-  report: PdeDiffusionReport; source: FieldSource; anchor: string
+export function PdeDiffusion({ report, source, anchor, plot }: {
+  report: PdeDiffusionReport; source: FieldSource; anchor: string; plot?: (domain: number, boundary?: number) => void
 }) {
   const [selected, select] = useState(report.domains[0].domain)
   const domain = report.domains.find(entry => entry.domain === selected) ?? report.domains[0]
@@ -57,11 +57,15 @@ export function PdeDiffusion({ report, source, anchor }: {
     <div className="scientificTable" role="region" aria-label="Diffusion by boundary" tabIndex={0}>
       <table><thead><tr><th scope="col">Boundary</th><th scope="col">Adjacent domain</th>
         <th scope="col">{planar ? 'Length (m)' : 'Area (m²)'}</th><th scope="col">Outward diffusion ({unit})</th>
+        {plot && <th scope="col">History</th>}
       </tr></thead><tbody>{rows.map(row => <tr key={row.boundary}>
         <th scope="row">{row.boundary}</th><td>{row.neighbor ?? 'Exterior'}</td>
         <td>{describe(measure(row))}</td><td>{describe(row.outward_diffusive_rate)}</td>
+        {plot && <td><button type="button" onClick={() => plot(row.domain, row.boundary)}
+          aria-label={`Plot diffusive flux from domain ${row.domain} across boundary ${row.boundary}`}>Plot</button></td>}
       </tr>)}</tbody></table>
     </div>
     <button type="button" onClick={exportDiffusion}>Export diffusive flux CSV</button>
+    {plot && <button type="button" onClick={() => plot(domain.domain)}>Plot net outward diffusion</button>}
   </PropertySection>
 }

@@ -4484,6 +4484,7 @@
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "particle-trace": "#/$defs/ParticleAnalysis",
+              "pde-diffusion": "#/$defs/PdeDiffusionAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
               "section-port": "#/$defs/SectionPortAnalysis",
@@ -4545,6 +4546,9 @@
             },
             {
               "$ref": "#/$defs/SectionPortAnalysis"
+            },
+            {
+              "$ref": "#/$defs/PdeDiffusionAnalysis"
             }
           ],
           "title": "Spec"
@@ -8615,6 +8619,55 @@
       "title": "PassiveReference",
       "type": "object"
     },
+    "PdeDiffusionAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Boundary"
+        },
+        "domain": {
+          "exclusiveMinimum": 0,
+          "title": "Domain",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "pde-diffusion",
+          "title": "Kind",
+          "type": "string"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "domain"
+      ],
+      "title": "PdeDiffusionAnalysis",
+      "type": "object"
+    },
     "PersonalCard": {
       "additionalProperties": false,
       "properties": {
@@ -11008,6 +11061,7 @@
               "foam-flow": "#/$defs/FoamFlowAnalysis",
               "integral": "#/$defs/IntegralAnalysis",
               "particle-trace": "#/$defs/ParticleAnalysis",
+              "pde-diffusion": "#/$defs/PdeDiffusionAnalysis",
               "photochemistry": "#/$defs/PhotochemicalAnalysis",
               "profile": "#/$defs/ProfileAnalysis",
               "section-port": "#/$defs/SectionPortAnalysis",
@@ -11069,6 +11123,9 @@
             },
             {
               "$ref": "#/$defs/SectionPortAnalysis"
+            },
+            {
+              "$ref": "#/$defs/PdeDiffusionAnalysis"
             }
           ],
           "title": "Spec"

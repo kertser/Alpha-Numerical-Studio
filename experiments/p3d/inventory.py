@@ -686,6 +686,16 @@ def record_transient_pde_diffusion(rows):
                               "time and scalar field checksum.")
 
 
+def record_pde_diffusion_history(rows):
+    for key in ("node:physics.pde", "node:study.time", "node:results.derived", "register:L9"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/pde_results.py", "web/src/AnalysisWorkbench.tsx"]
+        row["interaction"] += " and experiments/p3d/design-review/pde-diffusion-history.png"
+        row["limitation"] += (" Engineering Analysis saves the signed boundary-side or domain-net diffusive rate at "
+                              "each archived time. The interval integral, per-frame scalar identity and physical units "
+                              "are retained in CSV and linked to the original field.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3465,6 +3475,7 @@ def inventory(main, extended, baseline):
     record_revolved_species_conversion(ledger["rows"])
     record_computed_species_conversion(ledger["rows"])
     record_transient_pde_diffusion(ledger["rows"])
+    record_pde_diffusion_history(ledger["rows"])
     return ledger
 
 

@@ -1294,7 +1294,8 @@ export type Spec =
   | TemporalFieldAnalysis
   | CartesianGridAnalysis
   | AcousticPowerAnalysis
-  | SectionPortAnalysis;
+  | SectionPortAnalysis
+  | PdeDiffusionAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1453,6 +1454,9 @@ export type Kind23 = "section-port";
 export type Quantity9 =
   "flow" | "pressure" | "temperature" | "heat" | "advective-c" | "advective-c2" | "mixed-c" | "mixed-c2";
 export type ReferenceTemperatureK = number | null;
+export type Boundary3 = number | null;
+export type Domain1 = number;
+export type Kind24 = "pde-diffusion";
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1476,7 +1480,8 @@ export type Spec1 =
   | TemporalFieldAnalysis
   | CartesianGridAnalysis
   | AcousticPowerAnalysis
-  | SectionPortAnalysis;
+  | SectionPortAnalysis
+  | PdeDiffusionAnalysis;
 export type Title1 = string;
 export type Version58 = 1;
 export type Analysis2 = string;
@@ -1525,7 +1530,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind24 = string;
+export type Kind25 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1593,7 +1598,7 @@ export type Construction = string | null;
 export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind25 = string;
+export type Kind26 = string;
 export type Label3 = string;
 export type Node16 = string;
 export type PairKey = string | null;
@@ -1678,7 +1683,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind26 = string;
+export type Kind27 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node18 = string;
@@ -3058,6 +3063,13 @@ export interface SectionPortAnalysis {
   reference_temperature_K?: ReferenceTemperatureK;
   source: AnalysisRun;
 }
+export interface PdeDiffusionAnalysis {
+  boundary?: Boundary3;
+  domain: Domain1;
+  kind: Kind24;
+  plot_scale?: ProfilePlotScale | null;
+  source: AnalysisRun;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -3129,7 +3141,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind24;
+  kind: Kind25;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3265,7 +3277,7 @@ export interface CadNode {
   dimension: Dimension3;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind25;
+  kind: Kind26;
   label: Label3;
   node: Node16;
   operands: Operands;
@@ -3413,7 +3425,7 @@ export interface CadOption {
   label: Label4;
 }
 export interface CadKind {
-  kind: Kind26;
+  kind: Kind27;
   title: Title3;
 }
 export interface CadEvaluation {

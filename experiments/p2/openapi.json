@@ -4485,6 +4485,7 @@
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
+                "pde-diffusion": "#/components/schemas/PdeDiffusionAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "section-port": "#/components/schemas/SectionPortAnalysis",
@@ -4546,6 +4547,9 @@
               },
               {
                 "$ref": "#/components/schemas/SectionPortAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/PdeDiffusionAnalysis"
               }
             ],
             "title": "Spec"
@@ -8616,6 +8620,55 @@
         "title": "PassiveReference",
         "type": "object"
       },
+      "PdeDiffusionAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "boundary": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Boundary"
+          },
+          "domain": {
+            "exclusiveMinimum": 0,
+            "title": "Domain",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "pde-diffusion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "domain"
+        ],
+        "title": "PdeDiffusionAnalysis",
+        "type": "object"
+      },
       "PersonalCard": {
         "additionalProperties": false,
         "properties": {
@@ -11009,6 +11062,7 @@
                 "foam-flow": "#/components/schemas/FoamFlowAnalysis",
                 "integral": "#/components/schemas/IntegralAnalysis",
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
+                "pde-diffusion": "#/components/schemas/PdeDiffusionAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "section-port": "#/components/schemas/SectionPortAnalysis",
@@ -11070,6 +11124,9 @@
               },
               {
                 "$ref": "#/components/schemas/SectionPortAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/PdeDiffusionAnalysis"
               }
             ],
             "title": "Spec"
