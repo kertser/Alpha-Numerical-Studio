@@ -4482,6 +4482,7 @@
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
+                "section-port": "#/components/schemas/SectionPortAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
                 "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
@@ -4534,6 +4535,9 @@
               },
               {
                 "$ref": "#/components/schemas/AcousticPowerAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/SectionPortAnalysis"
               }
             ],
             "title": "Spec"
@@ -10843,6 +10847,7 @@
                 "particle-trace": "#/components/schemas/ParticleAnalysis",
                 "photochemistry": "#/components/schemas/PhotochemicalAnalysis",
                 "profile": "#/components/schemas/ProfileAnalysis",
+                "section-port": "#/components/schemas/SectionPortAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
                 "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
@@ -10895,6 +10900,9 @@
               },
               {
                 "$ref": "#/components/schemas/AcousticPowerAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/SectionPortAnalysis"
               }
             ],
             "title": "Spec"
@@ -11261,6 +11269,52 @@
           "op"
         ],
         "title": "Science",
+        "type": "object"
+      },
+      "SectionPortAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "boundary": {
+            "exclusiveMinimum": 0,
+            "title": "Boundary",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "section-port",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quantity": {
+            "enum": [
+              "flow",
+              "pressure",
+              "temperature"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "boundary",
+          "quantity"
+        ],
+        "title": "SectionPortAnalysis",
         "type": "object"
       },
       "Sequence": {

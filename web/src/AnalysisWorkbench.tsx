@@ -22,7 +22,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AcousticPowerAnalysis, AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -66,6 +66,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
   if (spec.kind === 'acoustic-power') return 'Acoustic power spectrum'
+  if (spec.kind === 'section-port') return 'Elmer boundary history'
   if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return spec.weight === 'spatial' ? 'Spatial distribution' : 'Nodal distribution'
   if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
@@ -138,6 +139,8 @@ function failureText(reason: unknown) {
     'foam-flow-history-unavailable': 'This archived solution lacks native boundary samples.',
     'foam-flow-selection': 'Choose the required open boundaries for this quantity.',
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
+    'section-port-selection': 'The selected boundary is missing from one or more saved frames.',
+    'section-port-unavailable': 'This archive lacks the required flow, pressure or temperature samples.',
     'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
     'temporal-field-window': 'Choose two distinct saved times in increasing order.',
@@ -697,7 +700,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const displayField = (lines ?? difference ??
     (input?.spec.kind === 'streamlines' || input?.spec.kind === 'temporal-field' ? input.spec : undefined))?.source
   const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' || input?.spec.kind === 'acoustic-power' ||
-    input?.spec.kind === 'integral' && input.spec.history_axis ||
+    input?.spec.kind === 'section-port' || input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
   const report = input?.report
@@ -797,6 +800,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'section-port' ? <SectionPortForm spec={input.spec} change={change}
+                    thermal={report?.kind === 'series' && !!report.section_port?.thermal} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'particle-trace' ? <>
                     <PropertyFacts rows={[
@@ -994,6 +999,19 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         }} />}
     </div>
   )
+}
+
+function SectionPortForm({ spec, change, thermal }: {
+  spec: SectionPortAnalysis; change: (spec: SectionPortAnalysis) => void; thermal: boolean
+}) {
+  return <EngineeringField label="Quantity" hint={`Boundary ${spec.boundary}`}>
+    <select value={spec.quantity} onChange={event =>
+      change({ ...spec, quantity: event.target.value as SectionPortAnalysis['quantity'] })}>
+      <option value="flow">Outward flow</option>
+      <option value="pressure">Mean pressure</option>
+      {(thermal || spec.quantity === 'temperature') && <option value="temperature">Mixed temperature</option>}
+    </select>
+  </EngineeringField>
 }
 
 function AcousticPowerForm({ spec, change }: { spec: AcousticPowerAnalysis; change: (spec: AcousticPowerAnalysis) => void }) {
@@ -1641,6 +1659,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const polar = !!report.phasor && responseView.polar
   const scope = report.integration
   const native = report.native_flow
+  const section = report.section_port
   const thermal = report.thermal_reaction
   const power = report.acoustic_power
   const wall = report.native_wall
@@ -1648,9 +1667,9 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : power?.unit ?? wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : section?.unit ?? power?.unit ?? wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
-    thermal ? 'thermal_reaction' : native ? 'native_flow' : (power || scope?.reduction === 'outward') ? 'acoustic_power' : undefined)
+    thermal ? 'thermal_reaction' : section ? 'section_port' : native ? 'native_flow' : (power || scope?.reduction === 'outward') ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({
@@ -1659,7 +1678,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   }))
   const samples = curves[delta ? 0 : location].samples
   const outward = report.source.evaluation?.field === 'reactive_intensity' ? 'Reactive' : 'Active'
-  const responseName = power?.label ?? wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
+  const responseName = section?.label ?? power?.label ?? wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
     (scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
@@ -1689,6 +1708,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
       {report.named_selection && <p>Archived named set · {report.named_selection.label}</p>}
       {native && <p>{native.labels.map((label, i) =>
         [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
+      {section && <p>{[section.boundary_label, 'Boundary ' + section.boundary].filter(Boolean).join(' · ')}</p>}
       {wall && <p>{[wall.boundary_label, 'Boundary ' + wall.boundary].filter(Boolean).join(' · ')}</p>}
       <div className="analysis-chart-tools">
         {primary.probes && <label>Inspect
@@ -1721,7 +1741,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={argumentUnit}
-        label={power ? 'Archived acoustic power spectrum' : wall ? 'Archived wall history' : thermal || native ? 'Archived boundary response'
+        label={power ? 'Archived acoustic power spectrum' : wall ? 'Archived wall history' : thermal || native || section ? 'Archived boundary response'
           : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">{report.heat_monitor ? 'Solver step' : 'Frame'}
@@ -1753,7 +1773,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? unit.replace('/s', '') : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

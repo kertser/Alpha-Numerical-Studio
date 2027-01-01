@@ -143,6 +143,62 @@ def frame_balance(sol, basis, records, values, density, labels=None):
     return report
 
 
+def port_history(spec, result):
+    """Return an engineering history on one boundary of a fixed Elmer section."""
+    from . import fields
+    from .contracts import require
+
+    times, axis_unit = fields.series_axis(result, "time")
+    source = result["source"]
+    identity = ("project", "revision", "run", "artifact", "mesh_hash")
+    samples = []
+    axisymmetric = None
+    labels = set()
+    thermal = True
+    key, label, method = {
+        "flow": ("outward", "Outward flow", "Integrate the outward normal velocity over the selected boundary."),
+        "pressure": ("pressure_Pa", "Mean pressure", "Average the pressure over the selected boundary."),
+        "temperature": ("mixed_K", "Mixed temperature", "Weight the temperature by outward normal flow at the selected boundary."),
+    }[spec.quantity]
+    for index, (time, output) in enumerate(zip(times, result["series"], strict=True)):
+        origin = output["source"]
+        require(fields.fixed_snapshot(origin) and all(origin[k] == source[k] for k in identity),
+                "analysis-source-changed")
+        report = output.get("elmer_balance")
+        require(report is not None, "section-port-unavailable", frame=index)
+        revolved = report.get("revolved")
+        require(isinstance(revolved, bool) and (axisymmetric is None or axisymmetric == revolved)
+                and report["unit"] == ("m^3/s" if revolved else "m^2/s"), "field-mismatch")
+        axisymmetric = revolved
+        side = [row for row in report["boundaries"] if row["boundary"] == spec.boundary]
+        require(len(side) == 1, "section-port-selection", frame=index)
+        boundary, = side
+        labels.add(boundary.get("label"))
+        has_temperature = "mixed_K" in boundary
+        thermal = thermal and has_temperature
+        require(spec.quantity != "temperature" or has_temperature, "section-port-unavailable", frame=index)
+        records = port_inputs(output["fields"])
+        require(records and all(record["frame"] == index and record["mesh"] == origin["mesh_hash"]
+                                for record in records.values()), "field-mismatch")
+        inputs = {f"{k}_sha256": r["hash"] for k, r in records.items()}
+        inputs["mesh_sha256"] = origin["mesh_hash"]
+        require(report.get("inputs", inputs) == inputs, "field-mismatch")
+        value = boundary.get(key)
+        require((value is None and spec.quantity == "temperature") or (value is not None and math.isfinite(value)),
+                "section-port-unavailable", frame=index)
+        issue = None if value is not None else "Two-way flow" if boundary.get("backflow") else "Negligible flow"
+        samples.append(dict(frame=index, coordinate=time, value=value, issue=issue, source=origin, section_inputs=inputs))
+    unit = ("m^3/s" if axisymmetric else "m^2/s") if spec.quantity == "flow" else "Pa" if spec.quantity == "pressure" else "K"
+    method += " Full revolution." if axisymmetric else " Planar section with unit out-of-plane depth."
+    metadata = dict(label=label, unit=unit, boundary=spec.boundary,
+                    boundary_label=next(iter(labels)) if len(labels) == 1 else None, thermal=thermal)
+    report = dict(kind="series", axis="time", axis_unit=axis_unit, source=source, samples=samples, method=method,
+                  section_port=metadata)
+    if spec.quantity == "flow" and (statistics := fields.time_statistics(samples)):
+        report["time_statistics"] = statistics
+    return report
+
+
 def edge_rule(quadratic):
     t, w = np.polynomial.legendre.leggauss(5 if quadratic else 2)
     t, w = (t+1)/2, w/2

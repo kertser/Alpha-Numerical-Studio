@@ -166,7 +166,8 @@ export const displayUnit = (unit: string) =>
 
 // One shared scale per chart. Stored limits, samples and exports stay in SI.
 export function chartScale(unit: string, peak: number, field?: string): [string, number] {
-  if (field === 'native_flow' && unit === 'm^2/s' && peak > 0 && peak < .001) return ['mm²/s', 1e6]
+  if (field === 'section_port' && unit === 'm^3/s' && peak > 0 && peak < .001) return ['mL/s', 1e6]
+  if ((field === 'native_flow' || field === 'section_port') && unit === 'm^2/s' && peak > 0 && peak < .001) return ['mm²/s', 1e6]
   if (unit === 's' && peak > 0 && peak < .1) return peak < .001 ? ['µs', 1e6] : ['ms', 1e3]
   if (unit === '1' && (field === 'small_strain' || field === 'green_strain') && peak > 0 && peak < .01)
     return ['µε', 1e6]

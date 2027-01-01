@@ -1192,10 +1192,12 @@ def record_transient_section_ports(rows):
         row["implementation"] = list(dict.fromkeys([*row["implementation"],
             "studio/engineering/meridian.py", "studio/engineering/fields.py", "web/src/Science.tsx"]))
         row["scientific"] += " and experiments/p3d/test_transient_convection.py::verify_section_ports"
-        row["interaction"] += " and experiments/p3d/design-review/transient-section-ports.png"
+        row["interaction"] += (" and experiments/p3d/design-review/transient-section-ports.png"
+                               " and experiments/p3d/design-review/archived-elmer-port-history.png")
         row["limitation"] += (" Fixed linear planar or meridional Elmer frames report signed flow, mean pressure "
                               "and the mixed temperature or a single species from their original fields. "
-                              "Existing archives recover the verified balance without a new solve.")
+                              "Existing archives recover the verified balance without a new solve. "
+                              "A saved port history preserves the boundary, quantity and original time frames.")
 
 
 def record_cell_sections(rows):

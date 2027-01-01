@@ -3617,7 +3617,9 @@ export function Science({
                       </PropertySection>
                     )}
                     {elmerBalance && <FlowBalance key={job.run} report={elmerBalance} transient={!!series} time={frameTime}
-                      run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
+                      run={job.run} revision={job.revision} artifact={result.source!.artifact}
+                      onSectionHistory={series && series.length > 1 && series.every(entry => !!entry.elmer_balance)
+                        ? onAnalyze : undefined} />}
                     {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
@@ -4612,7 +4614,7 @@ function ElectricalBalance({ report, run, revision, artifact }: {
   </details>
 }
 
-function FlowBalance({ report, transient, time, run, revision, artifact, onAnalyze }: {
+function FlowBalance({ report, transient, time, run, revision, artifact, onAnalyze, onSectionHistory }: {
   report: FlowBalanceReport
   transient: boolean
   time?: number
@@ -4620,6 +4622,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
   revision: number
   artifact: string
   onAnalyze?: (draft: AnalysisDraft) => void
+  onSectionHistory?: (draft: AnalysisDraft) => void
 }) {
   const [rate, chooseRate] = useState('m³/s')
   const volume = report.unit === 'm^3/s'
@@ -4710,14 +4713,21 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
           if (outlet && !mixedPorts.includes(outlet)) chooseTo(uniquePort(1))
         }
       }} /> Show all {report.boundaries.length} boundaries</label>}
-      <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Boundary fluxes and mean pressure">
+      <div className={`scientificTable portTable${onSectionHistory ? ' sectionHistoryTable' : ''}`} tabIndex={0}
+        role="region" aria-label="Boundary fluxes and mean pressure">
         <table>
-          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow <span>({unit})</span></th><th scope="col">Mean p <span>(Pa)</span></th></tr></thead>
+          <thead><tr><th scope="col">Boundary</th><th scope="col">Flow <span>({unit})</span></th><th scope="col">Mean p <span>(Pa)</span></th>
+            {onSectionHistory && <th scope="col">History</th>}</tr></thead>
           <tbody>{visible.map((row) => (
             <tr key={row.boundary}>
               <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>
               <td>{flowText(row.outward)}</td>
               <td>{row.pressure_Pa.toPrecision(5)}</td>
+              {onSectionHistory && <td><button type="button" aria-label={`Plot history for ${rowName(row)}`}
+                onClick={() => onSectionHistory({
+                  title: `Flow history · ${rowName(row)}`, evaluateOnOpen: true,
+                  spec: { kind: 'section-port', source: { run, revision, artifact }, boundary: row.boundary, quantity: 'flow' },
+                })}>Plot</button></td>}
             </tr>
           ))}</tbody>
         </table>

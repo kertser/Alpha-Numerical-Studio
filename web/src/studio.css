@@ -1125,7 +1125,7 @@ dialog .pad > .row + p {
   padding-inline: 4px;
   font-variant-numeric: tabular-nums;
 }
-.scientificTable.acousticPowerTable :is(th, button) {
+.scientificTable:is(.acousticPowerTable, .sectionHistoryTable) :is(th, button) {
   white-space: nowrap;
   overflow-wrap: normal;
 }

@@ -1284,7 +1284,8 @@ export type Spec =
   | StreamlineAnalysis
   | TemporalFieldAnalysis
   | CartesianGridAnalysis
-  | AcousticPowerAnalysis;
+  | AcousticPowerAnalysis
+  | SectionPortAnalysis;
 export type Detector2 = number;
 export type Kind7 = "detector";
 export type ProfileSource = string;
@@ -1431,6 +1432,9 @@ export type Boundary1 = number | null;
 export type Domain = number | null;
 export type Kind21 = "acoustic-power";
 export type Quantity7 = "active" | "reactive" | "absorption";
+export type Boundary2 = number;
+export type Kind22 = "section-port";
+export type Quantity8 = "flow" | "pressure" | "temperature";
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -1452,7 +1456,8 @@ export type Spec1 =
   | StreamlineAnalysis
   | TemporalFieldAnalysis
   | CartesianGridAnalysis
-  | AcousticPowerAnalysis;
+  | AcousticPowerAnalysis
+  | SectionPortAnalysis;
 export type Title1 = string;
 export type Version58 = 1;
 export type Analysis2 = string;
@@ -1501,7 +1506,7 @@ export type Artifact18 = string;
 export type Project64 = string;
 export type Run23 = string;
 export type Version66 = 1;
-export type Kind22 = string;
+export type Kind23 = string;
 export type Producer = "owner" | "worker" | "agent";
 export type Project65 = string;
 export type Seq = number;
@@ -1569,7 +1574,7 @@ export type Construction = string | null;
 export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
-export type Kind23 = string;
+export type Kind24 = string;
 export type Label3 = string;
 export type Node16 = string;
 export type PairKey = string | null;
@@ -1654,7 +1659,7 @@ export type Section = string;
 export type Unit7 = string;
 export type Value = string | boolean | number | string[];
 export type Fields3 = CadField[];
-export type Kind24 = string;
+export type Kind25 = string;
 export type Title3 = string;
 export type Kinds = CadKind[];
 export type Node18 = string;
@@ -3010,6 +3015,13 @@ export interface AcousticPowerAnalysis {
   quantity: Quantity7;
   source: AnalysisRun;
 }
+export interface SectionPortAnalysis {
+  boundary: Boundary2;
+  kind: Kind22;
+  plot_scale?: ProfilePlotScale | null;
+  quantity: Quantity8;
+  source: AnalysisRun;
+}
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
@@ -3081,7 +3093,7 @@ export interface Artifact17 {
 }
 export interface Event {
   data: Data;
-  kind: Kind22;
+  kind: Kind23;
   producer: Producer;
   project: Project65;
   seq: Seq;
@@ -3145,12 +3157,12 @@ export interface Source {
   input_hash: InputHash;
   mesh_hash: MeshHash;
   project: Project66;
-  quantity: Quantity8;
+  quantity: Quantity9;
   revision: Revision16;
   run: Run24;
   study: Study20;
 }
-export interface Quantity8 {
+export interface Quantity9 {
   association: Association1;
   components: Components;
   configuration: Configuration;
@@ -3217,7 +3229,7 @@ export interface CadNode {
   dimension: Dimension3;
   editable: Editable;
   enabled: Enabled;
-  kind: Kind23;
+  kind: Kind24;
   label: Label3;
   node: Node16;
   operands: Operands;
@@ -3365,7 +3377,7 @@ export interface CadOption {
   label: Label4;
 }
 export interface CadKind {
-  kind: Kind24;
+  kind: Kind25;
   title: Title3;
 }
 export interface CadEvaluation {

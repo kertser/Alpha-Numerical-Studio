@@ -139,6 +139,8 @@ def verify_startup(a, job, buoyant, dimension="3D"):
         assert rates["local_temperature_rate"] == pytest.approx(derivative, abs=.001)
         assert rates["advective_rate"] == pytest.approx(outlet_rise/40, abs=.0001)
         assert rates["material_temperature_rate"] == pytest.approx(rates["local_temperature_rate"] + rates["advective_rate"])
+    if dimension != "3D":
+        verify_section_port_history(a, job)
     if dimension == "2Daxi":
         verify_meridional_overlay(a, job)
 
@@ -159,6 +161,22 @@ def verify_section_ports(frame, revolved, outlet_rise):
     for field in ("pressure", "temperature", "velocity"):
         original = next(item for item in frame["fields"] if item["name"] == field)
         assert report["inputs"][f"{field}_sha256"] == original["hash"]
+
+
+def verify_section_port_history(a, job):
+    result = job["result"]
+    frames = result["series"]
+    outlet = max(frames[0]["elmer_balance"]["boundaries"], key=lambda side: side["outward"])
+    source = {key: result["source"][key] for key in ("run", "revision", "artifact")}
+    spec = dict(kind="section-port", source=source, boundary=outlet["boundary"])
+    for quantity, key in (("temperature", "mixed_K"), ("pressure", "pressure_Pa"), ("flow", "outward")):
+        report = a.call("evaluate-analysis", spec={**spec, "quantity": quantity})
+        for sample, frame in zip(report["samples"], frames, strict=True):
+            balance = frame["elmer_balance"]
+            side, = [side for side in balance["boundaries"] if side["boundary"] == outlet["boundary"]]
+            assert sample["value"] == side[key] and sample["section_inputs"] == balance["inputs"]
+        if quantity == "flow":
+            assert report["time_statistics"]["integral"] == pytest.approx(25*outlet["outward"])
 
 
 def verify_meridional_overlay(a, job):

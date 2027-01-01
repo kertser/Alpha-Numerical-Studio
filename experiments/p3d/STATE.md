@@ -1550,6 +1550,8 @@ Time overlays also accept fixed meridional profiles. They sample the original R�
 
 The two heated channel references give opposite port rates of 10⁻⁵ m²/s and 6.283185 × 10⁻⁷ m³/s, respectively. The largest mixed outlet-temperature error is 0.002239 K across the 12 archived frames. A fresh Elmer run sealed the frame reports, and archived runs reproduced the reported values. Chromium switched the ribbed preheater from 10 to 60 s. The mixed return rises from 300.00894 to 302.17578 K. The export includes the original velocity, pressure and temperature checksums.
 
+[Elmer boundary history](design-review/archived-elmer-port-history.png) opens directly from a port row. It saves the boundary and the chosen outward flow, mean pressure or mixed temperature. Each point opens its original field frame. The flow integral uses the saved time interval. Mixed temperature leaves gaps where the flow reverses across a port or approaches zero. Chromium switched the preheater return from flow to temperature, saved and reopened the graph, and exported the six original times and field checksums at 825 px. The planar and annular controls match the table on every frame and integrate the constant discharge over 25 s.
+
 ### Changing the study step
 
 A [Study action](design-review/switch-study.png) changes an eligible Elmer step with one undoable revision. Model and solver identities stay in place. Step-specific settings follow the same interface set and authored time expressions resolve against current parameters. Active sweep axes block the change. Independent preflight still checks for missing stationary constraints or dynamic material data. Moving meshes, nonlinear solids, turbulence, magnetic circuits and changes requiring a different backend are excluded.

@@ -992,6 +992,14 @@ class FoamFlowAnalysis(Record):
     plot_scale: ProfilePlotScale | None = None
 
 
+class SectionPortAnalysis(Record):
+    kind: Literal["section-port"]
+    source: AnalysisRun
+    boundary: Annotated[int, Field(gt=0)]
+    quantity: Literal["flow", "pressure", "temperature"]
+    plot_scale: ProfilePlotScale | None = None
+
+
 class ThermalReactionAnalysis(Record):
     kind: Literal["thermal-reaction"]
     source: AnalysisRun
@@ -1087,7 +1095,7 @@ class StreamlineAnalysis(Record):
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
-                         StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis | AcousticPowerAnalysis,
+                         StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis | AcousticPowerAnalysis | SectionPortAnalysis,
                          Field(discriminator="kind")]
 
 
