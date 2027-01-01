@@ -18,6 +18,19 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "pulsed-annular-heater": Tutorial(
+        "Pulse heating in a shouldered annular resistor", "Electric Currents · Heat Transfer", "Time Dependent · Axisymmetric", 18,
+        "Compare the electrical power pulse with the delayed temperature response in the narrow section. "
+        "The terminal faces represent ideal isothermal clamps. The conductivity is constant.",
+        "The original pulse generates about 65.07 W at 0.6 s and adds about 34.98 J over the retained times. "
+        "Halving the peak drive gives about 16.27 W and one quarter of the temperature rise above the clamps.",
+        ("Inspect the original meridian. The bore radius is 6 mm. The narrow section lies between 9 and 20 mm along Y.",
+         "Open Definitions and inspect Annular heater drive. The voltage reaches 1.8 V at 0.2 s, stays there until 0.6 s and returns to zero at 0.8 s.",
+         "Solve to 1.6 s. In Results select 0.6 s and check Bulk Joule heat. Open Native Joule heat source to inspect the distribution across the shoulders.",
+         "Under Integral and mean, choose Spatial integral over time with full revolution. Save the power history and read the energy over the retained output interval.",
+         "Change peakVoltage from 1.8 to 0.9 V and solve on the same mesh. In Results compare the final temperature and the power at 0.6 s."),
+        "pulsed-annular-heater", "Intermediate", "Engineering tutorials",
+    ),
     "tank-release": Tutorial(
         "Sudden water release in a test tank", "Laminar Flow · Two Phases", "Time Dependent", 15,
         "Follow the early motion of a released water column in a closed rectangular test tank. "
@@ -1191,19 +1204,21 @@ BENCHMARK = {
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
+    "pulsed-annular-heater": "busbar",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
-                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
+                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
+                      "pulsed-annular-heater"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
@@ -1211,7 +1226,8 @@ TOPICS = {
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
-                        "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity"),
+                        "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity",
+                        "pulsed-annular-heater"),
 }
 
 
@@ -1251,6 +1267,7 @@ def author(service, key):
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
         "elastomer-bushing": ("solid", .020, .016, None),
+        "pulsed-annular-heater": ("ht", .036, .015, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
         "vented-source-cavity": ("acpr", .235, .097, None),
@@ -1313,7 +1330,8 @@ def author(service, key):
     }
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
-                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse", "elastomer-bushing") else "3D" if depth else "2D")
+                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
+                "elastomer-bushing", "pulsed-annular-heater") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1337,6 +1355,12 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "pulsed-annular-heater":
+        edit("parameters", rows=[dict(name="resistorLength", expr="36[mm]"), dict(name="boreRadius", expr="6[mm]"),
+                                 dict(name="neckRadius", expr="10[mm]"), dict(name="peakVoltage", expr="1.8[V]")])
+        outline([("boreRadius", 0), (13, 0), (13, 5), ("neckRadius", 9), ("neckRadius", 20),
+                 (11.5, 24), (15, 28), (15, "resistorLength"), ("boreRadius", "resistorLength")],
+                title="Shouldered resistor meridian")
     elif key == "elastomer-bushing":
         edit("parameters", rows=[dict(name="bushingHeight", expr="20[mm]"), dict(name="boreRadius", expr="8[mm]"),
                                  dict(name="flangeRadius", expr="16[mm]"), dict(name="waistRadius", expr="14.5[mm]"),
@@ -1885,7 +1909,7 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket", "buoyant-cavity"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key in ("copper-link", "foil-heater", "ceramic-heater"):
+    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
@@ -1894,7 +1918,7 @@ def author(service, key):
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
-                            "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time",
+                            "foil-heater": "time", "pulsed-annular-heater": "time", "species-decay": "time", "sensor-carrier": "time",
                             "sleeve-pulse": "time", "tank-release": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
@@ -1902,7 +1926,7 @@ def author(service, key):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key in ("sleeve-pulse", "elastomer-bushing"):
+    if key in ("sleeve-pulse", "elastomer-bushing", "pulsed-annular-heater"):
         edges = build["entities"]["boundary"]
         left, right = [[edge["number"] for edge in edges if
                         max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
@@ -2083,6 +2107,19 @@ def author(service, key):
              free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
                                gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
         edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
+    elif key == "pulsed-annular-heater":
+        named(assign("material", [1], sigma="2500[S/m]", k="14[W/(m*K)]", rho="3800[kg/m^3]",
+                     Cp="750[J/(kg*K)]"), "Illustrative conductive ceramic")
+        edit("define", kind="func.interp", name="heaterVoltage", argument="time", argument_unit="s", output_unit="V",
+             table=[dict(x=f"{time}[s]", y=value) for time, value in (
+                 (0, "0[V]"), (.2, "peakVoltage"), (.6, "peakVoltage"), (.8, "0[V]"), (1.6, "0[V]"))])
+        table = next(row["node"] for row in call("snapshot")["nodes"] if row["kind"] == "func.interp")
+        named(table, "Annular heater drive")
+        named(assign("ec.pot", left, V0="heaterVoltage(t)"), "Pulsed terminal")
+        named(assign("ec.ground", right), "Return terminal")
+        named(assign("ht.init", [], T0="295.15[K]"), "Initial ceramic temperature")
+        named(assign("ht.temperature", left + right, T0="295.15[K]"), "Isothermal terminal clamps")
+        edit("configure-time", study=study, interval=".1[s]", outputs=16, substeps=2, bdf="2")
     elif key == "elastomer-bushing":
         named(assign("material", [1], E="1.2[MPa]", nu=".34", rho="1100[kg/m^3]"), "Illustrative compressible elastomer")
         edit("configure-solid", kinematics="finite-axisymmetric", finite_material="neo-hookean")
@@ -2527,6 +2564,8 @@ def author(service, key):
              ])
     if key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
+    elif key == "pulsed-annular-heater":
+        assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "elastomer-bushing":
         assign("mesh.size", [], hmax="1.1[mm]", hmin=".55[mm]", hcurve="0.2")
     elif key == "sleeve-pulse":

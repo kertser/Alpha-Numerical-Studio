@@ -2369,3 +2369,51 @@ def test_waisted_elastomer_bushing(tmp_path):
         _, fine_travel, fine_bulge = solve(fine_mesh, 80000.)
         assert fine_travel == pytest.approx(travel, rel=.015)
         assert fine_bulge[40] == pytest.approx(bulge[40], abs=2e-5)
+
+
+def test_pulsed_annular_heater(tmp_path):
+    with Service.blank(tmp_path/"pulsed-annular-heater") as service:
+        author(service, "pulsed-annular-heater")
+        a = Author(service)
+        info = a.science()
+        study = info["study"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        geometry = [(0., .013), (.005, .013), (.009, .010), (.020, .010), (.024, .0115),
+                    (.028, .015), (.036, .015)]
+        points, weights = np.polynomial.legendre.leggauss(8)
+        resistance = 0.
+        for (y0, r0), (y1, r1) in zip(geometry, geometry[1:]):
+            radii = r0+(points+1)*(r1-r0)/2
+            resistance += (y1-y0)/2*float(weights @ (1/(2500*np.pi*(radii**2-.006**2))))
+
+        def solve():
+            job = run_job(a, "compute", study=study, mesh=mesh["run"])
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            outputs = result["series"]
+            assert len(outputs) == 16
+            power = np.array([entry["bulk_joule_heat"]["generated"] for entry in outputs])
+            first = next(entry for entry in outputs[0]["fields"] if entry["name"] == "native_joule_heat")
+            source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
+                          mesh=first["mesh"], checksum=first["hash"], field=first["name"], name=first["name"],
+                          frame=0, derived=False)
+            analysis = a.call("evaluate-analysis", spec=dict(kind="integral", source=source, level="domain",
+                              entities=[1], history_axis="time", reduction="integral", revolved=True))
+            assert [row["value"] for row in analysis["samples"]] == pytest.approx(power)
+            energy = analysis["time_statistics"]["integral"]
+            temperature = np.array([entry["statistics"]["temperature"]["temperature"]["maximum"] for entry in outputs])
+            assert power[5] > 0 and max(abs(power[7:])) < 1e-10
+            assert temperature[5] > temperature[0] and temperature[-1] < temperature.max()
+            print("Annular heater", job["run"], result["mesh"]["elements"], power[5], resistance,
+                  energy, temperature[5], temperature[-1], flush=True)
+            return result, power, energy, temperature
+
+        baseline, power, energy, temperature = solve()
+        assert power[5] == pytest.approx(1.8**2/resistance, rel=.08)
+        params = dict(resistorLength="36[mm]", boreRadius="6[mm]", neckRadius="10[mm]", peakVoltage=".9[V]")
+        a.edit("parameters", rows=[dict(name=name, expr=value) for name, value in params.items()])
+        half, reduced, energy_half, temperature_half = solve()
+        assert half["source"]["mesh_hash"] == baseline["source"]["mesh_hash"]
+        np.testing.assert_allclose(reduced, power/4, atol=1e-8, rtol=0)
+        np.testing.assert_allclose(temperature_half-295.15, (temperature-295.15)/4, atol=1e-6, rtol=0)
+        assert energy_half == pytest.approx(energy/4, rel=1e-10)

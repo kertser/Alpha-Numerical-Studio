@@ -865,6 +865,19 @@ def record_native_joule_source(rows):
                               "The exported history retains the native field checksum at every sample.")
 
 
+def record_pulsed_annular_heater(rows):
+    for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pulsed_annular_heater"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-pulsed-annular-heater-gallery.png, "
+                               "p3d-pulsed-annular-heater-field.png and p3d-pulsed-annular-heater-history.png")
+        row["limitation"] += (" The editable axisymmetric pulsed heater lesson checks the spatial heat source, "
+                              "archived energy and the quadratic response to drive amplitude. The ceramic "
+                              "properties and thermal clamps are illustrative.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3658,6 +3671,7 @@ def inventory(main, extended, baseline):
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
+    record_pulsed_annular_heater(ledger["rows"])
     return ledger
 
 

@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['pulsed-annular-heater', { title: 'Neck and terminal temperatures', field: 'temperature', history_axis: 'time',
+    start_m: [.008, .014, 0] }],
   ['elastomer-bushing', { title: 'Radial bulge along the waist', field: 'displacement', quantity: 'x', count: 81,
     start_m: [.013, 0, 0], end_m: [.013, .020, 0] }],
   ['sleeve-pulse', { title: 'Axial travel at face and sensor', field: 'displacement', quantity: 'y', history_axis: 'time',
@@ -197,7 +199,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'pulse-latch' && (native.dimension !== 3 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (id === 'sleeve-pulse' && (native.dimension !== 2 || native.unit !== 'm' || native.axes?.time_s == null)) return
-  if (id === 'foil-heater' && (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
+  if (['foil-heater', 'pulsed-annular-heater'].includes(id) &&
+      (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
@@ -298,6 +301,16 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'sensor-carrier' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[0, 0, .0015], [.028, .008, .0015]] } }]
+  }
+  if (args[0] === 'pulsed-annular-heater' && spec.kind === 'profile') {
+    const temperature: AnalysisDraft = { ...main, spec: { ...spec, probes_m: [[.010, .031, 0]] } }
+    const heat = args[1].fields?.find(f => f.name === 'native_joule_heat' && f.unit === 'W/m^3' &&
+      f.dimension === 2 && f.association === 'point' && f.mesh === spec.source.mesh &&
+      f.frame === spec.source.frame && f.axes?.time_s != null)
+    if (!heat) return [temperature]
+    const source = { ...spec.source, field: heat.name, name: heat.name, checksum: heat.hash, derived: false }
+    return [temperature, { title: 'Pulse power and energy', spec: { kind: 'integral', source,
+      level: 'domain', entities: [], revolved: true, history_axis: 'time', reduction: 'integral' } }]
   }
   if (args[0] === 'pulse-latch' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.023, -.0005, .0011], [.008, 0, .0011]] } }]
