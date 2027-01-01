@@ -1674,6 +1674,10 @@ The frequency-domain Helmholtz route uses the original meridian with X radial an
 
 The annular verification uses an axial wave and a passive complex impedance at the annular outlet of 0.13194689 m². The relative pressure errors at 280 Hz and 420 Hz are below 2 × 10⁻⁶. Active power is 112.215 and 129.427 µW. Reactive power is −22.862 and 29.858 µW. The Results integral projects the recovered intensity onto the outward edge normal and includes 2πr at quadrature points. Chromium selected the axial outlet, exported the original frequencies in watts and [reopened the saved graph](design-review/axisymmetric-acoustic-power.png). The recovered vectors and rates are qualified for one homogeneous fluid. Exterior radiation and azimuthal modes remain open.
 
+Connected axisymmetric fluids can transmit acoustics across a shared edge with independent density and sound speed. The [Results balance](design-review/revolved-acoustic-interface.png) evaluates the pressure gradient inside each adjacent meridional triangle and integrates with 2πr. The symmetry axis has no physical boundary area. A 20 mm-radius stepped duct transmits 2.6996 and 0.7885 µW at 1800 and 3200 Hz. The shared disk area is 0.001256637 m², with complex residuals below 6.08 nW. Pressure differs from the transfer solution by less than 0.2% in nodal L² norm.
+
+A matched annular duct between 10 and 30 mm radii absorbs 2.14234 and 2.13701 µW. The difference from the independent damped-wave volume integral is below 0.3%, and the active balance residual is below 15.8 nW. Chromium selected a frequency and exported power in watts with boundary area in square metres.
+
 ### Tapered lined silencer
 
 The [engineering lesson](design-review/lined-silencer-gallery.png) uses an original 380 mm air passage. A tapered entry and exit connect 18 mm radius pipes to a 52 mm radius lined chamber. The model assumes zero mean flow, a 1 Pa peak prescribed pressure and a locally reacting passive liner. The thumbnail shows the computed 560 Hz pressure mirrored about the axis. The lesson links to the straight-duct verification example.

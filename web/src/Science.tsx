@@ -271,6 +271,7 @@ type ConductiveHeatBalance = {
   boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number; outward_W: number }[]
 }
 type AcousticPowerReport = {
+  revolved?: true
   unit?: 'W' | 'W/m'
   exterior_active_W?: number
   exterior_active_W_per_m?: number
@@ -4511,7 +4512,8 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
 
   return <details>
     <summary>Acoustic power balance</summary>
-    <p>Active and reactive power use the pressure gradient on the selected side. Positive values point outward.</p>
+    <p>Active and reactive power use the pressure gradient on the selected side. Positive values point outward.
+      {report.revolved && ' Areas and powers cover the full revolution.'}</p>
     <PropertyFacts rows={[
       ['Frequency', frequency === undefined ? '' : describe(frequency) + ' Hz'],
       ['Net exterior active power', reading(exterior)],
@@ -4529,7 +4531,7 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
       <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
         {' '}Interfaces only</label>
     </>}
-    <div className="scientificTable portTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
+    <div className="scientificTable portTable acousticPowerTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
       <table>
         <thead><tr>{['Domain', 'Boundary', 'Other side', planar ? 'Length (m)' : 'Area (m²)',
           'Active (' + unit + ')', 'Reactive (' + unit + ')', ...(openSpectrum ? ['Spectrum'] : [])].map(label =>

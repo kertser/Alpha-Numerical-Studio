@@ -326,7 +326,7 @@ def verify_power_spectrum(author, result, quantity, **side):
     return spec, response
 
 
-@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
 def test_layered_duct(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
 
@@ -335,7 +335,9 @@ def test_layered_duct(tmp_path, dimension):
     frequencies = [1800., 3200.]
     termination = 540 + 85j
     planar = dimension == "2D"
-    measure = width if planar else width*height
+    revolved = dimension == "2Daxi"
+    axial = 1 if revolved else 0
+    measure = np.pi*width**2 if revolved else width if planar else width*height
     suffix = "W_per_m" if planar else "W"
     with Service.blank(tmp_path / "layered-duct") as service:
         a = Author(service)
@@ -352,6 +354,9 @@ def test_layered_duct(tmp_path, dimension):
                 gmsh.model.occ.synchronize()
                 gmsh.write(str(step))
             a.insert("import", file=upload(a, step.read_bytes()))
+        elif revolved:
+            a.insert("rectangle", w=f"{width}[m]", h=f"{interface}[m]")
+            a.insert("rectangle", y=f"{interface}[m]", w=f"{width}[m]", h=f"{length-interface}[m]")
         else:
             a.insert("rectangle", w=f"{interface}[m]", h=f"{width}[m]")
             a.insert("rectangle", x=f"{interface}[m]", w=f"{length-interface}[m]", h=f"{width}[m]")
@@ -359,12 +364,12 @@ def test_layered_duct(tmp_path, dimension):
         a.interface("acpr")
         a.interface("freq")
         geometry = a.shape["entities"]
-        left, right = sorted(geometry["domain"], key=lambda item: item["bounds"][0])
+        left, right = sorted(geometry["domain"], key=lambda item: item["bounds"][axial])
         for region, (density, speed) in zip((left, right), fluids, strict=True):
             a.assign("material", [region["number"]], rho=f"{density}[kg/m^3]", c=f"{speed}[m/s]")
 
         def boundary(x):
-            face, = [b["number"] for b in geometry["boundary"] if np.allclose(b["bounds"][::3], x, atol=1e-9)]
+            face, = [b["number"] for b in geometry["boundary"] if np.allclose(b["bounds"][axial::3], x, atol=1e-9)]
             return face
 
         inlet, junction, outlet = map(boundary, (0., interface, length))
@@ -380,7 +385,7 @@ def test_layered_duct(tmp_path, dimension):
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         with solution_archive(service.artifact(addr), source) as sol:
-            x = sol.topo.nodes[:, 0]*sol.scale
+            x = sol.topo.nodes[:, axial]*sol.scale
             for i, frequency in enumerate(frequencies):
                 omega = 2*np.pi*frequency
 
@@ -404,6 +409,10 @@ def test_layered_duct(tmp_path, dimension):
                 assert len(sol.topo.bulk) == 2
                 report = result["series"][i]["acoustic_power"]
                 assert report["unit"] == ("W/m" if planar else "W")
+                assert report.get("revolved", False) is revolved
+                if revolved:
+                    edges_on_axis = {b["number"] for b in geometry["boundary"] if np.allclose(b["bounds"][::3], 0.)}
+                    assert edges_on_axis and all(side["boundary"] not in edges_on_axis for side in report["boundaries"])
                 sides = {(row["domain"], row["boundary"]): row for row in report["boundaries"]}
                 record = next(r for r in result["series"][i]["fields"] if r["name"] == "acoustic_phasor")
                 assert report["pressure"] == {key: record[key] for key in ("name", "hash", "mesh")}
@@ -435,7 +444,7 @@ def test_layered_duct(tmp_path, dimension):
 
 
 
-@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
 def test_damped_duct(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
 
@@ -443,7 +452,10 @@ def test_damped_duct(tmp_path, dimension):
     density, speed, damping = 1.25, 340., 8.
     frequencies = (1800., 3200.)
     planar = dimension == "2D"
-    measure = width if planar else width*height
+    revolved = dimension == "2Daxi"
+    axial = 1 if revolved else 0
+    inner = width/2
+    measure = np.pi*((inner+width)**2-inner**2) if revolved else width if planar else width*height
     suffix = "W_per_m" if planar else "W"
 
     def wavenumber(frequency):
@@ -455,6 +467,8 @@ def test_damped_duct(tmp_path, dimension):
         a.edit("component", dimension=dimension)
         if planar:
             a.insert("rectangle", w=f"{length}[m]", h=f"{width}[m]")
+        elif revolved:
+            a.insert("rectangle", x=f"{inner}[m]", w=f"{width}[m]", h=f"{length}[m]")
         else:
             a.insert("block", w=f"{length}[m]", d=f"{width}[m]", h=f"{height}[m]")
         a.prepare()
@@ -465,7 +479,7 @@ def test_damped_duct(tmp_path, dimension):
             a.assign("material", [1], **material, sound_damping="-1[1/m]")
         a.assign("material", [1], **material, sound_damping=f"{damping}[1/m]")
         inlet, outlet = [
-            next(face["number"] for face in a.shape["entities"]["boundary"] if np.allclose(face["bounds"][::3], x, atol=1e-9))
+            next(face["number"] for face in a.shape["entities"]["boundary"] if np.allclose(face["bounds"][axial::3], x, atol=1e-9))
             for x in (0., length)
         ]
         a.assign("acpr.pressure", [inlet], p0="1[Pa]")
@@ -483,7 +497,7 @@ def test_damped_duct(tmp_path, dimension):
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         with solution_archive(service.artifact(addr), source) as sol:
-            x = sol.topo.nodes[:, 0]*sol.scale
+            x = sol.topo.nodes[:, axial]*sol.scale
             for i, frequency in enumerate(frequencies):
                 k = wavenumber(frequency)
                 wave = sol.arrays(i)["pressure wave"]
@@ -491,6 +505,9 @@ def test_damped_duct(tmp_path, dimension):
                 reference = np.exp(-1j*k*x)
                 assert np.linalg.norm(pressure-reference)/np.linalg.norm(reference) < .002
                 report = result["series"][i]["acoustic_power"]
+                assert report.get("revolved", False) is revolved
+                assert next(row for row in report["boundaries"] if row["boundary"] == outlet)[
+                    "length_m" if planar else "area_m2"] == pytest.approx(measure)
                 integral = np.expm1(2*k.imag*length)/(2*k.imag)
                 expected_loss = measure*damping*integral/(2*density*speed)
                 assert report[f"absorbed_{suffix}"] == pytest.approx(expected_loss, rel=.003)

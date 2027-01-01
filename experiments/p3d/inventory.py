@@ -1895,6 +1895,16 @@ def record_acoustic_power_spectra(rows):
                               "Absorbed power spectra use the archived material losses. CSV keeps each pressure checksum.")
 
 
+def record_revolved_acoustic_balance(rows):
+    for key in ("node:physics.acpr", "node:acpr.pam", "node:acpr.imp", "register:P7"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Conforming planar and imported 3D fluid domains", "Conforming planar, axisymmetric and imported 3D fluid domains")
+        row["limitation"] += (" Axisymmetric transmission and volume absorption integrate the original meridian "
+                              "over a full revolution. The symmetry axis contributes zero boundary area.")
+        row["interaction"] += " and experiments/p3d/design-review/revolved-acoustic-interface.png"
+
+
 def record_lined_silencer(rows):
     for key in ("node:physics.acpr", "register:P7", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -2986,6 +2996,7 @@ def inventory(main, extended, baseline):
     record_axisymmetric_acoustics(ledger["rows"])
     record_layered_acoustics(ledger["rows"])
     record_acoustic_power_spectra(ledger["rows"])
+    record_revolved_acoustic_balance(ledger["rows"])
     record_lined_silencer(ledger["rows"])
     record_sensor_carrier(ledger["rows"])
     record_gel_cassette(ledger["rows"])

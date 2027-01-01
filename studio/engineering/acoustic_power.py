@@ -15,7 +15,7 @@ MAX_VOLUME_SAMPLES = 150_000
 def prepare(sol, deck):
     from .fields import material_constant
 
-    if sol.sdim not in (2, 3) or sol.meta.get("axi"):
+    if sol.sdim not in (2, 3):
         return
     damping = {domain: material_constant(deck, "Sound Damping", positive=False, domain=domain) or 0.
                for domain in sol.topo.bulk}
@@ -48,12 +48,12 @@ def prepare(sol, deck):
     ], loss
 
 
-def power_absorption(xyz, bulk, pressure, coefficients):
+def power_absorption(xyz, bulk, pressure, coefficients, revolved):
     deposited = 0.
     try:
         for domain, coefficient in coefficients.items():
             for kind, cells in bulk[domain]:
-                for ids, measure, shape in quadrature.weighted_basis(xyz, [(kind, cells)], False):
+                for ids, measure, shape in quadrature.weighted_basis(xyz, [(kind, cells)], revolved):
                     nodal = pressure[ids]
                     if kind == 4:
                         # Exact unit-simplex mass moments for a linear phasor squared.
@@ -70,9 +70,13 @@ def power_absorption(xyz, bulk, pressure, coefficients):
 def balance(sol, frame, pressure, prepared):
     sides, loss = prepared
     xyz = sol.topo.nodes * sol.scale
-    planar = sol.sdim == 2
+    meridian = sol.sdim == 2
+    revolved = meridian and bool(sol.meta.get("axi"))
+    if revolved and np.any(xyz[:, 0] < 0):
+        return
+    planar = meridian and not revolved
     measure_key, power_suffix = ("length_m", "W_per_m") if planar else ("area_m2", "W")
-    integrate_sides = quadrature.exterior_edges if planar else quadrature.exterior_faces
+    integrate_sides = quadrature.exterior_edges if meridian else quadrature.exterior_faces
     omega = 2*np.pi*sol.frames[frame].value
     if not np.isfinite(omega) or omega <= 0:
         return
@@ -84,8 +88,10 @@ def balance(sol, frame, pressure, prepared):
         area = 0.
         outward = 0j
 
-        def integrate(ids, weights, shape, _at, normals, gradient):
+        def integrate(ids, weights, shape, at, normals, gradient):
             nonlocal area, outward
+            if revolved:
+                normals = normals*(2*np.pi*at[..., :1])
             area += float(np.sum(np.linalg.norm(normals, axis=-1)*weights))
             face_pressure = values[ids] @ shape.T
             normal_velocity = 1j*np.einsum("cqd,cqd->cq", gradient, normals)/(omega*density)
@@ -93,6 +99,9 @@ def balance(sol, frame, pressure, prepared):
 
         if not integrate_sides(xyz[:, :sol.sdim], owners, faces, integrate, gradient_of=values):
             return
+        if revolved and area == 0 and outward == 0:
+            # An edge on the axis has no physical surface of revolution.
+            continue
         if area <= 0 or not np.isfinite([area, outward]).all():
             return
         rows.append({"domain": domain, "boundary": boundary, "neighbor": neighbor or None, "density_kg_m3": density,
@@ -102,11 +111,13 @@ def balance(sol, frame, pressure, prepared):
         else:
             exterior += outward
     residual = max(map(abs, shared.values()), default=None)
-    if np.isfinite(exterior) and (residual is None or np.isfinite(residual)):
+    if rows and np.isfinite(exterior) and (residual is None or np.isfinite(residual)):
         report = {"unit": "W/m" if planar else "W", f"exterior_active_{power_suffix}": exterior.real,
                   f"max_interface_imbalance_{power_suffix}": residual, "boundaries": rows}
+        if revolved:
+            report["revolved"] = True
         if loss:
-            deposited = power_absorption(xyz, sol.topo.bulk, values, loss)
+            deposited = power_absorption(xyz, sol.topo.bulk, values, loss, revolved)
             if deposited is not None and np.isfinite(exterior.real+deposited):
                 report.update({f"absorbed_{power_suffix}": deposited,
                                f"active_balance_residual_{power_suffix}": exterior.real+deposited})
