@@ -894,8 +894,13 @@ def _cd_elyte(n, ctx, d):
 
 def _cd_electrode(n, ctx, d):
     ph = n.parent
-    key = "Electric Conductivity" if _cd_elec_backend(ph) == "statcurrent" else "Diffusion Coefficient"
-    return {key: ctx.matval(n, "sigma", d)}
+    value = ctx.matval(n, "sigma", d)
+    if _cd_elec_backend(ph) == "statcurrent":
+        return {"Electric Conductivity": value}
+    if ctx.axi:
+        return {"Electric Conductivity": value,
+                "Diffusion Coefficient": _pde_weighted(ctx, ctx.matnum(n, "sigma", d))}
+    return {"Diffusion Coefficient": value}
 
 
 def _cd_init(n, ctx, d):
@@ -1149,7 +1154,7 @@ def _cd_encd(n, ctx, d=None):
     back = _cd_elec_backend(n.parent)
     if back == "statcurrent":
         return {"Current Density": ctx.value(n.get("in_s", "0")), "Current Density BC": True}
-    return {"Field Flux": ctx.value(n.get("in_s", "0"))}
+    return {"Field Flux": _pde_weighted(ctx, n.get("in_s", "0"))}
 
 
 feature("cd.epot", "Electric Potential", "epot", "feature_boundary", "boundary", "bc",
@@ -1198,7 +1203,7 @@ def _cd_ies(n, ctx, d=None):
         ext_s = f"(phil+({n.get('Eeq', '0[V]')}))"
         out = {keys_l[0]: ctx.value(h), keys_l[1]: ctx.value(ext_l)}
         if back_s == "modelpde":
-            out.update({"Robin Coefficient": ctx.value(h), "External Field": ctx.value(ext_s)})
+            out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(ext_s)})
         else:
             out.update({"Current Density": ctx.value(f"-({h})*({eta})"), "Current Density BC": True})
         return out
@@ -1242,7 +1247,7 @@ def _cd_ies(n, ctx, d=None):
         i_tot = sub_eta(i, eta)
     out = {keys_l[0]: ctx.value(h), keys_l[1]: ctx.value(f"phil+({i_tot})/({h})")}
     if back_s == "modelpde":
-        out.update({"Robin Coefficient": ctx.value(h), "External Field": ctx.value(f"phis-({i_tot})/({h})")})
+        out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(f"phis-({i_tot})/({h})")})
     else:
         out.update({"Current Density": ctx.value(f"-({i_tot})"), "Current Density BC": True})
     return out
@@ -1350,7 +1355,7 @@ def _cd_solvers(ph, ctx):
                           relax=min(float(ph.get("nl_relax", "1") or 1), 0.7) if maxit > 1 else 1.0)
             es_s = {"Equation": "Electrode Potential", "Procedure": ("ModelPDE", "AdvDiffSolver"),
                     "Variable": "phis", "Calculate Loads": True}
-            cond_s = "Diffusion Coefficient"
+            cond_s = "Electric Conductivity" if ctx.axi else "Diffusion Coefficient"
         es_s.update(ctx.solver_settings(ph, nl_s))
         es_s["__domains__"] = elec_doms
         flux_s = {"Equation": "Electrode Current", "Procedure": ("FluxSolver", "FluxSolver"), "Calculate Flux": True,

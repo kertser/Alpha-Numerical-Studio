@@ -1091,6 +1091,17 @@ def record_profile_overlay(rows):
                               "Moving, revolved and scoped domains are outside the overlay path.")
 
 
+def record_revolved_electrode_stack(rows):
+    for key, row in rows.items():
+        if key == "node:physics.cd" or key.partition(":")[2] in ("cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd"):
+            row["scientific"] += " and experiments/p3d/test_stack.py::test_revolved_electrode_stack"
+            row["interaction"] = " and ".join(filter(None, [row["interaction"],
+                "experiments/p3d/design-review/revolved-solid-electrode.png"]))
+            row["limitation"] += (" Stationary concentric electrode and electrolyte with radius-weighted current "
+                                  "conservation and internal kinetics. Linear and Butler–Volmer interfaces, "
+                                  "potential and normal-current feed have revolved numerical controls.")
+
+
 def record_meridional_time_profiles(rows):
     for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8", "node:results"):
         row = rows[key]
@@ -3090,6 +3101,7 @@ def inventory(main, extended, baseline):
     record_editor_return(ledger["rows"])
     record_profile_overlay(ledger["rows"])
     record_meridional_time_profiles(ledger["rows"])
+    record_revolved_electrode_stack(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])

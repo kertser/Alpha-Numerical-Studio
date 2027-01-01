@@ -310,8 +310,8 @@ def test_revolved_cell_authoring(tmp_path):
     with Service.blank(tmp_path/"revolved") as service:
         a = Author(service)
         choices = next(group for group in a.science()["guided"] if group["dimension"] == "2Daxi")
-        cell, = [option for option in choices["options"] if "cd" in option["interfaces"]]
-        assert cell["interfaces"] == ["cd"] and cell["studies"] == ["stationary"]
+        cell, = [option for option in choices["options"] if option["interfaces"] == ["cd"]]
+        assert cell["studies"] == ["stationary"]
         with pytest.raises(Error, match="incompatible-guided-model"):
             a.edit("guided-model", dimension="2Daxi", interfaces=["cd"], study="time")
         a.edit("guided-model", dimension="2Daxi", interfaces=["cd"], study="stationary")
@@ -321,7 +321,7 @@ def test_revolved_cell_authoring(tmp_path):
         info = a.science()
         assert any(row["kind"] == "material" and row["label"] == "Custom material" for row in a.snap["nodes"])
         assignments = {item["kind"]: item for item in info["assignments"]}
-        assert "cd.ies" not in assignments
+        assert "cd.ies" in assignments
         choices = {v["key"]: v for v in assignments["cd.es"]["variants"]}
         assert not any(key.startswith("moving") for key in choices)
         current = next(field for field in choices["current_bv"]["fields"] if field["key"] == "Iset")

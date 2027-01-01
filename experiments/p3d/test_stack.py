@@ -258,6 +258,76 @@ def verify_spatial_heated_stack(a, run, area):
           "maximum temperature error", float(np.max(abs(temperature-expected))))
 
 
+def test_revolved_electrode_stack(tmp_path):
+    """Two concentric phases with distinct radial potential drops and a kinetic jump."""
+    length, inner, interface, outer = .01, .01, .02, .04
+    metal_sigma, liquid_sigma, exchange = 10., 20., 20.
+    voltage = .25
+    area = 2*math.pi*interface*length
+    metal_r = math.log(interface/inner)/(2*math.pi*length*metal_sigma)
+    liquid_r = math.log(outer/interface)/(2*math.pi*length*liquid_sigma)
+    series_r = metal_r + liquid_r
+
+    with Service.blank(tmp_path/"annular-stack") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.interface("cd")
+        a.interface("stationary")
+        for lo, hi in ((inner, interface), (interface, outer)):
+            a.insert("rectangle", x=f"{lo}[m]", w=f"{hi-lo}[m]", h=f"{length}[m]")
+        a.prepare()
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        solid, liquid = [domain["number"] for domain in domains]
+        a.assign("material", [solid], sigma=f"{metal_sigma}[S/m]")
+        a.assign("material", [liquid], sigma=f"{liquid_sigma}[S/m]")
+        a.assign("cd.electrode", [solid])
+        edges = a.shape["entities"]["boundary"]
+
+        def edge_at(radius):
+            edge, = [row["number"] for row in edges if np.allclose(row["bounds"][::3], radius, atol=1e-9)]
+            return edge
+
+        feed, shared, return_edge = map(edge_at, (inner, interface, outer))
+        terminal = a.assign("cd.epot", [feed], phis0=f"{voltage}[V]")
+        a.assign("cd.pot", [return_edge], phil0="0[V]")
+        conditions = dict(Eeq="0[V]", i0=f"{exchange}[A/m^2]", aa=".5", ac=".5", T="298.15[K]")
+        reaction = a.edit("assign", kind="cd.ies", build=a.shape["build"], numbers=[shared],
+                          variant="linear", fields=conditions)
+        a.size(".9[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+
+        def verify(expected, applied):
+            result = run_job(a, "compute", study=view["study"], mesh=mesh)["result"]
+            assert result["convergence"] == "converged"
+            assert result["electrode_geometry"] == "2Daxi"
+            surface, = result["electrodes"]
+            assert surface["current_A"] == pytest.approx(expected, rel=.001)
+            stretch = result["statistics"]
+            assert stretch["phis"]["phis"]["minimum"] == pytest.approx(applied-expected*metal_r, abs=.0003)
+            assert stretch["phil"]["phil"]["maximum"] == pytest.approx(expected*liquid_r, abs=.0003)
+            assert {field["name"] for field in result["fields"]} >= {"phis", "phil"}
+
+        linear_current = voltage/(series_r+1/(exchange*f*area))
+        verify(linear_current, voltage)
+        a.edit("assign", kind="cd.ies", node=reaction, build=a.shape["build"], numbers=[shared],
+               variant="bv", fields=conditions)
+        lo, hi = 0., voltage/series_r
+        for _ in range(60):
+            mid = (lo+hi)/2
+            if 2*exchange*area*math.sinh(.5*f*(voltage-series_r*mid)) > mid:
+                lo = mid
+            else:
+                hi = mid
+        verify((lo+hi)/2, voltage)
+        a.edit("remove-input", node=terminal)
+        a.assign("cd.encd", [feed], in_s=f"{linear_current/(2*math.pi*inner*length)}[A/m^2]")
+        a.edit("assign", kind="cd.ies", node=reaction, build=a.shape["build"], numbers=[shared],
+               variant="linear", fields=conditions)
+        verify(linear_current, voltage)
+
+
 def test_terminal_effect(tmp_path):
     """Side-fed resistive strip from the extended Wagner–Tobias benchmark."""
     from studio.engineering.fields import solution_archive

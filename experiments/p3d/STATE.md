@@ -534,6 +534,12 @@ python -m pytest -qs experiments/p3d/test_stack.py
 node web/qualify-authoring.mjs "$(mktemp -d)/case" stack
 ```
 
+### Concentric solid electrode and electrolyte
+
+[Current Distribution](design-review/revolved-solid-electrode.png) solves separate electrode and electrolyte potentials in a stationary meridional stack. The original internal edge represents a cylindrical interface. ModelPDE uses radius-weighted conductivity, Robin terms and imposed normal current. Published current density uses the physical conductivity and the integrated interface current is reported in amperes.
+
+At 250 mV, the concentric layers with radii 10, 20 and 40 mm carry 93.38665 mA for a linear interface and 105.02886 mA for Butler–Volmer kinetics. Both match an independent logarithmic series-resistance model within 0.1%. Prescribing inward current on the inner terminal recovers 250.00022 mV and the same linear current. Chromium selected the historical Butler–Volmer dataset, checked current over the full revolution, and exported the solid potential profile. The profile retains gaps outside the solid. This qualification covers the unheated stationary stack.
+
 ### Electrolyte heating across a conducting interface
 
 Two-domain stationary stack with 1.5 V, Butler–Volmer interface and 293.15 K

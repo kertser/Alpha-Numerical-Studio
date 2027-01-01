@@ -1359,7 +1359,6 @@ def assign(state, model, scope, change, node):
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
-    require(kind not in SOLID_ELECTRODE or model.component.get("sdim") != "2Daxi", "cartesian-electrode-required")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.emitting_domain is None or kind == "optics.surfsrc", "unsupported-emitting-domain")
     require(change.source_spectrum is None or kind in ("optics.surfsrc", "optics.regsrc"),
@@ -1400,7 +1399,9 @@ def assign(state, model, scope, change, node):
         require(all(len(face["up"]) == 1 for face in selected), "radiation-exterior-faces")
         model.component.child("mesh").props["order"] = "1"
     if model.component.get("sdim") == "2Daxi" and kind.startswith("acpr.") and spec["level"] == "boundary":
-        require(not ({item["number"] for item in selected} & acoustic_axis_edges(scope)), "acoustic-axis-regularity")
+        require(not ({item["number"] for item in selected} & symmetry_axis_edges(scope)), "acoustic-axis-regularity")
+    if model.component.get("sdim") == "2Daxi" and kind in SOLID_ELECTRODE and spec["level"] == "boundary":
+        require(not ({item["number"] for item in selected} & symmetry_axis_edges(scope)), "electrode-axis-area")
     if change.variant == "conjugate":
         require(kind == "mp.nitf" and len(selected) == 1 and len(scope["entities"]["domain"]) > 1,
                 "conjugate-fluid-domain")
@@ -2653,7 +2654,7 @@ def negative_radius(bounds):
     return bounds[0] < -32*math.ulp(max(map(abs, bounds)))
 
 
-def acoustic_axis_edges(scope):
+def symmetry_axis_edges(scope):
     edges = scope["entities"]["boundary"]
     tolerance = 32 * math.ulp(max((abs(edge["bounds"][3]) for edge in edges), default=0.))
     return {edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (0, 3)) <= tolerance}
@@ -3113,7 +3114,7 @@ def issues(state, model, refs=None):
             problems.append("Pressure acoustics requires a frequency-domain study.")
         surfaces = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
         if comp.get("sdim") == "2Daxi":
-            axis = acoustic_axis_edges(scope)
+            axis = symmetry_axis_edges(scope)
             for surface in surfaces:
                 if surface.selection.level == "boundary" and axis.intersection(surface.selection.entities):
                     issue(f"Move {surface.label} off the symmetry axis. The pressure has zero radial gradient at X = 0.",
@@ -3158,10 +3159,19 @@ def issues(state, model, refs=None):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
             dimension = comp.get("sdim")
             boundary_label = "face" if dimension == "3D" else "edge"
-            if (len(scope["entities"]["domain"]) != 2 or dimension == "2Daxi"
+            if (len(scope["entities"]["domain"]) != 2
                     or not (study and study.child("study.stationary"))
                     or comp.child("physics.tds") or kinds.intersection(("cd.es", "cd.source"))):
-                problems.append("Use stationary Cartesian Current Distribution with two domains and no external electrode surface or volume source.")
+                problems.append("Use stationary Current Distribution with two domains and no external electrode surface or volume source.")
+            if dimension == "2Daxi":
+                axis = symmetry_axis_edges(scope)
+                for node in comp.walk():
+                    if (node.kind in SOLID_ELECTRODE and node.enabled and node.meta.get("assignment")
+                            and node.selection.level == "boundary" and axis.intersection(node.selection.entities)):
+                        issue(f"Move {node.label} to an edge with positive revolved area.", "electrode-axis-area",
+                              node=node, field="selection")
+                if heating:
+                    problems.append("Use the stationary axisymmetric electrode stack without Electrochemical Heating.")
             if heating and (couplings := comp.child("multiphysics")) and (heat := couplings.child("mp.ech")):
                 stack_heat = heat.get("solid_heat", False)
                 interfaces = [n for n in comp.walk() if n.kind == "cd.ies" and n.enabled and n.meta.get("assignment")]
@@ -3473,10 +3483,10 @@ ROADMAP = (
 def feature_index(interface, planar=False, *, axial=False):
     """Search the same editor titles and formulation choices exposed by assign."""
     for key in PROPS:
-        if (axial and key in SOLID_ELECTRODE) or (planar and not planar_feature(key)):
+        if planar and not planar_feature(key):
             continue
         if key.startswith(interface+".") or key == interface:
-            spec = descriptor(key, planar=planar)
+            spec = descriptor(key, planar=(planar or axial) and not (axial and key == "cd.es"))
             yield dict(kind=key, title=spec["title"],
                        options=list(dict.fromkeys(v["label"] for v in spec.get("variants", []))))
 
@@ -3815,8 +3825,9 @@ def inspect(state, model, db, revision):
             study="time" if timed else "stationary", evidence="experiments/p3d/test_meridian.py",
             initial="Authored radial and axial velocities and pressure" if timed else "stationary defaults",
             restriction="Stationary or time dependent. Single fluid without swirl. X is radius and Y axial. Assign Symmetry at X = 0.")
-        cell = "One stationary electrolyte. X is radius, Y is axial position. Electrode currents include the full revolution."
-        view["formulations"]["cd"].update(restriction=cell, boundaries=["cd.pot", "cd.es", "cd.ncd", "cd.sym"])
+        cell = ("Stationary electrolyte with optional solid electrode. X is radius and Y is axial position. "
+                "Electrode currents include the full revolution.")
+        view["formulations"]["cd"].update(restriction=cell)
         for key in ("ec", "es"):
             view["formulations"][key]["restriction"] = formulations.ROUTES[key].restriction + " X is radius."
         label = "Axisymmetric magnetic fields · azimuthal vector potential"
@@ -3964,7 +3975,6 @@ def inspect(state, model, db, revision):
     # units with 3D. Moving electrodes are planar only.
     specs = [descriptor(k, planar=planar and not (axial and k == "cd.es"), circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
-             and (k not in SOLID_ELECTRODE or not axial)
              and (k != "tds.esc" or "cd" in interfaces)]
     if section_migration(comp):
         specs = [item for item in specs if item["kind"] not in MIGRATION_EXCLUDED]

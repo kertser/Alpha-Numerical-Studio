@@ -149,6 +149,8 @@ export function explain(e: unknown) {
   const p = e as Problem
   if (p?.error === 'acoustic-axis-regularity')
     return 'Move the boundary condition away from X = 0. At the symmetry axis, the pressure has zero radial gradient.'
+  if (p?.error === 'electrode-axis-area')
+    return 'Select an electrode edge with positive area after revolution. The symmetry axis has zero area.'
   if (p?.error === 'invalid-curved-mesh-quality')
     return 'The curved mesh contains inverted or degenerate elements. Reduce the minimum size or refine the nearby curved boundaries.'
   if (p?.error === 'thermal-time-table' || p?.error === 'species-time-table' || p?.error === 'structural-time-table')
