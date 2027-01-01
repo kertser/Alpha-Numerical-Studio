@@ -1,3 +1,5 @@
+Solve pressure transmission between conforming acoustic media with independent densities and sound speeds. Inspect and export active and reactive power on each side of a 3D interface at the selected frequency.
+
 Use the cooled electrochemical coupon lesson to compare bulk and interfacial heat and verify the cooling reaction at two voltages on one mesh.
 
 Solve a stationary solid electrode and electrolyte across a conforming 3D STEP interface. Inspect each phase’s potential, current density and signed current on the common face. Couple both phases and interfacial activation losses to heat transfer and check the generated heat against the cooling reaction.

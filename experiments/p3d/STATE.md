@@ -1648,6 +1648,13 @@ Integral and mean can integrate active or reactive intensity against native exte
 
 The impedance duct recovers complex outward power within 0.6% relative L² over three frequencies, including a purely reactive termination. The 3D matched duct gives active power within 0.4% of the analytical plane-wave value. On the coarse spherical archive at 500 Hz, the recovered-gradient integral gives 1.2760 µW versus 1.1941 µW inferred independently from the exterior pressure. Curved-surface power needs further gradient-recovery and mesh qualification.
 
+### Transmission across conforming acoustic domains
+
+The frequency-domain Helmholtz route now accepts connected Cartesian fluid domains, including imported STEP solids in 3D. Density and sound speed are assigned per domain. A common pressure field and the density-weighted weak form carry normal velocity across each shared boundary. Impedance and normal acceleration resolve the adjacent material separately for each selected exterior boundary. [Elmer Helmholtz formulation](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/HelmholtzSolve.F90#L486-L564)
+
+The stepped-density planar and imported 3D ducts reproduce the complex transfer-matrix pressure solution at 1800 and 3200 Hz within 0.2% in nodal L² norm. The 3D pressure gradient is evaluated inside each incident tetrahedron at the face quadrature points. [Acoustic power balance](design-review/layered-acoustic-power.png) displays active and reactive power on both sides of the interface. The STEP case transports 0.6445 µW and 0.1882 µW at the two frequencies, with complex interface residuals below 1.36 nW and exterior active imbalances below 1.34 nW. Chromium switched frequencies and exported signed side values with the original pressure, mesh, frequency and run identities. Existing homogeneous acoustic velocity and intensity remain available on the same solver path.
+
+
 ### Axisymmetric pressure acoustics
 
 The frequency-domain Helmholtz route uses the original meridian with X radial and Y axial. An edge at X = 0 retains the regularity condition. On the closed-cylinder verification at 280 Hz, pressure follows J₀(kr)/J₀(kR) and differs by at most 1.99 × 10⁻⁷ Pa from the analytical curve. The pressure at the axis is 1.415543 Pa. The recovered velocity has zero radial component at the axis and zero azimuthal component throughout. [Elmer Helmholtz implementation](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/HelmholtzSolve.F90) · [NIST Bessel functions](https://dlmf.nist.gov/10.2)

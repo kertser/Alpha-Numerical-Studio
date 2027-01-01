@@ -302,3 +302,100 @@ def test_acoustic_density():
     for invalid in ("", deck * 2, deck.replace("End", "Density = Variable Time\nEnd"),
                     deck.replace("1.204e0", "0"), deck.replace("1.204e0", "1e999")):
         assert acoustic_density(invalid) is None
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_layered_duct(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    length, interface, width, height = .16, .052, .02, .015
+    fluids = ((1.25, 340.), (2.5, 270.))
+    frequencies = [1800., 3200.]
+    termination = 540 + 85j
+    with Service.blank(tmp_path / "layered-duct") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "3D":
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            step = tmp_path/"acoustic-layers.step"
+            with geometry.session("STEP acoustic layers") as gmsh:
+                gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
+                gmsh.model.occ.addBox(0, 0, 0, 1000*interface, 1000*width, 1000*height)
+                gmsh.model.occ.addBox(1000*interface, 0, 0, 1000*(length-interface), 1000*width, 1000*height)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(step))
+            a.insert("import", file=upload(a, step.read_bytes()))
+        else:
+            a.insert("rectangle", w=f"{interface}[m]", h=f"{width}[m]")
+            a.insert("rectangle", x=f"{interface}[m]", w=f"{length-interface}[m]", h=f"{width}[m]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("freq")
+        geometry = a.shape["entities"]
+        left, right = sorted(geometry["domain"], key=lambda item: item["bounds"][0])
+        for region, (density, speed) in zip((left, right), fluids, strict=True):
+            a.assign("material", [region["number"]], rho=f"{density}[kg/m^3]", c=f"{speed}[m/s]")
+
+        def boundary(x):
+            face, = [b["number"] for b in geometry["boundary"] if np.allclose(b["bounds"][::3], x, atol=1e-9)]
+            return face
+
+        inlet, junction, outlet = map(boundary, (0., interface, length))
+        a.assign("acpr.pressure", [inlet], p0="1[Pa]")
+        a.assign("acpr.imp", [outlet], Z=f"{termination.real}[Pa*s/m]", Zimag=f"{termination.imag}[Pa*s/m]")
+        a.size("9[mm]")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            for i, frequency in enumerate(frequencies):
+                omega = 2*np.pi*frequency
+
+                def propagate(pressure, velocity, displacement, fluid):
+                    density, speed = fluid
+                    impedance = density*speed
+                    phase = omega*displacement/speed
+                    cosine, sine = np.cos(phase), -1j*np.sin(phase)
+                    return (cosine*pressure + sine*impedance*velocity,
+                            sine*pressure/impedance + cosine*velocity)
+
+                p_right, v_right = 1.+0j, 1/termination
+                p_join, v_join = propagate(p_right, v_right, interface-length, fluids[1])
+                p_left, v_left = propagate(p_join, v_join, -interface, fluids[0])
+                expected = np.where(x <= interface,
+                                    propagate(p_join, v_join, x-interface, fluids[0])[0],
+                                    propagate(p_right, v_right, x-length, fluids[1])[0])/p_left
+                wave = sol.arrays(i)["pressure wave"]
+                observed = wave[:, 0] + 1j*wave[:, 1]
+                assert np.linalg.norm(observed-expected)/np.linalg.norm(expected) < .002
+                assert len(sol.topo.bulk) == 2
+                if dimension == "2D":
+                    continue
+                report = result["series"][i]["acoustic_power"]
+                sides = {(row["domain"], row["boundary"]): row for row in report["boundaries"]}
+                record = next(r for r in result["series"][i]["fields"] if r["name"] == "acoustic_phasor")
+                assert report["pressure"] == {key: record[key] for key in ("name", "hash", "mesh")}
+
+                def power(pressure, velocity):
+                    return .5*width*height*pressure*velocity.conjugate()/abs(p_left)**2
+
+                for region, face, expected_power in (
+                    (left, inlet, -power(p_left, v_left)),
+                    (left, junction, power(p_join, v_join)),
+                    (right, junction, -power(p_join, v_join)),
+                    (right, outlet, power(p_right, v_right)),
+                ):
+                    row = sides[region["number"], face]
+                    assert row["area_m2"] == pytest.approx(width*height)
+                    actual = complex(row["active_W"], row["reactive_W"])
+                    assert actual == pytest.approx(expected_power, rel=.018)
+                assert abs(report["exterior_active_W"]) < .015*power(p_right, v_right).real
+                assert report["max_interface_imbalance_W"] < .015*abs(power(p_join, v_join))

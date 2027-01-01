@@ -868,15 +868,26 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if f.kind in FEATURES and FEATURES[f.kind].section == "post":
                 continue                      # results-only features (e.g. Exterior Field Calculation)
             fns = _feature_fns(f.kind, "bc")
-            kws = {}
-            for fn in fns:
-                kws.update(fn(f, ctx, None))
-            # default features (insulation, wall, ...) act on the exterior boundaries only, as in COMSOL
-            for b in _entities(ctx, f, "boundary", exterior if f.meta.get("default") else pb):
-                if b in per and physics_def(ph.kind).id == "solid":
-                    per[b] = _stack_solid_bc(per[b], kws)       # a constraint and a load act together
-                else:
-                    per[b] = dict(kws)    # later feature overrides earlier (COMSOL semantics)
+            # Default insulation and walls act on exterior boundaries only.
+            selected = _entities(ctx, f, "boundary", exterior if f.meta.get("default") else pb)
+            by_domain = {None: selected}
+            if f.kind in ("acpr.nacc", "acpr.imp"):
+                by_domain = {}
+                for b in selected:
+                    adjacent = pdom.intersection(geo.adj_up["boundary"].get(b, ()))
+                    if len(adjacent) != 1:
+                        raise SifError(f"{f.label}: boundary {b} needs one adjacent acoustic domain.")
+                    domain, = adjacent
+                    by_domain.setdefault(domain, []).append(b)
+            for domain, faces in by_domain.items():
+                kws = {}
+                for fn in fns:
+                    kws.update(fn(f, ctx, domain))
+                for b in faces:
+                    if b in per and physics_def(ph.kind).id == "solid":
+                        per[b] = _stack_solid_bc(per[b], kws)
+                    else:
+                        per[b] = dict(kws)
         align_flow = ph.kind == "physics.spf" and any(
             f.meta.get("configured") and (f.kind == "spf.symmetry" or
             (f.kind == "spf.wall" and f.get("cond") == "slip")) for f in _features(ph, "boundary"))

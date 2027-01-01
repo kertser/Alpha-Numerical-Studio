@@ -1866,6 +1866,19 @@ def record_axisymmetric_acoustics(rows):
                               "Axisymmetric exterior radiation and azimuthal modes remain open.")
 
 
+
+def record_layered_acoustics(rows):
+    for key in ("node:physics.acpr", "node:acpr.pam", "node:acpr.imp", "register:P7"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"],
+            "studio/engineering/acoustic_power.py", "studio/core/sif.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_acoustics.py::test_layered_duct"
+        row["interaction"] = " and ".join(filter(None, [row["interaction"],
+            "experiments/p3d/design-review/layered-acoustic-power.png"]))
+        row["limitation"] += (" Conforming planar and imported 3D fluid domains support distinct densities and speeds. "
+                              "The 3D active and reactive power table uses one-sided pressure gradients on the original mesh.")
+
+
 def record_lined_silencer(rows):
     for key in ("node:physics.acpr", "register:P7", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -2955,6 +2968,7 @@ def inventory(main, extended, baseline):
     record_acoustic_sweep(ledger["rows"])
     record_sweep_probe(ledger["rows"])
     record_axisymmetric_acoustics(ledger["rows"])
+    record_layered_acoustics(ledger["rows"])
     record_lined_silencer(ledger["rows"])
     record_sensor_carrier(ledger["rows"])
     record_gel_cassette(ledger["rows"])

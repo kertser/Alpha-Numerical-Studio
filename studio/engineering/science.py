@@ -574,6 +574,8 @@ def imported_elmer_study(model, scope):
         return step.kind in ("study.stationary", "study.time") and not physics.child("ht.fluid")
     if physics.kind in ("physics.ec", "physics.es"):
         return step.kind == "study.stationary"
+    if physics.kind == "physics.acpr":
+        return step.kind == "study.freq"
     if physics.kind == "physics.cd":
         return step.kind == "study.stationary" and len(scope["entities"]["domain"]) == 2
     if physics.kind != "physics.solid" or physics.get("nlgeom"):
@@ -2793,6 +2795,9 @@ def issues(state, model, refs=None):
                 problems.append("Join electrical domains along shared faces or edges with continuous potential.")
             if any(n.kind == "es.infinity" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
+        elif route == "acpr" and comp.get("sdim") in ("2D", "3D"):
+            if not conforming_domains(scope):
+                problems.append("Join the fluid domains at conforming shared boundaries.")
         elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
                 and study and (study.child("study.stationary") or transient or route == "solid"
@@ -3112,6 +3117,8 @@ def issues(state, model, refs=None):
                         issue(f"{n.label}. {exc}", "impedance-frequency-range", node=n)
         waves = [n for n in surfaces if n.kind == "acpr.swr"]
         observers = [n for n in surfaces if n.kind == "acpr.efc"]
+        if len(scope["entities"]["domain"]) > 1 and (waves or observers):
+            problems.append("Use one acoustic domain for spherical radiation and exterior pressure results.")
         if len(observers) > 32:
             problems.append("Use at most 32 exterior observation points per study.")
         if waves or observers:

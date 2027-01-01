@@ -270,6 +270,13 @@ type ConductiveHeatBalance = {
   domains: { domain: number; net_outward_W: number; conductivity_law: keyof typeof conductivityLawLabels }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number; outward_W: number }[]
 }
+type AcousticPowerReport = {
+  exterior_active_W: number
+  max_interface_imbalance_W: number | null
+  pressure: { name: string; hash: string; mesh: string }
+  boundaries: { domain: number; boundary: number; neighbor: number | null; area_m2: number;
+    density_kg_m3: number; active_W: number; reactive_W: number }[]
+}
 type ReactionVector = [number, number, number]
 type ReactionForce = [number | null, number | null, number | null]
 type SupportReactionsReport = {
@@ -330,6 +337,7 @@ export type Job = {
     domain_history?: DomainHistory
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
+      acoustic_power?: AcousticPowerReport
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
       radiation_enclosure?: RadiationSurface[]
@@ -3877,6 +3885,9 @@ export function Science({
                           <ThermalContacts key={job.run} contacts={result.thermal_contacts} run={job.run}
                             revision={job.revision} source={result.source!} format={format} />
                         )}
+                        {series?.[frame].acoustic_power && result.source && (
+                          <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={result.source} />
+                        )}
                         {!!result.boundary_impedance?.length && (
                           <PropertySection title="Boundary impedance">
                             {result.boundary_impedance.map(boundary => <section key={boundary.tag}>
@@ -4443,6 +4454,56 @@ function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; 
       </table>
     </div>
     <button type="button" onClick={exportBalance}>Export conductive balance (CSV)</button>
+  </details>
+}
+
+function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport; source: FieldSource }) {
+  const [domain, selectDomain] = useState('all')
+  const [sharedOnly, showSharedOnly] = useState(false)
+  const domains = [...new Set(report.boundaries.map(row => row.domain))]
+  const sides = report.boundaries.filter(row =>
+    (domain === 'all' || String(row.domain) === domain) && (!sharedOnly || row.neighbor !== null))
+  const frequency = source.quantity.study === 'freq' ? source.quantity.frequency_Hz : undefined
+
+  function exportPower() {
+    const header = ['run', 'revision', 'artifact', 'pressure_field', 'pressure_sha256', 'mesh_sha256', 'frequency_Hz',
+      'domain', 'boundary', 'neighbor_domain', 'density_kg_m3', 'area_m2', 'active_W', 'reactive_W']
+    const prefix = [source.run, source.revision, source.artifact, report.pressure.name,
+      report.pressure.hash, report.pressure.mesh, frequency ?? '']
+    const rows = report.boundaries.map(row => [...prefix, row.domain, row.boundary, row.neighbor ?? '',
+      row.density_kg_m3, row.area_m2, row.active_W, row.reactive_W])
+    const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-acoustic-power.csv')
+  }
+
+  return <details>
+    <summary>Acoustic power balance</summary>
+    <p>Active and reactive power use the pressure gradient on the selected side. Positive values point outward.</p>
+    <PropertyFacts rows={[
+      ['Frequency', frequency === undefined ? '' : describe(frequency) + ' Hz'],
+      ['Net exterior active power', describe(report.exterior_active_W) + ' W'],
+      ...(report.max_interface_imbalance_W === null ? [] :
+        [['Largest interface imbalance', describe(report.max_interface_imbalance_W) + ' W'] as [string, string]]),
+    ]} />
+    <EngineeringField label="Fluid domain">
+      <select value={domain} onChange={event => selectDomain(event.target.value)}>
+        <option value="all">All domains</option>
+        {domains.map(id => <option value={id} key={id}>Domain {id}</option>)}
+      </select>
+    </EngineeringField>
+    <label><input type="checkbox" checked={sharedOnly} onChange={event => showSharedOnly(event.target.checked)} />
+      {' '}Interfaces only</label>
+    <div className="scientificTable portTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
+      <table>
+        <thead><tr>{['Domain', 'Boundary', 'Other side', 'Area (m²)', 'Active (W)', 'Reactive (W)'].map(label =>
+          <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{sides.map(row => <tr key={`${row.domain}/${row.boundary}/${row.neighbor}`}>
+          <th scope="row">{row.domain}</th><td>{row.boundary}</td><td>{row.neighbor ?? 'Exterior'}</td>
+          <td>{describe(row.area_m2)}</td><td>{describe(row.active_W)}</td><td>{describe(row.reactive_W)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={exportPower}>Export acoustic power (CSV)</button>
   </details>
 }
 

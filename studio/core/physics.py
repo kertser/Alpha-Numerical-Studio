@@ -2063,13 +2063,13 @@ feature("acpr.pressure", "Pressure", "pr", "feature_boundary", "boundary", "bc",
         props=[Prop("p0", "Pressure:", default="1[Pa]", unit="Pa", section="Pressure", symbol="p₀")],
         equation=r"$p = p_0$")
 feature("acpr.nacc", "Normal Acceleration", "nacc", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Wave Flux 1": ctx.value(f"({ctx.matnum(n, 'rho', None, src_key='rho_src', boundary=True)})*({n.get('an', '0')})"),
+        lambda n, ctx, d=None: {"Wave Flux 1": ctx.value(f"({ctx.matnum(n, 'rho', d, src_key='rho_src', boundary=True)})*({n.get('an', '0')})"),
                                 "Wave Flux 2": 0.0},
         props=[Prop("an", "Inward normal acceleration:", default="1", unit="m/s^2", section="Normal Acceleration", symbol="aₙ"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n$")
 def _acpr_imp(n, ctx, d=None):
-    density = ctx.matnum(n, "rho", None, src_key="rho_src", boundary=True)
+    density = ctx.matnum(n, "rho", d, src_key="rho_src", boundary=True)
     real, imag = n.get("Z", "1"), n.get("Zimag", "0")
     if table := n.meta.get("acoustic_impedance"):
         from .acoustics import impedance_samples

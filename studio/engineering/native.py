@@ -582,10 +582,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         extra["series"] = []
         observers = []
         impedances = None
+        acoustic_sides = None
         if route == "acpr":
+            from . import acoustic_power
             from studio.core.acoustics import efc_operators
             operators = efc_operators(model, sol, mesh.geometry)
             impedances = boundary_impedances(model, harmonic, intent["inputs"])
+            acoustic_sides = acoustic_power.prepare(sol, (path/"case.sif").read_text())
             from studio.core.physics import INCIDENT_DIRS
             waves = [w for w in model.component.child("physics.acpr").children
                      if w.kind == "acpr.swr" and w.enabled and w.get("incident") == "plane"]
@@ -647,6 +650,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     entry["elmer_balance"] = dict(flow, density_kg_m3=ring_density)
             if impedances and impedances[i]:
                 entry["boundary_impedance"] = impedances[i]
+            if acoustic_sides:
+                balance = acoustic_power.balance(sol, i, array, acoustic_sides)
+                if balance:
+                    entry["acoustic_power"] = dict(balance, pressure={key: record[key] for key in ("name", "hash", "mesh")})
             if moving and route == "cd":
                 entry["electrode_motion"] = []
                 for surface in model.component.child("physics.cd").children:
