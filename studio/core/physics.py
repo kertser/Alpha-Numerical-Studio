@@ -442,6 +442,9 @@ def _solid_solvers(ph, ctx):
             s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     else:
         s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
+        if (ctx.sdim == 3 and ctx.step.kind == "study.stationary"
+                and not any(n.enabled and n.kind in ("solid.roller", "solid.symmetry") for n in ph.children)):
+            s["Calculate Loads"] = True
     if ctx.step.kind == "study.time":
         # second order in time: Elmer's Bossak scheme (its default for such systems, alpha = -0.05)
         s["Timestepping Method"] = "Bossak"

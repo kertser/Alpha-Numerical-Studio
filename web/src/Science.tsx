@@ -257,6 +257,13 @@ type ElectricalBalanceReport = {
   domains: { domain: number; integral: number; net_outward: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
 }
+type ReactionForce = [number | null, number | null, number | null]
+type SupportReactionsReport = {
+  values: { tag: string; label: string; boundaries: number[]; force_N: ReactionForce }[]
+  shared_N: ReactionForce
+  field: string
+  checksum: string
+}
 type ResolvedInlet = {
   boundary: number
   label?: string
@@ -319,6 +326,7 @@ export type Job = {
     })[]
     elmer_balance?: FlowBalanceReport
     electrical_balance?: ElectricalBalanceReport
+    support_reactions?: SupportReactionsReport
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
@@ -3556,6 +3564,8 @@ export function Science({
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
+                    {result.support_reactions && <SupportReactions report={result.support_reactions}
+                      run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
                         <h4>
@@ -4165,6 +4175,39 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 }
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
+function SupportReactions({ report, run, revision, source }: {
+  report: SupportReactionsReport; run: string; revision: number; source: FieldSource
+}) {
+  const rows = report.shared_N.some(value => value !== null)
+    ? [...report.values, { tag: '', label: 'Shared constrained nodes', boundaries: [], force_N: report.shared_N }]
+    : report.values
+  function exportReactions() {
+    const columns = ['run', 'revision', 'artifact', 'mesh_sha256', 'field', 'field_sha256',
+      'support', 'label', 'boundaries', 'Fx_N', 'Fy_N', 'Fz_N']
+    const values = rows.map(row => [run, revision, source.artifact, source.mesh_hash, report.field,
+      report.checksum, row.tag, row.label, row.boundaries.join(' '), ...row.force_N.map(value => value ?? '')])
+    const csv = [columns, ...values].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), run + '-support-reactions.csv')
+  }
+  return <details>
+    <summary>Support reactions</summary>
+    <p>Elmer nodal forces exerted by the supports on the model.
+      Shared constrained components are counted together.</p>
+    <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Support reaction forces in newtons">
+      <table>
+        <thead><tr><th scope="col">Support</th>{['X', 'Y', 'Z'].map(axis => <th key={axis} scope="col">{axis} (N)</th>)}</tr></thead>
+        <tbody>{rows.map(row => <tr key={row.tag || 'shared'}>
+          <th scope="row">{row.label}
+            {!!row.boundaries.length && <small> · {row.boundaries.join(', ')}</small>}</th>
+          {row.force_N.map((value, index) => <td key={index}>
+            {value === null ? <span aria-label="No separate reaction">—</span> : value.toPrecision(5)}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={exportReactions}>Export reactions (CSV)</button>
+  </details>
+}
 
 function ElectricalBalance({ report, run, revision, artifact }: {
   report: ElectricalBalanceReport; run: string; revision: number; artifact: string

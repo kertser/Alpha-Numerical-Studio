@@ -1,4 +1,5 @@
-"""Hydrostatic thermal stress with all outer surfaces restrained."""
+"""Thermoelastic reference stresses and displacements in restrained solids."""
+import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
@@ -62,6 +63,76 @@ def test_expansion(tmp_path, imported):
                 assert stats["stress"][axis][end] == pytest.approx(expected, rel=1e-6)
             for shear in ("xy", "yz", "xz"):
                 assert stats["stress"][shear][end] == pytest.approx(0, abs=.1)
+
+
+def test_step_series_expansion(tmp_path):
+    """Axial restraint of joined materials of differing modulus at uniform temperature."""
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+    from studio.engineering.fields import solution_archive
+
+    step = tmp_path / "restrained-stack.step"
+    with geometry.session("Thermal restraint") as gmsh:
+        gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+        gmsh.model.occ.addBox(10, 0, 0, 20, 10, 10)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(step))
+
+    with Service.blank(tmp_path / "restrained-stack") as service:
+        a = Author(service)
+        a.interface("solid")
+        a.interface("ht")
+        a.insert("import", file=upload(a, step.read_bytes()))
+        a.prepare()
+        a.interface("mp.te")
+        a.interface("stationary")
+        a.assign("mp.te", Tref="300[K]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda item: item["bounds"][0])
+        for item, modulus, conductivity in zip(domains, (100, 200), (20, 40), strict=True):
+            a.assign("material", [item["number"]], E=f"{modulus}[GPa]", nu="0", alpha="1e-5[1/K]",
+                     rho="7800[kg/m^3]", Cp="500[J/(kg*K)]", k=f"{conductivity}[W/(m*K)]")
+        faces = a.shape["entities"]["boundary"]
+
+        def at(axis, coordinate):
+            return [f["number"] for f in faces if max(abs(f["bounds"][i]-coordinate) for i in (axis, axis+3)) < 1e-8]
+
+        left, right = at(0, 0.), at(0, .03)
+        a.assign("ht.temperature", left + right, T0="310[K]")
+        for axis, selected in (("x", left), ("x", right), ("y", at(1, 0.)), ("z", at(2, 0.))):
+            if axis == "z":
+                assert any("constrain translations and rotations" in message for message in a.science()["diagnostics"])
+            a.edit("assign", kind="solid.disp", variant=axis, numbers=selected, build=a.shape["build"],
+                   fields={"u"+axis: "0[m]"})
+        a.size("3[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        assert mesh["intent"]["isolated_import"]
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        reactions = result["support_reactions"]
+        assert reactions["field"] == "displacement loads"
+        assert reactions["shared_N"] == [None, None, None]
+        clamped = {tuple(row["boundaries"]): row["force_N"] for row in reactions["values"]}
+        assert clamped[tuple(left)] == [pytest.approx(1500., abs=.001), None, None]
+        assert clamped[tuple(right)] == [pytest.approx(-1500., abs=.001), None, None]
+        for statistic in ("minimum", "maximum"):
+            stress = result["statistics"]["stress"]
+            assert stress["xx"][statistic] == pytest.approx(-15e6, abs=1.)
+            for axis in ("yy", "zz", "xy", "yz", "xz"):
+                assert stress[axis][statistic] == pytest.approx(0., abs=1.)
+        source = result["source"]
+        artifact = service.artifact(dict(version=1, project=service.project,
+                                         run=job["run"], artifact=source["artifact"]))
+        with solution_archive(artifact, source) as sol:
+            coords = sol.topo.nodes * sol.scale
+            x = coords[:, 0]
+            axial = np.where(x < .01, -50e-6*x, 25e-6*(x - .03))
+            expected = np.column_stack((axial, 1e-4*coords[:, 1:]))
+            np.testing.assert_allclose(sol.arrays(0)["temperature"], 310., rtol=0, atol=1e-7)
+            print("Thermoelastic stack maximum displacement error (m)", np.max(np.abs(sol.arrays(0)["displacement"]-expected)))
+            np.testing.assert_allclose(sol.arrays(0)["displacement"], expected, rtol=0, atol=1e-10)
 
 
 @pytest.mark.parametrize("case", ["plane-stress", "plane-strain", "2Daxi", "restrained"])

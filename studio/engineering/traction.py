@@ -2,8 +2,45 @@
 
 import numpy as np
 
+from .contracts import digest
 from .meridian import edge_integral
 from .quadrature import exterior_faces
+
+
+def support_reactions(sol, solid):
+    """Sum native nodal reactions on restrained degrees of freedom."""
+    loads = sol.arrays(0).get("displacement loads")
+    if loads is None or loads.shape != (len(sol.topo.nodes), 3) or not np.isfinite(loads).all():
+        return
+    if any(node.enabled and node.kind in ("solid.roller", "solid.symmetry") for node in solid.children):
+        return
+    counts = np.zeros(loads.shape, dtype=np.int32)
+    constraints = []
+    for node in solid.children:
+        if not node.enabled or node.kind not in ("solid.fixed", "solid.disp") or not node.meta.get("assignment"):
+            continue
+        faces = sorted(node.selection.resolve(sol.topo.bnd))
+        mask = sol._node_mask("boundary", faces)
+        if mask is None or not mask.any():
+            return
+        ids = np.flatnonzero(mask)
+        axes = [i for i, axis in enumerate("xyz") if node.kind == "solid.fixed" or node.get("on"+axis)]
+        counts[np.ix_(ids, axes)] += 1
+        constraints.append((node, faces, ids, axes))
+    if not constraints:
+        return
+    rows = []
+    for node, faces, ids, axes in constraints:
+        values = [None, None, None]
+        for i in axes:
+            exclusive = ids[counts[ids, i] == 1]
+            if len(exclusive):
+                values[i] = float(loads[exclusive, i].sum())
+        rows.append(dict(tag=node.tag, label=node.label, boundaries=faces, force_N=values))
+    shared = [float(loads[counts[:, i] > 1, i].sum()) if (counts[:, i] > 1).any() else None for i in range(3)]
+    numbers = [value for row in rows for value in row["force_N"] if value is not None]
+    if np.isfinite(numbers + [value for value in shared if value is not None]).all():
+        return dict(values=rows, shared_N=shared, field="displacement loads", checksum=digest(loads.astype("<f8").tobytes()))
 
 
 def face_integral(xyz, bulk, faces, stresses, origin):

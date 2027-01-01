@@ -13115,14 +13115,15 @@
    },
    "state": "Partially qualified",
    "ui": "Geometry > Import",
-   "scientific": "experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step and ::test_step_domains_keep_a_shared_thermal_interface and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_electrical.py::test_layered_electrical (3D-STEP) and experiments/p3d/test_electrical.py::test_multibody_step_joule",
-   "interaction": "experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, step-conduction-profile.png and step-interface-result.png, step-interface-profile.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and experiments/p3d/design-review/step-electrical-profile.png",
+   "scientific": "experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step and ::test_step_domains_keep_a_shared_thermal_interface and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_electrical.py::test_layered_electrical (3D-STEP) and experiments/p3d/test_electrical.py::test_multibody_step_joule and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, step-conduction-profile.png and step-interface-result.png, step-interface-profile.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and experiments/p3d/design-review/step-electrical-profile.png and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/engineering/cad.py",
     "studio/engineering/cad_worker.py",
     "studio/engineering/native.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/traction.py"
    ],
    "limitation": "Connected imported STEP solids with isolated Gmsh Tet10 meshing and stationary or time-dependent Elmer heat conduction. Verified curved bore, shared material interface, physical inputs and pinned mesh reuse across study types. Imported contact assemblies and coupled Elmer physics remain open. Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. Verified two bonded solids, a total force on the native end face and archived displacement. Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open. Stationary Elmer electrostatics and DC conduction on connected conforming STEP solids. Two-layer voltage, capacitance and piecewise normal current passed analytical checks. Stationary Joule heating on one STEP solid passed the quadratic temperature benchmark. Stationary and transient Joule heating support conforming connected STEP solids."
   },
@@ -14943,16 +14944,17 @@
     "properties": []
    },
    "state": "Partially qualified",
-   "ui": "Physics > Boundary Conditions or Loads and Sources > Fixed Constraint",
-   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar",
-   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review",
+   "ui": "Physics > Boundary Conditions or Loads and Sources > Fixed Constraint and Results > Support reactions",
+   "scientific": "experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "web/qualify-authoring.mjs and web/qualify-reassign.mjs PROJECT OUT split; experiments/p3d/ux-review and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/engineering/science.py",
     "web/src/Science.tsx",
     "web/src/CadStudio.tsx",
-    "web/src/physicsSymbols.ts"
+    "web/src/physicsSymbols.ts",
+    "studio/engineering/traction.py"
    ],
-   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open."
+   "limitation": "Stationary 3D bar. See experiments/p3d/STATE.md. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Saved 3D boundary symbols. Normal arrows are restricted to exterior planar faces. Draft and time-varying symbols remain open. Stationary 3D small-strain runs archive native reactions for fixed and prescribed Cartesian displacements. The CSV binds the nodal-load checksum to the source."
   },
   "node:solid.disp": {
    "main": {
@@ -15046,18 +15048,18 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "Physics > Prescribed Displacement and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png",
+   "ui": "Physics > Prescribed Displacement and 2D axisymmetric > Solid Mechanics > Results > Stress and Results > Support reactions",
+   "scientific": "experiments/p3d/test_features.py::test_bar_controls experiments/p3d/test_planar.py and experiments/p3d/test_cylinder.py and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "studio/engineering/fields.py",
-    "web/src/Dataset.tsx"
+    "web/src/Dataset.tsx",
+    "studio/engineering/traction.py"
    ],
-   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion."
+   "limitation": "Stationary 3D bar. See STATE.md for combinations and GUI coverage. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Stationary axisymmetric small strain, isotropic single domain, no torsion. Stationary 3D small-strain runs archive native reactions for fixed and prescribed Cartesian displacements. The CSV binds the nodal-load checksum to the source."
   },
   "node:solid.roller": {
    "main": {
@@ -15758,9 +15760,9 @@
     }
    },
    "state": "Partially qualified",
-   "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress",
-   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_traction.py, test_features.py::test_bar_controls and experiments/p3d/test_strain.py::test_principal_stress_axes_follow_the_tensor_and_resolve_repeated_values and experiments/p3d/test_dynamics.py::test_transient_structural_force_table and experiments/p3d/test_engineering_tutorials.py::test_pulse_latch and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh",
-   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/bracket-resultant.png and experiments/p3d/design-review/extremum-principal-axis.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png and experiments/p3d/design-review/pulse-latch-gallery.png, pulse-latch-field.png, pulse-latch-probes.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png",
+   "ui": "Physics > Add Physics… and 2D axisymmetric > Solid Mechanics > Results > Stress and Results > Support reactions",
+   "scientific": "experiments/p3d/test_stretch.py and experiments/p3c/test_routes.py::test_stationary[solid] experiments/p3d/test_planar.py experiments/p3d/reassign.py and experiments/p3d/test_handoff.py::test_two_material_bar and experiments/p3d/test_cylinder.py and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_traction.py, test_features.py::test_bar_controls and experiments/p3d/test_strain.py::test_principal_stress_axes_follow_the_tensor_and_resolve_repeated_values and experiments/p3d/test_dynamics.py::test_transient_structural_force_table and experiments/p3d/test_engineering_tutorials.py::test_pulse_latch and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "web/qualify-authoring.mjs PROJECT stretch or solid web/qualify-authoring.mjs PROJECT plane-stress or plane-strain and web/qualify-reassign.mjs PROJECT OUT split; web/qualify-physics-picker.mjs and experiments/p3d/design-review/adapter-hoop.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/bracket-resultant.png and experiments/p3d/design-review/extremum-principal-axis.png and experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png and experiments/p3d/design-review/pulse-latch-gallery.png, pulse-latch-field.png, pulse-latch-probes.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -15778,7 +15780,7 @@
     "web/src/tutorialAnalysis.ts",
     "studio/engineering/cad.py"
    ],
-   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Exterior stress resultants estimate loads on one stationary small-strain simplex domain. Constraint reactions require independent verification. Cartesian 3D principal stress extrema expose axes where the selected eigenvalue is separated. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open. The editable cantilever latch has two fixed mounting bores and a signed actuator force history. Three archived probes expose motion at the tab, ligament and mounting pad. The lesson uses linear elasticity and illustrative damping with fixed constraints. Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. Verified two bonded solids, a total force on the native end face and archived displacement. Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open."
+   "limitation": "Single-domain 3D nonlinear bar. Stationary Saint Venant–Kirchhoff stretch, no load continuation. Modal controls in node:study.eigen. Planar stationary patch with prescribed components and edge traction. No planar dynamics. Connected two-domain bars tested in stationary 3D linear elasticity only. No contact. Stationary axisymmetric small strain, isotropic single domain, no torsion. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Exterior stress resultants estimate loads on one stationary small-strain simplex domain. Cartesian 3D principal stress extrema expose axes where the selected eigenvalue is separated. Independent time tables for Cartesian surface traction, total force and normal pressure on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. Prescribed support motion and changing meshes remain open. The editable cantilever latch has two fixed mounting bores and a signed actuator force history. Three archived probes expose motion at the tab, ligament and mounting pad. The lesson uses linear elasticity and illustrative damping with fixed constraints. Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. Verified two bonded solids, a total force on the native end face and archived displacement. Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open. Stationary 3D small-strain runs archive native reactions for fixed and prescribed Cartesian displacements. The CSV binds the nodal-load checksum to the source."
   },
   "node:plate.lemm": {
    "main": {
@@ -21227,8 +21229,8 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Thermal Expansion",
-   "scientific": "experiments/p3d/test_expansion.py and experiments/p3d/test_engineering_tutorials.py::test_thermal_flexure and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_expansion.py::test_expansion (STEP)",
-   "interaction": "web/qualify-authoring.mjs PROJECT expansion and experiments/p3d/design-review/thermal-flexure.png and experiments/p3d/design-review/hoop-strain.png",
+   "scientific": "experiments/p3d/test_expansion.py and experiments/p3d/test_engineering_tutorials.py::test_thermal_flexure and experiments/p3d/test_strain.py, test_cylinder.py and test_stretch.py and experiments/p3d/test_expansion.py::test_expansion (STEP) and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "web/qualify-authoring.mjs PROJECT expansion and experiments/p3d/design-review/thermal-flexure.png and experiments/p3d/design-review/hoop-strain.png and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
@@ -21237,9 +21239,10 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts",
     "studio/engineering/strain.py",
-    "studio/engineering/gradients.py"
+    "studio/engineering/gradients.py",
+    "studio/engineering/traction.py"
    ],
-   "limitation": "One domain in 3D, plane stress, plane strain or axisymmetry. Stationary small-strain isotropic elasticity with constant expansion coefficient. Studio recovers constrained thermal stress in plane strain. Differential thermal flexure verified by nose drift, excluding peak corner stress. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Stationary small-strain expansion on one imported STEP solid. Elastic and thermal calculations share the isolated tetrahedral mesh."
+   "limitation": "Connected domains in stationary 3D and one domain in plane stress, plane strain or axisymmetry. Stationary small-strain isotropic elasticity with constant expansion coefficient. Studio recovers constrained thermal stress in plane strain. Differential thermal flexure verified by nose drift, excluding peak corner stress. Recovered infinitesimal and Green–Lagrange total strain on a single stationary simplex domain. Planar results cover only the in-plane block. Thermal expansion is included. No decomposition into elastic and inelastic parts. Stationary small-strain expansion on conforming connected STEP solids. Elastic and thermal calculations share the isolated tetrahedral mesh."
   },
   "node:mp.nitf": {
    "main": {
@@ -32352,8 +32355,8 @@
    },
    "state": "Partially qualified",
    "ui": "Create feature > Import",
-   "scientific": "experiments/p3b2/test_cad_transfer.py::test_exchange_formats and experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step and ::test_step_domains_keep_a_shared_thermal_interface and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_electrical.py::test_layered_electrical (3D-STEP) and experiments/p3d/test_electrical.py::test_multibody_step_joule",
-   "interaction": "experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, step-conduction-profile.png and step-interface-result.png, step-interface-profile.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and experiments/p3d/design-review/step-electrical-profile.png",
+   "scientific": "experiments/p3b2/test_cad_transfer.py::test_exchange_formats and experiments/p3d/test_convection.py::test_stationary_conduction_on_reviewed_step and ::test_step_domains_keep_a_shared_thermal_interface and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_electrical.py::test_layered_electrical (3D-STEP) and experiments/p3d/test_electrical.py::test_multibody_step_joule and experiments/p3d/test_expansion.py::test_step_series_expansion",
+   "interaction": "experiments/p3d/design-review/step-conduction-import.png, step-conduction-result.png, step-conduction-profile.png and step-interface-result.png, step-interface-profile.png and experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and experiments/p3d/design-review/step-electrical-profile.png and experiments/p3d/design-review/step-support-reactions.png",
    "implementation": [
     "studio/core/geometry.py",
     "studio/engineering/cad_worker.py",
@@ -32362,7 +32365,8 @@
     "studio/engineering/cad.py",
     "studio/engineering/native.py",
     "studio/engineering/science.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/traction.py"
    ],
    "limitation": "STEP, IGES and BREP use bounded file exchange. Real imported STEP ducts have been reused in Foundation 13 and 14. General imported assembly repair remains open. Connected imported STEP solids with isolated Gmsh Tet10 meshing and stationary or time-dependent Elmer heat conduction. Verified curved bore, shared material interface, physical inputs and pinned mesh reuse across study types. Imported contact assemblies and coupled Elmer physics remain open. Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. Verified two bonded solids, a total force on the native end face and archived displacement. Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open. Stationary Elmer electrostatics and DC conduction on connected conforming STEP solids. Two-layer voltage, capacitance and piecewise normal current passed analytical checks. Stationary Joule heating on one STEP solid passed the quadratic temperature benchmark. Stationary and transient Joule heating support conforming connected STEP solids."
   },

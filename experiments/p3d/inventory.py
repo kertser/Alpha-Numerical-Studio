@@ -1345,6 +1345,29 @@ def record_layered_joule(rows):
     row["interaction"] += " and experiments/p3d/design-review/ceramic-heater-balance.png"
 
 
+def record_step_thermoelastic_reactions(rows):
+    evidence = "experiments/p3d/test_expansion.py::test_step_series_expansion"
+    for key in ("register:G7", "node:geom.import", "node:physics.solid", "node:solid.fixed",
+                "node:solid.disp", "node:mp.te"):
+        row = rows[key]
+        row["scientific"] += " and " + evidence
+        row["interaction"] += " and experiments/p3d/design-review/step-support-reactions.png"
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/science.py",
+                                                    "studio/engineering/traction.py", "web/src/Science.tsx"]))
+    expansion = rows["node:mp.te"]
+    expansion["limitation"] = expansion["limitation"].replace(
+        "One domain in 3D, plane stress, plane strain or axisymmetry.",
+        "Connected domains in stationary 3D and one domain in plane stress, plane strain or axisymmetry.").replace(
+        "Stationary small-strain expansion on one imported STEP solid.",
+        "Stationary small-strain expansion on conforming connected STEP solids.")
+    for key in ("node:physics.solid", "node:solid.fixed", "node:solid.disp"):
+        row = rows[key]
+        row["ui"] += " and Results > Support reactions"
+        row["limitation"] = row["limitation"].replace(" Constraint reactions require independent verification.", "")
+        row["limitation"] += (" Stationary 3D small-strain runs archive native reactions for fixed and prescribed "
+                              "Cartesian displacements. The CSV binds the nodal-load checksum to the source.")
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2834,6 +2857,7 @@ def inventory(main, extended, baseline):
     record_archived_thermal_workflows(ledger["rows"])
     record_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
+    record_step_thermoelastic_reactions(ledger["rows"])
     return ledger
 
 

@@ -542,13 +542,12 @@ def imported_elmer_study(model, scope):
     if kinds in ({"physics.ec", "physics.ht"}, {"physics.solid", "physics.ht"}):
         if component.child("physics.ht").child("ht.fluid"):
             return False
-        single = len(scope["entities"]["domain"]) == 1
         coupling = component.child("multiphysics")
         if "physics.ec" in kinds:
             joule = coupling and coupling.child("mp.jh")
             return step.kind in ("study.stationary", "study.time") and bool(joule and joule.enabled)
         expansion = coupling and coupling.child("mp.te")
-        return (single and step.kind == "study.stationary" and bool(expansion and expansion.enabled)
+        return (step.kind == "study.stationary" and bool(expansion and expansion.enabled)
                 and not component.child("physics.solid").get("nlgeom"))
     if len(interfaces) != 1:
         return False
@@ -2591,6 +2590,42 @@ def assignment_group(kind):
     return kind if kind in ("solid.damp", "ht.fluid") else kind.split(".")[0]
 
 
+def sufficient_3d_constraints(solid, entities):
+    """Check that the Cartesian constraints remove the six rigid body modes."""
+    from studio.core.sif import cartesian_face
+
+    axes = np.eye(3)
+    points, normals = [], []
+    for condition in solid.children:
+        if not condition.enabled or not condition.meta.get("assignment"):
+            continue
+        if condition.kind == "solid.fixed" or condition.kind == "solid.disp" and variant_of(condition) == "xyz":
+            return True
+        if condition.kind not in ("solid.disp", "solid.roller", "solid.symmetry"):
+            continue
+        for number in condition.selection.entities:
+            face = entities["boundary"][number-1]
+            if condition.kind == "solid.disp":
+                directions = ["xyz".index(axis) for axis in variant_of(condition)]
+            else:
+                normal = cartesian_face(face["bounds"])
+                directions = [] if normal is None else [normal]
+            vertices = {point for edge in face["down"] for point in entities["edge"][edge-1]["down"]}
+            for vertex in vertices:
+                for direction in directions:
+                    points.append(entities["point"][vertex-1]["bounds"][:3])
+                    normals.append(axes[direction])
+    if len(points) < 6:
+        return False
+    xyz = np.asarray(points)
+    extent = np.ptp(xyz, axis=0).max()
+    if extent == 0:
+        return False
+    xyz = (xyz-xyz[0])/extent
+    modes = np.column_stack((normals, np.cross(xyz, normals)))
+    return np.linalg.matrix_rank(modes, tol=1e-9) == 6
+
+
 def issues(state, model, refs=None):
     model = solve_model(model)
     scope = current(state, model)
@@ -2632,9 +2667,8 @@ def issues(state, model, refs=None):
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
-              "stationary electric currents or electrostatics, and stationary or transient Joule heating. "
-              "A single solid also supports stationary thermal expansion "
-              "and linear time-dependent, unloaded modal and frequency-domain studies. "
+              "stationary electric currents, electrostatics or thermal expansion, and stationary or transient Joule heating. "
+              "A single solid also supports linear time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
@@ -2685,10 +2719,11 @@ def issues(state, model, refs=None):
                 problems.append("Join electrical domains along shared faces or edges with continuous potential.")
             if any(n.kind == "es.infinity" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
-        elif (route == "solid" and not expansion and comp.get("sdim") == "3D"
+        elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
-                and model.studies() and model.studies()[0].child("study.stationary")):
-            if len(list(connected_domains(scope))) != 1:
+                and study and study.child("study.stationary")):
+            if (len(list(connected_domains(scope))) != 1 or
+                    expansion and any(len(face["up"]) > 2 for face in scope["entities"]["boundary"])):
                 problems.append("Use a connected solid with shared faces between domains.")
         else:
             problems.append("This formulation requires one domain")
@@ -2914,9 +2949,8 @@ def issues(state, model, refs=None):
                         locked |= len(locations) > 1 or variant_of(condition) == "xy"
             if axes != {"x", "y"} or not locked:
                 problems.append("Fix an edge or prescribe x and y displacements that also prevent rotation.")
-        elif "solid.fixed" not in kinds and not any(n.kind == "solid.disp" and variant_of(n) == "xyz"
-                                                and n.meta.get("assignment") for n in comp.walk()):
-            problems.append("Set a fixed constraint or prescribe all displacement components on a face")
+        elif comp.get("sdim") == "3D" and not sufficient_3d_constraints(solid, scope["entities"]):
+            problems.append("Set a fixed constraint or constrain translations and rotations with prescribed displacements.")
         if modal:
             if modal.get("analysis") == "modal":
                 if kinds - {"material", "solid.fixed"}:

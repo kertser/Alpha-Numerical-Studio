@@ -684,6 +684,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
         descriptors = [record for record, _ in arrays.values()]
         extra["statistics"] = {k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()}
+        if "solid" in physics and sol.sdim == 3 and not model.component.child("physics.solid").get("nlgeom"):
+            from .traction import support_reactions
+
+            reactions = support_reactions(sol, model.component.child("physics.solid"))
+            if reactions:
+                extra["support_reactions"] = reactions
     if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]

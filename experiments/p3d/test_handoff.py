@@ -247,6 +247,9 @@ def test_linear_elasticity_on_imported_step_domains(tmp_path):
         assert mesh["intent"]["isolated_import"]
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         result = job["result"]
+        reaction, = result["support_reactions"]["values"]
+        assert reaction["boundaries"] == [start]
+        np.testing.assert_allclose(reaction["force_N"], [-16., 0., 0.], rtol=0, atol=1e-7)
         field = next(row for row in result["fields"] if row["name"] == "displacement")
         source = dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                       field=field["name"], name="x", derived=False, checksum=field["hash"], mesh=field["mesh"])
