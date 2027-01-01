@@ -4,12 +4,12 @@ import { chartScale, displayUnit } from './fieldCatalogue'
 import { FlowControls } from './FlowControls'
 import { VolumeCrop } from './VolumeCrop'
 import type { FlowStyle } from './flowLines'
-import { intervals } from './isolines'
+import { intervals, maxContourLevels, parseContourLevels } from './isolines'
 import { colorLimits, qualityColors } from './colors'
 import { ProjectPlot } from './ProjectPlot'
 import { cutKey, legacyKey, saveView, readView, sectionPosition, type Scale } from './cutView'
 import { fieldTitle, fixedSnapshot } from './scene'
-import { useState, useRef, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { type Camera, type Cut, type Layer, type Manifest, type Metric, type Style, metricNames, readScene } from './scene'
 import type { ResultView } from './resultView'
 import { type Client, download } from './api'
@@ -35,7 +35,8 @@ export function PlotControls({
   update,
   highlightQuality,
   divisions,
-  setDivisions,
+  contourLevels,
+  setContours,
   flow,
   setFlow,
   volumeStyle,
@@ -55,7 +56,8 @@ export function PlotControls({
   flow?: FlowStyle
   setFlow: (value?: FlowStyle) => void
   divisions?: number
-  setDivisions: (value?: number) => void
+  contourLevels?: number[]
+  setContours: (divisions?: number, levels?: number[]) => void
   style: Scale & Pick<Style, 'axes' | 'edges' | 'nodeLocation'>
   volumeStyle?: Style['volumeStyle']
   setVolumeStyle: (style: NonNullable<Style['volumeStyle']>) => void
@@ -131,6 +133,38 @@ export function PlotControls({
     ? { ...draft, normal: [planes.YZ, planes.XZ, planes.XY][sectionVector.axis] }
     : draft
   const iso = layer.cut?.level
+  const contourPlane = !!layer.cut && iso == null
+  const showContours = !layer.volume && (planar || contourPlane)
+  const [contourText, editContours] = useState<string>()
+  const [contourError, reportContourError] = useState(false)
+  useEffect(() => {
+    editContours(undefined)
+    reportContourError(false)
+  }, [contourLevels])
+  const explicitContours = contourText !== undefined || !!contourLevels
+  const contourMode = explicitContours ? 'explicit' : contourPlane ? layer.cut?.contours ?? 0 : divisions ?? 0
+
+  function selectContours(mode: string, levels?: number[]) {
+    reportContourError(false)
+    if (mode === 'explicit') {
+      editContours(contourLevels?.join(', ') ?? '')
+      return
+    }
+    editContours(undefined)
+    if (contourPlane && layer.cut) {
+      const contours = Number(mode)
+      if (layer.cut.contours !== contours) {
+        change({ ...draft, contours })
+        update({ cut: { ...layer.cut, contours } })
+      }
+    }
+    setContours(levels ? undefined : planar ? Number(mode) || undefined : divisions, levels)
+  }
+  function drawContours() {
+    const levels = parseContourLevels(contourText ?? contourLevels?.join(', ') ?? '')
+    if (!levels) return reportContourError(true)
+    selectContours('0', levels)
+  }
   const additional = draft.additional ?? []
   const sections = manifest?.sections
   const [sectionOffsets, enterSectionOffsets] = useState<Record<number, string>>({})
@@ -201,8 +235,12 @@ export function PlotControls({
   }
   const key = cutKey(layer)
   function restore(text: string) {
-    const { plane, scale } = readView(layer, text)
-    apply(plane, scale)
+    const { plane, scale, contourLevels } = readView(layer, text)
+    if (apply(plane, scale)) {
+      editContours(undefined)
+      reportContourError(false)
+      setContours(divisions, contourLevels)
+    }
   }
   function apply(c: Cut, scale?: Scale) {
     if (
@@ -267,6 +305,7 @@ export function PlotControls({
     editOtherLevels(undefined)
     change(c)
     update({ cut: c, scale })
+    return true
   }
   async function csv() {
     try {
@@ -320,13 +359,15 @@ export function PlotControls({
       {layer.source ? (
         <>
           <div className="row wrap">
-            {planar && (
-              <label title="Equally spaced levels inside the color limits. Lines interpolate the displayed triangles.">
+            {showContours && (
+              <label title="Contour lines interpolate the displayed triangles.">
                 Contours
-                <select aria-label="Contour levels" value={divisions || 0}
-                  onChange={e => setDivisions(Number(e.target.value) || undefined)}>
+                <select aria-label="Contour levels" value={contourMode}
+                  onChange={e => selectContours(e.target.value)}>
                   <option value={0}>Off</option>
-                  {intervals.map(n => <option key={n} value={n}>{n - 1} levels</option>)}
+                  {planar ? intervals.map(n => <option key={n} value={n}>{n - 1} levels</option>) :
+                    <option value={8}>8 levels</option>}
+                  <option value="explicit">Explicit values</option>
                 </select>
               </label>
             )}
@@ -517,7 +558,10 @@ export function PlotControls({
                     evaluation={plotField}
                     client={client}
                     layer={layer}
-                    style={{ ...style, volumeStyle, divisions: planar ? divisions : undefined, flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
+                    style={{ ...style, volumeStyle,
+                      divisions: planar && !contourLevels ? divisions : undefined,
+                      contourLevels: showContours && !layer.cut?.contours ? contourLevels : undefined,
+                      flow: manifest?.velocityHash || manifest?.fluxHash ? flow : undefined }}
                     vectorHash={manifest?.fluxHash ?? manifest?.velocityHash ?? sectionVector?.checksum}
                     ready={!!manifest && !!camera && (!layer.cut || !!s) && (!layer.volume || !!volume)}
                     camera={camera}
@@ -528,6 +572,23 @@ export function PlotControls({
               </ToolOptions>
             )}
           </div>
+          {showContours && explicitContours && (
+            <form className="row wrap contour-entry" onSubmit={event => { event.preventDefault(); drawContours() }}>
+              <label>Values ({nativeUnit})
+                <input type="text" value={contourText ?? contourLevels?.join(', ') ?? ''}
+                  placeholder="Comma-separated values" maxLength={512} aria-invalid={contourError}
+                  onChange={event => { editContours(event.target.value); reportContourError(false) }}
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape' || contourText === undefined) return
+                    event.stopPropagation()
+                    editContours(undefined)
+                    reportContourError(false)
+                  }} />
+              </label>
+              <button type="submit">Apply contours</button>
+              {contourError && <span role="alert">Enter 1 to {maxContourLevels} distinct finite numbers separated by commas.</span>}
+            </form>
+          )}
           {layer.volume && <div className="row wrap" role="group" aria-label="Volume display">
             <label>Samples on longest axis
               <select value={layer.volume} onChange={event => update({ volume: Number(event.target.value) as Layer['volume'] })}>
@@ -658,14 +719,6 @@ export function PlotControls({
                 <label>
                   <input
                     type="checkbox"
-                    checked={!!draft.contours}
-                    onChange={(e) => apply({ ...draft, contours: e.target.checked ? 8 : 0 })}
-                  />{' '}
-                  Contours
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
                     checked={draft.outline}
                     onChange={(e) => apply({ ...draft, outline: e.target.checked })}
                   />{' '}
@@ -675,7 +728,7 @@ export function PlotControls({
                   disabled={!s}
                   onClick={() => {
                     try {
-                      localStorage.setItem(key, saveView(layer, style))
+                      localStorage.setItem(key, saveView(layer, style, contourLevels))
                       notify(
                         'Plane and color scale saved for this quantity in this browser. Export to share.',
                       )

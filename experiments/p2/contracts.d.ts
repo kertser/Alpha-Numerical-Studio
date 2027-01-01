@@ -764,7 +764,7 @@ export type Op42 = "flow-backend";
 export type Processes = number | null;
 export type Study4 = string;
 export type Version15 = ("13" | "14") | null;
-export type Kind4 = "stationary" | "time";
+export type Kind4 = "stationary" | "time" | "freq" | "eigen";
 export type Op43 = "change-study";
 export type Study5 = string;
 export type Bdf = "1" | "2";
@@ -1193,6 +1193,7 @@ export type Target1 = [number | number, number | number, number | number];
  */
 export type Up = [number | number, number | number, number | number];
 export type Center = number | null;
+export type Contourlevels = [number | number, ...(number | number)[]] | null;
 export type Outline = boolean;
 export type PhaseDeg = number;
 export type Scale1 = "auto" | number;
@@ -2716,6 +2717,7 @@ export interface PlotDisplay {
   axes?: Axes1;
   camera?: PlotCamera | null;
   center?: Center;
+  contourLevels?: Contourlevels;
   deformation?: Deformation | null;
   divisions?: Divisions;
   edges?: Edges;

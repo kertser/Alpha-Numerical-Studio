@@ -534,13 +534,21 @@ def imported_elmer_study(model, scope):
             and not builder.study_sweep(studies[0])):
         return False
     interfaces = builder.physics_nodes(model)
-    steps = [step.kind for step in builder.study_steps(studies[0])]
-    if len(interfaces) != 1:
+    steps = builder.study_steps(studies[0])
+    if len(interfaces) != 1 or len(steps) != 1:
         return False
     physics, = interfaces
+    step, = steps
     if physics.kind == "physics.ht":
-        return steps in (["study.stationary"], ["study.time"]) and not physics.child("ht.fluid")
-    return physics.kind == "physics.solid" and steps == ["study.stationary"] and not physics.get("nlgeom")
+        return step.kind in ("study.stationary", "study.time") and not physics.child("ht.fluid")
+    if physics.kind != "physics.solid" or physics.get("nlgeom"):
+        return False
+    if step.kind == "study.stationary":
+        return True
+    if len(scope["entities"]["domain"]) != 1:
+        return False
+    return step.kind in ("study.time", "study.freq") or (
+        step.kind == "study.eigen" and step.get("analysis") == "modal")
 
 
 def is_assembly(model):
@@ -1861,49 +1869,63 @@ def configure_flow(model, change):
 _STEP_INPUTS = {
     "stationary": (("coupling", "coupling_tol", "coupling_relax"), ("coupling_set",)),
     "time": (("substeps", "bdf", "coupling"), ("interval", "outputs", "sine_frequency", "monitor_enabled", "heat_monitors")),
+    "freq": ((), ("frequencies",)),
+    "eigen": (("analysis", "neig"), ("shift",)),
 }
 
 
-def study_alternative(model):
+def study_alternatives(model, scope):
     """A reversible Elmer step change must not change backend or drop a sweep."""
     if len(model.studies()) != 1 or foam_study(model):
-        return None
+        return []
     study, comp = model.studies()[0], model.component
-    if not (study.child("study.stationary") or study.child("study.time")):
-        return None
+    steps = builder.study_steps(study)
+    if len(steps) != 1 or study.get("backend", "elmer") != "elmer":
+        return []
+    current = steps[0].kind.removeprefix("study.")
     dimension = comp.get("sdim")
     active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
-    if "time" not in study_options(active, dimension, finite):
-        return None
+    options = study_options(active, dimension, finite)
+    if active == ["solid"] and "eigen" in options:
+        if scope and len(scope["entities"]["domain"]) != 1:
+            options = ["stationary"]
+        return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
+                                    if study.meta.get("sweep", {}).get("axes") else {}))
+                for target in options if target != current]
+    if current not in ("stationary", "time") or "time" not in options:
+        return []
     if ("cd" in active or "cir" in active or comp.child("definitions").child("dg.pnmv")
             or "spf" in active and (dimension == "2D" or turbulent(comp))):
-        return None
-    target = "stationary" if study.child("study.time") else "time"
+        return []
+    target = "stationary" if current == "time" else "time"
     option = dict(kind=target)
     if study.meta.get("sweep", {}).get("axes"):
         option["blocked"] = "Clear the parameter sweep to switch to Time Dependent."
-    return option
+    return [option]
 
 
 def change_study(state, model, change):
     require(model.studies() and state["ids"][model.studies()[0].tag] == change.study, "missing-study")
-    option = study_alternative(model)
-    require(option and option["kind"] == change.kind and "blocked" not in option, "incompatible-study")
+    require(any(option["kind"] == change.kind and "blocked" not in option
+                for option in study_alternatives(model, state.get("science"))), "incompatible-study")
     study = model.studies()[0]
-    previous = "stationary" if change.kind == "time" else "time"
-    old = study.child("study."+previous)
+    old, = builder.study_steps(study)
+    previous = old.kind.removeprefix("study.")
     # Keep only authored controls. Recompute solver times and the active physics
     # table from current parameters and interfaces, including after model edits.
-    saved = study.meta.get("inactive_step", {})
+    inactive = study.meta.setdefault("inactive_steps", {})
+    if legacy := study.meta.pop("inactive_step", None):
+        inactive.setdefault(legacy["kind"], legacy)
+    saved = inactive.pop(change.kind, {})
     signature = sorted(p.tag for p in builder.physics_nodes(model))
     props, meta = _STEP_INPUTS[previous]
-    study.meta["inactive_step"] = dict(kind=previous, interfaces=signature,
+    inactive[previous] = dict(interfaces=signature,
         props={k: old.props[k] for k in props if k in old.props},
         meta={k: old.meta[k] for k in meta if k in old.meta})
     study.remove(old)
     step = builder.add_step(model, study, change.kind)
-    if saved.get("kind") == change.kind and saved.get("interfaces") == signature:
+    if saved.get("interfaces") == signature:
         props, meta = _STEP_INPUTS[change.kind]
         step.props.update({k: v for k, v in saved["props"].items() if k in props})
         step.meta.update({k: v for k, v in saved["meta"].items() if k in meta})
@@ -2578,6 +2600,7 @@ def issues(state, model, refs=None):
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction or stationary linear elasticity. "
+              "A single solid also supports linear time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
@@ -3499,8 +3522,13 @@ def inspect(state, model, db, revision):
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]
         view["output_schedule"] = output_schedule(projected)
-        if (alternative := study_alternative(model)) and study_alternative(projected):
-            view["study_alternative"] = alternative
+        options = study_alternatives(model, state.get("science"))
+        available = {option["kind"] for option in study_alternatives(projected, state.get("science"))}
+        options = [option for option in options if option["kind"] in available]
+        if options:
+            view["study_alternatives"] = options
+        if len(options) == 1 and options[0]["kind"] in ("stationary", "time"):
+            view["study_alternative"] = options[0]
     if "spf" in interfaces:
         from . import foam
         ph = comp.child("physics.spf")

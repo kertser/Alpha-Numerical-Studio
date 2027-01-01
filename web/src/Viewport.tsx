@@ -163,6 +163,7 @@ class View implements Renderer {
       this.style.flow === style.flow &&
       this.style.volumeStyle === style.volumeStyle &&
       this.style.divisions === style.divisions &&
+      this.style.contourLevels === style.contourLevels &&
       this.style.palette === style.palette &&
       this.style.centerK === style.centerK &&
       this.style.limits === style.limits &&
@@ -1351,7 +1352,7 @@ export function Viewport(props: Props) {
                       ')',
                   }}
                 >
-                  {frame?.contourLevels?.map(value => (
+                  {frame?.contourLevels?.filter(value => value > values.minimum && value < values.maximum).map(value => (
                     <i key={value} title={tick(value)} style={{
                       '--level': 100 * (value - values.minimum) / (values.maximum - values.minimum) + '%',
                     } as React.CSSProperties} />

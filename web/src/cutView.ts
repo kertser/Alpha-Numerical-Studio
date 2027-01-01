@@ -1,5 +1,6 @@
 import type { Layer, Style, Cut } from './scene'
 import { maps } from './colors.ts'
+import { validContourLevels } from './isolines.ts'
 
 export type Scale = Pick<Style, 'palette' | 'centerK' | 'limits'>
 
@@ -41,11 +42,12 @@ export function legacyKey(layer: Layer) {
     ? ['cut-v1', layer.project, layer.run, layer.artifact].join('/')
     : undefined
 }
-export function saveView(layer: Layer, style: Scale) {
+export function saveView(layer: Layer, style: Scale, contourLevels?: number[]) {
   const { palette, centerK, limits } = style
-  return JSON.stringify({ dataset: cutKey(layer), plane: layer.cut, scale: { palette, centerK, limits } })
+  return JSON.stringify({ dataset: cutKey(layer), plane: layer.cut, scale: { palette, centerK, limits },
+    contourLevels: layer.cut && layer.cut.level == null && !layer.cut.contours ? contourLevels : undefined })
 }
-export function readView(layer: Layer, text: string): { plane: Cut; scale?: Scale } {
+export function readView(layer: Layer, text: string): { plane: Cut; scale?: Scale; contourLevels?: number[] } {
   const saved = JSON.parse(text)
   const legacy = legacyKey(layer)
   if (legacy && saved.dataset === legacy) return { plane: saved.plane }
@@ -72,7 +74,11 @@ export function readView(layer: Layer, text: string): { plane: Cut; scale?: Scal
     )
   )
     throw Error()
-  return { plane: saved.plane, scale: { palette, centerK, limits } }
+  const levels = saved.contourLevels
+  if (levels !== undefined && (!validContourLevels(levels) || !saved.plane ||
+      saved.plane.level != null || saved.plane.contours)) throw Error()
+  return { plane: saved.plane, scale: { palette, centerK, limits },
+    ...(levels !== undefined ? { contourLevels: levels } : {}) }
 }
 
 

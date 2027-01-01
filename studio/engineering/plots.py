@@ -10,8 +10,18 @@ from .storage import event
 
 
 def validate(display):
-    require(not (display.volume and (display.plane or display.deformation or display.divisions or display.flow)),
+    require(not (display.volume and (display.plane or display.deformation or display.divisions or
+                                     display.contourLevels or display.flow)),
             "volume-unavailable")
+    if levels := display.contourLevels:
+        require(not display.divisions and
+                (not display.plane or (display.plane.level is None and not display.plane.contours)),
+                "invalid-contour-levels")
+        try:
+            numeric = [float(level) for level in levels]
+        except OverflowError:
+            require(False, "invalid-contour-levels")
+        require(len(set(numeric)) == len(levels) and all(map(math.isfinite, numeric)), "invalid-contour-levels")
     require(not (display.plane and display.deformation), "invalid-deformation")
     require(not (display.plane and (display.divisions or (display.flow and display.plane.level is not None))), "invalid-plane")
     require(not (display.deformation and display.flow), "invalid-deformation")
@@ -153,7 +163,7 @@ def execute(db, cmd):
         require(topo.sdim == 3 and (fluid is not None or source["quantity"]["selection"] == "all domains") and
                 (not additional or fields.fixed_snapshot(source)) and
                 scoped.min() < min(levels) <= max(levels) < scoped.max(), "invalid-isosurface")
-    if cmd.display.divisions or cmd.display.flow:
+    if cmd.display.divisions or cmd.display.flow or cmd.display.contourLevels:
         section = cmd.display.plane
         dimension = record["dimension"]
         require((dimension == 2 and not section) or

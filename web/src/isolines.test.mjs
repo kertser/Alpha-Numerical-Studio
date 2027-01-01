@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isolines } from './isolines.ts'
+import { isolines, parseContourLevels } from './isolines.ts'
 import { restoreAppearance } from './resultView.ts'
 
 const points = new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])
@@ -34,4 +34,33 @@ test('saved contour density is bounded', () => {
   for (const divisions of [4, 8, 12, 20])
     assert.equal(restoreAppearance({ style: { divisions } }).style.divisions, divisions)
   assert.equal(restoreAppearance({ style: { divisions: 5000 } }).style.divisions, undefined)
+})
+
+test('explicit levels stay in source units under different color limits', () => {
+  const values = parseContourLevels('9e-1, +.125, 1.1')
+  assert.deepEqual(values, [0.125, 0.9, 1.1])
+  const first = isolines(points, cells, field, 0, 1, values)
+  const clipped = isolines(points, cells, field, 0.25, 0.75, values)
+  assert.deepEqual(first.levels, [0.125, 0.9])
+  assert.deepEqual(clipped, first)
+  first.levels.forEach((level, i) => {
+    for (let j = 12 * i; j < 12 * (i + 1); j += 3)
+      assert(Math.abs(first.coordinates[j] - level) < 1e-14)
+  })
+  assert.equal(isolines(points, cells, field, 0, 1, values, 3), undefined)
+})
+
+test('explicit levels include exact mesh edges once per distinct edge', () => {
+  const values = new Float64Array([1, 0, 0, 1])
+  const { levels, coordinates } = isolines(points, cells, values, 0, 1, [0, 1])
+  assert.deepEqual(levels, [0])
+  assert.deepEqual([...coordinates], [1, 0, 0, 0, 1, 0])
+})
+
+test('explicit contours reject malformed lists and reopen valid values', () => {
+  for (const text of ['', '1, ', '1,1.0', '1e309', '0x1', Array.from({length: 20}, (_, i) => i).join(',')])
+    assert.equal(parseContourLevels(text), undefined)
+  const contourLevels = [300.125, 308.5]
+  assert.deepEqual(restoreAppearance({ style: { contourLevels } }).style.contourLevels, contourLevels)
+  assert.equal(restoreAppearance({ style: { contourLevels: [1, 1] } }).style.contourLevels, undefined)
 })

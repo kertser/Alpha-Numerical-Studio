@@ -2584,7 +2584,9 @@
           "kind": {
             "enum": [
               "stationary",
-              "time"
+              "time",
+              "freq",
+              "eigen"
             ],
             "title": "Kind",
             "type": "string"
@@ -8820,6 +8822,30 @@
             ],
             "default": null,
             "title": "Center"
+          },
+          "contourLevels": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "maxItems": 19,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Contourlevels"
           },
           "deformation": {
             "anyOf": [

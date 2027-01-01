@@ -24,7 +24,7 @@ export async function readSavedPlot(client: Client, entry: PlotReference, signal
   }>({
     op: 'project-plots', entry: { plot: entry.plot, version: entry.version },
   }, signal)
-  const { plane, volume, deformation, palette, center, limits, divisions, flow, camera, axes, edges } = display
+  const { plane, volume, deformation, palette, center, limits, divisions, contourLevels, flow, camera, axes, edges } = display
   return {
     annotation,
     annotationRef: annotation ? { plot: entry.plot, version: entry.version } : undefined,
@@ -38,6 +38,7 @@ export async function readSavedPlot(client: Client, entry: PlotReference, signal
     },
     style: {
       palette, centerK: center ?? undefined, limits: limits ?? undefined, divisions: divisions ?? undefined,
+      contourLevels: contourLevels ?? undefined,
       axes: axes ?? true, edges: edges ?? !!(plane?.contours || plane?.outline),
       volumeStyle: volume ? { opacity: volume.opacity ?? .65, floor: volume.floor ?? 0, crop: volume.crop } : undefined,
       flow: flow ? { mode: flow.mode, axis: flow.axis, station: flow.station, density: flow.density } : undefined,

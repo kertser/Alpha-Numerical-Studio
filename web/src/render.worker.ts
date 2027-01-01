@@ -431,10 +431,15 @@ function displayFlow(surface: Surface, next: Style, field: boolean) {
 let contourLevels: Frame['contourLevels']
 function displayContours(surface: Surface, next: Style, field: boolean) {
   if (next.divisions !== style?.divisions || next.mode !== style?.mode ||
+      String(next.contourLevels) !== String(style?.contourLevels) ||
       String(next.limits) !== String(style?.limits)) {
     contourLevels = undefined
-    if (field && surface.temp && surface.m.source && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined && next.divisions && scalar) {
-      const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, next.divisions)
+    const cut = surface.m.cut
+    const planar = !cut && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined
+    const specification = planar ? next.contourLevels ?? next.divisions :
+      cut && cut.level == null && !cut.contours ? next.contourLevels : undefined
+    if (field && surface.temp && surface.m.source && specification && scalar) {
+      const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, specification)
       contourLevels = result?.levels ?? null
       if (result?.coordinates.length) setSegments(contours, result.coordinates)
     }
@@ -1110,6 +1115,11 @@ async function update(data: any) {
   displaySymbols(data.pixelScale)
   const pathPoints = displayPath(data.pixelScale)
   const streamlineCount = displayStreamlines(data.pixelScale)
+  if (contourLevels?.length) {
+    // Resolve coplanar depth ties in the cut overlay, including with an oblique camera.
+    const offset = scene.m.cut ? vector(camera.getPosition(), camera.getFocalPoint()).map(value => value * 1e-5) : [0, 0, 0]
+    contours.actor.setPosition(...offset)
+  }
   if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
     renderer.resetCameraClippingRange()
   await win.render()

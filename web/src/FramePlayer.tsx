@@ -85,6 +85,8 @@ export function FramePlayer({
     style.axes,
     style.palette,
     style.centerK,
+    style.divisions,
+    style.contourLevels,
     style.flow,
     bounds,
   ])
@@ -154,6 +156,8 @@ export function FramePlayer({
                 legend: {unit: scale[0], scale_from_si: scale[1]},
                 camera: frame.camera,
                 cut: layer.cut,
+                contour_levels: style.contourLevels,
+                contour_divisions: style.divisions,
                 deformation: layer.deformation,
               })
               download(

@@ -257,8 +257,116 @@ def test_linear_elasticity_on_imported_step_domains(tmp_path):
         np.testing.assert_allclose([row["value"] for row in samples], expected, atol=1e-12, rtol=0)
         for extremum in ("minimum", "maximum"):
             assert result["statistics"]["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-5)
-        a.edit("change-study", study=view["study"], kind="time")
+        with pytest.raises(Error, match="incompatible-study"):
+            a.edit("change-study", study=view["study"], kind="time")
+
+
+def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
+    import cmath
+    import math
+
+    import numpy as np
+
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+
+    step = tmp_path / "rod.step"
+    with geometry.session("imported rod") as gmsh:
+        gmsh.model.occ.addBox(0, 0, 0, 400, 20, 20)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(step))
+    length, side, modulus, density = .4, .02, 2.5e6, 1000.
+    speed = math.sqrt(modulus / density)
+    project = tmp_path / "imported-rod"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("import", file=upload(a, step.read_bytes()))
+        a.prepare()
+        a.interface("solid")
+        a.interface("eigen")
+        a.assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]")
+        faces = a.shape["entities"]["boundary"]
+        start, end = [next(row["number"] for row in faces if np.allclose(row["bounds"][::3], x, atol=1e-9))
+                      for x in (0., length)]
+        a.assign("solid.fixed", [start])
+        a.size("20[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-eigen", study=study, modes=2, shift="0[Hz]")
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["intent"]["isolated_import"]
+
+        def solve():
+            diagnostics = a.science()["diagnostics"]
+            assert not diagnostics, diagnostics
+            run = run_job(a, "compute", study=study, mesh=mesh["run"])
+            assert run["result"]["source"]["mesh_hash"] == mesh["result"]["artifact"]
+            return run
+
+        modal = solve()
+        bending = 1.875104**2 * speed * side / (2 * math.pi * math.sqrt(12) * length**2)
+        modes = [row["source"]["quantity"]["frequency_Hz"] for row in modal["result"]["series"]]
+        print("STEP frequencies", modes, "beam reference", bending)
+        assert modes == pytest.approx([bending, bending], rel=.025)
+        a.edit("configure-eigen", study=study, modes=2, shift="0", analysis="buckling")
         assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
+
+        a.edit("change-study", study=study, kind="freq")
+        a.edit("configure-frequency", study=study, frequencies=["8[Hz]", "22[Hz]"])
+        load = a.assign("solid.bload", [end], Fx="300[Pa]", Fy="0", Fz="0")
+        damping = a.assign("solid.damp", [1], alpha="8[1/s]", beta=".0001[s]")
+        harmonic = solve()
+
+        def source(run, index, name, expression, derived=False):
+            frame = run["result"]["series"][index]
+            field = next(row for row in frame["fields"] if row["name"] == name)
+            return dict(run=run["run"], revision=run["revision"], artifact=run["result"]["source"]["artifact"],
+                        mesh=field["mesh"], checksum=field["hash"], field=name, frame=index,
+                        name=expression, derived=derived)
+
+        probe = [length, side / 2, side / 2]
+        response = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="frequency",
+                          source=source(harmonic, 0, "displacement_phasor", "Magnitude", True),
+                          start_m=probe, phasor_view="polar", phasor="phase", phasor_axis="x"))
+        for sample, frequency in zip(response["samples"], [8, 22], strict=True):
+            omega = 2 * math.pi * frequency
+            stiffness = modulus * (1 + 1j * omega * .0001)
+            wavenumber = cmath.sqrt(density * (omega**2 - 8j * omega) / stiffness)
+            expected = 300 * cmath.tan(wavenumber * length) / (stiffness * wavenumber)
+            measured = complex(sample["complex"]["real"], sample["complex"]["imaginary"])
+            print("STEP harmonic relative error", frequency, abs(measured - expected) / abs(expected))
+            assert measured == pytest.approx(expected, rel=.003)
+
+        a.edit("change-study", study=study, kind="time")
+        a.assign("solid.damp", [1], node=damping, alpha="0", beta="0")
+        times = [0., .0042, .0084, .012]
+        loads = [0., 300., 175., -75.]
+        a.edit("define", kind="func.interp", name="stepDrive", argument="time", argument_unit="s", output_unit="Pa",
+               table=[dict(x=f"{t}[s]", y=f"{value}[Pa]") for t, value in zip(times, loads, strict=True)])
+        a.assign("solid.bload", [end], node=load, Fx="stepDrive(t)", Fy="0", Fz="0")
+        a.edit("configure-dynamics", study=study, interval="3[ms]", outputs=4, substeps=12)
+        transient = solve()
+        schedule, = transient["result"]["load_schedules"]
+        np.testing.assert_allclose(schedule["samples"], np.column_stack((times, loads)))
+        for index, frame in enumerate(transient["result"]["series"]):
+            time = frame["source"]["quantity"]["time_s"]
+            integration_times = [t for t in times if t < time] + [time]
+            expected = np.trapezoid(np.interp(integration_times, times, loads), integration_times) / (density * speed)
+            result = a.call("spatial-samples", **source(transient, index, "displacement", "x"), start_m=probe)
+            measured = result["samples"][0]["value"]
+            print("STEP transient displacement error (m)", time, abs(measured - expected))
+            assert measured == pytest.approx(expected, abs=.8e-6)
+    with Service(project) as service:
+        a = Author(service)
+        for run in (modal, harmonic, transient):
+            stored = a.call("run", run=run["run"])["result"]
+            assert stored["source"] == run["result"]["source"]
+        a.edit("change-study", study=study, kind="freq")
+        assert a.science()["frequency"] == ["8[Hz]", "22[Hz]"]
+        a.edit("change-study", study=study, kind="time")
+        assert a.science()["time"]["substeps"] == 12
 
 
 def test_translation_suggestions_require_one_common_exterior_match():

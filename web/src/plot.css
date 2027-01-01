@@ -22,6 +22,8 @@
   align-items: center;
   gap: 3px;
 }
+.contour-entry label { max-width: 100%; }
+.contour-entry input { width: 13em; max-width: 100%; min-width: 0; }
 .plotControls button[aria-pressed='true'] {
   background: #d9edfa;
   border-color: #7cafd2;

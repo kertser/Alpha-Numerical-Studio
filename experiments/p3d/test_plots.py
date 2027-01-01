@@ -34,6 +34,14 @@ CAMERA = dict(position=[3., 2., 1.], target=[0., 0., 0.], up=[0., 0., 1.], scale
     (dict(plane=dict(normal=[1, 0, 0], position=.25, additional=[.75], additionalNormals=[None, None],
                      contours=0, outline=True)), "invalid-plane"),
     (dict(annotation=dict(end="maximum", node=1), volume=dict(resolution=32)), "invalid-plot-annotation"),
+    (dict(contourLevels=[1, 1.]), "invalid-contour-levels"),
+    (dict(contourLevels=[2**54, 2**54+1]), "invalid-contour-levels"),
+    (dict(contourLevels=[1, 2], divisions=4), "invalid-contour-levels"),
+    (dict(contourLevels=[1, 2], volume=dict(resolution=32)), "volume-unavailable"),
+    (dict(contourLevels=[1, 2], plane=dict(normal=[1,0,0], position=.5, contours=8, outline=False)),
+     "invalid-contour-levels"),
+    (dict(contourLevels=[1, 2], plane=dict(normal=[1,0,0], position=.5, contours=0, outline=False, level=300)),
+     "invalid-contour-levels"),
 ])
 def test_invalid_display(options, reason):
     with pytest.raises(Error, match=reason):
@@ -130,7 +138,8 @@ def check_history(path):
         history = a.call("plot-history", **addr)["revisions"]
         previous = history[0]["version"] if history else 0
         display = dict(palette="Cividis", plane=dict(normal=[1, 0, 0], position=.5, contours=0,
-                                                   outline=False), limits=[900000, 1100000])
+                                                   outline=False), limits=[900000, 1100000],
+                       contourLevels=[975000., 1010000.5])
         request = dict(**addr, previous=previous, display=display, key=uid())
         with pytest.raises(Error, match="field-mismatch"):
             a.call("save-plot", **dict(request, previous=0, checksum="0"*64))

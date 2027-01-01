@@ -1212,6 +1212,8 @@ def record_cad_authoring(rows):
                                                      "studio/engineering/modeling.py", "web/src/CadStudio.tsx"],
                                      limitation=limitation)
     rows["register:G4"]["interaction"] = "experiments/p3d/design-review/partition-editor.png, partition-interface.png"
+    rows["node:geom.partition"] = {key: rows["register:G4"][key] for key in
+                                  ("state", "ui", "implementation", "scientific", "interaction", "limitation")}
 
 
 def record_step_conduction(rows):
@@ -1242,8 +1244,20 @@ def record_step_elasticity(rows):
         row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
             "experiments/p3d/design-review/step-elasticity-shape.png, step-elasticity-figure.png")
         row["limitation"] += (" Stationary small-strain isotropic elasticity reuses the isolated STEP Tet10 mesh. "
-                              "Verified two bonded solids, a total force on the native end face and archived displacement. "
-                              "Imported transient elasticity and finite deformation remain open.")
+                              "Verified two bonded solids, a total force on the native end face and archived displacement.")
+
+
+def record_step_dynamics(rows):
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.solid", "node:solid.bload",
+                "node:study.eigen", "node:study.freq", "node:study.time"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/science.py",
+                                                    "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh"
+        row["interaction"] += " and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png"
+        row["limitation"] += (" Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and "
+                              "harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings "
+                              "and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open.")
 
 
 def record_composed_selections(rows):
@@ -1258,8 +1272,8 @@ def record_composed_selections(rows):
                     "within a component. A changed membership requests review before reuse in Physics. "
                     "Compatible meshes survive edits to the composition. Sphere and cylinder selectors and "
                     "direct assignment of a composed set to a saved Results query remain open."))
-    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "register:S2"):
-        rows[key].update(evidence)
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "node:geom.setsel", "register:S2"):
+        rows.setdefault(key, {}).update(evidence)
 
 
 def record_radial_selections(rows):
@@ -1279,7 +1293,7 @@ def record_radial_selections(rows):
         scientific="experiments/p3b1/test_cad.py::test_composed_geometry_selections_recompute_after_parameter_change",
         interaction="experiments/p3d/design-review/composed-selection-review.png",
         limitation="Axis-aligned bounds with optional unbounded coordinates and box containment or overlap.")
-    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "register:S2"):
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "node:geom.setsel", "register:S2"):
         row = rows[key]
         row["limitation"] = row["limitation"].replace("Sphere and cylinder selectors and direct assignment", "Direct assignment")
     row = rows["register:S2"]
@@ -1303,7 +1317,7 @@ def record_archived_selection_analysis(rows):
         row["interaction"] += " and " + rendered
         row["limitation"] = row["limitation"].replace(" Direct assignment of a composed set to a saved Results query remain open.", "")
         row["limitation"] += " " + limit
-    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel"):
+    for key in ("node:geom.unionsel", "node:geom.diffsel", "node:geom.compsel", "node:geom.setsel"):
         row = rows[key]
         row["limitation"] = row["limitation"].replace(" Direct assignment of a composed set to a saved Results query remain open.",
                                                         " Prepared archived sets are available to Integral and mean.")
@@ -1807,11 +1821,14 @@ def record_flow_overlays(rows):
 def record_contours(rows):
     rows["node:plot.contour"].update(
         state="Partially qualified", ui="Results > Contours",
-        implementation=["web/src/isolines.ts", "web/src/render.worker.ts", "web/src/PlotControls.tsx"],
-        scientific="web/src/isolines.test.mjs",
-        interaction="experiments/p3d/design-review/labyrinth-field.png",
-        limitation="Equispaced interior levels on displayed planar triangles. No high-order reconstruction, "
-                   "arbitrary levels or contour integration. The renderer omits an over-budget overlay in full.")
+        implementation=["web/src/isolines.ts", "web/src/render.worker.ts", "web/src/PlotControls.tsx",
+                        "studio/engineering/plots.py", "web/src/ProjectPlot.tsx"],
+        scientific="web/src/isolines.test.mjs and experiments/p3d/test_plots.py",
+        interaction=("experiments/p3d/design-review/explicit-contours-planar.png and "
+                     "experiments/p3d/design-review/explicit-contours-cut.png"),
+        limitation="Up to 19 distinct explicit levels in source units on displayed planar and cut triangles. "
+                   "Named views restore the values. Linear tessellation and bounded overlay only. "
+                   "High-order reconstruction and contour integration remain open.")
 
 
 def record_mirrored_meridian(rows):
@@ -2634,6 +2651,7 @@ def inventory(main, extended, baseline):
     record_cad_authoring(ledger["rows"])
     record_step_conduction(ledger["rows"])
     record_step_elasticity(ledger["rows"])
+    record_step_dynamics(ledger["rows"])
     record_composed_selections(ledger["rows"])
     record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])

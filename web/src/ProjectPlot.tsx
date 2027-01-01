@@ -2,8 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import type { PlotDisplay } from '../../experiments/p2/contracts'
 import { type Client, explain } from './api'
 import type { Camera, Evaluation, Layer, Style } from './scene'
-import { validIntervals } from './isolines'
-import type { FlowStyle } from './flowLines'
+import { validContourLevels, validIntervals } from './isolines'
 import type { Scale } from './cutView'
 import type { ResultView } from './resultView'
 import { readSavedPlot } from './savedPlots'
@@ -28,7 +27,7 @@ export function ProjectPlot({
   evaluation: Evaluation
   layer: Layer
   vectorHash?: string
-  style: Scale & Pick<Style, 'axes' | 'edges' | 'volumeStyle' | 'nodeLocation'> & { divisions?: number; flow?: FlowStyle }
+  style: Scale & Pick<Style, 'axes' | 'edges' | 'volumeStyle' | 'nodeLocation' | 'divisions' | 'contourLevels' | 'flow'>
   ready: boolean
   camera?: Camera
   changed: () => void
@@ -88,9 +87,10 @@ export function ProjectPlot({
   async function save() {
     wait(true)
     const cut = layer.cut
-    const { divisions, flow } = style
+    const { divisions, contourLevels, flow } = style
     const display: PlotDisplay = {
       divisions: validIntervals(divisions) ? divisions : undefined,
+      contourLevels: validContourLevels(contourLevels) ? contourLevels : undefined,
       flow: vectorHash && flow && (flow.density === 6 || flow.density === 12 || flow.density === 24)
         ? { ...flow, density: flow.density, checksum: vectorHash }
         : undefined,
@@ -204,6 +204,7 @@ export function ProjectPlot({
                   ? (display.plane.additionalNormals ? 'Sections' : 'Parallel sections')
                   : display.plane ? 'Section' : display.deformation ? 'Deformed surface' : 'Surface'}
                 {display.divisions && ' · ' + (display.divisions - 1) + ' contours'}
+                {display.contourLevels && ' · ' + display.contourLevels.length + ' explicit contour levels'}
                 {display.flow && ' · ' + display.flow.mode}
               </option>
             ))}

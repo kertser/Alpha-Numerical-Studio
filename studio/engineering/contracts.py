@@ -435,7 +435,7 @@ class OutputGrid(Record):
 class ChangeStudy(Record):
     op: Literal["change-study"]
     study: Id
-    kind: Literal["stationary", "time"]
+    kind: Literal["stationary", "time", "freq", "eigen"]
 
 
 class TimeSettings(OutputGrid):
@@ -774,6 +774,7 @@ class PlotAnnotation(Record):
 
 class PlotDisplay(Record):
     divisions: Literal[4, 8, 12, 20] | None = None
+    contourLevels: Annotated[list[Number], Field(min_length=1, max_length=19)] | None = None
     flow: PlotFlow | None = None
     plane: PlotPlane | None = None
     volume: PlotVolume | None = None

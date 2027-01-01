@@ -133,6 +133,10 @@ type Input = {
   evaluated?: Record<string, unknown>
 }
 type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
+type StudyAlternative = { kind: 'stationary' | 'time' | 'freq' | 'eigen'; blocked?: string }
+const studyLabels: Record<StudyAlternative['kind'], string> = {
+  stationary: 'Stationary', time: 'Time Dependent', freq: 'Frequency Domain', eigen: 'Eigenfrequency',
+}
 
 export type Info = {
   add_second_species?: boolean
@@ -143,7 +147,8 @@ export type Info = {
   independent?: Pick<SolveScope, "node" | "active" | "disabled">[]
   material_fields: Property[]
   output_schedule?: Schedule | null
-  study_alternative?: { kind: 'stationary' | 'time'; blocked?: string }
+  study_alternative?: StudyAlternative
+  study_alternatives?: StudyAlternative[]
   physics_lifecycle?: Record<string, { enabled: boolean; effects: string[] }>
   guided?: GuidedDimension[]
   sweep?: Sweep
@@ -2970,15 +2975,18 @@ export function Science({
                     </button>)}
                   </details>
                 )}
-                {area === 'Study' && info.study && info.study_alternative && (
-                  info.study_alternative.blocked ? <p>{info.study_alternative.blocked}</p> : (
-                    <button type="button" disabled={locked || !!running}
+                {area === 'Study' && info.study && (() => {
+                  const alternatives = info.study_alternatives ?? (info.study_alternative ? [info.study_alternative] : [])
+                  if (!alternatives.length) return null
+                  if (alternatives[0].blocked) return <p>{alternatives[0].blocked}</p>
+                  return <div className="row wrap">{alternatives.map(({ kind }) => (
+                    <button key={kind} type="button" disabled={locked || !!running}
                       title="Keep the model and archived runs. Restore step settings when switching back."
-                      onClick={() => void commit({ op: 'change-study', study: info.study!, kind: info.study_alternative!.kind })}>
-                      Switch to {info.study_alternative.kind === 'time' ? 'Time Dependent' : 'Stationary'}
+                      onClick={() => void commit({ op: 'change-study', study: info.study!, kind })}>
+                      Switch to {studyLabels[kind]}
                     </button>
-                  )
-                )}
+                  ))}</div>
+                })()}
                 {area === 'Study' && !axial && info.route === 'spf' && info.solve_scope?.interface !== 'spf' &&
                   info.flow &&
                   info.study &&
@@ -4405,8 +4413,8 @@ export function AssetView({
     choose([])
   }
   function snapshotView(): ResultView {
-    const { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle } = style
-    return { layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, flow, volumeStyle },
+    const { palette, limits, centerK, axes, edges, divisions, contourLevels, flow, volumeStyle } = style
+    return { layer: display, camera: camera.current, style: { palette, limits, centerK, axes, edges, divisions, contourLevels, flow, volumeStyle },
       animation, annotation: marker,
       annotationRef: marker === savedLocation && !clearedLocation ? matchingView?.annotationRef : undefined }
   }
@@ -4436,7 +4444,8 @@ export function AssetView({
         volumeStyle={style.volumeStyle}
         setVolumeStyle={volumeStyle => setStyle(current => ({ ...current, volumeStyle }))}
         divisions={style.divisions}
-        setDivisions={divisions => setStyle(current => ({ ...current, divisions }))}
+        contourLevels={style.contourLevels}
+        setContours={(divisions, contourLevels) => setStyle(current => ({ ...current, divisions, contourLevels }))}
         geometry={close}
         highlightQuality={(qualityFocus) => {
           if (isQuality(display.metric)) setStyle((current) => ({ ...current, qualityFocus }))
@@ -4499,6 +4508,7 @@ export function AssetView({
           setStyle({
             ...initialStyle,
             divisions: style.divisions,
+            contourLevels: style.contourLevels,
             flow: style.flow,
             volumeStyle: style.volumeStyle,
             limits: style.limits,

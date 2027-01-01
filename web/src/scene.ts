@@ -331,6 +331,7 @@ export type Style = {
   flow?: import('./flowLines').FlowStyle
   volumeStyle?: VolumeStyle
   divisions?: number
+  contourLevels?: number[]
   palette?: import('./colors').Palette
   centerK?: number
   limits?: import('./colors').Limits

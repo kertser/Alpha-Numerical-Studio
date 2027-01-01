@@ -88,7 +88,19 @@ The local series adds shared-flow solute transport, fluid-domain volume renderin
 
 ### Resumption point
 
-Continue only after the owner's command from this checkpoint, with the feature implementation at `b1937f4`. No functional work follows that commit in the paused branch. The next Results block is explicit physical contour levels on planar results and cut plots. Start with `web/src/isolines.ts`, `web/projections.py` and the existing plot persistence contracts. Verify support against the saved linear-field archives, check that reopening restores the entered levels and qualify the actual compact layout. Explicit contour levels remain unimplemented at this checkpoint. Continue against the prioritized backlog and capability ledger after that block. Review the visual branch's changes and the latest signing state before advancing draft PR #23. Keep P3E outside this phase.
+The owner resumed functional P3D from `0065a443e59608f6fb81f6b625bffc4f3611a341` on 1 January 2027 and deferred the P3D-V1 visual handoff to the next checkpoint. Continue science, Results and engineering workflows in the same worktree. P3E is a separate phase. The protected [renewal check](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53106538196) found the signed `aff4e87` timestamp valid through 7 January at 22:21:59 UTC. The next Preview remains subject to exact-source CI, matching packages and owner approval on protected main.
+
+### Physical contour levels on archived results
+
+Results accepts up to 19 distinct physical values in the field's native units. The values stay fixed across colour limits, frames and plane offsets. Named plots and portable cut settings restore the entered levels. Lines interpolate the displayed triangles independently on each disconnected region, preserve the source mesh and omit levels without a crossing. A bounded overlay prevents partial output when the segment budget is exceeded. The figure caption records the contours drawn and animation metadata carries the requested levels.
+
+Chromium reopened named plots from sealed archives at 825 × 680 and restored 320.25 and 326.75 K on the [planar result](design-review/explicit-contours-planar.png) and 302.25 and 311.75 K on the [three-dimensional STEP cut](design-review/explicit-contours-cut.png). The STEP field satisfies `T = 320 − 500 x` K with `x` in metres. The two cut lines are at 16.5 and 35.5 mm and stop at the opening. The client geometry check also covers exact mesh edges, clipping-independent coordinates and an over-budget overlay. The browser replay submitted no mesh or solve jobs.
+
+### Imported STEP dynamics and reversible Study type
+
+Small-strain Elmer models with one imported STEP solid support unloaded modal, harmonic and time-dependent studies on the existing isolated Tet10 handoff. Study can switch between these types and stationary analysis. It checks the backend, available physics and sweep state, retains the archived runs and restores the authored controls of each type after reopening. The transient load still uses the native Elmer time schedule. Imported multibody dynamics, prestress, buckling and finite deformation remain open.
+
+On the same mesh of a 400 × 20 × 20 mm clamped rod, the two first bending modes were 1.008146 and 1.008154 Hz versus the 1.009625 Hz beam reference. Rayleigh-damped 8 and 22 Hz axial phasors differed from their analytical values by at most 2.41 × 10⁻⁷ relative. The largest error in the four archived transient tip values was 0.018 µm against the integrated wave-impedance reference. The reopened project retains all three solution sources with the same mesh digest. Chromium recorded the [study switch](design-review/step-dynamics-study.png), [saved mode](design-review/step-dynamics-mode.png) and [time frames](design-review/step-dynamics-time.png).
 
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The existing `P3B2-review/` working files were left in place.
 
