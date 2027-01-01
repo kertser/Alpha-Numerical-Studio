@@ -18,6 +18,19 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "induction-sleeve": Tutorial(
+        "Induction heating of a flanged sleeve", "Magnetic Fields · Heat Transfer", "Frequency Domain · Axisymmetric", 18,
+        "Compare the depth of the eddy-current loss with the steady temperature in a sleeve held between "
+        "isothermal clamps. The outer potential represents an idealized magnetic drive. Material properties are illustrative.",
+        "At 8 kHz the two clamps remove about 39.75 W, and the peak temperature is about 327.70 K. "
+        "Halving the imposed potential gives about 9.94 W and a peak of 306.92 K.",
+        ("Inspect the 32 mm meridian. The 5 mm bore runs through the flange and the thinner sleeve wall.",
+         "Open Magnetic Fields and inspect the azimuthal potential on the outside wall. Heat Transfer holds both ends at 300 K.",
+         "Solve at 0.5, 2 and 8 kHz. In Results select 8 kHz and compare generated and outward power in Induction heat balance.",
+         "Open the guided loss profile across the wall and the full-revolution power response. Use the archived 0.5 and 8 kHz fields to compare penetration.",
+         "Halve wallPotential in Definitions and solve on the same mesh. Compare the generated power and temperature rise at the same frequency."),
+        "induction-sleeve", "Intermediate", "Engineering tutorials",
+    ),
     "pulsed-annular-heater": Tutorial(
         "Pulse heating in a shouldered annular resistor", "Electric Currents · Heat Transfer", "Time Dependent · Axisymmetric", 18,
         "Compare the electrical power pulse with the delayed temperature response in the narrow section. "
@@ -1205,13 +1218,14 @@ BENCHMARK = {
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
     "pulsed-annular-heater": "busbar",
+    "induction-sleeve": "pot-magnet",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
-                      "pulsed-annular-heater"),
+                      "pulsed-annular-heater", "induction-sleeve"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
@@ -1219,7 +1233,7 @@ TOPICS = {
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater"),
-    "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
+    "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core", "induction-sleeve"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
     "Species transport": ("diffusion", "species-decay", "gas-mixer", "labyrinth", "ion-throat", "gel-cassette", "tracer-conversion"),
@@ -1227,7 +1241,7 @@ TOPICS = {
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
                         "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity",
-                        "pulsed-annular-heater"),
+                        "pulsed-annular-heater", "induction-sleeve"),
 }
 
 
@@ -1268,6 +1282,7 @@ def author(service, key):
         "sleeve-pulse": ("solid", .400, .010, None),
         "elastomer-bushing": ("solid", .020, .016, None),
         "pulsed-annular-heater": ("ht", .036, .015, None),
+        "induction-sleeve": ("mf", .032, .014, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
         "vented-source-cavity": ("acpr", .235, .097, None),
@@ -1331,7 +1346,7 @@ def author(service, key):
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
                 "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
-                "elastomer-bushing", "pulsed-annular-heater") else "3D" if depth else "2D")
+                "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1361,6 +1376,11 @@ def author(service, key):
         outline([("boreRadius", 0), (13, 0), (13, 5), ("neckRadius", 9), ("neckRadius", 20),
                  (11.5, 24), (15, 28), (15, "resistorLength"), ("boreRadius", "resistorLength")],
                 title="Shouldered resistor meridian")
+    elif key == "induction-sleeve":
+        edit("parameters", rows=[dict(name="sleeveLength", expr="32[mm]"), dict(name="boreRadius", expr="5[mm]"),
+                                 dict(name="wallPotential", expr="50e-6[Wb/m]")])
+        outline([("boreRadius", 0), (14, 0), (14, 5), (10, 8), (10, "sleeveLength"),
+                 ("boreRadius", "sleeveLength")], title="Flanged sleeve meridian")
     elif key == "elastomer-bushing":
         edit("parameters", rows=[dict(name="bushingHeight", expr="20[mm]"), dict(name="boreRadius", expr="8[mm]"),
                                  dict(name="flangeRadius", expr="16[mm]"), dict(name="waistRadius", expr="14.5[mm]"),
@@ -1914,19 +1934,22 @@ def author(service, key):
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
         edit("interface", kind="cir")
+    if key == "induction-sleeve":
+        edit("interface", kind="ht")
+        edit("interface", kind="mp.ih")
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "pulsed-annular-heater": "time", "species-decay": "time", "sensor-carrier": "time",
-                            "sleeve-pulse": "time", "tank-release": "time"}.get(key, "stationary"))
+                            "sleeve-pulse": "time", "tank-release": "time", "induction-sleeve": "freq"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key in ("sleeve-pulse", "elastomer-bushing", "pulsed-annular-heater"):
+    if key in ("sleeve-pulse", "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve"):
         edges = build["entities"]["boundary"]
         left, right = [[edge["number"] for edge in edges if
                         max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
@@ -2120,6 +2143,15 @@ def author(service, key):
         named(assign("ht.init", [], T0="295.15[K]"), "Initial ceramic temperature")
         named(assign("ht.temperature", left + right, T0="295.15[K]"), "Isothermal terminal clamps")
         edit("configure-time", study=study, interval=".1[s]", outputs=16, substeps=2, bdf="2")
+    elif key == "induction-sleeve":
+        named(assign("material", [1], mur="1", sigma="4e6[S/m]", k="18[W/(m*K)]",
+                     rho="7700[kg/m^3]", Cp="460[J/(kg*K)]"), "Illustrative nonmagnetic alloy")
+        outer_wall = [edge["number"] for edge in edges if edge["bounds"][0] >= .009999]
+        require(len(outer_wall) == 3 and len(build["entities"]["domain"]) == 1, "tutorial-topology")
+        named(assign("mf.pot", outer_wall, A0="wallPotential"), "Driven outer wall")
+        named(assign("mf.pmc", left + right), "Magnetically natural end edges")
+        named(assign("ht.temperature", left + right, T0="300[K]"), "Isothermal clamps")
+        edit("configure-frequency", study=study, frequencies=[".5[kHz]", "2[kHz]", "8[kHz]"])
     elif key == "elastomer-bushing":
         named(assign("material", [1], E="1.2[MPa]", nu=".34", rho="1100[kg/m^3]"), "Illustrative compressible elastomer")
         edit("configure-solid", kinematics="finite-axisymmetric", finite_material="neo-hookean")
@@ -2566,6 +2598,8 @@ def author(service, key):
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
     elif key == "pulsed-annular-heater":
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
+    elif key == "induction-sleeve":
+        assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
     elif key == "elastomer-bushing":
         assign("mesh.size", [], hmax="1.1[mm]", hmin=".55[mm]", hcurve="0.2")
     elif key == "sleeve-pulse":

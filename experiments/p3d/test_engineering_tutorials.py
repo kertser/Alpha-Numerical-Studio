@@ -2417,3 +2417,38 @@ def test_pulsed_annular_heater(tmp_path):
         np.testing.assert_allclose(reduced, power/4, atol=1e-8, rtol=0)
         np.testing.assert_allclose(temperature_half-295.15, (temperature-295.15)/4, atol=1e-6, rtol=0)
         assert energy_half == pytest.approx(energy/4, rel=1e-10)
+
+
+def test_induction_sleeve(tmp_path):
+    with Service.blank(tmp_path/"induction-sleeve") as service:
+        author(service, "induction-sleeve")
+        a = Author(service)
+        info = a.science()
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        radii = np.array([[.007, .020], [.0098, .020]])
+
+        def solve():
+            job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            frames = result["series"]
+            assert [entry["source"]["quantity"]["frequency_Hz"] for entry in frames] == [500, 2000, 8000]
+            power = np.array([frame["bulk_joule_heat"]["generated"] for frame in frames])
+            peak = np.array([frame["values"]["maximum"] for frame in frames])
+            assert all(abs(frame["bulk_joule_heat"]["residual"]) < 1e-8 for frame in frames)
+            with solution_archive(service.artifact(addr), source) as solution:
+                inner, wall = np.array([solution.point_eval("mf.Q_loss", i, radii) for i in range(3)]).T
+            print("Sleeve", job["run"], result["mesh"]["elements"], power, peak, inner/wall, flush=True)
+            return source["mesh_hash"], power, peak, inner/wall
+
+        original, power, peak, penetration = solve()
+        assert power[0] < power[1] < power[2] and peak[0] < peak[1] < peak[2]
+        assert penetration[-1] < .8*penetration[0]
+        parameters = dict(sleeveLength="32[mm]", boreRadius="5[mm]", wallPotential="25e-6[Wb/m]")
+        a.edit("parameters", rows=[dict(name=name, expr=value) for name, value in parameters.items()])
+        reduced, half_power, half_peak, _ = solve()
+        assert reduced == original
+        np.testing.assert_allclose(half_power, power/4, rtol=1e-9)
+        np.testing.assert_allclose(half_peak-300, (peak-300)/4, atol=2e-7, rtol=0)

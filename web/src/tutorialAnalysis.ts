@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['induction-sleeve', { title: 'Sleeve temperature by frequency', field: 'temperature',
+    history_axis: 'frequency', start_m: [.0075, .020, 0] }],
   ['pulsed-annular-heater', { title: 'Neck and terminal temperatures', field: 'temperature', history_axis: 'time',
     start_m: [.008, .014, 0] }],
   ['elastomer-bushing', { title: 'Radial bulge along the waist', field: 'displacement', quantity: 'x', count: 81,
@@ -201,6 +203,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (id === 'sleeve-pulse' && (native.dimension !== 2 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (['foil-heater', 'pulsed-annular-heater'].includes(id) &&
       (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
+  if (id === 'induction-sleeve' &&
+      (native.dimension !== 2 || native.unit !== 'K' || native.axes?.frequency_Hz == null)) return
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
@@ -311,6 +315,17 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
     const source = { ...spec.source, field: heat.name, name: heat.name, checksum: heat.hash, derived: false }
     return [temperature, { title: 'Pulse power and energy', spec: { kind: 'integral', source,
       level: 'domain', entities: [], revolved: true, history_axis: 'time', reduction: 'integral' } }]
+  }
+  if (args[0] === 'induction-sleeve' && spec.kind === 'profile') {
+    const loss = args[1].fields?.find(f => f.name === 'eddy_loss' && f.unit === 'W/m^3' &&
+      f.dimension === 2 && f.association === 'point' && f.mesh === spec.source.mesh &&
+      f.frame === spec.source.frame && f.axes?.frequency_Hz != null)
+    if (!loss) return [main]
+    const source = { ...spec.source, field: loss.name, name: loss.name, checksum: loss.hash, derived: false }
+    return [main, { title: 'Eddy loss across the sleeve wall',
+      spec: { kind: 'profile', source, start_m: [.005, .020, 0], end_m: [.010, .020, 0], count: 65 } },
+    { title: 'Induction power by frequency', spec: { kind: 'integral', source, level: 'domain',
+      entities: [], revolved: true, history_axis: 'frequency', reduction: 'integral' } }]
   }
   if (args[0] === 'pulse-latch' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.023, -.0005, .0011], [.008, 0, .0011]] } }]

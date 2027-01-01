@@ -969,6 +969,20 @@ def record_induction_heating(rows):
         row["limitation"] += " " + limitation
 
 
+def record_induction_sleeve_lesson(rows):
+    for key in ("file:tools/dev_manager.py", "node:physics.mf", "node:physics.ht", "node:mp.ih",
+                "node:study.freq", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_induction_sleeve"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-induction-sleeve-gallery.png and "
+                               "experiments/p3d/design-review/p3d-induction-sleeve-power.png")
+        row["limitation"] += (" The editable flanged sleeve lesson compares penetration, full-revolution power "
+                              "and temperature on a single mesh at two drive amplitudes. The applied outer "
+                              "potential and thermal clamps represent idealized conditions.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3782,6 +3796,7 @@ def inventory(main, extended, baseline):
     record_domain_side_resultants(ledger["rows"])
     record_revolved_eddy_currents(ledger["rows"])
     record_induction_heating(ledger["rows"])
+    record_induction_sleeve_lesson(ledger["rows"])
     return ledger
 
 
