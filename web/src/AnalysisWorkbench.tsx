@@ -140,7 +140,7 @@ function failureText(reason: unknown) {
     'foam-flow-selection': 'Choose the required open boundaries for this quantity.',
     'foam-flow-history-mismatch': 'The native boundary data differ from the sealed solution.',
     'section-port-selection': 'The selected boundary is missing from one or more saved frames.',
-    'section-port-unavailable': 'This archive lacks the required flow, pressure or temperature samples.',
+    'section-port-unavailable': 'This archive lacks the samples required for the selected quantity.',
     'heat-reaction-history-unavailable': 'Choose a transient conjugate heat archive with prescribed-temperature reaction samples.',
     'heat-reaction-history-mismatch': 'The reaction samples do not match the sealed Elmer frames.',
     'temporal-field-window': 'Choose two distinct saved times in increasing order.',
@@ -801,7 +801,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'section-port' ? <SectionPortForm spec={input.spec} change={change}
-                    thermal={report?.kind === 'series' && !!report.section_port?.thermal} /> :
+                    port={report?.kind === 'series' ? report.section_port : undefined} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'particle-trace' ? <>
                     <PropertyFacts rows={[
@@ -1001,15 +1001,20 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   )
 }
 
-function SectionPortForm({ spec, change, thermal }: {
-  spec: SectionPortAnalysis; change: (spec: SectionPortAnalysis) => void; thermal: boolean
+function SectionPortForm({ spec, change, port }: {
+  spec: SectionPortAnalysis; change: (spec: SectionPortAnalysis) => void; port?: SeriesReport['section_port']
 }) {
+  const species = port?.species ?? (['c', 'c2'] as const).filter(key => spec.quantity.endsWith('-' + key))
   return <EngineeringField label="Quantity" hint={`Boundary ${spec.boundary}`}>
     <select value={spec.quantity} onChange={event =>
       change({ ...spec, quantity: event.target.value as SectionPortAnalysis['quantity'] })}>
       <option value="flow">Outward flow</option>
       <option value="pressure">Mean pressure</option>
-      {(thermal || spec.quantity === 'temperature') && <option value="temperature">Mixed temperature</option>}
+      {(port?.thermal || spec.quantity === 'temperature') && <option value="temperature">Mixed temperature</option>}
+      {species.map(key => <optgroup key={key} label={`Species ${key}`}>
+        <option value={`advective-${key}`}>Advective rate · {key}</option>
+        <option value={`mixed-${key}`}>Mixed concentration · {key}</option>
+      </optgroup>)}
     </select>
   </EngineeringField>
 }
@@ -1773,7 +1778,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? unit.replace('/s', '') : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? unit.replace('/s', '').replace('/(m·s)', '/m') : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

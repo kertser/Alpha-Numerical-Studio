@@ -5,6 +5,9 @@ import math
 import numpy as np
 
 
+SPECIES_FIELDS = {"concentration": "c", "concentration_c2": "c2"}
+
+
 def line_weights(points, revolved):
     """Exact integrals of each linear basis against ds or 2πr ds."""
     tangent = points[:, 1, :2]-points[:, 0, :2]
@@ -90,30 +93,34 @@ def boundary_labels(flow):
     return {number: next(iter(labels)) for number, labels in names.items() if len(labels) == 1}
 
 
-def balance(sol, velocity, pressure, *, concentration=None, temperature=None, basis=None, labels=None):
+def balance(sol, velocity, pressure, *, species=None, temperature=None, basis=None, labels=None):
     geometry = basis if basis is not None else boundary_weights(sol)
     if not geometry:
         return
     revolved, boundaries = geometry
     rows = []
-    scalar = temperature if temperature is not None else concentration
     tolerance = np.max(np.abs(velocity))*1e-9
+    scalars = {"temperature": temperature} if temperature is not None else species or {}
     for number, cells, normal, weights, measure in boundaries:
         speed = np.einsum("ijk,ik->ij", velocity[cells, :2], normal)
         flux = float((weights*speed).sum())
         mean = float((weights*pressure[cells]).sum()/measure)
         if not np.isfinite([measure, flux, mean]).all():
             return
-        rows.append(dict(boundary=number, label=labels.get(number) if labels else None, pressure_Pa=mean, outward=flux,
-                         measure=measure))
-        if scalar is not None:
+        row = dict(boundary=number, label=labels.get(number) if labels else None, pressure_Pa=mean, outward=flux,
+                   measure=measure)
+        for name, scalar in scalars.items():
             rate, mixed, two_way = transported(speed, weights, scalar[cells], flux, tolerance)
             if not math.isfinite(rate) or mixed is not None and not math.isfinite(mixed):
                 return
-            if temperature is not None:
-                rows[-1].update(mixed_K=mixed, backflow=two_way)
+            row["backflow"] = two_way
+            if name == "temperature":
+                row["mixed_K"] = mixed
+            elif name == "c" and len(scalars) == 1:
+                row.update(advective=rate, mixed_mol_m3=mixed)
             else:
-                rows[-1].update(advective=rate, mixed_mol_m3=mixed, backflow=two_way)
+                row.setdefault("species", {})[name] = dict(advective=rate, mixed_mol_m3=mixed)
+        rows.append(row)
     return dict(revolved=revolved, unit="m^3/s" if revolved else "m^2/s", boundaries=rows,
                 net_outward=math.fsum(r["outward"] for r in rows), pressure_drop_Pa=None)
 
@@ -126,21 +133,28 @@ def port_inputs(records):
     keys = ["velocity", "pressure"]
     if "temperature" in usable:
         keys.append("temperature")
-    elif "concentration" in usable and "concentration_c2" not in usable:
-        keys.append("concentration")
+    else:
+        keys.extend(name for name in SPECIES_FIELDS if name in usable)
     if all(key in usable for key in keys):
         return {key: usable[key] for key in keys}
 
 
 def frame_balance(sol, basis, records, values, density, labels=None):
-    scalars = {name: values[name] for name in ("temperature", "concentration") if name in records}
-    report = balance(sol, values["velocity"], values["pressure"], basis=basis, labels=labels, **scalars)
+    species = {key: values[name] for name, key in SPECIES_FIELDS.items() if name in records}
+    report = balance(sol, values["velocity"], values["pressure"], basis=basis, labels=labels,
+                     species=species, temperature=values.get("temperature"))
     if report:
         report["inputs"] = {f"{key}_sha256": record["hash"] for key, record in records.items()}
         report["inputs"]["mesh_sha256"] = records["velocity"]["mesh"]
         if density is not None:
             report["density_kg_m3"] = density
     return report
+
+
+def species_readings(boundary):
+    if "advective" in boundary:
+        return {"c": {key: boundary[key] for key in ("advective", "mixed_mol_m3")}}
+    return boundary.get("species", {})
 
 
 def port_history(spec, result):
@@ -155,11 +169,17 @@ def port_history(spec, result):
     axisymmetric = None
     labels = set()
     thermal = True
+    available_species = set(SPECIES_FIELDS.values())
+    quantity, _, species = spec.quantity.partition("-")
     key, label, method = {
         "flow": ("outward", "Outward flow", "Integrate the outward normal velocity over the selected boundary."),
         "pressure": ("pressure_Pa", "Mean pressure", "Average the pressure over the selected boundary."),
         "temperature": ("mixed_K", "Mixed temperature", "Weight the temperature by outward normal flow at the selected boundary."),
-    }[spec.quantity]
+        "advective": ("advective", f"Outward advective rate · {species}",
+                      "Integrate concentration times outward normal velocity over the selected boundary."),
+        "mixed": ("mixed_mol_m3", f"Mixed concentration · {species}",
+                  "Weight the concentration by outward normal flow at the selected boundary."),
+    }[quantity]
     for index, (time, output) in enumerate(zip(times, result["series"], strict=True)):
         origin = output["source"]
         require(fields.fixed_snapshot(origin) and all(origin[k] == source[k] for k in identity),
@@ -174,27 +194,35 @@ def port_history(spec, result):
         require(len(side) == 1, "section-port-selection", frame=index)
         boundary, = side
         labels.add(boundary.get("label"))
+        readings = species_readings(boundary)
+        available_species.intersection_update(readings)
         has_temperature = "mixed_K" in boundary
         thermal = thermal and has_temperature
-        require(spec.quantity != "temperature" or has_temperature, "section-port-unavailable", frame=index)
+        require(quantity != "temperature" or has_temperature, "section-port-unavailable", frame=index)
+        require(not species or species in readings, "section-port-unavailable", frame=index)
         records = port_inputs(output["fields"])
         require(records and all(record["frame"] == index and record["mesh"] == origin["mesh_hash"]
                                 for record in records.values()), "field-mismatch")
         inputs = {f"{k}_sha256": r["hash"] for k, r in records.items()}
         inputs["mesh_sha256"] = origin["mesh_hash"]
         require(report.get("inputs", inputs) == inputs, "field-mismatch")
-        value = boundary.get(key)
-        require((value is None and spec.quantity == "temperature") or (value is not None and math.isfinite(value)),
+        value = (readings[species] if species else boundary).get(key)
+        require((value is None and quantity in ("temperature", "mixed")) or (value is not None and math.isfinite(value)),
                 "section-port-unavailable", frame=index)
         issue = None if value is not None else "Two-way flow" if boundary.get("backflow") else "Negligible flow"
         samples.append(dict(frame=index, coordinate=time, value=value, issue=issue, source=origin, section_inputs=inputs))
-    unit = ("m^3/s" if axisymmetric else "m^2/s") if spec.quantity == "flow" else "Pa" if spec.quantity == "pressure" else "K"
+    unit = {
+        "flow": "m^3/s" if axisymmetric else "m^2/s",
+        "pressure": "Pa", "temperature": "K", "mixed": "mol/m^3",
+        "advective": "mol/s" if axisymmetric else "mol/(m·s)",
+    }[quantity]
     method += " Full revolution." if axisymmetric else " Planar section with unit out-of-plane depth."
     metadata = dict(label=label, unit=unit, boundary=spec.boundary,
-                    boundary_label=next(iter(labels)) if len(labels) == 1 else None, thermal=thermal)
+                    boundary_label=next(iter(labels)) if len(labels) == 1 else None, thermal=thermal,
+                    species=sorted(available_species))
     report = dict(kind="series", axis="time", axis_unit=axis_unit, source=source, samples=samples, method=method,
                   section_port=metadata)
-    if spec.quantity == "flow" and (statistics := fields.time_statistics(samples)):
+    if quantity in ("flow", "advective") and (statistics := fields.time_statistics(samples)):
         report["time_statistics"] = statistics
     return report
 

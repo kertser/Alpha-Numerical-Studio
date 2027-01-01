@@ -11299,7 +11299,11 @@
             "enum": [
               "flow",
               "pressure",
-              "temperature"
+              "temperature",
+              "advective-c",
+              "advective-c2",
+              "mixed-c",
+              "mixed-c2"
             ],
             "title": "Quantity",
             "type": "string"

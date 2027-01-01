@@ -239,6 +239,8 @@ function complexValue(real: number, imaginary?: number) {
   if (imaginary === undefined) return real.toPrecision(7)
   return real.toPrecision(7) + (imaginary < 0 ? ' − j' : ' + j') + Math.abs(imaginary).toPrecision(7)
 }
+type PortSpecies = 'c' | 'c2'
+type PortSpeciesReading = { advective: number; mixed_mol_m3: number | null }
 type FlowBalanceReport = {
   inputs?: Record<string, string>
   density_kg_m3?: number
@@ -247,7 +249,8 @@ type FlowBalanceReport = {
   pressure_drop_Pa: number | null
   net_outward: number
   boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number
-    advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean }[]
+    advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean
+    species?: Partial<Record<PortSpecies, PortSpeciesReading>> }[]
 }
 type ElectricalBalanceReport = {
   unit: 'A' | 'C' | 'A/m' | 'C/m'
@@ -4652,7 +4655,13 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
 }) {
   const [rate, chooseRate] = useState('m³/s')
   const volume = report.unit === 'm^3/s'
-  const species = report.boundaries.every(row => row.advective !== undefined)
+  const [speciesChoice, selectSpecies] = useState<PortSpecies>('c')
+  const readings = (row: FlowBalanceReport['boundaries'][number] | undefined, key: PortSpecies) =>
+    row?.species?.[key] ?? (key === 'c' && row?.advective !== undefined
+      ? { advective: row.advective, mixed_mol_m3: row.mixed_mol_m3 ?? null } : undefined)
+  const speciesList = (['c', 'c2'] as const).filter(key => report.boundaries.some(row => readings(row, key)))
+  const selected = speciesList.includes(speciesChoice) ? speciesChoice : speciesList[0]
+  const species = !!selected
   const thermal = report.boundaries.some(row => 'mixed_K' in row)
   const molarUnit = volume ? 'mol/s' : 'mol/(m·s)'
   const density = report.density_kg_m3
@@ -4665,8 +4674,8 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
   const unit = rates.has(rate) ? rate : volume ? 'm³/s' : 'm²/s'
   const scale = rates.get(unit)!
   const flowText = (value: number) => (value * scale).toPrecision(5)
-  const mixedPorts = report.boundaries.filter(row =>
-    row.outward !== 0 || (row.mixed_K ?? row.mixed_mol_m3) != null || row.backflow)
+  const mixedPorts = report.boundaries.filter(row => row.outward !== 0 || row.mixed_K != null || row.backflow ||
+    speciesList.some(key => readings(row, key)?.mixed_mol_m3 != null))
   const compact = mixedPorts.length > 0 && report.boundaries.length > 6 && mixedPorts.length < report.boundaries.length
   const [showAll, expand] = useState(false)
   const visible = compact && !showAll ? mixedPorts : report.boundaries
@@ -4687,15 +4696,23 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
     changes.push(['Pressure drop', Math.abs(drop) <= roundoff ? '≈ 0 Pa' : drop.toPrecision(6) + ' Pa'])
     if (inlet.mixed_K != null && outlet.mixed_K != null)
       changes.push(['Temperature change', (outlet.mixed_K - inlet.mixed_K).toPrecision(6) + ' K'])
-    if (inlet.mixed_mol_m3 != null && outlet.mixed_mol_m3 != null)
-      changes.push(['Concentration change', (outlet.mixed_mol_m3 - inlet.mixed_mol_m3).toPrecision(6) + ' mol/m³'])
+    if (selected) {
+      const fromConcentration = readings(inlet, selected)?.mixed_mol_m3
+      const toConcentration = readings(outlet, selected)?.mixed_mol_m3
+      if (fromConcentration != null && toConcentration != null)
+        changes.push(['Concentration change', (toConcentration - fromConcentration).toPrecision(6) + ' mol/m³'])
+    }
   }
   function exportBalance() {
     const columns = ['run', 'revision', 'artifact', 'boundary', 'label', 'outward_flow', 'flow_unit', 'mean_pressure_Pa']
     if (time !== undefined) columns.push('time_s')
     if (density) columns.push('density_kg_m3')
     if (thermal) columns.push('mixed_K', 'bidirectional')
-    if (species) columns.push('outward_advective', 'molar_unit', 'mixed_mol_m3', 'bidirectional')
+    for (const key of speciesList) {
+      const suffix = key === 'c' ? '' : '_c2'
+      columns.push('outward_advective' + suffix, 'molar_unit' + suffix, 'mixed_mol_m3' + suffix)
+    }
+    if (species && !thermal) columns.push('bidirectional')
     const inputs = Object.entries(report.inputs ?? {})
     columns.push(...inputs.map(([key]) => key))
     const rows = report.boundaries.map((row) => [
@@ -4703,7 +4720,9 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       ...(time !== undefined ? [time] : []),
       ...(density ? [density] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
-      ...(species ? [row.advective, molarUnit, row.mixed_mol_m3 ?? '', row.backflow] : []),
+      ...speciesList.flatMap(key => [readings(row, key)?.advective ?? '', molarUnit,
+        readings(row, key)?.mixed_mol_m3 ?? '']),
+      ...(species && !thermal ? [row.backflow] : []),
       ...inputs.map(([, hash]) => hash),
     ])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
@@ -4760,14 +4779,19 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       </div>
       {(species || thermal) && <>
         <h4>{thermal ? 'Flow-weighted temperature' : 'Species carried by the flow'}</h4>
+        {speciesList.length > 1 && <EngineeringField label="Species">
+          <select value={selected} onChange={event => selectSpecies(event.target.value as PortSpecies)}>
+            {speciesList.map(key => <option key={key}>{key}</option>)}
+          </select>
+        </EngineeringField>}
         <div className="scientificTable portTable" tabIndex={0} role="region" aria-label={thermal ? 'Mixed temperature' : 'Advective species transport'}>
           <table>
             <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate <span>({molarUnit})</span></th>}<th scope="col">Mixed <span>({thermal ? 'K' : 'mol/m³'})</span></th></tr></thead>
             <tbody>{visible.map(row => (
               <tr key={row.boundary}>
                 <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>
-                {species && <td>{row.advective?.toPrecision(5)}</td>}
-                <td>{row.backflow ? 'Two-way' : (row.mixed_K ?? row.mixed_mol_m3)?.toPrecision(6) ?? '—'}</td>
+                {selected && <td>{readings(row, selected)?.advective.toPrecision(5)}</td>}
+                <td>{row.backflow ? 'Two-way' : (row.mixed_K ?? (selected && readings(row, selected)?.mixed_mol_m3))?.toPrecision(6) ?? '—'}</td>
               </tr>
             ))}</tbody>
           </table>

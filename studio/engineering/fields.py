@@ -778,8 +778,13 @@ def section_flow_catalogue(result, blob, seal):
     if source.get("quantity", {}).get("study") != "time":
         return {}
     frames = result["series"]
-    eligible = {i: records for i, frame in enumerate(frames) if not frame.get("elmer_balance")
-                and (records := meridian.port_inputs(frame.get("fields", ())))}
+    eligible = {}
+    for i, frame in enumerate(frames):
+        records = meridian.port_inputs(frame.get("fields", ()))
+        balance = frame.get("elmer_balance")
+        if records and (not balance or "concentration_c2" in records
+                        and "concentration_c2_sha256" not in balance.get("inputs", {})):
+            eligible[i] = records
     if not eligible:
         return {}
     key = ("section-flow", seal)
@@ -1007,17 +1012,14 @@ def flow_catalogue(result, blob, seal):
                                   layout=fluid_label+flow_gradients.pressure_layout(sol), hash=digest(values.astype("<f8").tobytes()))
                     validate(record, values, len(velocity))
                     records.append((record, summary(values, record, field_nodes(sol, record))))
-            if p and sol.sdim == 2:
-                scalar = next((f for f in result["fields"] if f["name"] in ("concentration", "temperature")), None)
-                transported = {}
-                if scalar:
-                    key = scalar["name"]
-                    actual, transported[key] = field_record(sol, key, base["component"], with_array=True)
-                    require(actual == scalar, "field-mismatch")
-                balance = meridian.balance(sol, velocity, pressure, **transported)
+            if p and sol.sdim == 2 and (ports := meridian.port_inputs(result["fields"])):
+                values = dict(velocity=velocity, pressure=pressure)
+                for name in ports.keys() - values.keys():
+                    actual, values[name] = field_record(sol, name, base["component"], with_array=True)
+                    require(actual == ports[name], "field-mismatch")
+                basis = meridian.boundary_weights(sol)
+                balance = meridian.frame_balance(sol, basis, ports, values, getattr(sol, "flow_density", None)) if basis else None
                 if balance:
-                    if getattr(sol, "flow_density", None):
-                        balance["density_kg_m3"] = sol.flow_density
                     flow_labels(blob, balance)
         records.extend(transport_records(sol, result))
         for key, values in flow_gradients.recover(sol, velocity).items():

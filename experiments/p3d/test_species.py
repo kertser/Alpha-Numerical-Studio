@@ -102,6 +102,19 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
             velocity = output["statistics"]["velocity"]["xy"[axial]]
             assert velocity["minimum"] == pytest.approx(.002, abs=1e-8)
             assert velocity["maximum"] == pytest.approx(.002, abs=1e-8)
+            if dimension != "3D":
+                balance = output["elmer_balance"]
+                expected_flow = .002 * (np.pi*(.0125**2-.0025**2) if revolved else .01)
+                assert balance["unit"] == ("m^3/s" if revolved else "m^2/s")
+                for boundary, flow, concentrations in [(start, -expected_flow, (3, 9)),
+                                                        (end, expected_flow, (8, 2))]:
+                    port, = [row for row in balance["boundaries"] if row["boundary"] == boundary]
+                    assert port["outward"] == pytest.approx(flow, rel=5e-6)
+                    for key, field, concentration in zip(("c", "c2"), ("concentration", "concentration_c2"),
+                                                         concentrations, strict=True):
+                        assert port["species"][key]["mixed_mol_m3"] == pytest.approx(concentration)
+                        assert port["species"][key]["advective"] == pytest.approx(flow*concentration, rel=5e-6)
+                        assert balance["inputs"][field+"_sha256"] == fields[field]["hash"]
 
         stationary = run_job(a, "compute", study=study, mesh=mesh)
         verify(stationary)
@@ -111,6 +124,15 @@ def test_two_species_advected_by_computed_flow(tmp_path, dimension):
         transient = run_job(a, "compute", study=study, mesh=mesh)
         for frame in range(4):
             verify(transient, frame)
+        if dimension != "3D":
+            archive = {key: transient["result"]["source"][key] for key in ("run", "revision", "artifact")}
+            report = a.call("evaluate-analysis", spec=dict(kind="section-port", source=archive, boundary=end,
+                            quantity="mixed-c2"))
+            assert report["section_port"]["species"] == ["c", "c2"]
+            assert report["section_port"]["unit"] == "mol/m^3"
+            for sample, output in zip(report["samples"], transient["result"]["series"], strict=True):
+                assert sample["value"] == pytest.approx(2)
+                assert sample["section_inputs"] == output["elmer_balance"]["inputs"]
         verify_computed_flow_lifecycle(a, first, second, transient)
 
 
