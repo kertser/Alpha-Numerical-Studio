@@ -2203,8 +2203,7 @@ def apply(state, model, change, lookup):
             tank = (change.free_surface.model_dump() if change.free_surface else None) if (
                 "free_surface" in change.model_fields_set) else foam.free_surface(study)
             if tank:
-                require(timed_flow and not ras and version == "14"
-                        and (change.processes or 1) == 1, "free-surface-foundation")
+                require(timed_flow and not ras and version == "14", "free-surface-foundation")
                 require(change.numerics is None or (change.numerics.nonorthogonal == 0 and
                         change.numerics.outer_correctors in (None, 1)), "free-surface-corrections")
                 timed_flow.props["bdf"] = "1"

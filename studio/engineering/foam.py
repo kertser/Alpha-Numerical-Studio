@@ -143,8 +143,8 @@ def issues(model, scope):
         return
     ras = turbulence_settings(ph, study)
     if tank := free_surface(study):
-        if steps != ["study.time"] or study_version(study) != "14" or study_processes(study) != 1 or ras:
-            yield "Select time-dependent laminar flow on one Foundation 14 process for a free surface."
+        if steps != ["study.time"] or study_version(study) != "14" or ras:
+            yield "Select time-dependent laminar flow on Foundation 14 for a free surface."
         from studio.core.sif import cartesian_face
         domains, boundaries = (scope["entities"][key] for key in ("domain", "boundary"))
         dimensions = 2 if dimension == "2D" else 3

@@ -516,6 +516,19 @@ def record_spatial_free_surface(rows):
                               "section and the interpolated nodal section each retain the original source.")
 
 
+def record_parallel_free_surface(rows):
+    for key in ("node:physics.spf", "node:study.time", "node:results", "node:spf.outlet",
+                "file:app/core/backends/openfoam/runner.py", "register:L9"):
+        row = rows[key]
+        row["interaction"] += (" and experiments/p3d/design-review/spatial-vof-mpi-study.png "
+                               "and spatial-vof-mpi-vent.png")
+        row["limitation"] = row["limitation"].replace(
+            "turbulence and parallel phase transport remain open.", "and turbulence remain open.")
+        row["limitation"] += (" Study configures the MPI process count for Foundation 14 tanks. "
+                              "Two processes were qualified in a vented spatial collapse. The reconstructed "
+                              "native cell and patch face histories agree with the archived results and SI exports.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3281,6 +3294,7 @@ def inventory(main, extended, baseline):
     record_prescribed_motion(ledger["rows"])
     record_structural_body_force(ledger["rows"])
     record_spatial_free_surface(ledger["rows"])
+    record_parallel_free_surface(ledger["rows"])
     return ledger
 
 

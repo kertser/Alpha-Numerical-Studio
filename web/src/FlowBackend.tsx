@@ -298,7 +298,7 @@ export function FlowSettings({
           study,
           backend: 'openfoam',
           version: version || undefined,
-          processes: freeSurface ? 1 : read('processes'),
+          processes: read('processes'),
           free_surface,
           distribution,
           cell_size_m: fixed || !data.get('spacing') ? null : read('spacing'),
@@ -341,7 +341,7 @@ export function FlowSettings({
           </select>
         </EngineeringField>}
         {freeSurface && <>
-          <small>Foundation 14, one process. The material assignment supplies the liquid. The initial fill starts at
+          <small>Foundation 14. The material assignment supplies the liquid. The initial fill starts at
             the lower-left corner.{tetrahedral && ' The fill spans the tank depth in Z.'} Use no-slip walls.
             {' '}To vent the tank, add an Outlet with Pressure to the top {tetrahedral ? 'face' : 'edge'}.</small>
           {tankFields.map(([key, label, fallback]) => <EngineeringField key={key} label={label}>
@@ -370,7 +370,7 @@ export function FlowSettings({
             ))}
           </select>
         </EngineeringField>
-        {!freeSurface && <EngineeringField label="MPI processes">
+        <EngineeringField label="MPI processes">
           <input
             name="processes"
             type="number"
@@ -380,7 +380,7 @@ export function FlowSettings({
             required
             defaultValue={initial('processes', settings?.processes ?? 1)}
           />
-        </EngineeringField>}
+        </EngineeringField>
         {!freeSurface && <p>
           {turbulence ? foamClosureLabels[turbulence.closure] : 'Laminar flow'} · Set the formulation in
           Single-Phase Flow.

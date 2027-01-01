@@ -363,7 +363,7 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.out_times = [times[0] + (i + 1) * dt for i in range(n)]
         P.ddt = "backward" if str(step.get("bdf", "2")) == "2" else "Euler"
     if tank := study.meta.get("foam_options", {}).get("free_surface"):
-        if (pid != "spf" or not transient or P.sdim not in (2, 3) or P.turbulence or P.nproc != 1 or P.t0 != 0.
+        if (pid != "spf" or not transient or P.sdim not in (2, 3) or P.turbulence or P.t0 != 0.
                 or len(doms) != 1 or len(layout.block_list()) != 1):
             raise FoamRefusal("The free-surface study requires one fixed rectangular tank.")
         if any(ex.const(e, "Initial flow") != 0. for initial in P.init.values() for e in initial.values()):
@@ -528,8 +528,10 @@ def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD, *, 
     if block_mesh:
         dicts.write(os.path.join(case, "system", "blockMeshDict"), block_mesh_dict(layout, P.patch_types))
     if P.tank and (not dialect.modular or not block_mesh):
-        raise FoamRefusal("Use a planar block mesh with the OpenFOAM Foundation free-surface solver.")
+        raise FoamRefusal("Use a rectangular block mesh with the OpenFOAM Foundation free-surface solver.")
     dicts.write(os.path.join(case, "system", "controlDict"), _control(P, dialect))
+    if P.nproc > 1:
+        dicts.write(os.path.join(case, "system", "decomposeParDict"), _decompose_par_dict(P))
     if P.tank:
         dicts.write(os.path.join(case, "system", "fvSchemes"), vof.schemes())
         dicts.write(os.path.join(case, "system", "fvSolution"), vof.solution(P.lin_tol, P.lin_maxit, P.pressure_correctors))
@@ -558,8 +560,6 @@ def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD, *, 
                     dicts.header("dictionary", thermal_properties, "constant")
                     + f"// DT = k/(rho Cp) = {P.k:.15g}/({P.rho:.15g}*{P.cp:.15g})\n"
                       f"DT              DT [0 2 -1 0 0 0 0] {P.DT:.15g};\n")
-    if P.nproc > 1:
-        dicts.write(os.path.join(case, "system", "decomposeParDict"), _decompose_par_dict(P))
 
 
 def _turbulence_properties(P: FoamPlan) -> str:
