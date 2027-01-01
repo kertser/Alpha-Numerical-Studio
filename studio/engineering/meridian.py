@@ -127,7 +127,7 @@ def balance(sol, velocity, pressure, *, species=None, temperature=None, basis=No
                 return
             row["backflow"] = two_way
             if name == "temperature":
-                row["mixed_K"] = mixed
+                row.update(mixed_K=mixed, temperature_flow=rate)
             elif name == "c" and len(scalars) == 1:
                 row.update(advective=rate, mixed_mol_m3=mixed)
             else:
@@ -158,7 +158,7 @@ def port_inputs(records):
     return selected
 
 
-def frame_balance(sol, basis, records, values, density, labels=None):
+def frame_balance(sol, basis, records, values, density, labels=None, *, heat_capacity=None):
     species = {key: values[name] for name, key in SPECIES_FIELDS.items() if name in records}
     report = balance(sol, values["velocity"], values["pressure"], basis=basis, labels=labels,
                      species=species, temperature=values.get("temperature"))
@@ -167,6 +167,8 @@ def frame_balance(sol, basis, records, values, density, labels=None):
         report["inputs"]["mesh_sha256"] = records["velocity"]["mesh"]
         if density is not None:
             report["density_kg_m3"] = density
+        if "temperature" in records and heat_capacity is not None:
+            report["heat_capacity_J_kg_K"] = heat_capacity
     return report
 
 
@@ -174,6 +176,14 @@ def species_readings(boundary):
     if "advective" in boundary:
         return {"c": {key: boundary[key] for key in ("advective", "mixed_mol_m3")}}
     return boundary.get("species", {})
+
+
+def advected_heat(report, boundary, reference):
+    density = report.get("density_kg_m3")
+    capacity = report.get("heat_capacity_J_kg_K")
+    if density is None or capacity is None or "temperature_flow" not in boundary:
+        return
+    return density*capacity*(boundary["temperature_flow"]-reference*boundary["outward"])
 
 
 def port_history(spec, result):
@@ -188,12 +198,18 @@ def port_history(spec, result):
     axisymmetric = None
     labels = set()
     thermal = True
+    heat_available = True
     available_species = set(SPECIES_FIELDS.values())
     quantity, _, species = spec.quantity.partition("-")
+    reference = spec.reference_temperature_K if spec.reference_temperature_K is not None else 300.
+    require(math.isfinite(reference), "invalid-values")
     key, label, method = {
         "flow": ("outward", "Outward flow", "Integrate the outward normal velocity over the selected boundary."),
         "pressure": ("pressure_Pa", "Mean pressure", "Average the pressure over the selected boundary."),
         "temperature": ("mixed_K", "Mixed temperature", "Weight the temperature by outward normal flow at the selected boundary."),
+        "heat": ("temperature_flow", "Outward heat carried by flow",
+                 f"Integrate outward normal velocity times temperature above {reference:g} K, scaled by the archived "
+                 "fluid density and heat capacity."),
         "advective": ("advective", f"Outward advective rate · {species}",
                       "Integrate concentration times outward normal velocity over the selected boundary."),
         "mixed": ("mixed_mol_m3", f"Mixed concentration · {species}",
@@ -217,6 +233,8 @@ def port_history(spec, result):
         available_species.intersection_update(readings)
         has_temperature = "mixed_K" in boundary
         thermal = thermal and has_temperature
+        heat = advected_heat(report, boundary, reference)
+        heat_available = heat_available and heat is not None
         require(quantity != "temperature" or has_temperature, "section-port-unavailable", frame=index)
         require(not species or species in readings, "section-port-unavailable", frame=index)
         records = port_inputs(output["fields"])
@@ -225,23 +243,27 @@ def port_history(spec, result):
         inputs = {f"{k}_sha256": r["hash"] for k, r in records.items()}
         inputs["mesh_sha256"] = origin["mesh_hash"]
         require(report.get("inputs", inputs) == inputs, "field-mismatch")
-        value = (readings[species] if species else boundary).get(key)
+        value = heat if quantity == "heat" else (readings[species] if species else boundary).get(key)
         require((value is None and quantity in ("temperature", "mixed")) or (value is not None and math.isfinite(value)),
                 "section-port-unavailable", frame=index)
         issue = None if value is not None else "Two-way flow" if boundary.get("backflow") else "Negligible flow"
         samples.append(dict(frame=index, coordinate=time, value=value, issue=issue, source=origin, section_inputs=inputs))
+        if quantity == "heat":
+            samples[-1]["section_properties"] = {key: report[key] for key in ("density_kg_m3", "heat_capacity_J_kg_K")}
     unit = {
         "flow": "m^3/s" if axisymmetric else "m^2/s",
-        "pressure": "Pa", "temperature": "K", "mixed": "mol/m^3",
+        "pressure": "Pa", "temperature": "K", "mixed": "mol/m^3", "heat": "W" if axisymmetric else "W/m",
         "advective": "mol/s" if axisymmetric else "mol/(m·s)",
     }[quantity]
     method += " Full revolution." if axisymmetric else " Planar section with unit out-of-plane depth."
     metadata = dict(label=label, unit=unit, boundary=spec.boundary,
                     boundary_label=next(iter(labels)) if len(labels) == 1 else None, thermal=thermal,
-                    species=sorted(available_species))
+                    species=sorted(available_species), heat_available=heat_available)
+    if quantity == "heat":
+        metadata["reference_temperature_K"] = reference
     report = dict(kind="series", axis="time", axis_unit=axis_unit, source=source, samples=samples, method=method,
                   section_port=metadata)
-    if quantity in ("flow", "advective") and (statistics := fields.time_statistics(samples)):
+    if quantity in ("flow", "advective", "heat") and (statistics := fields.time_statistics(samples)):
         report["time_statistics"] = statistics
     return report
 

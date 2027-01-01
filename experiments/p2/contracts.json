@@ -11299,6 +11299,7 @@
             "flow",
             "pressure",
             "temperature",
+            "heat",
             "advective-c",
             "advective-c2",
             "mixed-c",
@@ -11306,6 +11307,26 @@
           ],
           "title": "Quantity",
           "type": "string"
+        },
+        "reference_temperature_K": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Temperature K"
         },
         "source": {
           "$ref": "#/$defs/AnalysisRun"

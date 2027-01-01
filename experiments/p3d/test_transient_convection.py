@@ -148,6 +148,7 @@ def verify_startup(a, job, buoyant, dimension="3D"):
 def verify_section_ports(frame, revolved, outlet_rise):
     report = frame["elmer_balance"]
     assert report["unit"] == ("m^3/s" if revolved else "m^2/s")
+    assert report["heat_capacity_J_kg_K"] == 1000
     cross_section = np.pi*(.015**2-.005**2) if revolved else .01
     discharge = .001*cross_section
     assert abs(report["net_outward"]) < 1e-10*discharge
@@ -157,6 +158,7 @@ def verify_section_ports(frame, revolved, outlet_rise):
     assert outlet["outward"] == pytest.approx(discharge, rel=1e-9)
     assert inlet["mixed_K"] == pytest.approx(300.)
     assert outlet["mixed_K"] == pytest.approx(300.+outlet_rise, abs=.003)
+    assert outlet["temperature_flow"] - 300*discharge == pytest.approx(discharge*outlet_rise, abs=.003*discharge)
     assert report["inputs"]["mesh_sha256"] == frame["source"]["mesh_hash"]
     for field in ("pressure", "temperature", "velocity"):
         original = next(item for item in frame["fields"] if item["name"] == field)
@@ -177,6 +179,21 @@ def verify_section_port_history(a, job):
             assert sample["value"] == side[key] and sample["section_inputs"] == balance["inputs"]
         if quantity == "flow":
             assert report["time_statistics"]["integral"] == pytest.approx(25*outlet["outward"])
+
+    heat = a.call("evaluate-analysis", spec={**spec, "quantity": "heat", "reference_temperature_K": 299})
+    assert heat["section_port"]["reference_temperature_K"] == 299
+    revolved = frames[0]["elmer_balance"]["revolved"]
+    assert heat["section_port"]["unit"] == ("W" if revolved else "W/m")
+    for sample, frame in zip(heat["samples"], frames, strict=True):
+        balance = frame["elmer_balance"]
+        side, = [side for side in balance["boundaries"] if side["boundary"] == outlet["boundary"]]
+        assert sample["value"] == pytest.approx(1e6*side["outward"]*(side["mixed_K"]-299))
+        assert sample["section_inputs"] == balance["inputs"]
+        assert sample["section_properties"] == {"density_kg_m3": 1000, "heat_capacity_J_kg_K": 1000}
+    values = np.array([sample["value"] for sample in heat["samples"]])
+    times = [sample["coordinate"] for sample in heat["samples"]]
+    total = sum((values[:-1]+values[1:])*np.diff(times)/2)
+    assert heat["time_statistics"]["integral"] == pytest.approx(total)
 
 
 def verify_meridional_overlay(a, job):

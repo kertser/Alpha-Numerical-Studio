@@ -9,6 +9,11 @@ import type { Tracking } from './ParticleResults'
 export type AnalysisSpec = AcousticPowerAnalysis | SectionPortAnalysis | IntegralAnalysis | DistributionAnalysis | CellAnalysis | ProfileAnalysis | DetectorAnalysis |
   ParticleAnalysis | PhotochemicalAnalysis | WallAnalysis | FoamFlowAnalysis | ThermalReactionAnalysis | DifferenceAnalysis | StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis
 export type SavedAnalysis = { analysis: string; version: number; title: string; spec: AnalysisSpec; modified: number }
+export function sectionIntegralUnit(rate: string) {
+  if (rate === 'W' || rate === 'W/m') return rate.replace('W', 'J')
+  return rate.replace('/s', '').replace('/(m·s)', '/m')
+}
+
 export type SweepCase = { index: number; parameters: Record<string,string>; si?: Record<string,number> }
 export function caseTitle(trial: SweepCase) {
   return ['Case ' + (trial.index + 1), ...Object.entries(trial.parameters).map(([k,v]) => k + ' = ' + v)].join(' · ')
@@ -140,8 +145,9 @@ export type SeriesReport = NamedIntegralResult & {
   native_flow?: { label: string; unit: string; boundaries: number[]; labels: (string | null)[]; checksum: string }
   native_wall?: { label: string; unit: string; boundary: number; boundary_label: string | null;
     measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number }
-  section_port?: { label: string; unit: 'm^2/s' | 'm^3/s' | 'Pa' | 'K' | 'mol/m^3' | 'mol/s' | 'mol/(m·s)'; boundary: number;
-    boundary_label: string | null; thermal: boolean; species?: ('c' | 'c2')[] }
+  section_port?: { label: string; unit: 'm^2/s' | 'm^3/s' | 'Pa' | 'K' | 'mol/m^3' | 'mol/s' | 'mol/(m·s)' | 'W' | 'W/m'; boundary: number;
+    boundary_label: string | null; thermal: boolean; species?: ('c' | 'c2')[]; heat_available?: boolean;
+    reference_temperature_K?: number }
   acoustic_power?: { label: string; unit: 'W' | 'W/m'; domain: number | null; boundary: number | null }
   thermal_reaction?: { label: string; unit: 'W' | 'J' | 'W/m' | 'J/m'; boundaries: number[] }
   heat_monitor?: { checksum: string; rate_unit: 'W' | 'W/m' }
@@ -154,6 +160,7 @@ export type SeriesReport = NamedIntegralResult & {
     step?: number
     pressure_hash?: string
     section_inputs?: Record<string, string>
+    section_properties?: { density_kg_m3: number; heat_capacity_J_kg_K: number }
     outward_rate?: number
     expression?: NodalExpression
     native_time?: string
@@ -404,6 +411,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     const wall = report.native_wall
     const section = report.section_port
     const species = section?.species ?? []
+    const heat = section?.reference_temperature_K !== undefined
     const unit = section?.unit ?? report.acoustic_power?.unit ?? wall?.unit ?? report.thermal_reaction?.unit ?? report.native_flow?.unit ?? report.integration?.unit ?? report.source.quantity.unit
     const label = section?.label ?? report.acoustic_power?.label ?? wall?.label ?? report.thermal_reaction?.label ?? report.native_flow?.label ??
       (report.integration?.reduction === 'outward' ? 'Outward power' : report.integration?.reduction || report.phasor || 'Value')
@@ -413,7 +421,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
       headings: [...(report.probes ? ['Probe'] : []), `${axis} (${report.axis_unit})`, 'Frame', ...(report.heat_monitor ? ['Solver step'] : []),
         `${label} (${report.phasor==='phase'?'°':unit})`,
         ...(section ? ['Boundary', 'Boundary label', 'Velocity SHA-256', 'Pressure SHA-256', 'Temperature SHA-256',
-          ...species.map(key => `${key} concentration SHA-256`), 'Mesh SHA-256']
+          ...species.map(key => `${key} concentration SHA-256`), 'Mesh SHA-256',
+          ...(heat ? ['Heat reference temperature (K)', 'Density (kg/m^3)', 'Heat capacity (J/(kg·K))'] : [])]
           : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] : ['Domain', 'Boundary']), 'Pressure SHA-256']
           : report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
@@ -427,7 +436,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(report.probes && report.axis === 'time' ? [`Difference from A (${unit})`, 'Difference issue'] : []),
         ...(report.phasor ? ['Component', `Real (${unit})`, `Imaginary (${unit})`, `Amplitude (${unit})`,
           `RMS (${unit})`, 'Phase (°)', 'Native field checksum'] : []),
-        ...(stats ? [`Time integral (${section ? unit.replace('/s', '').replace('/(m·s)', '/m') : report.thermal_reaction ? unit.replace('W', 'J') : unit + '·s'})`, `Time mean (${unit})`, `Time RMS (${unit})`,
+        ...(stats ? [`Time integral (${section ? sectionIntegralUnit(unit) : report.thermal_reaction ? unit.replace('W', 'J') : unit + '·s'})`, `Time mean (${unit})`, `Time RMS (${unit})`,
           `Time standard deviation (${unit})`, 'Start (s)', 'End (s)', 'Time reduction method'] : [])],
       rows: probes.flatMap(({ samples, xyz_m, time_statistics: summary }, i) => samples.map(sample => [
         ...(report.probes ? ['ABCD'[i]] : []), sample.coordinate, sample.frame < 0 ? null : sample.frame,
@@ -435,7 +444,9 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(section ? [section.boundary, section.boundary_label, sample.section_inputs?.velocity_sha256,
           sample.section_inputs?.pressure_sha256, sample.section_inputs?.temperature_sha256,
           ...species.map(key => sample.section_inputs?.[key === 'c' ? 'concentration_sha256' : 'concentration_c2_sha256']),
-          sample.section_inputs?.mesh_sha256]
+          sample.section_inputs?.mesh_sha256,
+          ...(heat ? [section.reference_temperature_K, sample.section_properties?.density_kg_m3,
+            sample.section_properties?.heat_capacity_J_kg_K] : [])]
           : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] :
           [report.acoustic_power.domain, report.acoustic_power.boundary]), sample.pressure_hash]
           : report.integration ? [report.integration.level, report.integration.entities.join(' '),

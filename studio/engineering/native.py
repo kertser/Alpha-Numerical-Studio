@@ -567,8 +567,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     section_basis = meridian.boundary_weights(sol) if timed and "spf" in physics else None
     if section_basis:
         section_labels = meridian.boundary_labels(model.component.child("physics.spf"))
-        section_density = fields.material_constant((path/"case.sif").read_text(), "Density",
-                                                   domain=meridian.fluid_domain(sol))
+        deck = (path/"case.sif").read_text()
+        fluid_domain = meridian.fluid_domain(sol)
+        section_density = fields.material_constant(deck, "Density", domain=fluid_domain)
+        section_capacity = fields.material_constant(deck, "Heat Capacity", domain=fluid_domain) if "ht" in physics else None
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
@@ -647,7 +649,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if section_basis and (ports := meridian.port_inputs(entry["fields"])):
                 values = {name: arrays[name][1] for name in ports}
-                flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels)
+                flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels,
+                                              heat_capacity=section_capacity)
                 if flow is not None:
                     entry["elmer_balance"] = flow
             if impedances and impedances[i]:

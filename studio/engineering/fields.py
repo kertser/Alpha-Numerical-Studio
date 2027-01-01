@@ -614,7 +614,7 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
             if set(sol.meta["physics"]) == {"ht", "spf"}:
                 sol.computed_convection = ('Convection = String "Computed"' in deck
                     and 'Procedure = "HeatSolve" "HeatSolver"' in deck)
-                sol.fluid_cp = material_constant(deck, "Heat Capacity")
+                sol.fluid_cp = material_constant(deck, "Heat Capacity", domain=fluid)
                 if sol.computed_convection and len(sol.topo.bulk) == 1:
                     sol.viscosity_table = thermal.temperature_property_table(deck, "Viscosity")
         if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
@@ -782,8 +782,9 @@ def section_flow_catalogue(result, blob, seal):
     for i, frame in enumerate(frames):
         records = meridian.port_inputs(frame.get("fields", ()))
         balance = frame.get("elmer_balance")
-        if records and (not balance or "concentration_c2" in records
-                        and "concentration_c2_sha256" not in balance.get("inputs", {})):
+        if records and (not balance
+                        or "concentration_c2" in records and "concentration_c2_sha256" not in balance.get("inputs", {})
+                        or "temperature" in records and any("temperature_flow" not in row for row in balance["boundaries"])):
             eligible[i] = records
     if not eligible:
         return {}
@@ -808,7 +809,8 @@ def section_flow_catalogue(result, blob, seal):
                     actual, values = field_record(sol, name, record["component"], i, with_array=True)
                     require(actual == record and actual["mesh"] == origin["mesh_hash"], "field-mismatch")
                     samples[name] = values
-                report = meridian.frame_balance(sol, basis, records, samples, getattr(sol, "flow_density", None), labels)
+                report = meridian.frame_balance(sol, basis, records, samples, getattr(sol, "flow_density", None), labels,
+                                                heat_capacity=getattr(sol, "fluid_cp", None))
                 if report:
                     if labels is None:
                         flow_labels(blob, report)
@@ -1018,7 +1020,9 @@ def flow_catalogue(result, blob, seal):
                     actual, values[name] = field_record(sol, name, base["component"], with_array=True)
                     require(actual == ports[name], "field-mismatch")
                 basis = meridian.boundary_weights(sol)
-                balance = meridian.frame_balance(sol, basis, ports, values, getattr(sol, "flow_density", None)) if basis else None
+                if basis:
+                    balance = meridian.frame_balance(sol, basis, ports, values, getattr(sol, "flow_density", None),
+                                                     heat_capacity=getattr(sol, "fluid_cp", None))
                 if balance:
                     flow_labels(blob, balance)
         records.extend(transport_records(sol, result))

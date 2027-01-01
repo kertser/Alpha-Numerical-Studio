@@ -244,12 +244,13 @@ type PortSpeciesReading = { advective: number; mixed_mol_m3: number | null }
 type FlowBalanceReport = {
   inputs?: Record<string, string>
   density_kg_m3?: number
+  heat_capacity_J_kg_K?: number
   revolved?: boolean
   unit: 'm^2/s' | 'm^3/s'
   pressure_drop_Pa: number | null
   net_outward: number
   boundaries: { boundary: number; label: string | null; outward: number; pressure_Pa: number
-    advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean
+    advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean; temperature_flow?: number
     species?: Partial<Record<PortSpecies, PortSpeciesReading>> }[]
 }
 type ElectricalBalanceReport = {
@@ -4656,6 +4657,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
   onSectionHistory?: (draft: AnalysisDraft) => void
 }) {
   const [rate, chooseRate] = useState('m³/s')
+  const [referenceText, changeReference] = useState('300')
   const volume = report.unit === 'm^3/s'
   const [speciesChoice, selectSpecies] = useState<PortSpecies>('c')
   const readings = (row: FlowBalanceReport['boundaries'][number] | undefined, key: PortSpecies) =>
@@ -4667,6 +4669,14 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
   const thermal = report.boundaries.some(row => 'mixed_K' in row)
   const molarUnit = volume ? 'mol/s' : 'mol/(m·s)'
   const density = report.density_kg_m3
+  const capacity = report.heat_capacity_J_kg_K
+  const heatUnit = volume ? 'W' : 'W/m'
+  const hasHeat = !!(thermal && density && capacity && report.boundaries.every(row => row.temperature_flow !== undefined))
+  const reference = referenceText !== '' && Number.isFinite(Number(referenceText)) && Number(referenceText) >= 0
+    ? Number(referenceText) : undefined
+  const heatRate = (row: FlowBalanceReport['boundaries'][number]) =>
+    hasHeat && reference !== undefined && row.temperature_flow !== undefined && density && capacity
+      ? density * capacity * (row.temperature_flow - reference * row.outward) : undefined
   const rates = volume ? new Map(volumeRates) : new Map([['m²/s', 1]])
   if (density && density > 0 && Number.isFinite(density)) {
     rates.set(volume ? 'kg/s' : 'kg/(m·s)', density)
@@ -4710,6 +4720,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
     if (time !== undefined) columns.push('time_s')
     if (density) columns.push('density_kg_m3')
     if (thermal) columns.push('mixed_K', 'bidirectional')
+    if (hasHeat) columns.push('outward_advected_heat', 'heat_unit', 'reference_temperature_K', 'heat_capacity_J_kg_K')
     for (const key of speciesList) {
       const suffix = key === 'c' ? '' : '_c2'
       columns.push('outward_advective' + suffix, 'molar_unit' + suffix, 'mixed_mol_m3' + suffix)
@@ -4722,6 +4733,7 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       ...(time !== undefined ? [time] : []),
       ...(density ? [density] : []),
       ...(thermal ? [row.mixed_K ?? '', row.backflow] : []),
+      ...(hasHeat ? [heatRate(row) ?? '', heatUnit, reference ?? '', capacity] : []),
       ...speciesList.flatMap(key => [readings(row, key)?.advective ?? '', molarUnit,
         readings(row, key)?.mixed_mol_m3 ?? '']),
       ...(species && !thermal ? [row.backflow] : []),
@@ -4773,7 +4785,8 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
               {onSectionHistory && <td><button type="button" aria-label={`Plot history for ${rowName(row)}`}
                 onClick={() => onSectionHistory({
                   title: `Flow history · ${rowName(row)}`, evaluateOnOpen: true,
-                  spec: { kind: 'section-port', source: { run, revision, artifact }, boundary: row.boundary, quantity: 'flow' },
+                  spec: { kind: 'section-port', source: { run, revision, artifact }, boundary: row.boundary, quantity: 'flow',
+                    reference_temperature_K: hasHeat ? reference : undefined },
                 })}>Plot</button></td>}
             </tr>
           ))}</tbody>
@@ -4781,6 +4794,10 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
       </div>
       {(species || thermal) && <>
         <h4>{thermal ? 'Flow-weighted temperature' : 'Species carried by the flow'}</h4>
+        {hasHeat && <EngineeringField label="Heat reference temperature" hint="K">
+          <input type="number" min="0" step="any" value={referenceText}
+            onChange={event => changeReference(event.target.value)} />
+        </EngineeringField>}
         {speciesList.length > 1 && <EngineeringField label="Species">
           <select value={selected} onChange={event => selectSpecies(event.target.value as PortSpecies)}>
             {speciesList.map(key => <option key={key}>{key}</option>)}
@@ -4788,18 +4805,24 @@ function FlowBalance({ report, transient, time, run, revision, artifact, onAnaly
         </EngineeringField>}
         <div className="scientificTable portTable" tabIndex={0} role="region" aria-label={thermal ? 'Mixed temperature' : 'Advective species transport'}>
           <table>
-            <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate <span>({molarUnit})</span></th>}<th scope="col">Mixed <span>({thermal ? 'K' : 'mol/m³'})</span></th></tr></thead>
+            <thead><tr><th scope="col">Boundary</th>{species && <th scope="col">Rate <span>({molarUnit})</span></th>}
+              <th scope="col">Mixed <span>({thermal ? 'K' : 'mol/m³'})</span></th>
+              {hasHeat && <th scope="col">Advected heat <span>({heatUnit})</span></th>}</tr></thead>
             <tbody>{visible.map(row => (
               <tr key={row.boundary}>
                 <th scope="row" title={rowName(row)}>{row.label ? row.boundary + ' · ' + row.label : 'Boundary ' + row.boundary}</th>
                 {selected && <td>{readings(row, selected)?.advective.toPrecision(5)}</td>}
                 <td>{row.backflow ? 'Two-way' : (row.mixed_K ?? (selected && readings(row, selected)?.mixed_mol_m3))?.toPrecision(6) ?? '—'}</td>
+                {hasHeat && <td>{heatRate(row)?.toPrecision(6) ?? '—'}</td>}
               </tr>
             ))}</tbody>
           </table>
         </div>
         <p>{thermal ? 'Temperature weighted by volume flow. This gives the mixing temperature for constant density and heat capacity.'
             : 'Outward molar rate from advection alone. Concentration weighted by volume flow.'} Mixed values are omitted for negligible or two-way flow.</p>
+        {hasHeat && reference !== undefined && <PropertyFacts rows={[
+          ['Net outward advected heat', report.boundaries.reduce((sum, row) => sum + (heatRate(row) ?? 0), 0).toPrecision(6) + ' ' + heatUnit],
+        ]} />}
       </>}
       {report.boundaries.length > 1 && (
         <details className="engineering-form">

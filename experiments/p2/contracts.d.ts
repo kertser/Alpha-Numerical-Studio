@@ -1434,7 +1434,9 @@ export type Kind21 = "acoustic-power";
 export type Quantity7 = "active" | "reactive" | "absorption";
 export type Boundary2 = number;
 export type Kind22 = "section-port";
-export type Quantity8 = "flow" | "pressure" | "temperature" | "advective-c" | "advective-c2" | "mixed-c" | "mixed-c2";
+export type Quantity8 =
+  "flow" | "pressure" | "temperature" | "heat" | "advective-c" | "advective-c2" | "mixed-c" | "mixed-c2";
+export type ReferenceTemperatureK = number | null;
 export type Version57 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
@@ -3020,6 +3022,7 @@ export interface SectionPortAnalysis {
   kind: Kind22;
   plot_scale?: ProfilePlotScale | null;
   quantity: Quantity8;
+  reference_temperature_K?: ReferenceTemperatureK;
   source: AnalysisRun;
 }
 export interface SaveAnalysis {

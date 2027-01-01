@@ -27,7 +27,7 @@ import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
 import { describe, reading, ProfileChart, XYChart } from './ScientificChart'
-import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
+import { profileLabel, profileQuantity, caseTitle, type SweepCase, exportAnalysis, lineSummary, resultTable, sectionIntegralUnit, type AnalysisReport, type AnalysisSpec, type SavedAnalysis,
   type ProfileOverlayReport, type SeriesReport, type StreamlineReport } from './analysisReport'
 import { fieldTitle, type FieldSource, type ParticlePath, type StreamlineOverlay } from './scene'
 import { PolarResponse, PolarProfile } from './PolarResponse'
@@ -800,7 +800,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
-                  input.spec.kind === 'section-port' ? <SectionPortForm spec={input.spec} change={change}
+                  input.spec.kind === 'section-port' ? <SectionPortForm key={input.spec.source.run + ':' + input.spec.boundary}
+                    spec={input.spec} change={change}
                     port={report?.kind === 'series' ? report.section_port : undefined} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'particle-trace' ? <>
@@ -1004,19 +1005,30 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
 function SectionPortForm({ spec, change, port }: {
   spec: SectionPortAnalysis; change: (spec: SectionPortAnalysis) => void; port?: SeriesReport['section_port']
 }) {
-  const species = port?.species ?? (['c', 'c2'] as const).filter(key => spec.quantity.endsWith('-' + key))
-  return <EngineeringField label="Quantity" hint={`Boundary ${spec.boundary}`}>
-    <select value={spec.quantity} onChange={event =>
-      change({ ...spec, quantity: event.target.value as SectionPortAnalysis['quantity'] })}>
-      <option value="flow">Outward flow</option>
-      <option value="pressure">Mean pressure</option>
-      {(port?.thermal || spec.quantity === 'temperature') && <option value="temperature">Mixed temperature</option>}
-      {species.map(key => <optgroup key={key} label={`Species ${key}`}>
-        <option value={`advective-${key}`}>Advective rate · {key}</option>
-        <option value={`mixed-${key}`}>Mixed concentration · {key}</option>
-      </optgroup>)}
-    </select>
-  </EngineeringField>
+  const [archived, setArchived] = useState(port)
+  useEffect(() => { if (port) setArchived(port) }, [port])
+  const options = port ?? archived
+  const species = options?.species ?? (['c', 'c2'] as const).filter(key => spec.quantity.endsWith('-' + key))
+  return <>
+    <EngineeringField label="Quantity" hint={`Boundary ${spec.boundary}`}>
+      <select value={spec.quantity} onChange={event =>
+        change({ ...spec, quantity: event.target.value as SectionPortAnalysis['quantity'] })}>
+        <option value="flow">Outward flow</option>
+        <option value="pressure">Mean pressure</option>
+        {(options?.thermal || spec.quantity === 'temperature') && <option value="temperature">Mixed temperature</option>}
+        {(options?.heat_available || spec.quantity === 'heat') && <option value="heat">Heat carried by flow</option>}
+        {species.map(key => <optgroup key={key} label={`Species ${key}`}>
+          <option value={`advective-${key}`}>Advective rate · {key}</option>
+          <option value={`mixed-${key}`}>Mixed concentration · {key}</option>
+        </optgroup>)}
+      </select>
+    </EngineeringField>
+    {spec.quantity === 'heat' && <EngineeringField label="Heat reference temperature" hint="K">
+      <input type="number" min="0" step="any" placeholder="300" value={spec.reference_temperature_K ?? ''}
+        onChange={event => change({ ...spec, reference_temperature_K: Number.isFinite(event.target.valueAsNumber)
+          ? event.target.valueAsNumber : undefined })} />
+    </EngineeringField>}
+  </>
 }
 
 function AcousticPowerForm({ spec, change }: { spec: AcousticPowerAnalysis; change: (spec: AcousticPowerAnalysis) => void }) {
@@ -1778,7 +1790,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? unit.replace('/s', '').replace('/(m·s)', '/m') : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

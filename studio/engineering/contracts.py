@@ -996,7 +996,8 @@ class SectionPortAnalysis(Record):
     kind: Literal["section-port"]
     source: AnalysisRun
     boundary: Annotated[int, Field(gt=0)]
-    quantity: Literal["flow", "pressure", "temperature", "advective-c", "advective-c2", "mixed-c", "mixed-c2"]
+    quantity: Literal["flow", "pressure", "temperature", "heat", "advective-c", "advective-c2", "mixed-c", "mixed-c2"]
+    reference_temperature_K: Annotated[Number, Field(ge=0)] | None = None
     plot_scale: ProfilePlotScale | None = None
 
 
