@@ -1070,8 +1070,11 @@ def dissolved_species(model):
 
 
 def supports_species_conversion(model):
-    return (not model.component.child("definitions").child("dg.pnmv") and
-            [ph.kind for ph in builder.physics_nodes(model)] == ["physics.tds", "physics.tds"])
+    if model.component.child("definitions").child("dg.pnmv"):
+        return False
+    interfaces = sorted(ph.kind for ph in builder.physics_nodes(model))
+    return (interfaces == ["physics.tds", "physics.tds"] or
+            interfaces == ["physics.spf", "physics.tds", "physics.tds"] and supports_shared_species_flow(model))
 
 
 def supports_shared_species_flow(model):
@@ -3357,7 +3360,7 @@ def issues(state, model, refs=None):
         scheme = "flow_supg" if flow else "supg"
         conversions = [node for ph in species for node in tds_conversions(ph)]
         if conversions and (not supports_species_conversion(model) or len(conversions) != 1):
-            issue("Use one conversion with two dissolved species, prescribed velocities and a fixed mesh.",
+            issue("Use one conversion on a fixed mesh with two dissolved species and prescribed velocity or Elmer laminar or Stokes flow.",
                   "species-conversion-scope", node=conversions[0])
         if flow and not supports_shared_species_flow(model):
             issue("Use Elmer laminar or Stokes flow on a fixed mesh to transport both species.",
@@ -3375,7 +3378,7 @@ def issues(state, model, refs=None):
                     n.kind == "tds.reac" and n is not conversions[0] for n in active_inputs):
                 issue("Keep one reaction on the receiving species while conversion is active.",
                       "species-conversion-source-conflict", node=conversions[0])
-            expected = "galerkin" if tds_consumed_by_conversion(ph) else scheme
+            expected = scheme.removesuffix("supg") + "galerkin" if tds_consumed_by_conversion(ph) else scheme
             if not transport.meta.get("configured") or variant_of(transport) != expected:
                 velocity = "the computed flow" if flow else "a prescribed velocity"
                 issue(f"Set the diffusivity and {velocity} for {ph.label}.",

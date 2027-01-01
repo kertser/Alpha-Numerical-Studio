@@ -662,6 +662,20 @@ def record_revolved_species_conversion(rows):
                               "velocity. Results conserves and displays full-revolution molar amounts and rates.")
 
 
+def record_computed_species_conversion(rows):
+    for key in ("node:physics.tds", "node:tds.reac", "feature:tds.reac", "node:physics.spf", "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_species.py::test_computed_flow_carries_converting_species"
+        row["interaction"] += (" and experiments/p3d/design-review/computed-conversion-input.png "
+                               "and computed-conversion-history.png")
+        row["limitation"] = row["limitation"].replace(
+            "Moving domains, flow coupling and nonlinear reaction networks remain open.",
+            "Moving domains and nonlinear reaction networks remain open.")
+        row["limitation"] += (" A fixed Elmer laminar or Stokes flow advects the precursor and product. "
+                              "Stationary plug profiles qualify planar, meridional and spatial cases. "
+                              "The annular BDF2 profiles use the original mesh and integrate full-revolution amounts.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3439,6 +3453,7 @@ def inventory(main, extended, baseline):
     record_vented_source_cavity_lesson(ledger["rows"])
     record_acoustic_source_spectra(ledger["rows"])
     record_revolved_species_conversion(ledger["rows"])
+    record_computed_species_conversion(ledger["rows"])
     return ledger
 
 

@@ -734,3 +734,114 @@ def test_revolved_species_conversion(tmp_path):
             assert [sample['precursor_sha256'], sample['product_sha256']] == [field['hash'] for field in frame['fields']]
         assert final['samples'][-1]['precursor'] == pytest.approx(2.*volume*np.exp(-rate), rel=.0004)
         print('revolved conversion at 1 s', final['samples'][-1])
+
+
+@pytest.mark.parametrize('dimension', ['2D', '2Daxi', '3D'])
+def test_computed_flow_carries_converting_species(tmp_path, dimension):
+    revolved = dimension == '2Daxi'
+    axial = 1 if revolved else 0
+    velocity, diffusivity, length, decay = .002, 4e-5, .04, .8
+    with Service.blank(tmp_path/'reacting-channel') as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        a.interface('spf')
+        a.interface('tds')
+        a.interface('stationary')
+        a.edit('interface', kind='tds', second_species=True)
+        if revolved:
+            a.insert('rectangle', x='2.5[mm]', w='10[mm]', h='40[mm]')
+        elif dimension == '2D':
+            a.insert('rectangle', w='40[mm]', h='10[mm]')
+        else:
+            a.insert('block', w='40[mm]', d='10[mm]', h='10[mm]')
+        a.prepare()
+        a.assign('material', [1], rho='1000', mu='.01')
+        initial = dict(ux='0' if revolved else '.002', uy='.002' if revolved else '0', p0='1')
+        if dimension == '3D':
+            initial['uz'] = '0'
+        a.assign('spf.init', **initial)
+        faces = a.shape['entities']['boundary']
+        inlet, outlet = [next(face['number'] for face in faces
+                              if np.allclose(face['bounds'][axial::3], x, atol=1e-9))
+                         for x in (0., length)]
+        a.assign('spf.inlet', [inlet], U0='.002')
+        a.assign('spf.outlet', [outlet], p0='1[Pa]')
+        walls = [face['number'] for face in faces if face['number'] not in (inlet, outlet)]
+        a.edit('assign', kind='spf.wall', build=a.shape['build'], numbers=walls, variant='slip')
+        first, second = (item['node'] for item in a.science()['species'])
+
+        def assign(owner, kind, *, variant=None, numbers=(), **fields):
+            return a.edit('assign', kind=kind, build=a.shape['build'], species_interface=owner,
+                          fields=fields, variant=variant, numbers=list(numbers))
+
+        for owner, feed, exit_value, initial in ((first, 2., .5, .6), (second, .4, .1, .2)):
+            assign(owner, 'tds.tp', variant='flow_supg', D='4e-5[m^2/s]')
+            assign(owner, 'tds.conc', numbers=[inlet], c0=str(feed))
+            assign(owner, 'tds.conc', numbers=[outlet], c0=str(exit_value))
+            assign(owner, 'tds.init', c0=str(initial))
+        assign(second, 'tds.reac', variant='conversion', numbers=[1], k='0.8[1/s]')
+        a.size('2.5[mm]' if dimension == '3D' else '1[mm]')
+        view = a.science()
+        assert [row['transport'] for row in view['species']] == ['flow_galerkin', 'flow_supg']
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+
+        def reference(x, t=None):
+            adv = velocity/(2*diffusivity)
+            alpha = np.sqrt(adv**2+decay/diffusivity)
+
+            def steady(y):
+                profile = 2.*np.sinh(alpha*(length-y))+.5*np.exp(-adv*length)*np.sinh(alpha*y)
+                return np.exp(adv*y)*profile/np.sinh(alpha*length)
+
+            c = steady(x)
+            total = channel_reference(x, t, .8, 2.4, .6, diffusivity, velocity, length)
+            if t is not None:
+                points = np.linspace(0, length, 2049)
+                modes = np.pi*np.arange(1, 65)/length
+                weights = 2/length*np.trapezoid(
+                    (.6-steady(points))*np.exp(-adv*points)*np.sin(modes[:, None]*points), points, axis=1)
+                decay_factor = np.exp(-(diffusivity*(modes**2+adv**2)+decay)*t)
+                c += np.exp(adv*x)*((weights*decay_factor) @ np.sin(modes[:, None]*x))
+            return c, total - c
+
+        def verify(job, frame=None):
+            result = job['result']
+            output = result if frame is None else result['series'][frame]
+            time = output['source']['quantity'].get('time_s')
+            records = {row['name']: row for row in output['fields']}
+            sample = result['species_conversion']['samples'][frame if frame is not None else 0]
+            assert sample['rate'] == pytest.approx(decay*sample['precursor'])
+            assert [sample['precursor_sha256'], sample['product_sha256']] == [
+                records[name]['hash'] for name in ('concentration', 'concentration_c2')]
+            if revolved:
+                field = 'y'
+                assert result['species_conversion']['revolved']
+                start, end = [.0075, 0., 0.], [.0075, length, 0.]
+            else:
+                field = 'x'
+                z = .005 if dimension == '3D' else 0.
+                start, end = [0., .005, z], [length, .005, z]
+            assert output['statistics']['velocity'][field]['minimum'] == pytest.approx(velocity, abs=1e-8)
+            for i, name in enumerate(('concentration','concentration_c2')):
+                record = records[name]
+                source = dict(run=job['run'], revision=job['revision'], artifact=result['source']['artifact'],
+                              frame=frame, mesh=record['mesh'], checksum=record['hash'], field=name,
+                              name=name, derived=False)
+                response = a.call('evaluate-analysis', spec=dict(kind='profile',source=source, count=33,
+                                  start_m=start, end_m=end))
+                points = response['primary']['samples']
+                values = np.array([point['value'] for point in points])
+                expected = reference(np.array([point['distance_m'] for point in points]), time)[i]
+                print(dimension, time, name, max(abs(values-expected)))
+                np.testing.assert_allclose(values, expected, atol=.004, rtol=0)
+
+        stationary = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        verify(stationary)
+        if revolved:
+            a.edit('change-study', study=view['study'], kind='time')
+            a.edit('configure-time', study=view['study'], interval='2[s]', outputs=2, substeps=20, bdf='2')
+            timed = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+            assert timed['result']['source']['mesh_hash'] == stationary['result']['source']['mesh_hash']
+            for frame in range(2):
+                verify(timed, frame)
