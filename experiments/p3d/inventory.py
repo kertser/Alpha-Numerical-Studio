@@ -696,6 +696,17 @@ def record_pde_diffusion_history(rows):
                               "are retained in CSV and linked to the original field.")
 
 
+def record_pde_time_tables(rows):
+    for key in ("node:pde.cfeq", "node:pde.dir", "feature:pde.dir", "node:pde.flux", "feature:pde.flux",
+                "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_pde.py::test_scalar_pde_time_tables_in_annulus"
+        row["interaction"] += " and experiments/p3d/design-review/scheduled-pde-input.png and scheduled-pde-result.png"
+        row["limitation"] += (" Volume source, prescribed scalar, inward flux and Robin transfer admit independent "
+                              "time tables covering the study. The native annulus verifies source and boundary budgets "
+                              "and retains the submitted tables with their SI units and checksums.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3476,6 +3487,7 @@ def inventory(main, extended, baseline):
     record_computed_species_conversion(ledger["rows"])
     record_transient_pde_diffusion(ledger["rows"])
     record_pde_diffusion_history(ledger["rows"])
+    record_pde_time_tables(ledger["rows"])
     return ledger
 
 

@@ -445,6 +445,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     schedules.append(dict(report, checksum=digest(report)))
             if schedules:
                 extra[channel] = schedules
+        if route == "pde":
+            pde = model.component.child("physics.pde")
+            tables = science.pde_time_tables(pde, intent["inputs"], mesh.bulk)
+            schedules = [dict(label=node.label, field=science.TIME_TABLE_FIELDS[node.kind, key],
+                              level=node.selection.level, entities=entities, table=law["dependencies"][0],
+                              unit=law["unit"], samples=law["samples"])
+                         for node, key, law, entities in tables]
+            if schedules:
+                extra["pde_schedules"] = [dict(report, checksum=digest(report)) for report in schedules]
     if route or timed:
         from studio.core.results import Solution
         sol = Solution(str(path))

@@ -34,6 +34,10 @@ TIME_TABLE_FIELDS = {
     ("tds.conc", "c0"): "Prescribed concentration",
     ("tds.flux", "N0"): "Inward molar flux",
     ("tds.reac", "R0"): "Volumetric molar source",
+    ("pde.cfeq", "f"): "Volume source",
+    ("pde.dir", "r"): "Prescribed scalar value",
+    ("pde.flux", "g"): "Inward diffusive flux",
+    ("pde.flux", "q"): "Boundary transfer coefficient",
     ("solid.disp", "ux"): "Prescribed X displacement",
     ("solid.disp", "uy"): "Prescribed Y displacement",
     ("solid.disp", "uz"): "Prescribed Z displacement",
@@ -2396,7 +2400,7 @@ def time_table(model, expression, kind, key, unit, env):
         return None
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
-    category = {"ht": "thermal", "tds": "species", "solid": "structural"}[kind.split(".", 1)[0]]
+    category = {"ht": "thermal", "tds": "species", "pde": "pde", "solid": "structural"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
@@ -2406,6 +2410,8 @@ def time_table(model, expression, kind, key, unit, env):
         require(0 <= min(values) <= max(values) <= 1, "range", field=key)
     if kind == "tds.conc":
         require(min(values) >= 0, "negative-concentration", field=key)
+    if (kind, key) == ("pde.flux", "q"):
+        require(min(values) >= 0, "range", field=key)
     return dict(unit=unit, variable="t", samples=[[time, value] for time, value in zip(times, values, strict=True)],
                 dependencies=[call[1]])
 
@@ -2413,6 +2419,24 @@ def time_table(model, expression, kind, key, unit, env):
 def time_tables(interface, facts):
     return [(node, key, law) for node in interface.children if node.enabled
             for key, law in facts.get(node.tag, {}).items() if law.get("variable") == "t"]
+
+
+def pde_coefficient_domains(interface, domains):
+    return {domain_id: node for node in interface.children if node.kind == "pde.cfeq" and node.enabled
+            for domain_id in node.selection.resolve(domains)}
+
+
+def pde_time_tables(interface, facts, domains):
+    coefficients = pde_coefficient_domains(interface, domains)
+    schedules = []
+    for node, key, law in time_tables(interface, facts):
+        if node.kind == "pde.cfeq":
+            entities = sorted(domain_id for domain_id, equation in coefficients.items() if equation is node)
+        else:
+            entities = list(node.selection.entities)
+        if entities:
+            schedules.append((node, key, law, entities))
+    return schedules
 
 
 def check_time_coverage(tables, end, category, issue):
@@ -2582,7 +2606,8 @@ def bind_constants(model, facts):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if (n.kind.startswith("pde.") or n.kind in ("acpr.swr", "acpr.src")) and n.meta.get("configured"):
             for key in expressions(n):
-                n.props[key] = format(facts[n.tag][key]["si"], ".17g")
+                if "si" in (value := facts[n.tag][key]):
+                    n.props[key] = format(value["si"], ".17g")
         if n.kind == "tds.esc" and n.meta.get("assignment"):
             surface = paired_surface(model.component, n)
             require(surface is not None, "missing-electrode")
@@ -3344,8 +3369,12 @@ def issues(state, model, refs=None):
         default = next((node for node in equations if variant_of(node) == "background"), None)
         if not default or not default.meta.get("configured"):
             problems.append("Set the default coefficients in Coefficient Form PDE.")
+        values = evaluate(model)
+        domains = [row["number"] for row in scope["entities"]["domain"]]
+        tables = pde_time_tables(comp.child("physics.pde"), values, domains)
+        end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
+        check_time_coverage([(node, key, law) for node, key, law, _ in tables], end, "pde", issue)
         if transient:
-            values = evaluate(model)
             for node in equations:
                 if node.tag in values and values[node.tag]["da"]["si"] <= 0:
                     issue("Set a positive time derivative coefficient for a transient study.",

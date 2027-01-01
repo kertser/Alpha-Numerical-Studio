@@ -7,13 +7,12 @@ from .contracts import require
 
 
 def prepare(sol, model, intent):
+    from .science import pde_coefficient_domains
+
     inputs = intent["inputs"]
-    equations = [node for node in model.component.child("physics.pde").children
-                 if node.kind == "pde.cfeq" and node.enabled and node.tag in inputs]
-    coefficients = {}
-    for equation in equations:
-        for domain_id in equation.selection.resolve(sol.topo.bulk):
-            coefficients[domain_id] = inputs[equation.tag]["c"]["si"]
+    scopes = pde_coefficient_domains(model.component.child("physics.pde"), sol.topo.bulk)
+    coefficients = {domain_id: inputs[equation.tag]["c"]["si"] for domain_id, equation in scopes.items()
+                    if equation.tag in inputs}
     if set(coefficients) != set(sol.topo.bulk):
         return None
     laws = {domain_id: ("constant", coefficient) for domain_id, coefficient in coefficients.items()}

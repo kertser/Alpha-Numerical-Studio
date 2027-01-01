@@ -265,3 +265,90 @@ def test_transient_diffusive_flux_matches_axial_diffusion(tmp_path, dimension):
             print(dimension, time, numeric, [inlet, outlet])
             np.testing.assert_allclose(numeric, [inlet, outlet], rtol=.035, atol=1e-10)
             assert max(abs(rate) for side, rate in rates.items() if side not in ports) < abs(inlet)*.006
+
+
+def test_scalar_pde_time_tables_in_annulus(tmp_path):
+    from studio.engineering.contracts import digest
+    from studio.engineering.quadrature import nodal_weights
+
+    inner, outer, height, dt = .01, .02, .01, .02
+    volume = np.pi*(outer**2-inner**2)*height
+    area = 2*np.pi*outer*height
+    with Service.blank(tmp_path/'scheduled-pde') as service:
+        a = Author(service)
+        a.edit('component', dimension='2Daxi')
+        a.insert('rectangle', x='10[mm]', w='10[mm]', h='10[mm]')
+        a.prepare()
+        a.interface('pde')
+        a.interface('time')
+        study = a.science()['study']
+        edges = a.shape['entities']['boundary']
+        inner_edge, outer_edge = [next(row['number'] for row in edges
+                                      if np.allclose(row['bounds'][::3], radius, atol=1e-9))
+                                  for radius in (inner, outer)]
+
+        def define(name, unit, samples):
+            a.edit('define', kind='func.interp', name=name, argument='time', argument_unit='s',
+                   output_unit=unit, table=[dict(x=f'{time:.4g}[s]', y=f'{value:.12g}[{unit}]')
+                                            for time, value in samples])
+
+        define('bodyRamp', '1/s', [(0, 0), (.4, 1)])
+        define('inwardRamp', 'm/s', [(0, 0), (.4, .002)])
+        coefficients = dict(c='1e-3[m^2/s]', a='0', f='bodyRamp(t)', da='2', bx='0', by='0')
+        a.assign('pde.cfeq', **coefficients)
+        natural = a.assign('pde.flux', [outer_edge], g='inwardRamp(t)', q='0')
+        a.assign('pde.init', u0='0')
+        a.size('1.4[mm]')
+        a.edit('configure-time', study=study, interval='0.125[s]', outputs=4, substeps=5, bdf='2')
+        rejected = a.science()
+        assert sum('covers 0 to 0.5 s' in item for item in rejected['diagnostics']) == 2
+        a.edit('configure-time', study=study, interval='0.1[s]', outputs=4, substeps=5, bdf='2')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+
+        def run():
+            job = run_job(a, 'compute', study=study, mesh=mesh['run'])
+            result = job['result']
+            for schedule in result['pde_schedules']:
+                assert schedule['checksum'] == digest({key:value for key,value in schedule.items() if key!='checksum'})
+            source = result['source']
+            blob = service.artifact(dict(version=1,project=service.project,run=job['run'],artifact=source['artifact']))
+            return source, blob, {law['table']:law for law in result['pde_schedules']}
+
+        source, blob, schedules = run()
+        assert schedules['bodyRamp']['entities'] == [1] and schedules['bodyRamp']['unit'] == '1/s'
+        assert schedules['inwardRamp']['entities'] == [outer_edge] and schedules['inwardRamp']['unit'] == 'm/s'
+
+        def integrated_forcing(t):
+            return (volume + .002*area)*t/.4/2
+
+        exact = [0., dt*integrated_forcing(dt)]
+        for step in range(2, 21):
+            t = step*dt
+            exact.append((4*exact[-1]-exact[-2]+2*dt*integrated_forcing(t))/3)
+        with solution_archive(blob, source) as sol:
+            weights, measured = nodal_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[1], True)
+            assert measured == pytest.approx(volume)
+            integrals = [float(weights @ sol.arrays(frame)['u']) for frame in range(4)]
+            print('integrated source and inward flux', integrals)
+            np.testing.assert_allclose(integrals, exact[5::5], rtol=0., atol=1e-10)
+
+        define('prescribedRamp', '1', [(0, 0), (.4, .2)])
+        define('transferRamp', 'm/s', [(0, .005), (.4, .01)])
+        # The polynomial product is sampled at every solver time, where the
+        # prescribed inward flux is exactly q(t)*u(t).
+        define('balancedFlux', 'm/s', [(step*dt, .5*step*dt*(.005+.0125*step*dt)) for step in range(21)])
+        a.assign('pde.cfeq', **dict(coefficients, f='1[1/s]'))
+        a.assign('pde.dir', [inner_edge], r='prescribedRamp(t)')
+        a.assign('pde.flux', [outer_edge], node=natural, g='balancedFlux(t)', q='transferRamp(t)')
+        other, blob, schedules = run()
+        assert other['mesh_hash'] == source['mesh_hash']
+        assert schedules['prescribedRamp']['entities'] == [inner_edge]
+        assert schedules['transferRamp']['samples'][-1] == [.4, .01]
+        with solution_archive(blob, other) as sol:
+            for index, frame in enumerate(sol.frames):
+                exact_u = .5*frame.value
+                observed = sol.arrays(index)['u']
+                print('prescribed value and balanced Robin flux', frame.value, np.max(abs(observed-exact_u)))
+                np.testing.assert_allclose(observed, exact_u, atol=2e-7, rtol=0.)

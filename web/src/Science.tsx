@@ -445,6 +445,7 @@ export type Job = {
     }
     heat_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
+    pde_schedules?: SubmittedSchedule[]
     species_conversion?: SpeciesConversionReport
     pde_diffusion?: PdeDiffusionReport
     load_schedules?: SubmittedSchedule[]
@@ -958,7 +959,7 @@ export function Science({
   function timeSchedule(kind: string, key: string, unit: string) {
     const structuralSchedule = kind === 'solid.bload' || kind === 'solid.bodyload' || kind === 'solid.disp'
     if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
-      'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key))
+      'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0', 'pde.cfeq/f', 'pde.dir/r', 'pde.flux/g', 'pde.flux/q'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
@@ -3804,6 +3805,8 @@ export function Science({
                       artifact={result.source?.artifact} format={format} />
                     {result.species_conversion && result.source && <SpeciesConversion report={result.species_conversion}
                       source={result.source} anchor={resultAnchor + '-conversion'} frame={frame} show={showSample} />}
+                    <SubmittedSchedules title="Submitted scalar PDE schedules" kind="pde" schedules={result.pde_schedules}
+                      artifact={result.source?.artifact} format={format} />
                     {result.pde_diffusion && result.source && <PdeDiffusion report={result.pde_diffusion}
                       source={result.source} anchor={resultAnchor + '-pde-diffusion'} key={result.source.run}
                       plot={inResults && series && series.length > 1 && series.every(output => output.pde_diffusion)
@@ -4262,7 +4265,7 @@ function includeKnots(plot: Plot, knots?: Plot): Plot {
 }
 
 function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
-  title: string; kind: 'heat' | 'species' | 'load'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
+  title: string; kind: 'heat' | 'species' | 'load' | 'pde'; schedules?: SubmittedSchedule[]; artifact?: string; format: Props['format']
 }) {
   if (!schedules?.length) return null
   return <PropertySection title={title}>
