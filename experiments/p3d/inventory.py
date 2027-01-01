@@ -1392,6 +1392,15 @@ def record_step_thermoelastic_reactions(rows):
                               "Cartesian displacements. The CSV binds the nodal-load checksum to the source.")
 
 
+def record_support_moments(rows):
+    for key in ("node:physics.solid", "node:solid.fixed", "node:solid.disp", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_linear_elasticity_on_imported_step_domains"
+        row["interaction"] += " and experiments/p3d/design-review/step-support-moments.png"
+        row["limitation"] += (" Stationary 3D Cartesian support moments use native nodal reactions in undeformed coordinates, "
+                              "with an editable origin. Existing eligible archives use the original constraint assignments.")
+
+
 def record_interpolated_temperature(rows):
     for key in ("node:ht.init", "node:study.time"):
         row = rows[key]
@@ -2902,6 +2911,7 @@ def inventory(main, extended, baseline):
     record_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
+    record_support_moments(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
     record_step_conjugate_geometry(ledger["rows"])
     record_thermoviscous_flow(ledger["rows"])

@@ -29,18 +29,53 @@ def support_reactions(sol, solid):
         constraints.append((node, faces, ids, axes))
     if not constraints:
         return
+    xyz = sol.topo.nodes*sol.scale
+
+    def resultant_components(groups):
+        force = [None, None, None]
+        moment = np.zeros(3)
+        for axis, ids in enumerate(groups):
+            if len(ids):
+                values = loads[ids, axis]
+                force[axis] = float(values.sum())
+                moment += np.cross(values @ xyz[ids], np.eye(3)[axis])
+        return force, moment.tolist() if any(value is not None for value in force) else None
+
     rows = []
     for node, faces, ids, axes in constraints:
-        values = [None, None, None]
-        for i in axes:
-            exclusive = ids[counts[ids, i] == 1]
-            if len(exclusive):
-                values[i] = float(loads[exclusive, i].sum())
-        rows.append(dict(tag=node.tag, label=node.label, boundaries=faces, force_N=values))
-    shared = [float(loads[counts[:, i] > 1, i].sum()) if (counts[:, i] > 1).any() else None for i in range(3)]
+        force, moment = resultant_components([ids[counts[ids, i] == 1] if i in axes else [] for i in range(3)])
+        rows.append(dict(tag=node.tag, label=node.label, boundaries=faces, force_N=force, moment_N_m=moment))
+    shared, shared_moment = resultant_components([np.flatnonzero(counts[:, i] > 1) for i in range(3)])
     numbers = [value for row in rows for value in row["force_N"] if value is not None]
-    if np.isfinite(numbers + [value for value in shared if value is not None]).all():
-        return dict(values=rows, shared_N=shared, field="displacement loads", checksum=digest(loads.astype("<f8").tobytes()))
+    moments = [value for row in rows for value in (row["moment_N_m"] or ())]
+    if np.isfinite(numbers + [value for value in shared if value is not None] + moments + (shared_moment or [])).all():
+        return dict(values=rows, shared_N=shared, shared_moment_N_m=shared_moment, origin_m=[0., 0., 0.],
+                    field="displacement loads", checksum=digest(loads.astype("<f8").tobytes()))
+
+
+def archived_support_reactions(db, row, result, intent):
+    """Recover moments for older force-only archives from their submitted constraints."""
+    report = result.get("support_reactions")
+    if not report or "origin_m" in report or intent.get("sweep"):
+        return
+    from .domain import model_at
+    from .fields import solution_archive
+    from .storage import load
+
+    _, state = load(db, row["rev"])
+    if digest(state) != intent.get("input_hash"):
+        return
+    model = model_at(state)
+    solid = model.component.child("physics.solid")
+    if not solid:
+        return
+    with solution_archive(row["artifact"], result["source"]) as sol:
+        reactions = support_reactions(sol, solid)
+    if reactions is None or reactions["checksum"] != report["checksum"] or reactions["shared_N"] != report["shared_N"]:
+        return
+    forces = [{key: value for key, value in support.items() if key != "moment_N_m"} for support in reactions["values"]]
+    if forces == report["values"]:
+        return reactions
 
 
 def face_integral(xyz, bulk, faces, stresses, origin):

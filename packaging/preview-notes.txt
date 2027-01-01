@@ -1,3 +1,5 @@
+Inspect and export moments from native support reactions about an editable reference point in stationary 3D linear elasticity.
+
 See the result of each project in a Manager Trash batch, including confirmed actions, integrity refusals and unconfirmed workstation replies.
 
 Use a temperature-dependent viscosity table in Elmer nonisothermal laminar or Stokes flow. Inspect the evaluated temperature interval and plot the viscosity field from a single 3D fluid domain.

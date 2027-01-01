@@ -257,10 +257,13 @@ type ElectricalBalanceReport = {
   domains: { domain: number; integral: number; net_outward: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
 }
+type ReactionVector = [number, number, number]
 type ReactionForce = [number | null, number | null, number | null]
 type SupportReactionsReport = {
-  values: { tag: string; label: string; boundaries: number[]; force_N: ReactionForce }[]
+  values: { tag: string; label: string; boundaries: number[]; force_N: ReactionForce; moment_N_m?: ReactionVector | null }[]
   shared_N: ReactionForce
+  shared_moment_N_m?: ReactionVector | null
+  origin_m?: ReactionVector
   field: string
   checksum: string
 }
@@ -3571,7 +3574,7 @@ export function Science({
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.electrical_balance && <ElectricalBalance key={job.run} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
-                    {result.support_reactions && <SupportReactions report={result.support_reactions}
+                    {result.support_reactions && <SupportReactions key={job.run} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
@@ -4208,34 +4211,76 @@ function ThermalContacts({ contacts, run, revision, source, format }: {
 function SupportReactions({ report, run, revision, source }: {
   report: SupportReactionsReport; run: string; revision: number; source: FieldSource
 }) {
+  const [quantity, selectQuantity] = useState<'force' | 'moment'>('force')
+  const base = report.origin_m
+  const [origin, setOrigin] = useState<ReactionVector>(base ?? [0, 0, 0])
+  const [draft, setDraft] = useState(() => origin.map(String))
+  const axes = ['X', 'Y', 'Z']
+  const parsed = draft.map(Number) as ReactionVector
+  const valid = draft.every((value, i) => value.trim() && Number.isFinite(parsed[i]))
+  const moment = quantity === 'moment' && !!base
   const rows = report.shared_N.some(value => value !== null)
-    ? [...report.values, { tag: '', label: 'Shared constrained nodes', boundaries: [], force_N: report.shared_N }]
+    ? [...report.values, { tag: '', label: 'Shared constrained nodes', boundaries: [], force_N: report.shared_N,
+      moment_N_m: report.shared_moment_N_m }]
     : report.values
+
+  function momentAtOrigin(row: (typeof rows)[number]): ReactionForce {
+    if (!base || !row.moment_N_m) return [null, null, null]
+    const [x, y, z] = origin.map((value, i) => value - base[i])
+    const [fx, fy, fz] = row.force_N.map(value => value ?? 0)
+    const [mx, my, mz] = row.moment_N_m
+    const shifted = [mx - (y*fz - z*fy), my - (z*fx - x*fz), mz - (x*fy - y*fx)] as ReactionVector
+    return shifted.map(value => Number.isFinite(value) ? value : null) as ReactionForce
+  }
+
   function exportReactions() {
     const columns = ['run', 'revision', 'artifact', 'mesh_sha256', 'field', 'field_sha256',
       'support', 'label', 'boundaries', 'Fx_N', 'Fy_N', 'Fz_N']
+    if (base) columns.push('origin_x_m', 'origin_y_m', 'origin_z_m', 'Mx_N_m', 'My_N_m', 'Mz_N_m')
     const values = rows.map(row => [run, revision, source.artifact, source.mesh_hash, report.field,
-      report.checksum, row.tag, row.label, row.boundaries.join(' '), ...row.force_N.map(value => value ?? '')])
+      report.checksum, row.tag, row.label, row.boundaries.join(' '), ...row.force_N.map(value => value ?? ''),
+      ...(base ? [...origin, ...momentAtOrigin(row).map(value => value ?? '')] : [])])
     const csv = [columns, ...values].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), run + '-support-reactions.csv')
   }
+
   return <details>
     <summary>Support reactions</summary>
-    <p>Elmer nodal forces exerted by the supports on the model.
+    <p>Elmer nodal reactions exerted by the supports on the model.
       Shared constrained components are counted together.</p>
-    <div className="scientificTable portTable" tabIndex={0} role="region" aria-label="Support reaction forces in newtons">
+    {base && <div className="engineering-form">
+      <EngineeringField label="Reaction quantity">
+        <select value={quantity} onChange={event => selectQuantity(event.target.value === 'moment' ? 'moment' : 'force')}>
+          <option value="force">Force</option><option value="moment">Moment</option>
+        </select>
+      </EngineeringField>
+      {moment && <form className="engineering-form" aria-label="Moment reference" onSubmit={event => {
+        event.preventDefault()
+        if (valid) setOrigin(parsed)
+      }}>
+        <p>Reference origin (m) · {origin.map(describe).join(', ')}. Moments use the undeformed mesh.</p>
+        {axes.map((axis, i) => <EngineeringField key={axis} label={`Origin ${axis} (m)`}>
+          <input type="number" step="any" required value={draft[i]}
+            onChange={event => setDraft(draft.map((value, j) => j === i ? event.target.value : value))} />
+        </EngineeringField>)}
+        <button type="submit" disabled={!valid || origin.every((value, i) => value === parsed[i])}>Apply origin</button>
+      </form>}
+    </div>}
+    <div className="scientificTable portTable" tabIndex={0} role="region"
+      aria-label={moment ? 'Support reaction moments in newton metres' : 'Support reaction forces in newtons'}>
       <table>
-        <thead><tr><th scope="col">Support</th>{['X', 'Y', 'Z'].map(axis => <th key={axis} scope="col">{axis} (N)</th>)}</tr></thead>
+        <thead><tr><th scope="col">Support</th>{axes.map(axis => <th key={axis} scope="col">{axis} ({moment ? 'N·m' : 'N'})</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.tag || 'shared'}>
           <th scope="row">{row.label}
             {!!row.boundaries.length && <small> · {row.boundaries.join(', ')}</small>}</th>
-          {row.force_N.map((value, index) => <td key={index}>
+          {(moment ? momentAtOrigin(row) : row.force_N).map((value, index) => <td key={index}>
             {value === null ? <span aria-label="No separate reaction">—</span> : value.toPrecision(5)}</td>)}
         </tr>)}</tbody>
       </table>
     </div>
     <button type="button" onClick={exportReactions}>Export reactions (CSV)</button>
   </details>
+
 }
 
 function ElectricalBalance({ report, run, revision, artifact }: {

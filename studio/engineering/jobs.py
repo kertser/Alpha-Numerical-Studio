@@ -385,6 +385,12 @@ def read(db, run, head, op):
     if row["status"] == "completed":
         require(valid(row), "integrity")
         public["result"] = display_result(row) if op == "run" else decode(row["result"])
+        if op == "run" and public["result"].get("support_reactions"):
+            from .traction import archived_support_reactions
+
+            reaction = archived_support_reactions(db, row, public["result"], public["intent"])
+            if reaction:
+                public["result"]["support_reactions"] = reaction
     elif row["status"] == "failed":
         public["failure"] = decode(row["result"])
         if public["failure"].pop("repair", None):
