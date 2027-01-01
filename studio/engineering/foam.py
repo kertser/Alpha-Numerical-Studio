@@ -1,4 +1,5 @@
 """Supervised Foundation flow with separate native and display fields."""
+import gzip
 import io
 import math
 from pathlib import Path
@@ -8,7 +9,7 @@ import zipfile
 import numpy as np
 
 from studio.core import project
-from studio.core.backends.openfoam import blocks, case, dicts, walls
+from studio.core.backends.openfoam import blocks, case, dicts, vof, walls
 from studio.core.backends.openfoam.convert import _read_field
 from studio.core.backends.openfoam.dialect import RANS_MODELS
 from studio.core.backends.openfoam.install import discover_openfoam, WORKBENCH_FOUNDATION
@@ -72,10 +73,15 @@ def study_processes(study):
     return study.meta.get("foam_options", {}).get("processes") or 1
 
 
-def binding(version, processes=1, *, tetrahedral=False):
+def free_surface(study):
+    return (study.meta.get("foam_options", {}).get("free_surface") if study and study.get("backend") == "openfoam" else None)
+
+
+def binding(version, processes=1, *, tetrahedral=False, tank=False):
     inst, label = installation(version)
     inst = inst.snapshot()
-    health = foam_health(inst)
+    require(not tank or version == "14", "free-surface-foundation")
+    health = foam_health(inst, solver_module=f"lib{vof.MODULE}Solver.so" if tank else None)
     require(health["status"] == "ok", "openfoam-runtime-unavailable", detail=health.get("error"))
     try:
         paths = health["executables"]
@@ -123,7 +129,7 @@ def default_version(dimension, ras):
         return "13"
 
 
-def issues(model):
+def issues(model, scope):
     study = model.studies()[0]
     ph = model.component.child("physics.spf")
     steps = [n.kind for n in study.children if n.enabled and n.kind != "study.solvers"]
@@ -132,6 +138,23 @@ def issues(model):
         yield "Use a single stationary or time-dependent flow step."
         return
     ras = turbulence_settings(ph, study)
+    if tank := free_surface(study):
+        if dimension != "2D" or steps != ["study.time"] or study_version(study) != "14" or study_processes(study) != 1 or ras:
+            yield "Select time-dependent planar laminar flow on one Foundation 14 process for a free surface."
+        from studio.core.sif import cartesian_face
+        domains, edges = (scope["entities"][key] for key in ("domain", "boundary"))
+        if len(domains) != 1 or len(edges) != 4 or any(cartesian_face(e["bounds"], 2) is None for e in edges):
+            yield "Use one axis-aligned rectangular tank for the free-surface study."
+        else:
+            bounds = domains[0]["bounds"]
+            width, height = (bounds[axis+3]-bounds[axis] for axis in (0, 1))
+            if not 0 < tank["liquid_width"] <= width*(1+1e-10) or not 0 < tank["liquid_height"] < height:
+                yield "Set the initial liquid width and height inside the tank, with space for gas above the liquid."
+        if any(n.enabled and n.meta.get("assignment") and n.selection.level == "boundary"
+               and (n.kind != "spf.wall" or n.get("cond", "noslip") != "noslip") for n in ph.children):
+            yield "Use stationary no-slip walls on all edges for the closed free-surface tank."
+        if study.meta.get("particle") or study.meta.get("sweep", {}).get("axes"):
+            yield "Remove particle tracing and parameter sweeps before solving the free-surface tank."
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
         yield "Select OpenFOAM Foundation 14 for this turbulence model and dimension."
     if dimension == "3D" and ras and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic":
@@ -279,6 +302,75 @@ def native_cell_fields(output, count, density, turbulence, *, final=False):
     return data
 
 
+def tank_frames(sol, root, pm, intent, configuration, interval, cancel):
+    area = np.ptp(pm.points[pm.cells, :2], axis=1).prod(axis=1)
+    tank = vof.Tank(**configuration)
+    source = {k: intent[k] for k in ("project", "revision", "study", "run", "attempt", "input_hash")}
+    source["mesh_hash"] = digest((Path(sol.folder)/"mesh.npz").read_bytes())
+    series, history = [], []
+    native = Path(sol.folder)/"phase-fractions"
+    native.mkdir(exist_ok=True)
+
+    def read(time):
+        path = root/case.time_name(time)/vof.FRACTION
+        values = _read_field(str(path), 1, pm.n_cells)
+        require(np.isfinite(values).all() and values.min() >= -1e-7 and values.max() <= 1+1e-7,
+                "invalid-phase-fraction")
+        return path, values
+
+    def integral(time, path, values):
+        selected = area*values
+        total = float(selected.sum())
+        require(total > 0 and math.isfinite(total), "invalid-phase-fraction")
+        centroid = np.average(pm.cell_centres[:, :2], axis=0, weights=selected)
+        raw = path.read_bytes()
+        entry = f"liquid-{len(history):04d}.foam.gz"
+        (native/entry).write_bytes(gzip.compress(raw, mtime=0))
+        return dict(time_s=time, liquid_area_m2=total, centroid_m=centroid.tolist(),
+                    native_sha256=digest(raw), native_entry=f"phase-fractions/{entry}")
+
+    initial, fraction = read(0.)
+    require(np.allclose(fraction, vof.initial_fraction(pm, tank), rtol=0., atol=1e-10), "phase-initialization-mismatch")
+    history.append(integral(0., initial, fraction))
+    for index, frame in enumerate(sol.frames):
+        if cancel():
+            raise StudyCancelled()
+        require(math.isclose(frame.value, (index+1)*interval, rel_tol=1e-10), "frame-mismatch")
+        path, fraction = read(frame.value)
+        row = integral(frame.value, path, fraction)
+        require(math.isclose(row["liquid_area_m2"], history[0]["liquid_area_m2"], rel_tol=1e-3), "phase-volume-drift")
+        history.append(row)
+        arrays = {name: fields.field_record(sol, name, intent["component"], index, with_array=True)
+                  for name in ("liquid_fraction", "velocity", "pressure")}
+        record, display = arrays["liquid_fraction"]
+        statistics = {name: fields.summary(values, entry) for name, (entry, values) in arrays.items()}
+        extrema = statistics["liquid_fraction"]["liquid_fraction"]
+        require(np.min(display) >= 0. and np.max(display) <= 1., "invalid-phase-fraction")
+        quantity = dict(evidence.FIELD, field="liquid_fraction", unit="1", study="time", frame=index, time_s=frame.value)
+        series.append(dict(source=dict(source, quantity=quantity, field_hash=record["hash"]), statistics=statistics,
+                           fields=[entry for entry, _ in arrays.values()], values=None,
+                           projections={"liquid_fraction": {"liquid_fraction": dict(hash=record["hash"], derived=False,
+                               minimum=extrema["minimum"], maximum=extrema["maximum"])}}))
+    return series, dict(**configuration, samples=history, checksum=digest(history))
+
+
+def package_result(model, work, series, report, sol, count, *, trajectory=None, timed=False, tetrahedral=False):
+    archive = work/"result.esm"
+    project.save(model, str(archive), str(work))
+    blob = archive.read_bytes()
+    artifact = digest(blob)
+    for entry in series:
+        entry["source"]["artifact"] = artifact
+    meta = sol.meta
+    return dict(**series[-1], **({"series": series} if timed else {}),
+                **({"trajectory": trajectory} if trajectory else {}), foam=report,
+                mesh=dict(nodes=len(sol.topo.nodes), elements=count,
+                          family="tetrahedron" if tetrahedral else "quadrilateral", order=1),
+                execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
+                diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
+                verification="not evaluated", physical_validation="unknown"), blob
+
+
 def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda: False):
     path = Path(folder)
     sol = Solution(str(path))
@@ -305,6 +397,14 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         pm = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
         connectivity = {"tetrahedra": pm.cells}
     require(pm.n_cells == report["cells"] == count, "mesh-mismatch")
+    if tank := free_surface(model.studies()[0]):
+        configuration = report.get("tank", {})
+        require(step is not None and report["app"] == vof.MODULE and intent["profile"]["version"] == "14"
+                and all(configuration.get(key) == value for key, value in tank.items()), "evidence-mismatch")
+        series, report["tank"] = tank_frames(sol, root, pm, intent, configuration, step.meta["seconds"], cancel)
+        if diagnostics := mesh_check_summary(root/"log.checkMesh"):
+            report["mesh_check"] = diagnostics
+        return package_result(model, work, series, report, sol, count, timed=True)
     last = (root / case.time_name(sol.frames[-1].value) if step else
             max((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d:int(d.name)))
     turbulence = model.component.child("physics.spf").get("turbulence_model")
@@ -394,19 +494,8 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         report["flow_history_hash"] = digest(sealed)
     release = model.studies()[0].meta.get("particle")
     trajectory = fields.trace(sol, model, release, cancel) if release else None
-    archive = work/"result.esm"
-    project.save(model, str(archive), str(work))
-    blob = archive.read_bytes()
-    artifact = digest(blob)
-    for entry in series:
-        entry["source"]["artifact"] = artifact
-    return dict(**series[-1], **({"series": series} if step else {}),
-                **({"trajectory": trajectory} if trajectory else {}), foam=report,
-                mesh=dict(nodes=len(sol.topo.nodes), elements=count,
-                          family="tetrahedron" if cad_mesh is not None else "quadrilateral", order=1),
-                execution="completed", returncode=0, convergence=meta["status"], criteria=meta["convergence"],
-                diagnostics=meta["diagnostics"], environment=meta["computational_environment"], elapsed=meta["elapsed"],
-                verification="not evaluated", physical_validation="unknown"), blob
+    return package_result(model, work, series, report, sol, count, trajectory=trajectory,
+                          timed=step is not None, tetrahedral=cad_mesh is not None)
 
 
 def measure_mesh(intent, folder, cad_mesh=None):

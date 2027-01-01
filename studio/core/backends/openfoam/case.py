@@ -18,7 +18,7 @@ from ...model import Model, Node, is_axisymmetric
 from ...physics import COUPLINGS, FEATURES, INLET_RATE_UNITS, inlet_rate_value, physics_def
 from ...sif import SifContext, SifError, _entities, _features, parse_list, time_groups
 from .dialect import OPENCFD, RANS_MODELS
-from . import dicts
+from . import dicts, vof
 from .blocks import BlockLayout
 
 SUPPORTED_PHYSICS = {"spf": "Single-Phase Flow", "ht": "Heat Transfer in Solids"}
@@ -152,6 +152,7 @@ class FoamPlan:
     sdim: int = 2
     inlet_rates: dict = field(default_factory=dict)  # boundary -> (inlet group tag, total volumetric rate)
     inlet_groups: dict = field(default_factory=dict)  # boundary -> authored inlet feature tag
+    tank: vof.Tank | None = None
 
     @property
     def dissipation_field(self):
@@ -361,6 +362,19 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
         P.t0, P.dt, P.nsteps = times[0], dt / P.sub, n * P.sub
         P.out_times = [times[0] + (i + 1) * dt for i in range(n)]
         P.ddt = "backward" if str(step.get("bdf", "2")) == "2" else "Euler"
+    if tank := study.meta.get("foam_options", {}).get("free_surface"):
+        if (pid != "spf" or not transient or P.sdim != 2 or P.turbulence or P.nproc != 1 or P.t0 != 0.
+                or len(doms) != 1 or len(layout.block_list()) != 1 or any(kind != "wall" for kind, _ in P.bcs.values())):
+            raise FoamRefusal("The free-surface study requires a fixed planar rectangular tank with impermeable walls.")
+        if any(ex.const(e, "Initial flow") != 0. for initial in P.init.values() for e in initial.values()):
+            raise FoamRefusal("Start the closed two-phase tank from rest with the computed hydrostatic pressure.")
+        width, height = (np.ptp(layout.coords[axis])*geo.scale for axis in (0, 1))
+        P.tank = vof.Tank(P.rho, P.mu, **tank)
+        if (not 0 < P.tank.liquid_width <= width or not 0 < P.tank.liquid_height < height
+                or P.tank.gas_density >= P.rho):
+            raise FoamRefusal("Keep the initial liquid rectangle inside the tank with a lighter gas above it.")
+        P.app = vof.MODULE
+        P.ddt = "Euler"
     return P
 
 
@@ -500,7 +514,14 @@ def write_case(P: FoamPlan, layout: BlockLayout, case: str, dialect=OPENCFD, *, 
     from .blocks import block_mesh_dict
     if block_mesh:
         dicts.write(os.path.join(case, "system", "blockMeshDict"), block_mesh_dict(layout, P.patch_types))
+    if P.tank and (not dialect.modular or not block_mesh):
+        raise FoamRefusal("Use a planar block mesh with the OpenFOAM Foundation free-surface solver.")
     dicts.write(os.path.join(case, "system", "controlDict"), _control(P, dialect))
+    if P.tank:
+        dicts.write(os.path.join(case, "system", "fvSchemes"), vof.schemes())
+        dicts.write(os.path.join(case, "system", "fvSolution"), vof.solution(P.lin_tol, P.lin_maxit, P.pressure_correctors))
+        vof.write_transport(case, P.tank)
+        return
     dicts.write(os.path.join(case, "system", "fvSchemes"), _schemes(P))
     dicts.write(os.path.join(case, "system", "fvSolution"), _solution(P, dialect))
     if dialect.modular and P.physics == "ht":
@@ -804,6 +825,9 @@ def _entry(name: str, body: str) -> str:
 def write_fields(P: FoamPlan, pm, case: str, start_name: str = "0"):
     """0/U and 0/p (Laminar Flow) or 0/T (heat), with per-face values where they vary."""
     specs = boundary_specs(P, pm)
+    if P.tank:
+        vof.write_fields(case, pm, P.tank)
+        return specs
     dom = pm.cell_zone()
     cc = pm.cell_centres
     tdir = os.path.join(case, start_name)

@@ -13,14 +13,14 @@ import shlex
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from types import SimpleNamespace
 
 import numpy as np
 
 from ...builder import step_components, study_steps, study_sweep
 from ...results import topology_to_npz, write_solution_meta
-from . import dicts, tetra
+from . import dicts, tetra, vof
 from .blocks import analyse
 from .case import FoamPlan, FoamRefusal, check_model, plan_case, time_name, write_case, write_fields
 from .convert import Converter
@@ -31,7 +31,7 @@ from .polymesh import PolyMesh, topology
 TIMEOUT = float(os.environ.get("ALPHA_NUMERICAL_FOAM_TIMEOUT", os.environ.get("ELMERSTUDIO_FOAM_TIMEOUT", "3600")))   # seconds per OpenFOAM command
 
 RE_TIME = re.compile(r"^Time = (\S+)")
-RE_SOLVE = re.compile(r"(\w+):\s+Solving for (\w+), Initial residual = (\S+), Final residual = (\S+), "
+RE_SOLVE = re.compile(r"(\w+):\s+Solving for ([\w.]+), Initial residual = (\S+), Final residual = (\S+), "
                       r"No Iterations (\d+)")
 RE_SIMPLE = re.compile(r"SIMPLE solution converged in (\S+) iterations")
 RE_CONT = re.compile(r"time step continuity errors : sum local = (\S+), global = (\S+), "
@@ -41,8 +41,10 @@ RE_FATAL = re.compile(r"FOAM FATAL|Floating point exception(?! trapping)|FOAM ab
 # the equations the solver of a case must report a solve for: the temperature for the heat solver, the pressure
 # and the velocity for the flow solvers
 EXPECTED_EQUATIONS = {"laplacianFoam": ("T",), "simpleFoam": ("p", "U"), "pimpleFoam": ("p", "U")}
+EXPECTED_EQUATIONS[vof.MODULE] = ("p_rgh", "U", vof.FRACTION)
 # the fields each solver writes, and the non-finite numbers a written field may hold
 WRITTEN_FIELDS = {"laplacianFoam": ("T",), "simpleFoam": ("U", "p"), "pimpleFoam": ("U", "p")}
+WRITTEN_FIELDS[vof.MODULE] = ("U", "p", "p_rgh", vof.FRACTION)
 RE_NONFINITE = re.compile(r"(?<![A-Za-z0-9_])[-+]?(?:nan|inf|infinity)(?![A-Za-z0-9_])", re.IGNORECASE)
 
 
@@ -474,7 +476,7 @@ class FoamStudy:
         status, diagnostics = judge_foam(rs, P, outputs, step.label, executable=executable)
         wall_diagnostics = None
         wall_history = None
-        if status == "converged" and P.physics == "spf" and r.study.meta.get("foam_wall_diagnostics"):
+        if status == "converged" and P.physics == "spf" and not P.tank and r.study.meta.get("foam_wall_diagnostics"):
             wall_diagnostics, wall_history = self._wall_diagnostics(case, P, pm, outputs, logs, job, total, step)
         if status != "failed":
             conv = Converter(P, pm, specs, topo, pmap)
@@ -635,6 +637,8 @@ class FoamStudy:
                                 **({"pressure_correctors": P.pressure_correctors, "outer_correctors": P.outer_correctors}
                                    if P.transient else {"relaxation": self.inst.dialect.steady_relaxation(P)})}}
         runtime = getattr(self, "runtime", {})
+        if P.tank:
+            meta["foam"]["tank"] = asdict(P.tank)
         meta["computational_environment"] = environment(
             "openfoam", ownership="host-managed", version=runtime.get("version") or self.inst.version,
             executable=self.inst.dialect.command(P).split()[0], execution=self.inst.kind,

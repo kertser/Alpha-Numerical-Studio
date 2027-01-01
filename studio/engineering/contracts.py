@@ -486,10 +486,20 @@ class FoamNumerics(Record):
     outer_correctors: Annotated[int, Field(ge=1, le=8)] | None = None
 
 
+class FreeSurfaceTank(Record):
+    liquid_width: Annotated[Number, Field(gt=0, le=1e6)]
+    liquid_height: Annotated[Number, Field(gt=0, le=1e6)]
+    gas_density: Annotated[Number, Field(gt=0, le=1e6)]
+    gas_viscosity: Annotated[Number, Field(gt=0, le=1e6)]
+    surface_tension: Annotated[Number, Field(ge=0, le=1e6)]
+    gravity: Annotated[Number, Field(ge=0, le=1e3)] = 9.81
+
+
 class FlowBackend(Record):
     distribution: BlockDistribution | None = None
     turbulence: FoamTurbulence | None = None
     numerics: FoamNumerics | None = None
+    free_surface: FreeSurfaceTank | None = None
     op: Literal["flow-backend"]
     study: Id
     backend: Literal["elmer", "openfoam"]

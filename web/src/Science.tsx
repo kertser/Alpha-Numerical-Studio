@@ -23,6 +23,7 @@ import { WallDiagnostics, type WallReport } from './WallDiagnostics'
 import type { ResultView } from './resultView'
 import { boundaryGlyph, type BoundaryDraft } from './physicsSymbols'
 import { FlowFormulation, FlowSettings, foamClosureLabels, type FoamSettings, type FlowDraft } from './FlowBackend'
+import { FreeSurfaceResults, type TankReport } from './FreeSurfaceResults'
 import { SweepPanel, type Sweep, type SweepDraft } from './SweepPanel'
 import { RepairPanel, type CaseRepair } from './SweepRepair'
 import { ModelWizard, type GuidedDimension } from './ModelWizard'
@@ -409,6 +410,7 @@ export type Job = {
       cell_hash?: string
       cell_frames?: { frame: number; time_s: number; cell_hash: string }[]
       cell_history_issue?: 'archive-budget'
+      tank?: TankReport
       version?: string
       closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>
@@ -3032,7 +3034,7 @@ export function Science({
                 ]} />}
                 <h3>
                   {info.foam
-                    ? `OpenFOAM Foundation ${info.foam.version} · ${info.time ? 'PIMPLE' : 'SIMPLE'}`
+                    ? `OpenFOAM Foundation ${info.foam.version} · ${info.foam.free_surface ? 'Free surface' : info.time ? 'PIMPLE' : 'SIMPLE'}`
                     : info.route === 'optics'
                       ? area === 'Mesh'
                         ? 'Independent optical mesh'
@@ -3301,7 +3303,7 @@ export function Science({
                           {info.rows.some(row => row.kind === 'mp.te') ? 'Thermal method' : 'Method'}
                           <select name="bdf" defaultValue={info.time.bdf}>
                             <option value="1">Backward Euler</option>
-                            <option value="2">BDF 2</option>
+                            {!info.foam?.free_surface && <option value="2">BDF 2</option>}
                           </select>
                         </label>
                       )}
@@ -3648,7 +3650,11 @@ export function Science({
                     )}
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
-                    {result.foam && (
+                    {result.foam?.tank && result.source && (
+                      <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
+                        anchor={resultAnchor + '-values'} frame={frame} show={showSample} />
+                    )}
+                    {result.foam && !result.foam.tank && (
                       <PropertySection title="OpenFOAM results" id={resultAnchor + '-values'}>
                         <h4>
                           OpenFOAM {result.foam.version} · {result.foam.cells} cells ·{' '}
@@ -4075,7 +4081,9 @@ export function Science({
                       (result.source || (area === 'Mesh' && run !== info.mesh)) && (
                       <button className="primary" onClick={() => layer()}>
                         {result.source
-                          ? result.source.quantity.field === 'flux_density'
+                          ? result.source.quantity.field === 'liquid_fraction'
+                            ? 'View liquid volume fraction'
+                            : result.source.quantity.field === 'flux_density'
                             ? 'View magnetic flux density'
                             : result.source.quantity.field === 'deflection'
                               ? 'View plate deflection'

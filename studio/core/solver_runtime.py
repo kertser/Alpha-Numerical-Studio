@@ -106,7 +106,7 @@ def elmer_mpi_problem(inst):
     return None
 
 
-def foam_health(inst):
+def foam_health(inst, *, solver_module=None):
     if inst is None:
         return {"status": "unavailable", "error": "No OpenFOAM installation was located."}
     # Source only the chosen installation and inspect the tools it exposes.
@@ -119,7 +119,7 @@ if command -v mpirun >/dev/null; then
     printf 'ANS_MPI_VERSION=%s\\n' "$(mpirun --version 2>/dev/null | head -n 1)"
 fi
 """
-    if module := inst.workbench_module:
+    if module := solver_module or inst.workbench_module:
         script += f"""
 printf 'ANS_ROOT=%s\\n' "$WM_PROJECT_DIR"
 printf 'ANS_MESH=%s\\n' "$(command -v blockMesh)"

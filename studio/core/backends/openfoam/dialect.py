@@ -35,7 +35,8 @@ class FoamDialect:
 
     def control(self, plan):
         if self.modular and plan.physics == "spf":
-            return "application     foamRun;\nsolver          incompressibleFluid;\n"
+            module = "incompressibleVoF" if getattr(plan, "tank", None) else "incompressibleFluid"
+            return f"application     foamRun;\nsolver          {module};\n"
         return f"application     {plan.app};\n"
 
     def transport(self, plan):

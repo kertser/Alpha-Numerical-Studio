@@ -754,6 +754,12 @@ export type CellSizeM = number | null;
 export type ExpansionY = number;
 export type Nx = number;
 export type Ny = number;
+export type GasDensity = number;
+export type GasViscosity = number;
+export type Gravity = number;
+export type LiquidHeight = number;
+export type LiquidWidth = number;
+export type SurfaceTension = number;
 export type Iterations2 = number | null;
 export type LinearIterations = number;
 export type LinearTolerance = number;
@@ -2223,6 +2229,7 @@ export interface FlowBackend {
   backend: Backend;
   cell_size_m?: CellSizeM;
   distribution?: BlockDistribution | null;
+  free_surface?: FreeSurfaceTank | null;
   numerics?: FoamNumerics | null;
   op: Op42;
   processes?: Processes;
@@ -2234,6 +2241,14 @@ export interface BlockDistribution {
   expansion_y: ExpansionY;
   nx: Nx;
   ny: Ny;
+}
+export interface FreeSurfaceTank {
+  gas_density: GasDensity;
+  gas_viscosity: GasViscosity;
+  gravity?: Gravity;
+  liquid_height: LiquidHeight;
+  liquid_width: LiquidWidth;
+  surface_tension: SurfaceTension;
 }
 export interface FoamNumerics {
   iterations?: Iterations2;

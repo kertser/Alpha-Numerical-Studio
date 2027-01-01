@@ -70,7 +70,7 @@ def reservation(db, cmd, model, state):
         require(not problems, "incomplete-model", diagnostics=problems)
         tetrahedral = model.component.get("sdim") == "3D"
         profile = foam.binding(foam.study_version(study), foam.study_processes(study),
-                               tetrahedral=tetrahedral)[1]
+                               tetrahedral=tetrahedral, tank=bool(foam.free_surface(study)))[1]
         if mesh_only:
             require(profile.get("checkMesh"), "openfoam-check-mesh-unavailable")
         return dict(op="mesh" if mesh_only else "solve", study=study_id, profile=profile,

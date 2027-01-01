@@ -1,4 +1,5 @@
 """Native Foundation channel checks against the legacy verification cases."""
+import gzip
 import io
 import zipfile
 
@@ -560,3 +561,69 @@ def test_rans(tmp_path, version, closure):
                 a.call("evaluate-analysis", spec=dict(query, quantity="skin_friction"))
     with Service(path) as service:
         assert Author(service).science()["foam"]["distribution"] == grid
+
+
+@pytest.mark.parametrize('collapse', (False, True), ids=('hydrostatic', 'collapse'))
+def test_foundation_free_surface_tank(tmp_path, collapse):
+    from studio.engineering import foam
+
+    if '14' not in foam.choices():
+        pytest.skip('OpenFOAM Foundation 14 is not installed')
+    with Service.blank(tmp_path/'two-phase-tank') as service:
+        a = Author(service)
+        a.edit('component', dimension='2D')
+        a.insert('rectangle', w='320[mm]', h='160[mm]')
+        a.prepare()
+        a.interface('spf')
+        a.interface('time')
+        a.assign('material', [1], rho='1000[kg/m^3]', mu='.001[Pa*s]')
+        study = a.science()['study']
+        width = .12 if collapse else .32
+        tank = dict(liquid_width=width, liquid_height=.12, gas_density=1.2,
+                    gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81)
+        options = dict(study=study, backend='openfoam', processes=1, cell_size_m=.01,
+                       numerics=dict(linear_tolerance=1e-9, linear_iterations=500, pressure_correctors=3),
+                       free_surface=tank)
+        with pytest.raises(Error, match='free-surface-foundation'):
+            a.edit('flow-backend', **options, version='13')
+        a.edit('flow-backend', **options, version='14')
+        a.edit('configure-time', study=study, interval='30[ms]', outputs=5, substeps=30, bdf='1')
+        assert not a.science()['diagnostics'], a.science()['diagnostics']
+        job = run_job(a, 'solve-foam', study=study)
+        result = job['result']
+        assert result['convergence'] == 'converged'
+        assert result['foam']['app'] == 'incompressibleVoF'
+        history = result['foam']['tank']
+        samples = history['samples']
+        assert history['checksum'] == digest(samples)
+        assert [entry['time_s'] for entry in samples] == pytest.approx(np.arange(6)*.03)
+        assert [entry['liquid_area_m2'] for entry in samples] == pytest.approx([width*.12]*6, rel=2e-6)
+        assert samples[0]['centroid_m'] == pytest.approx([width/2, .06])
+        fields = {row['name']: row for row in result['fields']}
+        assert set(fields) == {'liquid_fraction', 'pressure', 'velocity'}
+        source = result['source']
+        assert source['quantity']['field'] == 'liquid_fraction'
+        assert result['statistics']['liquid_fraction']['liquid_fraction']['maximum'] <= 1.
+        blob = service.artifact(dict(version=1, project=service.project, run=job['run'], artifact=source['artifact']))
+        with zipfile.ZipFile(io.BytesIO(blob)) as archived:
+            for sample in samples:
+                name = next(n for n in archived.namelist() if n.endswith('/'+sample['native_entry']))
+                assert digest(gzip.decompress(archived.read(name))) == sample['native_sha256']
+        packet = render_data(service, Scene(version=1, project=service.project, op='scene', run=job['run'],
+                             revision=job['revision'], artifact=source['artifact'], frame=4))
+        assert source['field_hash'].encode() in packet
+        if collapse:
+            assert samples[-1]['centroid_m'][0] > .09
+            assert samples[-1]['centroid_m'][1] < .04
+        else:
+            assert samples[-1]['centroid_m'] == pytest.approx([.16, .06], abs=1e-6)
+            for axis in 'xy':
+                limits = result['statistics']['velocity'][axis]
+                assert max(abs(limits['minimum']), abs(limits['maximum'])) < 1e-5
+            pressure = fields['pressure']
+            query = dict(run=job['run'], revision=source['revision'], artifact=source['artifact'], mesh=pressure['mesh'],
+                         field='pressure', checksum=pressure['hash'], name='pressure', frame=4, derived=False)
+            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=query, count=3,
+                             start_m=[.16, .025, 0.], end_m=[.16, .075, 0.]))
+            p = [point['value'] for point in profile['primary']['samples']]
+            assert p[0]-p[-1] == pytest.approx(1000*9.81*.05, abs=.02)

@@ -106,6 +106,7 @@ const catalogue = new Map<string, Description>([
     ['Acoustic pressure phasor', 'acpr.absp', 'pressure wave harmonic complex amplitude phase RMS'],
   ],
   ['displacement_phasor', ['Displacement phasor', 'solid.dispAmp', 'harmonic complex amplitude phase RMS']],
+  ['liquid_fraction', ['Liquid volume fraction', 'α', 'alpha liquid free surface two phase vof']],
   ['solid_velocity', ['Structural velocity', 'solid.v', 'time motion velocity displacement derivative']],
   ['solid_acceleration', ['Structural acceleration', 'solid.a', 'time vibration acceleration displacement derivative']],
   ['solid_velocity_phasor', ['Structural velocity phasor', 'solid.v', 'harmonic vibration speed complex peak phase RMS']],

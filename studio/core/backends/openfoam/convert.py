@@ -12,6 +12,8 @@ import os
 
 import numpy as np
 
+from . import vof
+
 from . import dicts
 from .case import FoamPlan
 
@@ -213,7 +215,10 @@ class Converter:
             if self.sd == 2:
                 vel[:, 2] = 0.0
             out["velocity"] = vel
-            out["pressure"] = self.nodal("p", p) * P.rho          # kinematic -> Pa
+            out["pressure"] = self.nodal("p", p) * (1. if P.tank else P.rho)
+            if P.tank:
+                alpha = _read_field(os.path.join(tdir, vof.FRACTION), 1, nc)
+                out["liquid_fraction"] = np.clip([alpha[indices].mean() for indices in self.cells_of], 0., 1.)
         else:
             T = _read_field(os.path.join(tdir, "T"), 1, nc)
             out["temperature"] = self.nodal("T", T)

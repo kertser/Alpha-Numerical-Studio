@@ -71,6 +71,7 @@ POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.ite
          "mode_shape": ("solid.u_vec", "a.u.", XYZ), "terminal_potential": ("V", "V", []), "temperature": ("T", "K", []), "potential": ("V", "V", []),
          "kinetic_energy": ("spf.k", "m^2/s^2", []), "dissipation_rate": ("spf.ep", "m^2/s^3", []),
          "velocity": ("spf.u_vec", "m/s", XYZ), "pressure": ("p", "Pa", []),
+         "liquid_fraction": ("alpha.liquid", "1", []),
          "displacement": ("solid.u_vec", "m", XYZ),
          "stress": ("solid.sx", "Pa", ["xx", "yy", "zz", "xy", "yz", "xz"])}
 
@@ -195,6 +196,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         # The harmonic solver splits Az into two real-valued arrays.
         from studio.core.physics import PHYSICS
         observed = PHYSICS["mf"].depvars["Az"][2]
+    elif name == "liquid_fraction":
+        require(sol.meta.get("backend") == "openfoam" and sol.meta.get("foam", {}).get("tank"), "field-mismatch")
+        observed = "1"
     else:
         observed = sol.describe(alias)[1]
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
@@ -357,6 +361,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = np.asarray(grid.point_data[native_name])
     if sol.meta.get("backend") == "openfoam":
         layout = "OpenFOAM cell-to-node reconstruction"
+    if name == "liquid_fraction":
+        require(np.all((0. <= array) & (array <= 1.)), "field-mismatch")
+        layout = "OpenFOAM bounded average of incident native cell volume fractions"
     regions = sorted(sol.topo.bulk)
     variable = TRANSPORT[name][0] if name in ELECTRODE_CURRENTS else "phil" if name == "electrolyte_heat" else name
     if variable in ("phil", "phis") and variable in sol.meta.get("var_domains", {}):

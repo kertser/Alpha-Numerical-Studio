@@ -2119,6 +2119,9 @@ def apply(state, model, change, lookup):
         if change.op == "configure-time" and change.monitor is not None:
             require(monitor_field(solve_model(model)), "monitor-unavailable")
             step.meta["monitor_enabled"] = change.monitor
+        if change.op == "configure-time" and foam_study(model):
+            from .foam import free_surface
+            require(not free_surface(model.studies()[0]) or change.bdf == "1", "free-surface-time-method")
         if change.op == "configure-time" and "initial_temperature_run" in change.model_fields_set:
             from . import temperature_restart
             if change.initial_temperature_run:
@@ -2186,6 +2189,14 @@ def apply(state, model, change, lookup):
                 version = foam.study_version(study)
             else:
                 version = foam.default_version(dimension, ras)
+            tank = (change.free_surface.model_dump() if change.free_surface else None) if (
+                "free_surface" in change.model_fields_set) else foam.free_surface(study)
+            if tank:
+                require(dimension == "2D" and timed_flow and not ras and version == "14"
+                        and (change.processes or 1) == 1, "free-surface-foundation")
+                require(change.numerics is None or (change.numerics.nonorthogonal == 0 and
+                        change.numerics.outer_correctors in (None, 1)), "free-surface-corrections")
+                timed_flow.props["bdf"] = "1"
             require(version == "14" or not foam.requires_foundation14(dimension, ras),
                     "turbulence-model-requires-foundation-14")
             if settings := change.numerics:
@@ -2194,6 +2205,10 @@ def apply(state, model, change, lookup):
                 require(not any(value is not None for value in unused), "incompatible-flow-numerics")
             study.meta["block_size_m"] = change.cell_size_m
             options = change.model_dump(exclude={"op", "study", "backend", "turbulence"})
+            if tank:
+                options["free_surface"] = tank
+            else:
+                options.pop("free_surface", None)
             if ras or "foam_turbulence" in ph.meta or "turbulence" in change.model_fields_set:
                 ph.meta["foam_turbulence"] = ras
             if ras:
@@ -2205,7 +2220,8 @@ def apply(state, model, change, lookup):
             require(not timed_flow or dimension == "3D", "transient-openfoam-required")
             require(not foam.turbulence_settings(ph, study), "select-elmer-flow-formulation-first")
             require(change.cell_size_m is None and change.turbulence is None and change.distribution is None
-                    and change.version is None and change.processes is None and change.numerics is None,
+                    and change.version is None and change.processes is None and change.numerics is None
+                    and change.free_surface is None,
                     "unsupported-openfoam-settings")
             study.meta.pop("foam_options", None)
             study.meta.pop("block_size_m", None)
@@ -2879,7 +2895,7 @@ def issues(state, model, refs=None):
               "missing-study", command="add-freq" if route == "acpr" else "add-stationary")
     elif foam_study(model) and flow and len(model.studies()) == 1:
         from . import foam
-        problems.extend(foam.issues(model))
+        problems.extend(foam.issues(model, scope))
         if foam.turbulence_settings(flow, study):
             for inlet in flow.children:
                 override = inlet.meta.get("inlet_turbulence", {})
@@ -3419,10 +3435,12 @@ def issues(state, model, refs=None):
         if buoyancy and "spf.gravity" in kinds:
             direction = "−Z" if comp.get("sdim") == "3D" else "−Y"
             problems.append(f"Remove explicit gravity when using Boussinesq buoyancy with gravity along {direction}.")
-        if not buoyancy and not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
+        from .foam import free_surface
+        tank = free_surface(study)
+        if not (buoyancy or tank) and not kinds.intersection(("spf.inlet", "spf.gravity", "spf.vf")):
             problems.append("Set an inlet or a domain force")
         closed_buoyancy = buoyancy and "spf.inlet" not in kinds
-        if not closed_buoyancy and not kinds.intersection(("spf.outlet", "spf.open")):
+        if not (closed_buoyancy or tank) and not kinds.intersection(("spf.outlet", "spf.open")):
             problems.append("Set an outlet or open boundary")
         release = model.studies()[0].meta.get("particle") if model.studies() else None
         if release:
@@ -3477,8 +3495,8 @@ INTERFACES = ("ht", *formulations.ROUTES, "cir", "optics")
 ROADMAP = (
     ("Particle Tracking", "Particle trajectories", "Study settings", "Add Single-Phase Flow, then configure passive or inertial particle releases in the study."),
     ("Fluid Flow", "OpenFOAM turbulence", "Study settings", "Create a 2D Single-Phase Flow study. Under Stationary choose OpenFOAM k-epsilon or k-omega SST."),
-    ("Fluid Flow", "Multiphase Flow", "Planned", "Phase fractions and interfacial transport."),
-    ("Fluid Flow", "Free Surface and Open Channel Flow", "Planned", "Gravity-driven water and air with VOF interfaces."),
+    ("Fluid Flow", "Closed free-surface tank", "Study settings", "For planar time-dependent laminar flow, select Closed tank · free surface in Configure solver."),
+    ("Fluid Flow", "Open-channel flow", "Planned", "Inlet and outlet conditions with a free surface."),
     ("Geomechanics", "Porous media mechanics", "Planned", "Deformation and pore pressure."),
     ("Structural Mechanics", "Prescribed motion in transient studies", "Planned", "Time-dependent motion of boundary supports."),
     ("Structural Mechanics", "Inelastic material laws", "Planned", "Plasticity and irreversible deformation."),

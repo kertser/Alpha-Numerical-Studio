@@ -4,11 +4,19 @@ import type { ConfigureFlow, FlowBackend } from '../../experiments/p2/contracts'
 
 export type FoamSettings = Pick<
   FlowBackend,
-  'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence' | 'numerics'
+  'version' | 'processes' | 'cell_size_m' | 'distribution' | 'turbulence' | 'numerics' | 'free_surface'
 >
 type FoamVersion = NonNullable<FlowBackend['version']>
 export type Closure = NonNullable<FlowBackend['turbulence']>['closure']
 export type FlowDraft = Record<string, string>
+const tankFields = [
+  ['liquid_width', 'Initial liquid width (m)', ''],
+  ['liquid_height', 'Initial liquid height (m)', ''],
+  ['gas_density', 'Gas density (kg/m³)', 1.2],
+  ['gas_viscosity', 'Gas dynamic viscosity (Pa·s)', 1.8e-5],
+  ['surface_tension', 'Surface tension (N/m)', .072],
+  ['gravity', 'Downward gravity (m/s²)', 9.81],
+] as const
 
 export const foamClosureLabels = {
   k_epsilon: 'RANS k–ε',
@@ -248,9 +256,12 @@ export function FlowSettings({
   const grid = settings?.distribution
   const turbulence = settings?.turbulence
   const numerics = settings?.numerics
+  const tank = settings?.free_surface
+  const tankAvailable = transient && !tetrahedral && !turbulence && (versions.includes('14') || !!tank)
+  const freeSurface = tankAvailable && (draft?.freeSurface === undefined ? !!tank : draft.freeSurface === 'true')
   const initial = (key: string, value: string | number) => draft?.[key] ?? value
   const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
-  const version = initial('version', settings?.version ?? defaultVersion ?? '') as FoamVersion | ''
+  const version = (freeSurface ? '14' : initial('version', settings?.version ?? defaultVersion ?? '')) as FoamVersion | ''
   const needs14 = !!turbulence && (tetrahedral || !originalClosures.includes(turbulence.closure))
   const modelAvailable = !needs14 || version === '14'
   const [issue, fail] = useState('')
@@ -269,6 +280,11 @@ export function FlowSettings({
         const read = (key: string) => Number(data.get(key))
         const optional = (key: string) => (data.get(key) ? read(key) : null)
         if (!modelAvailable) return fail('Select a flow model available in this Foundation version.')
+        const free_surface: FlowBackend['free_surface'] = freeSurface ? {
+          liquid_width: read('liquid_width'), liquid_height: read('liquid_height'),
+          gas_density: read('gas_density'), gas_viscosity: read('gas_viscosity'),
+          surface_tension: read('surface_tension'), gravity: read('gravity'),
+        } : null
         const distribution = fixed ? { nx: read('nx'), ny: read('ny'), expansion_y: read('ratio') } : null
         if (distribution) {
           if (distribution.nx * distribution.ny > 100000)
@@ -281,17 +297,18 @@ export function FlowSettings({
           op: 'flow-backend',
           study,
           backend: 'openfoam',
-          version: data.get('version') as FoamVersion,
-          processes: read('processes'),
+          version: version || undefined,
+          processes: freeSurface ? 1 : read('processes'),
+          free_surface,
           distribution,
           cell_size_m: fixed || !data.get('spacing') ? null : read('spacing'),
           numerics: {
             linear_tolerance: read('linearTolerance'),
             linear_iterations: read('linearIterations'),
-            nonorthogonal: read('nonorthogonal'),
+            nonorthogonal: freeSurface ? 0 : read('nonorthogonal'),
             ...(transient
               ? {
-                  outer_correctors: read('outerCorrectors'),
+                  outer_correctors: freeSurface ? 1 : read('outerCorrectors'),
                   pressure_correctors: read('pressureCorrectors'),
                 }
               : {
@@ -317,12 +334,27 @@ export function FlowSettings({
             ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.'
             : 'planar flow with a block mesh.'}
         </p>
+        {tankAvailable && <EngineeringField label="Flow model">
+          <select value={freeSurface ? 'tank' : 'single'} onChange={e => edit({ ...draft, freeSurface: String(e.target.value === 'tank') })}>
+            <option value="single">Single-phase flow</option>
+            <option value="tank">Closed tank · free surface</option>
+          </select>
+        </EngineeringField>}
+        {freeSurface && <>
+          <small>Foundation 14, one process. Use a rectangular tank with stationary no-slip walls. The material assignment
+            supplies the liquid. The initial rectangle starts at the lower-left corner.</small>
+          {tankFields.map(([key, label, fallback]) => <EngineeringField key={key} label={label}>
+            <input name={key} required type="number" step="any" min={key === 'gravity' || key === 'surface_tension' ? 0 : 1e-12}
+              defaultValue={initial(key, tank?.[key] ?? fallback)} />
+          </EngineeringField>)}
+        </>}
         <EngineeringField label="Foundation version"
           hint={needs14 ? 'This turbulence model requires Foundation 14 for the current dimension.' : undefined}>
           <select
             name="version"
             required
             value={version}
+            disabled={freeSurface}
             onChange={(e) => edit({ ...draft, version: e.target.value })}
           >
             {!settings?.version && !defaultVersion && <option value="">Choose a version</option>}
@@ -337,7 +369,7 @@ export function FlowSettings({
             ))}
           </select>
         </EngineeringField>
-        <EngineeringField label="MPI processes">
+        {!freeSurface && <EngineeringField label="MPI processes">
           <input
             name="processes"
             type="number"
@@ -347,11 +379,11 @@ export function FlowSettings({
             required
             defaultValue={initial('processes', settings?.processes ?? 1)}
           />
-        </EngineeringField>
-        <p>
+        </EngineeringField>}
+        {!freeSurface && <p>
           {turbulence ? foamClosureLabels[turbulence.closure] : 'Laminar flow'} · Set the formulation in
           Single-Phase Flow.
-        </p>
+        </p>}
         {!tetrahedral && (
           <label>
             <input
@@ -453,7 +485,7 @@ export function FlowSettings({
               defaultValue={initial('linearIterations', numerics?.linear_iterations ?? 1000)}
             />
           </EngineeringField>
-          <EngineeringField label="Non-orthogonal corrections">
+          {!freeSurface && <EngineeringField label="Non-orthogonal corrections">
             <input
               name="nonorthogonal"
               type="number"
@@ -462,10 +494,10 @@ export function FlowSettings({
               max="6"
               defaultValue={initial('nonorthogonal', numerics?.nonorthogonal ?? 0)}
             />
-          </EngineeringField>
+          </EngineeringField>}
           {transient ? (
             <>
-              <EngineeringField label="PIMPLE outer corrections per time step">
+              {!freeSurface && <EngineeringField label="PIMPLE outer corrections per time step">
                 <input
                   name="outerCorrectors"
                   type="number"
@@ -474,7 +506,7 @@ export function FlowSettings({
                   max="8"
                   defaultValue={initial('outerCorrectors', numerics?.outer_correctors ?? 1)}
                 />
-              </EngineeringField>
+              </EngineeringField>}
               <EngineeringField label="Pressure corrections per outer iteration">
                 <input
                   name="pressureCorrectors"

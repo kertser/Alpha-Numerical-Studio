@@ -411,6 +411,17 @@ def record_project_report(rows):
                    "Report version history and embedded figures remain open.")
 
 
+def record_free_surface_tank(rows):
+    for key in ("node:physics.spf", "node:study.time", "node:results", "file:app/core/backends/openfoam/runner.py"):
+        row = rows[key]
+        row["implementation"] += ["studio/core/backends/openfoam/vof.py", "web/src/FreeSurfaceResults.tsx"]
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_free_surface_tank"
+        row["interaction"] += " and experiments/p3d/design-review/free-surface-study.png and free-surface-results.png"
+        row["limitation"] += (" Foundation 14 runs two immiscible phases in a fixed planar rectangular tank with "
+                              "impermeable walls. Native phase fractions give liquid volume per unit depth and centroid histories. "
+                              "Moving meshes, open boundaries, turbulence, 3D and parallel phase transport remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3109,6 +3120,7 @@ def inventory(main, extended, baseline):
     record_result_figure(ledger["rows"])
     record_project_report(ledger["rows"])
     record_native_wall_results(ledger["rows"])
+    record_free_surface_tank(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
     record_native_association_catalogue(ledger["rows"])

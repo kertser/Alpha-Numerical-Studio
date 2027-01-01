@@ -125,7 +125,7 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
     | { field: 'flux_density' | 'nodal'; unit: 'T' }
     | { field: 'nodal'; unit: 'Wb/m' | 'A/m^2' | 'V/m' | 'W/m^3' | 'K/m' | 'K/s' }
     | { field: 'phil' | 'nodal'; unit: 'V' }
-    | { field: 'u' | 'nodal'; unit: '1' }
+    | { field: 'u' | 'liquid_fraction' | 'nodal'; unit: '1' }
     | { field: 'concentration' | 'nodal'; unit: 'mol/m^3' }
     | { field: 'pressure' | 'nodal'; unit: 'Pa' }
     | { field: 'nodal'; unit: 'm/s' }
@@ -205,6 +205,7 @@ export function fieldTitle(source?: FieldSource | null): string {
   if (source?.quantity.field === 'phil') return 'Electrolyte potential'
   if (source?.quantity.field === 'u') return 'Dependent variable u'
   if (source?.quantity.field === 'concentration') return 'Concentration'
+  if (source?.quantity.field === 'liquid_fraction') return 'Liquid volume fraction'
   if (source?.quantity.field === 'potential') return 'Electric potential'
   return source?.quantity.field === 'pressure'
     ? 'Pressure'
@@ -631,6 +632,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'pressure:Pa',
             'flux_density:T',
             'u:1',
+            'liquid_fraction:1',
             'concentration:mol/m^3',
             'displacement_norm:m',
             'deflection:m',
