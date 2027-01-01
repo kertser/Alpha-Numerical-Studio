@@ -148,18 +148,29 @@ def square_grid(a):
 
 
 @pytest.mark.parametrize("dimension,mapped", [("2D", False), ("2Daxi", False), ("3D", False),
-                                              ("2D", True), ("2Daxi", True)])
+                                              ("2D", True), ("2Daxi", True), ("3D-STEP", False)])
 def test_joule_profile(tmp_path, dimension, mapped):
     """For constant sigma and k, T-T0 = sigma V(1-V)/(2k) between 0 and 1 V."""
     from studio.engineering.fields import solution_archive
+    imported = dimension == "3D-STEP"
+    spatial = imported or dimension == "3D"
     path = tmp_path/"heater"
     with Service.blank(path) as service:
         a = Author(service)
-        a.edit("component", dimension=dimension)
+        a.edit("component", dimension="3D" if imported else dimension)
         for kind in (("ec", "ht") if dimension == "2Daxi" else ("ht", "ec")):
             a.interface(kind)
-        end = 6 if dimension == "3D" else 4
-        if dimension == "3D":
+        if imported:
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            step = tmp_path / "heater.step"
+            with geometry.session("Joule heater") as gmsh:
+                gmsh.model.occ.addBox(10, 0, 0, 10, 10, 10)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(step))
+            a.insert("import", file=upload(a, step.read_bytes()))
+        elif spatial:
             a.insert("block", x="10[mm]", w="10[mm]", h="10[mm]", d="10[mm]")
         else:
             a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
@@ -169,14 +180,19 @@ def test_joule_profile(tmp_path, dimension, mapped):
         if mapped:
             square_grid(a)
         else:
-            a.size("2.5[mm]" if dimension == "3D" else "0.5[mm]")
+            a.size("2.5[mm]" if spatial else "0.5[mm]")
         a.assign("material", [1], k="1[W/(m*K)]", Cp="1000[J/(kg*K)]", rho="1000[kg/m^3]", sigma="80[S/m]")
-        a.assign("ec.ground", [1])
+        edges = a.shape["entities"]["boundary"]
+        start, end = [next(edge["number"] for edge in edges if np.allclose(edge["bounds"][::3], x, atol=1e-9))
+                      for x in (.01, .02)]
+        a.assign("ec.ground", [start])
         a.assign("ec.pot", [end], V0="1[V]")
-        a.assign("ht.temperature", [1, end], T0="300[K]")
+        a.assign("ht.temperature", [start, end], T0="300[K]")
         info = a.science()
         assert not info["diagnostics"], info["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=info["component"])
+        if imported:
+            assert mesh["intent"]["isolated_import"]
         job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
     with Service(path) as service:
         result = Author(service).call("run", run=job["run"])["result"]
@@ -318,26 +334,39 @@ def test_infinity_scope(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["es", "ec"])
-@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D"])
+@pytest.mark.parametrize("dimension", ["2D", "2Daxi", "3D", "3D-STEP"])
 def test_layered_electrical(tmp_path, kind, dimension):
     """Two layers in series. The interface has continuous potential and normal flux."""
     from studio.engineering.fields import solution_archive
     import pyvista as pv
 
     radial = dimension == "2Daxi"
+    imported = dimension == "3D-STEP"
     path = tmp_path/"stack"
     with Service.blank(path) as service:
         a = Author(service)
-        a.edit("component", dimension=dimension)
+        a.edit("component", dimension="3D" if imported else dimension)
         a.interface(kind)
-        planar = dimension != "3D"
+        planar = dimension in ("2D", "2Daxi")
         start, join, end = (.01, .02, .04) if radial else (0., .01, .03)
-        shape = "rectangle" if planar else "block"
-        args = dict(h="10[mm]") if planar else dict(h="10[mm]", d="10[mm]")
-        pieces = [a.insert(shape, x=f"{x}[m]", w=f"{w}[m]", **args)
-                  for x, w in ((start, .01), (join, .02))]
-        if planar:
-            a.insert("union", input=pieces)
+        if imported:
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            step = tmp_path / "stack.step"
+            with geometry.session("electrical stack") as gmsh:
+                gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+                gmsh.model.occ.addBox(10, 0, 0, 20, 10, 10)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(step))
+            a.insert("import", file=upload(a, step.read_bytes()))
+        else:
+            shape = "rectangle" if planar else "block"
+            args = dict(h="10[mm]") if planar else dict(h="10[mm]", d="10[mm]")
+            pieces = [a.insert(shape, x=f"{x}[m]", w=f"{w}[m]", **args)
+                      for x, w in ((start, .01), (join, .02))]
+            if planar:
+                a.insert("union", input=pieces)
         a.prepare()
         a.interface("stationary")
         a.size("0.8[mm]" if radial else "2[mm]")
@@ -355,6 +384,8 @@ def test_layered_electrical(tmp_path, kind, dimension):
         info = a.science()
         assert not info["diagnostics"], info["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=info["component"])
+        if imported:
+            assert mesh["intent"]["isolated_import"]
         job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
         result = job["result"]
         assert result["convergence"] == "converged"
@@ -370,11 +401,19 @@ def test_layered_electrical(tmp_path, kind, dimension):
 
             resistance = width(start, join)/2 + width(join, end)/4
             drop = width(start, np.minimum(x, join))/2 + width(join, np.maximum(x, join))/4
+            if imported:
+                print(kind, "STEP layered potential max error (V)", np.max(np.abs(v-(1-drop/resistance))))
             np.testing.assert_allclose(v, 1-drop/resistance, rtol=0, atol=5e-5 if radial else 1e-6)
             if kind == "es":
                 area = 2*np.pi*.01 if radial else .01 if planar else .0001
                 key = "capacitance_F_per_m" if dimension == "2D" else "capacitance_F"
                 assert result[key] == pytest.approx(8.8541878128e-12 * area / resistance, rel=2e-4, abs=0)
+            elif imported:
+                # Recover each layer's normal current from its own potential
+                # slope and conductivity. A global nodal gradient mixes sides.
+                for side, sigma in ((x < join - 1e-8, 2.), (x > join + 1e-8, 4.)):
+                    slope = np.polynomial.polynomial.polyfit(x[side], v[side], deg=1)[1]
+                    assert -sigma * slope == pytest.approx(1 / resistance, rel=1e-6)
         if not radial:
             check_angular_profile(a, job, planar)
 

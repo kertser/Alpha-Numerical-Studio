@@ -1,3 +1,7 @@
+Run stationary electrostatics or electric currents on conforming STEP solids, or couple electric currents and heat conduction in a single STEP solid. The layered reference validates continuous voltage, capacitance and normal current across an imported interface.
+
+Run two dissolved species with the same computed laminar velocity in a planar stationary Elmer study. Open and analyse each species independently in Results.
+
 Enter exact contour values for archived nodal fields on planar results and cut planes. Named plots reopen with the same levels and source. The contour values stay fixed when the colour scale changes.
 
 Run linear transient, unloaded modal and harmonic studies on a single imported STEP solid in Elmer. Switch study type while keeping the mesh and archived results. Returning to a study type restores its authored settings.

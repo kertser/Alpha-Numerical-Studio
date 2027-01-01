@@ -535,12 +535,21 @@ def imported_elmer_study(model, scope):
         return False
     interfaces = builder.physics_nodes(model)
     steps = builder.study_steps(studies[0])
-    if len(interfaces) != 1 or len(steps) != 1:
+    if len(steps) != 1:
+        return False
+    step, = steps
+    if {node.kind for node in interfaces} == {"physics.ec", "physics.ht"}:
+        coupling = component.child("multiphysics")
+        joule = coupling and coupling.child("mp.jh")
+        return (step.kind == "study.stationary" and len(scope["entities"]["domain"]) == 1 and
+                bool(joule and joule.enabled) and not component.child("physics.ht").child("ht.fluid"))
+    if len(interfaces) != 1:
         return False
     physics, = interfaces
-    step, = steps
     if physics.kind == "physics.ht":
         return step.kind in ("study.stationary", "study.time") and not physics.child("ht.fluid")
+    if physics.kind in ("physics.ec", "physics.es"):
+        return step.kind == "study.stationary"
     if physics.kind != "physics.solid" or physics.get("nlgeom"):
         return False
     if step.kind == "study.stationary":
@@ -998,14 +1007,20 @@ def dissolved_species(model):
     return [n for n in builder.physics_nodes(model) if n.kind == "physics.tds"]
 
 
+def supports_shared_species_flow(model):
+    dimension = model.component.get("sdim")
+    timed = bool(model.studies() and model.studies()[0].child("study.time"))
+    return (dimension == "3D" or dimension == "2D" and not timed) and not (
+        foam_study(model) or turbulent(model.component))
+
+
 def can_add_second_species(model):
     if len(model.components()) != 1:
         return False
     studies = model.studies()
     dimension = model.component.get("sdim")
     active = sorted(n.kind for n in builder.physics_nodes(model))
-    flow_pair = active == ["physics.spf", "physics.tds"] and dimension == "3D" and not (
-        foam_study(model) or turbulent(model.component))
+    flow_pair = active == ["physics.spf", "physics.tds"] and supports_shared_species_flow(model)
     return (dimension in ("2D", "3D")
             and (active == ["physics.tds"] or flow_pair)
             and not model.component.child("definitions").child("dg.pnmv")
@@ -1077,7 +1092,7 @@ SECTION_PAIRS = {
 def add_interface(model, kind):
     active = [n.kind[8:] for n in builder.physics_nodes(model)]
     if active == ["tds", "tds"]:
-        require(kind in ("stationary", "time") or (kind == "spf" and model.component.get("sdim") == "3D"),
+        require(kind in ("stationary", "time") or (kind == "spf" and supports_shared_species_flow(model)),
                 "independent-species-study-required")
     migration = (len(active) == 1 and set(active + [kind]) == {"cd", "tds"}
                  or set(active) == {"cd", "tds"} and kind == "stationary")
@@ -1102,6 +1117,8 @@ def add_interface(model, kind):
                 or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
+                or (kind == "spf" and active == ["tds", "tds"])
+                or (kind == "stationary" and sorted(active) == ["spf", "tds", "tds"])
                 or (kind == "eigen" and active == ["plate"]), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir"), "planar-component-required")
@@ -2599,8 +2616,9 @@ def issues(state, model, refs=None):
 
     if has_import(model) and not (comp.get("sdim") == "3D" and
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
-        issue("For conforming 3D STEP solids, use Elmer heat conduction or stationary linear elasticity. "
-              "A single solid also supports linear time-dependent, unloaded modal and frequency-domain studies. "
+        issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
+              "stationary electric currents or electrostatics. A single solid also supports stationary Joule heating "
+              "and linear time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
@@ -3069,8 +3087,9 @@ def issues(state, model, refs=None):
         time = study.child("study.time") if study else None
         end = time.meta["seconds"] * time.meta["outputs"] if time else None
         scheme = "flow_supg" if flow else "supg"
-        if flow and (comp.get("sdim") != "3D" or foam_study(model) or turbulent(comp)):
-            issue("Use 3D Elmer laminar or Stokes flow to transport both species.", "independent-species-flow", node=flow)
+        if flow and not supports_shared_species_flow(model):
+            issue("Use Elmer laminar or Stokes flow to transport both species. Planar flow requires a stationary study.",
+                  "independent-species-flow", node=flow)
         for ph in species:
             transport = ph.child("tds.tp")
             active_inputs = [n for n in ph.children if n.enabled and n.meta.get("assignment")]
@@ -3566,7 +3585,7 @@ def inspect(state, model, db, revision):
             available += ("ht", "tds")
         if timed and interfaces == ["tds"] and not planar:
             available += ("spf",)
-        if timed and interfaces == ["tds", "tds"] and not planar:
+        if (timed or planar) and interfaces == ["tds", "tds"] and supports_shared_species_flow(model):
             available += ("spf",)
         if planar and interfaces in (["ht"], ["cd"], ["ec"], ["solid"]) and not timed:
             if interfaces != ["ht"]:
@@ -3585,18 +3604,21 @@ def inspect(state, model, db, revision):
     view.update(material_fields=descriptor("material")["fields"], catalogue=list(catalogue(presets)), physics=list(physics_catalogue(available, active=interfaces, planar=planar)), formulations=formulations.registry(planar), route=route,
                 particle=model.studies()[0].meta.get("particle") if model.studies() else None)
     if len(species) == 2:
-        restriction = ("Two independent species use the same computed velocity in one 3D domain. Each has its own diffusivity and boundary conditions."
+        restriction = ("Two independent species use the same computed velocity in one domain. Each has its own diffusivity and boundary conditions."
                        if "spf" in interfaces else
                        "Two independent species in one domain, each with its own diffusivity, prescribed velocity and boundary conditions.")
         view["formulations"]["tds"].update(formulation="Advection–diffusion · SUPG", restriction=restriction)
+        shared_flow = "spf" in interfaces
+        shared_studies = ["stationary"] if shared_flow and planar else ["stationary", "time"]
+        if shared_flow and planar:
+            view["formulations"]["tds"]["element"] = "triangle3"
         for entry in view["physics"]:
             if entry["kind"] == "tds":
-                entry.update(backend="Elmer", studies=["stationary", "time"],
-                             dimensions=["3D"] if "spf" in interfaces else ["2D", "3D"],
+                entry.update(backend="Elmer", studies=shared_studies, dimensions=["2D", "3D"],
                              formulation="Advection–diffusion · SUPG", description=restriction)
-            elif entry["kind"] == "spf" and "spf" in interfaces:
-                entry.update(backend="Elmer", studies=["stationary", "time"], dimensions=["3D"],
-                             description="Laminar or Stokes flow advects both species through the same 3D domain.")
+            elif entry["kind"] == "spf" and shared_flow:
+                entry.update(backend="Elmer", studies=shared_studies, dimensions=["2D", "3D"],
+                             description="Laminar or Stokes flow advects both species through the same domain.")
     prescribed_allowed = not axial and (not interfaces or interfaces == ["ht"])
     if not prescribed_allowed:
         for entry in view["physics"]:

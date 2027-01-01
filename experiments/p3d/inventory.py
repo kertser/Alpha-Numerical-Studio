@@ -1260,6 +1260,25 @@ def record_step_dynamics(rows):
                               "and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open.")
 
 
+def record_step_electrical(rows):
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.ec", "node:physics.es"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/science.py",
+                                                    "studio/engineering/native.py"]))
+        row["scientific"] += " and experiments/p3d/test_electrical.py::test_layered_electrical (3D-STEP)"
+        row["interaction"] += " and experiments/p3d/design-review/step-electrical-profile.png"
+        row["limitation"] += (" Stationary Elmer electrostatics and DC conduction on connected conforming STEP solids. "
+                              "Two-layer voltage, capacitance and piecewise normal current passed analytical checks. "
+                              "Stationary Joule heating on one STEP solid passed the quadratic temperature benchmark. "
+                              "Transient and multibody Joule heating on imported geometry remain open.")
+    row = rows["node:mp.jh"]
+    row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/science.py",
+                                                "studio/engineering/native.py"]))
+    row["scientific"] += " and experiments/p3d/test_electrical.py::test_joule_profile (3D-STEP)"
+    row["limitation"] += (" One imported STEP solid with stationary electric currents and heat conduction on the same mesh. "
+                          "Transient and multibody imported coupling remain open.")
+
+
 def record_composed_selections(rows):
     evidence = dict(
         state="Partially qualified", ui="Geometry > Combine Selections > Physics > Assignment source",
@@ -2055,6 +2074,16 @@ def record_two_species_computed_flow(rows):
                               "Turbulent, OpenFOAM and planar multispecies flow remain open.")
 
 
+def record_planar_shared_species_flow(rows):
+    for key in ("node:physics.tds", "node:tds.tp", "feature:tds.tp", "node:physics.spf", "node:study.time"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace(
+            "Turbulent, OpenFOAM and planar multispecies flow remain open.",
+            "Stationary planar Elmer flow also advects two independently prescribed species on linear triangles. "
+            "Transient planar, turbulent and OpenFOAM multispecies flow remain open.")
+        row["interaction"] += " and experiments/p3d/design-review/planar-shared-species-flow.png"
+
+
 def record_structural_load_tables(rows):
     for key in ("node:physics.solid", "node:solid.bload", "feature:solid.bload", "node:study.time", "node:func.interp"):
         row = rows[key]
@@ -2652,6 +2681,7 @@ def inventory(main, extended, baseline):
     record_step_conduction(ledger["rows"])
     record_step_elasticity(ledger["rows"])
     record_step_dynamics(ledger["rows"])
+    record_step_electrical(ledger["rows"])
     record_composed_selections(ledger["rows"])
     record_radial_selections(ledger["rows"])
     record_meridian_flow(ledger["rows"])
@@ -2733,6 +2763,7 @@ def inventory(main, extended, baseline):
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])
     record_two_species_computed_flow(ledger["rows"])
+    record_planar_shared_species_flow(ledger["rows"])
     record_structural_load_tables(ledger["rows"])
     return ledger
 

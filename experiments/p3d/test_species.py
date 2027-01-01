@@ -29,15 +29,21 @@ def channel_reference(x, time, initial, inlet, outlet, diffusivity, velocity, le
     return steady(x) + np.exp(half_rate*x)*(np.sin(np.outer(x,wavenumbers)) @ (amplitudes*decay))
 
 
-def test_two_species_advected_by_computed_flow(tmp_path):
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_two_species_advected_by_computed_flow(tmp_path, dimension):
     with Service.blank(tmp_path / "advected-tracers") as service:
         a = Author(service)
+        if dimension == "2D":
+            a.edit("component", dimension="2D")
         a.interface("spf")
         a.interface("tds")
         a.interface("stationary")
         assert a.science()["add_second_species"]
         a.edit("interface", kind="tds", second_species=True)
-        a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        if dimension == "2D":
+            a.insert("rectangle", w="40[mm]", h="10[mm]")
+        else:
+            a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
         a.prepare()
         view = a.science()
         study = view["study"]
@@ -45,10 +51,17 @@ def test_two_species_advected_by_computed_flow(tmp_path):
         transport = next(item for item in view["assignments"] if item["kind"] == "tds.tp")
         assert [item["key"] for item in transport["variants"]] == ["flow_supg"]
         a.assign("material", [1], rho="1000", mu=".01")
-        a.assign("spf.init", ux=".002", uy="0", uz="0", p0="1")
-        a.assign("spf.inlet", [1], U0=".002")
-        a.assign("spf.outlet", [6], p0="1[Pa]")
-        a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=[2, 3, 4, 5], variant="slip")
+        initial_flow = dict(ux=".002", uy="0", p0="1")
+        if dimension == "3D":
+            initial_flow["uz"] = "0"
+        a.assign("spf.init", **initial_flow)
+        faces = a.shape["entities"]["boundary"]
+        start, end = [next(face["number"] for face in faces if np.allclose(face["bounds"][::3], x, atol=1e-9))
+                      for x in (0., .04)]
+        a.assign("spf.inlet", [start], U0=".002")
+        a.assign("spf.outlet", [end], p0="1[Pa]")
+        walls = [face["number"] for face in faces if face["number"] not in (start, end)]
+        a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=walls, variant="slip")
         settings = [(4, 3, 8, 4e-5, .002), (5, 9, 2, 1.6e-4, .002)]
 
         def assign(owner, kind, numbers=(), variant=None, **values):
@@ -58,9 +71,9 @@ def test_two_species_advected_by_computed_flow(tmp_path):
         for owner, (initial, inlet, outlet, diffusivity, _) in zip((first, second), settings, strict=True):
             assign(owner, "tds.tp", D=f"{diffusivity}[m^2/s]", variant="flow_supg")
             assign(owner, "tds.init", c0=str(initial))
-            assign(owner, "tds.conc", [1], c0=str(inlet))
-            assign(owner, "tds.conc", [6], c0=str(outlet))
-        a.size("4[mm]")
+            assign(owner, "tds.conc", [start], c0=str(inlet))
+            assign(owner, "tds.conc", [end], c0=str(outlet))
+        a.size("1[mm]" if dimension == "2D" else "4[mm]")
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
 
@@ -72,8 +85,9 @@ def test_two_species_advected_by_computed_flow(tmp_path):
                 record = fields[name]
                 query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], frame=frame,
                              mesh=record["mesh"], field=name, checksum=record["hash"], name=name, derived=False)
+                z = 0 if dimension == "2D" else .005
                 report = a.call("evaluate-analysis", spec=dict(kind="profile", source=query, count=33,
-                                start_m=[0, .005, .005], end_m=[.04, .005, .005]))
+                                start_m=[0, .005, z], end_m=[.04, .005, z]))
                 points = report["primary"]["samples"]
                 x = np.array([point["distance_m"] for point in points])
                 numeric = np.array([point["value"] for point in points])
@@ -86,6 +100,10 @@ def test_two_species_advected_by_computed_flow(tmp_path):
 
         stationary = run_job(a, "compute", study=study, mesh=mesh)
         verify(stationary)
+        if dimension == "2D":
+            with pytest.raises(Error, match="incompatible-study"):
+                a.edit("change-study", study=study, kind="time")
+            return
         a.edit("change-study", study=study, kind="time")
         a.edit("configure-time", study=study, interval="4[s]", outputs=4, substeps=10, bdf="2")
         transient = run_job(a, "compute", study=study, mesh=mesh)
