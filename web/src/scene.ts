@@ -16,7 +16,8 @@ export const velocityBackground = (name: string, section = false) =>
     section ? 'vorticity' : 'vorticity_z'].includes(name) || !section && name === 'vorticity_theta' ||
   ['temperature', 'T', 'concentration', 'advective_rate', 'heat_advection', 'local_temperature_rate', 'material_temperature_rate'].includes(name)
 const fluidFields = ['pressure', 'velocity', 'total_pressure', 'dynamic_pressure', 'vorticity',
-  'strain_rate', 'velocity_divergence', 'rotation_q']
+  'vorticity_theta', 'strain_rate', 'velocity_divergence', 'rotation_q',
+  'temperature_gradient', 'advective_rate', 'heat_advection', 'material_temperature_rate']
 
 export type Geometry = {
   project: string

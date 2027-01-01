@@ -725,6 +725,16 @@ def test_conjugate_heat_in_sections(tmp_path, dimension):
         assert scope["velocity"] == [fluid] and set(scope["temperature"]) == {solid, fluid}
         assert result["statistics"]["velocity"]["y"]["maximum"] == pytest.approx(0., abs=1e-10)
 
+        def profile(job, name, quantity=None, frame=None):
+            output = job["result"] if frame is None else job["result"]["series"][frame]
+            record = next(item for item in output["fields"] if item["name"] == name)
+            evaluation = dict(run=job["run"], revision=job["revision"], artifact=output["source"]["artifact"],
+                              mesh=record["mesh"], checksum=record["hash"], field=name, name=quantity or name,
+                              frame=frame, derived=True)
+            report = a.call("evaluate-analysis", spec=dict(kind="profile", source=evaluation, count=25,
+                            start_m=[.004, .01, 0], end_m=[.01, .01, 0]))
+            return record, report["primary"]["samples"]
+
         join_radius = radii[1]
         radial_coordinate = np.log if revolved else lambda r: r
         start, join, end = radial_coordinate(np.asarray(radii))
@@ -743,6 +753,13 @@ def test_conjugate_heat_in_sections(tmp_path, dimension):
                 reaction = -scale*native["temperature loads"][solution._node_mask("boundary", [side])].sum()
                 print(dimension, side, reaction, sign*expected_power)
                 assert reaction == pytest.approx(sign*expected_power, rel=.004)
+        record, gradient = profile(steady, "temperature_gradient", "x")
+        assert record["regions"] == [fluid]
+        assert gradient[2]["value"] is None
+        for point in gradient[12:22]:
+            radius = point["xyz_m"][0]
+            reference = -rate_factor/.6/(radius if revolved else 1)
+            assert point["value"] == pytest.approx(reference, rel=.018)
 
         a.edit("change-study", study=study, kind="time")
         a.edit("configure-time", study=study, interval=".5[s]", outputs=4, substeps=1, bdf="2")
@@ -768,6 +785,12 @@ def test_conjugate_heat_in_sections(tmp_path, dimension):
             rate = (1.5*values[i]-2*values[i-1]+.5*values[i-2])/.5
             print(dimension, "startup energy rate", rate, -reactions[i])
             assert rate == pytest.approx(-reactions[i], rel=.005)
+        local, local_profile = profile(startup, "local_temperature_rate", frame=3)
+        material, material_profile = profile(startup, "material_temperature_rate", frame=3)
+        assert set(local["regions"]) == {solid, fluid} and material["regions"] == [fluid]
+        assert local_profile[2]["value"] > 0 and material_profile[2]["value"] is None
+        for scalar, derivative in zip(local_profile[12:22], material_profile[12:22], strict=True):
+            assert derivative["value"] == pytest.approx(scalar["value"], abs=1e-10)
 
         a.edit("change-study", study=study, kind="stationary")
         a.edit("assign", kind="spf.inlet", node=feed, build=a.shape["build"], numbers=[inlet],
@@ -777,7 +800,8 @@ def test_conjugate_heat_in_sections(tmp_path, dimension):
         a.assign("ht.temperature", [inlet], T0="300[K]")
         a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=[hot],
                variant="general", fields={"q0": "1000[W/m^2]"})
-        flowing = run_job(a, "compute", study=study, mesh=mesh)["result"]
+        flow_job = run_job(a, "compute", study=study, mesh=mesh)
+        flowing = flow_job["result"]
         balance = flowing["elmer_balance"]
         assert balance["density_kg_m3"] == 1000
         ports = {side["boundary"]: side for side in balance["boundaries"]}
@@ -793,6 +817,13 @@ def test_conjugate_heat_in_sections(tmp_path, dimension):
         print(dimension, "through-flow heat", outgoing["outward"], outgoing["mixed_K"],
               carried, reaction, source_power)
         assert carried + reaction == pytest.approx(source_power, rel=.015)
+        record, advective = profile(flow_job, "advective_rate")
+        power, heat_density = profile(flow_job, "heat_advection")
+        assert power["regions"] == record["regions"] == [fluid]
+        assert advective[2]["value"] is None and heat_density[2]["value"] is None
+        assert advective[17]["value"] > 0
+        for local, heat in zip(advective[12:22], heat_density[12:22], strict=True):
+            assert heat["value"] == pytest.approx(4.2e6*local["value"], abs=1e-8)
 
 
 def verify_reaction_history(a, job):

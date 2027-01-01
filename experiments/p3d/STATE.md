@@ -180,6 +180,8 @@ Draft PR #23 is pinned at `b6b87991efb055980026f815dd5c7489b7803266` for this bl
 
 The next candidate includes stationary and BDF2 revolved multispecies transport, archived advective rates and mixed concentrations for both species, and planar and meridional conjugate heat transfer with fluid-scoped fields, port balances and reaction histories.
 
+Draft PR #23 is pinned at `d4071620f0aec32302f6bc8e08247d756ab08032`. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53175029069) and the [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53175021971) passed. The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53176273274) verified this revision and is waiting for `kertser` in `preview-signing`. The capillary jacket lesson, archived sensible heat and the constant-flow chart display are subsequent local commits.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -1639,6 +1641,8 @@ The [capillary jacket lesson](design-review/capillary-jacket-gallery.png) models
 Results now integrates outward heat carried by flow from the archived product of velocity and temperature and the sealed fluid density and heat capacity. An editable common reference temperature defines the sensible heat on each boundary. At a 300 K reference, the planar startup outlet carries 23.28603 W/m at 30 s and 387.56340 J/m between the first and last saved frames. The analogous annular outlet carries 1.46310 W and 24.35131 J. The ribbed oil preheater return carries 0.245504 W at 60 s and 5.49244 J over 10–60 s. Chromium checked the [planar boundary values](design-review/planar-advected-heat.png) and saved and reopened the [oil return history](design-review/revolved-advected-heat-history.png) with a 299.5 K reference at 825 px. Its CSV includes the fluid properties, reference value and frame checksums. Existing stationary and transient results replay without solving again.
 
 The [constant section flow chart](design-review/planar-constant-flow-history.png) uses a single ordinate when all visible samples differ by at most 256 scaled double-precision epsilons. The planar startup archive gives 10 mm²/s with a 2.63 × 10⁻¹³ mm²/s numerical span. Chromium checked the horizontal trace and the distinct stored values in CSV. The heat history from the same frames retains its visible physical rise.
+
+Archived conjugate fields now recover the nodal temperature gradient from only the fluid-side elements at the shared wall. The stationary layer controls agree with the piecewise Cartesian and radial derivatives at interior coolant probes. The [heat advection field](design-review/conjugate-coolant-heat-advection.png) scales the coolant temperature advective rate by the recorded fluid density and heat capacity. The fixed-node temperature derivative spans both bodies. The [parcel derivative profile](design-review/conjugate-fluid-material-temperature-rate.png) samples the fluid from its side of the interface and retains gaps through the sleeve. Chromium replayed the stationary field and exported the transient profile with the original temperature frame at 825 px.
 
 ### Time-dependent conjugate heat transfer
 

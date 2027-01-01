@@ -7,6 +7,7 @@ import re
 import numpy as np
 
 from .contracts import digest, require
+from .flow_gradients import fluid_domain
 from .gradients import on_simplices
 
 
@@ -21,6 +22,7 @@ QUANTITIES = {
 
 
 TEMPORAL = {"local_temperature_rate": "∂T/∂t", "material_temperature_rate": "∂T/∂t + u · ∇T"}
+FLUID_QUANTITIES = frozenset(("temperature_gradient", "advective_rate", "heat_advection", "material_temperature_rate"))
 VISCOSITY_LAYOUT = "Material law · μ(T)"
 
 
@@ -435,7 +437,7 @@ def local_rate(sol, frame):
 def recover(sol, frame=0):
     physics = set(sol.meta.get("physics", ()))
     if ("ht" not in physics or sol.kind not in ("study.stationary", "study.time") or sol.moving or sol.sdim not in (2, 3)
-            or sol.meta.get("backend") == "openfoam" or len(sol.topo.bulk) != 1
+            or sol.meta.get("backend") == "openfoam"
             or "temperature" in sol.meta.get("var_domains", {})):
         return {}
     arrays = sol.arrays(frame)
@@ -452,7 +454,10 @@ def recover(sol, frame=0):
     local = local_rate(sol, frame) if sol.kind == "study.time" else None
     if local is not None:
         result["local_temperature_rate"] = local
-    g = on_simplices(sol, t.reshape(n, 1))
+    region = fluid_domain(sol)
+    if region is None and len(sol.topo.bulk) != 1:
+        return result
+    g = on_simplices(sol, t.reshape(n, 1), domain=region)
     if g is None:
         return result
     grad = np.zeros((n, 3))
@@ -463,12 +468,15 @@ def recover(sol, frame=0):
         # Smooth axisymmetric scalar. The radial derivative vanishes on the axis.
         grad[sol.topo.nodes[:, 0] == 0, 0] = 0
     result["temperature_gradient"] = grad
-    if (physics != {"spf", "ht"} or not getattr(sol, "computed_convection", False)
-            or "velocity" in sol.meta.get("var_domains", {})):
+    if physics != {"spf", "ht"} or not getattr(sol, "computed_convection", False):
         return result
     u = arrays.get("velocity")
-    if (u is None or u.shape != grad.shape or not np.isfinite(u).all()
-            or (sol.sdim == 2 and np.any(u[:, 2] != 0))):
+    if u is None or u.shape != grad.shape:
+        return result
+    fluid = sol._node_mask("domain", [region]) if region is not None else None
+    if fluid is not None:
+        u = np.where(fluid[:, None], u, 0.)
+    if not np.isfinite(u).all() or (sol.sdim == 2 and np.any(u[:, 2] != 0)):
         return result
     with np.errstate(over="ignore", invalid="ignore"):
         rate = np.sum(u*grad, axis=1)
@@ -476,6 +484,8 @@ def recover(sol, frame=0):
             return result
         result["advective_rate"] = rate
         if local is not None and np.isfinite(material := local + rate).all():
+            if fluid is not None:
+                material = np.where(fluid, material, 0.)
             result["material_temperature_rate"] = material
         rho, cp = getattr(sol, "flow_density", None), getattr(sol, "fluid_cp", None)
         if rho and cp:

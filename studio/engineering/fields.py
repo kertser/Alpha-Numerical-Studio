@@ -18,7 +18,8 @@ from . import electric, flow_gradients, harmonic, ion_flux, magnetic_force, meri
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
-FLUID_FIELDS = frozenset(("pressure", "velocity", *flow_gradients.PRESSURES, *flow_gradients.QUANTITIES))
+FLUID_FIELDS = frozenset(("pressure", "velocity", *flow_gradients.PRESSURES, *flow_gradients.QUANTITIES,
+                         *thermal.FLUID_QUANTITIES))
 FLUID_LAYOUT = "Elmer fluid domain"
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
@@ -85,12 +86,13 @@ def validate(record, array, count):
     if record.get("layout") == "Elmer axisymmetric stress components":
         require(record["name"] == "stress" and record["dimension"] == 2, "field-mismatch")
         components = CYLINDRICAL_STRESS
+    layout = record["layout"].removeprefix(FLUID_LAYOUT + " · ")
     if record["name"] in thermal.TEMPORAL:
-        require(record["study"] == "study.time" and record["layout"].startswith("Temporal derivative · "), "field-mismatch")
+        require(record["study"] == "study.time" and layout.startswith("Temporal derivative · "), "field-mismatch")
     elif record["name"] == "dynamic_viscosity":
         require(record["layout"] == thermal.VISCOSITY_LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
     elif record["name"] in thermal.QUANTITIES:
-        require(record["layout"].startswith("Temperature gradient · "), "field-mismatch")
+        require(layout.startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
         require(record["layout"] == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
@@ -397,6 +399,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
 
 def is_fluid_field(record):
     return record["name"] in FLUID_FIELDS and record.get("layout", "").startswith(FLUID_LAYOUT)
+
+
+def scope_thermal_field(sol, record):
+    if record["name"] in thermal.FLUID_QUANTITIES and (region := flow_gradients.fluid_domain(sol)) is not None:
+        return dict(record, regions=[region], layout=FLUID_LAYOUT + " · " + record["layout"])
+    return record
 
 
 def selection(record):
@@ -834,14 +842,15 @@ def transport_records(sol, result):
             validate(record, values, len(sol.topo.nodes))
             yield record, summary(values, record)
     temperature = next((f for f in result["fields"] if f["name"] == "temperature" and f["layout"] == "native"
-                        and len(f["regions"]) == 1 and f["association"] == "point"), None)
+                        and f["association"] == "point"), None)
     if temperature:
         for name, values in thermal.recover(sol).items():
             alias, unit, components = POINT[name]
             record = dict(temperature, name=name, alias=alias, components=components, unit=unit,
                           layout=thermal.layout(sol, name), hash=digest(values.astype("<f8").tobytes()))
+            record = scope_thermal_field(sol, record)
             validate(record, values, len(sol.topo.nodes))
-            yield record, summary(values, record)
+            yield record, summary(values, record, field_nodes(sol, record))
     for name, (primary, physics, layout, alias, unit) in TRANSPORT.items():
         if name in ELECTRODE_CURRENTS and primary in sol.meta.get("var_domains", {}):
             base = next((f for f in result["fields"] if f["name"] == primary), None)
@@ -1099,12 +1108,13 @@ def series_catalogue(result, blob, seal):
 
             def add_projected(record, values):
                 validate(record, values, len(sol.topo.nodes))
-                projections = {
-                    name: dict(derived=derived, hash=digest(column.astype("<f8").tobytes()),
-                               minimum=float(column.min()), maximum=float(column.max()))
-                    for name, column, derived in nodal_columns(record, values, sol.topo.nodes)
-                }
-                records.append((record, summary(values, record), projections))
+                indices = field_nodes(sol, record)
+                projections = {}
+                for name, column, derived in nodal_columns(record, values, sol.topo.nodes):
+                    selected = column if indices is None else column[indices]
+                    projections[name] = dict(derived=derived, hash=digest(column.astype("<f8").tobytes()),
+                                             minimum=float(selected.min()), maximum=float(selected.max()))
+                records.append((record, summary(values, record, indices), projections))
 
             for key, (values, layout) in vectors.items():
                 if values is None:
@@ -1112,7 +1122,7 @@ def series_catalogue(result, blob, seal):
                 alias, unit, components = POINT[key]
                 record = dict(base, name=key, alias=alias, components=components, unit=unit,
                               layout=layout, hash=digest(values.astype("<f8").tobytes()))
-                add_projected(record, values)
+                add_projected(scope_thermal_field(sol, record), values)
             if sol.kind == "study.time" and "solid" in sol.physics_kinds:
                 native = sol.arrays(index)
                 for record in entry["fields"]:

@@ -1129,14 +1129,14 @@ export function DatasetView({
             {' '}Element gradients are averaged at shared nodes. Check mesh sensitivity at corners.
             {data.fields?.some(item => item.name === 'terminal_potential') && ' Unit terminal solution (1 V).'}
           </p>}
-          {field.layout?.startsWith('Temporal derivative') && <p>
+          {field.layout?.includes('Temporal derivative') && <p>
             {field.name === 'local_temperature_rate' ? '∂T/∂t at a fixed mesh node.'
               : 'DT/Dt = ∂T/∂t + u · ∇T follows a moving fluid parcel.'}
             {' '}{field.layout.includes('secant') ? 'The two saved times give one common secant.'
               : 'Three saved outputs per estimate. Endpoints use one-sided differences.'}
             {' '}Check sensitivity to the output interval.
           </p>}
-          {field.layout?.startsWith('Temperature gradient') && <p>
+          {field.layout?.includes('Temperature gradient') && <p>
             {field.name === 'temperature_gradient' ? '∇T points towards increasing temperature, opposite to isotropic conduction.'
               : field.name === 'advective_rate' ? 'u · ∇T is the contribution from motion through the spatial temperature gradient.'
               : 'ρ Cp u · ∇T uses the archived density and heat capacity. Integrate over the fluid to estimate advected power.'}
