@@ -3579,8 +3579,8 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create eigenfrequency study",
-   "scientific": "experiments/p3d/test_modal.py and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_modal.py::test_section_modes",
-   "interaction": "web/qualify-authoring.mjs PROJECT eigen or buckling and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and bonded-step-dynamics.png and experiments/p3d/design-review/section-modes.png",
+   "scientific": "experiments/p3d/test_modal.py and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_modal.py::test_section_modes and experiments/p3d/test_modal.py::test_planar_prestress_and_buckling",
+   "interaction": "web/qualify-authoring.mjs PROJECT eigen or buckling and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and bonded-step-dynamics.png and experiments/p3d/design-review/section-modes.png and experiments/p3d/design-review/planar-buckling.png",
    "implementation": [
     "studio/core/sif.py",
     "studio/engineering/science.py",
@@ -3590,7 +3590,7 @@
     "web/src/OutputSchedule.tsx",
     "web/src/PlotControls.tsx"
    ],
-   "limitation": "3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected. Study shows the committed schedule and a submitted run retains its schedule. Conforming imported STEP solids in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. The two-material reference checks modal frequencies, complex response and the transient interface reflection. Imported prestress, buckling and finite deformation remain open. Fixed planar and axisymmetric sections support unloaded modes. The latter are uniform around the axis. Saved modal and harmonic vectors in both geometries support in-plane deformation, with the original field values and arbitrary mode normalization retained."
+   "limitation": "3D isotropic, fixed support, 1–12 modes. Prestress and buckling with boundary loads. Zero mode shapes rejected. Study shows the committed schedule and a submitted run retains its schedule. Conforming imported STEP solids in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. The two-material reference checks modal frequencies, complex response and the transient interface reflection. Imported prestress, buckling and finite deformation remain open. Fixed planar and axisymmetric sections support unloaded modes. The latter are uniform around the axis. Saved modal and harmonic vectors in both geometries support in-plane deformation, with the original field values and arbitrary mode normalization retained. Planar Cartesian small-strain sections support prestressed eigenfrequencies and linear buckling under boundary loads. The compressed plane-stress cantilever reuses its mesh and reports either hertz or the dimensionless load factor in the original mode archive."
   },
   "node:study.freq": {
    "main": {

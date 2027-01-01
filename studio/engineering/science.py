@@ -953,7 +953,7 @@ def sync_modes(model):
         require(step.get("analysis") == "modal", "unloaded-plate-required")
     else:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
-        require(model.component.get("sdim") == "3D" or step.get("analysis") == "modal", "unloaded-section-required")
+        require(model.component.get("sdim") != "2Daxi" or step.get("analysis") == "modal", "unloaded-axisymmetric-required")
     shift = step.meta.get("shift", "0[Hz]")
     hz, _ = definitions.scalar(declared(shift, "Hz"), modeling.parameters(model), "Hz", "shift")
     require(hz >= 0, "negative-frequency")
@@ -3085,7 +3085,7 @@ def issues(state, model, refs=None):
                     supports.add("solid.symmetry")
                 if kinds - supports:
                     problems.append("Use fixed supports and zero external loads for unloaded modes."
-                                    if comp.get("sdim") != "3D" else
+                                    if comp.get("sdim") == "2Daxi" else
                                     "Unloaded modes support fixed faces only. Remove loads or choose a loaded analysis.")
             else:
                 if kinds - {"material", "solid.fixed", "solid.bload"}:

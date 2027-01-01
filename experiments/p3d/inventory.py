@@ -472,6 +472,15 @@ def record_section_modes(rows):
                               "with the original field values and arbitrary mode normalization retained.")
 
 
+def record_planar_stability(rows):
+    row = rows["node:study.eigen"]
+    row["scientific"] += " and experiments/p3d/test_modal.py::test_planar_prestress_and_buckling"
+    row["interaction"] += " and experiments/p3d/design-review/planar-buckling.png"
+    row["limitation"] += (" Planar Cartesian small-strain sections support prestressed eigenfrequencies and linear "
+                          "buckling under boundary loads. The compressed plane-stress cantilever reuses its mesh "
+                          "and reports either hertz or the dimensionless load factor in the original mode archive.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3233,6 +3242,7 @@ def inventory(main, extended, baseline):
     record_tank_release_lesson(ledger["rows"])
     record_harmonic_sections(ledger["rows"])
     record_section_modes(ledger["rows"])
+    record_planar_stability(ledger["rows"])
     return ledger
 
 

@@ -93,8 +93,9 @@ def test_section_modes(tmp_path, dimension):
         a.size('8[mm]')
         study = a.science()['study']
         a.edit('change-study', study=study, kind='eigen')
-        with pytest.raises(Error, match='unloaded-section-required'):
-            a.edit('configure-eigen', study=study, modes=2, shift='0[Hz]', analysis='buckling')
+        if dimension == '2Daxi':
+            with pytest.raises(Error, match='unloaded-axisymmetric-required'):
+                a.edit('configure-eigen', study=study, modes=2, shift='0[Hz]', analysis='buckling')
         a.edit('configure-eigen', study=study, modes=2, shift='0[Hz]')
         view = a.science()
         assert not view['diagnostics'], view['diagnostics']
@@ -189,3 +190,48 @@ def test_loaded(tmp_path):
         else:
             assert job["result"]["series"][0]["fields"][0]["axes"]["load_factor"] == sol.frames[0].value
         assert compressed < ref < solve("prestress")["frequency_Hz"]
+
+
+def test_planar_prestress_and_buckling(tmp_path):
+    length, height, modulus, pressure = .4, .02, 2.5e6, 500.
+    path = tmp_path/'plane-buckling'
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit('component', dimension='2D')
+        a.insert('rectangle', w='20[mm]', h='400[mm]')
+        a.prepare()
+        a.interface('solid')
+        a.edit('configure-solid', kinematics='plane-stress')
+        a.assign('material', [1], E='2.5[MPa]', nu='0', rho='1000[kg/m^3]')
+        faces = a.shape['entities']['boundary']
+        fixed, loaded = (next(face['number'] for face in faces if
+                              all(abs(face['bounds'][i]-position) < 1e-9 for i in (1, 4)))
+                         for position in (0., length))
+        a.assign('solid.fixed', [fixed])
+        a.edit('assign', kind='solid.bload', build=a.shape['build'], numbers=[loaded], variant='force',
+               fields=dict(Fx='0[Pa]', Fy='-500[Pa]'))
+        a.size('8[mm]')
+        a.interface('eigen')
+        study = a.science()['study']
+        assert any('Unloaded' in diagnostic for diagnostic in a.science()['diagnostics'])
+        mesh = run_job(a, 'generate-mesh', component=a.science()['component'])
+        results = {}
+        for analysis in ('prestress', 'buckling'):
+            a.edit('configure-eigen', study=study, analysis=analysis, modes=2, shift='0[Hz]')
+            assert not a.science()['diagnostics'], a.science()['diagnostics']
+            results[analysis] = run_job(a, 'compute', study=study, mesh=mesh['run'])
+    with Service(path) as service:
+        a = Author(service)
+        frequency, stability = (a.call('run', run=results[name]['run'])['result']
+                                for name in ('prestress', 'buckling'))
+        compressed = frequency['series'][0]['source']
+        critical = stability['series'][0]['source']
+        assert compressed['mesh_hash'] == critical['mesh_hash']
+        expected_factor = math.pi**2*modulus*height**2/(48*length**2*pressure)
+        assert critical['quantity']['load_factor'] == pytest.approx(expected_factor, rel=.02)
+        assert .7 < compressed['quantity']['frequency_Hz'] < .9
+        assert 'frequency_Hz' not in critical['quantity']
+        scene = Scene(version=1, project=service.project, op='scene', run=critical['run'], revision=critical['revision'],
+                      artifact=critical['artifact'], frame=0, deformation=dict(scale='auto', outline=True))
+        packet = render_data(service, scene)
+        assert b'deformationFactor' in packet and critical['field_hash'].encode() in packet
