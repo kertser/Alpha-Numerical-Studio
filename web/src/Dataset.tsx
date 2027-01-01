@@ -1121,6 +1121,9 @@ export function DatasetView({
             Values below one indicate local compression and values above one indicate expansion.
             J ≤ 0 indicates a singular or inverted recovered gradient.
           </p>}
+          {field.name === 'native_joule_heat' && <p>
+            Nodal heat source from Electric Currents, in W/m³. Integrate over a domain for its generated power.
+          </p>}
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}

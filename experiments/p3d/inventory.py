@@ -853,6 +853,18 @@ def record_scheduled_joule_drive(rows):
                               "power on native simplex meshes. Planar voltage and revolved current are qualified.")
 
 
+def record_native_joule_source(rows):
+    for key in ("node:physics.ec", "node:mp.jh", "node:results.derived", "node:results.datasets"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/fields.py", "web/src/Dataset.tsx", "web/src/AnalysisWorkbench.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_joule_time.py::test_scheduled_joule_drive"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-joule-energy-history.png"
+        row["limitation"] += (" Archives with integrated bulk Joule power expose the original heat-source field "
+                              "and domain power histories. Energy uses linear interpolation over the retained times. "
+                              "The exported history retains the native field checksum at every sample.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3645,6 +3657,7 @@ def inventory(main, extended, baseline):
     record_paired_joule_heating(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
+    record_native_joule_source(ledger["rows"])
     return ledger
 
 

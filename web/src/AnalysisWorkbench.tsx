@@ -1825,7 +1825,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         ['Time RMS', statistics ? reading(statistics.rms * factor, unit) : ''],
         ['Time standard deviation', statistics ? reading(statistics.standard_deviation * factor, unit) : ''],
         ['Time mean', statistics ? reading(statistics.mean * factor, unit) : ''],
-        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section || diffusion || native?.domains ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
+        ['Time integral', statistics ? `${describe(statistics.integral * factor)} ${thermal ? unit.replace('W', 'J') : section || diffusion || native?.domains || unit === 'W' || unit === 'W/m' ? sectionIntegralUnit(unit) : unit === '1' ? 's' : unit + '·s'}` : ''],
         ['Time reduction', statistics?.method ?? ''],
       ]} />
       {primary.probes && <h4>Probe {'ABCD'[location]}</h4>}

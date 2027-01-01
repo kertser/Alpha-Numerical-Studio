@@ -23,6 +23,8 @@ FLUID_FIELDS = frozenset(("pressure", "velocity", *flow_gradients.PRESSURES, *fl
 FLUID_LAYOUT = "Elmer fluid domain"
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
+JOULE_SOURCE = "native_joule_heat"
+ARRAY_NAMES[JOULE_SOURCE] = "joule heating"
 # Native FluxSolver vectors, already scaled in physical SI units. A scalar
 # potential alone does not establish that the corresponding vector was saved.
 TRANSPORT = {
@@ -63,7 +65,7 @@ SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
 POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
          **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
-         "eddy_loss": ("mf.Q_loss", "W/m^3", []),
+         "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []),
          "displacement_phasor": ("solid.dispAmp", "m", VECTOR_PARTS),
@@ -848,6 +850,15 @@ def section_flow_catalogue(result, blob, seal):
     return reports
 
 
+def joule_source_record(sol, base, report):
+    values = sol.arrays(base["frame"])[ARRAY_NAMES[JOULE_SOURCE]]
+    alias, unit, components = POINT[JOULE_SOURCE]
+    record = dict(base, name=JOULE_SOURCE, alias=alias, components=components, unit=unit,
+                  layout=ARRAY_NAMES[JOULE_SOURCE], hash=report["checksum"])
+    validate(record, values, len(sol.topo.nodes))
+    return record, values
+
+
 def transport_records(sol, result):
     concentration = next((f for f in result["fields"] if f["name"] == "concentration"
                           and f["layout"] == "native" and len(f["regions"]) == 1), None)
@@ -868,6 +879,9 @@ def transport_records(sol, result):
             record = scope_thermal_field(sol, record)
             validate(record, values, len(sol.topo.nodes))
             yield record, summary(values, record, field_nodes(sol, record))
+        if report := result.get("bulk_joule_heat"):
+            record, values = joule_source_record(sol, temperature, report)
+            yield record, summary(values, record)
     for name, (primary, physics, layout, alias, unit) in TRANSPORT.items():
         if name in ELECTRODE_CURRENTS and primary in sol.meta.get("var_domains", {}):
             base = next((f for f in result["fields"] if f["name"] == primary), None)
@@ -1013,7 +1027,7 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] in ("native", FLUID_LAYOUT) and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if {"phil", "phis"} <= {f["name"] for f in result.get("fields", ())} or any(len(f["regions"]) == 1 and (
+        if result.get("bulk_joule_heat") or {"phil", "phis"} <= {f["name"] for f in result.get("fields", ())} or any(len(f["regions"]) == 1 and (
                 (f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
                  and f.get("layout") in ("native", "potential ConstraintMode1"))
                 or (f["name"] == "deflection" and f.get("layout") == "Deflection 1"))
@@ -1143,6 +1157,8 @@ def series_catalogue(result, blob, seal):
                 record = dict(base, name=key, alias=alias, components=components, unit=unit,
                               layout=layout, hash=digest(values.astype("<f8").tobytes()))
                 add_projected(scope_thermal_field(sol, record), values)
+            if joule and (report := entry.get("bulk_joule_heat")):
+                add_projected(*joule_source_record(sol, base, report))
             if sol.kind == "study.time" and "solid" in sol.physics_kinds:
                 for record in entry["fields"]:
                     if record["name"] in ("stress", "displacement"):
@@ -2476,7 +2492,7 @@ def integrate(spec, project, result, blob):
             method += " Shared nodes retain the archived interface values."
         if spec.level == "domain" and record["name"] == "plate_bending_energy":
             integral_unit = "J"
-        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss", "heat_advection"):
+        if spec.level == "domain" and record["name"] in ("electric_energy", "ohmic_loss", "heat_advection", JOULE_SOURCE):
             integral_unit = "J" if record["name"] == "electric_energy" else "W"
             if dimension == 2:
                 integral_unit += "/m"

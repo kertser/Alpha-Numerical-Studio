@@ -50,6 +50,7 @@ const catalogue = new Map<string, Description>([
   ['electric_energy', ['Electrostatic energy density', 'wₑ', 'dielectric stored energy']],
   ['conduction_current', ['Conduction current density', 'J', 'electric conductivity volume current']],
   ['ohmic_loss', ['Joule loss density', 'Qⱼ', 'resistive electric power density']],
+  ['native_joule_heat', ['Native Joule heat source', 'ec.Qrh', 'volumetric resistive heating power density']],
   ['species_flux', ['Total species flux', 'tds.Ntot', 'molar transport diffusion advection']],
   ['convective_flux', ['Advective flux', 'tds.Nc', 'species molar velocity convection transport']],
   ['ion_flux', ['Total ion flux', 'tds.N', 'Nernst–Planck molar diffusion migration transport']],

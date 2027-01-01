@@ -217,3 +217,16 @@ def test_scheduled_joule_drive(tmp_path, drive):
                 assert heat["unit"] == ("W" if revolved else "W/m")
                 assert heat["checksum"] == digest(arrays["joule heating"].astype("<f8").tobytes())
                 print(drive, time, frame["values"]["volume_mean"], continuous, heat["generated"], flush=True)
+        archived = a.call("run", run=job["run"])["result"]
+        first = next(field for field in archived["series"][0]["fields"] if field["name"] == "native_joule_heat")
+        address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], mesh=first["mesh"],
+                       checksum=first["hash"], field=first["name"], name=first["name"], derived=False, frame=0)
+        history = a.call("evaluate-analysis", spec=dict(kind="integral", source=address, level="domain", entities=[1],
+                                                        revolved=revolved, history_axis="time", reduction="integral"))
+        reports = [entry["bulk_joule_heat"] for entry in archived["series"]]
+        assert history["integration"]["unit"] == reports[0]["unit"]
+        assert [sample["value"] for sample in history["samples"]] == pytest.approx([entry["generated"] for entry in reports])
+        assert [sample["source"]["evaluation"]["checksum"] for sample in history["samples"]] == [
+            entry["checksum"] for entry in reports
+        ]
+        assert history["time_statistics"]["integral"] == pytest.approx(volume*conductivity*.4375/length**2)
