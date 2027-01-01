@@ -392,6 +392,7 @@ export type Job = {
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
+    radiation_enclosure?: { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }[]
     thermal_contacts?: ThermalContactReport[]
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
@@ -3536,7 +3537,8 @@ export function Science({
                       <p key={k}>
                         {v === 'invalid-injection'
                           ? 'Check the seed point or choose an inlet with positive inward flow.'
-                          : v === 'invalid-curved-mesh-quality' || v === 'initial-temperature-coverage' ? explain({ error: v })
+                          : v === 'invalid-curved-mesh-quality' || v === 'initial-temperature-coverage' ||
+                            typeof v === 'string' && v.startsWith('radiation-') ? explain({ error: v })
                           : v === 'empty-mode'
                             ? 'Elmer returned missing or zero mode shapes. Check the load direction and supports before solving again.'
                             : v === 'openfoam-not-converged'
@@ -3810,6 +3812,22 @@ export function Science({
                               </p>
                             ))}
                           </section>
+                        )}
+                        {!!result.radiation_enclosure?.length && (
+                          <PropertySection title="Radiation enclosure">
+                            <p>Closed diffuse-gray exchange. Surface means are weighted by area on the solved mesh.</p>
+                            <div className="scientificTable portTable" role="region" aria-label="Enclosure surfaces" tabIndex={0}>
+                              <table>
+                                <thead><tr>{['Surface', 'Emissivity', 'Area (m²)', 'Mean temperature (K)'].map(label =>
+                                  <th key={label} scope="col">{label}</th>)}</tr></thead>
+                                <tbody>{result.radiation_enclosure.map(zone => <tr key={zone.boundaries.join('/')}>
+                                  <th scope="row">{zone.label} · {zone.boundaries.join(', ')}</th>
+                                  <td>{describe(zone.emissivity)}</td><td>{describe(zone.area_m2)}</td>
+                                  <td>{describe(zone.mean_temperature_K)}</td>
+                                </tr>)}</tbody>
+                              </table>
+                            </div>
+                          </PropertySection>
                         )}
                         {result.thermal_reaction && (
                           <PropertySection title="Prescribed-temperature heat reaction">

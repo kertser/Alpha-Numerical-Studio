@@ -485,6 +485,7 @@ export type Kind2 =
   | "ht.source"
   | "ht.fluid"
   | "ht.radiation"
+  | "ht.enclosure"
   | "ht.symmetry"
   | "ec.ncd"
   | "es.pot"

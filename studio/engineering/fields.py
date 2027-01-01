@@ -616,7 +616,7 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
                 and 2 <= len(sol.topo.bulk) <= thermal.MAX_BALANCE_DOMAINS
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
-            if not re.search(r"(?im)^\s*Convection\s*=", deck):
+            if not re.search(r"(?im)^\s*(Convection\s*=|Radiation\s*=\s*(?:String\s+)?\"?Diffuse Gray)", deck):
                 sol.thermal_domain_coefficients = {
                     domain: material_constant(deck, "Heat Conductivity", domain=domain) for domain in sol.topo.bulk
                 }

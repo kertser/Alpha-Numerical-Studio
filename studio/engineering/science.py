@@ -74,7 +74,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.damp": ("alpha", "beta"), "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
               "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
-              "ht.fluid": ("ux", "uy", "uz"), "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.symmetry": ()})
+              "ht.fluid": ("ux", "uy", "uz"), "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.enclosure": ("eps",), "ht.symmetry": ()})
 # First entries preserve the original assignment command defaults.
 KINETIC = PROPS["cd.es"] + ("i0", "aa", "ac", "T")
 INCIDENT_DIRECTIONS = {"plane_"+s+axis: sign+axis for s, sign in (("p", "+"), ("n", "-")) for axis in "xyz"}
@@ -203,7 +203,7 @@ def variant_of(node):
 
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
-BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.symmetry",
+BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -308,8 +308,15 @@ def foam_study(model):
     return bool(model.studies() and model.studies()[0].get("backend") == "openfoam")
 
 
+def enclosure_nodes(comp):
+    heat = comp.child("physics.ht") if comp else None
+    return [node for node in heat.children if node.enabled and node.kind == "ht.enclosure"
+            and node.meta.get("assignment")] if heat else []
+
+
 def linear_mesh(comp):
-    return bool(comp.child("physics.plate") or comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.spf"))
+    return bool(comp.child("physics.plate") or enclosure_nodes(comp)
+                or comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.spf"))
 
 
 def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
@@ -515,7 +522,7 @@ SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
 def planar_feature(kind):
-    return kind not in SPHERICAL and (not kind.startswith("solid.") or kind in PLANAR_SOLID)
+    return kind not in (*SPHERICAL, "ht.enclosure") and (not kind.startswith("solid.") or kind in PLANAR_SOLID)
 
 
 def has_import(model):
@@ -1373,6 +1380,9 @@ def assign(state, model, scope, change, node):
                 default = next(p["initial"] for p in spec["fields"] if p["key"] == key)
                 fields = dict(fields, **{key: node.get(key, default) if node else default})
     selected = members(state, scope, change, spec["level"], variant)
+    if kind == "ht.enclosure":
+        require(all(len(face["up"]) == 1 for face in selected), "radiation-exterior-faces")
+        model.component.child("mesh").props["order"] = "1"
     if model.component.get("sdim") == "2Daxi" and kind.startswith("acpr.") and spec["level"] == "boundary":
         require(not ({item["number"] for item in selected} & acoustic_axis_edges(scope)), "acoustic-axis-regularity")
     if change.variant == "conjugate":
@@ -1790,7 +1800,10 @@ def remove_physics(model, node, *, projected=False):
             if law.get("usrc") == "spf":
                 law.props.update(usrc="user", ux="0", uy="0", uz="0")
                 law.meta.pop("configured", None)
+    has_enclosure = node.kind == "physics.ht" and bool(enclosure_nodes(component))
     component.remove(node)
+    if has_enclosure and not linear_mesh(component):
+        component.child("mesh").props["order"] = "2"
     if not projected and node.kind == "physics.tds" and node.get("species", "c") == "c":
         if survivor := component.child("physics.tds"):
             survivor.props["species"] = "c"
@@ -2225,6 +2238,8 @@ def apply(state, model, change, lookup):
                 or kind_of(node) in ("local.size", "mesh.distribution", "mesh.mapped", "mesh.bl"), "protected-node")
         parent = node.parent
         parent.remove(node)
+        if node.kind == "ht.enclosure" and not linear_mesh(model.component):
+            model.component.child("mesh").props["order"] = "2"
         if node.kind == "mesh.mapped" and parent.child("mesh.size"):
             model.create("mesh.ftri", parent)
         return parent
@@ -2391,7 +2406,7 @@ def evaluate(model):
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
-                require(0 <= val <= 1, "range", field=k)
+                require(0 <= val <= 1 and (kind != "ht.enclosure" or val > 0), "range", field=k)
             elif kind == "material" and k == "sigma":
                 require(val >= 0, "range", field=k)
             elif (kind == "optics.regsrc" and k in REGION_FIELDS) or (kind == "optics.detector" and k in DETECTOR_AXIS):
@@ -2570,8 +2585,8 @@ def mesh_key(state, model):
     return digest(parts)
 
 
-def connected_domains(scope, pairs=()):
-    """Join domains across shared faces or enabled thermal assembly contacts."""
+def connected_domains(scope, pairs=(), enclosure=()):
+    """Join domains across interfaces, thermal contacts or the same radiation enclosure."""
     graph = {item["number"]: set() for item in scope["entities"]["domain"]}
     faces = scope["entities"]["boundary"]
     for face in faces:
@@ -2581,6 +2596,8 @@ def connected_domains(scope, pairs=()):
         a, b = (faces[side[0]-1]["up"][0] for side in (source, destination))
         graph[a].add(b)
         graph[b].add(a)
+    for domain in enclosure:
+        graph[domain].update(enclosure)
     remaining = set(graph)
     while remaining:
         pending = {min(remaining)}
@@ -2770,7 +2787,12 @@ def issues(state, model, refs=None):
                 problems.append("Use a connected solid with shared faces between domains.")
         else:
             problems.append("This formulation requires one domain")
-    if h and model.studies() and any(n.kind == "ht.radiation" and n.meta.get("assignment") for n in h.children):
+    enclosure = enclosure_nodes(comp)
+    if enclosure and (len(physics) != 1 or comp.get("sdim") != "3D" or not study
+                      or not study.child("study.stationary") or h.child("ht.fluid") or scope.get("assembly")):
+        issue("Use a stationary 3D Elmer heat-conduction study for a closed radiation enclosure.",
+              "radiation-enclosure-study", node=enclosure[0])
+    if h and model.studies() and any(n.kind in ("ht.radiation", "ht.enclosure") and n.meta.get("assignment") for n in h.children):
         configs = model.studies()[0].child("study.solvers")
         if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
             problems.append("Surface radiation needs nonlinear iterations. Set the heat solver limit to automatic or at least two.")
@@ -2907,7 +2929,9 @@ def issues(state, model, refs=None):
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
                 issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",
                       node=node, field="sigma", selection=dict(level="domain", entities=[i]))
-    for group in connected_domains(scope, contacts):
+    radiating_domains = {domain for node in enclosure for face in node.selection.entities
+                         for domain in scope["entities"]["boundary"][face-1]["up"]}
+    for group in connected_domains(scope, contacts, radiating_domains):
         if h and not transient and group.isdisjoint(constrained["ht"]):
             problems.append(f"Set temperature, convective cooling or radiation with positive emissivity on connected domains {sorted(group)}")
         if e and group.isdisjoint(constrained["ec"]):
@@ -3903,11 +3927,15 @@ def inspect(state, model, db, revision):
                            for name, item in optical_library.OPTICAL_LIBRARY.items()}
     if not prescribed_allowed:
         specs = [item for item in specs if item["kind"] != "ht.fluid"]
+    if interfaces != ["ht"] or planar or timed or harmonic or comp.child("physics.ht").child("ht.fluid"):
+        specs = [item for item in specs if item["kind"] != "ht.enclosure"]
     if axial:
         specs = [item for item in specs if item["kind"] not in AXIAL_EXCLUDED]
         for item in specs:
             if item["kind"] == "mf.ecd":
                 item["fields"][0]["label"] = "Azimuthal current density"
+    if enclosure_nodes(comp):
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free tetrahedra · linear"
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = (

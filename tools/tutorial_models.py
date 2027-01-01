@@ -145,6 +145,23 @@ TUTORIALS = {
          "300 K fall by a factor of four. What assumptions make this scaling possible?"),
         "foil-heater", "Intermediate", "Engineering tutorials",
     ),
+    "vacuum-capsule": Tutorial(
+        "Vacuum capsule and cooled shield", "Heat Transfer in Solids", "Stationary radiation enclosure", 22,
+        "Estimate the surface temperature of a powered capsule inside a cooled spherical vessel. "
+        "The vacuum gap exchanges heat by diffuse-gray radiation. The two bodies conduct heat internally. "
+        "The model excludes supports, wiring and residual gas.",
+        "The 10 W nominal input brings the capsule coating to about 318 K. The inside of the vessel stays near "
+        "300.04 K. Read the removed power from the external temperature reaction. The mesh approximates the "
+        "capsule surface and volume, so compare with the power integrated on the solved mesh.",
+        ("Inspect the three concentric surfaces. The gap between capsuleRadius and shieldRadius contains no mesh.",
+         "Check the capsule and shield emissivities, 0.7 and 0.8, and the 300 K exterior clamp.",
+         "Build the linear tetrahedral mesh and solve. Open a centre cut of Temperature and locate both sides of the gap.",
+         "Open Radiation enclosure and Prescribed-temperature heat reaction. Compare the two surface temperatures "
+         "with the radiative resistance for concentric spheres and check the outward heat rate.",
+         "Reduce the shield emissivity to 0.3 and solve on the same mesh. The capsule warms while the heat "
+         "removed at the external clamp stays fixed by the heater input."),
+        "vacuum-capsule", "Intermediate", "Engineering tutorials",
+    ),
     "ceramic-heater": Tutorial(
         "Layered ceramic heater", "Electric Currents and Heat Transfer", "Stationary", 12,
         "Size a two-layer resistive ceramic stack between isothermal electrodes. "
@@ -1027,14 +1044,14 @@ BENCHMARK = {
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
     "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
-    "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
+    "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
-                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater"),
+                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
@@ -1092,6 +1109,7 @@ def author(service, key):
         "instrument-fork": ("solid", .053, .028, .0024),
         "foil-heater": ("ht", .054, .026, None),
         "ceramic-heater": ("ht", .030, .010, .010),
+        "vacuum-capsule": ("ht", .5, .5, .5),
         "sleeve-cell": ("cd", .016, .005, None),
         "ion-throat": ("cd", .0024, .00048, None),
         "oil-heater": ("spf", .048, .0085, None),
@@ -1517,6 +1535,13 @@ def author(service, key):
                                  dict(name="flareRadius", expr="shieldRadius+14[mm]")])
         outline([(10, -90), ("flareRadius", -90), ("flareRadius", -80), ("shieldRadius", -60),
                  ("shieldRadius", 60), ("flareRadius", 80), ("flareRadius", 90), (10, 90)], title="Insulator section")
+    elif key == "vacuum-capsule":
+        edit("parameters", rows=[dict(name="capsuleRadius", expr="100[mm]"), dict(name="shieldRadius", expr="200[mm]"),
+                                 dict(name="outerRadius", expr="250[mm]"), dict(name="heaterPower", expr="10[W]")])
+        shell = edit("insert", parent=geom, kind="geom.sphere", fields=dict(r="outerRadius"))
+        gap = edit("insert", parent=geom, kind="geom.sphere", fields=dict(r="shieldRadius"))
+        named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[shell], tools=[gap])), "Cooled vessel")
+        named(edit("insert", parent=geom, kind="geom.sphere", fields=dict(r="capsuleRadius")), "Powered capsule")
     elif key == "ceramic-heater":
         edit("parameters", rows=[dict(name="driveVoltage", expr="1[V]")])
         for title, origin, thickness in (("Ceramic A", 0, 10), ("Ceramic B", 10, 20)):
@@ -1737,6 +1762,9 @@ def author(service, key):
         left = ends(.01)
         right = [edge["number"] for edge in build["entities"]["boundary"] if edge["bounds"][0] > .0399]
         require(len(left) == 1 and len(right) == 5, "tutorial-topology")
+    elif key == "vacuum-capsule":
+        require(len(build["entities"]["domain"]) == 2 and len(build["entities"]["boundary"]) == 3,
+                "tutorial-topology")
     elif key == "lined-silencer":
         edges = build["entities"]["boundary"]
         left = [edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (1, 4)) < 1e-9]
@@ -1926,6 +1954,20 @@ def author(service, key):
         assign("material", [1], epsr="4")
         assign("es.pot", left, V0="10000[V]")
         assign("es.ground", right)
+    elif key == "vacuum-capsule":
+        balls = sorted(build["entities"]["domain"], key=lambda row: row["bounds"][3])
+        require(len(balls) == 2, "tutorial-topology")
+        capsule, vessel = (row["number"] for row in balls)
+        faces = sorted(build["entities"]["boundary"], key=lambda row: row["bounds"][3])
+        require(len(faces) == 3, "tutorial-topology")
+        hot, cavity, cold = ([row["number"]] for row in faces)
+        named(assign("material", [capsule, vessel], k="20[W/(m*K)]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]"),
+              "Solid conductors")
+        named(assign("ht.source", [capsule], Q0="heaterPower/((4/3)*pi*capsuleRadius*capsuleRadius*capsuleRadius)"), "Capsule power")
+        assign("ht.init", [], T0="305[K]")
+        named(assign("ht.enclosure", hot, eps=".7"), "Capsule coating")
+        named(assign("ht.enclosure", cavity, eps=".8"), "Shield coating")
+        named(assign("ht.temperature", cold, T0="300[K]"), "External cooling")
     elif key == "ceramic-heater":
         ceramics = sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])
         for region, title, k, sigma, rho in zip(ceramics, ("A", "B"), (1, 2), (200, 400), (2000, 1000), strict=True):
@@ -2191,7 +2233,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

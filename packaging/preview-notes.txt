@@ -1,3 +1,5 @@
+Solve stationary surface-to-surface thermal radiation in a closed 3D enclosure. The vacuum capsule lesson compares coating temperatures and the cooling reaction with the concentric-sphere reference.
+
 Inspect the conductive heat balance on each side of a shared material boundary and export the signed heat rates from an archived stationary 3D heat solution.
 
 Search nodal fields, native OpenFOAM cells and wall faces from one Results catalogue. Open cell pressure or wall shear analysis at the selected archived time.

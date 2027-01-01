@@ -1381,6 +1381,24 @@ def record_layered_joule(rows):
     row["interaction"] += " and experiments/p3d/design-review/ceramic-heater-balance.png"
 
 
+def record_radiation_enclosure(rows):
+    source = "experiments/p3d/test_convection.py::test_closed_radiation_enclosure"
+    views = "experiments/p3d/design-review/closed-radiation-enclosure.png and vacuum-capsule-gallery.png"
+    scope = ("Stationary 3D diffuse-gray exchange in one closed enclosure uses Elmer HeatSolveVec on a linear "
+             "tetrahedral mesh. The native mesh check verifies closed radiating shells. Results archives the "
+             "surface means and native prescribed-temperature reaction. Transient, open and participating-media "
+             "formulations remain open.")
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/thermal.py",
+                      "studio/engineering/native.py", "web/src/Science.tsx", "tools/tutorial_models.py"]
+    for key in ("node:ht.enclosure", "feature:ht.enclosure"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Surface-to-Surface Radiation",
+                                        implementation=implementation, scientific=source, interaction=views, limitation=scope)
+    for key in ("node:physics.ht", "node:results.derived", "register:O6"):
+        rows[key]["scientific"] += " and " + source
+        rows[key]["interaction"] += " and " + views
+        rows[key]["limitation"] += " " + scope
+
+
 def record_conductive_balance(rows):
     for key in ("node:physics.ht", "node:ht.solid", "node:geom.import", "node:results.derived"):
         row = rows[key]
@@ -2948,6 +2966,7 @@ def inventory(main, extended, baseline):
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
     record_conductive_balance(ledger["rows"])
+    record_radiation_enclosure(ledger["rows"])
     record_transient_thermoelasticity(ledger["rows"])
     record_support_moments(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])

@@ -156,6 +156,14 @@ export function explain(e: unknown) {
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
   if (p?.error === 'initial-temperature-source')
     return 'Choose a converged stationary temperature solution on this geometry, or use Initial Values.'
+  if (p?.error === 'radiation-open-enclosure')
+    return 'Select every surface of one closed radiation cavity. Include the complete surface of each radiating body inside it.'
+  if (p?.error === 'radiation-exterior-faces')
+    return 'Select radiation surfaces exposed to the cavity.'
+  if (p?.error === 'radiation-linear-mesh')
+    return 'Rebuild the linear tetrahedral mesh after adding the enclosure.'
+  if (p?.error === 'radiation-view-factor-budget')
+    return 'Reduce the number of radiating mesh faces. The view-factor calculation is limited to 2400 faces.'
   if (p?.error === 'initial-temperature-coverage')
     return 'The archived mesh does not cover every node in the target mesh. Reuse the source mesh or choose Initial Values.'
   if (p?.error === 'initial-temperature-unavailable')

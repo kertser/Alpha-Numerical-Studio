@@ -614,7 +614,7 @@ class Assignment(Record):
                   "spf.wall", "spf.gravity", "spf.vf", "solid.fixed", "solid.bload", "solid.damp",
                   "solid.roller", "solid.symmetry", "solid.spring", "solid.disp",
                   "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source", "ht.fluid",
-                  "ht.radiation", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
+                  "ht.radiation", "ht.enclosure", "ht.symmetry", "ec.ncd", "es.pot", "es.ground",
                   "es.init", "es.infinity", "es.scd", "es.scharge", "es.terminal"]
     variant: Literal["radiating", "plane_px", "plane_nx", "plane_py", "plane_ny", "plane_pz", "plane_nz",
                      "auto", "manual",

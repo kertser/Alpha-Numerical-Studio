@@ -115,13 +115,13 @@ def reservation(db, cmd, model, state):
 
 
 def validate(mesh):
-    require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 2)) and np.isfinite(mesh.nodes).all()
+    require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 1), (3, 2)) and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
     families = ({11: 10}, {9: 6}) if mesh.sdim == 3 else ({9: 6}, {8: 3})
     if mesh.sdim == 2 and mesh.order == 2 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {10}:
         families = ({10: 9}, {8: 3})
     if mesh.order == 1:
-        families = ({2: 3}, {1: 2})
+        families = ({4: 4}, {2: 3}) if mesh.sdim == 3 else ({2: 3}, {1: 2})
     if mesh.sdim == 2 and mesh.stats.get("boundary_layers"):
         quad = 10 if mesh.order == 2 else 3
         require(any(t == quad for blocks in mesh.bulk.values() for t, _ in blocks), "missing-layer-elements")
@@ -306,7 +306,9 @@ def boundary_impedances(model, step, inputs):
 
 
 def validate_radiation(model, mesh, inputs):
-    """Accept only a closed, concentric outer surface on the actual solver mesh."""
+    """Validate radiating boundaries on the actual solver mesh."""
+    if surfaces := science.enclosure_nodes(model.component):
+        thermal.validate_enclosure(mesh, surfaces)
     ph = model.component.child("physics.acpr") or model.component.child("physics.es")
     if not ph:
         return
@@ -499,7 +501,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
     reaction_scope = None
     if "ht" in physics:
-        if contacts or science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
+        enclosure = science.enclosure_nodes(model.component)
+        if enclosure:
+            extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
+        if enclosure or contacts or science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
             # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children
                             if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")

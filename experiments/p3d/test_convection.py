@@ -61,6 +61,57 @@ def test_stationary_conduction_on_reviewed_step(tmp_path):
         assert any(ref["code"] == "import-meshing-requires-supported-study" for ref in a.science()["issue_refs"].values())
 
 
+def test_closed_radiation_enclosure(tmp_path):
+    """Check the editable vacuum-capsule lesson on its standard linear mesh."""
+    import time
+
+    from studio.engineering.contracts import uid
+    from tools.tutorial_models import author
+
+    with Service.blank(tmp_path / "radiation-enclosure") as service:
+        author(service, "vacuum-capsule")
+        a = Author(service)
+        a.shape = info = a.science()
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        assert mesh["result"]["mesh"]["order"] == 1
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        verify_closed_radiation_enclosure(job)
+
+        inputs = {row["label"]: row for row in info["rows"]}
+        shield, cooling = inputs["Shield coating"], inputs["External cooling"]
+        a.edit("remove-input", node=shield["node"])
+        a.edit("remove-input", node=cooling["node"])
+        a.assign("ht.enclosure", cooling["selection"]["entities"], eps=".8")
+        a.assign("ht.temperature", shield["selection"]["entities"], T0="300[K]")
+        assert a.science()["mesh"] == mesh["run"]
+        receipt = a.call("compute", base=a.base, key=uid(), study=info["study"], mesh=mesh["run"])
+        end = time.monotonic()+20
+        while time.monotonic() < end:
+            row = a.call("run", run=receipt["run"])
+            if row["status"] not in ("queued", "running"):
+                break
+            time.sleep(.25)
+        assert row["status"] == "failed" and row["failure"]["code"] == "radiation-open-enclosure", row
+
+
+def verify_closed_radiation_enclosure(job):
+    import numpy as np
+
+    hot_radius, cavity_radius, cold_radius = .1, .2, .25
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    boundary = {row["label"]: row for row in result["radiation_enclosure"]}
+    power = result["thermal_reaction"]["outward_W"]
+    assert power == pytest.approx(10., rel=.08)
+    wall_T = 300 + power/(4*np.pi*20)*(1/cavity_radius - 1/cold_radius)
+    hot_area = 4*np.pi*hot_radius**2
+    hot_T = (wall_T**4 + power/(5.670374419e-8*hot_area)*
+             (1/.7+(hot_radius/cavity_radius)**2*(1/.8-1)))**.25
+    assert boundary["Shield coating"]["mean_temperature_K"] == pytest.approx(wall_T, abs=.06)
+    assert boundary["Capsule coating"]["mean_temperature_K"] == pytest.approx(hot_T, abs=.7)
+    print("Cavity outgoing power and wall readings", power, boundary, wall_T, hot_T)
+
+
 def test_quadratic_tetrahedron_face_gradients():
     import numpy as np
 

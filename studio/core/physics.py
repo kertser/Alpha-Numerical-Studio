@@ -253,6 +253,11 @@ feature("ht.radiation", "Surface-to-Ambient Radiation", "rad", "feature_boundary
         props=[Prop("eps", "Surface emissivity:", default="0.8", unit="1", section="Surface Emissivity", symbol="ε"),
                Prop("Tamb", "Ambient temperature:", default="293.15[K]", unit="K", section="Ambient", symbol="T_amb")],
         equation=r"$-\mathbf{n}\cdot\mathbf{q} = \varepsilon\sigma(T_{amb}^4 - T^4)$")
+feature("ht.enclosure", "Surface-to-Surface Radiation", "encrad", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"Radiation": "Diffuse Gray", "Emissivity": ctx.value(n.get("eps"))},
+        props=[Prop("eps", "Surface emissivity:", default="0.8", unit="1", section="Surface Emissivity", symbol="ε")],
+        description="Opaque diffuse-gray exchange on the complete boundary of one closed 3D enclosure. "
+                    "Adding this condition selects linear tetrahedra for Elmer view-factor calculation.")
 feature("ht.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc", None,
         equation=r"$-\mathbf{n}\cdot\mathbf{q} = 0$")
 
@@ -266,6 +271,9 @@ def _ht_solvers(ph, ctx):
     if (coupling and coupling.enabled and coupling.meta.get("conjugate")
             or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1):
         s["Calculate Loads"] = True
+    if any(node.enabled and node.kind == "ht.enclosure" for node in ph.children):
+        s.update({"Procedure": ("HeatSolveVec", "HeatSolver"), "Calculate Loads": True,
+                  "Radiosity Model": True, "Viewfactor Number Of Rays": 8})
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20), tol=1e-7)))
     flux = {"Equation": "Heat Flux Solver", "Procedure": ("FluxSolver", "FluxSolver"),
             "Calculate Flux": True, "Flux Variable": "Temperature", "Flux Coefficient": "Heat Conductivity",
@@ -285,7 +293,7 @@ define_physics(PhysicsDef(
     depvars={"T": ("Temperature", "Temperature", "K")},
     defaults=[("ht.solid", "domain"), ("ht.init", "domain"), ("ht.insulation", "boundary")],
     domain=["ht.solid", "ht.fluid", "ht.source", "ht.init"],
-    boundary=["ht.temperature", "ht.heatflux", "ht.radiation", "ht.insulation", "ht.symmetry"],
+    boundary=["ht.temperature", "ht.heatflux", "ht.radiation", "ht.enclosure", "ht.insulation", "ht.symmetry"],
     mat_props=["k", "rho", "Cp"], solvers=_ht_solvers, plots=_ht_plots,
     description="Heat transfer by conduction (and convection by a prescribed velocity). Elmer HeatSolver.",
     equation=r"$\rho C_p \frac{\partial T}{\partial t} + \rho C_p\mathbf{u}\cdot\nabla T + \nabla\cdot\mathbf{q} = Q,\quad \mathbf{q}=-k\nabla T$"))

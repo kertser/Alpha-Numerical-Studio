@@ -1,8 +1,8 @@
 """Thermal field recovery and heat flow from sealed Elmer solutions."""
 
+from collections import defaultdict
 import math
 import re
-from collections import defaultdict
 
 import numpy as np
 
@@ -95,6 +95,87 @@ def conduction_balance(sol, temperature, coefficients):
                     max_interface_imbalance_W=max(map(abs, interface.values()), default=None),
                     domains=[dict(domain=domain, net_outward_W=net) for domain, net in sorted(totals.items())],
                     boundaries=boundaries)
+
+
+def validate_enclosure(mesh, surfaces):
+    """Require one closed cavity wall with any radiating bodies enclosed by it."""
+    import pyvista as pv
+
+    from . import quadrature
+
+    xyz = mesh.nodes*mesh.scale
+    bulk = [group for groups in mesh.bulk.values() for group in groups]
+    boundaries = {face for node in surfaces for face in node.selection.entities}
+    require(boundaries and all(len(mesh.geometry.adj_up["boundary"][face]) == 1 for face in boundaries),
+            "radiation-exterior-faces")
+    tagged = [group for face in sorted(boundaries) for group in mesh.bnd[face]]
+    require(all(kind == 2 for kind, _ in tagged) and all(kind == 4 for kind, _ in bulk),
+            "radiation-linear-mesh")
+    triangles = np.concatenate([cells for _, cells in tagged])
+    # Dense view factors scale with the square of the face count.
+    require(4 <= len(triangles) <= 2400, "radiation-view-factor-budget", faces=len(triangles))
+    edges = defaultdict(list)
+    for i, (a, b, c) in enumerate(triangles):
+        for edge in ((a, b), (b, c), (c, a)):
+            edges[tuple(sorted(edge))].append(i)
+    require(all(len(owners) == 2 for owners in edges.values()), "radiation-open-enclosure")
+    neighbors = defaultdict(set)
+    for left, right in edges.values():
+        neighbors[left].add(right)
+        neighbors[right].add(left)
+    unseen = set(range(len(triangles)))
+    origin = xyz[np.unique(triangles)].mean(axis=0)
+    shells = []
+    while unseen:
+        pending = {unseen.pop()}
+        members = []
+        while pending:
+            face = pending.pop()
+            members.append(face)
+            cohort = neighbors[face] & unseen
+            unseen.difference_update(cohort)
+            pending.update(cohort)
+        faces = triangles[members]
+        volume = 0.
+
+        def signed_volume(_ids, weights, _shape, positions, normals):
+            nonlocal volume
+            volume += float(np.einsum("q,cqd,cqd->", weights, positions-origin, normals)/3)
+
+        require(quadrature.exterior_faces(xyz, bulk, [(2, faces)], signed_volume)
+                and np.isfinite(volume) and volume != 0, "radiation-open-enclosure")
+        shells.append((faces, volume))
+    outer = [faces for faces, volume in shells if volume < 0]
+    require(len(outer) == 1, "radiation-open-enclosure")
+    if len(shells) > 1:
+        cavity = pv.PolyData(xyz, np.column_stack([np.full(len(outer[0]), 3), outer[0]]).ravel()).clean()
+        enclosed = np.unique(np.concatenate([faces.ravel() for faces, volume in shells if volume > 0]))
+        from vtkmodules.vtkFiltersModeling import vtkSelectEnclosedPoints
+
+        check = vtkSelectEnclosedPoints()
+        check.SetInputData(pv.PolyData(xyz[enclosed]))
+        check.SetSurfaceData(cavity)
+        check.SetTolerance(1e-7)
+        check.CheckSurfaceOn()
+        check.Update()
+        inside = pv.wrap(check.GetOutput()).point_data.get("SelectedPoints")
+        require(inside is not None and inside.all(), "radiation-open-enclosure")
+
+
+def enclosure_summary(sol, surfaces, inputs):
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    temperature = sol.evaluate("T", 0)
+    rows = []
+    for node in surfaces:
+        ids = sorted(node.selection.resolve(sol.topo.bnd))
+        groups = [group for face in ids for group in sol.topo.bnd[face]]
+        total, area = quadrature.integrate(xyz, groups, temperature, False)
+        require(area > 0 and np.isfinite(total), "evidence-mismatch")
+        rows.append(dict(label=node.label, boundaries=ids, emissivity=inputs[node.tag]["eps"]["si"],
+                         area_m2=area, mean_temperature_K=total/area))
+    return rows
 
 
 def reaction_values(sol, mask, frame):

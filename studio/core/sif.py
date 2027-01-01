@@ -475,9 +475,8 @@ class SifContext:
         own = {inst[1]} if inst else {v for (v, _l, _u) in pd.depvars.values()}
         if self.nonlinear & own:
             return True
-        # Idealized radiation depends on T^4 even when every user input
-        # is constant, so expression dependency tracking alone misses it.
-        if pd.id == "ht" and any(n.enabled and n.kind == "ht.radiation" for n in ph.children):
+        # Thermal radiation is nonlinear even with constant surface inputs.
+        if pd.id == "ht" and any(n.enabled and n.kind in ("ht.radiation", "ht.enclosure") for n in ph.children):
             return True
         if pd.id == "spf":
             return True
@@ -819,6 +818,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             raise SifError("Select one fluid domain and retain heat transfer in the full body.")
         phys_domains[by_kind["physics.spf"]] = region
     phys_bnds = {ph.tag: set(geo.boundaries_of_domains(phys_domains[ph.tag])) for ph in ctx.active}
+    enclosure_radiation = any(ph.kind == "physics.ht" and any(
+        node.kind == "ht.enclosure" and node.enabled for node in ph.children) for ph in ctx.active)
 
     # ---- per-domain sections
     mat = {d: {} for d in domains}
@@ -1047,7 +1048,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         _parallel_solvers(solvers, ctx, nproc)
 
     out_solver = {"Equation": "Result Output", "Procedure": ("ResultOutputSolve", "ResultOutputSolver"),
-                  "Output File Name": output_name, "Output Format": "vtu", "Vtu Format": True,
+                  "Output File Name": "../results/"+output_name if enclosure_radiation else output_name,
+                  "Output Format": "vtu", "Vtu Format": True,
                   "Binary Output": True, "Single Precision": False, "Save Geometry Ids": True,
                   "Exec Solver": "After Saving"}
     if eigen:
@@ -1282,7 +1284,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             w(line)
     for line in ctx.matc_defs.values():
         w(line)
-    w("Header\n  Mesh DB \".\" \"mesh\"\n  Include Path \"\"\n  Results Directory \"results\"\nEnd\n")
+    # ViewFactors resolves mesh.nodes below the results directory when it
+    # runs as a separate native process. Keep the mesh path reachable there.
+    result_directory = "." if enclosure_radiation else "results"
+    w(f'Header\n  Mesh DB "." "mesh"\n  Include Path ""\n  Results Directory "{result_directory}"\nEnd\n')
     w("Simulation")
     for k, v in sim.items():
         if k == "Coordinate Mapping":
