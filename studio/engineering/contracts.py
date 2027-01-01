@@ -1036,6 +1036,14 @@ class ThermalReactionAnalysis(Record):
     plot_scale: ProfilePlotScale | None = None
 
 
+class SupportReactionAnalysis(Record):
+    kind: Literal["support-reaction"]
+    source: AnalysisRun
+    support: Key
+    axis: Literal["x", "y", "z"]
+    plot_scale: ProfilePlotScale | None = None
+
+
 class PdeDiffusionAnalysis(Record):
     kind: Literal["pde-diffusion"]
     source: AnalysisRun
@@ -1130,7 +1138,7 @@ class StreamlineAnalysis(Record):
 
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis | FoamDomainFlowAnalysis |
-                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
+                         PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | SupportReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
                          StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis | AcousticPowerAnalysis | SectionPortAnalysis | PdeDiffusionAnalysis,
                          Field(discriminator="kind")]
 

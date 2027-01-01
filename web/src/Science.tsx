@@ -3767,7 +3767,9 @@ export function Science({
                       <small>The archived solution includes displacement and native support reactions.</small>
                     </PropertySection>}
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
-                      run={job.run} revision={job.revision} source={result.source!} />}
+                      run={job.run} revision={job.revision} source={result.source!}
+                      openHistory={inResults && series && series.length > 1 && series.every(output => output.support_reactions)
+                        ? onAnalyze : undefined} />}
                     {result.foam?.tank && result.source && (
                       <>
                         <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
@@ -4628,8 +4630,9 @@ function LoadContinuation({ history, source }: { history: LoadIncrement[]; sourc
   </PropertySection>
 }
 
-function SupportReactions({ report, run, revision, source }: {
+function SupportReactions({ report, run, revision, source, openHistory }: {
   report: SupportReactionsReport; run: string; revision: number; source: FieldSource
+  openHistory?: (draft: AnalysisDraft) => void
 }) {
   const [quantity, selectQuantity] = useState<'force' | 'moment'>('force')
   const base = report.origin_m
@@ -4655,6 +4658,13 @@ function SupportReactions({ report, run, revision, source }: {
     tag: '', label: 'Shared constrained nodes', boundaries: [], force: shared,
     moment: report.shared_moment_N_m ?? report.shared_moment_N_m_per_m,
   })
+  const historyChoices = rows.flatMap(row => forceAxes.filter(i => row.force[i] !== null).map(i => {
+    const support = row.tag || 'shared'
+    const axis = (['x', 'y', 'z'] as const)[i]
+    return { key: support + '/' + axis, support, axis, label: row.label + ' · ' + axes[i] }
+  }))
+  const [history, selectHistory] = useState('')
+  const target = historyChoices.find(item => item.key === history) ?? historyChoices[0]
 
   function momentAtOrigin(row: (typeof rows)[number]): ReactionForce {
     if (!base || !row.moment) return missing
@@ -4727,6 +4737,16 @@ function SupportReactions({ report, run, revision, source }: {
       </table>
     </div>
     <button type="button" onClick={exportReactions}>Export reactions (CSV)</button>
+    {openHistory && target && <div className="engineering-form">
+      <EngineeringField label="History component">
+        <select value={target.key} onChange={event => selectHistory(event.target.value)}>
+          {historyChoices.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </select>
+      </EngineeringField>
+      <button type="button" onClick={() => openHistory({ title: target.label + ' reaction',
+        evaluateOnOpen: true, spec: { kind: 'support-reaction', support: target.support, axis: target.axis,
+          source: { run, revision, artifact: source.artifact } } })}>Plot force history</button>
+    </div>}
   </details>
 
 }

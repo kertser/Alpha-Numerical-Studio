@@ -396,3 +396,16 @@ def test_maxwell_relaxation_reactions(tmp_path, dimension):
                 np.testing.assert_allclose(output["displacement"][:, axis], .01*coordinate, rtol=0, atol=1e-9)
                 if i in (1, 10):
                     print(dimension, i, row[key][axis], flush=True)
+        fixed_tag = next(row["tag"] for row in result["series"][0]["support_reactions"]["values"]
+                         if fixed in row["boundaries"])
+        spec = dict(kind="support-reaction", source=dict(run=job["run"], revision=job["revision"],
+                    artifact=source["artifact"]), support=fixed_tag, axis=component)
+        history = a.call("evaluate-analysis", spec=spec)
+        assert history["support_reaction"]["unit"] == ("N/m" if dimension == "2D" else "N")
+        values = -area*np.array(reference[4::4])
+        assert [row["value"] for row in history["samples"]] == pytest.approx(values, rel=2e-7)
+        assert [row["support_checksum"] for row in history["samples"]] == [
+            row["support_reactions"]["checksum"] for row in result["series"]]
+        assert history["time_statistics"]["integral"] == pytest.approx(.05*np.sum(values[:-1]+values[1:]))
+        with pytest.raises(Error, match="support-reaction-selection"):
+            a.call("evaluate-analysis", spec=dict(spec, support="missing-restraint"))

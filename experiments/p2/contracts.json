@@ -4524,6 +4524,7 @@
               "profile": "#/$defs/ProfileAnalysis",
               "section-port": "#/$defs/SectionPortAnalysis",
               "streamlines": "#/$defs/StreamlineAnalysis",
+              "support-reaction": "#/$defs/SupportReactionAnalysis",
               "temporal-field": "#/$defs/TemporalFieldAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
@@ -4560,6 +4561,9 @@
             },
             {
               "$ref": "#/$defs/ThermalReactionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/SupportReactionAnalysis"
             },
             {
               "$ref": "#/$defs/ParticleAnalysis"
@@ -11126,6 +11130,7 @@
               "profile": "#/$defs/ProfileAnalysis",
               "section-port": "#/$defs/SectionPortAnalysis",
               "streamlines": "#/$defs/StreamlineAnalysis",
+              "support-reaction": "#/$defs/SupportReactionAnalysis",
               "temporal-field": "#/$defs/TemporalFieldAnalysis",
               "thermal-reaction": "#/$defs/ThermalReactionAnalysis",
               "wall": "#/$defs/WallAnalysis"
@@ -11162,6 +11167,9 @@
             },
             {
               "$ref": "#/$defs/ThermalReactionAnalysis"
+            },
+            {
+              "$ref": "#/$defs/SupportReactionAnalysis"
             },
             {
               "$ref": "#/$defs/ParticleAnalysis"
@@ -12626,6 +12634,52 @@
         "study"
       ],
       "title": "Submit",
+      "type": "object"
+    },
+    "SupportReactionAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "kind": {
+          "const": "support-reaction",
+          "title": "Kind",
+          "type": "string"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        },
+        "support": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Support",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "support",
+        "axis"
+      ],
+      "title": "SupportReactionAnalysis",
       "type": "object"
     },
     "SweepAxis": {

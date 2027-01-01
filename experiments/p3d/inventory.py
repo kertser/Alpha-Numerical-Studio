@@ -887,6 +887,18 @@ def record_maxwell_relaxation(rows):
         row["limitation"] += " " + limit
 
 
+def record_support_reaction_history(rows):
+    for key in ("node:solid.fixed", "node:solid.disp", "node:results.derived", "node:results.datasets"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/traction.py", "studio/engineering/analyses.py", "web/src/AnalysisWorkbench.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_dynamics.py::test_maxwell_relaxation_reactions"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-maxwell-history.png"
+        row["limitation"] += (" Saved histories read one selected native support force component across retained "
+                              "outputs. CSV contains each force checksum and signed impulse over the saved interval. "
+                              "Moment histories remain open.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3695,6 +3707,7 @@ def inventory(main, extended, baseline):
     record_native_joule_source(ledger["rows"])
     record_pulsed_annular_heater(ledger["rows"])
     record_maxwell_relaxation(ledger["rows"])
+    record_support_reaction_history(ledger["rows"])
     return ledger
 
 

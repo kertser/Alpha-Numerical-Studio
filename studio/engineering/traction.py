@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .contracts import digest
+from .contracts import digest, require
 from .meridian import edge_integral
 from .quadrature import exterior_faces
 
@@ -102,6 +102,44 @@ def archived_support_reactions(db, row, result, intent):
     forces = [{key: value for key, value in support.items() if key != "moment_N_m"} for support in reactions["values"]]
     if forces == report["values"]:
         return reactions
+
+
+def reaction_history(spec, result):
+    from .fields import series_axis, time_statistics
+
+    times, axis_unit = series_axis(result, "time")
+    origin = result["source"]
+    axis = "xyz".index(spec.axis)
+    samples, selected = [], None
+    for frame, (time, entry) in enumerate(zip(times, result["series"], strict=True)):
+        source = entry["source"]
+        require(all(source[key] == origin[key] for key in ("project", "revision", "run", "artifact", "mesh_hash")),
+                "analysis-source-changed")
+        report = entry.get("support_reactions")
+        require(report and report.get("field") == "displacement loads", "support-reaction-history-unavailable")
+        per_depth = bool(report.get("per_depth"))
+        unit = "N/m" if per_depth else "N"
+        suffix = "N_per_m" if per_depth else "N"
+        if spec.support == "shared":
+            tag, label, boundaries = "shared", "Shared constrained nodes", []
+            force = report.get("shared_"+suffix)
+        else:
+            row = next((row for row in report["values"] if row["tag"] == spec.support), None)
+            require(row, "support-reaction-selection")
+            tag, label, boundaries = row["tag"], row["label"], row["boundaries"]
+            force = row.get("force_"+suffix)
+        require(force and len(force) == 3 and force[axis] is not None and np.isfinite(force[axis]),
+                "support-reaction-selection")
+        definition = dict(tag=tag, label=label+" · "+spec.axis.upper(), boundaries=boundaries,
+                          axis=spec.axis, unit=unit, revolved=bool(report.get("revolved")))
+        if selected is None:
+            selected = definition
+        require(definition == selected, "analysis-source-changed")
+        samples.append(dict(frame=frame, coordinate=time, value=force[axis], issue=None, source=source,
+                            support_checksum=report["checksum"]))
+    return dict(kind="series", axis="time", axis_unit=axis_unit, source=origin, samples=samples,
+                support_reaction=selected, time_statistics=time_statistics(samples),
+                method="Signed native force on the selected restrained component across the retained solution frames.")
 
 
 def face_integral(xyz, bulk, faces, stresses, origin):

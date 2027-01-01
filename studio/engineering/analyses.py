@@ -5,8 +5,8 @@ import time
 
 import numpy as np
 
-from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, meridian, pde_results, plate, strain, streamlines, thermal
-from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamDomainFlowAnalysis, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PdeDiffusionAnalysis, PhotochemicalAnalysis, SaveAnalysis, SectionPortAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
+from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, meridian, pde_results, plate, strain, streamlines, thermal, traction
+from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamDomainFlowAnalysis, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PdeDiffusionAnalysis, PhotochemicalAnalysis, SaveAnalysis, SectionPortAnalysis, SpatialSamples, StreamlineAnalysis, SupportReactionAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -270,6 +270,8 @@ def inputs(db, spec, project):
         return primary[:2], None
     if isinstance(spec, PdeDiffusionAnalysis):
         return pde_results.history(spec, primary[0]), None
+    if isinstance(spec, SupportReactionAnalysis):
+        return traction.reaction_history(spec, primary[0]), None
     if isinstance(spec, AcousticPowerAnalysis):
         return acoustic_power.spectrum(spec, primary[0]), None
     if isinstance(spec, SectionPortAnalysis):
@@ -473,7 +475,7 @@ def evaluate(spec, project, primary, reference):
                     velocity_frames=velocities, convergence=result.get("convergence"))
     if isinstance(spec, ThermalReactionAnalysis):
         return thermal.reaction_history(spec, *primary)
-    if isinstance(spec, (AcousticPowerAnalysis, SectionPortAnalysis, PdeDiffusionAnalysis)):
+    if isinstance(spec, (AcousticPowerAnalysis, SectionPortAnalysis, PdeDiffusionAnalysis, SupportReactionAnalysis)):
         return primary
     if isinstance(spec, FoamDomainFlowAnalysis):
         from .foam_flow import evaluate_domains

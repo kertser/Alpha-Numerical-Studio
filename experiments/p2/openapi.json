@@ -4525,6 +4525,7 @@
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "section-port": "#/components/schemas/SectionPortAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
+                "support-reaction": "#/components/schemas/SupportReactionAnalysis",
                 "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
                 "wall": "#/components/schemas/WallAnalysis"
@@ -4561,6 +4562,9 @@
               },
               {
                 "$ref": "#/components/schemas/ThermalReactionAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/SupportReactionAnalysis"
               },
               {
                 "$ref": "#/components/schemas/ParticleAnalysis"
@@ -11127,6 +11131,7 @@
                 "profile": "#/components/schemas/ProfileAnalysis",
                 "section-port": "#/components/schemas/SectionPortAnalysis",
                 "streamlines": "#/components/schemas/StreamlineAnalysis",
+                "support-reaction": "#/components/schemas/SupportReactionAnalysis",
                 "temporal-field": "#/components/schemas/TemporalFieldAnalysis",
                 "thermal-reaction": "#/components/schemas/ThermalReactionAnalysis",
                 "wall": "#/components/schemas/WallAnalysis"
@@ -11163,6 +11168,9 @@
               },
               {
                 "$ref": "#/components/schemas/ThermalReactionAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/SupportReactionAnalysis"
               },
               {
                 "$ref": "#/components/schemas/ParticleAnalysis"
@@ -12627,6 +12635,52 @@
           "study"
         ],
         "title": "Submit",
+        "type": "object"
+      },
+      "SupportReactionAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "axis": {
+            "enum": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "kind": {
+            "const": "support-reaction",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          },
+          "support": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Support",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "support",
+          "axis"
+        ],
+        "title": "SupportReactionAnalysis",
         "type": "object"
       },
       "SweepAxis": {
