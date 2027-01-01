@@ -1,3 +1,5 @@
+See the result of each project in a Manager Trash batch, including confirmed actions, integrity refusals and unconfirmed workstation replies.
+
 Use a temperature-dependent viscosity table in Elmer nonisothermal laminar or Stokes flow. Inspect the evaluated temperature interval and plot the viscosity field from a single 3D fluid domain.
 
 Set up several thermal contacts in a stationary or transient assembly. Select each pair's CAD faces, compare its temperature jump and export signed heat rates for the displayed frame.

@@ -9,7 +9,7 @@ import psutil
 import pytest
 
 from experiments.p3b2.test_science import Author
-from studio.core.solver_storage import FileLock, SolverError
+from studio.core.solver_storage import FileLock
 from studio.engineering import jobs
 from studio.engineering.contracts import Error, encode, uid
 from studio.engineering.service import Service
@@ -142,7 +142,7 @@ def test_close_stuck_mesh_force_terminate_and_retry(tmp_path, monkeypatch):
         confirm = dict(project="Target", expected=target["expected"], confirm=target["expected"], base=revision)
         dev_host.manage(dict(action="trash", **confirm))
         with FileLock(live, wait=0):
-            with pytest.raises(SolverError):
+            with pytest.raises(Error, match="attempt-lock-held"):
                 dev_host.manage(dict(action="purge", **confirm))
         assert target_path.exists()
         with transaction(target_path) as db:

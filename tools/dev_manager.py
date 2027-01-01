@@ -1,5 +1,6 @@
 """Tk client for an owner-managed development checkout. All host calls run off the UI thread."""
 import argparse
+from collections import Counter
 import base64
 from datetime import datetime
 import hashlib
@@ -34,6 +35,7 @@ CANVAS = "#edf2f6"
 SPACE = 8
 PROJECT_ACTION_ISSUES = {
     "active-job": "The project has an active or unresolved job. Inspect it in Jobs before retrying.",
+    "attempt-lock-held": "An archived attempt is still locked. Check it in Jobs on the original workstation.",
     "inspect-recovery": "Studio could not verify an archived job. The project is still in Trash. Review its job history on the original workstation.",
     "inspect-evidence": "A completed job failed its results integrity check. Preserve the project in Trash for inspection.",
     "lease-lost": "The archived job lock is missing or has changed. The project is still in Trash.",
@@ -2406,6 +2408,7 @@ class Manager:
             return
         rows = [r for r in self.rows if r["trash"]] if empty else self.selected()
         verb = {"purge":"Permanently delete", "trash":"Move to Trash", "restore":"Restore"}[action]
+        success = {"purge": "Permanently deleted", "trash": "Moved to Trash", "restore": "Restored"}[action]
         detail = "All revisions and results will be lost. This cannot be undone." if action == "purge" else ""
         names = ", ".join(r["title"] for r in rows)
         if not rows or not messagebox.askyesno(verb, f"{verb} {len(rows)} projects?\n{names[:400]}\n{detail}",
@@ -2418,49 +2421,67 @@ class Manager:
                 self.status.configure(text=f"{verb} · {len(completed)} of {len(rows)}")
                 self.win.after(120, progress)
 
+        names_by_title = Counter(row["title"] for row in rows)
+
         def apply():
             report = []
             focus = None
             for row in rows:
+                title = row["title"]
+                if names_by_title[title] > 1:
+                    title += f" ({row['name']})"
                 try:
                     focus = self.request(action, row, confirm=row["project"])
                 except Exception as exc:
                     message = str(exc).strip()
                     code = message.rpartition(" · ")[2]
-                    report.append(row["title"] + " — " + PROJECT_ACTION_ISSUES.get(code, message[-360:]))
+                    reason = PROJECT_ACTION_ISSUES.get(code)
+                    outcome = "Blocked" if reason else "Unconfirmed"
+                    report.append((title, outcome, reason or message[-360:] or "Refresh the project list before trying again."))
+                else:
+                    report.append((title, success, ""))
                 completed.append(True)
             return report, focus
 
         def done(result):
-            failures, focus = result
-            summary = f"{verb} · {len(rows)-len(failures)} of {len(rows)} completed"
-            if failures:
-                summary += f" · {len(failures)} incomplete"
+            report, focus = result
+            outcomes = Counter(outcome for _, outcome, _ in report)
+            succeeded = outcomes[success]
+            summary = f"{verb} · {succeeded} of {len(rows)} completed"
+            for outcome in ("Blocked", "Unconfirmed"):
+                if outcomes[outcome]:
+                    summary += f" · {outcomes[outcome]} {outcome.lower()}"
             if hasattr(self, "batch_details") and self.batch_details.winfo_exists():
                 self.batch_details.destroy()
-            if failures:
-                panel = self.batch_details = bar(self.body)
-                content = ttk.Frame(panel)
-                details = tk.Text(content, wrap="word", height=min(5, 2*len(failures)), font="TkDefaultFont",
-                                  padx=SPACE, pady=SPACE, bg=PAPER, fg=INK, relief="flat", borderwidth=0)
-                scroll = ttk.Scrollbar(content, orient="vertical", command=details.yview)
-                details.configure(yscrollcommand=scroll.set)
-                scroll.pack(side="right", fill="y")
-                details.pack(side="left", fill="both", expand=True)
-                details.insert("end", "\n".join(failures))
-                details.configure(state="disabled")
+            panel = self.batch_details = bar(self.body)
+            header = bar(panel)
+            label(header, summary, "Muted.TLabel").pack(side="left")
+            content = ttk.Frame(panel)
+            details = tk.Text(content, wrap="word", height=min(5, 2*len(report)), font="TkDefaultFont",
+                              padx=SPACE, pady=SPACE, bg=PAPER, fg=INK, relief="flat", borderwidth=0)
+            scroll = ttk.Scrollbar(content, orient="vertical", command=details.yview)
+            details.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            details.pack(side="left", fill="both", expand=True)
+            for title, outcome, reason in report:
+                details.insert("end", f"{title} · {outcome}\n")
+                if reason:
+                    details.insert("end", reason+"\n")
+            details.configure(state="disabled")
 
-                def toggle():
-                    if content.winfo_manager():
-                        content.pack_forget()
-                        disclosure.configure(text="Show details")
-                    else:
-                        content.pack(fill="x")
-                        disclosure.configure(text="Hide details")
+            def toggle():
+                if content.winfo_manager():
+                    content.pack_forget()
+                    disclosure.configure(text="Show outcomes")
+                else:
+                    content.pack(fill="x")
+                    disclosure.configure(text="Hide outcomes")
 
-                disclosure = ttk.Button(panel, text="Show details", command=toggle)
-                disclosure.pack(anchor="w")
-            if len(rows) == 1 and failures:
+            disclosure = ttk.Button(header, text="Show outcomes", command=toggle)
+            disclosure.pack(side="right")
+            if succeeded < len(rows):
+                toggle()
+            if len(rows) == 1 and not succeeded:
                 focus = rows[0]
             elif len(rows) != 1 or action == "purge":
                 focus = None

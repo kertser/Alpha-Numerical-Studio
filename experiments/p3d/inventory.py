@@ -167,10 +167,12 @@ def record_workbench_backlog(rows):
         implementation=["tools/dev_manager.py", "tools/dev_host.py", "studio/engineering/jobs.py",
                         "studio/engineering/job_supervisor.py", "studio/engineering/project_preview.py"],
         scientific="experiments/p3d/test_job_supervision.py",
-        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png and experiments/p3d/design-review/tutorial-species-decay.png",
+        interaction="experiments/p3b2/workflow/manager_smoke.py and experiments/p3d/design-review/manager-project-gallery.png "
+                    "and experiments/p3d/design-review/tutorial-species-decay.png and experiments/p3d/design-review/manager-trash-batch-outcomes.png",
         limitation="Jobs across saved workstation profiles. Durable stop and verified force termination of Linux processes, "
                    "including descendants in a separate session. Mixed terminal histories are purge-eligible with valid "
-                   "integrity and leases. Early legacy attempts without a verified supervisor cannot be force-terminated. "
+                   "integrity and leases. Batch actions retain each confirmed outcome, host refusal or unconfirmed reply through refresh. "
+                   "Early legacy attempts without a verified supervisor cannot be force-terminated. "
                    "Retry checks the original attempt, released lease, current revision and resolved execution settings. "
                    "Table and Gallery share the catalogue, filter and selection. The persisted offline catalogue shows last known status and native CAD thumbnails. "
                    "Offline gallery separates verification from editable engineering lessons with preset views for the heat sink, bracket, silencer, copper link, shielded bushing, distributor, folded LED guide and interdigitated cell. "

@@ -12,7 +12,7 @@ import tempfile
 import time
 
 from studio.core import update_activity
-from studio.core.solver_storage import FileLock
+from studio.core.solver_storage import FileLock, SolverError
 from studio.engineering import jobs
 from studio.engineering.contracts import Error, decode, require
 from studio.engineering.service import Service
@@ -333,7 +333,10 @@ def purge(request):
                 stamp = intent["lease"]
                 require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
                         and location(live) == stamp, "lease-lost")
-                stack.enter_context(FileLock(live, wait=0))
+                try:
+                    stack.enter_context(FileLock(live, wait=0))
+                except SolverError as exc:
+                    raise Error("attempt-lock-held") from exc
                 require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
                         and location(live) == stamp, "lease-lost")
             require(all(entry.name in allowed and
