@@ -1153,13 +1153,13 @@ def add_interface(model, kind):
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active == ["acpr"] and kind == "freq")
                 or (kind == "spf" and active == ["tds", "tds"])
-                or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"]) or transient_pair(active, dimension))),
+                or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"], ["solid"]) or transient_pair(active, dimension))),
                 "unsupported-axisymmetric-interface")
     elif dimension == "2D":
         require(coupled or (active in (["ec"], ["es"]) and kind == "stationary")
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
-                or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"]) and kind in ("stationary", "time"))
+                or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"], ["solid"]) and kind in ("stationary", "time"))
                 or (kind == "freq" and active in (["acpr"], ["mf"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
@@ -2983,6 +2983,11 @@ def issues(state, model, refs=None):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if harmonic or transient:
             allowed = {"solid.damp", "solid.fixed", "solid.bload"}
+            if transient and comp.get("sdim") == "2Daxi":
+                edges = symmetry_axis_edges(scope)
+                if all(set(n.selection.entities) <= edges for n in solid.children
+                       if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment")):
+                    allowed.add("solid.symmetry")
             if expansion:
                 if {kind for kind in kinds if kind.startswith("solid.")} - allowed:
                     problems.append("Use fixed constraints with optional structural boundary loads and Rayleigh damping for transient thermal expansion.")
@@ -3522,7 +3527,7 @@ def study_options(interfaces, dimension, finite=False):
     options = ["stationary"]
     if (transient_pair(interfaces, dimension) and not finite or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
             or active == {"cd"} and dimension == "2D"
-            or active == {"solid"} and dimension == "3D" and not finite):
+            or active == {"solid"} and not finite):
         options.append("time")
     if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (
             active == {"solid"} and dimension == "3D" and not finite):
@@ -3568,7 +3573,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary", "time"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
                    "Elmer / OpenFOAM Foundation" if kind == "spf" and not (shared_species or convection)
@@ -3581,7 +3586,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                                 "Laminar or Stokes flow supplies velocity for dissolved species in a stationary or time-dependent Elmer study." if kind == "spf" and shared_species else
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
-                                "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Stationary plane strain or plane stress. In-plane traction or pressure." if planar and kind == "solid"
+                                "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Plane strain or plane stress. Time-dependent response uses fixed supports and in-plane traction or pressure." if planar and kind == "solid"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -3777,7 +3782,7 @@ def inspect(state, model, db, revision):
             available += ("spf",)
         if timed and interfaces == ["ht"] and not comp.child("physics.ht").child("ht.fluid"):
             available += ("ec", "spf", "solid")
-        if timed and interfaces == ["solid"] and comp.get("sdim") == "3D" and not finite:
+        if timed and interfaces == ["solid"] and not finite:
             available += ("ht",)
         if timed and interfaces == ["spf"] and not (turbulent(comp) or foam_study(model)):
             available += ("ht", "tds")
@@ -3857,7 +3862,7 @@ def inspect(state, model, db, revision):
             elif entry["kind"] == "pde":
                 entry["description"] = "Scalar equation on a meridional section. βx is radial and βy axial."
             elif entry["kind"] == "solid":
-                entry.update(studies=["stationary"], formulation="Axisymmetric linear elasticity",
+                entry.update(studies=["stationary", "time"], formulation="Axisymmetric linear elasticity",
                              description=view["formulations"]["solid"]["restriction"])
             elif entry["kind"] == "spf":
                 entry.update(studies=["stationary", "time"], backend="Elmer", formulation="Axisymmetric laminar or Stokes flow",

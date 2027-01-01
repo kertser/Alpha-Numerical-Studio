@@ -162,3 +162,59 @@ def test_time_derivatives_of_unequal_archived_outputs():
     assert list(sample_window(8, 0)) == [0, 1, 2]
     assert list(sample_window(8, 4)) == [2, 3, 4, 5, 6]
     assert list(sample_window(8, 7)) == [5, 6, 7]
+
+
+@pytest.mark.parametrize('dimension', ('2D', '2Daxi'))
+def test_section_longitudinal_stress_wave(tmp_path, dimension):
+    with Service.blank(tmp_path/f'longitudinal-wave-{dimension}') as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        a.insert('rectangle', w='20[mm]', h='400[mm]')
+        a.prepare()
+        a.interface('solid')
+        a.interface('stationary')
+        faces = a.shape['entities']['boundary']
+
+        def edge(axis, coordinate):
+            boundary, = [row['number'] for row in faces
+                         if all(abs(row['bounds'][i]-coordinate) < 1e-9 for i in (axis, axis+3))]
+            return boundary
+
+        a.assign('solid.fixed', [edge(1, 0.)])
+        if dimension == '2Daxi':
+            a.assign('solid.symmetry', [edge(0, 0.)])
+        a.assign('material', [1], E='2.5[MPa]', nu='0', rho='1000[kg/m^3]')
+        a.edit('define', kind='func.interp', name='tractionRamp', argument='time', argument_unit='s', output_unit='Pa',
+               table=[dict(x=f'{t}[ms]', y=f'{p}[Pa]') for t,p in ((0, 0), (6, 300), (12, 300))])
+        a.edit('assign', kind='solid.bload', build=a.shape['build'], numbers=[edge(1, .4)], variant='force',
+               fields=dict(Fx='0[Pa]', Fy='tractionRamp(t)'))
+        study = a.science()['study']
+        a.edit('change-study', study=study, kind='time')
+        a.edit('configure-dynamics', study=study, interval='2[ms]', outputs=6, substeps=4)
+        a.size('12[mm]')
+        info = a.science()
+        assert not info['diagnostics'], info['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=info['component'])['run']
+        job = run_job(a, 'compute', study=study, mesh=mesh)
+        result = job['result']
+        assert result['convergence'] == 'converged'
+        assert result['load_schedules'][0]['samples'] == [[0., 0.], [.006, 300.], [.012, 300.]]
+
+        def read(frame, field, derived):
+            entry = result['series'][frame]
+            record = next(r for r in entry['fields'] if r['name'] == field)
+            source = dict(run=job['run'], revision=job['revision'], artifact=entry['source']['artifact'], mesh=record['mesh'],
+                          checksum=record['hash'], field=field, name='y', frame=frame, derived=derived)
+            report = a.call('evaluate-analysis', spec=dict(kind='profile', source=source, count=5,
+                            start_m=[0., .4, 0.], end_m=[.02, .4, 0.]))
+            return [s['value'] for s in report['primary']['samples']]
+
+        for frame, entry in enumerate(result['series']):
+            time = entry['source']['quantity']['time_s']
+            # Before the first reflected wave returns, u'(t) = applied traction/(rho*c).
+            expected = (.5*min(time, .006)**2 + .006*max(time-.006, 0))
+            measured = read(frame, 'displacement', False)
+            print(dimension, time, expected, measured[2])
+            assert measured == pytest.approx([expected]*5, abs=.8e-6)
+        assert read(5, 'solid_velocity', True) == pytest.approx([.006]*5, abs=.3e-3)
+        assert read(0, 'solid_acceleration', True) == pytest.approx([1.]*5, abs=.15)

@@ -186,6 +186,8 @@ The next candidate includes stationary and BDF2 revolved multispecies transport,
 
 The next candidate includes the capillary jacket lesson, archived advected heat, buoyancy in open and sealed sections and spatial cavities, physical heat rates at solver steps, revolved volume distributions and thermal contacts, and planar and axisymmetric transient thermoelasticity.
 
+Draft PR #23 advanced to `5316b4f494f5a12bb2c4f0ac540187e4fcfdc817`. The exact revision is under [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182178722) and [Windows and Linux Manager package checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53182170981). Standalone structural section dynamics is a subsequent local change.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -2100,7 +2102,7 @@ At the 485 Hz sampled resonance the pad probe reached 79.60 µm displacement and
 
 [Boundary Load](design-review/structural-load-table.png) accepts independent time tables for Cartesian traction and total force components or for normal pressure. Preflight checks the load dimensions and total study duration and locates a conflicting sinusoidal drive in Study. Elmer evaluates the piecewise-linear history within the native Bossak integration, including the physical face-area factor for total force. [Elmer Linear Elasticity](https://www.nic.funet.fi/index/elmer/doc/ElmerModelsManual.pdf#page=51)
 
-A 400 mm elastic bar with wave speed 50 m/s tests equivalent force, traction and inward-pressure histories. At four outputs before the reflected wave returns, the largest difference from the integrated wave-impedance reference is 0.082 μm. The final analytical displacement is 36.15 μm. Each [submitted schedule](design-review/structural-load-archive.png) retains its original physical unit, face, time knots and digest. Chromium inspected the 4.2 ms knot, verified the CSV with the solution and schedule digests and checked the compact layout. The current route covers 3D linear elasticity with fixed supports. Transient prescribed motion, body-force histories and nonlinear dynamics remain open.
+A 400 mm elastic bar with wave speed 50 m/s tests equivalent force, traction and inward-pressure histories. At four outputs before the reflected wave returns, the largest difference from the integrated wave-impedance reference is 0.082 μm. The final analytical displacement is 36.15 μm. Each [submitted schedule](design-review/structural-load-archive.png) retains its original physical unit, face, time knots and digest. Chromium inspected the 4.2 ms knot, verified the CSV with the solution and schedule digests and checked the compact layout. Standalone Bossak studies also accept time-dependent traction and pressure on planar and meridional linear solids. The planar control uses a fixed end. The solid of revolution uses a fixed end and radial symmetry on the axis. Transient prescribed motion, body-force histories and nonlinear dynamics remain open.
 
 ### Pulse-loaded cantilever latch
 
@@ -2110,9 +2112,11 @@ The 1,190-tetrahedron solution gives −83.345 μm at the tab, −19.337 μm in 
 
 ### Transient structural velocity and acceleration
 
-Fixed 3D solids recover velocity and acceleration from saved nodal displacements in metres. At interior frames the local polynomial uses up to five times. Near the ends it uses a quadratic to limit amplification. Two outputs yield a secant velocity. The method handles unequal times and rejects ill-conditioned windows. Nodal fields and components retain the digest of the corresponding recorded motion frame.
+Fixed planar, meridional and 3D solids recover velocity and acceleration from saved nodal displacements in metres. At interior frames the local polynomial uses up to five times. Near the ends it uses a quadratic to limit amplification. Two outputs yield a secant velocity. The method handles unequal times and rejects ill-conditioned windows. Nodal fields and components retain the digest of the corresponding recorded motion frame.
 
 In the 60-frame damped rod archive, the three settled interior samples near 18 ms gave relative L² differences of 6.80% for velocity and 2.33% for acceleration from the analytical harmonic limits. The archive has five saved outputs per excitation period. These derivatives resolve the captured motion with sampling error. A polynomial benchmark also verifies exact unequal-time derivatives of low-degree input. Chromium rendered the [acceleration field](design-review/structural-time-acceleration.png), advanced the verified frame with fixed colour limits and saved the [60-frame X response](design-review/structural-time-history.png). A short time axis uses milliseconds in the chart and table. Machine-readable exports retain SI seconds. No new solve was submitted for this replay.
+
+The planar bar and solid cylinder propagate a 300 Pa traction ramp along the 400 mm specimen. Over six outputs and 24 Bossak steps, the center of either loaded face follows the incident-wave displacement to within 3.5 nm before reflection. At 12 ms both tips are at about 54 μm and 6 mm/s. Chromium played the axial acceleration on the original meridian and exported the six-point SI history. The first two saved accelerations at the unloaded wave impedance are about 0.999895 m/s² against 1 m/s². [Archived acceleration map](design-review/section-wave-field.png) · [Saved history](design-review/section-wave-history.png)
 
 ### Principal stress axes at extrema
 

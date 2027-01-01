@@ -10,7 +10,7 @@ QUANTITIES = {
 
 
 def supported(sol):
-    return (sol.kind == "study.time" and sol.sdim == 3 and sol.meta.get("physics") == ["solid"]
+    return (sol.kind == "study.time" and sol.sdim in (2, 3) and sol.meta.get("physics") == ["solid"]
             and not sol.moving and not sol.meta.get("var_domains"))
 
 

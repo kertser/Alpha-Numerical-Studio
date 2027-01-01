@@ -2445,11 +2445,14 @@ def record_structural_load_tables(rows):
     for key in ("node:physics.solid", "node:solid.bload", "feature:solid.bload", "node:study.time", "node:func.interp"):
         row = rows[key]
         row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/native.py", "web/src/Science.tsx"]))
-        row["scientific"] += " and experiments/p3d/test_dynamics.py::test_transient_structural_force_table"
+        row["scientific"] += (" and experiments/p3d/test_dynamics.py::test_transient_structural_force_table "
+                              "and experiments/p3d/test_dynamics.py::test_section_longitudinal_stress_wave")
         row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
-            "experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png")
+            "experiments/p3d/design-review/structural-load-table.png, structural-load-archive.png, section-wave-history.png")
         row["limitation"] += (" Independent time tables for Cartesian surface traction, total force and normal pressure "
-                              "on a linear 3D elastic solid. Sealed SI inputs and checksummed CSV. "
+                              "on a linear 3D elastic solid. Planar and meridional linear dynamics support in-plane "
+                              "traction and normal pressure with fixed supports and radial regularity on the symmetry axis. "
+                              "Sealed SI inputs and checksummed CSV. "
                               "Prescribed support motion and changing meshes remain open.")
 
 
@@ -2817,7 +2820,8 @@ def inventory(main, extended, baseline):
                        scientific=((row.get("scientific") or "")+" experiments/p3d/test_planar.py").strip(),
                        interaction=((row.get("interaction") or "")+" web/qualify-authoring.mjs PROJECT plane-stress or plane-strain").strip(),
                        limitation=((row.get("limitation") or "").replace("3D bar only", "3D bar")+
-                                   " Planar stationary patch with prescribed components and edge traction. No planar dynamics.").strip())
+                                   " Planar stationary patch with prescribed components and edge traction. "
+                                   "Planar Bossak dynamics uses fixed supports and boundary loads.").strip())
         if name == "results.dose":
             row.update(state="Partially qualified", ui="Study > Ray Tracing > Static optical dose",
                        implementation=["studio/core/dose.py", "studio/engineering/optical.py", "web/src/OpticalStudy.tsx"],

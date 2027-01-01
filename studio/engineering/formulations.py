@@ -79,5 +79,5 @@ def registry(planar=False):
                                boundaries=[b for b in ROUTES["acpr"].boundaries if b != "acpr.swr"])
         records["solid"].update(dimension=2, element="triangle6",
                                 boundaries=[b for b in ROUTES["solid"].boundaries if b != "solid.spring"],
-                                restriction="Stationary small-strain plane stress or plane strain.")
+                                restriction="Small-strain plane stress or plane strain. Transient response uses fixed supports and boundary loads.")
     return records
