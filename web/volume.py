@@ -4,7 +4,7 @@ import numpy as np
 from studio.engineering.contracts import require
 from studio.engineering.fields import volume_mesh_supported
 
-from .projections import SUB
+from .projections import HEX8_SUBCELLS, SUB
 
 
 def sample_volume(topo, values, resolution, domain=None):
@@ -13,16 +13,20 @@ def sample_volume(topo, values, resolution, domain=None):
     from vtkmodules.vtkCommonDataModel import vtkStaticCellLocator
     from vtkmodules.vtkFiltersCore import vtkResampleWithDataSet
 
-    require(volume_mesh_supported(topo, domain), "volume-unavailable")
+    require(volume_mesh_supported(topo, domain, hexahedra=True), "volume-unavailable")
     mesh = topo.bulk_grid()
     if domain is not None:
         mesh = mesh.extract_cells(np.flatnonzero(mesh.cell_data["dom"] == domain))
         values = values[mesh.point_data["vtkOriginalPointIds"]]
     xyz = mesh.points * topo.scale
-    # SUB uses the VTK ordering, including edges that Gmsh numbers differently.
-    cells = mesh.cell_connectivity.reshape(-1, 4 if topo.order == 1 else 10)
-    if topo.order == 2:
-        cells = cells[:, SUB].reshape(-1, 4)
+    # Both subdivisions use VTK ordering and keep the native nodal values.
+    vtk_cell_type = mesh.celltypes[0]
+    if vtk_cell_type == pv.CellType.HEXAHEDRON:
+        cells = mesh.cell_connectivity.reshape(-1, 8)[:, HEX8_SUBCELLS].reshape(-1, 4)
+    elif vtk_cell_type == pv.CellType.QUADRATIC_TETRA:
+        cells = mesh.cell_connectivity.reshape(-1, 10)[:, SUB].reshape(-1, 4)
+    else:
+        cells = mesh.cell_connectivity.reshape(-1, 4)
     grid = pv.UnstructuredGrid({10: cells}, xyz)
     span = np.ptp(xyz, axis=0)
     require(np.isfinite(span).all() and min(span) > 0, "volume-unavailable")

@@ -610,6 +610,7 @@ export function PlotControls({
             </label>
             {volume && <output>{manifest?.fluidDomain !== undefined && `Fluid domain ${manifest.fluidDomain} · `}
               {volume.dimensions.join(' × ')} samples · {volume.valid.toLocaleString()} inside mesh</output>}
+            {volume && manifest?.elementFamily === 'hex8' && <small>Interpolated from hexahedral node values.</small>}
             {volume && <VolumeCrop grid={volume} crop={volumeAppearance.crop}
               apply={crop => setVolumeStyle({ ...volumeAppearance, crop })} />}
           </div>}

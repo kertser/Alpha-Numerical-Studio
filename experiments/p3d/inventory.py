@@ -529,6 +529,16 @@ def record_parallel_free_surface(rows):
                               "native cell and patch face histories agree with the archived results and SI exports.")
 
 
+def record_hexahedral_volume(rows):
+    row = rows["node:plot.volume"]
+    row["scientific"] += " and experiments/p3d/test_plots.py::test_hexahedral_volume_samples_nodal_values_and_masks_the_gap"
+    row["interaction"] += (" and experiments/p3d/design-review/spatial-vof-volume-compact.png "
+                           "and spatial-vof-volume-figure.png")
+    row["limitation"] = row["limitation"].replace("fixed tetrahedral solution", "fixed tetrahedral or linear hexahedral solution")
+    row["limitation"] += (" OpenFOAM block mesh volumes use the same linear subcells as the nodal cuts. "
+                          "Volume settings and PNG exports retain the archived dataset and output time.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3295,6 +3305,7 @@ def inventory(main, extended, baseline):
     record_structural_body_force(ledger["rows"])
     record_spatial_free_surface(ledger["rows"])
     record_parallel_free_surface(ledger["rows"])
+    record_hexahedral_volume(ledger["rows"])
     return ledger
 
 

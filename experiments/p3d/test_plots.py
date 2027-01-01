@@ -126,6 +126,36 @@ def test_volume_uses_only_the_archived_fluid_domain():
     np.testing.assert_allclose(scalar[mask > 0], expected, atol=1e-7, rtol=0)
 
 
+def test_hexahedral_volume_samples_nodal_values_and_masks_the_gap():
+    import pyvista as pv
+
+    from studio.engineering.fields import volume_mesh_supported, volume_plot_supported
+    from web.volume import sample_volume
+
+    cube = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+                     [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], dtype=float)
+    points = np.vstack((cube, cube + [2., 0., 0.]))
+    cells = np.arange(len(points)).reshape(2, 8)
+    mesh = pv.UnstructuredGrid({pv.CellType.HEXAHEDRON: cells}, points)
+    mesh.cell_data["dom"] = [1, 1]
+    topology = SimpleNamespace(bulk_grid=lambda: mesh, nodes=points, scale=.01, order=1, sdim=3,
+                               bulk={1: [(5, cells)]})
+    source = dict(quantity=dict(study="time", configuration="undeformed", selection="all domains"))
+    assert volume_plot_supported(topology, source)
+    assert not volume_mesh_supported(topology)
+    slopes = np.array([2, 4, 6])
+    values = 300 + points @ slopes
+    grid, scalar, mask = sample_volume(topology, values, 33)
+    assert (grid["minimum"], grid["maximum"]) == (300., 316.)
+    axes = [start + np.arange(n)*dx for start, n, dx in zip(grid["origin"], grid["dimensions"], grid["spacing"], strict=True)]
+    xyz = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3, order="F") / topology.scale
+    x = xyz[:, 0]
+    np.testing.assert_array_equal(mask[(x > 1.) & (x < 2.)], 0)
+    np.testing.assert_array_equal(mask[(x < 1.) | (x > 2.)], 255)
+    expected = (300 + xyz[mask > 0] @ slopes - grid["minimum"]) / (grid["maximum"]-grid["minimum"])
+    np.testing.assert_allclose(scalar[mask > 0], expected, atol=1e-7, rtol=0)
+
+
 def check_history(path):
     with Service(path) as service:
         a = Author(service)
