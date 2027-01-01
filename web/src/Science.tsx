@@ -3894,7 +3894,9 @@ export function Science({
                             revision={job.revision} source={result.source!} format={format} />
                         )}
                         {series?.[frame].acoustic_power && result.source && (
-                          <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={result.source} />
+                          <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={result.source}
+                            openSpectrum={inResults && series.length > 1 && series.every(output => output.acoustic_power)
+                              ? onAnalyze : undefined} />
                         )}
                         {!!result.boundary_impedance?.length && (
                           <PropertySection title="Boundary impedance">
@@ -4465,7 +4467,9 @@ function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; 
   </details>
 }
 
-function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport; source: FieldSource }) {
+function AcousticPowerBalance({ report, source, openSpectrum }: {
+  report: AcousticPowerReport; source: FieldSource; openSpectrum?: (draft: AnalysisDraft) => void
+}) {
   const [domain, selectDomain] = useState('all')
   const [sharedOnly, showSharedOnly] = useState(false)
   const domains = [...new Set(report.boundaries.map(row => row.domain))]
@@ -4481,6 +4485,14 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
   const interfaceError = report.max_interface_imbalance_W_per_m ?? report.max_interface_imbalance_W
   const reading = (value?: number) => value === undefined ? '' : describe(value) + ' ' + unit
   const cell = (value?: number) => value === undefined ? '—' : describe(value)
+
+  const address = { run: source.run, revision: source.revision, artifact: source.artifact }
+
+  function sideSpectrum(row: AcousticPowerReport['boundaries'][number]) {
+    openSpectrum?.({ title: `Acoustic power · Domain ${row.domain} · Boundary ${row.boundary}`,
+      evaluateOnOpen: true, spec: { kind: 'acoustic-power', source: address, quantity: 'active',
+        domain: row.domain, boundary: row.boundary } })
+  }
 
   function exportPower() {
     const header = ['run', 'revision', 'artifact', 'pressure_field', 'pressure_sha256', 'mesh_sha256', 'frequency_Hz',
@@ -4520,16 +4532,22 @@ function AcousticPowerBalance({ report, source }: { report: AcousticPowerReport;
     <div className="scientificTable portTable" role="region" aria-label="Acoustic power across boundary sides" tabIndex={0}>
       <table>
         <thead><tr>{['Domain', 'Boundary', 'Other side', planar ? 'Length (m)' : 'Area (m²)',
-          'Active (' + unit + ')', 'Reactive (' + unit + ')'].map(label =>
+          'Active (' + unit + ')', 'Reactive (' + unit + ')', ...(openSpectrum ? ['Spectrum'] : [])].map(label =>
           <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{sides.map(row => <tr key={`${row.domain}/${row.boundary}/${row.neighbor}`}>
           <th scope="row">{row.domain}</th><td>{row.boundary}</td><td>{row.neighbor ?? 'Exterior'}</td>
           <td>{cell(row.length_m ?? row.area_m2)}</td>
           <td>{cell(row.active_W_per_m ?? row.active_W)}</td><td>{cell(row.reactive_W_per_m ?? row.reactive_W)}</td>
+          {openSpectrum && <td><button type="button" onClick={() => sideSpectrum(row)}
+            aria-label={`Plot power spectrum for domain ${row.domain}, boundary ${row.boundary}`}>Plot</button></td>}
         </tr>)}</tbody>
       </table>
     </div>
     <button type="button" onClick={exportPower}>Export acoustic power (CSV)</button>
+    {openSpectrum && absorbed !== undefined && <button type="button" onClick={() => openSpectrum({
+      title: 'Absorbed acoustic power', evaluateOnOpen: true,
+      spec: { kind: 'acoustic-power', source: address, quantity: 'absorption' },
+    })}>Plot absorbed power</button>}
   </details>
 }
 

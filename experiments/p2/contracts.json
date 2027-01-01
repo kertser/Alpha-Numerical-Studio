@@ -41,6 +41,72 @@
       "title": "AcousticImpedanceTable",
       "type": "object"
     },
+    "AcousticPowerAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Boundary"
+        },
+        "domain": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain"
+        },
+        "kind": {
+          "const": "acoustic-power",
+          "title": "Kind",
+          "type": "string"
+        },
+        "plot_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfilePlotScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quantity": {
+          "enum": [
+            "active",
+            "reactive",
+            "absorption"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "quantity"
+      ],
+      "title": "AcousticPowerAnalysis",
+      "type": "object"
+    },
     "Analyses": {
       "additionalProperties": false,
       "properties": {
@@ -4404,6 +4470,7 @@
         "spec": {
           "discriminator": {
             "mapping": {
+              "acoustic-power": "#/$defs/AcousticPowerAnalysis",
               "cartesian-grid": "#/$defs/CartesianGridAnalysis",
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
@@ -4463,6 +4530,9 @@
             },
             {
               "$ref": "#/$defs/CartesianGridAnalysis"
+            },
+            {
+              "$ref": "#/$defs/AcousticPowerAnalysis"
             }
           ],
           "title": "Spec"
@@ -10761,6 +10831,7 @@
         "spec": {
           "discriminator": {
             "mapping": {
+              "acoustic-power": "#/$defs/AcousticPowerAnalysis",
               "cartesian-grid": "#/$defs/CartesianGridAnalysis",
               "cells": "#/$defs/CellAnalysis",
               "detector": "#/$defs/DetectorAnalysis",
@@ -10820,6 +10891,9 @@
             },
             {
               "$ref": "#/$defs/CartesianGridAnalysis"
+            },
+            {
+              "$ref": "#/$defs/AcousticPowerAnalysis"
             }
           ],
           "title": "Spec"

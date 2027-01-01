@@ -1000,6 +1000,15 @@ class ThermalReactionAnalysis(Record):
     plot_scale: ProfilePlotScale | None = None
 
 
+class AcousticPowerAnalysis(Record):
+    kind: Literal["acoustic-power"]
+    source: AnalysisRun
+    quantity: Literal["active", "reactive", "absorption"]
+    domain: Annotated[int, Field(gt=0)] | None = None
+    boundary: Annotated[int, Field(gt=0)] | None = None
+    plot_scale: ProfilePlotScale | None = None
+
+
 class CellView(Record):
     through_cell: Annotated[int, Field(ge=0, lt=100000)] | None = None
     index: Annotated[int, Field(ge=0, lt=8)]
@@ -1078,7 +1087,7 @@ class StreamlineAnalysis(Record):
 
 AnalysisSpec = Annotated[DetectorAnalysis | ProfileAnalysis | CellAnalysis | WallAnalysis | IntegralAnalysis | FoamFlowAnalysis |
                          PhotochemicalAnalysis | DistributionAnalysis | ThermalReactionAnalysis | ParticleAnalysis | DifferenceAnalysis |
-                         StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis,
+                         StreamlineAnalysis | TemporalFieldAnalysis | CartesianGridAnalysis | AcousticPowerAnalysis,
                          Field(discriminator="kind")]
 
 

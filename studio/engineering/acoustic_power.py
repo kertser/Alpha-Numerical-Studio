@@ -5,6 +5,7 @@ from collections import defaultdict
 import numpy as np
 
 from . import quadrature
+from .contracts import require
 
 
 MAX_FACE_SAMPLES = 250_000
@@ -110,3 +111,44 @@ def balance(sol, frame, pressure, prepared):
                 report.update({f"absorbed_{power_suffix}": deposited,
                                f"active_balance_residual_{power_suffix}": exterior.real+deposited})
         return report
+
+
+def spectrum(spec, result):
+    """Read a frequency series of power from the sealed pressure frames."""
+    from .fields import series_axis
+
+    absorption = spec.quantity == "absorption"
+    require((spec.domain is None and spec.boundary is None) if absorption
+            else (spec.domain is not None and spec.boundary is not None), "acoustic-power-selection")
+    frequencies, axis_unit = series_axis(result, "frequency")
+    source = result["source"]
+    identity = ("project", "revision", "run", "artifact", "mesh_hash")
+    samples = []
+    unit = None
+    for frame, (frequency, output) in enumerate(zip(frequencies, result["series"], strict=True)):
+        origin = output["source"]
+        require(all(origin[key] == source[key] for key in identity), "analysis-source-changed")
+        report = output.get("acoustic_power")
+        require(report is not None, "acoustic-power-unavailable")
+        current_unit = report.get("unit", "W")
+        require(current_unit in ("W", "W/m") and (unit is None or unit == current_unit), "field-mismatch")
+        unit = current_unit
+        suffix = "W_per_m" if unit == "W/m" else "W"
+        pressure = next((record for record in output["fields"] if record["name"] == "acoustic_phasor"), None)
+        require(pressure and report.get("pressure") == {key: pressure[key] for key in ("name", "hash", "mesh")}
+                and pressure["frame"] == frame and pressure["mesh"] == origin["mesh_hash"], "field-mismatch")
+        if absorption:
+            power = report.get(f"absorbed_{suffix}")
+        else:
+            sides = [side for side in report["boundaries"] if side["domain"] == spec.domain and side["boundary"] == spec.boundary]
+            require(len(sides) == 1, "acoustic-power-selection")
+            power = sides[0].get(f"{spec.quantity}_{suffix}")
+        require(power is not None and np.isfinite(power), "acoustic-power-unavailable")
+        samples.append(dict(frame=frame, coordinate=frequency, value=power, issue=None, source=origin,
+                            pressure_hash=pressure["hash"]))
+    label = {"active": "Active acoustic power", "reactive": "Reactive acoustic power", "absorption": "Absorbed acoustic power"}
+    method = ("Volume absorption from the sealed Helmholtz pressure and material damping."
+              if absorption else "Flux through the selected boundary evaluated from the listed fluid domain. "
+                                 "Positive power points outward from that domain.")
+    return dict(kind="series", axis="frequency", axis_unit=axis_unit, source=source, samples=samples, method=method,
+                acoustic_power=dict(label=label[spec.quantity], unit=unit, domain=spec.domain, boundary=spec.boundary))

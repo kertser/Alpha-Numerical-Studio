@@ -1662,6 +1662,12 @@ A fluid material can specify Elmer's nonnegative sound damping coefficient in 1/
 The matched 160 mm duct uses β = 8 m⁻¹ and the analytical complex characteristic impedance. Its pressure agrees within 0.2% in nodal L² norm. Absorption at 1800 and 3200 Hz is 0.25572 and 0.25508 µW. The residuals are below 0.66 and 2.12 nW respectively. Chromium checked the absorption and residual fields and their CSV export. Spherical radiation and the corresponding exterior-pressure integral use lossless fluids. The planar damped control absorbs 17.048 and 17.006 µW/m, with active balance residuals below 0.151 µW/m.
 
 
+### Frequency spectra from acoustic power balances
+
+Results opens a saved Engineering Analysis spectrum for either side of a physical boundary or for absorption summed over the fluid domains. The side selector retains its owning domain and switches between active and reactive power. The chart links each sample to its original pressure frame. CSV records the side identifiers, frequency in Hz, power in W or W/m and the exact complex pressure checksum.
+
+The four saved duct solutions reproduce the archived powers at every output without submitting new runs. The [STEP interface spectrum](design-review/acoustic-interface-spectrum.png) shows reactive powers of −43.5918 and −42.8768 nW at 1800 and 3200 Hz on one side. Chromium reopened the saved analysis, selected the original 3200 Hz frame and exported the spectrum. The 825 px planar absorption view exported 17.0482 and 17.0057 µW/m in SI units.
+
 ### Axisymmetric pressure acoustics
 
 The frequency-domain Helmholtz route uses the original meridian with X radial and Y axial. An edge at X = 0 retains the regularity condition. On the closed-cylinder verification at 280 Hz, pressure follows J₀(kr)/J₀(kR) and differs by at most 1.99 × 10⁻⁷ Pa from the analytical curve. The pressure at the axis is 1.415543 Pa. The recovered velocity has zero radial component at the axis and zero azimuthal component throughout. [Elmer Helmholtz implementation](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/HelmholtzSolve.F90) · [NIST Bessel functions](https://dlmf.nist.gov/10.2)

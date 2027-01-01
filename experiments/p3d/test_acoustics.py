@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import Error
+from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
@@ -304,6 +304,28 @@ def test_acoustic_density():
         assert acoustic_density(invalid) is None
 
 
+def verify_power_spectrum(author, result, quantity, **side):
+    source = {key: result["source"][key] for key in ("run", "revision", "artifact")}
+    spec = dict(kind="acoustic-power", source=source, quantity=quantity, **side)
+    response = author.call("evaluate-analysis", spec=spec)
+    assert response["axis"] == "frequency"
+    assert response["axis_unit"] == "Hz"
+    unit = response["acoustic_power"]["unit"]
+    assert unit == result["series"][0]["acoustic_power"].get("unit", "W")
+    suffix = "W_per_m" if unit == "W/m" else "W"
+    for sample, frame in zip(response["samples"], result["series"], strict=True):
+        power = frame["acoustic_power"]
+        assert sample["source"] == frame["source"]
+        assert sample["coordinate"] == frame["source"]["quantity"]["frequency_Hz"]
+        assert sample["pressure_hash"] == power["pressure"]["hash"]
+        if side:
+            row, = [row for row in power["boundaries"] if all(row[k] == v for k, v in side.items())]
+            assert sample["value"] == row[f"{quantity}_{suffix}"]
+        else:
+            assert sample["value"] == power[f"absorbed_{suffix}"]
+    return spec, response
+
+
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_layered_duct(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
@@ -402,6 +424,16 @@ def test_layered_duct(tmp_path, dimension):
                 assert abs(report[f"exterior_active_{suffix}"]) < .015*power(p_right, v_right).real
                 assert report[f"max_interface_imbalance_{suffix}"] < .015*abs(power(p_join, v_join))
 
+        verify_power_spectrum(a, result, "active", domain=left["number"], boundary=junction)
+        spec, response = verify_power_spectrum(a, result, "reactive", domain=right["number"], boundary=junction)
+        saved_id = uid()
+        a.call("save-analysis", key=uid(), analysis=saved_id, previous=0, title="Transmission", spec=spec)
+        saved, = [row for row in a.call("analyses")["analyses"] if row["analysis"] == saved_id]
+        assert a.call("evaluate-analysis", spec=saved["spec"]) == response
+        with pytest.raises(Error, match="acoustic-power-selection"):
+            a.call("evaluate-analysis", spec={**spec, "boundary": inlet})
+
+
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_damped_duct(tmp_path, dimension):
@@ -463,3 +495,4 @@ def test_damped_duct(tmp_path, dimension):
                 expected_loss = measure*damping*integral/(2*density*speed)
                 assert report[f"absorbed_{suffix}"] == pytest.approx(expected_loss, rel=.003)
                 assert abs(report[f"active_balance_residual_{suffix}"]) < .012*expected_loss
+        verify_power_spectrum(a, result, "absorption")

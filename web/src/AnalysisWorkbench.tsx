@@ -22,7 +22,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -65,6 +65,7 @@ function analysisName(spec: DraftSpec) {
   if (spec.kind === 'temporal-field') return 'Time statistics map'
   if (spec.kind === 'streamlines') return 'Spatial streamlines'
   if (spec.kind === 'foam-flow') return 'Native boundary history'
+  if (spec.kind === 'acoustic-power') return 'Acoustic power spectrum'
   if (spec.kind === 'thermal-reaction') return spec.monitor ? 'Boundary heat monitor history' : 'Prescribed-temperature reaction history'
   if (spec.kind === 'distribution') return spec.weight === 'spatial' ? 'Spatial distribution' : 'Nodal distribution'
   if (spec.kind === 'integral') return spec.magnetic_force ? 'Axial magnetic force' : spec.reduction === 'outward' ? 'Outward acoustic power over frequency'
@@ -146,6 +147,8 @@ function failureText(reason: unknown) {
     'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed Cartesian mesh.',
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
+    'acoustic-power-selection': 'Choose one side of a boundary from the archived Results.',
+    'acoustic-power-unavailable': 'The selected power is unavailable at one or more saved frequencies.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
     'wall-source-mismatch': 'The wall-face data do not match the sealed solution.',
@@ -693,7 +696,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
   const lines = input?.spec.kind === 'profile' ? input.spec : undefined
   const displayField = (lines ?? difference ??
     (input?.spec.kind === 'streamlines' || input?.spec.kind === 'temporal-field' ? input.spec : undefined))?.source
-  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' ||
+  const seriesSpec = lines || (input?.spec.kind === 'foam-flow' || input?.spec.kind === 'thermal-reaction' || input?.spec.kind === 'acoustic-power' ||
     input?.spec.kind === 'integral' && input.spec.history_axis ||
     input?.spec.kind === 'wall' && input.spec.history ? input.spec : undefined)
   const expressions = input?.spec.kind === 'cells' ? input.spec.expressions : []
@@ -793,6 +796,7 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'integral' ? <IntegralForm mapSlot={mapSlot} client={client} initial={input.scope} spec={input.spec} change={change} /> :
                   input.spec.kind === 'foam-flow' ? <FoamFlowForm client={client} spec={input.spec} change={change} /> :
                   input.spec.kind === 'thermal-reaction' ? <ThermalReactionForm spec={input.spec} change={change} /> :
+                  input.spec.kind === 'acoustic-power' ? <AcousticPowerForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'detector' ? <DetectorForm spec={input.spec} change={change} /> :
                   input.spec.kind === 'particle-trace' ? <>
                     <PropertyFacts rows={[
@@ -990,6 +994,17 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
         }} />}
     </div>
   )
+}
+
+function AcousticPowerForm({ spec, change }: { spec: AcousticPowerAnalysis; change: (spec: AcousticPowerAnalysis) => void }) {
+  if (spec.quantity === 'absorption') return <p>Absorbed power over all fluid domains.</p>
+  return <EngineeringField label="Quantity" hint={`Domain ${spec.domain} · Boundary ${spec.boundary}`}>
+    <select value={spec.quantity} onChange={event =>
+      change({ ...spec, quantity: event.target.value === 'active' ? 'active' : 'reactive' })}>
+      <option value="active">Active acoustic power</option>
+      <option value="reactive">Reactive acoustic power</option>
+    </select>
+  </EngineeringField>
 }
 
 function ThermalReactionForm({spec, change}: {spec: ThermalReactionAnalysis; change: (spec: ThermalReactionAnalysis) => void}) {
@@ -1626,14 +1641,15 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const scope = report.integration
   const native = report.native_flow
   const thermal = report.thermal_reaction
+  const power = report.acoustic_power
   const wall = report.native_wall
   const statName = scope?.reduction === 'outward' ? 'Outward acoustic power'
     : scope?.reduction === 'mean' ? 'Spatial mean' : 'Spatial integral'
   const [argumentUnit, argumentFactor] = chartScale(report.axis_unit, report.samples.at(-1)?.coordinate ?? 0)
   const argumentText = (coordinate: number) => describe(coordinate * argumentFactor) + ' ' + argumentUnit
-  const [unit, factor] = chartScale(phase ? '°' : wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
+  const [unit, factor] = chartScale(phase ? '°' : power?.unit ?? wall?.unit ?? thermal?.unit ?? native?.unit ?? scope?.unit ?? report.source.quantity.unit,
     polar ? 0 : Math.max(0, ...all.map(sample => Math.abs(sample.value ?? 0))),
-    thermal ? 'thermal_reaction' : native ? 'native_flow' : scope?.reduction === 'outward' ? 'acoustic_power' : undefined)
+    thermal ? 'thermal_reaction' : native ? 'native_flow' : (power || scope?.reduction === 'outward') ? 'acoustic_power' : undefined)
   const curves = plotted.map((probe, i) => ({
     label: delta ? 'Probe ' + 'ABCD'[location] + ' − A' : 'Probe ' + 'ABCD'[i],
     samples: probe.samples.map(sample => ({
@@ -1642,7 +1658,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   }))
   const samples = curves[delta ? 0 : location].samples
   const outward = report.source.evaluation?.field === 'reactive_intensity' ? 'Reactive' : 'Active'
-  const responseName = wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
+  const responseName = power?.label ?? wall?.label ?? thermal?.label ?? native?.label ?? (scope ? statName + ' · ' +
     (scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
@@ -1704,7 +1720,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         series={primary.probes ? curves : [{ label: responseName, samples }]} active={index} select={select} unit={unit}
         logarithmic={log && canLog} logArgument={logFrequency && canLogFrequency}
         argument={argument} argumentUnit={argumentUnit}
-        label={wall ? 'Archived wall history' : thermal || native ? 'Archived boundary response'
+        label={power ? 'Archived acoustic power spectrum' : wall ? 'Archived wall history' : thermal || native ? 'Archived boundary response'
           : scope ? 'Archived spatial response' : 'Archived point response'} markSamples />}
       <div className="analysis-location history-location">
         <label className="analysis-cursor">{report.heat_monitor ? 'Solver step' : 'Frame'}

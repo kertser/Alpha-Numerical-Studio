@@ -1885,6 +1885,16 @@ def record_layered_acoustics(rows):
                               "Planar balances use the owning triangles and report power per metre of out-of-plane thickness.")
 
 
+def record_acoustic_power_spectra(rows):
+    for key in ("node:physics.acpr", "node:acpr.pam", "node:acpr.imp", "register:P7"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"],
+            "studio/engineering/analyses.py", "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts"]))
+        row["interaction"] += " and experiments/p3d/design-review/acoustic-interface-spectrum.png"
+        row["limitation"] += (" Saved active and reactive spectra keep the selected boundary side. "
+                              "Absorbed power spectra use the archived material losses. CSV keeps each pressure checksum.")
+
+
 def record_lined_silencer(rows):
     for key in ("node:physics.acpr", "register:P7", "file:tools/dev_manager.py"):
         row = rows[key]
@@ -2975,6 +2985,7 @@ def inventory(main, extended, baseline):
     record_sweep_probe(ledger["rows"])
     record_axisymmetric_acoustics(ledger["rows"])
     record_layered_acoustics(ledger["rows"])
+    record_acoustic_power_spectra(ledger["rows"])
     record_lined_silencer(ledger["rows"])
     record_sensor_carrier(ledger["rows"])
     record_gel_cassette(ledger["rows"])

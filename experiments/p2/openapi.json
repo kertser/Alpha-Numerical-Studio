@@ -42,6 +42,72 @@
         "title": "AcousticImpedanceTable",
         "type": "object"
       },
+      "AcousticPowerAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "boundary": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Boundary"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domain"
+          },
+          "kind": {
+            "const": "acoustic-power",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plot_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePlotScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quantity": {
+            "enum": [
+              "active",
+              "reactive",
+              "absorption"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "quantity"
+        ],
+        "title": "AcousticPowerAnalysis",
+        "type": "object"
+      },
       "Analyses": {
         "additionalProperties": false,
         "properties": {
@@ -4405,6 +4471,7 @@
           "spec": {
             "discriminator": {
               "mapping": {
+                "acoustic-power": "#/components/schemas/AcousticPowerAnalysis",
                 "cartesian-grid": "#/components/schemas/CartesianGridAnalysis",
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
@@ -4464,6 +4531,9 @@
               },
               {
                 "$ref": "#/components/schemas/CartesianGridAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/AcousticPowerAnalysis"
               }
             ],
             "title": "Spec"
@@ -10762,6 +10832,7 @@
           "spec": {
             "discriminator": {
               "mapping": {
+                "acoustic-power": "#/components/schemas/AcousticPowerAnalysis",
                 "cartesian-grid": "#/components/schemas/CartesianGridAnalysis",
                 "cells": "#/components/schemas/CellAnalysis",
                 "detector": "#/components/schemas/DetectorAnalysis",
@@ -10821,6 +10892,9 @@
               },
               {
                 "$ref": "#/components/schemas/CartesianGridAnalysis"
+              },
+              {
+                "$ref": "#/components/schemas/AcousticPowerAnalysis"
               }
             ],
             "title": "Spec"

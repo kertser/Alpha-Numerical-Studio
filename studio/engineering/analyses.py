@@ -5,8 +5,8 @@ import time
 
 import numpy as np
 
-from . import cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, streamlines, thermal
-from .contracts import (AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
+from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, plate, strain, streamlines, thermal
+from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PhotochemicalAnalysis, SaveAnalysis, SpatialSamples, StreamlineAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
 
@@ -264,6 +264,8 @@ def inputs(db, spec, project):
     if isinstance(spec, ThermalReactionAnalysis):
         thermal.reaction_scope(spec, primary[0])
         return primary[:2], None
+    if isinstance(spec, AcousticPowerAnalysis):
+        return acoustic_power.spectrum(spec, primary[0]), None
     if isinstance(spec, WallAnalysis):
         from .wall_results import selected_wall
         selected_wall(spec, primary[0])
@@ -463,6 +465,8 @@ def evaluate(spec, project, primary, reference):
                     velocity_frames=velocities, convergence=result.get("convergence"))
     if isinstance(spec, ThermalReactionAnalysis):
         return thermal.reaction_history(spec, *primary)
+    if isinstance(spec, AcousticPowerAnalysis):
+        return primary
     if isinstance(spec, FoamFlowAnalysis):
         from .foam_flow import evaluate as evaluate_foam_flow
         return evaluate_foam_flow(spec, *primary)
