@@ -212,3 +212,56 @@ def test_coefficient_domains_keep_value_and_normal_flux_continuous(tmp_path, dim
                 stats = sample['statistics']['u']['u']
                 assert stats['maximum'] == pytest.approx(math.exp(-index*.1), rel=3e-4)
                 assert stats['minimum'] == pytest.approx(stats['maximum'], abs=3e-8)
+
+
+@pytest.mark.parametrize('dimension', ['2Daxi', '3D'])
+def test_transient_diffusive_flux_matches_axial_diffusion(tmp_path, dimension):
+    length, diffusion = .04, .001
+    with Service.blank(tmp_path/'transient-diffusion') as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        revolved = dimension == '2Daxi'
+        if revolved:
+            a.insert('rectangle', x='10[mm]', w='10[mm]', h='40[mm]')
+            measure = np.pi*(.02**2-.01**2)
+        else:
+            a.insert('block', w='40[mm]', d='5[mm]', h='5[mm]')
+            measure = .005**2
+        a.prepare()
+        a.interface('pde')
+        a.interface('time')
+        coefficients = dict(c='1e-3[m^2/s]', a='0', f='0', da='1', bx='0', by='0')
+        if not revolved:
+            coefficients['bz'] = '0'
+        a.assign('pde.cfeq', **coefficients)
+        a.assign('pde.init', u0='0')
+        axis = 1 if revolved else 0
+        ports = []
+        for x, value in ((0., '1'), (length, '0')):
+            boundary, = [row['number'] for row in a.shape['entities']['boundary']
+                         if np.allclose(row['bounds'][axis::3], x, atol=1e-9)]
+            a.assign('pde.dir', [boundary], r=value)
+            ports.append(boundary)
+        a.size('1.4[mm]' if revolved else '2.7[mm]')
+        view = a.science()
+        a.edit('configure-time', study=view['study'], interval='0.1[s]', outputs=4, substeps=25, bdf='2')
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        series = job['result']['series']
+        assert len(series) == 4
+        modes = np.arange(1, 33)
+        for frame, saved in enumerate(series, 1):
+            time = saved['source']['quantity']['time_s']
+            assert time == pytest.approx(frame*.1)
+            report = saved['pde_diffusion']
+            assert report['field_sha256'] == saved['source']['field_hash']
+            assert report['unit'] == 'm^3/s'
+            assert bool(report.get('revolved')) == revolved
+            decay = np.exp(-diffusion*(modes*np.pi/length)**2*time)
+            inlet = -diffusion*measure/length*(1+2*decay.sum())
+            outlet = diffusion*measure/length*(1+2*np.dot((-1.)**modes, decay))
+            rates = {row['boundary']:row['outward_diffusive_rate'] for row in report['boundaries']}
+            numeric = [rates[port] for port in ports]
+            print(dimension, time, numeric, [inlet, outlet])
+            np.testing.assert_allclose(numeric, [inlet, outlet], rtol=.035, atol=1e-10)
+            assert max(abs(rate) for side, rate in rates.items() if side not in ports) < abs(inlet)*.006

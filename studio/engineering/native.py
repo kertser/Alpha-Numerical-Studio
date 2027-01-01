@@ -408,7 +408,7 @@ def circuit_results(model, sol, frame=0):
     return entries
 
 
-def pde_diffusive_balance(sol, model, intent, record, values):
+def prepare_pde_diffusion(sol, model, intent):
     inputs = intent["inputs"]
     equations = [node for node in model.component.child("physics.pde").children
                  if node.kind == "pde.cfeq" and node.enabled and node.tag in inputs]
@@ -419,12 +419,18 @@ def pde_diffusive_balance(sol, model, intent, record, values):
     if set(coefficients) != set(sol.topo.bulk):
         return None
     laws = {domain_id: ("constant", coefficient) for domain_id, coefficient in coefficients.items()}
-    report = thermal.conduction_balance(sol, values, laws, planar_units=("m^2/s", "diffusive_rate"),
+    if sides := thermal.prepare_diffusive_boundaries(sol, laws, len(sol.frames)):
+        return laws, sides
+
+
+def pde_diffusive_balance(sol, record, values, prepared):
+    laws, sides = prepared
+    report = thermal.diffusive_balance(sol, values, laws, sides, planar_units=("m^2/s", "diffusive_rate"),
                                        spatial_units=("m^3/s", "diffusive_rate"))
     if report:
         for domain in report["domains"]:
             domain.pop("conductivity_law")
-            domain["diffusivity_m2_s"] = coefficients[domain["domain"]]
+            domain["diffusivity_m2_s"] = laws[domain["domain"]][1]
         report["field_sha256"] = record["hash"]
         return report
 
@@ -672,6 +678,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if revolved:
             conversion["revolved"] = True
         extra["species_conversion"] = conversion
+    pde_diffusion = prepare_pde_diffusion(sol, model, intent) if route == "pde" else None
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
@@ -729,6 +736,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
+            if pde_diffusion and (balance := pde_diffusive_balance(sol, record, array, pde_diffusion)):
+                entry["pde_diffusion"] = balance
             if intent.get("sweep") and primary == "displacement_phasor":
                 from .harmonic import cycle_norm
 
@@ -846,7 +855,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
         values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
-        if route == "pde" and (balance := pde_diffusive_balance(sol, model, intent, record, values)):
+        if pde_diffusion and (balance := pde_diffusive_balance(sol, record, values, pde_diffusion)):
             extra["pde_diffusion"] = balance
         quantity = dict(evidence.FIELD, field="displacement_norm" if primary == "displacement" else primary,
                         unit=record["unit"], selection=fields.selection(record))

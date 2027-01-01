@@ -8,6 +8,7 @@ import type { FieldSource } from './scene'
 export type PdeDiffusionReport = {
   unit: 'm^2/s' | 'm^3/s'
   field_sha256: string
+  revolved?: true
   max_interface_imbalance_diffusive_rate: number | null
   domains: { domain: number; diffusivity_m2_s: number; net_outward_diffusive_rate: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; length_m?: number; area_m2?: number
@@ -19,6 +20,7 @@ export function PdeDiffusion({ report, source, anchor }: {
 }) {
   const [selected, select] = useState(report.domains[0].domain)
   const domain = report.domains.find(entry => entry.domain === selected) ?? report.domains[0]
+  const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   const planar = report.unit === 'm^2/s'
   const unit = planar ? 'm²/s' : 'm³/s'
   const measure = (row: PdeDiffusionReport['boundaries'][number]) => (row.area_m2 ?? row.length_m)!
@@ -29,6 +31,10 @@ export function PdeDiffusion({ report, source, anchor }: {
     const values = report.boundaries.map(row => [source.run, source.revision, source.artifact, report.field_sha256,
       row.domain, row.boundary, row.neighbor, report.domains.find(entry => entry.domain === row.domain)?.diffusivity_m2_s,
       measure(row), row.outward_diffusive_rate])
+    if (time !== undefined) {
+      columns.push('Time (s)')
+      values.forEach(row => row.push(time))
+    }
     const csv = [columns, ...values].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-pde-diffusion.csv')
   }
@@ -39,6 +45,8 @@ export function PdeDiffusion({ report, source, anchor }: {
       </select>
     </EngineeringField>}
     <PropertyFacts rows={[
+      ...(time === undefined ? [] : [['Time', describe(time) + ' s'] as [string, string]]),
+      ...(report.revolved ? [['Integration', 'Full revolution'] as [string, string]] : []),
       ['Diffusion coefficient', describe(domain.diffusivity_m2_s) + ' m²/s'],
       ['Net outward diffusion', describe(domain.net_outward_diffusive_rate) + ' ' + unit],
       ...(report.max_interface_imbalance_diffusive_rate === null ? [] : [

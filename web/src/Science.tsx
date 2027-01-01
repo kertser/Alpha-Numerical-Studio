@@ -376,6 +376,7 @@ export type Job = {
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       acoustic_power?: AcousticPowerReport
+      pde_diffusion?: PdeDiffusionReport
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
       radiation_enclosure?: RadiationSurface[]

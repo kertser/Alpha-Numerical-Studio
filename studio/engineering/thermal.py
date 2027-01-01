@@ -85,18 +85,38 @@ def conductivity_law(block, material_constant):
 
 
 MAX_BALANCE_DOMAINS = 16
+MAX_TRANSIENT_DIFFUSION_FACES = 250_000
 
 
-def conduction_balance(sol, field, coefficients, *, planar_units=("W/m", "W_per_m"), spatial_units=("W", "W")):
-    """Integrate one-sided diffusive flux using the owning simplex."""
+def prepare_diffusive_boundaries(sol, coefficients, frames=1):
     from . import quadrature
 
-    if (sol.kind != "study.stationary" or sol.sdim not in (2, 3) or sol.moving
-            or not 1 <= len(coefficients) <= MAX_BALANCE_DOMAINS or any(law is None for law in coefficients.values())):
+    if (sol.sdim not in (2, 3) or sol.moving or not 1 <= len(coefficients) <= MAX_BALANCE_DOMAINS
+            or any(law is None for law in coefficients.values())):
         return
     sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
+    count = sum(len(rows) for boundaries, _ in sides.values() for rows in boundaries.values())
+    if frames > 1 and count*frames > MAX_TRANSIENT_DIFFUSION_FACES:
+        return
+    return [
+        (domain, boundary, neighbor,
+         [(kind, np.asarray(rows)) for kind, rows in boundary_cells.items()],
+         [(kind, np.asarray(list(rows.values()))) for kind, rows in incident_cells.items()])
+        for (domain, boundary, neighbor), (boundary_cells, incident_cells) in sorted(sides.items())
+    ]
+
+
+def conduction_balance(sol, temperature, coefficients):
+    if sol.kind == "study.stationary" and (sides := prepare_diffusive_boundaries(sol, coefficients)):
+        return diffusive_balance(sol, temperature, coefficients, sides)
+
+
+def diffusive_balance(sol, field, coefficients, sides, *, planar_units=("W/m", "W_per_m"), spatial_units=("W", "W")):
+    """Integrate one-sided diffusive flux using the owning simplex."""
+    from . import quadrature
+
     xyz = sol.topo.nodes[:, :sol.sdim]*sol.scale
     section = sol.sdim == 2
     revolved = section and bool(sol.meta.get("axi"))
@@ -109,9 +129,7 @@ def conduction_balance(sol, field, coefficients, *, planar_units=("W/m", "W_per_
     totals = defaultdict(float)
     interface = defaultdict(float)
     boundaries = []
-    for (domain, boundary, neighbor), (boundary_cells, incident_cells) in sorted(sides.items()):
-        faces = [(kind, np.asarray(rows)) for kind, rows in boundary_cells.items()]
-        owners = [(kind, np.asarray(list(rows.values()))) for kind, rows in incident_cells.items()]
+    for domain, boundary, neighbor, faces, owners in sides:
         size = outward = 0.
         law, conductivity = coefficients[domain]
         if law == "tensor" and conductivity.shape != (sol.sdim, sol.sdim):

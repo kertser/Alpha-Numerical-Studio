@@ -676,6 +676,16 @@ def record_computed_species_conversion(rows):
                               "The annular BDF2 profiles use the original mesh and integrate full-revolution amounts.")
 
 
+def record_transient_pde_diffusion(rows):
+    for key in ("node:physics.pde", "node:pde.cfeq", "feature:pde.cfeq", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_pde.py::test_transient_diffusive_flux_matches_axial_diffusion"
+        row["interaction"] += " and experiments/p3d/design-review/transient-pde-flux.png"
+        row["limitation"] += (" Time-dependent scalar simplex results archive outward diffusive rates at each retained field. "
+                              "The stationary mesh-side map is reused over the fixed-mesh sequence. CSV carries the physical "
+                              "time and scalar field checksum.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3454,6 +3464,7 @@ def inventory(main, extended, baseline):
     record_acoustic_source_spectra(ledger["rows"])
     record_revolved_species_conversion(ledger["rows"])
     record_computed_species_conversion(ledger["rows"])
+    record_transient_pde_diffusion(ledger["rows"])
     return ledger
 
 
