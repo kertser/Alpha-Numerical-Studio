@@ -902,7 +902,7 @@ def transport_catalogue(result, blob, seal):
 
 
 def electrical_catalogue(result, blob, seal):
-    """Expose a read-only balance for a sealed multi-domain potential in 3D."""
+    """Expose one-sided balances for a sealed multi-domain potential."""
     from .contracts import decode, encode
 
     source = result.get("source", {})
@@ -911,7 +911,7 @@ def electrical_catalogue(result, blob, seal):
     base = next((field for field in result.get("fields", ())
                  if field["name"] in ("potential", "terminal_potential")
                  and field["layout"] in ("native", "potential ConstraintMode1")
-                 and field["dimension"] == 3 and 2 <= len(field["regions"]) <= electric.MAX_BALANCE_DOMAINS), None)
+                 and field["dimension"] in (2, 3) and 2 <= len(field["regions"]) <= electric.MAX_BALANCE_DOMAINS), None)
     if base is None:
         return
     key = ("electric-balance", seal)

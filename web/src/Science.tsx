@@ -250,8 +250,9 @@ type FlowBalanceReport = {
     advective?: number; mixed_mol_m3?: number | null; mixed_K?: number | null; backflow?: boolean }[]
 }
 type ElectricalBalanceReport = {
-  unit: 'A' | 'C'
-  integral_unit: 'W' | 'J'
+  unit: 'A' | 'C' | 'A/m' | 'C/m'
+  integral_unit: 'W' | 'J' | 'W/m' | 'J/m'
+  revolved?: true
   exterior_outward: number
   integral: number
   potential: { field: string; checksum: string; mesh: string }
@@ -4561,7 +4562,7 @@ function ElectricalBalance({ report, run, revision, artifact }: {
 }) {
   const [selected, select] = useState('all')
   const [sharedOnly, showSharedOnly] = useState(false)
-  const current = report.unit === 'A'
+  const current = report.unit === 'A' || report.unit === 'A/m'
   const quantity = current ? 'Current' : 'Displacement flux'
   const integrated = current ? 'Ohmic power' : 'Stored electric energy'
   const domain = report.domains.find(row => String(row.domain) === selected)
@@ -4587,7 +4588,9 @@ function ElectricalBalance({ report, run, revision, artifact }: {
   return <details>
     <summary>{current ? 'Current balance' : 'Electric charge balance'}</summary>
     <p>Recovered from the archived potential within each material. Positive values point out of the listed domain.
-      Each shared boundary has a row for each side.</p>
+      Each shared boundary has a row for each side.
+      {report.unit.endsWith('/m') && ' Planar values are per metre of out-of-plane depth.'}
+      {report.revolved && ' Values cover the full revolution.'}</p>
     <EngineeringField label="Domain">
       <select value={selected} onChange={event => select(event.target.value)}>
         <option value="all">All domains</option>

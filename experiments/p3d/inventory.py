@@ -1402,6 +1402,16 @@ def record_electrical_balance(rows):
                               "fluxes, integrated power or energy and exact source identifiers export to CSV.")
 
 
+def record_section_electrical_balance(rows):
+    for key, screenshot in (("node:physics.ec", "planar-current-balance.png"),
+                            ("node:physics.es", "revolved-charge-balance.png")):
+        row = rows[key]
+        row["scientific"] += " and test_layered_electrical (2D, 2Daxi)"
+        row["interaction"] += " and experiments/p3d/design-review/" + screenshot
+        row["limitation"] += (" Planar and meridional balances use the owning triangle's gradient on each side. "
+                              "Planar values are per depth. Axisymmetric rates and energies include the full revolution.")
+
+
 def record_layered_joule(rows):
     evidence = "experiments/p3d/test_electrical.py::test_multibody_step_joule"
     for key in ("register:G7", "node:geom.import", "node:mesh.ftet", "node:physics.ec",
@@ -3079,6 +3089,7 @@ def inventory(main, extended, baseline):
     record_structural_load_tables(ledger["rows"])
     record_archived_thermal_workflows(ledger["rows"])
     record_electrical_balance(ledger["rows"])
+    record_section_electrical_balance(ledger["rows"])
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
     record_conductive_balance(ledger["rows"])

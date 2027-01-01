@@ -390,27 +390,35 @@ def test_layered_electrical(tmp_path, kind, dimension):
         result = job["result"]
         assert result["convergence"] == "converged"
         source = result["source"]
-        if not planar:
-            balance = result["electrical_balance"]
-            current = kind == "ec"
-            reference = .01 if current else 8.8541878128e-14
-            power_or_energy = reference if current else .5 * reference
-            assert (balance["unit"], balance["integral_unit"]) == (("A", "W") if current else ("C", "J"))
-            assert balance["exterior_outward"] == pytest.approx(0, abs=reference * 1e-6)
-            assert balance["integral"] == pytest.approx(power_or_energy, rel=1e-6, abs=0)
-            assert len(balance["domains"]) == 2
-            for domain in balance["domains"]:
-                assert domain["integral"] == pytest.approx(power_or_energy / 2, rel=1e-6, abs=0)
-                assert domain["net_outward"] == pytest.approx(0, abs=reference * 1e-6)
-            low, high = (region["number"] for region in sorted(domains, key=lambda region: region["bounds"][0]))
-            sides = {(side["domain"], side["boundary"], side["neighbor"]): side["outward"]
-                     for side in balance["boundaries"]}
-            shared = next(e["number"] for e in edges if max(abs(e["bounds"][i]-join) for i in (0, 3)) < 1e-8)
-            for side, expected in (((low, left, None), -reference), ((high, right, None), reference),
-                                   ((low, shared, high), reference), ((high, shared, low), -reference)):
-                assert sides[side] == pytest.approx(expected, rel=1e-6, abs=0)
-            potential = next(f for f in result["fields"] if f["name"] in ("potential", "terminal_potential"))
-            assert balance["potential"] == dict(field=potential["name"], checksum=potential["hash"], mesh=source["mesh_hash"])
+        balance = result["electrical_balance"]
+        current = kind == "ec"
+        section = dimension == "2D"
+        area = 2*np.pi*.01 if radial else .01 if section else .0001
+        drops = [np.log(join/start)/2, np.log(end/join)/4] if radial else [(join-start)/2, (end-join)/4]
+        reference = (1 if current else 8.8541878128e-12)*area/sum(drops)
+        integral = reference if current else .5*reference
+        suffix = "/m" if section else ""
+        tolerance = .004 if radial else 1e-6
+        assert balance["unit"] == ("A" if current else "C")+suffix
+        assert balance["integral_unit"] == ("W" if current else "J")+suffix
+        assert balance.get("revolved", False) is radial
+        assert balance["exterior_outward"] == pytest.approx(0, abs=reference*tolerance)
+        assert balance["integral"] == pytest.approx(integral, rel=tolerance, abs=0)
+        low, high = (region["number"] for region in sorted(domains, key=lambda region: region["bounds"][0]))
+        domains_by_id = {domain["domain"]: domain for domain in balance["domains"]}
+        assert set(domains_by_id) == {low, high}
+        for domain, drop in zip((low, high), drops, strict=True):
+            actual = domains_by_id[domain]
+            assert actual["integral"] == pytest.approx(integral*drop/sum(drops), rel=tolerance, abs=0)
+            assert actual["net_outward"] == pytest.approx(0, abs=reference*tolerance)
+        sides = {(side["domain"], side["boundary"], side["neighbor"]): side["outward"]
+                 for side in balance["boundaries"]}
+        shared = next(e["number"] for e in edges if max(abs(e["bounds"][i]-join) for i in (0, 3)) < 1e-8)
+        for side, expected in (((low, left, None), -reference), ((high, right, None), reference),
+                               ((low, shared, high), reference), ((high, shared, low), -reference)):
+            assert sides[side] == pytest.approx(expected, rel=tolerance, abs=0)
+        potential = next(f for f in result["fields"] if f["name"] in ("potential", "terminal_potential"))
+        assert balance["potential"] == dict(field=potential["name"], checksum=potential["hash"], mesh=source["mesh_hash"])
         with solution_archive(service.artifact(dict(version=1, project=service.project,
                                                    run=job["run"], artifact=source["artifact"])), source) as sol:
             field = "potential ConstraintMode1" if kind == "es" else "potential"

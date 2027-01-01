@@ -99,10 +99,25 @@ def boundary_flux(xyz, flux, triangles, tetrahedra):
         return float(total)
 
 
+def section_flux(xyz, potential, coefficient, edges, triangles, revolved):
+    faces = [(kind, np.asarray(rows)) for kind, rows in edges.items()]
+    bulk = [(kind, np.asarray(list(rows.values()))) for kind, rows in triangles.items()]
+    total = 0.
+
+    def accumulate(_ids, weights, _shape, at, normals, gradient):
+        nonlocal total
+        if revolved:
+            normals = (2*np.pi*at[..., :1])*normals
+        total -= coefficient*np.einsum("q,cqd,cqd->", weights, gradient, normals)
+
+    if quadrature.exterior_edges(xyz, bulk, faces, accumulate, gradient_of=potential) and np.isfinite(total):
+        return float(total)
+
+
 def domain_balance(sol, potential, coefficients):
     """Recover flux independently on each material and integrate in SI units."""
     physics = set(sol.physics_kinds)
-    if (sol.sdim != 3 or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"}, {"ec", "ht"})
+    if (sol.sdim not in (2, 3) or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"}, {"ec", "ht"})
             or sol.meta.get("var_domains") or sol.meta.get("backend") == "openfoam"
             or not 2 <= len(coefficients) <= MAX_BALANCE_DOMAINS
             or set(coefficients) != set(sol.topo.bulk) or not all(coefficients.values())):
@@ -111,12 +126,16 @@ def domain_balance(sol, potential, coefficients):
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
     xyz = sol.topo.nodes*sol.scale
+    section = sol.sdim == 2
+    revolved = section and bool(sol.meta.get("axi"))
+    if revolved and np.any(xyz[:, 0] < 0):
+        return
     current = "ec" in physics
     grid = sol.topo.bulk_grid()
     domains, boundaries = [], []
     sides_by_domain = defaultdict(list)
-    for (domain, boundary, neighbor), (triangles, tetrahedra) in sorted(sides.items()):
-        sides_by_domain[domain].append((boundary, neighbor, triangles, tetrahedra))
+    for (domain, boundary, neighbor), (boundary_cells, incident_cells) in sorted(sides.items()):
+        sides_by_domain[domain].append((boundary, neighbor, boundary_cells, incident_cells))
     for domain, coefficient in sorted(coefficients.items()):
         gradient = on_simplices(sol, potential[:, None], domain=domain, grid=grid)
         if gradient is None:
@@ -130,15 +149,18 @@ def domain_balance(sol, potential, coefficients):
         try:
             with np.errstate(over="ignore", invalid="ignore"):
                 squared_field = sum(float(np.sum(measure*np.sum((basis @ field[ids])**2, axis=-1)))
-                                    for ids, measure, basis in quadrature.weighted_basis(xyz, groups, False))
+                                    for ids, measure, basis in quadrature.weighted_basis(xyz, groups, revolved))
         except ValueError:
             return
         integral = coefficient*squared_field*(1 if current else .5)
         if not np.isfinite(integral):
             return
         net = 0.
-        for boundary, neighbor, triangles, tetrahedra in sides_by_domain[domain]:
-            outward = boundary_flux(xyz, flux, triangles, tetrahedra)
+        for boundary, neighbor, boundary_cells, incident_cells in sides_by_domain[domain]:
+            if section:
+                outward = section_flux(xyz[:, :2], potential, coefficient, boundary_cells, incident_cells, revolved)
+            else:
+                outward = boundary_flux(xyz, flux, boundary_cells, incident_cells)
             if outward is None:
                 return
             boundaries.append(dict(domain=domain, boundary=boundary, neighbor=neighbor or None, outward=outward))
@@ -147,5 +169,9 @@ def domain_balance(sol, potential, coefficients):
     exterior = sum(side["outward"] for side in boundaries if side["neighbor"] is None)
     integral = sum(row["integral"] for row in domains)
     if np.isfinite([exterior, integral, *(row["net_outward"] for row in domains)]).all():
-        return dict(unit="A" if current else "C", integral_unit="W" if current else "J",
-                    exterior_outward=exterior, integral=integral, domains=domains, boundaries=boundaries)
+        suffix = "/m" if section and not revolved else ""
+        report = dict(unit=("A" if current else "C")+suffix, integral_unit=("W" if current else "J")+suffix,
+                      exterior_outward=exterior, integral=integral, domains=domains, boundaries=boundaries)
+        if revolved:
+            report["revolved"] = True
+        return report
