@@ -1254,10 +1254,12 @@ def record_step_dynamics(rows):
         row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/science.py",
                                                     "studio/engineering/native.py", "web/src/Science.tsx"]))
         row["scientific"] += " and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh"
-        row["interaction"] += " and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png"
-        row["limitation"] += (" Single imported STEP solid in Elmer small-strain time-dependent, unloaded modal and "
+        row["interaction"] += (" and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, "
+                               "step-dynamics-time.png and bonded-step-dynamics.png")
+        row["limitation"] += (" Conforming imported STEP solids in Elmer small-strain time-dependent, unloaded modal and "
                               "harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings "
-                              "and archived runs. Imported multibody dynamics, prestress, buckling and finite deformation remain open.")
+                              "and archived runs. The two-material reference checks modal frequencies, complex response "
+                              "and the transient interface reflection. Imported prestress, buckling and finite deformation remain open.")
 
 
 def record_step_electrical(rows):

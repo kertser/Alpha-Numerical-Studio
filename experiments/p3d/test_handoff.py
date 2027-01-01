@@ -260,11 +260,12 @@ def test_linear_elasticity_on_imported_step_domains(tmp_path):
         np.testing.assert_allclose([row["value"] for row in samples], expected, atol=1e-12, rtol=0)
         for extremum in ("minimum", "maximum"):
             assert result["statistics"]["stress"]["xx"][extremum] == pytest.approx(1e6, rel=1e-5)
-        with pytest.raises(Error, match="incompatible-study"):
-            a.edit("change-study", study=view["study"], kind="time")
+        a.edit("change-study", study=view["study"], kind="time")
+        assert a.science()["mesh"] == mesh["run"]
 
 
-def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
+@pytest.mark.parametrize("layered", [False, True], ids=["single", "bonded"])
+def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path, layered):
     import cmath
     import math
 
@@ -273,12 +274,15 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
     from experiments.p3b1.test_cad import upload
     from studio.core import geometry
 
+    length, side, modulus, density = .4, .02, 2.5e6, 1000.
+    factors = (1., 2.) if layered else (1.,)
+    segment = length/len(factors)
     step = tmp_path / "rod.step"
     with geometry.session("imported rod") as gmsh:
-        gmsh.model.occ.addBox(0, 0, 0, 400, 20, 20)
+        for i in range(len(factors)):
+            gmsh.model.occ.addBox(1e3*i*segment, 0, 0, 1e3*segment, 1e3*side, 1e3*side)
         gmsh.model.occ.synchronize()
         gmsh.write(str(step))
-    length, side, modulus, density = .4, .02, 2.5e6, 1000.
     speed = math.sqrt(modulus / density)
     project = tmp_path / "imported-rod"
     with Service.blank(project) as service:
@@ -288,7 +292,10 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
         a.prepare()
         a.interface("solid")
         a.interface("eigen")
-        a.assign("material", [1], E="2.5[MPa]", nu="0", rho="1000[kg/m^3]")
+        regions = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        domains = [row["number"] for row in regions]
+        for domain, factor in zip(domains, factors, strict=True):
+            a.assign("material", [domain], E=f"{modulus*factor}[Pa]", nu="0", rho=f"{density*factor}[kg/m^3]")
         faces = a.shape["entities"]["boundary"]
         start, end = [next(row["number"] for row in faces if np.allclose(row["bounds"][::3], x, atol=1e-9))
                       for x in (0., length)]
@@ -310,6 +317,27 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
 
         modal = solve()
         bending = 1.875104**2 * speed * side / (2 * math.pi * math.sqrt(12) * length**2)
+        if layered:
+            def free_tip(frequency):
+                inertia = (2*math.pi*frequency)**2 * length**4 / (speed**2 * side**2 / 12)
+                transfer = np.eye(4)
+                for factor in factors:
+                    # Dimensionless cantilever state: deflection, rotation, moment and shear.
+                    generator = [[0, 1, 0, 0], [0, 0, 1/factor, 0], [0, 0, 0, 1], [factor*inertia, 0, 0, 0]]
+                    roots, basis = np.linalg.eig(generator)
+                    step_matrix = (basis*np.exp(roots*segment/length)) @ np.linalg.inv(basis)
+                    transfer = step_matrix @ transfer
+                return np.linalg.det(transfer[2:, 2:]).real
+
+            lower, upper = .4*bending, 1.4*bending
+            assert free_tip(lower) > 0 > free_tip(upper)
+            for _ in range(36):
+                mid = (lower+upper)/2
+                if free_tip(mid) > 0:
+                    lower = mid
+                else:
+                    upper = mid
+            bending = (lower+upper)/2
         modes = [row["source"]["quantity"]["frequency_Hz"] for row in modal["result"]["series"]]
         print("STEP frequencies", modes, "beam reference", bending)
         assert modes == pytest.approx([bending, bending], rel=.025)
@@ -319,7 +347,7 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
         a.edit("change-study", study=study, kind="freq")
         a.edit("configure-frequency", study=study, frequencies=["8[Hz]", "22[Hz]"])
         load = a.assign("solid.bload", [end], Fx="300[Pa]", Fy="0", Fz="0")
-        damping = a.assign("solid.damp", [1], alpha="8[1/s]", beta=".0001[s]")
+        damping = a.assign("solid.damp", domains, alpha="8[1/s]", beta=".0001[s]")
         harmonic = solve()
 
         def source(run, index, name, expression, derived=False):
@@ -337,13 +365,18 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
             omega = 2 * math.pi * frequency
             stiffness = modulus * (1 + 1j * omega * .0001)
             wavenumber = cmath.sqrt(density * (omega**2 - 8j * omega) / stiffness)
-            expected = 300 * cmath.tan(wavenumber * length) / (stiffness * wavenumber)
+            transfer = np.eye(2, dtype=complex)
+            c, s = cmath.cos(wavenumber*segment), cmath.sin(wavenumber*segment)
+            for factor in factors:
+                impedance = stiffness*wavenumber*factor
+                transfer = np.array([[c, s/impedance], [-s*impedance, c]]) @ transfer
+            expected = 300 * transfer[0, 1] / transfer[1, 1]
             measured = complex(sample["complex"]["real"], sample["complex"]["imaginary"])
             print("STEP harmonic relative error", frequency, abs(measured - expected) / abs(expected))
             assert measured == pytest.approx(expected, rel=.003)
 
         a.edit("change-study", study=study, kind="time")
-        a.assign("solid.damp", [1], node=damping, alpha="0", beta="0")
+        a.assign("solid.damp", domains, node=damping, alpha="0", beta="0")
         times = [0., .0042, .0084, .012]
         loads = [0., 300., 175., -75.]
         a.edit("define", kind="func.interp", name="stepDrive", argument="time", argument_unit="s", output_unit="Pa",
@@ -353,10 +386,20 @@ def test_dynamic_elasticity_reuses_one_imported_step_mesh(tmp_path):
         transient = solve()
         schedule, = transient["result"]["load_schedules"]
         np.testing.assert_allclose(schedule["samples"], np.column_stack((times, loads)))
+
+        def drive_integral(time):
+            if time <= 0:
+                return 0.
+            samples = [t for t in times if t < time] + [time]
+            return np.trapezoid(np.interp(samples, times, loads), samples)
+
         for index, frame in enumerate(transient["result"]["series"]):
             time = frame["source"]["quantity"]["time_s"]
-            integration_times = [t for t in times if t < time] + [time]
-            expected = np.trapezoid(np.interp(integration_times, times, loads), integration_times) / (density * speed)
+            # The right layer's reflected wave returns to the driving face
+            # after one round trip. The fixed-end reflection arrives later.
+            reflection = (factors[-1]-factors[0])/sum(factors) if layered else 0.
+            expected = (drive_integral(time) + 2*reflection*drive_integral(time-2*segment/speed)) / (
+                density*speed*factors[-1])
             result = a.call("spatial-samples", **source(transient, index, "displacement", "x"), start_m=probe)
             measured = result["samples"][0]["value"]
             print("STEP transient displacement error (m)", time, abs(measured - expected))

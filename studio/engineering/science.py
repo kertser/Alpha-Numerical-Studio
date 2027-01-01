@@ -527,8 +527,7 @@ def imported_elmer_study(model, scope):
     component = model.component
     studies = model.studies()
     imports = [node for node in component.child("geometry").walk() if node.kind == "geom.import"]
-    if not (component.get("sdim") == "3D" and not scope.get("assembly") and len(tuple(connected_domains(scope))) == 1
-            and all(len(face["up"]) <= 2 for face in scope["entities"]["boundary"])
+    if not (component.get("sdim") == "3D" and conforming_domains(scope)
             and all(node.get("file").endswith((".step", ".stp")) for node in imports)
             and len(studies) == 1 and studies[0].get("backend", "elmer") == "elmer"
             and not builder.study_sweep(studies[0])):
@@ -560,8 +559,6 @@ def imported_elmer_study(model, scope):
         return False
     if step.kind == "study.stationary":
         return True
-    if len(scope["entities"]["domain"]) != 1:
-        return False
     return step.kind in ("study.time", "study.freq") or (
         step.kind == "study.eigen" and step.get("analysis") == "modal")
 
@@ -1912,7 +1909,7 @@ def study_alternatives(model, scope):
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     options = study_options(active, dimension, finite)
     if active == ["solid"] and "eigen" in options:
-        if scope and len(scope["entities"]["domain"]) != 1:
+        if scope and not conforming_domains(scope):
             options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
                                     if study.meta.get("sweep", {}).get("axes") else {}))
@@ -2569,6 +2566,11 @@ def connected_domains(scope):
         yield group
 
 
+def conforming_domains(scope):
+    return (not scope.get("assembly") and len(tuple(connected_domains(scope))) == 1
+            and all(len(face["up"]) <= 2 for face in scope["entities"]["boundary"]))
+
+
 def paired_surface(comp, flux):
     surfaces = [n for n in comp.child("physics.cd").children
                 if n.kind == "cd.es" and n.meta.get("assignment")
@@ -2636,6 +2638,9 @@ def issues(state, model, refs=None):
     comp = model.component
     problems = []
     study = next(iter(model.studies()), None)
+    modal = study and study.child("study.eigen")
+    harmonic = study and study.child("study.freq")
+    transient = study and study.child("study.time")
 
     def issue(text, code, *, node=None, field=None, command=None, selection=None):
         if refs is not None:
@@ -2672,7 +2677,7 @@ def issues(state, model, refs=None):
                                   (foam_study(model) or comp.child("physics.optics") or imported_elmer_study(model, scope))):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
               "stationary electric currents, electrostatics or thermal expansion, and stationary or transient Joule heating. "
-              "A single solid also supports linear time-dependent, unloaded modal and frequency-domain studies. "
+              "Connected linear elastic solids also support time-dependent, unloaded modal and frequency-domain studies. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 
@@ -2725,9 +2730,9 @@ def issues(state, model, refs=None):
                 problems.append("Use a single dielectric domain for a spherical infinity boundary.")
         elif ((route == "solid" or expansion) and comp.get("sdim") == "3D"
                 and not comp.child("physics.solid").get("nlgeom")
-                and study and study.child("study.stationary")):
-            if (len(list(connected_domains(scope))) != 1 or
-                    expansion and any(len(face["up"]) > 2 for face in scope["entities"]["boundary"])):
+                and study and (study.child("study.stationary") or route == "solid"
+                               and (transient or harmonic or modal and modal.get("analysis") == "modal"))):
+            if not conforming_domains(scope):
                 problems.append("Use a connected solid with shared faces between domains.")
         else:
             problems.append("This formulation requires one domain")
@@ -2780,9 +2785,6 @@ def issues(state, model, refs=None):
         issue("Add heat transfer in solids", "missing-physics", command="add-physics-picker")
     if e and h and not comp.child("multiphysics"):
         problems.append("Add Joule heating to couple currents to heat")
-    modal = model.studies() and model.studies()[0].child("study.eigen")
-    harmonic = model.studies() and model.studies()[0].child("study.freq")
-    transient = model.studies() and model.studies()[0].child("study.time")
     if not model.studies():
         issue("Create a frequency-domain study" if route == "acpr" else "Create a stationary study",
               "missing-study", command="add-freq" if route == "acpr" else "add-stationary")
