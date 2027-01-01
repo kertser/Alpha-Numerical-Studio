@@ -541,6 +541,7 @@ class ConfigureSolver(Record):
     iterations: int = Field(default=1000, ge=1, le=10000)
     nonlinear: float = Field(default=1e-7, ge=1e-14, le=1e-7)
     limit: int = Field(default=0, ge=0, le=1000)
+    load_increments: int | None = Field(default=None, ge=1, le=24)
 
 
 class MaterialOrigin(Record):

@@ -138,6 +138,7 @@ type Input = {
 }
 type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
 type StudyAlternative = { kind: 'stationary' | 'time' | 'freq' | 'eigen'; blocked?: string }
+type LoadIncrement = { factor: number; iterations?: number; relative_change?: number }
 const finiteMaterialLabels: Record<NonNullable<ConfigureSolid['finite_material']>, string> = {
   'saint-venant-kirchhoff': 'Saint Venant–Kirchhoff',
   'neo-hookean': 'Compressible neo-Hookean',
@@ -420,6 +421,7 @@ export type Job = {
     conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
     finite_material?: NonNullable<ConfigureSolid['finite_material']>
+    load_continuation?: LoadIncrement[]
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
@@ -3719,6 +3721,9 @@ export function Science({
                       ['Finite elastic material', finiteMaterialLabels[result.finite_material]],
                       ['Stress measure', 'Cauchy stress'],
                     ]} />}
+                    {result.load_continuation && result.source && (
+                      <LoadContinuation history={result.load_continuation} source={result.source} />
+                    )}
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam?.tank && result.source && (
@@ -4481,6 +4486,31 @@ function nativeFlowFields(result: Job['result'], frame: number): NativeCatalogue
     })
   }
   return fields
+}
+
+function LoadContinuation({ history, source }: { history: LoadIncrement[]; source: FieldSource }) {
+  function exportSteps() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'load_fraction',
+      'nonlinear_iterations', 'last_relative_change']
+    const rows = history.map(sample => [source.run, source.revision, source.artifact, source.mesh_hash,
+      sample.factor, sample.iterations, sample.relative_change])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-load-continuation.csv')
+  }
+  return <PropertySection title="Load continuation">
+    <div className="scientificTable" tabIndex={0} role="region" aria-label="Converged stationary increments">
+      <table>
+        <thead><tr><th scope="col">Load fraction</th><th scope="col">Iterations</th>
+          <th scope="col">Last relative change</th></tr></thead>
+        <tbody>{history.map(sample => <tr key={sample.factor}>
+          <th scope="row">{describe(100*sample.factor)}%</th>
+          <td>{sample.iterations ?? '—'}</td>
+          <td>{sample.relative_change === undefined ? '—' : describe(sample.relative_change)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <button type="button" onClick={exportSteps}>Export increments (CSV)</button>
+  </PropertySection>
 }
 
 function SupportReactions({ report, run, revision, source }: {

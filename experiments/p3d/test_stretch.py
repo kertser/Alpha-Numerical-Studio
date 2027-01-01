@@ -117,8 +117,10 @@ def test_finite_extension_of_constrained_section(tmp_path, kinematics):
                 assert result["statistics"]["stress"]["zz"][bound] == pytest.approx(0, abs=1e-6)
 
 
-@pytest.mark.parametrize("kinematics", ["finite-deformation", "finite-plane-strain", "finite-axisymmetric"])
-def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics):
+@pytest.mark.parametrize(("kinematics", "increments"), [
+    ("finite-deformation", 1), ("finite-plane-strain", 1), ("finite-axisymmetric", 1), ("finite-deformation", 8),
+])
+def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics, increments):
     import numpy as np
     from studio.engineering.fields import solution_archive
 
@@ -126,7 +128,8 @@ def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics):
     planar = kinematics == "finite-plane-strain"
     axial, tangent = (1, 0) if revolved else (0, 1)
     length, width = .04, .01
-    lam_axial, lam_side, young, nu = 1.12, .975, 1e6, .25
+    lam_axial, lam_side = (1.25, .9) if increments > 1 else (1.12, .975)
+    young, nu = 1e6, .25
     stretches = np.full(3, lam_side)
     stretches[axial] = lam_axial
     if planar:
@@ -180,6 +183,9 @@ def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics):
         info = a.science()
         assert info["finite_material"] == "neo-hookean"
         assert not info["diagnostics"], info["diagnostics"]
+        if increments > 1:
+            a.edit("configure-solver", study=info["study"], interface="solid", load_increments=increments)
+            assert a.science()["settings"][0]["load_increments"] == increments
         mesh = run_job(a, "generate-mesh", component=info["component"])
         job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
         result = a.call("run", run=job["run"])["result"]
@@ -188,6 +194,12 @@ def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics):
         source = result["source"]
         addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
         with solution_archive(service.artifact(addr), source) as sol:
+            if increments > 1:
+                history = result["load_continuation"]
+                assert sol.meta["load_continuation"] == history
+                assert [row["factor"] for row in history] == [i/increments for i in range(1, increments+1)]
+                assert all(row["iterations"] >= 2 and row["relative_change"] <= 1e-7 for row in history)
+                print("Load continuation", history, flush=True)
             coordinates = sol.topo.nodes*sol.scale
             displacement = sol.arrays(0)["displacement"]
             np.testing.assert_allclose(displacement, coordinates*(stretches-1), atol=2e-8, rtol=0)

@@ -2335,6 +2335,10 @@ def apply(state, model, change, lookup):
         cfg = next(n for n in configs.children if n.get("physics") == ph.tag)
         cfg.props.update(lin=change.linear, iter=change.method, tol=str(change.tolerance),
                          maxit=change.iterations, nl_tol=str(change.nonlinear), nl_maxit=change.limit)
+        if change.load_increments is not None:
+            require(change.interface == "solid" and ph.get("nlgeom") and study.child("study.stationary")
+                    and formulations.route(model) == "solid", "finite-stationary-study-required")
+            cfg.meta["load_increments"] = change.load_increments
         return cfg
     if change.op == "define":
         return definitions.define(model, node, change)
@@ -4242,7 +4246,9 @@ def inspect(state, model, db, revision):
             continue
         cfg = next((c for c in configs.children if c.get("physics") == ph.tag), None) if configs else None
         settings = cfg.props if cfg else {}
-        view["settings"].append(dict(node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,
+        continuation = (dict(load_increments=int(cfg.meta.get("load_increments", 1)) if cfg else 1)
+                        if ph.kind == "physics.solid" and finite and not timed else {})
+        view["settings"].append(dict(**continuation, node=ids[cfg.tag] if cfg else None, interface=ph.kind[8:], title=ph.label,
                                      **({"species_interface": ids[ph.tag]} if ph.kind == "physics.tds" else {}),
                                      linear=settings.get("lin","auto"), method=settings.get("iter","BiCGStabl"),
                                      tolerance=float(settings.get("tol",1e-10)), iterations=int(settings.get("maxit",1000)),

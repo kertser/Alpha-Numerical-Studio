@@ -231,6 +231,9 @@ def perform(root, run, fds):
                     return
                 if (tracing or foam_run) and kind == "progress":
                     progress.update(fraction=float(payload[0]), message=str(payload[1])[:160])
+                if kind == "load-step":
+                    current, count = payload
+                    progress.update(fraction=(current-1)/count, message=f"Solving load increment {current} of {count}")
                 if kind in ("log", "message", "warning", "error_line"):
                     line = str(payload).strip()[:240]
                     if line:

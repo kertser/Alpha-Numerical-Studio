@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 
@@ -534,7 +535,16 @@ class StudyRunner:
         # (comp1.aveop1(T)) is solved after it
         plan = [[c for c in component_order(self.model, step) if c in step_components(self.model, step)] for step in steps]
         order_max = max((len(component_order(self.model, step)) for step in steps), default=1)
-        total = max(1, len(values) * sum(len(p) for p in plan))
+        increments = 1
+        if len(steps) == 1 and steps[0].kind == "study.stationary" and len(plan[0]) == 1:
+            active = physics_nodes(self.model, plan[0][0])
+            if len(active) == 1 and active[0].kind == "physics.solid" and active[0].get("nlgeom"):
+                configs = self.study.child("study.solvers")
+                setting = next((cfg for cfg in configs.children if cfg.get("physics") == active[0].tag), None) if configs else None
+                if setting:
+                    increments = max(1, min(24, int(setting.meta.get("load_increments", 1))))
+        load_work = tempfile.mkdtemp(prefix="_structural-load-", dir=self.workdir) if increments > 1 else None
+        total = max(1, len(values) * sum(len(p) for p in plan) * increments)
         job = 0
         t_start = time.time()
         reuse = sweep is not None and len(values) > 1 and sweep.get("reuse", "auto") != "off"
@@ -542,13 +552,21 @@ class StudyRunner:
         cache = self.mesh_cache if isinstance(self.mesh_cache, dict) else (
             {self.model.components()[0].tag: self.mesh_cache} if self.mesh_cache is not None and self.model.components()
             else {})
-        for vi, val in enumerate(values):
+        stages = ((vi, increment) for vi in range(len(values)) for increment in range(1, increments+1))
+        for vi, increment in stages:
+            val = values[vi]
+            factor = increment/increments
+            final_increment = increment == increments
             overrides = dict(combos[vi]) if combos[vi] else None
-            if pname:
+            if pname and increment == 1:
                 desc = ", ".join(f"{k} = {v:g}" for k, v in combos[vi].items())
                 self.emit("message", f"Parametric sweep: {desc}  ({vi + 1}/{len(values)})")
                 self.emit("sweep", f"{desc} ({vi + 1}/{len(values)})")
-            meshes: dict = {}
+            if increment == 1:
+                meshes = {}
+                load_history = []
+            if increments > 1:
+                self.emit("load-step", (increment, increments))
             solved: dict = {}                      # component tag -> its latest solution folder in this run
             for si, step in enumerate(steps):
                 if self._stop.is_set():
@@ -577,6 +595,8 @@ class StudyRunner:
                             self.emit("message", f"{comp.label}: " + ", ".join(
                                 f"{k} = {v:.6g}" for k, v in xvals["__xrefs__"].items()))
                         folder = os.path.join(self.comp_dir(comp), f"sol_{vi}_{si}")
+                        if not final_increment:
+                            folder = os.path.join(load_work, f"{vi}_{increment}")
                         from .deforming import DeformingRun, deforming_setup
                         dsetup = deforming_setup(self.model, step)
                         if dsetup is not None:                     # deforming electrodes: one solve per time step
@@ -587,11 +607,15 @@ class StudyRunner:
                             self.emit("progress", (job / total, "Done"))
                             solved[comp.tag] = folder
                             continue
-                        cont, prev = None, previous.get((comp.tag, si))
-                        if reuse and step.kind == "study.stationary":
+                        cont = None
+                        prev = previous.get((comp.tag, si)) if increment > 1 or increments == 1 else None
+                        if (reuse or increments > 1) and step.kind == "study.stationary":
                             same = prev is not None and prev[1].shape == np.shape(mesh.nodes) and \
                                 np.allclose(prev[1], mesh.nodes, rtol=0, atol=1e-12 * (np.ptp(prev[1]) or 1))
                             cont = "reuse" if same and os.path.exists(prev[0]) else "save"
+                        if increment > 1 and cont != "reuse":
+                            raise StudyRunError(f"Load increment {increment}: the previous restart is unavailable",
+                                                "failed", folder)
                         ctrl = CurrentControl(self.model, comp, step, step_overrides)
                         while True:                    # once, or until a total-current electrode carries its current
                             if ctrl.node is not None:
@@ -599,7 +623,7 @@ class StudyRunner:
                             init = self.initial_restart or initial_solution(self.model, self.workdir, step, comp, mesh)
                             sif = build_sif(self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides,
                                             continuation=cont, save_restart=True, initial_restart=init is not None,
-                                            nproc=self.nproc)
+                                            nproc=self.nproc, structural_load_factor=factor)
                             for w in sif.meta.get("warnings", []):
                                 self.emit("warning", w)
                             write_case(folder, mesh.to_elmer(), sif.text)
@@ -610,7 +634,8 @@ class StudyRunner:
                                 self.emit("message", f"{step.label}: initial values from {label}")
                             if cont == "reuse":
                                 shutil.copyfile(prev[0], os.path.join(folder, "mesh", "previous.result"))
-                                self.emit("message", f"{step.label}: starting from the previous parameter's solution")
+                                previous_case = "load increment" if increments > 1 else "parameter"
+                                self.emit("message", f"{step.label}: starting from the previous {previous_case}'s solution")
                             topology_to_npz(mesh, os.path.join(folder, "mesh.npz"))
                             self.emit("message", f"{step.label}: solving {', '.join(sif.meta['physics'])} "
                                                  f"(case folder {folder})")
@@ -651,11 +676,23 @@ class StudyRunner:
                             meta["computational_environment"] = self._solver_environments[processes]
                             if ctrl.node is not None:            # the potential this solution was computed with
                                 meta["params"][ctrl.param] = ctrl.phi
+                            if increments > 1 and status == "converged":
+                                trace = [row for row in rs.conv if row[2] == "NS"]
+                                entry = dict(factor=factor)
+                                if trace:
+                                    entry.update(iterations=trace[-1][-1], relative_change=trace[-1][3])
+                                load_history.append(entry)
+                                if final_increment:
+                                    meta["load_continuation"] = load_history
                             write_solution_meta(folder, meta)
                             with open(os.path.join(folder, "model.json"), "w") as f:
                                 f.write(self.model.to_json())
                             with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                                 f.write("\n".join(rs.lines))
+                            if increments > 1 and status != "converged":
+                                message = f"Load increment {increment}/{increments} at {factor:.1%}"
+                                notes = [message + ". " + line for line in diagnostics]
+                                raise StudyRunError(notes[0] if notes else message, status, folder, notes)
                             if status == "failed":
                                 raise StudyRunError(diagnostics[0] or f"{label}: solver run failed",
                                                     "failed", folder, diagnostics)
@@ -676,7 +713,8 @@ class StudyRunner:
                                                   f"(set: {ctrl.target:.6g} {ctrl.unit_label})")
                             if ctrl.update(current):
                                 break
-                        self.folders.append(folder)
+                        if final_increment:
+                            self.folders.append(folder)
                         if cont:
                             previous[(comp.tag, si)] = (os.path.join(folder, "mesh", "restart.result"), np.array(mesh.nodes, float))
                         job += 1
@@ -686,6 +724,8 @@ class StudyRunner:
                             fs = ", ".join(f"{math.sqrt(abs(l)) / (2 * math.pi):.6g}" for l in rs.eigen)
                             self.emit("message", f"Eigenfrequencies (Hz): {fs}")
                         solved[comp.tag] = folder
+        if load_work:
+            shutil.rmtree(load_work, ignore_errors=True)
         self.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return self.folders
 

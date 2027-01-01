@@ -698,6 +698,7 @@ export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | 
 export type Iterations1 = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
+export type LoadIncrements = number | null;
 export type Method2 = "BiCGStabl" | "GMRES";
 export type Nonlinear = number;
 export type Op39 = "configure-solver";
@@ -2199,6 +2200,7 @@ export interface ConfigureSolver {
   iterations?: Iterations1;
   limit?: Limit;
   linear?: Linear;
+  load_increments?: LoadIncrements;
   method?: Method2;
   nonlinear?: Nonlinear;
   op: Op39;

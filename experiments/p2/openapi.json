@@ -3474,6 +3474,20 @@
             "title": "Linear",
             "type": "string"
           },
+          "load_increments": {
+            "anyOf": [
+              {
+                "maximum": 24,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Load Increments"
+          },
           "method": {
             "default": "BiCGStabl",
             "enum": [

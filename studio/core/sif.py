@@ -165,6 +165,7 @@ class SifContext:
         self.model = model
         self.study = study
         self.step = step
+        self.structural_load_factor = 1.
         self.geo = geo                     # GeometryResult (numbering/adjacency)
         self.comp = model.component
         self.sdim = space_dim(self.comp)
@@ -308,6 +309,10 @@ class SifContext:
         return s
 
     # -- values
+    def structural_load(self, expr) -> SifValue:
+        factor = self.structural_load_factor
+        return self.value(expr if factor == 1. else f"({factor!r})*({expr})")
+
     def value(self, expr) -> SifValue:
         if isinstance(expr, (int, float)):
             return SifValue(f"Real {fmt_num(float(expr))}")
@@ -792,7 +797,7 @@ def lanczos_vectors(neig: int, ndof: int) -> int | None:
 def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
               output_name="case", continuation: str | None = None, quasi_static_time: float | None = None,
               skip_post: bool = False, save_restart: bool = False, initial_restart: bool = False,
-              nproc: int = 1) -> SifResult:
+              nproc: int = 1, structural_load_factor: float = 1.) -> SifResult:
     """*continuation*: for a stationary step, "save" writes the solution as an Elmer restart file
     (mesh/restart.result); "reuse" also starts from mesh/previous.result (the previous sweep step's).
 
@@ -801,6 +806,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     *quasi_static_time*: one time step of a Time Dependent study whose geometry moves (deforming electrodes): the
     physics are solved as stationary on the present shape, with the time `t` in expressions fixed to this value (s)."""
     ctx = SifContext(model, study, step, geo, n_nodes, overrides)
+    ctx.structural_load_factor = structural_load_factor
     if quasi_static_time is not None:
         ctx.fields.pop("t", None)
         ctx.params["t"] = float(quasi_static_time)

@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import type { ConfigureCoupling, ConfigureSolver } from '../../experiments/p2/contracts'
 import type { Job } from './Science'
 
-export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study' | 'species_interface'> & {
+export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study' | 'species_interface' | 'load_increments'> & {
   title: string
   node?: string
   species_interface?: string
+  load_increments?: number
 }
 export type Progress = {
   domain_history?: import('./DomainMonitor').History
@@ -14,6 +15,8 @@ export type Progress = {
   started?: number
   seconds?: number
   phase?: string
+  fraction?: number
+  message?: string
   iteration?: number
   equation?: string
   changes?: [string, string, number, number][]
@@ -129,7 +132,7 @@ export function SolverPanel({
     set({ ...draft, ...next })
   }
   const number = (
-    key: 'iterations' | 'limit' | 'nonlinear' | 'tolerance',
+    key: 'iterations' | 'limit' | 'nonlinear' | 'tolerance' | 'load_increments',
     label: string,
     min: number,
     max: number,
@@ -141,7 +144,7 @@ export function SolverPanel({
         min={min}
         max={max}
         step={min < 1 && min !== 0 ? 'any' : 1}
-        value={Number.isFinite(draft[key]) ? draft[key] : ''}
+        value={draft[key] !== undefined && Number.isFinite(draft[key]) ? draft[key] : ''}
         onChange={(e) => change({ [key]: e.target.valueAsNumber })}
       />
     </EngineeringField>
@@ -198,6 +201,11 @@ export function SolverPanel({
           <summary>Nonlinear convergence</summary>
           {number('nonlinear', 'Relative tolerance', 1e-14, 1e-7)}
           {number('limit', 'Iteration limit · 0 uses interface default', 0, 1000)}
+          {draft.load_increments !== undefined && <>
+            {number('load_increments', 'Load increments', 1, 24)}
+            <small>Advance mechanical loads and prescribed displacements in equal increments.
+              Each solve starts from the previous converged field. Results opens the full-load field.</small>
+          </>}
         </details>
         <small>Tolerances are dimensionless. Settings apply to {draft.title} in this study.</small>
         <div className="engineering-actions scienceApply">
@@ -233,7 +241,8 @@ export function Monitor({ job, live, expanded }: { job: Job; live: boolean; expa
         Solver monitor · {job.status}
         {elapsed != null ? ' · ' + elapsed.toFixed(1) + ' s' : ''}
       </summary>
-      {live && <progress aria-label="Execution in progress" />}
+      {live && <progress aria-label="Execution in progress" value={progress?.fraction} max={1} />}
+      {live && progress?.message && <div role="status">{progress.message}</div>}
       <div>
         {live ? progress?.phase : job.status} {progress?.equation} {progress?.iteration}
       </div>

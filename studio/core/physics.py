@@ -324,7 +324,7 @@ def _solid_disp(n, ctx, d=None):
     out = {}
     for i, c in enumerate("xyz"[:ctx.sdim]):
         if n.get(f"on{c}", False):
-            out[f"Displacement {i + 1}"] = ctx.value(n.get(f"u{c}", "0"))
+            out[f"Displacement {i + 1}"] = ctx.structural_load(n.get(f"u{c}", "0"))
     return out
 
 
@@ -346,17 +346,17 @@ feature("solid.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc
 def _solid_bload(n, ctx, d=None):
     t = n.get("type", "force")
     if t == "pressure":
-        return {"Normal Force": ctx.value(f"-({n.get('p', '0')})")}
+        return {"Normal Force": ctx.structural_load(f"-({n.get('p', '0')})")}
     if t == "total":   # total force spread uniformly over the selected boundaries
         area = ctx.selection_measure(n, "boundary")
         if not area > 0:
             raise ValueError(f"{n.label}: total force needs a boundary selection with nonzero area")
-        load = {f"Force {i + 1}": ctx.value(f"({n.get('Ft' + c, '0')})/({area!r})")
+        load = {f"Force {i + 1}": ctx.structural_load(f"({n.get('Ft' + c, '0')})/({area!r})")
                 for i, c in enumerate("xyz"[:ctx.sdim])}
         if n.parent.get("nlgeom") and ctx.step.kind == "study.stationary":
             load["Pseudo-Traction"] = True
         return load
-    return {f"Force {i + 1}": ctx.value(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])}
+    return {f"Force {i + 1}": ctx.structural_load(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])}
 
 
 feature("solid.bload", "Boundary Load", "bndl", "feature_boundary", "boundary", "bc", _solid_bload,
@@ -377,13 +377,13 @@ feature("solid.spring", "Spring Foundation", "spf", "feature_boundary", "boundar
         props=[Prop("k", "Spring constant per unit area:", default="1e9", unit="N/m^3", section="Spring", symbol="k_A")],
         equation=r"$\mathbf{S}\cdot\mathbf{n} = -k_A\mathbf{u}$")
 feature("solid.bodyload", "Body Load", "bl", "feature_domain", "domain", "bodyforce",
-        lambda n, ctx, d: {f"Stress Bodyforce {i + 1}": ctx.value(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])},
+        lambda n, ctx, d: {f"Stress Bodyforce {i + 1}": ctx.structural_load(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])},
         props=vec_props("F", "F_V", "N/m^3", "Force"), equation=r"$\mathbf{F}_V$")
 
 
 def _solid_gravity(n, ctx, d):
     rho = ctx.matnum(n, "rho", d, src_key="rho_src")
-    return {f"Stress Bodyforce {i + 1}": ctx.value(f"({rho})*({n.get('g' + c, '0')})") for i, c in enumerate("xyz"[:ctx.sdim])}
+    return {f"Stress Bodyforce {i + 1}": ctx.structural_load(f"({rho})*({n.get('g' + c, '0')})") for i, c in enumerate("xyz"[:ctx.sdim])}
 
 
 feature("solid.gravity", "Gravity", "grav", "feature_domain", "domain", "bodyforce", _solid_gravity,
@@ -396,8 +396,8 @@ def _solid_rotframe(n, ctx, d):
     rho = ctx.matnum(n, "rho", d, src_key="rho_src")
     om = n.get("omega", "0")
     x0, y0 = n.get("x0", "0"), n.get("y0", "0")
-    out = {"Stress Bodyforce 1": ctx.value(f"({rho})*({om})^2*(x-({x0}))"),
-           "Stress Bodyforce 2": ctx.value(f"({rho})*({om})^2*(y-({y0}))")}
+    out = {"Stress Bodyforce 1": ctx.structural_load(f"({rho})*({om})^2*(x-({x0}))"),
+           "Stress Bodyforce 2": ctx.structural_load(f"({rho})*({om})^2*(y-({y0}))")}
     if ctx.sdim == 3:
         out["Stress Bodyforce 3"] = 0.0
     return out

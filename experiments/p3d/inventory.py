@@ -759,6 +759,20 @@ def record_compressible_neo_hookean(rows):
                               "the inelastic constitutive models remain open.")
 
 
+def record_finite_load_continuation(rows):
+    for key in ("node:physics.solid", "node:study.stationary", "node:solid.bload", "node:solid.disp",
+                "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["studio/core/study_runner.py", "web/src/SolverPanel.tsx"]
+        row["scientific"] += " and experiments/p3d/test_stretch.py::test_compressible_neo_hookean_affine_extension"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-load-continuation-study.png "
+                               "and p3d-load-continuation-results.png")
+        row["limitation"] += (" Finite stationary standalone solids can increase mechanical loads and prescribed "
+                              "motion in equal increments. Each step uses the previous converged native restart "
+                              "on the same mesh. Results retains the full-load field and convergence history. "
+                              "Adaptive increments and path-dependent material histories remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3544,6 +3558,7 @@ def inventory(main, extended, baseline):
     record_finite_solid_sections(ledger["rows"])
     record_finite_support_reactions(ledger["rows"])
     record_compressible_neo_hookean(ledger["rows"])
+    record_finite_load_continuation(ledger["rows"])
     return ledger
 
 

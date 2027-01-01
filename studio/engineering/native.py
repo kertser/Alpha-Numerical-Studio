@@ -837,6 +837,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             solid = model.component.child("physics.solid")
             if solid.get("nlgeom"):
                 extra["finite_material"] = solid.get("finite_material", "saint-venant-kirchhoff")
+                if meta.get("load_continuation"):
+                    extra["load_continuation"] = meta["load_continuation"]
             reactions = support_reactions(sol, solid)
             if reactions:
                 extra["support_reactions"] = reactions
