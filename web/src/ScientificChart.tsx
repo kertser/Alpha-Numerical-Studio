@@ -62,7 +62,7 @@ export function BinnedChart({ edges, heights, ordinate, quantity, caption, edgeU
 function tickLabels(ticks: number[]) {
   let precision = 4
   let labels = ticks.map((value) => value.toPrecision(precision))
-  while (new Set(labels).size < ticks.length && precision < 10) {
+  while (new Set(labels).size < ticks.length && precision < 17) {
     precision++
     labels = ticks.map((value) => value.toPrecision(precision))
   }
@@ -190,6 +190,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
     const fromZero = stems && !logarithmic
     const lo = Math.min(fromZero ? 0 : Infinity, ...values)
     const hi = Math.max(fromZero ? 0 : -Infinity, ...values)
+    const flat = values.length > 0 && hi - lo <= 256 * Number.EPSILON * Math.max(Math.abs(lo), Math.abs(hi))
     const render = () => {
       const { width, height } = element.getBoundingClientRect()
       if (width <= inset.x + inset.right) return
@@ -205,7 +206,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
       const top = inset.y
       const x = (d: number) => xMax === xMin ? (left + right) / 2 : left + ((right - left) * (scaleX(d) - xMin)) / (xMax - xMin)
       const y = (v: number) =>
-        hi === lo ? (top + bottom) / 2 : bottom - ((bottom - top) * (project(v) - project(lo))) / (project(hi) - project(lo))
+        flat ? (top + bottom) / 2 : bottom - ((bottom - top) * (project(v) - project(lo))) / (project(hi) - project(lo))
       ctx.strokeStyle = color('--stroke')
       ctx.beginPath()
       ctx.moveTo(left, top)
@@ -231,8 +232,8 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
         occupied = position + half + 8
       }
       if (!values.length) return
-      if (hi === lo) {
-        ctx.fillText(lo.toPrecision(4), left - 4, y(lo) + 4, left - 8)
+      if (flat) {
+        ctx.fillText(describe(lo + (hi-lo)/2), left - 4, y(lo) + 4, left - 8)
       } else {
         const ticks = Array.from({ length: 5 }, (_, tick) => {
           const at = (1 - tick / 4) * project(lo) + (tick / 4) * project(hi)
