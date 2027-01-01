@@ -538,6 +538,10 @@ def imported_elmer_study(model, scope):
         return False
     step, = steps
     kinds = {node.kind for node in interfaces}
+    if kinds == {"physics.spf", "physics.ht"}:
+        coupling = conjugate_heat(component)
+        return (step.kind in ("study.stationary", "study.time") and bool(coupling and coupling.enabled)
+                and not turbulent(component) and len(scope["entities"]["domain"]) > 1)
     if kinds in ({"physics.ec", "physics.ht"}, {"physics.solid", "physics.ht"}):
         if component.child("physics.ht").child("ht.fluid"):
             return False
@@ -2701,6 +2705,7 @@ def issues(state, model, refs=None):
         issue("For conforming 3D STEP solids, use Elmer heat conduction, stationary linear elasticity, "
               "stationary electric currents, electrostatics or thermal expansion, and stationary or transient Joule heating. "
               "Connected linear elastic solids also support time-dependent, unloaded modal and frequency-domain studies. "
+              "For conjugate heat transfer, select one laminar or Stokes fluid domain under Nonisothermal Flow. "
               "Ray Tracing and 3D OpenFOAM Foundation also support CAD imports.",
               "import-meshing-requires-supported-study", node=study, field="solver")
 

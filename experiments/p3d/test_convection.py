@@ -265,7 +265,8 @@ def test_rotated_orthotropic_heat_flux(tmp_path, dimension, angles, flux):
         assert next(row["conductivity_orientation"] for row in a.science()["rows"] if row["node"] == material) is None
 
 
-def test_conjugate_heat_transfer(tmp_path):
+@pytest.mark.parametrize("imported", [False, True], ids=["native", "STEP"])
+def test_conjugate_heat_transfer(tmp_path, imported):
     import json
     import numpy as np
 
@@ -278,9 +279,21 @@ def test_conjugate_heat_transfer(tmp_path):
         a.edit("configure-flow", formulation="stokes")
         a.interface("ht")
         a.interface("mp.nitf")
-        slab = a.insert("block", w="20[mm]", d="8[mm]", h="2[mm]", z="-2[mm]")
-        channel = a.insert("block", w="20[mm]", d="8[mm]", h="4[mm]")
-        a.insert("union", input=[slab, channel], interior=True)
+        if imported:
+            from experiments.p3b1.test_cad import upload
+            from studio.core import geometry
+
+            path = tmp_path / "conjugate-channel.step"
+            with geometry.session("Conjugate channel") as gmsh:
+                gmsh.model.occ.addBox(0, 0, -2, 20, 8, 2)
+                gmsh.model.occ.addBox(0, 0, 0, 20, 8, 4)
+                gmsh.model.occ.synchronize()
+                gmsh.write(str(path))
+            a.insert("import", file=upload(a, path.read_bytes()))
+        else:
+            slab = a.insert("block", w="20[mm]", d="8[mm]", h="2[mm]", z="-2[mm]")
+            channel = a.insert("block", w="20[mm]", d="8[mm]", h="4[mm]")
+            a.insert("union", input=[slab, channel], interior=True)
         a.prepare()
         a.interface("stationary")
 
@@ -315,11 +328,15 @@ def test_conjugate_heat_transfer(tmp_path):
         wall = next(r for r in info["rows"] if r["kind"] == "spf.wall")
         shared, = [f["number"] for f in entities["boundary"] if len(f["up"]) == 2]
         assert shared in wall["effective"]
-        mesh = run_job(a, "generate-mesh", component=info["component"])["run"]
+        mesh_job = run_job(a, "generate-mesh", component=info["component"])
+        mesh = mesh_job["run"]
+        if imported:
+            assert mesh_job["intent"]["isolated_import"]
 
         def solve():
             job = run_job(a, "compute", study=info["study"], mesh=mesh)
             assert job["result"]["convergence"] == "converged"
+            assert job["result"]["source"]["mesh_hash"] == mesh_job["result"]["artifact"]
             return job
 
         job = solve()

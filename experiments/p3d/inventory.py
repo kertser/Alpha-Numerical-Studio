@@ -591,13 +591,22 @@ def record_conjugate_plate(rows):
     for key in ("node:mp.nitf", "node:physics.ht", "node:ht.solid", "node:physics.spf", "node:results.derived"):
         row = rows[key]
         row["limitation"] = row["limitation"].replace(" No conjugate heat transfer.", "")
-        row["limitation"] += (" Stationary 3D conjugate heat transfer uses one laminar or Stokes fluid domain "
-                              "and adjoining solids on a conforming mesh. Temperature is continuous at shared "
-                              "faces. Separate fluid circuits, contact resistance and transient conjugate studies remain open.")
+        row["limitation"] += (" Stationary and transient 3D conjugate heat transfer uses one laminar or Stokes fluid domain "
+                              "and adjoining solids on a conforming mesh, including imported STEP. Temperature is continuous "
+                              "at shared faces. Separate fluid circuits and contact resistance remain open.")
         row["scientific"] += (" and experiments/p3d/test_convection.py::test_conjugate_heat_transfer"
                               " and experiments/p3d/test_engineering_tutorials.py::test_conjugate_plate")
         row["interaction"] += (" and experiments/p3d/design-review/conjugate-fluid-cut.png, "
-                               "conjugate-temperature.png, conjugate-gallery.png")
+                               "conjugate-temperature.png, conjugate-gallery.png and step-conjugate-fluid.png")
+
+
+def record_step_conjugate_geometry(rows):
+    for key in ("register:G7", "node:geom.import", "node:mesh.ftet"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_convection.py::test_conjugate_heat_transfer (STEP)"
+        row["interaction"] += " and experiments/p3d/design-review/step-conjugate-fluid.png"
+        row["limitation"] += (" Conforming STEP solids and one laminar or Stokes fluid volume use the isolated Tet10 "
+                              "mesh for stationary and transient Elmer conjugate heat transfer.")
 
 
 def record_field_focus(rows):
@@ -2881,6 +2890,7 @@ def inventory(main, extended, baseline):
     record_layered_joule(ledger["rows"])
     record_step_thermoelastic_reactions(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
+    record_step_conjugate_geometry(ledger["rows"])
     return ledger
 
 

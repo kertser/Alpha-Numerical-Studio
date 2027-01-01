@@ -20,7 +20,7 @@ Enter exact contour values for archived nodal fields on planar results and cut p
 
 Run linear transient, unloaded modal and harmonic studies on connected imported STEP solids in Elmer. Switch study type while keeping the mesh and archived results. Returning to a study type restores its authored settings.
 
-Set up stationary conjugate heat transfer with one laminar or Stokes fluid domain and connected solids in Elmer. Shared walls conduct heat and enforce no slip. Inspect heat reactions on prescribed-temperature faces or plot pressure and velocity on the fluid domain alone.
+Set up stationary and transient conjugate heat transfer with one laminar or Stokes fluid domain and connected solids, including conforming STEP imports. Shared walls conduct heat and enforce no slip. Inspect heat reactions or plot pressure and velocity on the fluid domain alone.
 
 The editable finned plate lesson includes a drilled aluminium base, two tapered fins and a shaped coolant passage. Compare through-thickness temperature, signed flow, mixed outlet temperature and the heat balance on two meshes.
 
