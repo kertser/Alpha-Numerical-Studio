@@ -271,6 +271,7 @@ type ElectricalBalanceReport = {
   revolved?: true
   exterior_outward: number
   integral: number
+  contact_power?: Record<string, number>
   potential: { field: string; checksum: string; mesh: string }
   domains: { domain: number; integral: number; net_outward: number }[]
   boundaries: { domain: number; boundary: number; neighbor: number | null; outward: number }[]
@@ -3728,7 +3729,8 @@ export function Science({
                       onSectionHistory={series && series.length > 1 && series.every(entry => !!entry.elmer_balance)
                         ? onAnalyze : undefined} />}
                     {!!result.electrical_contacts?.length && result.source && (
-                      <ElectricalContacts key={job.run} contacts={result.electrical_contacts} source={result.source} />
+                      <ElectricalContacts key={job.run} contacts={result.electrical_contacts} source={result.source}
+                        losses={result.electrical_balance?.contact_power} />
                     )}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
@@ -4413,18 +4415,24 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
 
-function ElectricalContacts({ contacts, source }: { contacts: ElectricalContact[]; source: FieldSource }) {
+function ElectricalContacts({ contacts, source, losses }: {
+  contacts: ElectricalContact[]; source: FieldSource; losses?: Record<string, number>
+}) {
   const [selected, select] = useState(contacts[0].pair)
   const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
   const measureUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'm²' : 'm'
+  const powerUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'W' : 'W/m'
+  const loss = losses?.[contact.pair]
   function exportContacts() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256', 'pair', 'label',
       'source_boundaries', 'destination_boundaries', 'contact_measure', 'measure_unit', 'resistance_ohm_m2',
-      'source_V', 'destination_V', 'voltage_jump_V', 'current_density_A_m2', 'current', 'current_unit']
+      'source_V', 'destination_V', 'voltage_jump_V', 'current_density_A_m2', 'current', 'current_unit',
+      'ohmic_power', 'power_unit']
     const rows = contacts.map(row => [source.run, source.revision, source.artifact, source.mesh_hash, source.field_hash,
       row.pair, row.label, row.source.join(' '), row.destination.join(' '), row.measure, measureUnit(row),
       row.resistance_ohm_m2, row.source_V, row.destination_V, row.source_V - row.destination_V,
-      row.current_density_A_m2, row.current, row.current_unit])
+      row.current_density_A_m2, row.current, row.current_unit, losses?.[row.pair],
+      losses?.[row.pair] === undefined ? '' : powerUnit(row)])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-electrical-contacts.csv')
   }
@@ -4444,8 +4452,10 @@ function ElectricalContacts({ contacts, source }: { contacts: ElectricalContact[
       ['Voltage jump', describe(contact.source_V - contact.destination_V) + ' V'],
       ['Current density', describe(contact.current_density_A_m2) + ' A/m²'],
       ['Current', describe(contact.current) + ' ' + contact.current_unit],
+      ['Contact Joule loss', loss === undefined ? '' : describe(loss) + ' ' + powerUnit(contact)],
     ]} />
-    <small>Positive current goes from source to destination. The calculation uses the mean potential on each side.</small>
+    <small>Positive current goes from source to destination. Joule loss uses the local voltage jump
+      integrated over the finer contact mesh.</small>
     <div className="engineering-actions">
       <button type="button" onClick={exportContacts}>Export electrical contacts (CSV)</button>
     </div>

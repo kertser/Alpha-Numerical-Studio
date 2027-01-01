@@ -956,7 +956,8 @@ def electrical_catalogue(result, blob, seal):
     with solution_archive(blob, source, electric_domains=True) as sol:
         actual, potential = field_record(sol, base["name"], base["component"], with_array=True)
         require(actual == base, "field-mismatch")
-        balance = electric.domain_balance(sol, potential, getattr(sol, "electric_domain_coefficients", {}))
+        balance = electric.domain_balance(sol, potential, getattr(sol, "electric_domain_coefficients", {}),
+                                          contacts=result.get("electrical_contacts", ()))
         if balance:
             balance["potential"] = {"field": base["name"], "checksum": base["hash"], "mesh": base["mesh"]}
     with _vector_lock:
@@ -1469,15 +1470,18 @@ def recover_affine_hits(grid, locations, valid, values, tolerance):
         affine_quadratic(grid, np.asarray(cells), np.asarray(ids), locations, valid, values, retry=True)
 
 
-def interpolate(sol, record, column, points):
-    import pyvista as pv
-
+def interpolation_grid(sol, column, regions=None):
     grid = sol.bulk_grid().copy()
     grid.point_data["quantity"] = column
-    if selection(record) != "all domains":
-        grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], record["regions"])))
+    if regions is not None:
+        grid = grid.extract_cells(np.flatnonzero(np.isin(grid.cell_data["dom"], regions)))
     grid.cell_data["sample_cell"] = np.arange(grid.n_cells)
-    locations = points / sol.scale
+    return grid
+
+
+def interpolate_grid(grid, locations):
+    import pyvista as pv
+
     # The default whole-grid tolerance can select an adjacent cell across a gap.
     tolerance = 64 * np.finfo(float).eps * max(abs(v) for v in grid.bounds)
     samples = pv.PolyData(locations).sample(grid, tolerance=tolerance)
@@ -1488,6 +1492,11 @@ def interpolate(sol, record, column, points):
     if not mask.all():
         recover_affine_hits(grid, locations, mask, values, tolerance)
     return values, mask & np.isfinite(values).reshape(len(mask), -1).all(axis=1)
+
+
+def interpolate(sol, record, column, points):
+    regions = None if selection(record) == "all domains" else record["regions"]
+    return interpolate_grid(interpolation_grid(sol, column, regions), points/sol.scale)
 
 
 def nodal_method(derived, field):

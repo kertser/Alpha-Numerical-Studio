@@ -799,6 +799,15 @@ def record_paired_electrical_contact(rows):
     row["limitation"] = row["limitation"].replace("single planar domain", "planar slab or axisymmetric annulus")
 
 
+def record_electrical_contact_power(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_paired_electrical_contact_resistance"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-electrical-contact-power.png"
+        row["limitation"] = row["limitation"].replace("Interface power and thermal coupling remain open.",
+            "Results integrates local contact Joule loss from both archived meshes. Coupling that loss into heat transfer remains open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3587,6 +3596,7 @@ def inventory(main, extended, baseline):
     record_compressible_neo_hookean(ledger["rows"])
     record_finite_load_continuation(ledger["rows"])
     record_paired_electrical_contact(ledger["rows"])
+    record_electrical_contact_power(ledger["rows"])
     return ledger
 
 

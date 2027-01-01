@@ -606,6 +606,7 @@ def test_revolved_thermal_contact_resistance(tmp_path, direction):
 @pytest.mark.parametrize("dimension", ("2D", "2Daxi", "3D"))
 def test_paired_electrical_contact_resistance(tmp_path, dimension):
     import numpy as np
+    from studio.engineering.electric import contact_ohmic_power
     from studio.engineering.fields import solution_archive
 
     revolved = dimension == "2Daxi"
@@ -671,9 +672,19 @@ def test_paired_electrical_contact_resistance(tmp_path, dimension):
             native = sol.arrays(0)["potential loads"]
             terminal_currents = [float(native[sol._node_mask("boundary", [boundary])].sum())
                                  for boundary in electrodes]
+            if dimension == "2D":
+                owners = {face["number"]: face["up"][0] for face in a.shape["entities"]["boundary"]}
+                selected = sol._node_mask("domain", [owners[contact["source"][0]]])
+                y = sol.topo.nodes[:, 1]*sol.scale
+                varying = np.where(selected, .4+.24*(y/.01-.5), 0.)
+                losses = contact_ohmic_power(sol, varying, [contact], owners)
+                expected_loss = area/contact_resistance*(.4**2+.24**2/12)
+                assert losses[contact["pair"]] == pytest.approx(expected_loss, rel=1e-10)
         assert terminal_currents == pytest.approx([expected, -expected], rel=2e-4)
         assert abs(sum(terminal_currents)) < expected*1e-7
         balance = result["electrical_balance"]
+        assert balance["contact_power"][contact["pair"]] == pytest.approx(expected**2*contact_resistance/area,
+                                                                         rel=2e-4)
         contact_sides = [row for row in balance["boundaries"]
                          if row["boundary"] in contact["source"] + contact["destination"]]
         assert len(contact_sides) == 2 and all(row["neighbor"] for row in contact_sides)

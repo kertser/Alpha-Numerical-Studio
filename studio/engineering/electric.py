@@ -114,7 +114,48 @@ def section_flux(xyz, potential, coefficient, edges, triangles, revolved):
         return float(total)
 
 
-def domain_balance(sol, potential, coefficients):
+def contact_ohmic_power(sol, potential, contacts, owners):
+    """Integrate the squared voltage jump on the finer contact trace."""
+    from .fields import interpolate_grid, interpolation_grid
+
+    xyz = sol.topo.nodes*sol.scale
+    revolved = bool(sol.meta.get("axi"))
+    grids, losses = {}, {}
+    for contact in contacts:
+        sides = [contact["source"], contact["destination"]]
+        faces = [[group for boundary in side for group in sol.topo.bnd[boundary]] for side in sides]
+        if not all(quadrature.simplex_groups(groups) for groups in faces):
+            continue
+        if sum(len(cells) for _, cells in faces[0]) < sum(len(cells) for _, cells in faces[1]):
+            faces.reverse()
+            sides.reverse()
+        target = owners.get(sides[1][0])
+        if target is None:
+            continue
+        if target not in grids:
+            grids[target] = interpolation_grid(sol, potential, [target])
+        # The supported pairs occupy the same axial plane. Use the destination
+        # coordinate to tolerate the original CAD coincidence tolerance.
+        target_nodes = np.unique(np.concatenate([cells.ravel() for _, cells in faces[1]]))
+        axis = int(np.argmin(np.ptp(xyz[target_nodes, :sol.sdim], axis=0)))
+        location = float(xyz[target_nodes, axis].mean())
+        integrated = 0.
+        for nodes, weights, basis in quadrature.weighted_basis(xyz, faces[0], revolved):
+            points = (basis @ xyz[nodes]).reshape(-1, 3)
+            points[:, axis] = location
+            other, covered = interpolate_grid(grids[target], points/sol.scale)
+            if not covered.all():
+                break
+            difference = potential[nodes] @ basis.T - other.reshape(weights.shape)
+            integrated += float(np.sum(weights*difference**2))
+        else:
+            loss = integrated/contact["resistance_ohm_m2"]
+            if np.isfinite(loss):
+                losses[contact["pair"]] = loss
+    return losses
+
+
+def domain_balance(sol, potential, coefficients, *, contacts=()):
     """Recover flux independently on each material and integrate in SI units."""
     physics = set(sol.physics_kinds)
     if (sol.sdim not in (2, 3) or sol.moving or sol.kind != "study.stationary" or physics not in ({"ec"}, {"es"}, {"ec", "ht"})
@@ -126,8 +167,8 @@ def domain_balance(sol, potential, coefficients):
     if not sides or {domain for domain, _, _ in sides} != set(coefficients):
         return
     paired_neighbors = {}
+    owners = {boundary: domain for domain, boundary, neighbor in sides if not neighbor}
     if pairs := sol.meta.get("pairs"):
-        owners = {boundary: domain for domain, boundary, neighbor in sides if not neighbor}
         for pair in pairs:
             source, destination = pair["source"], pair["destination"]
             left = {owners.get(boundary) for boundary in source}
@@ -186,4 +227,6 @@ def domain_balance(sol, potential, coefficients):
                       exterior_outward=exterior, integral=integral, domains=domains, boundaries=boundaries)
         if revolved:
             report["revolved"] = True
+        if current and contacts and (losses := contact_ohmic_power(sol, potential, contacts, owners)):
+            report["contact_power"] = losses
         return report
