@@ -518,7 +518,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 SOLID_ELECTRODE = ("cd.electrode", "cd.ies", "cd.egnd", "cd.encd", "cd.epot")
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
-PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller")
+PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller", "solid.damp")
 SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
@@ -1151,7 +1151,7 @@ def add_interface(model, kind):
     if dimension == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
-                or (active == ["acpr"] and kind == "freq")
+                or (active in (["acpr"], ["solid"]) and kind == "freq")
                 or (kind == "spf" and active == ["tds", "tds"])
                 or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"], ["solid"]) or transient_pair(active, dimension))),
                 "unsupported-axisymmetric-interface")
@@ -1160,7 +1160,7 @@ def add_interface(model, kind):
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"], ["solid"]) and kind in ("stationary", "time"))
-                or (kind == "freq" and active in (["acpr"], ["mf"]))
+                or (kind == "freq" and active in (["acpr"], ["mf"], ["solid"]))
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "spf" and active == ["tds", "tds"])
@@ -1966,7 +1966,7 @@ def study_alternatives(model, scope):
     active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     options = study_options(active, dimension, finite)
-    if active == ["solid"] and "eigen" in options:
+    if active == ["solid"] and "freq" in options:
         if scope and not conforming_domains(scope):
             options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
@@ -2999,7 +2999,7 @@ def issues(state, model, refs=None):
             problems.append("Rayleigh damping requires a time-dependent or frequency-domain study.")
         if harmonic or transient:
             allowed = {"solid.damp", "solid.fixed", "solid.bload"}
-            if transient and comp.get("sdim") == "2Daxi":
+            if comp.get("sdim") == "2Daxi":
                 edges = symmetry_axis_edges(scope)
                 if all(set(n.selection.entities) <= edges for n in solid.children
                        if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment")):
@@ -3547,8 +3547,7 @@ def study_options(interfaces, dimension, finite=False):
             or active == {"cd"} and dimension == "2D"
             or active == {"solid"} and not finite):
         options.append("time")
-    if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (
-            active == {"solid"} and dimension == "3D" and not finite):
+    if dimension != "2Daxi" and active in ({"mf"}, {"mf", "cir"}) or (active == {"solid"} and not finite):
         options.append("freq")
     if active == {"plate"} or active == {"solid"} and dimension == "3D" and not finite:
         options.append("eigen")
@@ -3591,7 +3590,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
         yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary", "time"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["stationary", "time", "freq"] if planar and kind == "solid" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
                    "Elmer / OpenFOAM Foundation" if kind == "spf" and not (shared_species or convection)

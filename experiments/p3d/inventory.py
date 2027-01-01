@@ -446,6 +446,20 @@ def record_tank_release_lesson(rows):
                           "The Manager thumbnail comes from the exact native cell archive.")
 
 
+def record_harmonic_sections(rows):
+    for key in ("node:study.freq", "node:solid.damp", "feature:solid.damp", "register:L10"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(
+            [*row["implementation"], "studio/engineering/harmonic.py", "studio/engineering/strain.py"]))
+        row["scientific"] += (" and experiments/p3d/test_harmonic.py::test_harmonic_section "
+                              "and experiments/p3d/test_harmonic.py::test_harmonic_section_constitutive_recovery")
+        row["interaction"] += " and experiments/p3d/design-review/section-harmonic.png"
+        row["limitation"] += (" Fixed plane-stress, plane-strain and axisymmetric sections support native harmonic "
+                              "solution and Rayleigh damping. Displacement, velocity and acceleration are available as "
+                              "complex fields. Single-domain isotropic elastic stress includes the section constitutive relation "
+                              "and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3205,6 +3219,7 @@ def inventory(main, extended, baseline):
     record_step_conjugate_geometry(ledger["rows"])
     record_thermoviscous_flow(ledger["rows"])
     record_tank_release_lesson(ledger["rows"])
+    record_harmonic_sections(ledger["rows"])
     return ledger
 
 

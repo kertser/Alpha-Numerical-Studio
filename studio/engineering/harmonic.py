@@ -5,7 +5,7 @@ import re
 import numpy as np
 
 from .gradients import on_simplices
-from .strain import FULL
+from .strain import FULL, axisymmetric_gradient
 
 
 PHASOR = "elastic_stress_phasor"
@@ -29,12 +29,12 @@ def cycle_norm(real, imaginary):
     return peak, norm/np.sqrt(2)
 
 
-def isotropic_material(deck, constant):
+def isotropic_material(deck, constant, dimension):
     """Recognize the generated single-domain linear isotropic Elmer deck."""
     active = {line.strip() for line in deck.splitlines() if not line.lstrip().startswith("!")}
     if not {
         'Equation = String "Linear Elasticity"', 'Procedure = "StressSolve" "StressSolver"',
-        "Variable = -dofs 3 Displacement", "Harmonic Analysis = Logical True",
+        f"Variable = -dofs {dimension} Displacement", "Harmonic Analysis = Logical True",
         "Displace Mesh = Logical False",
     } <= active:
         return None
@@ -50,22 +50,38 @@ def isotropic_material(deck, constant):
     poisson = constant(deck, "Poisson Ratio", positive=False)
     if young is None or poisson is None or not -1 < poisson < .5:
         return None
-    return young, poisson
+    return young, poisson, dimension == 2 and "Plane Stress = Logical True" in active
+
+
+def stress_layout(sol):
+    if sol.meta.get("axi"):
+        return LAYOUT + " · Axisymmetric basis (r, Y, hoop)"
+    if sol.sdim == 2:
+        if sol.harmonic_elastic_material[2]:
+            return LAYOUT + " · Plane stress"
+        return LAYOUT + " · Plane strain"
+    return LAYOUT
 
 
 def recover_elastic_stress(sol, displacement):
     if (len(sol.topo.bulk) != 1 or sol.meta.get("var_domains") or
             not (parameters := getattr(sol, "harmonic_elastic_material", None))):
         return None
-    young, poisson = parameters
+    young, poisson, plane_stress = parameters
     twice_mu = young/(1+poisson)
-    lame = twice_mu*poisson/(1-2*poisson)
-    gradient = on_simplices(sol, displacement[:, :3] + 1j*displacement[:, 3:])
+    lame = twice_mu*poisson/(1-poisson if plane_stress else 1-2*poisson)
+    vector = displacement[:, :3] + 1j*displacement[:, 3:]
+    gradient = on_simplices(sol, vector)
+    if gradient is not None and sol.sdim == 2:
+        gradient = (axisymmetric_gradient(sol, vector, gradient) if sol.meta.get("axi") else
+                    np.pad(gradient, ((0, 0), (0, 1), (0, 1))))
     if gradient is None:
         return None
     with np.errstate(over="ignore", invalid="ignore"):
         stress = (twice_mu*.5)*(gradient + gradient.transpose(0, 2, 1))
         stress[:, (0, 1, 2), (0, 1, 2)] += (lame*gradient.trace(axis1=1, axis2=2))[:, None]
+        if plane_stress:
+            stress[:, 2, 2] = 0.
     components = stress[:, [0, 1, 2, 0, 1, 0], [0, 1, 2, 1, 2, 2]]
     result = np.concatenate((components.real, components.imag), axis=1)
     return result if np.isfinite(result).all() else None

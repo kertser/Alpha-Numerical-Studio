@@ -1,4 +1,4 @@
-"""3D axial response using the legacy damped phasor benchmark and tolerances."""
+"""Native damped phasors of solids and sections compared with axial wave solutions."""
 import base64
 import cmath
 
@@ -120,6 +120,73 @@ def test_rod(tmp_path):
                 assert row["source"]["field_hash"].encode() in packet
 
 
+@pytest.mark.parametrize(('dimension', 'kinematics'), (
+    ('2D', 'plane-stress'), ('2D', 'plane-strain'), ('2Daxi', None),
+), ids=('plane-stress', 'plane-strain', 'axisymmetric'))
+def test_harmonic_section(tmp_path, dimension, kinematics):
+    path = tmp_path/'harmonic-section'
+    length, density, modulus = .4, 1000., 2.5e6
+    traction, alpha, beta = 300., 20., 3e-5
+    frequencies = (10., 25., 32., 48.)
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit('component', dimension=dimension)
+        a.insert('rectangle', w='20[mm]', h='400[mm]')
+        a.prepare()
+        a.interface('solid')
+        a.interface('stationary')
+        if kinematics == 'plane-stress':
+            a.edit('configure-solid', kinematics=kinematics)
+        faces = a.shape['entities']['boundary']
+
+        def edge(axis, coordinate):
+            boundary, = [row['number'] for row in faces
+                         if all(abs(row['bounds'][i]-coordinate) < 1e-9 for i in (axis, axis+3))]
+            return boundary
+
+        a.assign('material', [1], E='2.5[MPa]', nu='0', rho='1000[kg/m^3]')
+        a.assign('solid.fixed', [edge(1, 0.)])
+        if dimension == '2Daxi':
+            a.assign('solid.symmetry', [edge(0, 0.)])
+        a.edit('assign', kind='solid.bload', build=a.shape['build'], numbers=[edge(1, length)], variant='force',
+               fields=dict(Fx='0[Pa]', Fy='300[Pa]'))
+        a.assign('solid.damp', [1], alpha='20[1/s]', beta='3e-5[s]')
+        a.size('9[mm]')
+        study = a.science()['study']
+        a.edit('change-study', study=study, kind='freq')
+        a.edit('configure-frequency', study=study, frequencies=[f'{hz:g}[Hz]' for hz in frequencies])
+        info = a.science()
+        assert not info['diagnostics'], info['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=info['component'])['run']
+        job = run_job(a, 'compute', study=study, mesh=mesh)
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call('run', run=job['run'])['result']
+        entry = result['series'][0]
+        def read(field, name, component, y):
+            record = next(r for r in entry['fields'] if r['name'] == field)
+            address = dict(run=job['run'], revision=job['revision'], artifact=entry['source']['artifact'], mesh=record['mesh'],
+                           checksum=record['hash'], field=field, name=name, frame=0, derived=True)
+            report = a.call('evaluate-analysis', spec=dict(kind='profile', source=address, history_axis='frequency',
+                            phasor_view='polar', phasor_axis=component, phasor='amplitude', start_m=[.01, y, 0.]))
+            return [complex(row['complex']['real'], row['complex']['imaginary']) for row in report['samples']], record
+
+        motion, _ = read('displacement_phasor', 'Magnitude', 'y', length)
+        accel, _ = read('solid_acceleration_phasor', 'Peak vector norm', 'y', length)
+        stress, record = read('elastic_stress_phasor', 'Peak elastic von Mises stress', 'yy', length/2)
+        assert record['dimension'] == 2
+        assert ('Axisymmetric basis' if dimension == '2Daxi' else kinematics.replace('-', ' ').capitalize()) in record['layout']
+        for i, frequency in enumerate(frequencies):
+            omega = 2*np.pi*frequency
+            stiffness = 1+1j*omega*beta
+            k = cmath.sqrt(density*(omega**2-1j*omega*alpha)/(modulus*stiffness))
+            tip = traction*cmath.tan(k*length)/(modulus*stiffness*k)
+            axial = traction*cmath.cos(k*length/2)/(stiffness*cmath.cos(k*length))
+            assert motion[i] == pytest.approx(tip, rel=5e-4)
+            assert accel[i] == pytest.approx(-omega**2*tip, rel=5e-4)
+            assert stress[i] == pytest.approx(axial, rel=5e-4)
+
+
 def test_complex_reading():
     from studio.engineering.fields import complex_reading
 
@@ -129,6 +196,25 @@ def test_complex_reading():
     assert pair["amplitude"] == 5.
     assert pair["rms"] == pytest.approx(5 / np.sqrt(2))
     assert pair["phase"] == pytest.approx(126.86989764584402)
+
+
+def test_harmonic_section_constitutive_recovery():
+    from types import SimpleNamespace
+
+    from studio.engineering.harmonic import recover_elastic_stress
+
+    nodes = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+    grid = SimpleNamespace(celltypes=np.array([5]), cell_connectivity=np.array([0, 1, 2]))
+    topo = SimpleNamespace(nodes=nodes, bulk={1: None}, bulk_grid=lambda: grid)
+    real = nodes*np.array([.002, .001, 0.])
+    displacement = np.column_stack((real, .25*real))
+    for axial, plane_stress, normal in (
+            (False, True, [24., 16., 0.]), (False, False, [28., 20., 12.]), (True, False, [36., 28., 36.])):
+        solution = SimpleNamespace(sdim=2, scale=1., topo=topo, meta={"axi": axial},
+                                   harmonic_elastic_material=(1e4, .25, plane_stress))
+        stress = recover_elastic_stress(solution, displacement)
+        expected = np.array([*normal, 0., 0., 0.])
+        np.testing.assert_allclose(stress, np.broadcast_to(np.r_[expected, .25*expected], (3, 12)), atol=1e-12)
 
 
 def test_motion_vector_peak():

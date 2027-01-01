@@ -16,6 +16,24 @@ def components(sol):
     return AXIAL if sol.meta.get("axi") else PLANE if sol.sdim == 2 else FULL
 
 
+def axisymmetric_gradient(sol, displacement, gradient):
+    if sol.sdim != 2:
+        return None
+    r = sol.topo.nodes[:, 0]*sol.scale
+    if r.min() < 0 or r.max() == 0:
+        return None
+    # A regular radial displacement vanishes on the axis. The radial
+    # derivative is the limiting circumferential strain there.
+    radial = displacement[:, 0]
+    axis = r == 0
+    if np.any(abs(radial[axis]) > 1e-8*np.max(abs(radial))):
+        return None
+    hoop = np.divide(radial, r, out=gradient[:, 0, 0].copy(), where=~axis)
+    result = np.pad(gradient, ((0, 0), (0, 1), (0, 1)))
+    result[:, 2, 2] = hoop
+    return result
+
+
 def recover(sol):
     if (sol.kind != "study.stationary" or sol.sdim not in (2, 3) or sol.moving
             or set(sol.meta.get("physics", ())) not in ({"solid"}, {"solid", "ht"})
@@ -28,18 +46,9 @@ def recover(sol):
     if gradient is None:
         return {}
     if sol.meta.get("axi"):
-        if sol.sdim != 2:
+        gradient = axisymmetric_gradient(sol, u, gradient)
+        if gradient is None:
             return {}
-        r = sol.topo.nodes[:, 0]*sol.scale
-        if r.min() < 0 or r.max() == 0:
-            return {}
-        # Regular axisymmetric displacements satisfy u_r(0) = 0. Use its derivative there.
-        axis = r == 0
-        if np.any(abs(u[axis, 0]) > 1e-8*np.max(abs(u[:, 0]))):
-            return {}
-        hoop = np.divide(u[:, 0], r, out=gradient[:, 0, 0].copy(), where=~axis)
-        gradient = np.pad(gradient, ((0, 0), (0, 1), (0, 1)))
-        gradient[:, 2, 2] = hoop
     return measures(gradient, components(sol))
 
 

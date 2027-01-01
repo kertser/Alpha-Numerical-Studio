@@ -132,7 +132,7 @@ def displacement_phasor(sol, frame):
 
 
 def is_harmonic_solid(sol):
-    return sol.kind == "study.freq" and sol.sdim == 3 and sol.meta.get("physics") == ["solid"] and not sol.moving
+    return sol.kind == "study.freq" and sol.sdim in (2, 3) and sol.meta.get("physics") == ["solid"] and not sol.moving
 
 
 def harmonic_kinematics(displacement, frequency):
@@ -333,7 +333,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(is_harmonic_solid(sol), "field-mismatch")
         array = harmonic.recover_elastic_stress(sol, displacement_phasor(sol, frame))
         require(array is not None, "field-mismatch")
-        layout = harmonic.LAYOUT
+        layout = harmonic.stress_layout(sol)
     elif name == "stress" and sol.meta.get("plane_thermal"):
         require(sol.sdim == 2 and not sol.meta.get("axi")
                 and set(sol.meta["physics"]) == {"ht", "solid"}, "field-mismatch")
@@ -602,7 +602,7 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
                                                                            material_constant, material_body)
         if is_harmonic_solid(sol) and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20:
             sol.harmonic_elastic_material = harmonic.isotropic_material(
-                archive.read(sif).decode("utf-8", errors="replace"), material_constant)
+                archive.read(sif).decode("utf-8", errors="replace"), material_constant, sol.sdim)
         if (sol.kind == "study.stationary" and sol.meta.get("physics") == ["plate"]
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             sol.plate_material = plate.material(
@@ -1111,7 +1111,9 @@ def series_catalogue(result, blob, seal):
                 validate(base, displacement, len(sol.topo.nodes))
                 require(base["axes"]["frequency_Hz"] == sol.frames[index].value, "field-mismatch")
                 vectors = harmonic_kinematics(displacement, sol.frames[index].value)
-                vectors[harmonic.PHASOR] = harmonic.recover_elastic_stress(sol, displacement), harmonic.LAYOUT
+                stress = harmonic.recover_elastic_stress(sol, displacement)
+                if stress is not None:
+                    vectors[harmonic.PHASOR] = stress, harmonic.stress_layout(sol)
             else:
                 vectors = {key: (harmonic_vector(grid, stem, len(sol.topo.nodes)), stem + " re, im")
                            for key, (_, stem, _) in EM_VECTORS.items()}

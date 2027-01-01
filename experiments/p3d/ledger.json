@@ -3648,17 +3648,19 @@
    },
    "state": "Partially qualified",
    "ui": "Study > Create frequency-domain study",
-   "scientific": "experiments/p3d/test_harmonic.py and experiments/p3d/test_engineering_tutorials.py::test_instrument_fork and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh",
-   "interaction": "web/qualify-authoring.mjs PROJECT freq and experiments/p3d/design-review/instrument-fork-response.png and experiments/p3d/design-review/instrument-fork-stress.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and bonded-step-dynamics.png",
+   "scientific": "experiments/p3d/test_harmonic.py and experiments/p3d/test_engineering_tutorials.py::test_instrument_fork and experiments/p3d/test_handoff.py::test_dynamic_elasticity_reuses_one_imported_step_mesh and experiments/p3d/test_harmonic.py::test_harmonic_section and experiments/p3d/test_harmonic.py::test_harmonic_section_constitutive_recovery",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq and experiments/p3d/design-review/instrument-fork-response.png and experiments/p3d/design-review/instrument-fork-stress.png and experiments/p3d/design-review/step-dynamics-study.png, step-dynamics-mode.png, step-dynamics-time.png and bonded-step-dynamics.png and experiments/p3d/design-review/section-harmonic.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
     "web/src/Science.tsx",
-    "web/src/OutputSchedule.tsx"
+    "web/src/OutputSchedule.tsx",
+    "studio/engineering/harmonic.py",
+    "studio/engineering/strain.py"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result. Study shows the committed schedule and a submitted run retains its schedule. Conforming imported STEP solids in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. The two-material reference checks modal frequencies, complex response and the transient interface reflection. Imported prestress, buckling and finite deformation remain open."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result. Study shows the committed schedule and a submitted run retains its schedule. Conforming imported STEP solids in Elmer small-strain time-dependent, unloaded modal and harmonic studies on one reviewed Tet10 mesh. Study switching preserves authored settings and archived runs. The two-material reference checks modal frequencies, complex response and the transient interface reflection. Imported prestress, buckling and finite deformation remain open. Fixed plane-stress, plane-strain and axisymmetric sections support native harmonic solution and Rayleigh damping. Displacement, velocity and acceleration are available as complex fields. Single-domain isotropic elastic stress includes the section constitutive relation and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution."
   },
   "node:study.explicit": {
    "main": {
@@ -15613,16 +15615,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Rayleigh damping",
-   "scientific": "experiments/p3d/test_harmonic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "scientific": "experiments/p3d/test_harmonic.py and experiments/p3d/test_harmonic.py::test_harmonic_section and experiments/p3d/test_harmonic.py::test_harmonic_section_constitutive_recovery",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq and experiments/p3d/design-review/section-harmonic.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/harmonic.py",
+    "studio/engineering/strain.py"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result. Fixed plane-stress, plane-strain and axisymmetric sections support native harmonic solution and Rayleigh damping. Displacement, velocity and acceleration are available as complex fields. Single-domain isotropic elastic stress includes the section constitutive relation and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution."
   },
   "node:physics.solid": {
    "main": {
@@ -22006,16 +22010,18 @@
    },
    "state": "Partially qualified",
    "ui": "Physics > Rayleigh damping",
-   "scientific": "experiments/p3d/test_harmonic.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT freq",
+   "scientific": "experiments/p3d/test_harmonic.py and experiments/p3d/test_harmonic.py::test_harmonic_section and experiments/p3d/test_harmonic.py::test_harmonic_section_constitutive_recovery",
+   "interaction": "web/qualify-authoring.mjs PROJECT freq and experiments/p3d/design-review/section-harmonic.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/engineering/science.py",
     "studio/engineering/native.py",
     "studio/engineering/fields.py",
-    "web/src/Science.tsx"
+    "web/src/Science.tsx",
+    "studio/engineering/harmonic.py",
+    "studio/engineering/strain.py"
    ],
-   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result."
+   "limitation": "Single-domain 3D fixed solid. Real boundary load amplitudes, 1–32 frequencies. Archived displacement supports velocity, acceleration and component phase, peak and RMS. Single-domain linear isotropic tetrahedra support recovered elastic stress and cycle peak and RMS von Mises. Viscous stress and prestress are outside this result. Fixed plane-stress, plane-strain and axisymmetric sections support native harmonic solution and Rayleigh damping. Displacement, velocity and acceleration are available as complex fields. Single-domain isotropic elastic stress includes the section constitutive relation and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution."
   },
   "feature:plate.lemm": {
    "main": {
@@ -33675,8 +33681,8 @@
    },
    "state": "Partially qualified",
    "ui": "Results > Locate extrema > Engineering Analysis",
-   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs and experiments/p3d/test_flow.py::test_planar_poiseuille",
-   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/annular-profile.png and experiments/p3d/design-review/cyclone-circulation.png",
+   "scientific": "experiments/p3d/test_transport_time.py and experiments/p3d/test_harmonic.py and experiments/p3d/test_electrical.py::test_layered_electrical and web/src/phasorPlot.test.mjs and experiments/p3d/test_flow.py::test_planar_poiseuille and experiments/p3d/test_harmonic.py::test_harmonic_section and experiments/p3d/test_harmonic.py::test_harmonic_section_constitutive_recovery",
+   "interaction": "experiments/p3d/design-review/point-history.png and experiments/p3d/design-review/frequency-response.png and experiments/p3d/design-review/frequency-phase.png and experiments/p3d/design-review/pressure-phasor.png and experiments/p3d/design-review/circular-profile.png and experiments/p3d/design-review/arc-gap.png and experiments/p3d/design-review/annular-profile.png and experiments/p3d/design-review/cyclone-circulation.png and experiments/p3d/design-review/section-harmonic.png",
    "implementation": [
     "studio/engineering/analyses.py",
     "studio/engineering/fields.py",
@@ -33686,9 +33692,11 @@
     "web/src/PolarResponse.tsx",
     "web/src/phasorPlot.ts",
     "web/src/Dataset.tsx",
-    "web/src/profileLocation.ts"
+    "web/src/profileLocation.ts",
+    "studio/engineering/harmonic.py",
+    "studio/engineering/strain.py"
    ],
-   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. This includes structural displacement, velocity, acceleration and the six elastic stress components on a qualified fixed 3D solid. Peak and RMS von Mises are real cycle metrics. Spatial means and integrals over selected domains or boundaries support time and frequency histories on sealed fixed meshes. Scientific replay in experiments/p3d/test_transport_time.py and rendered global history evidence. General parameter-response quantities remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral."
+   "limitation": "Saved line profiles use distance. A fixed coordinate can use archived time or frequency. Time and frequency plots link the numerical table, cursor and original graphics frame. Missing samples are gaps. Complete time histories include trapezoidal integration over saved times. Acoustic and structural frequency histories support component-first complex interpolation, phase, RMS and polar phasor views. This includes structural displacement, velocity, acceleration and the six elastic stress components on a qualified fixed 3D solid. Peak and RMS von Mises are real cycle metrics. Spatial means and integrals over selected domains or boundaries support time and frequency histories on sealed fixed meshes. Scientific replay in experiments/p3d/test_transport_time.py and rendered global history evidence. General parameter-response quantities remain open. Cartesian circular profiles support angular and arc length graphs. Polar radius represents one nonnegative sampled field. No free expressions, arbitrary local planes or radiation patterns. Native Cartesian circular velocity profiles integrate the tangential component as circulation over a full turn. Missing samples omit the integral. Fixed plane-stress, plane-strain and axisymmetric sections support native harmonic solution and Rayleigh damping. Displacement, velocity and acceleration are available as complex fields. Single-domain isotropic elastic stress includes the section constitutive relation and the hoop strain in axisymmetry. The recovered stress excludes the viscous contribution."
   },
   "register:L11": {
    "r0": {

@@ -1187,6 +1187,8 @@ export function DatasetView({
           {field.name === 'elastic_stress_phasor' && <p>
             Small-strain elastic stress from archived displacement and isotropic moduli.
             The von Mises peak and RMS cover one cycle. The recovered stress excludes the viscous contribution.
+            {field.layout?.includes('Axisymmetric basis') && ' XX is radial, YY is axial and ZZ is hoop stress.'}
+            {field.layout?.endsWith('Plane stress') && ' The out-of-plane normal stress is zero.'}
             Check mesh convergence near load and constraint edges.
           </p>}
           {['active_intensity', 'reactive_intensity'].includes(field.name) && <p>
