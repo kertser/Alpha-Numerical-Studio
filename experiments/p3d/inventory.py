@@ -579,6 +579,15 @@ def record_tracer_conversion_lesson(rows):
                           "Its gallery image and the two centreline profiles come from the verified fields.")
 
 
+def record_vented_source_cavity_lesson(rows):
+    row = rows["file:tools/dev_manager.py"]
+    row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_vented_source_cavity"
+    row["interaction"] += (" and experiments/p3d/design-review/vented-source-cavity-gallery.png "
+                           "and vented-source-cavity-probes.png and vented-source-cavity-balance.png")
+    row["limitation"] += (" The editable acoustic chamber compares volume injection, damping and vent loading across "
+                          "five frequencies. The guide links the original pressure probes and per-depth power balance.")
+
+
 def record_domain_flow_history(rows):
     for key in ("node:results.derived", "node:study.time", "register:L9"):
         row = rows[key]
@@ -3409,6 +3418,7 @@ def inventory(main, extended, baseline):
     record_pde_domain_coefficients(ledger["rows"])
     record_pde_diffusive_flux(ledger["rows"])
     record_acoustic_monopoles(ledger["rows"])
+    record_vented_source_cavity_lesson(ledger["rows"])
     return ledger
 
 

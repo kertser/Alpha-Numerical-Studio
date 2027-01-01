@@ -311,6 +311,7 @@ def render(key, solution, destination):
         "clamped-thermal-joint": ("temperature", 1, "Temperature · K"),
         "bracket": ("displacement", 1, "Displacement · µm"),
         "silencer": ("pressure wave", 3, "286 Hz · Pa"),
+        "vented-source-cavity": ("pressure wave", 3, "280 Hz · Pa"),
     }[key]
     reader = vtkXMLUnstructuredGridReader()
     reader.SetFileName(str(solution / f"case_t{frame:04d}.vtu"))
@@ -332,7 +333,7 @@ def render(key, solution, destination):
         values = np.linalg.norm(values, axis=1) * 1e6
     if key == "sleeve-pulse":
         values = values[:, 1] * 1e6
-    if key == "silencer":
+    if key in ("silencer", "vented-source-cavity"):
         values = np.linalg.norm(values[:, :2], axis=1)
     # Retain the node values on all four subtriangles of each quadratic triangle.
     triangles = []

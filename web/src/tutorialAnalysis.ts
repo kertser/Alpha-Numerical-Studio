@@ -66,6 +66,8 @@ const templates = new Map<string, Template>([
     start_m: [.01, 0, 0], end_m: [.01, .032, 0] }],
   ['bracket', { title: 'Loaded edge displacement', field: 'displacement', quantity: 'y',
     start_m: [.12, .03, 0], end_m: [.12, .05, 0] }],
+  ['vented-source-cavity', { title: 'Cavity pressure response', field: 'acoustic_phasor', quantity: 'Magnitude',
+    history_axis: 'frequency', phasor: 'amplitude', start_m: [.09, 0, 0] }],
   ['silencer', { title: 'Outlet pressure response', field: 'acoustic_phasor', quantity: 'Magnitude',
     history_axis: 'frequency', phasor: 'amplitude', start_m: [.58, 0, 0] }],
   ['species-decay', { title: 'Centre concentration', field: 'concentration',
@@ -188,6 +190,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
+  if (id === 'vented-source-cavity' && (native.dimension !== 2 || native.unit !== 'Pa' ||
+      native.axes?.frequency_Hz === undefined)) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
   if (id === 'pulse-latch' && (native.dimension !== 3 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (id === 'sleeve-pulse' && (native.dimension !== 2 || native.unit !== 'm' || native.axes?.time_s == null)) return
@@ -298,6 +302,9 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   }
   if (args[0] === 'sleeve-pulse' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.015, .2, 0]] } }]
+  }
+  if (args[0] === 'vented-source-cavity' && spec.kind === 'profile') {
+    return [{ ...main, spec: { ...spec, probes_m: [[.217, .023, 0]] } }]
   }
   if (args[0] === 'tracer-conversion' && spec.kind === 'profile') {
     const product = args[1].fields?.find(field => field.name === 'concentration_c2' && field.unit === 'mol/m^3' &&

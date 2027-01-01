@@ -71,6 +71,24 @@ TUTORIALS = {
          "The linear model gives half the original displacement."),
         "pulse-latch", "Intermediate", "Engineering tutorials",
     ),
+    "vented-source-cavity": Tutorial(
+        "Vent loading of an acoustic source cavity", "Pressure Acoustics", "Frequency Domain", 16,
+        "Estimate how a distributed harmonic volume source drives an asymmetric air cavity with a narrow vent. "
+        "The chamber has linear volume damping. A complex load at the vent exit represents the attached device.",
+        "At 280 Hz the default chamber absorbs about 115 µW/m and the vent delivers about 19 µW/m. "
+        "The chamber probe reads about 1.20 Pa. Doubling chamber damping reduces that pressure to about 0.83 Pa "
+        "and the delivered power to about 8.8 µW/m on the same mesh.",
+        ("Inspect the tapered chamber and its offset vent. The interface is shared and the solid walls are rigid.",
+         "Open Chamber volume injection. Confirm its real peak rate and selection. "
+         "Inspect chamberDamping in Definitions and the complex Vent load under Pressure Acoustics.",
+         "Build the mesh and solve 160 to 460 Hz. In Results open Cavity pressure response and compare the two probes. "
+         "Inspect the pressure field at 280 Hz.",
+         "Open Acoustic power balance at 280 Hz. Compare active source work with the sum of chamber absorption and "
+         "active power crossing the vent exit. Export source work and inspect the original pressure checksum.",
+         "Double chamberDamping from 4 to 8 1/m and solve using the existing mesh. Compare absorbed and delivered power "
+         "at the same frequency. Both saved studies retain their separate power budgets."),
+        "vented-source-cavity", "Intermediate", "Engineering tutorials",
+    ),
     "tracer-conversion": Tutorial(
         "Tracer conversion in a diffusion cell", "Chemical Species Transport", "Stationary", 14,
         "Estimate how much of a dissolved tracer survives in a 20 mm diffusion cell between two maintained reservoirs. "
@@ -1153,7 +1171,7 @@ BENCHMARK = {
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
-    "capillary-jacket": "wall", "tracer-conversion": "species-decay",
+    "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
 }
 
 TOPICS = {
@@ -1165,7 +1183,7 @@ TOPICS = {
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
-    "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer"),
+    "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core"),
     "Circuits": ("circuit", "gapped-core"),
@@ -1215,6 +1233,7 @@ def author(service, key):
         "sleeve-pulse": ("solid", .400, .010, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
+        "vented-source-cavity": ("acpr", .235, .097, None),
         "lined-silencer": ("acpr", .38, .052, None),
         "sensor-carrier": ("ht", .056, .024, .003),
         "instrument-fork": ("solid", .053, .028, .0024),
@@ -1792,6 +1811,15 @@ def author(service, key):
         for node, label in zip(holes, ("Lower fixing", "Upper fixing", "Relief bore"), strict=True):
             named(node, label)
         named(edit("insert", parent=geom, kind="geom.difference", fields=dict(input=[plate], tools=holes)), "Drilled bracket")
+    elif key == "vented-source-cavity":
+        edit("parameters", rows=[dict(name="chamberDamping", expr="4[1/m]"),
+                                 dict(name="volumeInjection", expr="0.02[1/s]")])
+        chamber = outline([(0,-42), (130,-42), (160,-28), (180,-28), (180,35),
+                           (152,55), (25,55), (0,32)], title="Tapered chamber")
+        vent = outline([(180,14), (202,14), (218,16), (235,16), (235,30),
+                        (218,30), (202,32), (180,32)], title="Offset vent")
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[chamber, vent], interior=True)),
+              "Chamber and vent with shared section")
     elif key == "lined-silencer":
         edit("parameters", rows=[dict(name="pipeRadius", expr="18[mm]"),
                                  dict(name="chamberRadius", expr="52[mm]"),
@@ -1837,7 +1865,7 @@ def author(service, key):
     edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
-                            "lined-silencer": "freq", "gel-cassette": "time", "pulse-latch": "time",
+                            "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "species-decay": "time", "sensor-carrier": "time",
                             "sleeve-pulse": "time", "tank-release": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
@@ -2245,6 +2273,17 @@ def author(service, key):
         assign("material", [1], library="Structural steel")
         assign("solid.fixed", fixed)
         assign("solid.bload", right, "force", Fx="0", Fy="-0.5[MPa]")
+    elif key == "vented-source-cavity":
+        domains = sorted(build["entities"]["domain"], key=lambda domain: domain["bounds"][0])
+        require(len(domains) == 2 and any(len(edge["up"]) == 2 for edge in build["entities"]["boundary"]),
+                "tutorial-topology")
+        chamber, vent = (item["number"] for item in domains)
+        named(assign("material", [chamber], library="Air", sound_damping="chamberDamping"), "Damped chamber air")
+        named(assign("material", [vent], library="Air"), "Vent air")
+        named(assign("acpr.src", [chamber], source_real="volumeInjection", source_imag="0[1/s]"),
+              "Chamber volume injection")
+        named(assign("acpr.imp", right, Z="500[Pa*s/m]", Zimag="120[Pa*s/m]"), "Vent load")
+        edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in (160, 220, 280, 360, 460)])
     elif key == "lined-silencer":
         assign("material", [1], library="Air")
         named(assign("acpr.pressure", left, p0="1[Pa]"), "Pressure drive")
@@ -2471,7 +2510,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "tracer-conversion": .0015, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])

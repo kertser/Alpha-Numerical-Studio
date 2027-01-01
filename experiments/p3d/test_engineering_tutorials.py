@@ -2255,3 +2255,50 @@ def verify_foil_probes(editor, saved):
     assert "time_statistics" not in gap["difference"]
     for i, frame in enumerate(report["samples"]):
         assert all(probe["samples"][i]["source"] == frame["source"] for probe in report["probes"])
+
+
+def test_vented_source_cavity(tmp_path):
+    with Service.blank(tmp_path/"vented-source-cavity") as service:
+        author(service, "vented-source-cavity")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+
+        def solve(native_mesh):
+            job = run_job(a, "compute", study=view["study"], mesh=native_mesh["run"])
+            frames = job["result"]["series"]
+            assert [row["source"]["quantity"]["frequency_Hz"] for row in frames] == [160, 220, 280, 360, 460]
+            for row in frames:
+                report = row["acoustic_power"]
+                source, = report["sources"]
+                assert report["unit"] == "W/m" and source["label"] == "Chamber volume injection"
+                assert source["source_real_per_s"] == .02 and source["area_m2"] > .014
+                assert report["supplied_active_W_per_m"] > report["absorbed_W_per_m"] > 0
+                assert report["exterior_active_W_per_m"] > 0
+                assert abs(report["active_balance_residual_W_per_m"]) < .008*report["supplied_active_W_per_m"]
+            frame = frames[2]
+            pressure, = [item for item in frame["fields"] if item["name"] == "acoustic_phasor"]
+            spec = dict(kind="profile", start_m=[.09, 0, 0], probes_m=[[.217, .023, 0]],
+                        history_axis="frequency", phasor="amplitude",
+                        source=dict(run=job["run"], revision=job["revision"], artifact=frame["source"]["artifact"],
+                                    field=pressure["name"], name="Magnitude", derived=True, frame=2,
+                                    mesh=pressure["mesh"], checksum=pressure["hash"]))
+            profiles = a.call("evaluate-analysis", spec=spec)
+            probes = [profiles, *profiles["probes"]]
+            assert [p["xyz_m"] for p in probes] == [[.09, 0, 0], [.217, .023, 0]]
+            assert all(sample["issue"] is None for probe in probes for sample in probe["samples"])
+            powers = frame["acoustic_power"]
+            pressure = [probe["samples"][2]["value"] for probe in probes]
+            print(job["run"], powers["exterior_active_W_per_m"], powers["absorbed_W_per_m"], pressure)
+            return job, powers, pressure
+
+        original, first, first_p = solve(mesh)
+        assert first["absorbed_W_per_m"] == pytest.approx(1.147e-4, rel=.01)
+        a.edit("parameters", rows=[dict(name="chamberDamping", expr="8[1/m]"),
+                                   dict(name="volumeInjection", expr="0.02[1/s]")])
+        changed, after, after_p = solve(mesh)
+        assert changed["result"]["source"]["mesh_hash"] == original["result"]["source"]["mesh_hash"]
+        assert after["absorbed_W_per_m"]/after["supplied_active_W_per_m"] > .9
+        assert after["exterior_active_W_per_m"] < .6*first["exterior_active_W_per_m"]
+        assert all(new < previous for new, previous in zip(after_p, first_p, strict=True))
+        assert a.call("run", run=original["run"])["result"]["series"][2]["acoustic_power"] == first
