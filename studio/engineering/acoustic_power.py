@@ -12,14 +12,14 @@ MAX_FACE_SAMPLES = 250_000
 MAX_VOLUME_SAMPLES = 150_000
 
 
-def prepare(sol, deck):
+def prepare(sol, deck, sources=()):
     from .fields import material_constant
 
     if sol.sdim not in (2, 3):
         return
     damping = {domain: material_constant(deck, "Sound Damping", positive=False, domain=domain) or 0.
                for domain in sol.topo.bulk}
-    if len(sol.topo.bulk) == 1 and not any(damping.values()):
+    if len(sol.topo.bulk) == 1 and not any(damping.values()) and not sources:
         return
     sides = quadrature.boundary_sides(sol.topo)
     if not sides or {domain for domain, _, _ in sides} != set(sol.topo.bulk):
@@ -40,12 +40,48 @@ def prepare(sol, deck):
                 loss.clear()
                 break
             loss[domain] = damping[domain]/(2*densities[domain]*speed)
+    injection = prepare_injection(sol, sources)
     return [
         (domain, boundary, neighbor, densities[domain],
          [(kind, np.asarray(cells)) for kind, cells in triangles.items()],
          [(kind, np.asarray(list(cells.values()))) for kind, cells in tetrahedra.items()])
         for (domain, boundary, neighbor), (triangles, tetrahedra) in sorted(sides.items())
-    ], loss
+    ], loss, bool(damped), injection
+
+
+def prepare_injection(sol, sources):
+    if not sources:
+        return []
+    domains = [(domain, item) for item in sources for domain in item["domains"]]
+    if sum(len(cells) for domain, _ in domains for _, cells in sol.topo.bulk[domain]) > MAX_VOLUME_SAMPLES:
+        return
+    xyz = sol.topo.nodes * sol.scale
+    revolved = sol.sdim == 2 and bool(sol.meta.get("axi"))
+    weighted = []
+    for domain, source in domains:
+        integrated = quadrature.nodal_weights(xyz, sol.topo.bulk[domain], revolved)
+        if integrated is None:
+            return
+        weights, measure = integrated
+        if not np.isfinite(measure) or measure <= 0:
+            return
+        ids = np.flatnonzero(weights)
+        weighted.append((domain, source, ids, weights[ids], measure))
+    return weighted
+
+
+def source_work(values, injection, suffix, measure_key):
+    rows = []
+    total = 0j
+    for domain, source, ids, weights, measure in injection:
+        strength = complex(source["source_real_per_s"], source["source_imag_per_s"])
+        work = complex(.5 * np.dot(weights, values[ids]) * strength.conjugate())
+        rows.append({key: val for key, val in source.items() if key != "domains"}
+                    | {"domain": domain, measure_key: measure,
+                       f"active_{suffix}": work.real, f"reactive_{suffix}": work.imag})
+        total += work
+    if np.isfinite(total):
+        return rows, total
 
 
 def power_absorption(xyz, bulk, pressure, coefficients, revolved):
@@ -68,7 +104,7 @@ def power_absorption(xyz, bulk, pressure, coefficients, revolved):
 
 
 def balance(sol, frame, pressure, prepared):
-    sides, loss = prepared
+    sides, loss, damped, injection = prepared
     xyz = sol.topo.nodes * sol.scale
     meridian = sol.sdim == 2
     revolved = meridian and bool(sol.meta.get("axi"))
@@ -116,11 +152,21 @@ def balance(sol, frame, pressure, prepared):
                   f"max_interface_imbalance_{power_suffix}": residual, "boundaries": rows}
         if revolved:
             report["revolved"] = True
-        if loss:
-            deposited = power_absorption(xyz, sol.topo.bulk, values, loss, revolved)
-            if deposited is not None and np.isfinite(exterior.real+deposited):
-                report.update({f"absorbed_{power_suffix}": deposited,
-                               f"active_balance_residual_{power_suffix}": exterior.real+deposited})
+        deposited = power_absorption(xyz, sol.topo.bulk, values, loss, revolved) if loss else None
+        if deposited is not None:
+            report[f"absorbed_{power_suffix}"] = deposited
+        supplied = None
+        if injection:
+            work = source_work(values, injection, power_suffix, "area_m2" if planar else "volume_m3")
+            if work is not None:
+                report["sources"], supplied = work
+                report[f"supplied_active_{power_suffix}"] = supplied.real
+                report[f"supplied_reactive_{power_suffix}"] = supplied.imag
+        if ((deposited is not None or not damped) and (injection == [] or supplied is not None)
+                and (deposited is not None or supplied is not None)):
+            residual = exterior.real + (deposited or 0.) - (supplied.real if supplied is not None else 0.)
+            if np.isfinite(residual):
+                report[f"active_balance_residual_{power_suffix}"] = residual
         return report
 
 

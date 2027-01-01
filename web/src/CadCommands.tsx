@@ -75,6 +75,7 @@ const art: Record<string, LucideIcon> = {
   'acpr.imp': Shield,
   'acpr.pwr': Zap,
   'acpr.soft': Waves,
+  'acpr.src': Zap,
   'acpr.swr': Orbit,
   'cd.init': Clock3,
   'cd.source': Zap,
@@ -586,7 +587,7 @@ for (const [title, kinds] of Object.entries({
   'Domain equations': 'ht.fluid pde.cfeq acpr.pam tds.tp cd.elyte cd.electrode',
   'Initial conditions': 'solid.init spf.init es.init ec.init ht.init mf.init cd.init pde.init tds.init',
   'Frequency domain': 'acpr.init',
-  'Domain sources': 'ht.source es.scharge spf.gravity spf.vf solid.bodyload solid.gravity solid.rotframe plate.load cd.source tds.reac mf.ecd mf.coil',
+  'Domain sources': 'acpr.src ht.source es.scharge spf.gravity spf.vf solid.bodyload solid.gravity solid.rotframe plate.load cd.source tds.reac mf.ecd mf.coil',
   'Damping': 'solid.damp',
   'Boundary conditions': [
     'solid.free solid.fixed solid.disp solid.roller solid.symmetry solid.spring solid.bload',

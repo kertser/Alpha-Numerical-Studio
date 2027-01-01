@@ -335,6 +335,14 @@ def boundary_impedances(model, step, inputs):
     return frames
 
 
+def acoustic_sources(model, inputs):
+    return [dict(tag=node.tag, label=node.label, domains=list(node.selection.entities),
+                 source_real_per_s=inputs[node.tag]["source_real"]["si"],
+                 source_imag_per_s=inputs[node.tag]["source_imag"]["si"])
+            for node in model.component.child("physics.acpr").children
+            if node.kind == "acpr.src" and node.enabled and node.meta.get("assignment")]
+
+
 def validate_radiation(model, mesh, inputs):
     """Validate radiating boundaries on the actual solver mesh."""
     if surfaces := science.enclosure_nodes(model.component):
@@ -680,7 +688,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             from studio.core.acoustics import efc_operators
             operators = efc_operators(model, sol, mesh.geometry)
             impedances = boundary_impedances(model, harmonic, intent["inputs"])
-            acoustic_sides = acoustic_power.prepare(sol, (path/"case.sif").read_text())
+            acoustic_sides = acoustic_power.prepare(sol, (path/"case.sif").read_text(),
+                                                   acoustic_sources(model, intent["inputs"]))
             from studio.core.physics import INCIDENT_DIRS
             waves = [w for w in model.component.child("physics.acpr").children
                      if w.kind == "acpr.swr" and w.enabled and w.get("incident") == "plane"]

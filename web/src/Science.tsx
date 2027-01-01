@@ -298,6 +298,13 @@ type AcousticPowerReport = {
   exterior_active_W_per_m?: number
   absorbed_W?: number
   absorbed_W_per_m?: number
+  supplied_active_W?: number
+  supplied_active_W_per_m?: number
+  supplied_reactive_W?: number
+  supplied_reactive_W_per_m?: number
+  sources?: { tag: string; label: string; domain: number; source_real_per_s: number; source_imag_per_s: number;
+    area_m2?: number; volume_m3?: number; active_W?: number; active_W_per_m?: number;
+    reactive_W?: number; reactive_W_per_m?: number }[]
   active_balance_residual_W?: number
   active_balance_residual_W_per_m?: number
   max_interface_imbalance_W?: number | null
@@ -2653,6 +2660,9 @@ export function Science({
                       )}
                       {spec.kind === 'optics.medium' && spec.variant === 'domain_override' &&
                         <MediumLossField value={mediumLoss} change={draft => { changeMediumLoss(draft); dirty(true) }} />}
+                      {spec.kind === 'acpr.src' && (
+                        <p>Enter the complex peak volume injected per unit fluid volume and time, using exp(+iωt).</p>
+                      )}
                       {spec.kind === 'acpr.imp' &&
                         <ImpedanceField draft={impedance} change={draft => { changeImpedance(draft); dirty(true) }} />}
                       {spec.fields
@@ -2757,7 +2767,7 @@ export function Science({
                           >
                             <Expression
                               id={'input-' + p.key}
-                              label={spec.kind === 'pde.cfeq' && spec.variant === 'domain_override'
+                              label={spec.kind === 'acpr.src' || (spec.kind === 'pde.cfeq' && spec.variant === 'domain_override')
                                 ? p.label.replace(/:$/, '') : 'Value ' + p.key}
                               value={rendered[p.key] ?? inputs[p.key] ?? ''}
                               symbols={
@@ -3971,7 +3981,7 @@ export function Science({
                             revision={job.revision} source={result.source!} format={format} />
                         )}
                         {series?.[frame].acoustic_power && result.source && (
-                          <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={result.source}
+                          <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={series[frame].source}
                             openSpectrum={inResults && series.length > 1 && series.every(output => output.acoustic_power)
                               ? onAnalyze : undefined} />
                         )}
@@ -4585,6 +4595,9 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
   const exterior = report.exterior_active_W_per_m ?? report.exterior_active_W
   const absorbed = report.absorbed_W_per_m ?? report.absorbed_W
   const residual = report.active_balance_residual_W_per_m ?? report.active_balance_residual_W
+  const suppliedActive = report.supplied_active_W_per_m ?? report.supplied_active_W
+  const suppliedReactive = report.supplied_reactive_W_per_m ?? report.supplied_reactive_W
+  const injection = report.sources ?? []
   const interfaceError = report.max_interface_imbalance_W_per_m ?? report.max_interface_imbalance_W
   const reading = (value?: number) => value === undefined ? '' : describe(value) + ' ' + unit
   const cell = (value?: number) => value === undefined ? '—' : describe(value)
@@ -4612,6 +4625,18 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-acoustic-power.csv')
   }
 
+  function exportSources() {
+    const header = ['run', 'revision', 'artifact', 'pressure_sha256', 'mesh_sha256', 'frequency_Hz',
+      'source', 'source_tag', 'domain', 'source_real_per_s', 'source_imag_per_s',
+      planar ? 'area_m2' : 'volume_m3', 'active_' + units, 'reactive_' + units]
+    const rows = injection.map(row => [source.run, source.revision, source.artifact, report.pressure.hash,
+      report.pressure.mesh, frequency, row.label, row.tag, row.domain, row.source_real_per_s,
+      row.source_imag_per_s, row.area_m2 ?? row.volume_m3, row.active_W_per_m ?? row.active_W,
+      row.reactive_W_per_m ?? row.reactive_W])
+    const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-acoustic-source-work.csv')
+  }
+
   return <details>
     <summary>Acoustic power balance</summary>
     <p>Active and reactive power use the pressure gradient on the selected side. Positive values point outward.
@@ -4620,9 +4645,25 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
       ['Frequency', frequency === undefined ? '' : describe(frequency) + ' Hz'],
       ['Net exterior active power', reading(exterior)],
       ['Absorbed in the fluid', reading(absorbed)],
+      ['Active power supplied by sources', reading(suppliedActive)],
+      ['Reactive power supplied by sources', reading(suppliedReactive)],
       ['Active power balance residual', reading(residual)],
       ['Largest interface imbalance', reading(interfaceError ?? undefined)],
     ]} />
+    {injection.length > 0 && <>
+      <p>Source work integrates pressure times conjugate volume injection over each selected domain, with the peak phasor factor of ½.</p>
+      <div className="scientificTable" role="region" aria-label="Monopole source work" tabIndex={0}>
+        <table>
+          <thead><tr>{['Source', 'Domain', 'Active (' + unit + ')', 'Reactive (' + unit + ')'].map(label =>
+            <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{injection.map(row => <tr key={row.tag + '/' + row.domain}>
+            <th scope="row">{row.label}</th><td>{row.domain}</td>
+            <td>{cell(row.active_W_per_m ?? row.active_W)}</td><td>{cell(row.reactive_W_per_m ?? row.reactive_W)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <button type="button" onClick={exportSources}>Export source work (CSV)</button>
+    </>}
     {domains.length > 1 && <>
       <EngineeringField label="Fluid domain">
         <select value={domain} onChange={event => selectDomain(event.target.value)}>

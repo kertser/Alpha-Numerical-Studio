@@ -57,7 +57,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -67,7 +67,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
-              "plate.disp": ("w0",), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
+              "plate.disp": ("w0",), "acpr.src": ("source_real", "source_imag"), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
@@ -2478,6 +2478,8 @@ def evaluate(model):
                     require(val > 0, "nonpositive", field=k)
                 else:
                     require(val >= 0, "range", field=k)
+            elif kind == "acpr.src":
+                pass  # signed peak phasor components
             elif kind == "acpr.swr" and k == "p0":
                 require(val > 0, "nonpositive", field=k)
             elif kind == "tds.tp" and k == "z":
@@ -2575,7 +2577,7 @@ def bind_constants(model, facts):
         if n.kind.startswith("spf.") and n.meta.get("configured") and turbulent(model.component):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
-        if (n.kind.startswith("pde.") or n.kind == "acpr.swr") and n.meta.get("configured"):
+        if (n.kind.startswith("pde.") or n.kind in ("acpr.swr", "acpr.src")) and n.meta.get("configured"):
             for key in expressions(n):
                 n.props[key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind == "tds.esc" and n.meta.get("assignment"):
@@ -3189,11 +3191,13 @@ def issues(state, model, refs=None):
     elif route == "acpr":
         if model.studies() and not harmonic:
             problems.append("Pressure acoustics requires a frequency-domain study.")
-        surfaces = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
+        excited = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
+        sources = [n for n in excited if n.kind == "acpr.src"]
+        surfaces = [n for n in excited if n.selection.level == "boundary"]
         if comp.get("sdim") == "2Daxi":
             axis = symmetry_axis_edges(scope)
             for surface in surfaces:
-                if surface.selection.level == "boundary" and axis.intersection(surface.selection.entities):
+                if axis.intersection(surface.selection.entities):
                     issue(f"Move {surface.label} off the symmetry axis. The pressure has zero radial gradient at X = 0.",
                           "acoustic-axis-regularity", node=surface, field="selection")
         if harmonic:
@@ -3230,7 +3234,14 @@ def issues(state, model, refs=None):
             if len(waves) != 1 or len(scope["entities"]["domain"]) != 1:
                 problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
         elif not kinds.intersection(("acpr.pressure", "acpr.nacc")):
-            problems.append("Set a pressure or normal acceleration on an exterior face, or specify an incident plane wave.")
+            source_facts = evaluate(model) if sources else {}
+            if not any(value["si"] != 0 for source in sources for value in source_facts[source.tag].values()):
+                if sources:
+                    issue("Set a nonzero real or imaginary volume injection.", "zero-acoustic-source",
+                          node=sources[0], field="source_real")
+                else:
+                    problems.append("Add a monopole domain source, prescribe a pressure or normal acceleration, "
+                                    "or specify an incident plane wave.")
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]

@@ -616,7 +616,7 @@ class Assignment(Record):
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
-                  "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
+                  "acpr.src", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
                   "dg.pnmv", "tds.esc", "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",

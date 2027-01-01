@@ -432,6 +432,7 @@ export type Kind2 =
   | "plate.simple"
   | "plate.clamped"
   | "plate.disp"
+  | "acpr.src"
   | "acpr.pressure"
   | "acpr.soft"
   | "acpr.nacc"

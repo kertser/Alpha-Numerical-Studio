@@ -613,6 +613,28 @@ def record_pde_diffusive_flux(rows):
                               "planar sections per unit depth and meridians over the full revolution.")
 
 
+def record_acoustic_monopoles(rows):
+    scientific = "experiments/p3d/test_acoustics.py::test_monopole_sources_preserve_closed_cavity_phasor"
+    interaction = ("experiments/p3d/design-review/monopole-cavity-input.png and "
+                   "experiments/p3d/design-review/monopole-cavity-result.png")
+    scope = ("Frequency-domain monopole sources prescribe the signed peak volume injection per fluid volume "
+             "with the exp(+iωt) convention. Elmer uses the corresponding real and imaginary pressure forcing "
+             "in each domain. Results archives active and reactive source work from each original pressure phasor. "
+             "The spatial damped cavity and the lossless layered meridian match closed-cavity analytical pressure and power.")
+    implementation = ["studio/core/physics.py", "studio/engineering/science.py",
+                      "studio/engineering/acoustic_power.py", "web/src/Science.tsx"]
+    for key in ("node:acpr.src", "feature:acpr.src"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Monopole Domain Source",
+                                        implementation=implementation, scientific=scientific, interaction=interaction,
+                                        limitation=scope)
+    for key in ("node:physics.acpr", "node:results.derived", "register:P7"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], *implementation]))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] += " " + scope
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3386,6 +3408,7 @@ def inventory(main, extended, baseline):
     record_domain_flow_history(ledger["rows"])
     record_pde_domain_coefficients(ledger["rows"])
     record_pde_diffusive_flux(ledger["rows"])
+    record_acoustic_monopoles(ledger["rows"])
     return ledger
 
 

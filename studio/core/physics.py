@@ -2071,6 +2071,22 @@ feature("acpr.pam", "Pressure Acoustics", "pam", "feature_domain", "domain", "ma
         _acpr_material, default=True, props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
         equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) + \frac{-k^2+i k\beta}{\rho}p=0,\quad k=\frac{\omega}{c}$")
 feature("acpr.init", "Initial Values", "init", "initial_values", "domain", "ic", lambda n, ctx, d: {}, default=True)
+def _acpr_source(node, ctx, domain):
+    # Elmer divides its pressure source by density. The continuity source
+    # enters the pressure equation as i*omega*s with exp(+i*omega*t).
+    density = ctx.matnum(node.parent.child("acpr.pam"), "rho", domain)
+    factor = f"2*pi*freq*({density})"
+    return {"Pressure Source 1": ctx.value(f"-({factor})*({node.get('source_imag')})"),
+            "Pressure Source 2": ctx.value(f"({factor})*({node.get('source_real')})")}
+
+
+feature("acpr.src", "Monopole Domain Source", "src", "feature_domain", "domain", "bodyforce", _acpr_source,
+        props=[Prop("source_real", "Volume injection, real part", default="0.01[1/s]", unit="1/s",
+                    section="Volume Injection", symbol="sᵣ"),
+               Prop("source_imag", "Volume injection, imaginary part", default="0[1/s]", unit="1/s",
+                    section="Volume Injection", symbol="sᵢ")],
+        description="Complex peak volume injection per unit fluid volume, using exp(+iωt).")
+
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")
 feature("acpr.soft", "Sound Soft Boundary", "ssb", "feature_boundary", "boundary", "bc",
@@ -2193,7 +2209,7 @@ define_physics(PhysicsDef(
     studies=("freq",),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
-    domain=["acpr.pam", "acpr.init"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
+    domain=["acpr.pam", "acpr.init", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
     mat_props=["c", "rho"], solvers=_acpr_solvers,
     plots=lambda ph, sd, st: [
         {"label": "Acoustic Pressure (acpr)", "type": "surface", "expr": "p_re", "cmap": "Wave", "dims": sd, "symmetric": True},

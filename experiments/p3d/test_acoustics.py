@@ -513,3 +513,91 @@ def test_damped_duct(tmp_path, dimension):
                 assert report[f"absorbed_{suffix}"] == pytest.approx(expected_loss, rel=.003)
                 assert abs(report[f"active_balance_residual_{suffix}"]) < .012*expected_loss
         verify_power_spectrum(a, result, "absorption")
+
+
+@pytest.mark.parametrize("dimension", ["3D", "2Daxi"])
+def test_monopole_sources_preserve_closed_cavity_phasor(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    frequencies = [240, 480]
+    pressure_rate = -220 + 440j
+    damping = 2.5 if dimension == "3D" else 0.
+    with Service.blank(tmp_path/"monopole-cavity") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "3D":
+            a.insert("block", w="60[mm]", d="10[mm]", h="40[mm]")
+        else:
+            inner = a.insert("rectangle", w="30[mm]", h="40[mm]")
+            outer = a.insert("rectangle", x="30[mm]", w="30[mm]", h="40[mm]")
+            a.insert("union", input=[inner, outer], interior=True)
+        a.prepare()
+        a.interface("acpr")
+        a.interface("freq")
+        domains = a.shape["entities"]["domain"]
+        media = {}
+        for i, domain in enumerate(domains):
+            density, speed = (1.24, 340) if i == 0 else (2.48, 280)
+            number = domain["number"]
+            media[number] = (density, speed)
+            a.assign("material", [number], rho=f"{density}[kg/m^3]", c=f"{speed}[m/s]",
+                     sound_damping=f"{damping}[1/m]")
+            strength = pressure_rate/(density*speed**2)
+            if i == 0:
+                with pytest.raises(Error, match="dimension"):
+                    a.assign("acpr.src", [number], source_real="1[Pa]", source_imag="0[1/s]")
+                source_node = a.assign("acpr.src", [number], source_real="0[1/s]", source_imag="0[1/s]")
+                assert any("nonzero" in message for message in a.science()["diagnostics"])
+            else:
+                source_node = None
+            a.assign("acpr.src", [number], node=source_node, source_real=f"{strength.real:.16g}[1/s]",
+                     source_imag=f"{strength.imag:.16g}[1/s]")
+        a.size("12[mm]")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        src = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=src["artifact"])
+        with solution_archive(service.artifact(address), src) as sol:
+            assert set(sol.topo.bulk) == {item["number"] for item in domains}
+            for frame, f in enumerate(frequencies):
+                # Rigid boundaries and equal rho*c^2*s in each domain give a
+                # constant solution with zero normal velocity on both sides.
+                omega = 2*np.pi*f
+                expected = -1j*pressure_rate/omega
+                if damping:
+                    expected /= 1 - 1j*damping*media[1][1]/omega
+                p_re, p_im = sol.arrays(frame)["pressure wave"].T[:2]
+                actual = p_re + 1j*p_im
+                np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-8)
+                print(dimension, f, actual[0], np.max(np.abs(expected-actual)))
+                report = result["series"][frame]["acoustic_power"]
+                record, = [item for item in result["series"][frame]["fields"] if item["name"] == "acoustic_phasor"]
+                assert report["pressure"]["hash"] == record["hash"]
+                assert report["unit"] == "W"
+                expected_supplied = 0j
+                for row in report["sources"]:
+                    domain = row["domain"]
+                    density, speed = media[domain]
+                    strength = pressure_rate/(density*speed**2)
+                    if dimension == "3D":
+                        volume = .06*.01*.04
+                    else:
+                        bounds = next(item["bounds"] for item in domains if item["number"] == domain)
+                        volume = np.pi*(bounds[3]**2-bounds[0]**2)*.04
+                    assert row["volume_m3"] == pytest.approx(volume)
+                    work = .5*expected*strength.conjugate()*volume
+                    expected_supplied += work
+                    assert complex(row["active_W"], row["reactive_W"]) == pytest.approx(work, abs=1e-14)
+                assert len(report["sources"]) == len(domains)
+                supplied = complex(report["supplied_active_W"], report["supplied_reactive_W"])
+                assert supplied == pytest.approx(expected_supplied, abs=1e-14)
+                assert report["exterior_active_W"] == pytest.approx(0, abs=1e-14)
+                assert report["active_balance_residual_W"] == pytest.approx(0, abs=1e-14)
+                if damping:
+                    absorbed = damping*abs(expected)**2*volume/(2*density*speed)
+                    assert report["absorbed_W"] == pytest.approx(absorbed, abs=1e-14)
+                    assert supplied.real == pytest.approx(absorbed, abs=1e-14)
