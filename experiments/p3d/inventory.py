@@ -491,6 +491,17 @@ def record_prescribed_motion(rows):
                               "delayed interior wave. Results retains each submitted table in SI.")
 
 
+def record_structural_body_force(rows):
+    for key in ("node:solid.bodyload", "feature:solid.bodyload", "node:study.time"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_dynamics.py::test_section_body_force_table"
+        row["interaction"] = (row["interaction"] + " and " if row["interaction"] else "") + (
+            "experiments/p3d/design-review/body-force-schedule.png")
+        row["limitation"] += (" Native time-dependent elasticity accepts domain body-force density tables. "
+                              "An axisymmetric rod recovers the analytical free-end acceleration response. "
+                              "Results retains the original SI table and domain scope.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3254,6 +3265,7 @@ def inventory(main, extended, baseline):
     record_section_modes(ledger["rows"])
     record_planar_stability(ledger["rows"])
     record_prescribed_motion(ledger["rows"])
+    record_structural_body_force(ledger["rows"])
     return ledger
 
 

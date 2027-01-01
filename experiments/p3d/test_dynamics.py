@@ -272,3 +272,52 @@ def test_section_prescribed_motion(tmp_path, dimension):
         assert [row['value'] for row in history['samples']] == pytest.approx(.004*axes, abs=1e-11)
         receiver = history['probes'][0]['samples']
         assert [row['value'] for row in receiver] == pytest.approx(.004*np.maximum(axes-.004, 0), abs=1.3e-6)
+
+
+def test_section_body_force_table(tmp_path):
+    path = tmp_path/'axisymmetric-body-force'
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit('component', dimension='2Daxi')
+        a.insert('rectangle', w='20[mm]', h='400[mm]')
+        a.prepare()
+        a.interface('solid')
+        a.interface('stationary')
+        faces = a.shape['entities']['boundary']
+
+        def edge(axis):
+            return next(face['number'] for face in faces if all(abs(face['bounds'][i]) < 1e-9 for i in (axis, axis+3)))
+
+        a.assign('material', [1], E='2.5[MPa]', nu='0', rho='1000[kg/m^3]')
+        a.assign('solid.fixed', [edge(1)])
+        a.assign('solid.symmetry', [edge(0)])
+        a.edit('define', kind='func.interp', name='fieldForce', argument='time', argument_unit='s', output_unit='N/m^3',
+               table=[dict(x='0[ms]', y='0[N/m^3]'), dict(x='6[ms]', y='2000[N/m^3]')])
+        a.assign('solid.bodyload', [1], Fx='0[N/m^3]', Fy='fieldForce(t)')
+        study = a.science()['study']
+        a.edit('change-study', study=study, kind='time')
+        a.edit('configure-dynamics', study=study, interval='2[ms]', outputs=3, substeps=8)
+        a.size('8[mm]')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])['run']
+        job = run_job(a, 'compute', study=study, mesh=mesh)
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call('run', run=job['run'])['result']
+        load, = result['load_schedules']
+        assert load['level'] == 'domain' and load['entities'] == [1]
+        assert load['field'] == 'Y body force density' and load['unit'] == 'N/m^3'
+        assert load['samples'] == [[0., 0.], [.006, 2000.]]
+        entry = result['series'][0]
+        displacement = next(record for record in entry['fields'] if record['name'] == 'displacement')
+        source = dict(run=job['run'], revision=job['revision'], artifact=entry['source']['artifact'], frame=0,
+                      field='displacement', name='y', derived=False, mesh=displacement['mesh'], checksum=displacement['hash'])
+        history = a.call('evaluate-analysis', spec=dict(kind='profile', source=source, history_axis='time',
+                         start_m=[.01, .4, 0.], probes_m=[[.01, 0., 0.]]))
+        times = np.arange(1, 4)*.002
+        # The uniform force produces a=2*t/0.006 before a wave reaches
+        # the free end from the clamp at t=L/c=8 ms.
+        expected = 2*times**3/(6*.006)
+        assert [row['value'] for row in history['samples']] == pytest.approx(expected, abs=.35e-6)
+        assert [row['value'] for row in history['probes'][0]['samples']] == pytest.approx([0.]*3, abs=1e-12)

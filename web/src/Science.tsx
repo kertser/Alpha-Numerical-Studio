@@ -942,7 +942,7 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    const structuralSchedule = kind === 'solid.bload' || kind === 'solid.disp'
+    const structuralSchedule = kind === 'solid.bload' || kind === 'solid.bodyload' || kind === 'solid.disp'
     if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
       'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return

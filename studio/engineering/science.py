@@ -36,6 +36,9 @@ TIME_TABLE_FIELDS = {
     ("solid.disp", "ux"): "Prescribed X displacement",
     ("solid.disp", "uy"): "Prescribed Y displacement",
     ("solid.disp", "uz"): "Prescribed Z displacement",
+    ("solid.bodyload", "Fx"): "X body force density",
+    ("solid.bodyload", "Fy"): "Y body force density",
+    ("solid.bodyload", "Fz"): "Z body force density",
     ("solid.bload", "Fx"): "X traction",
     ("solid.bload", "Fy"): "Y traction",
     ("solid.bload", "Fz"): "Z traction",
@@ -354,6 +357,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         keys = ("c", "a", "f", "da", "bx", "by")
     if planar and kind == "ht.fluid":
         keys = ("ux", "uy")
+    if planar and kind == "solid.bodyload":
+        keys = ("Fx", "Fy")
     if planar and kind.startswith("spf."):
         keys = tuple(k for k in keys if k not in ("uz", "gz", "Fz"))
         if ke:
@@ -521,7 +526,8 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
 SOLID_ELECTRODE = ("cd.electrode", "cd.ies", "cd.egnd", "cd.encd", "cd.epot")
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
-PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.symmetry", "solid.roller", "solid.damp")
+PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.bodyload",
+                "solid.symmetry", "solid.roller", "solid.damp")
 SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
@@ -2311,7 +2317,7 @@ def expressions(node):
     if kind in PROPS and kind.startswith("spf.") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
         spec = descriptor(kind, variant_of(node), planar=True, ke=turbulent(node.ancestor("component")) and node.meta.get("ke_inputs"))
         return {p["key"]: node.get(p["key"]) for p in spec["fields"] if node.get(p["key"])}
-    if kind in ("solid.bload", "ht.fluid", "pde.cfeq", "tds.tp") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
+    if kind in ("solid.bload", "solid.bodyload", "ht.fluid", "pde.cfeq", "tds.tp") and node.ancestor("component").get("sdim") in ("2D", "2Daxi"):
         return {p["key"]: node.get(p["key"]) for p in descriptor(kind, variant_of(node), planar=True)["fields"]}
     return {k: node.get(k) for k in VARIANTS.get(kind, {}).get(variant_of(node), PROPS.get(kind, ()))}
 
@@ -3008,15 +3014,15 @@ def issues(state, model, refs=None):
             axis_symmetry = all(set(n.selection.entities) <= edges for n in solid.children
                                 if n.kind == "solid.symmetry" and n.enabled and n.meta.get("assignment"))
         if harmonic or transient:
-            excitation = {"solid.bload", "solid.disp"} if transient else {"solid.bload"}
+            excitation = {"solid.bload", "solid.bodyload", "solid.disp"} if transient else {"solid.bload"}
             allowed = {"solid.damp", "solid.fixed"} | excitation
             if axis_symmetry:
                 allowed.add("solid.symmetry")
             if expansion:
                 if {kind for kind in kinds if kind.startswith("solid.")} - allowed:
-                    problems.append("Use fixed supports, prescribed displacement or boundary loads with optional Rayleigh damping for transient thermal expansion.")
+                    problems.append("Use fixed supports, prescribed displacement or mechanical loads with optional Rayleigh damping for transient thermal expansion.")
             elif not excitation.intersection(kinds) or kinds - allowed - {"material"}:
-                problems.append("Use prescribed displacement or structural boundary loads with fixed supports and optional Rayleigh damping."
+                problems.append("Use prescribed displacement, boundary loads or body force with fixed supports and optional Rayleigh damping."
                                 if transient else
                                 "Use fixed constraints and boundary loads with optional Rayleigh damping for dynamic response.")
         if comp.get("sdim") == "2Daxi":
