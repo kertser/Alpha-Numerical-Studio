@@ -2679,8 +2679,9 @@ def issues(state, model, refs=None):
         from studio.core.geometry import active_pairs
 
         if ([p.kind for p in physics] != ["physics.ht"] or physics[0].child("ht.fluid")
-                or not study or not study.child("study.stationary")):
-            issue("Use stationary Heat Transfer in Solids for this paired assembly.", "unsupported-assembly", node=study)
+                or not study or not (study.child("study.stationary") or transient)):
+            issue("Use stationary or time-dependent Heat Transfer in Solids for this paired assembly.",
+                  "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
         contact_faces = {face for _, source, destination in contacts for face in source + destination}

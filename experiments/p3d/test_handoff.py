@@ -242,8 +242,8 @@ def test_three_layer_thermal_contacts(tmp_path):
         left, right = [next(number for number, face in faces.items()
                             if max(abs(face["bounds"][i]-x) for i in (0, 3)) < 1e-8)
                        for x in (0., .04)]
-        a.assign("ht.temperature", [left], T0="340[K]")
-        a.assign("ht.temperature", [right], T0="300[K]")
+        hot = a.assign("ht.temperature", [left], T0="340[K]")
+        cold = a.assign("ht.temperature", [right], T0="300[K]")
         info = a.science()
         assert not info["diagnostics"], info["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=info["component"])
@@ -268,6 +268,30 @@ def test_three_layer_thermal_contacts(tmp_path):
                 assert load == pytest.approx(expected, rel=1e-5)
                 net += load
             assert net == pytest.approx(0., abs=2e-9)
+
+        # Volumetric power and identical boundary ramps raise every point by 2 K/s.
+        # The heat flux and jumps therefore remain constant while both traces warm.
+        a.edit("change-study", study=info["study"], kind="time")
+        for name, initial, boundary, node in (("hotRamp", 340, left, hot), ("coldRamp", 300, right, cold)):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit="K", table=[dict(x="0[s]", y=f"{initial}[K]"), dict(x="2[s]", y=f"{initial+4}[K]")])
+            a.assign("ht.temperature", [boundary], node=node, T0=f"{name}(t)")
+        a.assign("ht.source", [domain["number"] for domain in domains], Q0="4e6[W/m^3]")
+        a.edit("configure-time", study=info["study"], interval="1[s]", outputs=2, substeps=2,
+               bdf="2", initial_temperature_run=job["run"])
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        timed = run_job(a, "compute", study=info["study"], mesh=mesh["run"])["result"]
+        assert timed["convergence"] == "converged" and timed["source"]["mesh_hash"] == source["mesh_hash"]
+        assert timed["initial_temperature"]["run"] == job["run"]
+        for frame in timed["series"]:
+            delta = 2 * frame["source"]["quantity"]["time_s"]
+            assert frame["values"]["volume_mean"] == pytest.approx(result["values"]["volume_mean"] + delta, abs=.001)
+            for row in frame["thermal_contacts"]:
+                before = contacts[row["label"]]
+                for field in ("source_K", "destination_K"):
+                    assert row[field] == pytest.approx(before[field] + delta, abs=.002)
+                assert row["heat_rate"] == pytest.approx(before["heat_rate"], rel=2e-4)
+            assert frame["thermal_reaction"]["outward_W"] == pytest.approx(0., abs=2e-4)
 
 
 def test_linear_elasticity_on_imported_step_domains(tmp_path):

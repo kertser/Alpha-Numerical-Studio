@@ -490,13 +490,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
         data, extra["volume_method"] = heat_values(sol, values)
-        if mesh.geometry.pairs:
-            verify_assembly_cells(sol)
-            if contacts := meta.get("thermal_contacts"):
-                extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
+    contacts = meta.get("thermal_contacts")
+    if mesh.geometry.pairs:
+        verify_assembly_cells(sol)
+        if contacts and not timed:
+            extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
     reaction_scope = None
     if "ht" in physics:
-        if science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
+        if contacts or science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
             # Dirichlet reactions use the union of the prescribed faces.
             faces = sorted({entity for node in model.component.child("physics.ht").children
                             if node.enabled and node.kind == "ht.temperature" and node.meta.get("assignment")
@@ -616,6 +617,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 }
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
+            if contacts:
+                entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if ring_basis:
                 flow = meridian.balance(sol, arrays["velocity"][1], arrays["pressure"][1], basis=ring_basis, labels=ring_labels)
                 if flow is not None:
@@ -683,8 +686,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                if "thermal_reaction" in entry:
-                    extra["thermal_reaction"] = entry["thermal_reaction"]
+                for key in ("thermal_reaction", "thermal_contacts"):
+                    if key in entry:
+                        extra[key] = entry[key]
                 if "boundary_impedance" in entry:
                     extra["boundary_impedance"] = entry["boundary_impedance"]
     else:
@@ -788,7 +792,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
                                    quantity=dict(quantity, study=step.kind.split(".")[1], frame=i, **entry["fields"][0]["axes"]))
         source = extra["series"][selected]["source"]
-    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"))
+    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"), transient=bool(timed))
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,
                 execution="completed", returncode=meta["returncode"], convergence=status,
                 criteria=criteria, diagnostics=meta["diagnostics"], environment=meta["computational_environment"],

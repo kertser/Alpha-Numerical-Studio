@@ -315,6 +315,7 @@ export type Job = {
     series?: (Dataset & {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
+      thermal_contacts?: ThermalContactReport[]
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
       electrode_motion?: {
@@ -4165,19 +4166,23 @@ function ThermalContacts({ contacts, run, revision, source, format }: {
   const [selected, select] = useState(contacts[0].pair)
   const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
   const multiple = contacts.length > 1
+  const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   function exportContacts() {
     const columns = ['run', 'revision', 'artifact_sha256', 'temperature_sha256', 'source',
       'destination', 'resistance_m2K_W', 'source_K', 'destination_K', 'temperature_jump_K',
-      'contact_measure', 'measure_unit', 'heat_flux_W_m2', 'heat_rate', 'rate_unit', ...(multiple ? ['pair', 'label'] : [])]
+      'contact_measure', 'measure_unit', 'heat_flux_W_m2', 'heat_rate', 'rate_unit', ...(time !== undefined ? ['time_s'] : []),
+      ...(multiple ? ['pair', 'label'] : [])]
     const rows = contacts.map(row => [run, revision, source.artifact, source.field_hash,
       row.source.join(' '), row.destination.join(' '), row.resistance_m2K_W, row.source_K, row.destination_K,
       row.source_K - row.destination_K, row.measure, row.rate_unit === 'W' ? 'm^2' : 'm', row.heat_flux_W_m2,
-      row.heat_rate, row.rate_unit, ...(multiple ? [row.pair, row.label ?? ''] : [])])
+      row.heat_rate, row.rate_unit, ...(time !== undefined ? [time] : []), ...(multiple ? [row.pair, row.label ?? ''] : [])])
     const csv = [columns, ...rows].map(row => (multiple ? row.map(csvCell) : row).join(',')).join(multiple ? '\r\n' : '\n')
-    const name = multiple ? `${run}-thermal-contacts.csv` : `${run}-${contact.pair}-thermal-contact.csv`
+    const frame = time === undefined ? run : `${run}-frame${source.quantity.frame + 1}`
+    const name = multiple ? `${frame}-thermal-contacts.csv` : `${frame}-${contact.pair}-thermal-contact.csv`
     download(new Blob([csv], { type: 'text/csv' }), name)
   }
   return <PropertySection title="Thermal contact">
+    {time !== undefined && <p>Time {format(time)} s</p>}
     {multiple && <EngineeringField label="Contact pair">
       <select value={contact.pair} onChange={event => select(event.target.value)}>
         {contacts.map(row => <option key={row.pair} value={row.pair}>{row.label ?? row.pair}</option>)}
