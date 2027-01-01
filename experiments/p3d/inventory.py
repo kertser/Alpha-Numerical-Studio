@@ -554,6 +554,22 @@ def record_conforming_openfoam_domains(rows):
                               "multiple fluids remain open.")
 
 
+def record_species_conversion(rows):
+    for key in ("node:physics.tds", "node:tds.reac", "feature:tds.reac", "node:study.time",
+                "node:results.derived"):
+        row = rows[key]
+        row["implementation"] += ["studio/engineering/native.py", "web/src/SpeciesConversion.tsx"]
+        row["scientific"] += (" and experiments/p3d/test_species.py::test_first_order_conversion_of_two_dissolved_species "
+                              "and test_stationary_spatial_species_conversion")
+        row["interaction"] += (" and experiments/p3d/design-review/species-conversion-input.png "
+                               "and species-conversion-result.png")
+        row["limitation"] += (" A single first-order reaction converts c into c2 at equal molar rates in a fixed planar "
+                              "or spatial domain. The native Galerkin sink and SUPG source use the same rate and the "
+                              "precursor field at the current step. Results supplies the integrated amounts, "
+                              "conversion rate and both field checksums. Moving domains, flow coupling and nonlinear "
+                              "reaction networks remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3322,6 +3338,7 @@ def inventory(main, extended, baseline):
     record_parallel_free_surface(ledger["rows"])
     record_hexahedral_volume(ledger["rows"])
     record_conforming_openfoam_domains(ledger["rows"])
+    record_species_conversion(ledger["rows"])
     return ledger
 
 

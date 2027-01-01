@@ -550,3 +550,120 @@ def test_annular_flux(tmp_path, scheme):
                 err = np.max(abs(sol.arrays(0)["concentration"]-(1+factor*np.log(x))))
                 print(scheme, kind, err, flush=True)
                 assert err < 1e-5
+
+
+def test_first_order_conversion_of_two_dissolved_species(tmp_path):
+    with Service.blank(tmp_path/'conversion') as service:
+        a = Author(service)
+        a.edit('component', dimension='2D')
+        a.insert('rectangle', w='20[mm]', h='10[mm]')
+        a.prepare()
+        a.interface('tds')
+        a.edit('interface', kind='tds', second_species=True)
+        a.interface('time')
+        a.edit('parameters', rows=[dict(name='c', expr='17[mol/m^3]')])
+        a.prepare()
+        first, second = (item['node'] for item in a.science()['species'])
+
+        def assign(owner, kind, fields, *, variant=None, numbers=()):
+            return a.edit('assign', kind=kind, build=a.shape['build'], species_interface=owner,
+                          fields=fields, variant=variant, numbers=list(numbers))
+
+        for owner, initial in ((first, 2.), (second, .4)):
+            assign(owner, 'tds.tp', dict(D='1e-5[m^2/s]', ux='0[m/s]', uy='0[m/s]'), variant='supg')
+            assign(owner, 'tds.init', dict(c0=f'{initial}[mol/m^3]'))
+        with pytest.raises(Error, match='species-conversion-requires-pair'):
+            assign(first, 'tds.reac', dict(k='0.8[1/s]'), variant='conversion', numbers=[1])
+        assign(second, 'tds.reac', dict(k='0.8[1/s]'), variant='conversion', numbers=[1])
+        a.size('2.5[mm]')
+        study = a.science()['study']
+        a.edit('configure-time', study=study, interval='250[ms]', outputs=4, substeps=10, bdf='2')
+        view = a.science()
+        assert [row['transport'] for row in view['species']] == ['galerkin', 'supg']
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        job = run_job(a, 'compute', study=study, mesh=mesh['run'])
+        result = job['result']
+        previous, current = 2., 2./1.02
+        times, expected = [], []
+        for step in range(2, 41):
+            previous, current = current, (4*current-previous)/(3+.04)
+            if step % 10 == 0:
+                times.append(step*.025)
+                expected.append(current)
+        report = result['species_conversion']
+        assert report['domain'] == 1 and report['amount_unit'] == 'mol/m'
+        assert report['rate_s_inv'] == .8
+        assert len(report['samples']) == 4
+        for index, (frame, time, precursor) in enumerate(zip(result['series'], times, expected, strict=True)):
+            assert frame['source']['quantity']['time_s'] == pytest.approx(time)
+            sample = report['samples'][index]
+            assert sample['time_s'] == pytest.approx(time)
+            assert sample['precursor'] == pytest.approx(.0002*precursor, abs=4e-11)
+            assert sample['total'] == pytest.approx(.00048, abs=4e-11)
+            assert sample['rate'] == pytest.approx(.8*sample['precursor'])
+            assert [sample['precursor_sha256'], sample['product_sha256']] == [row['hash'] for row in frame['fields']]
+            for field, value in zip(frame['fields'], (precursor, 2.4-precursor), strict=True):
+                spec = dict(run=job['run'], revision=job['revision'], artifact=result['source']['artifact'],
+                            mesh=field['mesh'], field=field['name'], checksum=field['hash'],
+                            name=field['name'], frame=index, derived=False)
+                profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=spec, count=3,
+                                 start_m=[.005, .005, 0], end_m=[.015, .005, 0]))
+                assert [point['value'] for point in profile['primary']['samples']] == pytest.approx([value]*3, abs=2e-7)
+        assert expected[-1] == pytest.approx(2*np.exp(-.8), abs=.0005)
+        archive_fields = [row['hash'] for row in result['fields']]
+        a.edit('disable', node=first)
+        assert any('Enable' in message for message in a.science()['diagnostics'])
+        assert not a.science().get('solve_scope')
+        a.edit('enable', node=first)
+        a.edit('remove-input', node=first)
+        assert not any(row['kind'] == 'tds.reac' for row in a.science()['rows'])
+        assert [row['hash'] for row in a.call('run', run=job['run'])['result']['fields']] == archive_fields
+
+
+def test_stationary_spatial_species_conversion(tmp_path):
+    with Service.blank(tmp_path/'conversion-3d') as service:
+        a = Author(service)
+        a.edit('component', dimension='3D')
+        a.insert('block', w='20[mm]', d='10[mm]', h='10[mm]')
+        a.prepare()
+        a.interface('tds')
+        a.edit('interface', kind='tds', second_species=True)
+        a.interface('stationary')
+        first, second = (item['node'] for item in a.science()['species'])
+        left, right = ([row['number'] for row in a.shape['entities']['boundary']
+                        if np.allclose([row['bounds'][0], row['bounds'][3]], x, atol=1e-8)]
+                       for x in (0., .02))
+        build = a.shape['build']
+        for owner, start, end in ((first, 2., .5), (second, .4, .1)):
+            a.edit('assign', kind='tds.tp', build=build, species_interface=owner, variant='supg',
+                   fields=dict(D='1e-5[m^2/s]', ux='0[m/s]', uy='0[m/s]', uz='0[m/s]'))
+            for boundary, concentration in ((left, start), (right, end)):
+                a.edit('assign', kind='tds.conc', build=build, species_interface=owner, numbers=boundary,
+                       fields=dict(c0=f'{concentration}[mol/m^3]'))
+        a.edit('assign', kind='tds.reac', build=build, species_interface=second, variant='conversion', numbers=[1],
+               fields=dict(k='.8[1/s]'))
+        a.size('1.5[mm]')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        job = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        result = job['result']
+        report = result['species_conversion']
+        assert report['amount_unit'] == 'mol'
+        sample, = report['samples']
+        assert sample['total'] == pytest.approx(3e-6, abs=1e-9)
+        records = []
+        for field in result['fields']:
+            address = dict(run=job['run'], revision=job['revision'], artifact=result['source']['artifact'],
+                           mesh=field['mesh'], field=field['name'], checksum=field['hash'], name=field['name'],
+                           derived=False)
+            profile = a.call('evaluate-analysis', spec=dict(kind='profile', source=address, count=11,
+                             start_m=[0., .005, .005], end_m=[.02, .005, .005]))
+            records.append([point['value'] for point in profile['primary']['samples']])
+        x = np.linspace(0., .02, 11)
+        scale = np.sqrt(.8/1e-5)
+        first_reference = (2*np.sinh(scale*(.02-x)) + .5*np.sinh(scale*x))/np.sinh(scale*.02)
+        total_reference = 2.4 - 90*x
+        np.testing.assert_allclose(records[0], first_reference, atol=.005, rtol=0)
+        np.testing.assert_allclose(np.sum(records, axis=0), total_reference, atol=.005, rtol=0)

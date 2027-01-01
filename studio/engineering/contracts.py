@@ -632,7 +632,7 @@ class Assignment(Record):
                      "forward", "backward", "net",
                      "exitance", "collimated", "Lambertian", "isotropic", "background", "domain_override", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "conjugate", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
-                     "traction", "force", "total", "pressure", "convective", "general",
+                     "traction", "force", "total", "pressure", "convective", "general", "conversion",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None

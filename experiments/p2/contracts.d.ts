@@ -605,6 +605,7 @@ export type Variant =
       | "pressure"
       | "convective"
       | "general"
+      | "conversion"
       | "w"
       | "thx"
       | "thy"

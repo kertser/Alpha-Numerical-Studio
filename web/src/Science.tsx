@@ -16,6 +16,7 @@ import { EngineeringField, PropertyEditor, PropertyFacts, PropertyHeader, Proper
 import { OutputProfiles } from './OutputProfiles'
 import { DomainMonitor, type History as DomainHistory } from './DomainMonitor'
 import { DomainFlow, type DomainFlowReport } from './DomainFlow'
+import { SpeciesConversion, type SpeciesConversionReport } from './SpeciesConversion'
 import { BoundaryHeatMonitor, BoundaryHeatSetup, type HeatMonitorArchive } from './BoundaryHeatMonitor'
 import { OutputSchedule, type Schedule } from './OutputSchedule'
 import { InletTurbulenceEditor, inletDraft, inletInput } from './InletTurbulence'
@@ -142,7 +143,7 @@ const studyLabels: Record<StudyAlternative['kind'], string> = {
 
 export type Info = {
   add_second_species?: boolean
-  species?: { node: string; label: string; symbol: string }[]
+  species?: { node: string; label: string; symbol: string; transport?: string }[]
   fluid_domains?: number[]
   fluid_boundaries?: number[]
   solve_scope?: SolveScope
@@ -435,6 +436,7 @@ export type Job = {
     }
     heat_schedules?: SubmittedSchedule[]
     species_schedules?: SubmittedSchedule[]
+    species_conversion?: SpeciesConversionReport
     load_schedules?: SubmittedSchedule[]
     energy_J?: number
     energy_J_per_m?: number
@@ -1074,7 +1076,7 @@ export function Science({
     if (spec.kind === 'spf.inlet') setInlet(inletDraft(row?.inlet_turbulence))
     if (spec.kind === 'cd.er')
       setElectrodeId(row?.electrode || (surfaces.length === 1 ? surfaces[0].node : ''))
-    const requested = row?.variant ?? (spec.kind === 'optics.medium' &&
+    const requested = row?.variant ?? (spec.kind === 'tds.tp' ? contextSpecies?.transport : undefined) ?? (spec.kind === 'optics.medium' &&
       (domains?.length || reviewed && level === 'domain' && picked.length) ? 'domain_override' : undefined)
     const variant = spec.variants?.find((v) => v.key === requested)
     if (variant) spec = { ...spec, variant: variant.key, fields: variant.fields,
@@ -1630,6 +1632,7 @@ export function Science({
   if (result) {
     if (result.statistics) resultLinks.push([resultAnchor + '-fields', 'Fields & probes'])
     if (result.foam || result.values) resultLinks.push([resultAnchor + '-values', 'Derived values'])
+    if (result.species_conversion) resultLinks.push([resultAnchor + '-conversion', 'Species conversion'])
     if (result.optical || result.dose) resultLinks.push([resultAnchor + '-reports', 'Reports'])
     resultLinks.push([resultAnchor + '-export', 'Export'])
   }
@@ -1898,7 +1901,7 @@ export function Science({
             {form || def ? (
               <>
                 <div className="row">
-                  <h3>{spec?.kind === 'tds.reac' && info.species ? 'Volumetric source' : spec?.title || 'Definition'}</h3>
+                  <h3>{spec?.title || 'Definition'}</h3>
                   <button style={{ marginLeft: 'auto' }} aria-label="Close editor" onClick={cancel}>
                     ×
                   </button>
@@ -1915,7 +1918,9 @@ export function Science({
                     }}>
                       <option value="">Select a species</option>
                       {info.species.map((item) => (
-                        <option key={item.node} value={item.node}>{item.symbol} · {item.label}</option>
+                        <option key={item.node} value={item.node}
+                          disabled={spec.kind === 'tds.reac' && spec.variant === 'conversion' && item.symbol !== 'c2'}>
+                          {item.symbol} · {item.label}</option>
                       ))}
                     </select>
                   </EngineeringField>
@@ -1983,7 +1988,8 @@ export function Science({
                       }}
                     >
                       {spec.variants.map((v) => (
-                        <option key={v.key} value={v.key}>
+                        <option key={v.key} value={v.key} disabled={v.key === 'conversion' &&
+                          !info.species?.some(item => item.symbol === 'c2' && item.node === speciesId)}>
                           {v.label}
                         </option>
                       ))}
@@ -2163,7 +2169,9 @@ export function Science({
                   </p>
                 )}
                 {spec?.kind === 'tds.reac' && info.species && (
-                  <p>Enter a volumetric source for this species and set the first-order rate constant to zero.</p>
+                  <p>{spec.variant === 'conversion'
+                    ? 'The selected domain consumes c at rate kc and produces c2 at the same molar rate. Study uses Galerkin to solve c before c2.'
+                    : 'Enter a volumetric source with a zero rate constant. To convert c to c2, select c2 and choose First-order conversion.'}</p>
                 )}
                 {spec?.kind.endsWith('.init') && (
                   <p>All domains · {['ec.init', 'es.init'].includes(spec.kind)
@@ -3778,6 +3786,8 @@ export function Science({
                     )}
                     <SubmittedSchedules title="Submitted species schedules" kind="species" schedules={result.species_schedules}
                       artifact={result.source?.artifact} format={format} />
+                    {result.species_conversion && result.source && <SpeciesConversion report={result.species_conversion}
+                      source={result.source} anchor={resultAnchor + '-conversion'} frame={frame} show={showSample} />}
                     <SubmittedSchedules title={result.load_schedules?.some(schedule => schedule.unit === 'm')
                       ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
                       artifact={result.source?.artifact} format={format} />

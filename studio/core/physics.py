@@ -2226,12 +2226,25 @@ def instance_variable(ph) -> tuple[str, str] | None:
     return sym, (tds_var(ph) if pd.id == "tds" else sym)
 
 
+def tds_conversions(ph):
+    """Enabled conversion features authored on the receiving species."""
+    return [node for node in ph.children if node.enabled and node.kind == "tds.reac"
+            and node.get("type", "general") == "conversion"]
+
+
+def tds_consumed_by_conversion(ph):
+    return ph.get("species", "c") == "c" and any(
+        tds_conversions(other) for other in ph.parent.children
+        if other is not ph and other.enabled and other.kind == "physics.tds")
+
+
 def tds_stabilized(ph) -> bool:
     """True when a Transport of Diluted Species interface runs Elmer's AdvectionDiffusion with SUPG (streamline
     diffusion) rather than the Galerkin ModelPDE.  AdvectionDiffusion has no linear reaction term: an interface with
     a first-order rate constant stays Galerkin."""
-    return bool(ph is not None and ph.get("stab", False)) and not any(
-        f.kind == "tds.reac" and f.enabled and str(f.get("k", "0")).strip() not in ("", "0") for f in ph.children)
+    return bool(ph is not None and ph.get("stab", False)) and not tds_consumed_by_conversion(ph) and not any(
+        f.kind == "tds.reac" and f.enabled and f.get("type", "general") == "general"
+        and str(f.get("k", "0")).strip() not in ("", "0") for f in ph.children)
 
 
 def _tds_velocity(n, ctx):
@@ -2334,13 +2347,42 @@ FEATURES["tds.tp.eq"] = Feature("tds.tp", "equation", _tds_tp_eq)
 feature("tds.init", "Initial Values", "init", "initial_values", "domain", "ic",
         lambda n, ctx, d: {tds_var(n.parent): ctx.value(n.get("c0"))}, default=True,
         props=[Prop("c0", "Concentration:", default="0", unit="mol/m^3", section="Initial Values", symbol="c")])
-feature("tds.reac", "Reactions", "reac", "feature_domain", "domain", "bodyforce",
-        lambda n, ctx, d: {_tds_key(n, "Field Source", "* Diffusion Source"): _species_coefficient(n, ctx, n.get("R0"))},
-        props=[Prop("k", "First-order rate constant:", default="0", unit="1/s", section="Reaction Rates", symbol="k"),
+def _tds_reaction_source(node, ctx, domain):
+    if node.get("type", "general") != "conversion":
+        return {_tds_key(node, "Field Source", "* Diffusion Source"): _species_coefficient(node, ctx, node.get("R0"))}
+
+    from .sif import SifError, SifValue
+
+    precursor = next((ph for ph in ctx.active if ph.kind == "physics.tds" and ph.get("species", "c") == "c"), None)
+    if precursor is None or tds_stabilized(precursor) or not tds_stabilized(node.parent):
+        raise SifError("First-order conversion requires a Galerkin precursor and a SUPG receiving species in the same step.")
+    rate = ctx.value(node.get("k"))
+    if rate.depends or not rate.text.startswith("Real "):
+        raise SifError("First-order conversion needs a constant rate.")
+    name = tds_var(precursor)
+    source = SifValue(f'Variable {name}\n    Real MATC "{rate.text.removeprefix("Real ")}*tx"', (name,))
+    ctx._mark_dep(source.depends)
+    return {f"{tds_var(node.parent)} Diffusion Source": source}
+
+
+feature("tds.reac", "Reactions", "reac", "feature_domain", "domain", "bodyforce", _tds_reaction_source,
+        props=[Prop("type", "Reaction:", "choice", "general",
+                    choices=[("general", "Local reaction and source"), ("conversion", "First-order conversion · c to c2")]),
+               Prop("k", "First-order rate constant:", default="0", unit="1/s", section="Reaction Rates", symbol="k"),
                Prop("R0", "Reaction rate (source):", default="0", unit="mol/(m^3*s)", section="Reaction Rates", symbol="R₀")],
         equation=r"$R = -k\,c + R_0$")
-FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", lambda n, ctx, d: {"Reaction Coefficient": _species_coefficient(n, ctx, n.get("k", "0"))}
-                                   if str(n.get("k", "0")).strip() not in ("", "0") else {})
+def _tds_reaction_material(node, ctx, domain):
+    rate = node.get("k", "0")
+    if str(rate).strip() in ("", "0"):
+        return {}
+    # The two species share the material card. Only the Galerkin precursor
+    # reads this reaction coefficient. Its meridional weak form needs r.
+    coefficient = (_pde_weighted(ctx, rate) if node.get("type", "general") == "conversion"
+                   else _species_coefficient(node, ctx, rate))
+    return {"Reaction Coefficient": coefficient}
+
+
+FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", _tds_reaction_material)
 feature("tds.nf", "No Flux", "nflx", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\mathbf{J} = 0$")
 feature("tds.conc", "Concentration", "conc", "feature_boundary", "boundary", "bc",
@@ -2402,7 +2444,7 @@ def _tds_solvers(ph, ctx):
     else:
         s = {"Equation": f"Diluted Species{sp}", "Procedure": ("ModelPDE", "AdvDiffSolver"), "Variable": var,
              "Calculate Loads": True}        # reaction loads: the exactly conservative flux through fixed-c boundaries
-        if ph.get("stab", False):
+        if ph.get("stab", False) and not tds_consumed_by_conversion(ph):
             ctx.warnings.append(f"{ph.label}: a first-order reaction rate constant; the species transport is solved "
                                 "without streamline diffusion")
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))

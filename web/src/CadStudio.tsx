@@ -2182,7 +2182,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     id: 'input-' + s.kind,
     group: areaOf(s.kind),
     title: s.kind === 'material' ? 'Assign material…' : s.kind === 'mesh.size' ? 'Global size' :
-      s.kind === 'tds.reac' && info?.species ? 'Volumetric source' : s.title,
+      s.title,
     Icon: symbol(s.kind),
     off: locked,
     run: () => {

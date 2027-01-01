@@ -15,6 +15,7 @@ from studio.core import acoustics, optical_library, physics, quantity_units
 from studio.core import builder, materials, units
 from studio.core.geometry import MESH_NEUTRAL_SELECTIONS
 from studio.core.model import node_type
+from studio.core.physics import tds_consumed_by_conversion, tds_conversions
 
 from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
@@ -111,6 +112,7 @@ VARIANTS = {
     "tds.tp": {"supg": PROPS["tds.tp"], "galerkin": PROPS["tds.tp"],
                "flow_supg": ("D",), "flow_galerkin": ("D",), "migration": ("D", "z", "Tm")},
     "tds.esc": {"faraday": PROPS["tds.esc"], "nernst": ("nel", "cb")},
+    "tds.reac": {"general": PROPS["tds.reac"], "conversion": ("k",)},
     "tds.flux": {"general": ("N0",), "mt": ("kc", "cb")},
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
@@ -196,7 +198,7 @@ def variant_of(node):
     if node.kind == "tds.tp":
         if node.get("mig"):
             return "migration"
-        scheme = "supg" if node.parent.get("stab", False) else "galerkin"
+        scheme = "supg" if node.parent.get("stab", False) and not tds_consumed_by_conversion(node.parent) else "galerkin"
         return ("flow_" if node.get("usrc") == "spf" else "") + scheme
     if node.kind == "spf.inlet" and node.get("type", "velocity") == "velocity":
         return node.get("spec", "normal")
@@ -1062,6 +1064,11 @@ def dissolved_species(model):
     return [n for n in builder.physics_nodes(model) if n.kind == "physics.tds"]
 
 
+def supports_species_conversion(model):
+    return (model.component.get("sdim") in ("2D", "3D") and
+            [ph.kind for ph in builder.physics_nodes(model)] == ["physics.tds", "physics.tds"])
+
+
 def supports_shared_species_flow(model):
     dimension = model.component.get("sdim")
     return dimension in ("2D", "2Daxi", "3D") and not (foam_study(model) or turbulent(model.component)
@@ -1556,6 +1563,8 @@ def assign(state, model, scope, change, node):
         ph = (species_owner(model, state["ids"], change.species_interface, node)
               if kind.startswith("tds.") else comp.child("physics."+kind.split(".")[0]))
         require(ph, "missing-interface")
+        if kind == "tds.reac" and variant == "conversion":
+            require(supports_species_conversion(model) and ph.get("species") == "c2", "species-conversion-requires-pair")
         if kind == "optics.medium":
             scope_kind = variant or "background"
             require(not node or variant_of(node) == scope_kind, "optical-medium-scope")
@@ -1768,6 +1777,9 @@ def physics_lifecycle(model, node):
         effects.append(f"Retain {survivor} and its assignments.")
     if species_pair and node.kind == "physics.tds" and node.get("species", "c") == "c":
         effects.append("Use c for the remaining species in future studies. Saved solutions keep their original fields.")
+        if any(reaction.get("type") == "conversion" for ph in interfaces if ph is not node
+               for reaction in ph.children if reaction.kind == "tds.reac"):
+            effects.append("Remove the conversion that consumes the first species.")
     if transport and node.kind == "physics.spf" and any(
             ph.child("tds.tp").get("usrc") == "spf" for ph in dissolved_species(model)):
         effects.append("Keep diffusivity. Set a prescribed velocity in each affected Transport Properties editor.")
@@ -1842,6 +1854,9 @@ def remove_physics(model, node, *, projected=False):
         component.child("mesh").props["order"] = "2"
     if not projected and node.kind == "physics.tds" and node.get("species", "c") == "c":
         if survivor := component.child("physics.tds"):
+            for reaction in list(survivor.children):
+                if reaction.kind == "tds.reac" and reaction.get("type") == "conversion":
+                    survivor.remove(reaction)
             survivor.props["species"] = "c"
     return component
 
@@ -1860,7 +1875,8 @@ def independent_physics(model, omitted):
         if "time" not in study_options([active.kind[8:]], dimension) or (
                 active.kind == "physics.spf" and dimension == "2D"):
             return None
-    if active.kind == "physics.tds" and active.child("tds.tp").get("usrc") == "spf":
+    if active.kind == "physics.tds" and (active.child("tds.tp").get("usrc") == "spf"
+                                         or tds_conversions(active)):
         return None
     if omitted.kind == "physics.spf" and linear_mesh(model.component):
         return None
@@ -2447,7 +2463,10 @@ def evaluate(model):
                     require(val >= 0, "range", field=k)
             elif kind == "solid.damp" or (kind, k) in {("tds.init", "c0"), ("tds.conc", "c0"),
                                                        ("tds.reac", "k"), ("tds.flux", "cb")}:
-                require(val >= 0, "range", field=k)
+                if kind == "tds.reac" and variant_of(n) == "conversion":
+                    require(val > 0, "nonpositive", field=k)
+                else:
+                    require(val >= 0, "range", field=k)
             elif kind == "acpr.swr" and k == "p0":
                 require(val > 0, "nonpositive", field=k)
             elif kind == "tds.tp" and k == "z":
@@ -3306,6 +3325,10 @@ def issues(state, model, refs=None):
         time = study.child("study.time") if study else None
         end = time.meta["seconds"] * time.meta["outputs"] if time else None
         scheme = "flow_supg" if flow else "supg"
+        conversions = [node for ph in species for node in tds_conversions(ph)]
+        if conversions and (not supports_species_conversion(model) or len(conversions) != 1):
+            issue("Use one conversion in a fixed planar or spatial model with two dissolved species.",
+                  "species-conversion-scope", node=conversions[0])
         if flow and not supports_shared_species_flow(model):
             issue("Use Elmer laminar or Stokes flow on a fixed mesh to transport both species.",
                   "independent-species-flow", node=flow)
@@ -3314,13 +3337,18 @@ def issues(state, model, refs=None):
             active_inputs = [n for n in ph.children if n.enabled and n.meta.get("assignment")]
             unsupported = next((n for n in active_inputs if n.kind not in ("tds.conc", "tds.flux", "tds.sym", "tds.reac")
                                 or n.kind == "tds.flux" and variant_of(n) != "general"
-                                or n.kind == "tds.reac" and facts[n.tag]["k"]["si"]), None)
+                                or n.kind == "tds.reac" and variant_of(n) != "conversion" and facts[n.tag]["k"]["si"]), None)
             if unsupported:
                 issue(f"{ph.label} supports prescribed concentration, inward flux, symmetry and a source with zero reaction rate constant.",
                       "independent-species-input", node=unsupported)
-            if not transport.meta.get("configured") or variant_of(transport) != scheme:
+            if conversions and ph is conversions[0].parent and any(
+                    n.kind == "tds.reac" and n is not conversions[0] for n in active_inputs):
+                issue("Keep one reaction on the receiving species while conversion is active.",
+                      "species-conversion-source-conflict", node=conversions[0])
+            expected = "galerkin" if tds_consumed_by_conversion(ph) else scheme
+            if not transport.meta.get("configured") or variant_of(transport) != expected:
                 velocity = "the computed flow" if flow else "a prescribed velocity"
-                issue(f"Set diffusivity and {velocity} with SUPG for {ph.label}.",
+                issue(f"Set the diffusivity and {velocity} for {ph.label}.",
                       "independent-species-diffusion", node=transport, field="D")
             if not time and not any(n.kind == "tds.conc" for n in active_inputs):
                 issue(f"Prescribe an exterior concentration for {ph.label}.",
@@ -3704,8 +3732,8 @@ def inspect(state, model, db, revision):
     comp = model.component if model.components() else None
     species = dissolved_species(model)
     if len(species) == 2:
-        view["species"] = [dict(node=ids[ph.tag], label=modeling.displayed_label(ph), symbol=ph.get("species", "c"))
-                           for ph in species]
+        view["species"] = [dict(node=ids[ph.tag], label=modeling.displayed_label(ph), symbol=ph.get("species", "c"),
+                                transport=variant_of(ph.child("tds.tp"))) for ph in species]
     view["add_second_species"] = can_add_second_species(model)
     from . import sweeps
     if sweeps.supported(model):
@@ -4061,6 +4089,8 @@ def inspect(state, model, db, revision):
     for item in specs:
         if item.get("level") or item["kind"] == "local.size":
             item["assignment_group"] = assignment_group(item["kind"])
+        if item["kind"] == "tds.reac" and not supports_species_conversion(model):
+            item.pop("variants", None)
         if item["kind"] == "tds.tp":
             item["variants"] = [v for v in item["variants"]
                                 if ("spf" in interfaces or not v["key"].startswith("flow_"))
@@ -4071,7 +4101,10 @@ def inspect(state, model, db, revision):
             if len(species) == 2:
                 scheme = "flow_supg" if "spf" in interfaces else "supg"
                 selected, = (v for v in item["variants"] if v["key"] == scheme)
-                item.update(variant=scheme, fields=selected["fields"], variants=[selected])
+                effective = {scheme, *(variant_of(ph.child("tds.tp")) for ph in species
+                                       if tds_consumed_by_conversion(ph))}
+                item.update(variant=scheme, fields=selected["fields"],
+                            variants=[v for v in item["variants"] if v["key"] in effective])
         if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
                               and ("acpr" in interfaces or p["key"] not in ("c", "sound_damping"))]

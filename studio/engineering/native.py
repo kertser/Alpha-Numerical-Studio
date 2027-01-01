@@ -400,6 +400,16 @@ def circuit_results(model, sol, frame=0):
     return entries
 
 
+def conversion_sample(sol, arrays, rate, weights, frame=None):
+    first, second = [arrays[fields.SPECIES_FIELDS[name]] for name in ("c", "c2")]
+    amounts = [float(np.dot(weights, values)) if weights is not None else sol._integrate_values(values)
+               for _, values in (first, second)]
+    require(np.isfinite(amounts).all(), "invalid-species-conversion")
+    return dict(precursor=amounts[0], product=amounts[1], total=sum(amounts), rate=rate*amounts[0],
+                precursor_sha256=first[0]["hash"], product_sha256=second[0]["hash"],
+                **({"time_s": frame} if frame is not None else {}))
+
+
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
     route = formulations.route(model)
@@ -611,6 +621,24 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         fluid_domain = meridian.fluid_domain(sol)
         section_density = fields.material_constant(deck, "Density", domain=fluid_domain)
         section_capacity = fields.material_constant(deck, "Heat Capacity", domain=fluid_domain) if "ht" in physics else None
+    from studio.core.physics import tds_conversions
+
+    conversions = [reaction for ph in science.dissolved_species(model) for reaction in tds_conversions(ph)]
+    conversion, conversion_weights = None, None
+    if conversions:
+        from .quadrature import nodal_weights
+
+        reaction, = conversions
+        rate = intent["inputs"][reaction.tag]["k"]["si"]
+        domain_id, = reaction.selection.entities
+        require(set(sol.topo.bulk) == {domain_id}, "invalid-species-conversion")
+        basis = nodal_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[domain_id], False)
+        if basis is not None:
+            conversion_weights, measure = basis
+            require(np.isfinite(measure) and measure > 0, "invalid-species-conversion")
+        conversion = dict(domain=domain_id, rate_s_inv=rate, samples=[],
+                          amount_unit="mol/m" if sol.sdim == 2 else "mol")
+        extra["species_conversion"] = conversion
     quantity = evidence.FIELD
     if step:
         names = ("plate_mode" if route == "plate" else "mode_shape",) if modal else ("displacement_phasor",) if harmonic and route == "solid" else names
@@ -659,6 +687,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             bind_results(model, sol, mesh.geometry)
         for i in range(len(sol.frames)):
             arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True) for k in names}
+            if conversion:
+                conversion["samples"].append(conversion_sample(sol, arrays, conversion["rate_s_inv"],
+                                                                conversion_weights, sol.frames[i].value))
             record, array = arrays[primary]
             scalar = np.hypot.reduce(array, axis=1) if record["components"] else array
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
@@ -768,6 +799,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     else:
         arrays = {name: fields.field_record(sol, name, intent["component"], with_array=True) for name in names}
         descriptors = [record for record, _ in arrays.values()]
+        if conversion:
+            conversion["samples"].append(conversion_sample(sol, arrays, conversion["rate_s_inv"], conversion_weights))
         extra["statistics"] = {k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()}
         if "solid" in physics and sol.sdim == 3 and not model.component.child("physics.solid").get("nlgeom"):
             from .traction import support_reactions
