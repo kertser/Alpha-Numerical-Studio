@@ -1544,6 +1544,12 @@ def record_transient_thermoelasticity(rows):
         row["limitation"] += (" Time-dependent small-strain 3D thermoelasticity solves heat first, then advances Bossak "
                               "structural dynamics. Conforming STEP and fixed supports are supported. The archive retains "
                               "temperature, stress and displacement at each saved time.")
+        if key != "node:geom.import":
+            row["scientific"] += " and experiments/p3d/test_expansion.py::test_transient_thermoelastic_section"
+            row["interaction"] += (" and experiments/p3d/design-review/thermal-stress-plane-strain.png"
+                                   " and experiments/p3d/design-review/thermal-stress-axisymmetric.png")
+            row["limitation"] += (" The same heat-first time stepping supports plane stress, plane strain and axisymmetry "
+                                  "on single-domain sections. Frame changes retain the selected physical stress component.")
 
 
 def record_support_moments(rows):

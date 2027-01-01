@@ -1127,12 +1127,13 @@ def series_catalogue(result, blob, seal):
                               layout=layout, hash=digest(values.astype("<f8").tobytes()))
                 add_projected(scope_thermal_field(sol, record), values)
             if sol.kind == "study.time" and "solid" in sol.physics_kinds:
-                native = sol.arrays(index)
                 for record in entry["fields"]:
-                    if record["name"] in ("stress", "displacement") and record["layout"] == "native":
+                    if record["name"] in ("stress", "displacement"):
                         require(all(record[key] == base[key] for key in ("frame", "mesh", "native", "axes")),
                                 "field-mismatch")
-                        add_projected(record, native[record["name"]])
+                        observed, values = field_record(sol, record["name"], record["component"], index, with_array=True)
+                        require(observed == record, "field-mismatch")
+                        add_projected(record, values)
             extras.append(records)
     packed = encode(extras)
     with _vector_lock:

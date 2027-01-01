@@ -966,7 +966,7 @@ def transient_pair(interfaces, dimension):
     if interfaces == ("tds", "tds"):
         return dimension in ("2D", "2Daxi", "3D")
     pair = set(interfaces)
-    return pair in ({"ec", "ht"}, {"spf", "ht"}, {"spf", "tds"}) or dimension == "3D" and pair == {"solid", "ht"}
+    return pair in ({"ec", "ht"}, {"spf", "ht"}, {"spf", "tds"}, {"solid", "ht"})
 
 
 def monitor_field(model, *, boundary_heat=False):
@@ -3776,9 +3776,7 @@ def inspect(state, model, db, revision):
         if planar and timed and interfaces == ["tds"] and supports_shared_species_flow(model):
             available += ("spf",)
         if timed and interfaces == ["ht"] and not comp.child("physics.ht").child("ht.fluid"):
-            available += ("ec", "spf")
-            if comp.get("sdim") == "3D":
-                available += ("solid",)
+            available += ("ec", "spf", "solid")
         if timed and interfaces == ["solid"] and comp.get("sdim") == "3D" and not finite:
             available += ("ht",)
         if timed and interfaces == ["spf"] and not (turbulent(comp) or foam_study(model)):
@@ -3892,7 +3890,7 @@ def inspect(state, model, db, revision):
                 entry.update(backend="Elmer", studies=["stationary", "time"])
                 if entry["kind"] == "spf":
                     entry.update(description="Computed heat convection with laminar or Stokes flow.")
-    if comp and comp.get("sdim") == "3D" and set(interfaces) == {"solid", "ht"}:
+    if set(interfaces) == {"solid", "ht"}:
         for entry in view["physics"]:
             if entry["kind"] in ("solid", "ht", "mp.te"):
                 entry.update(studies=["stationary", "time"])

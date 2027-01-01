@@ -831,6 +831,7 @@ export function Science({
         : 'Gmsh · quadratic triangles'
   const axial = dimensions[0] === '2Daxi'
   const planar = axial || dimensions[0] === '2D'
+  const structuralTime = info.route === 'solid'
   const [electrodeId, setElectrodeId] = useState('')
   const [speciesId, setSpeciesId] = useState('')
   const surfaces = (info.rows || []).filter(
@@ -3195,7 +3196,7 @@ export function Science({
                         substeps: Number(data.get('substeps')),
                       }
                       void commit(
-                        info.kinematics
+                        structuralTime
                           ? {
                               op: 'configure-dynamics',
                               ...grid,
@@ -3248,7 +3249,7 @@ export function Science({
                       <OutputProfiles interval={info.time.interval} frames={info.time.outputs}
                         substeps={info.time.substeps} moving={!!info.time.integrator} enabled={!!info.time.monitor_field} />
                       {info.time.heat_monitors && <BoundaryHeatSetup choices={info.time.heat_monitors} repair={info.time.heat_monitor_repair} />}
-                      {info.kinematics ? (
+                      {structuralTime ? (
                         <>
                           <p>Bossak integration · zero initial displacement and velocity</p>
                           <label>
@@ -3311,7 +3312,7 @@ export function Science({
                         Limit ·{' '}
                         {info.time.integrator
                           ? '128 requested substeps and 512 stationary solves'
-                          : (info.kinematics ? 600 : 512) + ' internal steps'}
+                          : (structuralTime ? 600 : 512) + ' internal steps'}
                       </p>
                       <button type="submit">Apply time settings</button>
                     </fieldset>

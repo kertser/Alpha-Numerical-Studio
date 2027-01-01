@@ -252,3 +252,54 @@ def test_uniform_heating(tmp_path, case):
         factor = 1.25 if case == "plane-strain" else 1.
         for i, axis in enumerate("xy", 1):
             assert stats["displacement"][axis]["maximum"] == pytest.approx(i*1e-6*factor, rel=1e-6)
+
+
+@pytest.mark.parametrize('kinematics', ('plane-stress', 'plane-strain', 'axisymmetric'))
+def test_transient_thermoelastic_section(tmp_path, kinematics):
+    axial = kinematics == 'axisymmetric'
+    with Service.blank(tmp_path / kinematics) as service:
+        a = Author(service)
+        a.edit('component', dimension='2Daxi' if axial else '2D')
+        a.insert('rectangle', w='10[mm]', h='20[mm]')
+        a.prepare()
+        a.interface('ht')
+        if axial:
+            a.interface('time')
+            assert any(row['kind'] == 'solid' and row['admitted'] for row in a.science()['physics'])
+        a.interface('solid')
+        if kinematics == 'plane-stress':
+            a.edit('configure-solid', kinematics=kinematics)
+        a.interface('mp.te')
+        if not axial:
+            a.interface('stationary')
+            a.edit('change-study', study=a.science()['study'], kind='time')
+        a.assign('mp.te', Tref='300[K]')
+        a.assign('material', [1], E='200[GPa]', nu='.25', rho='8000[kg/m^3]', k='20[W/(m*K)]',
+                 Cp='500[J/(kg*K)]', alpha='1e-5[1/K]')
+        a.assign('ht.init', T0='300[K]')
+        a.assign('ht.source', [1], Q0='8e6[W/m^3]')
+        a.assign('solid.fixed', [edge['number'] for edge in a.shape['entities']['boundary']])
+        a.size('2[mm]')
+        study = a.science()['study']
+        a.edit('configure-time', study=study, interval='.5[s]', outputs=3, substeps=2, bdf='2')
+        info = a.science()
+        assert not info['diagnostics'], info['diagnostics']
+        assert info['time']['bdf'] == '2' and 'sine_frequency' not in info['time']
+        mesh = run_job(a, 'generate-mesh', component=info['component'])['run']
+        result = run_job(a, 'compute', study=study, mesh=mesh)['result']
+        assert result['convergence'] == 'converged'
+        stress_names = ('Radial', 'Axial', 'Hoop', 'Radial–axial shear') if axial else ('xx', 'yy', 'zz', 'xy')
+        for step, frame in enumerate(result['series'], 1):
+            stats = frame['statistics']
+            assert frame['source']['quantity']['time_s'] == .5*step
+            assert frame['values']['volume_mean'] == pytest.approx(300+step, abs=1e-8)
+            normal = -2e6*step/(.75 if kinematics == 'plane-stress' else .5)
+            for key in ('minimum', 'maximum'):
+                for axis in ('x', 'y'):
+                    assert stats['displacement'][axis][key] == pytest.approx(0, abs=1e-11)
+                for axis in stress_names:
+                    zero = axis == stress_names[-1] or axis == 'zz' and kinematics == 'plane-stress'
+                    expected = 0 if zero else normal
+                    assert stats['stress'][axis][key] == pytest.approx(expected, abs=5.)
+                    assert frame['projections']['stress'][axis][key] == stats['stress'][axis][key]
+        print(kinematics, result['series'][-1]['statistics']['stress'])
