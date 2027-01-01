@@ -204,6 +204,10 @@ Revision `fe6ab0af01ed28abc6f1a8ca609c39bb98507cfb` includes parallel free-surfa
 
 Draft candidate `2336d6d5849dc981a974e16c9a0020a607cc1e3b` adds conforming 3D OpenFOAM fluid domains with native interface balance, Elmer species conversion and the editable diffusion-cell lesson. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53196869466) and the [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53196861139) use that exact revision. Both passed. The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53198339281) completed verification and reached owner approval for the exact draft head.
 
+After approval by `kertser`, the [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53198339281) published [signed Preview 2336d6d](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-2336d6d5849dc981a974e16c9a0020a607cc1e3b). Canonical timestamp `53198339281001` expires at `2027-01-08T21:31:21Z`. The manifest, snapshot and targets match the exact approved revision and all four package identities.
+
+The next reviewable block includes saved native conforming-domain flow histories, layered scalar PDE coefficients and transient diffusive flux histories, independent scalar PDE time tables, native monopole acoustics with complex power and saved spectra, the vented source-cavity lesson, and conversion on fixed meridians and with computed Elmer flow. The local finite-deformation section experiments follow this candidate.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
