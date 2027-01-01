@@ -162,11 +162,11 @@ def validate_enclosure(mesh, surfaces):
         require(inside is not None and inside.all(), "radiation-open-enclosure")
 
 
-def enclosure_summary(sol, surfaces, inputs):
+def enclosure_summary(sol, surfaces, inputs, frame=0):
     from . import quadrature
 
     xyz = sol.topo.nodes*sol.scale
-    temperature = sol.evaluate("T", 0)
+    temperature = sol.evaluate("T", frame)
     rows = []
     for node in surfaces:
         ids = sorted(node.selection.resolve(sol.topo.bnd))
@@ -209,7 +209,7 @@ def reaction_history(spec, result, blob):
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     with fields.solution_archive(blob, anchor) as sol:
         require(sol.kind == "study.time" and sol.sdim == 3 and not sol.moving and not sol.meta.get("axi")
-                and set(sol.meta.get("physics", ())) == {"ht", "spf"} and len(sol.frames) == len(times)
+                and "ht" in sol.meta.get("physics", ()) and len(sol.frames) == len(times)
                 and set(faces) <= sol.topo.bnd.keys(), "heat-reaction-history-mismatch")
         mask = sol._node_mask("boundary", faces)
         require(mask.any(), "heat-reaction-history-mismatch")

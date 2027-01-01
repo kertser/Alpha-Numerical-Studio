@@ -1382,12 +1382,14 @@ def record_layered_joule(rows):
 
 
 def record_radiation_enclosure(rows):
-    source = "experiments/p3d/test_convection.py::test_closed_radiation_enclosure"
-    views = "experiments/p3d/design-review/closed-radiation-enclosure.png and vacuum-capsule-gallery.png"
-    scope = ("Stationary 3D diffuse-gray exchange in one closed enclosure uses Elmer HeatSolveVec on a linear "
-             "tetrahedral mesh. The native mesh check verifies closed radiating shells. Results archives the "
-             "surface means and native prescribed-temperature reaction. Transient, open and participating-media "
-             "formulations remain open.")
+    source = ("experiments/p3d/test_convection.py::test_closed_radiation_enclosure and "
+              "experiments/p3d/test_convection.py::test_transient_radiation_enclosure")
+    views = ("experiments/p3d/design-review/closed-radiation-enclosure.png and vacuum-capsule-gallery.png "
+             "and transient-radiation-enclosure.png")
+    scope = ("Stationary and transient 3D diffuse-gray exchange in one closed enclosure uses Elmer HeatSolveVec "
+             "on a linear tetrahedral mesh. The native mesh check verifies closed radiating shells. Results archives "
+             "surface means and native prescribed-temperature reactions at each saved output. Open, transmitting "
+             "and participating-media formulations remain open.")
     implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/thermal.py",
                       "studio/engineering/native.py", "web/src/Science.tsx", "tools/tutorial_models.py"]
     for key in ("node:ht.enclosure", "feature:ht.enclosure"):

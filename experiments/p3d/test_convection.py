@@ -112,6 +112,71 @@ def verify_closed_radiation_enclosure(job):
     print("Cavity outgoing power and wall readings", power, boundary, wall_T, hot_T)
 
 
+def test_transient_radiation_enclosure(tmp_path):
+    from tools.tutorial_models import author
+
+    with Service.blank(tmp_path / "transient-enclosure") as service:
+        author(service, "vacuum-capsule")
+        a = Author(service)
+        a.shape = info = a.science()
+        a.edit("change-study", study=info["study"], kind="time")
+        a.assign("ht.init", T0="300[K]")
+        material = next(row for row in info["rows"] if row["kind"] == "material")
+        a.assign("material", material["selection"]["entities"], node=material["node"],
+                 k="1000[W/(m*K)]", rho="1000[kg/m^3]", Cp="10[J/(kg*K)]")
+        a.assign("mesh.size", hmax="55[mm]", hmin="32[mm]", hcurve=".4")
+        a.edit("configure-time", study=info["study"], interval="2[s]", outputs=4, substeps=2, bdf="2")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert len(result["domain_history"]) == 8
+        frames = result["series"]
+        times = [frame["source"]["quantity"]["time_s"] for frame in frames]
+        assert times == [2., 4., 6., 8.]
+        assert result["radiation_enclosure"] == frames[-1]["radiation_enclosure"]
+        verify_enclosure_startup(a, job)
+        verify_reaction_history(a, job)
+
+
+def verify_enclosure_startup(a, job):
+    import numpy as np
+
+    from studio.engineering import fields, quadrature
+    result = job["result"]
+    frames = result["series"]
+    times = [frame["source"]["quantity"]["time_s"] for frame in frames]
+    areas = {row["label"]: row["area_m2"] for row in result["radiation_enclosure"]}
+    artifact = a.s.artifact(dict(version=1, project=a.s.project, run=job["run"], artifact=result["source"]["artifact"]))
+    with fields.solution_archive(artifact, result["source"]) as sol:
+        xyz = sol.topo.nodes*sol.scale
+        volumes = [quadrature.integrate(xyz, groups, np.ones(len(xyz)), False)[1] for groups in sol.topo.bulk.values()]
+    volume = min(volumes)
+    power = 10*volume/(4*np.pi*.1**3/3)
+    conductance = 5.670374419e-8*areas["Capsule coating"]/(1/.7+areas["Capsule coating"]/areas["Shield coating"]*(1/.8-1))
+    def rate(temperature):
+        return (power-conductance*(temperature**4-300**4))/(1e4*volume)
+
+    # Independent lumped heat balance integrated by the explicit midpoint method.
+    prediction, temperature = [], 300.
+    for start, end in zip([0., *times[:-1]], times, strict=True):
+        dt = (end-start)/1000
+        for _ in range(1000):
+            temperature += dt*rate(temperature+.5*dt*rate(temperature))
+        prediction.append(temperature)
+    prediction = np.array(prediction)
+    observations = [next(row["mean_temperature_K"] for row in frame["radiation_enclosure"]
+                    if row["label"] == "Capsule coating") for frame in frames]
+    np.testing.assert_allclose(observations, prediction, rtol=0, atol=.01)
+    measured = [frame["thermal_reaction"]["outward_W"] for frame in frames]
+    expected_heat = conductance*(prediction**4-300**4)
+    np.testing.assert_allclose(measured, expected_heat, rtol=0, atol=.03)
+    print("Vacuum capsule maximum errors", float(np.max(abs(observations-prediction))),
+          float(np.max(abs(measured-expected_heat))))
+
+
 def test_quadratic_tetrahedron_face_gradients():
     import numpy as np
 

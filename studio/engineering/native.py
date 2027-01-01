@@ -500,9 +500,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if contacts and not timed:
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
     reaction_scope = None
+    enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
-        enclosure = science.enclosure_nodes(model.component)
-        if enclosure:
+        if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
         if enclosure or contacts or science.conjugate_heat(model.component) or "ec" in physics and sol.sdim == 3 and len(mesh.bulk) > 1:
             # Dirichlet reactions use the union of the prescribed faces.
@@ -631,6 +631,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 }
             if timed and reaction_scope:
                 entry["thermal_reaction"] = heat_reaction(sol, *reaction_scope, i)
+            if enclosure:
+                entry["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"], i)
             if contacts:
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if ring_basis:
@@ -700,7 +702,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                for key in ("thermal_reaction", "thermal_contacts"):
+                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure"):
                     if key in entry:
                         extra[key] = entry[key]
                 if "boundary_impedance" in entry:

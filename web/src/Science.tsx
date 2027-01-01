@@ -288,6 +288,7 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[]; outward_W: number }
+type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ThermalContactReport = {
   pair: string
   label?: string
@@ -325,6 +326,7 @@ export type Job = {
     series?: (Dataset & {
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
+      radiation_enclosure?: RadiationSurface[]
       thermal_contacts?: ThermalContactReport[]
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
@@ -392,7 +394,7 @@ export type Job = {
     energy_J?: number
     energy_J_per_m?: number
     thermal_reaction?: HeatReaction
-    radiation_enclosure?: { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }[]
+    radiation_enclosure?: RadiationSurface[]
     thermal_contacts?: ThermalContactReport[]
     foam_balance?: FlowBalanceReport
     circuit?: Branch[]
@@ -3818,8 +3820,12 @@ export function Science({
                             <p>Closed diffuse-gray exchange. Surface means are weighted by area on the solved mesh.</p>
                             <div className="scientificTable portTable" role="region" aria-label="Enclosure surfaces" tabIndex={0}>
                               <table>
-                                <thead><tr>{['Surface', 'Emissivity', 'Area (m²)', 'Mean temperature (K)'].map(label =>
-                                  <th key={label} scope="col">{label}</th>)}</tr></thead>
+                                <thead><tr>
+                                  <th scope="col">Surface</th>
+                                  <th scope="col" aria-label="Emissivity"><abbr title="Emissivity">ε</abbr></th>
+                                  <th scope="col">Area (m²)</th>
+                                  <th scope="col" aria-label="Mean temperature (K)">Mean (K)</th>
+                                </tr></thead>
                                 <tbody>{result.radiation_enclosure.map(zone => <tr key={zone.boundaries.join('/')}>
                                   <th scope="row">{zone.label} · {zone.boundaries.join(', ')}</th>
                                   <td>{describe(zone.emissivity)}</td><td>{describe(zone.area_m2)}</td>
@@ -3838,7 +3844,7 @@ export function Science({
                             <small>Sum of Elmer nodal reactions over the prescribed-temperature faces, with shared nodes counted once.</small>
                             {inResults && result.source && !!series && series.length > 1 && (
                               <button type="button" onClick={() => onAnalyze({
-                                title: 'Prescribed-temperature heat reaction',
+                                title: 'Prescribed-temperature heat reaction', evaluateOnOpen: true,
                                 spec: {kind: 'thermal-reaction', quantity: 'power', source: {
                                   run: job.run, revision: job.revision, artifact: result.source!.artifact,
                                 }},

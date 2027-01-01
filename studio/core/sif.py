@@ -1047,8 +1047,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if nproc > 1:
         _parallel_solvers(solvers, ctx, nproc)
 
+    result_prefix = "../results/" if enclosure_radiation else ""
+    scalar_prefix = "results/" if enclosure_radiation else ""
     out_solver = {"Equation": "Result Output", "Procedure": ("ResultOutputSolve", "ResultOutputSolver"),
-                  "Output File Name": "../results/"+output_name if enclosure_radiation else output_name,
+                  "Output File Name": result_prefix+output_name,
                   "Output Format": "vtu", "Vtu Format": True,
                   "Binary Output": True, "Single Precision": False, "Save Geometry Ids": True,
                   "Exec Solver": "After Saving"}
@@ -1073,14 +1075,14 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         if nproc != 1 or field not in ("temperature", "concentration", "pressure"):
             raise SifError("Domain monitoring requires a supported serial transient field.")
         monitor = {"Equation": "Domain Monitor", "Procedure": ("SaveData", "SaveScalars"),
-                   "Filename": "monitor.dat", "Scalars Prefix": "ans_monitor:", "Exec Solver": "After Timestep", "Variable 1": "Time"}
+                   "Filename": scalar_prefix+"monitor.dat", "Scalars Prefix": "ans_monitor:", "Exec Solver": "After Timestep", "Variable 1": "Time"}
         for i, op in enumerate(("min", "int mean", "max"), 2):
             monitor[f"Variable {i}"] = field.title()
             monitor[f"Operator {i}"] = op
         solvers.append(SolverEntry(None, monitor, True))
     for index, _ in enumerate(heat_monitors, 1):
         monitor = {"Equation": f"Boundary Heat Monitor {index}", "Procedure": ("SaveData", "SaveScalars"),
-                   "Filename": f"heat-monitor-{index}.dat", "Exec Solver": "After Timestep", "Variable 1": "Time",
+                   "Filename": scalar_prefix+f"heat-monitor-{index}.dat", "Exec Solver": "After Timestep", "Variable 1": "Time",
                    "Variable 2": "Temperature Loads", "Operator 2": "boundary sum", "Mask Name 2": f"Studio Heat Monitor {index}"}
         solvers.append(SolverEntry(None, monitor, True))
     if ctx.save_scalars:

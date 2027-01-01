@@ -2789,8 +2789,8 @@ def issues(state, model, refs=None):
             problems.append("This formulation requires one domain")
     enclosure = enclosure_nodes(comp)
     if enclosure and (len(physics) != 1 or comp.get("sdim") != "3D" or not study
-                      or not study.child("study.stationary") or h.child("ht.fluid") or scope.get("assembly")):
-        issue("Use a stationary 3D Elmer heat-conduction study for a closed radiation enclosure.",
+                      or not (study.child("study.stationary") or transient) or h.child("ht.fluid") or scope.get("assembly")):
+        issue("Use a stationary or time-dependent 3D Elmer heat-conduction study for a closed radiation enclosure.",
               "radiation-enclosure-study", node=enclosure[0])
     if h and model.studies() and any(n.kind in ("ht.radiation", "ht.enclosure") and n.meta.get("assignment") for n in h.children):
         configs = model.studies()[0].child("study.solvers")
@@ -3927,7 +3927,7 @@ def inspect(state, model, db, revision):
                            for name, item in optical_library.OPTICAL_LIBRARY.items()}
     if not prescribed_allowed:
         specs = [item for item in specs if item["kind"] != "ht.fluid"]
-    if interfaces != ["ht"] or planar or timed or harmonic or comp.child("physics.ht").child("ht.fluid"):
+    if interfaces != ["ht"] or planar or harmonic or comp.child("physics.ht").child("ht.fluid"):
         specs = [item for item in specs if item["kind"] != "ht.enclosure"]
     if axial:
         specs = [item for item in specs if item["kind"] not in AXIAL_EXCLUDED]
