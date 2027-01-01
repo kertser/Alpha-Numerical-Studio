@@ -130,6 +130,26 @@ def verify_startup(a, job, buoyant, dimension="3D"):
         assert rates["local_temperature_rate"] == pytest.approx(derivative, abs=.001)
         assert rates["advective_rate"] == pytest.approx(outlet_rise/40, abs=.0001)
         assert rates["material_temperature_rate"] == pytest.approx(rates["local_temperature_rate"] + rates["advective_rate"])
+    if dimension == "2Daxi":
+        verify_meridional_overlay(a, job)
+
+
+def verify_meridional_overlay(a, job):
+    series = job["result"]["series"]
+    field = "material_temperature_rate"
+    record = next(item for item in series[0]["fields"] if item["name"] == field)
+    source = dict(run=job["run"], revision=job["revision"], artifact=series[0]["source"]["artifact"],
+                  frame=0, mesh=record["mesh"], field=field, checksum=record["hash"], name=field, derived=True)
+    spec = dict(kind="profile", source=source, start_m=[.01, 0., 0.], end_m=[.01, .045, 0.], count=19)
+    report = a.call("evaluate-analysis", spec={**spec, "overlay_frames": [0, 5]})
+    assert report["kind"] == "profile-overlay"
+    for curve, frame in zip(report["curves"], (0, 5), strict=True):
+        assert curve["coordinates"] == "Radius X and axial Y in metres"
+        origin = next(item for item in series[frame]["fields"] if item["name"] == field)
+        single = a.call("evaluate-analysis", spec={**spec, "source": dict(source, frame=frame, checksum=origin["hash"])})
+        assert curve == single["primary"]
+        assert curve["samples"][-1]["value"] is None
+    assert report["curves"][0]["samples"][8]["value"] != report["curves"][1]["samples"][8]["value"]
 
 
 @pytest.mark.parametrize("first,second", [("spf", "ht"), ("ht", "spf")])

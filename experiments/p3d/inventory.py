@@ -1083,6 +1083,15 @@ def record_profile_overlay(rows):
                               "Moving, revolved and scoped domains are outside the overlay path.")
 
 
+def record_meridional_time_profiles(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8", "node:results"):
+        row = rows[key]
+        row["limitation"] = row["limitation"].replace("on one fixed Cartesian mesh", "on one fixed Cartesian or meridional mesh")
+        row["limitation"] = row["limitation"].replace("Moving, revolved and scoped domains", "Moving and scoped domains")
+        row["scientific"] += " and experiments/p3d/test_transient_convection.py::verify_meridional_overlay"
+        row["interaction"] += " and experiments/p3d/design-review/meridional-time-profiles.png"
+
+
 def record_plot_annotations(rows):
     screenshot = "experiments/p3d/design-review/extremum-saved.png and extremum-export.png"
     scope = (" One named minimum or maximum on the native nodal surface is bound to its exact field and frame. "
@@ -3035,6 +3044,7 @@ def inventory(main, extended, baseline):
     record_cartesian_grids(ledger["rows"])
     record_editor_return(ledger["rows"])
     record_profile_overlay(ledger["rows"])
+    record_meridional_time_profiles(ledger["rows"])
     record_personal_medium_spectra(ledger["rows"])
     record_plot_annotations(ledger["rows"])
     record_independent_species_convection(ledger["rows"])

@@ -1803,7 +1803,7 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
         distance = length * t
 
     with verified_array(cmd, result, blob) as (sol, record, values, source):
-        require(not fixed or (not sol.moving and not sol.meta.get("axi")), "analysis-profile-overlay-source")
+        require(not fixed or not sol.moving, "analysis-profile-overlay-source")
         col = selected_column(record, values, sol.topo.nodes, cmd)
         if arc and arc.tangential:
             require(record["name"] == "velocity" and record["components"] == XYZ

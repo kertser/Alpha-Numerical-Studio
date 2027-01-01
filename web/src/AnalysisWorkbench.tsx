@@ -144,7 +144,7 @@ function failureText(reason: unknown) {
     'temporal-field-source': 'The selected window must contain the same field on one fixed Cartesian mesh.',
     'analysis-profile-overlay-path': 'Select a spatial path and use frames from a single solution.',
     'analysis-profile-overlay-times': 'Choose two to four distinct saved times.',
-    'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed Cartesian mesh.',
+    'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed mesh.',
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
     'acoustic-power-selection': 'Choose one side of a boundary from the archived Results.',
@@ -1605,6 +1605,7 @@ function OverlayResult({ report, exports, showFrame, view, update }: {
     </div>}
     <p>{report.method}</p>
     <PropertyFacts rows={[
+      ['Coordinates', curve.coordinates],
       ['Arc length', reading(lengthValue(position.distance_m, unit), unit)],
       ['Coverage', `${curve.samples.filter(sample => sample.value !== null).length} of ${curve.samples.length} samples`],
     ]} />
