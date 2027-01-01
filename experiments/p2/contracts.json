@@ -90,7 +90,9 @@
           "enum": [
             "active",
             "reactive",
-            "absorption"
+            "absorption",
+            "source-active",
+            "source-reactive"
           ],
           "title": "Quantity",
           "type": "string"

@@ -1030,7 +1030,7 @@ class ThermalReactionAnalysis(Record):
 class AcousticPowerAnalysis(Record):
     kind: Literal["acoustic-power"]
     source: AnalysisRun
-    quantity: Literal["active", "reactive", "absorption"]
+    quantity: Literal["active", "reactive", "absorption", "source-active", "source-reactive"]
     domain: Annotated[int, Field(gt=0)] | None = None
     boundary: Annotated[int, Field(gt=0)] | None = None
     plot_scale: ProfilePlotScale | None = None

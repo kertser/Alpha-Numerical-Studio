@@ -175,8 +175,11 @@ def spectrum(spec, result):
     from .fields import series_axis
 
     absorption = spec.quantity == "absorption"
-    require((spec.domain is None and spec.boundary is None) if absorption
-            else (spec.domain is not None and spec.boundary is not None), "acoustic-power-selection")
+    injection = spec.quantity.removeprefix("source-") if spec.quantity.startswith("source-") else None
+    if absorption or injection:
+        require(spec.boundary is None and (not absorption or spec.domain is None), "acoustic-power-selection")
+    else:
+        require(spec.domain is not None and spec.boundary is not None, "acoustic-power-selection")
     frequencies, axis_unit = series_axis(result, "frequency")
     source = result["source"]
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
@@ -196,6 +199,12 @@ def spectrum(spec, result):
                 and pressure["frame"] == frame and pressure["mesh"] == origin["mesh_hash"], "field-mismatch")
         if absorption:
             power = report.get(f"absorbed_{suffix}")
+        elif injection and spec.domain is not None:
+            work = [row for row in report.get("sources", ()) if row["domain"] == spec.domain]
+            require(len(work) == 1, "acoustic-power-selection")
+            power = work[0].get(f"{injection}_{suffix}")
+        elif injection:
+            power = report.get(f"supplied_{injection}_{suffix}")
         else:
             sides = [side for side in report["boundaries"] if side["domain"] == spec.domain and side["boundary"] == spec.boundary]
             require(len(sides) == 1, "acoustic-power-selection")
@@ -203,9 +212,14 @@ def spectrum(spec, result):
         require(power is not None and np.isfinite(power), "acoustic-power-unavailable")
         samples.append(dict(frame=frame, coordinate=frequency, value=power, issue=None, source=origin,
                             pressure_hash=pressure["hash"]))
-    label = {"active": "Active acoustic power", "reactive": "Reactive acoustic power", "absorption": "Absorbed acoustic power"}
-    method = ("Volume absorption from the sealed Helmholtz pressure and material damping."
-              if absorption else "Flux through the selected boundary evaluated from the listed fluid domain. "
-                                 "Positive power points outward from that domain.")
+    label = {"active": "Active acoustic power", "reactive": "Reactive acoustic power",
+             "absorption": "Absorbed acoustic power", "source-active": "Active source work",
+             "source-reactive": "Reactive source work"}
+    if absorption:
+        method = "Volume absorption from the sealed Helmholtz pressure and material damping."
+    elif injection:
+        method = "Volume integral of half the pressure times conjugate volume injection from the sealed output."
+    else:
+        method = "Flux through the selected boundary evaluated from the listed fluid domain. Positive power points outward."
     return dict(kind="series", axis="frequency", axis_unit=axis_unit, source=source, samples=samples, method=method,
                 acoustic_power=dict(label=label[spec.quantity], unit=unit, domain=spec.domain, boundary=spec.boundary))

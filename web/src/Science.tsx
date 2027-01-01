@@ -3983,7 +3983,8 @@ export function Science({
                         {series?.[frame].acoustic_power && result.source && (
                           <AcousticPowerBalance key={job.run} report={series[frame].acoustic_power} source={series[frame].source}
                             openSpectrum={inResults && series.length > 1 && series.every(output => output.acoustic_power)
-                              ? onAnalyze : undefined} />
+                              ? onAnalyze : undefined}
+                            sourceSpectrum={series.every(output => !!output.acoustic_power?.sources?.length)} />
                         )}
                         {!!result.boundary_impedance?.length && (
                           <PropertySection title="Boundary impedance">
@@ -4580,8 +4581,8 @@ function ConductiveBalance({ report, source }: { report: ConductiveHeatBalance; 
   </details>
 }
 
-function AcousticPowerBalance({ report, source, openSpectrum }: {
-  report: AcousticPowerReport; source: FieldSource; openSpectrum?: (draft: AnalysisDraft) => void
+function AcousticPowerBalance({ report, source, openSpectrum, sourceSpectrum }: {
+  report: AcousticPowerReport; source: FieldSource; openSpectrum?: (draft: AnalysisDraft) => void; sourceSpectrum: boolean
 }) {
   const [domain, selectDomain] = useState('all')
   const [sharedOnly, showSharedOnly] = useState(false)
@@ -4598,6 +4599,7 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
   const suppliedActive = report.supplied_active_W_per_m ?? report.supplied_active_W
   const suppliedReactive = report.supplied_reactive_W_per_m ?? report.supplied_reactive_W
   const injection = report.sources ?? []
+  const plotInjection = !!openSpectrum && sourceSpectrum
   const interfaceError = report.max_interface_imbalance_W_per_m ?? report.max_interface_imbalance_W
   const reading = (value?: number) => value === undefined ? '' : describe(value) + ' ' + unit
   const cell = (value?: number) => value === undefined ? '—' : describe(value)
@@ -4608,6 +4610,11 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
     openSpectrum?.({ title: `Acoustic power · Domain ${row.domain} · Boundary ${row.boundary}`,
       evaluateOnOpen: true, spec: { kind: 'acoustic-power', source: address, quantity: 'active',
         domain: row.domain, boundary: row.boundary } })
+  }
+
+  function plotSource(domain?: number) {
+    openSpectrum?.({ title: domain === undefined ? 'Total acoustic source work' : `Acoustic source work · Domain ${domain}`,
+      evaluateOnOpen: true, spec: { kind: 'acoustic-power', source: address, quantity: 'source-active', domain } })
   }
 
   function exportPower() {
@@ -4654,15 +4661,19 @@ function AcousticPowerBalance({ report, source, openSpectrum }: {
       <p>Source work integrates pressure times conjugate volume injection over each selected domain, with the peak phasor factor of ½.</p>
       <div className="scientificTable" role="region" aria-label="Monopole source work" tabIndex={0}>
         <table>
-          <thead><tr>{['Source', 'Domain', 'Active (' + unit + ')', 'Reactive (' + unit + ')'].map(label =>
+          <thead><tr>{['Source', 'Domain', 'Active (' + unit + ')', 'Reactive (' + unit + ')',
+            ...(plotInjection ? ['Spectrum'] : [])].map(label =>
             <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{injection.map(row => <tr key={row.tag + '/' + row.domain}>
             <th scope="row">{row.label}</th><td>{row.domain}</td>
             <td>{cell(row.active_W_per_m ?? row.active_W)}</td><td>{cell(row.reactive_W_per_m ?? row.reactive_W)}</td>
+            {plotInjection && <td><button type="button" onClick={() => plotSource(row.domain)}
+              aria-label={`Plot source work for domain ${row.domain}`}>Plot</button></td>}
           </tr>)}</tbody>
         </table>
       </div>
       <button type="button" onClick={exportSources}>Export source work (CSV)</button>
+      {plotInjection && <button type="button" onClick={() => plotSource()}>Plot total source work</button>}
     </>}
     {domains.length > 1 && <>
       <EngineeringField label="Fluid domain">

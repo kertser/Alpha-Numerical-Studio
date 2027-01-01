@@ -644,6 +644,15 @@ def record_acoustic_monopoles(rows):
         row["limitation"] += " " + scope
 
 
+def record_acoustic_source_spectra(rows):
+    for key in ("node:acpr.src", "feature:acpr.src", "node:results.derived", "register:P7"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "web/src/AnalysisWorkbench.tsx"]))
+        row["interaction"] += " and experiments/p3d/design-review/source-work-spectrum.png"
+        row["limitation"] += (" Engineering Analysis saves active or reactive source work for a selected domain or all "
+                              "sources. Each frequency retains the pressure field checksum and links to its archived output.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3419,6 +3428,7 @@ def inventory(main, extended, baseline):
     record_pde_diffusive_flux(ledger["rows"])
     record_acoustic_monopoles(ledger["rows"])
     record_vented_source_cavity_lesson(ledger["rows"])
+    record_acoustic_source_spectra(ledger["rows"])
     return ledger
 
 

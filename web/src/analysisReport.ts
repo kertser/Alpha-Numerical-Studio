@@ -424,7 +424,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
         ...(section ? ['Boundary', 'Boundary label', 'Velocity SHA-256', 'Pressure SHA-256', 'Temperature SHA-256',
           ...species.map(key => `${key} concentration SHA-256`), 'Mesh SHA-256',
           ...(heat ? ['Heat reference temperature (K)', 'Density (kg/m^3)', 'Heat capacity (J/(kg·K))'] : [])]
-          : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] : ['Domain', 'Boundary']), 'Pressure SHA-256']
+          : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] : ['Domain']),
+            ...(report.acoustic_power.boundary === null ? [] : ['Boundary']), 'Pressure SHA-256']
           : report.integration ? ['Selection level', 'Entities', 'Measure', 'Measure unit', 'Revolved', 'Native field checksum']
           : report.native_flow?.domains ? ['Domain A', 'Domain B', 'Native time directory', 'phi SHA-256', 'History SHA-256']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
@@ -449,8 +450,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           sample.section_inputs?.mesh_sha256,
           ...(heat ? [section.reference_temperature_K, sample.section_properties?.density_kg_m3,
             sample.section_properties?.heat_capacity_J_kg_K] : [])]
-          : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] :
-          [report.acoustic_power.domain, report.acoustic_power.boundary]), sample.pressure_hash]
+          : report.acoustic_power ? [...(report.acoustic_power.domain === null ? [] : [report.acoustic_power.domain]),
+            ...(report.acoustic_power.boundary === null ? [] : [report.acoustic_power.boundary]), sample.pressure_hash]
           : report.integration ? [report.integration.level, report.integration.entities.join(' '),
           report.integration.measure, report.integration.measure_unit, report.integration.revolved ? 'Yes' : 'No',
           sample.source?.evaluation?.checksum] : report.native_flow?.domains ? [

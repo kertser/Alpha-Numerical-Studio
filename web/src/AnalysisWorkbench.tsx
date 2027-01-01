@@ -153,7 +153,7 @@ function failureText(reason: unknown) {
     'analysis-profile-overlay-source': 'Every selected time must contain the same nodal field on one fixed mesh.',
     'magnetic-force-scope': 'Select bodies with an intact exterior in current-free air or vacuum.',
     'magnetic-force-source': 'Choose an archived stationary axisymmetric magnetic field with native air-side data.',
-    'acoustic-power-selection': 'Choose one side of a boundary from the archived Results.',
+    'acoustic-power-selection': 'Choose an available boundary side or volume source in archived Results.',
     'acoustic-power-unavailable': 'The selected power is unavailable at one or more saved frequencies.',
     'acoustic-flux-unavailable': 'Choose exterior faces or edges of the archived homogeneous acoustic model.',
     'wall-source-unavailable': 'This archived solution lacks native wall data.',
@@ -1047,11 +1047,19 @@ function SectionPortForm({ spec, change, port }: {
 
 function AcousticPowerForm({ spec, change }: { spec: AcousticPowerAnalysis; change: (spec: AcousticPowerAnalysis) => void }) {
   if (spec.quantity === 'absorption') return <p>Absorbed power over all fluid domains.</p>
-  return <EngineeringField label="Quantity" hint={`Domain ${spec.domain} · Boundary ${spec.boundary}`}>
+  const sourceWork = spec.quantity === 'source-active' || spec.quantity === 'source-reactive'
+  const hint = sourceWork ? (spec.domain == null ? 'All monopole sources' : `Volume source in domain ${spec.domain}`)
+    : `Domain ${spec.domain} · Boundary ${spec.boundary}`
+  return <EngineeringField label="Quantity" hint={hint}>
     <select value={spec.quantity} onChange={event =>
-      change({ ...spec, quantity: event.target.value === 'active' ? 'active' : 'reactive' })}>
-      <option value="active">Active acoustic power</option>
-      <option value="reactive">Reactive acoustic power</option>
+      change({ ...spec, quantity: event.target.value as AcousticPowerAnalysis['quantity'] })}>
+      {sourceWork ? <>
+        <option value="source-active">Active source work</option>
+        <option value="source-reactive">Reactive source work</option>
+      </> : <>
+        <option value="active">Active acoustic power</option>
+        <option value="reactive">Reactive acoustic power</option>
+      </>}
     </select>
   </EngineeringField>
 }
