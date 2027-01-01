@@ -22,6 +22,8 @@ const templates = new Map<string, Template>([
     start_m: [-.009, 0, .004], end_m: [.009, 0, .004] }],
   ['conjugate-plate', { title: 'Through plate and coolant', field: 'temperature', count: 81,
     start_m: [.018, .003, -.002], end_m: [.018, .003, .004] }],
+  ['capillary-jacket', { title: 'From bore to jacket', field: 'temperature', count: 81,
+    start_m: [.004, .01, 0], end_m: [.010, .01, 0] }],
   ['cooled-coupon', { title: 'Through coupon and bath', field: 'temperature', count: 81,
     start_m: [.008, .0065, -.001], end_m: [.008, .0065, .004] }],
   ['sleeve-cell', { title: 'Bath along lands', field: 'temperature', count: 161,

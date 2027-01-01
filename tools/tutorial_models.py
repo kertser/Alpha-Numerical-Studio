@@ -511,6 +511,25 @@ TUTORIALS = {
          "about 48 mJ through the inlet constraint between the two saved times."),
         "conjugate-plate", "Advanced", "Engineering tutorials",
     ),
+    "capillary-jacket": Tutorial(
+        "Annular cooling jacket for a capillary", "Fluid flow and conjugate heat transfer", "Stationary", 16,
+        "Estimate how a pressure-driven coolant removes heat from a capillary sleeve. "
+        "The model uses a no-swirl axisymmetric section and illustrative constant thermal properties.",
+        "With a 0.2 Pa driving pressure, the return carries about 0.272 mL/s at 300.42 K. "
+        "About 0.482 W leaves by advection and 0.024 W through the prescribed inlet temperature. "
+        "The bore receives 0.503 W over the full revolution.",
+        ("Inspect the sleeve and coolant annulus in the R–Y plane. Open Nonisothermal Flow and confirm that "
+         "only the annulus solves for velocity. The sleeve and coolant share the same interface temperature.",
+         "Inspect drivePressure and boreHeatFlux in Definitions. Check the inlet temperature, outlet pressure "
+         "and specified heat flux on the inside of the sleeve.",
+         "Build the mesh and solve. Open From bore to jacket and read the temperature across the interface at R = 6 mm.",
+         "In Boundary flow and pressure, compare the signed port flows and mixed temperatures. Multiply the "
+         "outlet volume flow and temperature rise by coolant density and heat capacity. Add the prescribed-temperature "
+         "reaction and compare with 2π × bore radius × sleeve length × bore heat flux.",
+         "Set drivePressure to 0.4 Pa in Definitions and solve on the same mesh. Compare the outlet "
+         "flow and mixed temperature with the first run. The flow doubles and the coolant warms less."),
+        "capillary-jacket", "Intermediate", "Engineering tutorials",
+    ),
     "pin-insert": Tutorial(
         "Staggered-pin coolant insert", "Single-Phase Flow", "Stationary · OpenFOAM Foundation 14", 18,
         "Estimate the hydraulic loss of a machined cooling insert. Water enters a tapered passage, "
@@ -1066,15 +1085,16 @@ BENCHMARK = {
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
+    "capillary-jacket": "wall",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
-                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon"),
+                      "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch"),
     "Fluid flow": ("column", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert"),
+                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer"),
@@ -1086,7 +1106,7 @@ TOPICS = {
     "Coefficient PDE": ("scalar", "drive-shaft"),
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
-                        "conjugate-plate", "ceramic-heater", "cooled-coupon"),
+                        "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket"),
 }
 
 
@@ -1141,6 +1161,7 @@ def author(service, key):
         "thermal-flexure": ("ht", .036, .012, .002),
         "cold-plate": ("spf", .036, .018, .004),
         "conjugate-plate": ("spf", .036, .022, .004),
+        "capillary-jacket": ("spf", .020, .010, None),
         "pin-insert": ("spf", .044, .014, .006),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
@@ -1180,7 +1201,8 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell", "lined-silencer") else "3D" if depth else "2D")
+    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
+                "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket") else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1327,6 +1349,16 @@ def author(service, key):
             ("Upstream pin A", 13, "-pinOffset"), ("Upstream pin B", 13, "pinOffset"), ("Centre pin", 21, "0[mm]"),
             ("Downstream pin A", 29, "-pinOffset"), ("Downstream pin B", 29, "pinOffset"))]
         feature("difference", "Coolant volume around pins", input=[passage], tools=pins)
+    elif key == "capillary-jacket":
+        edit("parameters", rows=[dict(name="boreRadius", expr="4[mm]"), dict(name="wallRadius", expr="6[mm]"),
+                                 dict(name="jacketRadius", expr="10[mm]"), dict(name="sleeveLength", expr="20[mm]"),
+                                 dict(name="drivePressure", expr="0.2[Pa]"), dict(name="boreHeatFlux", expr="1000[W/m^2]")])
+        sleeve = named(edit("insert", parent=geom, kind="geom.rectangle",
+                            fields=dict(x="boreRadius", w="wallRadius-boreRadius", h="sleeveLength")), "Capillary sleeve")
+        coolant = named(edit("insert", parent=geom, kind="geom.rectangle",
+                             fields=dict(x="wallRadius", w="jacketRadius-wallRadius", h="sleeveLength")), "Coolant jacket")
+        named(edit("insert", parent=geom, kind="geom.union", fields=dict(input=[sleeve, coolant], interior=True)),
+              "Conforming sleeve and jacket")
     elif key == "conjugate-plate":
         edit("parameters", rows=[dict(name="waterDepth", expr="4[mm]"), dict(name="finH", expr="2.6[mm]"),
                                  dict(name="flowSpeed", expr="8[mm/s]"), dict(name="bottomFlux", expr="1800[W/m^2]")])
@@ -1706,7 +1738,7 @@ def author(service, key):
     if key == "thermal-flexure":
         edit("interface", kind="solid")
         edit("interface", kind="mp.te")
-    if key in ("cold-plate", "oil-heater", "conjugate-plate"):
+    if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
     if key in ("copper-link", "foil-heater", "ceramic-heater"):
@@ -1728,6 +1760,16 @@ def author(service, key):
     if key == "gel-cassette":
         left, right = ends(0), ends(length*1000)
         require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
+    elif key == "capillary-jacket":
+        edit("configure-flow", formulation="stokes")
+        domains = build["entities"]["domain"]
+        coolant = [d["number"] for d in domains if abs(d["bounds"][3]-width) < 1e-9]
+        sleeve = [d["number"] for d in domains if d["number"] not in coolant]
+        faces = build["entities"]["boundary"]
+        feed, drain = [[face["number"] for face in faces if face["up"] == coolant and
+                        max(abs(face["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
+        bore = ends(.004)
+        require(len(coolant) == len(sleeve) == len(feed) == len(drain) == len(bore) == 1, "tutorial-topology")
     elif key == "conjugate-plate":
         domains = build["entities"]["domain"]
         water = [d["number"] for d in domains if d["bounds"][5] > .0039]
@@ -1942,6 +1984,15 @@ def author(service, key):
         named(assign("spf.outlet", right, p0="0[Pa]"), "Return port")
         named(assign("spf.wall", centre, "noslip"), "Centre pin")
         edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.00105)
+    elif key == "capillary-jacket":
+        named(assign("mp.nitf", coolant, "conjugate"), "Heat transfer through sleeve and coolant")
+        named(assign("material", coolant, rho="1000[kg/m^3]", mu=".01[Pa*s]", k=".6[W/(m*K)]",
+                     Cp="4200[J/(kg*K)]"), "Coolant")
+        named(assign("material", sleeve, rho="2700[kg/m^3]", k="1.2[W/(m*K)]", Cp="900[J/(kg*K)]"), "Sleeve")
+        named(assign("spf.inlet", feed, "pressure", p0="drivePressure"), "Coolant feed")
+        named(assign("spf.outlet", drain, p0="0[Pa]"), "Coolant return")
+        named(assign("ht.temperature", feed, T0="300[K]"), "Feed temperature")
+        named(assign("ht.heatflux", bore, "general", q0="boreHeatFlux"), "Heat entering the bore")
     elif key == "conjugate-plate":
         assign("mp.nitf", water, "conjugate")
         named(assign("material", water, library="Water, liquid"), "Coolant")
@@ -2271,7 +2322,9 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if key == "conjugate-plate":
+    if key == "capillary-jacket":
+        assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
+    elif key == "conjugate-plate":
         assign("mesh.size", [], hmax="2[mm]", hmin="0.65[mm]", hcurve="0.45")
     elif key == "cyclone":
         assign("mesh.size", [], hmax="2.4[mm]", hmin="0.8[mm]", hcurve="0.4")

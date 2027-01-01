@@ -1298,6 +1298,42 @@ def test_conjugate_plate(tmp_path):
         verify_conjugate_plate(editor, job)
 
 
+def test_capillary_jacket(tmp_path):
+    with Service.blank(tmp_path/"capillary-jacket") as service:
+        author(service, "capillary-jacket")
+        editor = Author(service)
+        view = editor.science()
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        study = view["study"]
+
+        def solve():
+            job = run_job(editor, "compute", study=study, mesh=mesh["run"])
+            result = job["result"]
+            assert result["source"]["mesh_hash"] == mesh["result"]["artifact"]
+            balance = result["elmer_balance"]
+            assert balance["revolved"] and balance["density_kg_m3"] == 1000
+            ports = {port["label"]: port for port in balance["boundaries"]}
+            feed, drain = ports["Coolant feed"], ports["Coolant return"]
+            assert feed["mixed_K"] == pytest.approx(300)
+            assert feed["outward"] == pytest.approx(-drain["outward"], rel=1e-5)
+            advected = 1000*4200*drain["outward"]*(drain["mixed_K"]-feed["mixed_K"])
+            reaction = result["thermal_reaction"]["outward_W"]
+            assert advected + reaction == pytest.approx(1000*2*np.pi*.004*.02, rel=.015)
+            print(f"Coolant return {drain['outward']*1e6:.6f} mL/s at {drain['mixed_K']:.6f} K, "
+                  f"advected {advected:.6f} W, inlet reaction {reaction:.6f} W")
+            return drain
+
+        baseline = solve()
+        assert baseline["outward"] == pytest.approx(2.72e-7, rel=.02)
+        assert baseline["mixed_K"] == pytest.approx(300.42, abs=.006)
+        editor.edit("parameters", rows=[dict(name="boreRadius", expr="4[mm]"), dict(name="wallRadius", expr="6[mm]"),
+                                         dict(name="jacketRadius", expr="10[mm]"), dict(name="sleeveLength", expr="20[mm]"),
+                                         dict(name="drivePressure", expr="0.4[Pa]"), dict(name="boreHeatFlux", expr="1000[W/m^2]")])
+        more = solve()
+        assert more["outward"] == pytest.approx(2*baseline["outward"], rel=1e-5)
+        assert 300 < more["mixed_K"] < baseline["mixed_K"]-.1
+
+
 def verify_twin_driver(editor, job):
     frames = job["result"]["series"]
     frame = frames[-1]

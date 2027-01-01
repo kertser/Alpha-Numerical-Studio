@@ -259,6 +259,7 @@ def render(key, solution, destination):
         "ion-throat": ("concentration", 1, "Ion · mol/m³"),
         "sleeve-cell": ("temperature", 1, "Bath · K"),
         "oil-heater": ("temperature", 1, "Oil · K"),
+        "capillary-jacket": ("temperature", 1, "Temperature · K"),
         "pressure-adapter": ("stress_zz", 1, "Hoop · MPa"),
         "metering-sleeve": ("velocity", 1, "Speed · mm/s"),
         "splitter": ("velocity", 1, "Speed · mm/s"),
@@ -303,7 +304,7 @@ def render(key, solution, destination):
             triangles.extend([(a, d, f), (d, b, e), (f, e, c), (d, e, f)])
     if key == "pressure-adapter":
         values = values / 1e6
-    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell"):
+    if key in ("bushing", "metering-sleeve", "pressure-adapter", "oil-heater", "ion-throat", "sleeve-cell", "capillary-jacket"):
         # Mirror the two radial halves of the meridional plane along the bore.
         n = len(x)
         x, y = np.r_[y, y], np.r_[x, -x]
@@ -318,6 +319,9 @@ def render(key, solution, destination):
     # Keep roundoff at the isothermal inlet out of the contours.
     levels = np.linspace(values.min(), values.max(), 9)[1:-1] if key in ("oil-heater", "ion-throat", "sleeve-cell") else 7
     axes.tricontour(grid, values, levels=levels, colors="white", linewidths=.45, alpha=.55)
+    if key == "capillary-jacket":
+        for radius in (-.006, .006):
+            axes.plot([x.min(), x.max()], [radius, radius], color="#25394b", linewidth=.65)
     if key == "gapped-core":
         # Trace the actual material interfaces on the quadratic mesh.
         from matplotlib.collections import LineCollection
