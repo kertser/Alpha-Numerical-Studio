@@ -21,7 +21,7 @@ from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
 TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity"),
-                    "sigma": ("S/m", "electrical-conductivity")}
+                    "sigma": ("S/m", "electrical-conductivity"), "mu": ("Pa*s", "dynamic-viscosity")}
 TIME_TABLE_FIELDS = {
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
@@ -1815,8 +1815,9 @@ def independent_physics(model, omitted):
         return None
     if omitted.kind == "physics.ht" and conjugate_heat(model.component):
         return None
-    if active.kind == "physics.ec" and any(
-            re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(m.get("values", {}).get("sigma", "")))
+    dependent = {"physics.ec": "sigma", "physics.spf": "mu"}.get(active.kind)
+    if dependent and any(
+            re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(m.get("values", {}).get(dependent, "")))
             for m in model.component.child("materials").children):
         return None
     return active
@@ -1830,15 +1831,16 @@ def solve_model(model):
     if not off or not independent_physics(model, off):
         return model
     projected = deepcopy(model)
-    if off.kind == "physics.ec":
+    dependent = {"physics.ec": "sigma", "physics.spf": "mu"}.get(off.kind)
+    if dependent:
         for material in projected.component.child("materials").children:
             values = material.props.get("values", {})
-            if not re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(values.get("sigma", ""))):
+            if not re.fullmatch(r"\s*[A-Za-z]\w*\(\s*T\s*\)\s*", str(values.get(dependent, ""))):
                 continue
-            del values["sigma"]
+            del values[dependent]
             overrides = material.meta.get("source", {}).get("overrides", [])
-            if "sigma" in overrides:
-                overrides.remove("sigma")
+            if dependent in overrides:
+                overrides.remove(dependent)
     remove_physics(projected, projected.by_tag(off.tag), projected=True)
     if not projected.studies():
         return model
@@ -2275,6 +2277,10 @@ def temperature_table(model, expression, key):
     if key == "sigma":
         require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.ec"},
                 "electrical-conductivity-needs-heat", field=key)
+    if key == "mu":
+        require({n.kind for n in builder.physics_nodes(model)} == {"physics.ht", "physics.spf"}
+                and not foam_study(model) and not turbulent(model.component),
+                "dynamic-viscosity-needs-elmer-heat", field=key)
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     require(table is not None, name+"-temperature-table", field=key)
@@ -2788,7 +2794,7 @@ def issues(state, model, refs=None):
                 if not law:
                     continue
                 label = name.replace("-", " ")
-                if configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
+                if key != "mu" and configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
                     issue(f"Temperature-dependent {label} needs nonlinear iterations.",
                           name+"-needs-nonlinear-iterations", node=study, field="solver")
                 lo, hi = law["interval_K"]

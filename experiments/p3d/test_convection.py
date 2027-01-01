@@ -476,6 +476,79 @@ def verify_reaction_history(a, job):
     return power, energy
 
 
+def test_thermoviscous_channel(tmp_path):
+    """Pressure-driven slit flow with viscosity linear in the transverse temperature."""
+    with Service.blank(tmp_path / "thermoviscous-channel") as service:
+        a = Author(service)
+        a.interface("spf")
+        a.edit("configure-flow", formulation="stokes")
+        a.interface("ht")
+        a.interface("mp.nitf")
+        a.insert("block", w="120[mm]", d="12[mm]", h="6[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.edit("define", kind="func.interp", name="fluidViscosity", argument="temperature", argument_unit="K",
+               output_unit="Pa*s", table=[dict(x="290[K]", y=".005[Pa*s]"), dict(x="330[K]", y=".025[Pa*s]")])
+        # Keep the thermal Peclet number low so finite-length port effects
+        # do not obscure the transverse conductive reference profile.
+        a.assign("material", [1], k="60[W/(m*K)]", Cp="1000[J/(kg*K)]", rho="1000[kg/m^3]", mu="fluidViscosity(T)")
+        a.assign("ht.init", T0="300[K]")
+        faces = a.shape["entities"]["boundary"]
+
+        def at(axis, x):
+            return [face["number"] for face in faces if max(abs(face["bounds"][i]-x) for i in (axis, axis+3)) < 1e-8]
+
+        a.assign("ht.temperature", at(2, 0.), T0="300[K]")
+        a.assign("ht.temperature", at(2, .006), T0="320[K]")
+        a.edit("assign", kind="spf.inlet", build=a.shape["build"], numbers=at(0, 0.), variant="pressure",
+               fields=dict(p0="3[Pa]"))
+        a.assign("spf.outlet", at(0, .12), p0="0[Pa]")
+        a.edit("assign", kind="spf.wall", build=a.shape["build"], numbers=at(1, 0.)+at(1, .012), variant="slip", fields={})
+        a.size("2.5[mm]")
+        info = a.science()
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        verify_thermoviscous_channel(a, job)
+
+
+def verify_thermoviscous_channel(a, job):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    law, = result["thermal_laws"]
+    assert law["property"] == "mu"
+    assert law["interval_K"] == pytest.approx([300., 320.])
+    source = result["source"]
+    blob = a.s.artifact(dict(version=1, project=a.s.project, run=job["run"], artifact=source["artifact"]))
+    with solution_archive(blob, source) as sol:
+        x, _, z = (sol.topo.nodes * sol.scale).T
+        interior = (.04 < x) & (x < .08)
+        u = sol.arrays(0)["velocity"][interior]
+        temperature = sol.arrays(0)["temperature"][interior]
+        z = z[interior]
+        np.testing.assert_allclose(temperature, 300+20*z/.006, atol=.002, rtol=0)
+        height, gradient, slope = .006, 25., .01/.006
+        expected = gradient/slope*(height*np.log1p(slope*z/.01)/np.log(2)-z)
+        error = np.abs(u[:, 0]-expected).max()
+        print("Temperature-dependent viscosity peak velocity and max error (m/s)", u[:, 0].max(), error)
+        assert error < .00015
+        assert np.abs(u[:, 1:]).max() < .00006
+        assert z[np.argmax(u[:, 0])] == pytest.approx(height*(1/np.log(2)-1), abs=.0002)
+
+    viscosity = next(field for field in result["fields"] if field["name"] == "dynamic_viscosity")
+    assert viscosity["unit"] == "Pa*s"
+    stats = result["statistics"]["dynamic_viscosity"]["dynamic_viscosity"]
+    assert [stats["minimum"], stats["maximum"]] == pytest.approx([.01, .02])
+    address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"],
+                   field=viscosity["name"], name=viscosity["name"], checksum=viscosity["hash"],
+                   mesh=viscosity["mesh"], derived=True)
+    probe = a.call("spatial-samples", **address, start_m=[.06, .006, .003])
+    assert probe["samples"][0]["value"] == pytest.approx(.015, abs=1e-6)
+
+
 def test_convection(tmp_path):
     project = tmp_path/"channel"
     with Service.blank(project) as service:

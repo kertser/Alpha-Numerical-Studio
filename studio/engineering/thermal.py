@@ -1,6 +1,7 @@
 """Temperature gradients and the signed advective term in the heat equation."""
 
 import math
+import re
 
 import numpy as np
 
@@ -14,10 +15,40 @@ QUANTITIES = {
     "local_temperature_rate": ("ht.dTdt", "K/s", []),
     "material_temperature_rate": ("ht.DtT", "K/s", []),
     "heat_advection": ("ht.Qadv", "W/m^3", []),
+    "dynamic_viscosity": ("spf.mu", "Pa*s", []),
 }
 
 
 TEMPORAL = {"local_temperature_rate": "∂T/∂t", "material_temperature_rate": "∂T/∂t + u · ∇T"}
+VISCOSITY_LAYOUT = "Material law · μ(T)"
+
+
+def temperature_property_table(deck, keyword):
+    """Read the bounded literal Elmer table for one homogeneous material."""
+    lines = deck.splitlines()
+    materials = [i for i, line in enumerate(lines) if re.fullmatch(r"Material [0-9]+", line.strip(), re.I)]
+    entries = [i for i, line in enumerate(lines) if re.match(rf"\s*{re.escape(keyword)}\b", line, re.I)]
+    if len(materials) != 1 or len(entries) != 1:
+        return
+    start, i = materials[0], entries[0]
+    if (i <= start or "End" in lines[start:i] or lines[i:i+2] !=
+            [f"  {keyword} = Variable Temperature", "    Real"]):
+        return
+    knots = []
+    for line in lines[i+2:]:
+        if line == "    End":
+            if len(knots) >= 2:
+                return np.asarray(knots).T
+            return
+        if not re.fullmatch(r"      [0-9.eE+-]+ [0-9.eE+-]+", line):
+            return
+        try:
+            x, y = map(float, line.split())
+        except ValueError:
+            return
+        if not (0 < x < np.inf and 0 < y < np.inf) or (knots and x <= knots[-1][0]):
+            return
+        knots.append((x, y))
 
 
 def reaction_values(sol, mask, frame):
@@ -130,6 +161,8 @@ def layout(sol, name):
     if name in TEMPORAL:
         scheme = "secant" if len(sol.frames) == 2 else "three outputs"
         return f"Temporal derivative · {TEMPORAL[name]} · {scheme}"
+    if name == "dynamic_viscosity":
+        return VISCOSITY_LAYOUT
     basis = "meridional" if sol.meta.get("axi") else "Cartesian"
     expression = {"temperature_gradient": "∇T", "advective_rate": "u · ∇T", "heat_advection": "ρ Cp u · ∇T"}
     return f"Temperature gradient · {basis} · {expression[name]}"
@@ -174,6 +207,12 @@ def recover(sol, frame=0):
     if t is None or t.shape not in ((n,), (n, 1)) or not np.isfinite(t).all():
         return {}
     result = {}
+    if (physics == {"ht", "spf"} and sol.sdim == 3 and not sol.meta.get("axi")
+            and (law := getattr(sol, "viscosity_table", None)) is not None):
+        xs, ys = law
+        tolerance = 1e-8*(xs[-1]-xs[0])
+        if xs[0]-tolerance <= t.min() and t.max() <= xs[-1]+tolerance:
+            result["dynamic_viscosity"] = np.interp(t.reshape(n), xs, ys)
     local = local_rate(sol, frame) if sol.kind == "study.time" else None
     if local is not None:
         result["local_temperature_rate"] = local

@@ -96,6 +96,7 @@ const catalogue = new Map<string, Description>([
   ['local_temperature_rate', ['Local temperature rate', '∂T/∂t', 'time derivative fixed point transient heating']],
   ['material_temperature_rate', ['Parcel temperature rate', 'DT/Dt', 'material derivative heating rate convection']],
   ['heat_advection', ['Heat advection', 'ρCₚ u·∇T', 'sensible energy transport power density convection']],
+  ['dynamic_viscosity', ['Dynamic viscosity', 'μ(T)', 'temperature material viscosity constitutive']],
   ['heat_flux', ['Conductive heat flux', 'ht.tflux', 'thermal flux density temperature flux']],
   ['electrolyte_heat', ['Electrolyte Joule heating', 'cd.Qjh']],
   ['eddy_loss', ['Cycle-averaged eddy loss density', 'mf.Q_loss', 'Joule heating']],

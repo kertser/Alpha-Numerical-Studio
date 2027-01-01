@@ -1,3 +1,5 @@
+Use a temperature-dependent viscosity table in Elmer nonisothermal laminar or Stokes flow. Inspect the evaluated temperature interval and plot the viscosity field from a single 3D fluid domain.
+
 Set up several thermal contacts in a stationary or transient assembly. Select each pair's CAD faces, compare its temperature jump and export signed heat rates for the displayed frame.
 
 Solve stationary thermal expansion on connected STEP solids. Review and export native reactions for fixed and Cartesian displacement supports in stationary 3D linear elasticity.

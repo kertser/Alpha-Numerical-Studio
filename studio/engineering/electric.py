@@ -7,6 +7,7 @@ import numpy as np
 
 from . import quadrature
 from .gradients import on_simplices
+from .thermal import temperature_property_table
 
 
 QUANTITIES = {
@@ -23,34 +24,6 @@ MAX_BALANCE_SIDES = 1024
 TET_FACES = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
 
 
-def conductivity_table(deck):
-    """Accept only the literal single-material table emitted by the Elmer solver."""
-    lines = deck.splitlines()
-    materials = [i for i, line in enumerate(lines) if re.fullmatch(r"Material [0-9]+", line.strip(), re.I)]
-    entries = [i for i, line in enumerate(lines) if re.match(r"\s*Electric Conductivity\b", line, re.I)]
-    if len(materials) != 1 or len(entries) != 1:
-        return
-    start, i = materials[0], entries[0]
-    if (i <= start or "End" in lines[start:i] or lines[i:i+2] !=
-            ["  Electric Conductivity = Variable Temperature", "    Real"]):
-        return
-    knots = []
-    for line in lines[i+2:]:
-        if line == "    End":
-            if len(knots) >= 2:
-                return np.asarray(knots).T
-            return
-        if not re.fullmatch(r"      [0-9.eE+-]+ [0-9.eE+-]+", line):
-            return
-        try:
-            x, y = map(float, line.split())
-        except ValueError:
-            return
-        if not (0 < x < np.inf and 0 < y < np.inf) or (knots and x <= knots[-1][0]):
-            return
-        knots.append((x, y))
-
-
 def layout(sol, name):
     if name in ("conduction_current", "ohmic_loss") and isinstance(getattr(sol, "electric_coefficient", None), np.ndarray):
         return LAYOUT+" · σ(T)"
@@ -61,7 +34,7 @@ def coefficient(deck, physics, material_constant, *, domain=None):
     if "ec" in physics:
         value = material_constant(deck, "Electric Conductivity", domain=domain)
         if domain is None and value is None and set(physics) == {"ec", "ht"}:
-            return conductivity_table(deck)
+            return temperature_property_table(deck, "Electric Conductivity")
         return value
     if "es" in physics:
         relative = material_constant(deck, "Relative Permittivity", domain=domain)

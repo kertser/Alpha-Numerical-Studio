@@ -509,20 +509,27 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 if not timed:
                     extra["thermal_reaction"] = heat_reaction(sol, faces, mask, 0)
         laws = []
+        conjugate = science.conjugate_heat(model.component)
+        fluid = set(conjugate.selection.entities) if conjugate else set(mesh.bulk)
+        temperatures = {}
         for material in model.component.child("materials").children:
             if not material.enabled or not material.meta.get("assignment"):
                 continue
             definitions = [(key, body) for key, body in intent["inputs"].get(material.tag, {}).items()
                            if key in science.TEMPERATURE_LAWS and body.get("variable") == "T"]
-            if not definitions:
-                continue
-            regions = material.selection.resolve(mesh.bulk)
-            ids = np.unique(np.concatenate([conn.ravel() for d in regions for _, conn in mesh.bulk[d]]))
-            interval = [float("inf"), -float("inf")]
-            for i in range(len(sol.frames)):
-                temperature = sol.evaluate("T", i)[ids]
-                interval = [min(interval[0], float(temperature.min())), max(interval[1], float(temperature.max()))]
+            regions = set(material.selection.resolve(mesh.bulk))
             for key, definition in definitions:
+                domains = frozenset(regions & fluid if key == "mu" else regions)
+                if not domains:
+                    continue
+                if domains not in temperatures:
+                    ids = np.unique(np.concatenate([conn.ravel() for d in domains for _, conn in mesh.bulk[d]]))
+                    interval = [float("inf"), -float("inf")]
+                    for i in range(len(sol.frames)):
+                        temperature = sol.evaluate("T", i)[ids]
+                        interval = [min(interval[0], float(temperature.min())), max(interval[1], float(temperature.max()))]
+                    temperatures[domains] = interval
+                interval = temperatures[domains]
                 low, high = definition["interval_K"]
                 tolerance = 1e-8*(high-low)
                 require(low-tolerance <= interval[0] <= interval[1] <= high+tolerance,

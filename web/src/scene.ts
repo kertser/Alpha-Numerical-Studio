@@ -74,6 +74,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'T'
     | 'V/m'
     | 'C/m^2'
+    | 'Pa*s'
     | 'K/m' | 'K/s'
     | '1/m' | 'N' | 'J/m^2'
     | 'J/m^3'
@@ -559,6 +560,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (s.quantity.study === 'stationary' && ((s.quantity.unit === 'W/m^2') !== (s.evaluation.field === 'heat_flux'))) ||
           ((s.quantity.unit === 'V/m') !== (s.evaluation.field === 'electric_field')) ||
           ((s.quantity.unit === 'C/m^2') !== (s.evaluation.field === 'electric_displacement')) ||
+          ((s.quantity.unit === 'Pa*s') !== (s.evaluation.field === 'dynamic_viscosity')) ||
+          (s.evaluation.field === 'dynamic_viscosity' &&
+            (!s.evaluation.derived || !['stationary', 'time'].includes(s.quantity.study))) ||
           ((s.quantity.unit === 'K/m') !== (s.evaluation.field === 'temperature_gradient')) ||
           ((s.quantity.unit === 'K/s') !== ['advective_rate', 'local_temperature_rate', 'material_temperature_rate'].includes(s.evaluation.field)) ||
           (s.evaluation.field === 'heat_advection' && s.quantity.unit !== 'W/m^3') ||
@@ -595,7 +599,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'rad',
             'T',
             'K/m', 'K/s', '1/m', 'N', 'J/m^2',
-            'V/m', 'C/m^2', 'J/m^3', 'A/m^2',
+            'V/m', 'C/m^2', 'J/m^3', 'A/m^2', 'Pa*s',
             'A/m',
             'Wb/m',
             'W/m^3',
@@ -679,11 +683,12 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               s.quantity.frame < 0 ||
               s.quantity.frame >= 64 ||
               s.quantity.unit !== expected.source.quantity.unit ||
-              (['K/m', 'K/s', 'V/m', 'W/m^3', 'mol/(m^2*s)'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
+              (['K/m', 'K/s', 'V/m', 'W/m^3', 'mol/(m^2*s)', 'Pa*s'].includes(s.quantity.unit) || s.evaluation?.field === 'conduction_current'
                 ? !s.evaluation?.derived || !['K/m:temperature_gradient', 'V/m:electric_field',
                     'K/s:advective_rate', 'K/s:local_temperature_rate', 'K/s:material_temperature_rate',
                     'mol/(m^2*s):species_flux', 'mol/(m^2*s):convective_flux', 'mol/(m^2*s):diffusive_flux',
-                    'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current'].includes(s.quantity.unit + ':' + s.evaluation.field)
+                    'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current',
+                    'Pa*s:dynamic_viscosity'].includes(s.quantity.unit + ':' + s.evaluation.field)
                 : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'm/s^2', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||

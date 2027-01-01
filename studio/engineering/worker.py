@@ -345,7 +345,7 @@ def perform(root, run, fds):
                 failure["repair"] = review
                 review_packet = exc.details["packet"]
         if isinstance(exc, Error) and reason in ("conductivity-outside-table", "heat-capacity-outside-table",
-                                                 "electrical-conductivity-outside-table"):
+                                                 "electrical-conductivity-outside-table", "dynamic-viscosity-outside-table"):
             low, high = exc.details["valid_interval_K"]
             actual_low, actual_high = exc.details["interval_K"]
             failure["diagnostics"] = [f'{exc.details["material"]} covers {low:g}–{high:g} K. '

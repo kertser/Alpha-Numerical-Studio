@@ -84,6 +84,8 @@ def validate(record, array, count):
         components = CYLINDRICAL_STRESS
     if record["name"] in thermal.TEMPORAL:
         require(record["study"] == "study.time" and record["layout"].startswith("Temporal derivative · "), "field-mismatch")
+    elif record["name"] == "dynamic_viscosity":
+        require(record["layout"] == thermal.VISCOSITY_LAYOUT and record["dimension"] == 3, "field-mismatch")
     elif record["name"] in thermal.QUANTITIES:
         require(record["layout"].startswith("Temperature gradient · "), "field-mismatch")
     if record["name"] in plate.QUANTITIES:
@@ -603,6 +605,8 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False)
                 sol.computed_convection = ('Convection = String "Computed"' in deck
                     and 'Procedure = "HeatSolve" "HeatSolver"' in deck)
                 sol.fluid_cp = material_constant(deck, "Heat Capacity")
+                if sol.sdim == 3 and len(sol.topo.bulk) == 1:
+                    sol.viscosity_table = thermal.temperature_property_table(deck, "Viscosity")
         if (sol.kind == "study.stationary" and "solid" in sol.meta.get("physics", ())
                 and sif in archive.namelist() and archive.getinfo(sif).file_size <= 4 << 20):
             deck = archive.read(sif).decode("utf-8", errors="replace")
@@ -1336,6 +1340,8 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field == "dynamic_viscosity":
+        return "Dynamic viscosity evaluated at the archived nodal temperatures using the Elmer material table."
     if field in thermal.TEMPORAL:
         return (thermal.TEMPORAL[field] + ". Fixed mesh. Quadratic derivative through three adjacent saved "
                 "outputs or a secant for two outputs. Check temporal resolution." +

@@ -609,6 +609,17 @@ def record_step_conjugate_geometry(rows):
                               "mesh for stationary and transient Elmer conjugate heat transfer.")
 
 
+def record_thermoviscous_flow(rows):
+    for key in ("node:mp.nitf", "node:physics.spf", "node:spf.fp", "node:physics.ht",
+                "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_convection.py::test_thermoviscous_channel"
+        row["interaction"] += " and experiments/p3d/design-review/thermoviscous-viscosity.png"
+        row["limitation"] += (" Elmer laminar and Stokes nonisothermal flow accepts positive viscosity tables in absolute temperature. "
+                              "The solved fluid interval is checked against the table. The archive exposes nodal viscosity in "
+                              "a single 3D fluid domain. The variable-viscosity slit benchmark qualifies stationary Stokes flow.")
+
+
 def record_field_focus(rows):
     for key in ("node:results", "node:results.datasets", "node:dset.solution"):
         row = rows[key]
@@ -2891,6 +2902,7 @@ def inventory(main, extended, baseline):
     record_step_thermoelastic_reactions(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
     record_step_conjugate_geometry(ledger["rows"])
+    record_thermoviscous_flow(ledger["rows"])
     return ledger
 
 

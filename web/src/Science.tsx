@@ -370,7 +370,7 @@ export type Job = {
     optical?: TraceReport
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
-    thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma'; interval_K: number[]; valid_interval_K: number[] }[]
+    thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma' | 'mu'; interval_K: number[]; valid_interval_K: number[] }[]
     initial_temperature?: {
       run: string; revision: number; artifact: string; mesh_hash: string; field_hash: string
       target_mesh_hash?: string; mapped_field_hash?: string; mapped_nodes?: number
@@ -3651,7 +3651,8 @@ export function Science({
                     )}
                     {(result.thermal_laws ?? result.conductivity?.map((law) => ({ ...law, property: 'k' as const })))?.map((law) => (
                       <p key={law.material + '/' + law.property}>
-                        {law.material} · {law.property === 'k' ? 'thermal conductivity' : law.property === 'sigma' ? 'electrical conductivity' : 'heat capacity'} evaluated over{' '}
+                        {law.material} · {{ k: 'thermal conductivity', sigma: 'electrical conductivity',
+                          Cp: 'heat capacity', mu: 'dynamic viscosity' }[law.property]} evaluated over{' '}
                         {law.interval_K.map(format).join('–')} K in the saved solution.
                         Table range {law.valid_interval_K.map(format).join('–')} K.
                       </p>
