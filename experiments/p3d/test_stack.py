@@ -106,6 +106,105 @@ def test_stack(tmp_path, law, terminal):
             assert (y.min(), y.max()) == pytest.approx((0, .005) if name == "phil" else (-.001, 0))
 
 
+def test_spatial_step_electrode(tmp_path):
+    """Analytical nonlinear interfacial current with distinct solid and liquid potentials."""
+    from experiments.p3b1.test_cad import upload
+    from studio.core import geometry
+
+    model = tmp_path/"electrode-cell.step"
+    with geometry.session("STEP electrode cell") as gmsh:
+        gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
+        gmsh.model.occ.addBox(0, 0, -1, 10, 7, 1)
+        gmsh.model.occ.addBox(0, 0, 0, 10, 7, 5)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(model))
+    with Service.blank(tmp_path/"electrode") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.interface("cd")
+        a.insert("import", file=upload(a, model.read_bytes()))
+        a.prepare()
+        a.interface("stationary")
+        faces = a.shape["entities"]["boundary"]
+        bottom, = [face for face in faces if np.allclose(face["bounds"][2::3], -.001)]
+        top, = [face for face in faces if np.allclose(face["bounds"][2::3], .005)]
+        shared, = [face for face in faces if len(face["up"]) == 2]
+        metal, = bottom["up"]
+        electrolyte, = top["up"]
+        assert shared["measure"] == pytest.approx(7e-5)
+        a.assign("material", [metal], sigma="1[S/m]")
+        a.assign("material", [electrolyte], sigma="20[S/m]")
+        a.assign("cd.electrode", [metal])
+        a.assign("cd.epot", [bottom["number"]], phis0=".3[V]")
+        a.assign("cd.pot", [top["number"]], phil0="0[V]")
+        assert any("shared faces" in problem for problem in a.science()["diagnostics"])
+        a.edit("assign", kind="cd.ies", variant="bv", numbers=[shared["number"]], build=a.shape["build"],
+               fields=dict(Eeq="0", i0="20[A/m^2]", aa=".5", ac=".5", T="298.15[K]"))
+        a.size("2.5[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        run = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        verify_spatial_step_electrode(a, run, bottom, top, shared)
+
+
+def verify_spatial_step_electrode(a, run, bottom, top, shared):
+    from studio.engineering.fields import solution_archive
+
+    service = a.s
+    metal, = bottom["up"]
+    electrolyte, = top["up"]
+    result = run["result"]
+    assert result["convergence"] == "converged"
+
+    # The two bulk resistances and Butler–Volmer overpotential add to the voltage.
+    resistance = .001 + .005/20
+    lower, upper = 0., .3/resistance
+    for _ in range(80):
+        trial = .5*(lower+upper)
+        drop = resistance*trial + 2/f*math.asinh(trial/40)
+        if drop > .3:
+            upper = trial
+        else:
+            lower = trial
+    density = (lower+upper)/2
+    current = density*shared["measure"]
+    interface, = result["electrodes"]
+    assert interface["current_A"] == pytest.approx(current, rel=1e-5)
+    assert "current_A_per_m" not in interface
+    source = result["source"]
+    blob = service.artifact(dict(version=1, project=service.project, run=run["run"], artifact=source["artifact"]))
+    with solution_archive(blob, source) as sol:
+        for field, domain in (("phil", electrolyte), ("phis", metal)):
+            definition = next(item for item in result["fields"] if item["name"] == field)
+            assert definition["regions"] == [domain]
+            region = sol._node_mask("domain", [domain])
+            z = sol.topo.nodes[region, 2]*sol.scale
+            exact = density*(.005-z)/20 if field == "phil" else .3-density*(z+.001)
+            np.testing.assert_allclose(sol.evaluate(field, 0)[region], exact, rtol=0, atol=2e-7)
+        for field, face, sign in (("phis loads", bottom, 1), ("phil loads", top, -1)):
+            mask = sol._node_mask("boundary", [face["number"]])
+            reaction = float(sol.arrays(0)[field][mask].sum())
+            assert reaction == pytest.approx(sign*current, rel=1e-5)
+    for field, domain, sign in (("electrode_current", metal, 1), ("electrolyte_current", electrolyte, -1)):
+        record = next(entry for entry in result["fields"] if entry["name"] == field)
+        assert record["regions"] == [domain]
+        evaluation = dict(field=field, name="z", checksum=record["hash"], derived=False)
+        address = dict(run=run["run"], revision=run["revision"], artifact=source["artifact"])
+        report = a.call("evaluate-analysis", spec=dict(kind="integral", level="boundary", entities=[shared["number"]],
+                        source=dict(address, mesh=record["mesh"], **evaluation), revolved=False))
+        assert report["outward"] == {"value": pytest.approx(sign*current, rel=1e-5), "unit": "A"}
+        packet = render_data(service, Scene(version=1, project=service.project, op="scene", **address,
+                                            evaluation=evaluation, cut=dict(normal=[0, 1, 0], position=.5)))
+        header = 4+int.from_bytes(packet[:4], "little")
+        metadata = json.loads(packet[4:header])
+        xyz = np.frombuffer(packet, "<f8", count=3*metadata["points"], offset=header).reshape(-1, 3)
+        assert metadata["domain3D"] == domain
+        assert xyz[:, 2].min() == pytest.approx(-.001 if sign > 0 else 0.)
+        assert xyz[:, 2].max() == pytest.approx(0. if sign > 0 else .005)
+    print("Three-dimensional electrode current", interface["current_A"], "reference", current)
+
+
 def test_terminal_effect(tmp_path):
     """Side-fed resistive strip from the extended Wagner–Tobias benchmark."""
     from studio.engineering.fields import solution_archive

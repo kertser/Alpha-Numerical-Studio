@@ -289,9 +289,11 @@ export function IntegralForm({
       {!spec.expression && !spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
-      {!spec.expression && !spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
+      {!spec.expression && !spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'electrode_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
         <small>{scope.axisymmetric && !spec.revolved ? 'Enable revolution for a net outward rate.' :
-          'The outward rate uses the full vector on supported exterior edges or coplanar faces. Positive leaves the domain.'}</small>}
+          (field === 'electrode_current' || field === 'electrolyte_current' && scope.dimension === 3
+            ? 'The outward rate uses the full vector on the selected phase side. Positive leaves that domain.'
+            : 'The outward rate uses the full vector on supported exterior edges or coplanar faces. Positive leaves the domain.')}</small>}
       {!!ends.length && (
         <EngineeringField label={pickLabel} stacked>
           <select value={ends.find(entry => entry.ids.length === entities.length &&

@@ -566,6 +566,8 @@ def imported_elmer_study(model, scope):
         return step.kind in ("study.stationary", "study.time") and not physics.child("ht.fluid")
     if physics.kind in ("physics.ec", "physics.es"):
         return step.kind == "study.stationary"
+    if physics.kind == "physics.cd":
+        return step.kind == "study.stationary" and len(scope["entities"]["domain"]) == 2
     if physics.kind != "physics.solid" or physics.get("nlgeom"):
         return False
     if step.kind == "study.stationary":
@@ -1343,7 +1345,7 @@ def assign(state, model, scope, change, node):
     if kind == "ht.fluid":
         require([n.kind for n in builder.physics_nodes(model)] == ["physics.ht"]
                 and model.component.get("sdim") != "2Daxi", "prescribed-heat-velocity")
-    require(kind not in SOLID_ELECTRODE or model.component.get("sdim") == "2D", "planar-electrode-required")
+    require(kind not in SOLID_ELECTRODE or model.component.get("sdim") != "2Daxi", "cartesian-electrode-required")
     require(not model.component.child("physics.optics") or kind.startswith("optics."), "unsupported-optical-input")
     require(change.emitting_domain is None or kind == "optics.surfsrc", "unsupported-emitting-domain")
     require(change.source_spectrum is None or kind in ("optics.surfsrc", "optics.regsrc"),
@@ -3122,10 +3124,15 @@ def issues(state, model, refs=None):
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
-            if (len(scope["entities"]["domain"]) != 2 or comp.get("sdim") != "2D" or transient
+            dimension = comp.get("sdim")
+            boundary_label = "face" if dimension == "3D" else "edge"
+            if (len(scope["entities"]["domain"]) != 2 or dimension == "2Daxi"
+                    or not (study and study.child("study.stationary"))
                     or comp.child("physics.tds") or kinds.intersection(("cd.es", "cd.source"))):
-                problems.append("Use stationary planar Current Distribution with two domains and no external electrode surface or volume source.")
+                problems.append("Use stationary Cartesian Current Distribution with two domains and no external electrode surface or volume source.")
             if heating and comp.child("multiphysics"):
+                if dimension == "3D":
+                    problems.append("Use planar Current Distribution for a solid electrode with Electrochemical Heating.")
                 if comp.child("multiphysics").child("mp.ech").get("bnd_heat", True):
                     problems.append("Select electrolyte heating only. Internal activation and solid losses are unsupported.")
                 if "cd.encd" in kinds or any(n.get("film_on") for n in comp.walk() if n.kind == "cd.ies"):
@@ -3134,17 +3141,17 @@ def issues(state, model, refs=None):
                 problems.append("Select exactly one solid electrode domain.")
             else:
                 solid_domain = electrodes[0].selection.entities[0]
-                edges = scope["entities"]["boundary"]
-                shared = {b["number"] for b in edges if len(b["up"]) == 2}
+                boundaries = scope["entities"]["boundary"]
+                shared = {b["number"] for b in boundaries if len(b["up"]) == 2}
                 assigned = {i for n in comp.walk() if n.kind == "cd.ies" and n.meta.get("assignment")
                             for i in n.selection.entities}
                 if not shared or shared != assigned:
-                    problems.append("Assign Internal Electrode Surface to all shared edges of the electrode and electrolyte.")
+                    problems.append(f"Assign Internal Electrode Surface to all shared {boundary_label}s of the electrode and electrolyte.")
                 for n in comp.walk():
                     if n.kind in ("cd.epot", "cd.egnd", "cd.encd", "cd.pot", "cd.ncd", "cd.sym") and n.meta.get("assignment"):
                         metal = n.kind in ("cd.epot", "cd.egnd", "cd.encd")
-                        if any((solid_domain in edges[i-1]["up"]) != metal for i in n.selection.entities):
-                            problems.append(f"Move {n.label} to an exterior edge of the {'electrode' if metal else 'electrolyte'}.")
+                        if any((solid_domain in boundaries[i-1]["up"]) != metal for i in n.selection.entities):
+                            problems.append(f"Move {n.label} to an exterior {boundary_label} of the {'electrode' if metal else 'electrolyte'}.")
             if not kinds.intersection(("cd.epot", "cd.egnd", "cd.encd")):
                 problems.append("Apply a potential, ground or current density to the solid electrode.")
         if not kinds.intersection(("cd.pot", "cd.es")):
@@ -3419,10 +3426,10 @@ ROADMAP = (
 )
 
 
-def feature_index(interface, planar=False):
+def feature_index(interface, planar=False, *, axial=False):
     """Search the same editor titles and formulation choices exposed by assign."""
     for key in PROPS:
-        if (not planar and key in SOLID_ELECTRODE) or (planar and not planar_feature(key)):
+        if (axial and key in SOLID_ELECTRODE) or (planar and not planar_feature(key)):
             continue
         if key.startswith(interface+".") or key == interface:
             spec = descriptor(key, planar=planar)
@@ -3776,7 +3783,7 @@ def inspect(state, model, db, revision):
             if entry["kind"] == "ht":
                 entry["description"] = "Solid conduction with revolved volume averages. X is radius, Y is axial position."
             elif entry["kind"] == "cd":
-                entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", False)))
+                entry.update(studies=["stationary"], description=cell, features=list(feature_index("cd", axial=True)))
             elif entry["kind"] == "tds":
                 entry["description"] = "Advection, diffusion and reactions in a meridional section. X is radius, Y axial position."
             elif entry["kind"] == "pde":
@@ -3905,7 +3912,7 @@ def inspect(state, model, db, revision):
     # units with 3D. Moving electrodes are planar only.
     specs = [descriptor(k, planar=planar and not (axial and k == "cd.es"), circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
-             and (k not in SOLID_ELECTRODE or comp.get("sdim") == "2D")
+             and (k not in SOLID_ELECTRODE or not axial)
              and (k != "tds.esc" or "cd" in interfaces)]
     if section_migration(comp):
         specs = [item for item in specs if item["kind"] not in MIGRATION_EXCLUDED]

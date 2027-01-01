@@ -2594,7 +2594,13 @@ def inventory(main, extended, baseline):
                        scientific="experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
                        interaction=None if name in {"cd.egnd", "cd.encd"} else "web/qualify-authoring.mjs PROJECT stack",
                        limitation="Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only.")
-    ledger["rows"]["node:physics.cd"]["limitation"] += " See cd.ies for the stationary two-domain stack."
+            if name in {"cd.electrode", "cd.epot", "cd.ies"}:
+                row["ui"] = "Physics > Current Distribution > Electrode and Internal Electrode Surface"
+                row["scientific"] += " and experiments/p3d/test_stack.py::test_spatial_step_electrode"
+                row["interaction"] += " and experiments/p3d/design-review/spatial-step-electrode.png"
+                row["limitation"] += (" The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. "
+                                      "Archived phase potentials, current densities and one-sided interface rates retain their original domains.")
+    ledger["rows"]["node:physics.cd"]["limitation"] += " See cd.ies for the stationary planar and 3D two-domain stack."
     ledger["rows"]["node:cd.er"].update(
         state="Partially qualified", ui="Physics > Electrode Reaction",
         implementation=["studio/core/physics.py", "studio/core/electrochem.py", "studio/engineering/science.py",

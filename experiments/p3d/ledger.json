@@ -17827,7 +17827,7 @@
     "tools/tutorial_models.py",
     "web/src/tutorialAnalysis.ts"
    ],
-   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. See cd.ies for the stationary two-domain stack. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred."
+   "limitation": "Stationary planar, axisymmetric or 3D electrolyte, potential or one electrode under total or average current density control. Includes a user law i(eta) and project polarization tables with constant extrapolation. Standalone potential-controlled primary, linear and Butler–Volmer electrodes with resistive films. Competing side reactions use the parent selection. Also planar time-dependent primary electrode motion without remeshing. See cd.ies for the stationary planar and 3D two-domain stack. Nernst–Planck with prescribed potentials, paired concentration faces and one species. Migration excludes concentration feedback. Axisymmetric qualification covers a fixed annular electrode with primary or Butler–Volmer kinetics and full-revolution total or mean-density control. Signed nodal diffusion, drift and total flux from sealed stationary one-way solutions. No conservative face rate inferred."
   },
   "node:mf.al": {
    "main": {
@@ -28235,9 +28235,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -28248,7 +28248,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "node:cd.er": {
    "extended": {
@@ -28346,9 +28346,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -28359,7 +28359,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "node:cd.egnd": {
    "extended": {
@@ -28486,9 +28486,9 @@
     ]
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -28499,7 +28499,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "node:mp.ech": {
    "extended": {
@@ -29918,9 +29918,9 @@
     "source": "elmerstudio/core/physics.py:822"
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -29931,7 +29931,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "feature:cd.epot": {
    "extended": {
@@ -29940,9 +29940,9 @@
     "source": "elmerstudio/core/physics.py:1111"
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -29953,7 +29953,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "feature:cd.egnd": {
    "extended": {
@@ -30006,9 +30006,9 @@
     "source": "elmerstudio/core/physics.py:1127"
    },
    "state": "Partially qualified",
-   "ui": "2D > Current Distribution > Electrode and Internal Electrode Surface",
-   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py",
-   "interaction": "web/qualify-authoring.mjs PROJECT stack",
+   "ui": "Physics > Current Distribution > Electrode and Internal Electrode Surface",
+   "scientific": "experiments/p3d/test_stack.py and tests/test_solid_electrode.py and experiments/p3d/test_stack.py::test_spatial_step_electrode",
+   "interaction": "web/qualify-authoring.mjs PROJECT stack and experiments/p3d/design-review/spatial-step-electrode.png",
    "implementation": [
     "studio/core/physics.py",
     "studio/core/sif.py",
@@ -30019,7 +30019,7 @@
     "web/scene.py",
     "web/src/Science.tsx"
    ],
-   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only."
+   "limitation": "Stationary planar pair of domains with a shared interface and constant conductivities. Linear, Butler–Volmer and resistive film BV series controls. Ground and current density have API controls only. Side-fed strip verified through the API. See mp.ech for electrolyte heating only. The 3D conforming STEP pair is qualified with Butler–Volmer kinetics and a voltage terminal. Archived phase potentials, current densities and one-sided interface rates retain their original domains."
   },
   "feature:optics.medium": {
    "extended": {

@@ -435,7 +435,7 @@ function displayContours(surface: Surface, next: Style, field: boolean) {
       String(next.limits) !== String(style?.limits)) {
     contourLevels = undefined
     const cut = surface.m.cut
-    const planar = !cut && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined
+    const planar = !cut && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined && surface.m.domain3D === undefined
     const specification = planar ? next.contourLevels ?? next.divisions :
       cut && cut.level == null && !cut.contours ? next.contourLevels : undefined
     if (field && surface.temp && surface.m.source && specification && scalar) {
@@ -659,7 +659,7 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
-    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && scene.m.fluidDomain === undefined &&
+    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && scene.m.fluidDomain === undefined && scene.m.domain3D === undefined &&
       (!scene.m.deformation || scene.m.deformationField === 'displacement') ? 'XY' : 'Iso') : g.orient
     if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[

@@ -26,9 +26,12 @@ ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic 
 # potential alone does not establish that the corresponding vector was saved.
 TRANSPORT = {
     "electrolyte_current": ("phil", "cd", "phil flux", "cd.Il", "A/m^2"),
+    "electrode_current": ("phis", "cd", "phis flux", "cd.Is", "A/m^2"),
     "heat_flux": ("temperature", "ht", "temperature flux", "ht.tflux", "W/m^2"),
 }
 ARRAY_NAMES.update({name: entry[2] for name, entry in TRANSPORT.items()})
+ELECTRODE_CURRENTS = ("electrode_current", "electrolyte_current")
+ELECTRODE_CURRENT_LAYOUT = "Elmer domain current density"
 PLATE_AXES = {"deflection": 0, "rotation_x": 1, "rotation_y": 2}
 MAGNETIC = {"flux_density": ("mf.normB", "T", []), "magnetic_potential": ("mf.Az", "Wb/m", []),
             "current_density": ("mf.normJ", "A/m^2", [])}
@@ -218,9 +221,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         layout = electric.layout(sol, name)
     elif name in TRANSPORT:
         primary, physics, layout, _, _ = TRANSPORT[name]
+        scoped = name in ELECTRODE_CURRENTS and sol.sdim == 3 and primary in sol.meta.get("var_domains", {})
         require(sol.kind == "study.stationary" and physics in sol.meta.get("physics", ())
-                and len(sol.topo.bulk) == 1 and primary not in sol.meta.get("var_domains", {})
-                and layout in grid.point_data, "field-mismatch")
+                and (len(sol.topo.bulk) == 1 or scoped) and layout in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[layout])
     elif name == "electrolyte_heat":
         require(set(sol.meta["physics"]) == {"cd", "ht"} and sol.kind == "study.stationary"
@@ -353,16 +356,21 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     if sol.meta.get("backend") == "openfoam":
         layout = "OpenFOAM cell-to-node reconstruction"
     regions = sorted(sol.topo.bulk)
-    variable = "phil" if name == "electrolyte_heat" else name
+    variable = TRANSPORT[name][0] if name in ELECTRODE_CURRENTS else "phil" if name == "electrolyte_heat" else name
     if variable in ("phil", "phis") and variable in sol.meta.get("var_domains", {}):
         regions = sol.meta["var_domains"][variable]
-        require(sol.sdim == 2 and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
+        require(sol.sdim in (2, 3) and len(regions) == 1 and set(regions) < set(sol.topo.bulk), "field-mismatch")
         if name == "electrolyte_heat":
             mask = sol._node_mask("domain", regions)
             require(mask is not None and np.isnan(array[~mask]).all(), "field-mismatch")
             # Match the native VTU padding convention. Never expose padding as samples.
             array = np.where(mask, array, 0.)
             layout = "Derived electrolyte domain heating"
+        elif name in ELECTRODE_CURRENTS:
+            mask = sol._node_mask("domain", regions)
+            require(mask is not None and mask.any() and array.shape == (len(mask), 3), "field-mismatch")
+            array = np.where(mask[:, None], array, 0.)
+            layout = ELECTRODE_CURRENT_LAYOUT + " · " + layout
         else:
             layout = "Elmer domain potential"
     if name in FLUID_FIELDS and (region := flow_gradients.fluid_domain(sol)) is not None:
@@ -392,7 +400,9 @@ def is_fluid_field(record):
 
 
 def selection(record):
-    scoped = is_fluid_field(record) or record.get("layout") in ("Elmer domain potential", "Derived electrolyte domain heating")
+    layout = record.get("layout", "")
+    scoped = (is_fluid_field(record) or layout in ("Elmer domain potential", "Derived electrolyte domain heating")
+              or layout.startswith(ELECTRODE_CURRENT_LAYOUT))
     return "domain "+str(record["regions"][0]) if scoped else "all domains"
 
 
@@ -2030,7 +2040,7 @@ def integration_scope(sol, record, xyz=None):
     restricted = selection(record) != "all domains"
     domains = record["regions"] if restricted else sol.topo.bulk
     boundaries = [] if restricted else sorted(int(n) for n in sol.topo.bnd if n > 0)
-    if is_fluid_field(record):
+    if is_fluid_field(record) or record["layout"].startswith(ELECTRODE_CURRENT_LAYOUT):
         mask = sol._node_mask("domain", domains)
         boundaries = [int(i) for i, groups in sorted(sol.topo.bnd.items())
                       if i > 0 and all(mask[cells].all() for _, cells in groups)]
@@ -2211,6 +2221,15 @@ def acoustic_flux(sol, record, xyz, faces, revolved):
 
 
 def normal_rate(sol, record, array, ids, revolved):
+    if record["layout"].startswith(ELECTRODE_CURRENT_LAYOUT):
+        faces = [group for entity in ids for group in sol.topo.bnd[entity]]
+        domain, = record["regions"]
+        weights = quadrature.outward_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[domain], faces)
+        if weights is not None:
+            rate = float(np.sum(weights*array))
+            if np.isfinite(rate):
+                return dict(value=rate, unit="A")
+        return
     if record["name"] in ("active_intensity", "reactive_intensity"):
         terms = acoustic_flux(sol, record, sol.topo.nodes*sol.scale,
                               [group for entity in ids for group in sol.topo.bnd[entity]], revolved)
@@ -2361,7 +2380,9 @@ def integrate(spec, project, result, blob):
                                        method, ids, size, measure_unit, unit if spec.reduction == "mean" else integral_unit)
         normal = normal_rate(sol, record, array, ids, spec.revolved) if spec.level == "boundary" else None
         if normal:
-            method += " The separate outward rate integrates the complete nodal vector dotted with the exterior normal."
+            method += (" The outward rate integrates the full nodal current against the normal leaving the selected phase."
+                       if record["layout"].startswith(ELECTRODE_CURRENT_LAYOUT) else
+                       " The separate outward rate integrates the complete nodal vector dotted with the exterior normal.")
             if record["name"] == "reactive_intensity":
                 method += " Reactive power is the imaginary component of complex acoustic power."
             else:

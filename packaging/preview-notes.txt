@@ -1,3 +1,5 @@
+Solve a stationary solid electrode and electrolyte across a conforming 3D STEP interface. Inspect each phase’s potential, current density and signed current on the common face.
+
 Solve stationary and transient surface-to-surface thermal radiation in a closed 3D enclosure. The vacuum capsule lesson compares coating temperatures and the cooling reaction with the concentric-sphere reference. Open the cooling-rate history from any saved output.
 
 Inspect the conductive heat balance on each side of a shared material boundary and export the signed stationary 3D heat rates. Results uses the archived scalar, tensor or temperature-dependent conductivity.

@@ -86,7 +86,7 @@ export function PlotControls({
   const unit = thermal ? displayUnits.unit : field?.unit ?? 'K'
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
-  const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined
+  const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined && manifest.domain3D === undefined
   const quadrilateral = !!manifest?.elementFamily
   const mixedPlanar = manifest?.elementFamily === 'triQuad4' || manifest?.elementFamily === 'triQuad9'
   const plotField = layer.mirrored || layer.source?.difference || layer.source?.temporal ? undefined : layer.source?.evaluation ?? manifest?.plotEvaluation

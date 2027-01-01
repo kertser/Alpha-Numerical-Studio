@@ -164,6 +164,7 @@ export function fieldTitle(source?: FieldSource | null): string {
     return fieldLabel(e.field) + ' · ' + e.name
   if (e && ['electric_energy', 'ohmic_loss'].includes(e.field)) return fieldLabel(e.field)
   if (e?.field === 'heat_flux') return 'Conductive heat flux · ' + e.name
+  if (e?.field === 'electrode_current') return 'Solid electrode current density · ' + e.name
   if (e?.field === 'electrolyte_current') return 'Electrolyte current density · ' + e.name
   if (e?.field === 'electrolyte_heat') return 'Electrolyte Joule heating'
   if (e?.field === 'species_flux') return 'Total species flux · ' + e.name
@@ -292,6 +293,7 @@ export type Manifest = Geometry &
     referenceLines?: number
     surface?: 'boundary' | 'domain'
     fluidDomain?: number
+    domain3D?: number
     vertices?: number
     curves?: number
     version: number
@@ -697,10 +699,14 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         (!Number.isInteger(m.fluidDomain) || m.fluidDomain < 1 || m.surface !== 'domain' ||
           s.quantity.selection !== 'domain ' + m.fluidDomain ||
           !fluidFields.includes(s.evaluation?.field ?? ''))) ||
+      (m.domain3D !== undefined &&
+        (!Number.isInteger(m.domain3D) || m.domain3D < 1 || m.surface !== 'domain' || m.fluidDomain !== undefined ||
+          s.quantity.selection !== 'domain ' + m.domain3D ||
+          !['phil', 'phis', 'electrolyte_current', 'electrode_current'].includes(s.evaluation?.field ?? s.quantity.field))) ||
       (s.quantity.selection !== 'all domains' &&
         (m.surface !== 'domain' ||
           !/^domain [1-9][0-9]*$/.test(s.quantity.selection) ||
-          !['phil', 'phis', 'electrolyte_heat', ...fluidFields].includes(s.evaluation?.field ?? s.quantity.field))) ||
+          !['phil', 'phis', 'electrolyte_heat', 'electrolyte_current', 'electrode_current', ...fluidFields].includes(s.evaluation?.field ?? s.quantity.field))) ||
       s.quantity.step !== 0 ||
       s.quantity.association !== 'point' ||
       s.quantity.dtype !== 'float64' ||

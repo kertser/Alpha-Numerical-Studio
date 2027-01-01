@@ -10,7 +10,8 @@ import numpy as np
 from studio.core import geometry
 from studio.core.results import Topology
 from studio.engineering import domain, evidence
-from studio.engineering.fields import FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux, velocity_background, volume_plot_supported
+from studio.engineering.fields import (ELECTRODE_CURRENTS, FLUID_FIELDS, PLANAR_FLUX, fixed_snapshot, planar_flux,
+                                       velocity_background, volume_plot_supported)
 from studio.engineering.contracts import Error, Hash, Id, Scope, digest, encode, require
 from studio.engineering.service import Service
 from studio.engineering.storage import load
@@ -476,7 +477,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                 if topo.sdim == 2:
                     keep = face == region
                 else:
-                    require(scope and request.evaluation and request.evaluation.field in FLUID_FIELDS,
+                    field = request.evaluation.field if request.evaluation else source["quantity"]["field"]
+                    require(scope and field in (*FLUID_FIELDS, *ELECTRODE_CURRENTS, "phil", "phis"),
                             "field-mismatch")
                     faces = [b["number"] for b in scope["entities"]["boundary"] if region in b["up"]]
                     keep = np.isin(face, faces)
@@ -485,7 +487,10 @@ def render_data(service: Service, request: Scene) -> bytes:
                     owners = {str(region): entity["owners"][0] if len(entity["owners"]) == 1 else None}
                     signatures = {str(region): digest(entity["signature"])}
                     info["surface"] = "domain"
-                    info["fluidDomain"] = region
+                    if field in FLUID_FIELDS:
+                        info["fluidDomain"] = region
+                    else:
+                        info["domain3D"] = region
                     values = temp[np.unique(np.concatenate([cells.ravel() for _, cells in topo.bulk[region]]))]
                     info["volumeRange"] = [float(values.min()), float(values.max())]
                 require(keep.any(), "field-mismatch")

@@ -981,6 +981,7 @@ export function DatasetView({
       nameOf(field),
       (field.layout === 'Elmer domain potential' ||
         field.layout === 'Derived electrolyte domain heating' ||
+        field.layout?.startsWith('Elmer domain current density') ||
         field.layout?.startsWith('Elmer fluid domain')) &&
         field.regions?.length &&
         `Domain ${field.regions.join(', ')}`,
@@ -1142,7 +1143,7 @@ export function DatasetView({
             {' '}Positive rates mean warming. Nodal gradients are averaged from adjacent elements.
             {field.layout.includes('meridional') && ' X is radial and Y is axial.'}
           </p>}
-          {['electrolyte_current', 'heat_flux'].includes(field.name) && <p>
+          {['electrolyte_current', 'electrode_current', 'heat_flux'].includes(field.name) && <p>
             {field.name === 'heat_flux' ? 'Conductive heat flux excludes advection.' : 'For total current use electrode reactions when available.'}
             {' '}Elmer projects the vector onto mesh nodes.
           </p>}
