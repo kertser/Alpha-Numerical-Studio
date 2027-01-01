@@ -749,6 +749,7 @@ export type Period1 = number;
 export type Pulses1 = number;
 export type Seed2 = number;
 export type Step2 = number;
+export type FiniteMaterial = ("saint-venant-kirchhoff" | "neo-hookean") | null;
 export type Kinematics =
   | "small-strain"
   | "finite-deformation"
@@ -2252,6 +2253,7 @@ export interface SpatialRelease {
   step: Step2;
 }
 export interface ConfigureSolid {
+  finite_material?: FiniteMaterial;
   kinematics: Kinematics;
   op: Op41;
 }

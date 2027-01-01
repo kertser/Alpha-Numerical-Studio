@@ -2208,6 +2208,13 @@ def apply(state, model, change, lookup):
         if finite:
             require(formulations.route(model) == "solid", "small-strain-required")
             require(not model.studies() or model.studies()[0].child("study.stationary"), "stationary-required")
+        if change.finite_material is not None:
+            require(finite, "finite-kinematics-required")
+            require(mode != "finite-plane-stress" or change.finite_material != "neo-hookean",
+                    "neo-hookean-plane-stress-unavailable")
+            ph.props["finite_material"] = change.finite_material
+        elif mode == "finite-plane-stress":
+            ph.props["finite_material"] = "saint-venant-kirchhoff"
         if dimension == "2D":
             ph.props["plane"] = mode.removeprefix("finite-").removeprefix("plane-")
         ph.props["nlgeom"] = finite
@@ -3903,6 +3910,8 @@ def inspect(state, model, db, revision):
         if version in view["foam_versions"]:
             view["foam_default"] = version
     finite = route == "solid" and comp.child("physics.solid").get("nlgeom")
+    if finite:
+        view["finite_material"] = comp.child("physics.solid").get("finite_material", "saint-venant-kirchhoff")
     if "solid" in interfaces and (route == "solid" or planar and not axial):
         if axial:
             view["kinematics"] = "finite-axisymmetric" if finite else "axisymmetric"
@@ -4074,6 +4083,8 @@ def inspect(state, model, db, revision):
             if n.kind == "ht.solid" and conjugate else
             "Thermal conductivity, density and heat capacity come from the fluid material. Nonisothermal Flow supplies the velocity."
             if n.kind == "ht.solid" and "spf" in interfaces else
+            "Compressible neo-Hookean elasticity uses the assigned Young’s modulus and Poisson’s ratio."
+            if n.kind == "solid.lemm" and view.get("finite_material") == "neo-hookean" else
             "Saint Venant–Kirchhoff elasticity uses Green–Lagrange strain with the assigned Young’s modulus and Poisson’s ratio."
             if finite and n.kind == "solid.lemm" else DEFAULTS[n.kind]),
                          material=n.kind in CONSTITUTIVE, boundary=n.kind in NATURAL)

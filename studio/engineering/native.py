@@ -834,7 +834,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if "solid" in physics:
             from .traction import support_reactions
 
-            reactions = support_reactions(sol, model.component.child("physics.solid"))
+            solid = model.component.child("physics.solid")
+            if solid.get("nlgeom"):
+                extra["finite_material"] = solid.get("finite_material", "saint-venant-kirchhoff")
+            reactions = support_reactions(sol, solid)
             if reactions:
                 extra["support_reactions"] = reactions
     if route and not step:

@@ -745,6 +745,20 @@ def record_finite_support_reactions(rows):
                               "are per depth. The revolved result reports axial force. Finite moments use deformed positions.")
 
 
+def record_compressible_neo_hookean(rows):
+    for key in ("node:physics.solid", "node:solid.lemm", "feature:solid.lemm", "node:study.stationary",
+                "node:solid.bload", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_stretch.py::test_compressible_neo_hookean_affine_extension"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-neo-hookean-input.png "
+                               "and p3d-neo-hookean-results.png and p3d-neo-hookean-stress.png")
+        row["limitation"] += (" Standalone stationary finite elasticity admits the compressible neo-Hookean law "
+                              "in 3D, plane strain and axisymmetry. The archived law accompanies the Cauchy "
+                              "stress and native support reactions. A specified total force is applied over "
+                              "the reference area. Mixed incompressibility, plane stress for this law and "
+                              "the inelastic constitutive models remain open.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3529,6 +3543,7 @@ def inventory(main, extended, baseline):
     record_pde_time_tables(ledger["rows"])
     record_finite_solid_sections(ledger["rows"])
     record_finite_support_reactions(ledger["rows"])
+    record_compressible_neo_hookean(ledger["rows"])
     return ledger
 
 

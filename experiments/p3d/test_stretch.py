@@ -115,3 +115,89 @@ def test_finite_extension_of_constrained_section(tmp_path, kinematics):
             assert normal_stress[bound] == pytest.approx(traction, rel=1e-8)
             if plane_stress:
                 assert result["statistics"]["stress"]["zz"][bound] == pytest.approx(0, abs=1e-6)
+
+
+@pytest.mark.parametrize("kinematics", ["finite-deformation", "finite-plane-strain", "finite-axisymmetric"])
+def test_compressible_neo_hookean_affine_extension(tmp_path, kinematics):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    revolved = kinematics == "finite-axisymmetric"
+    planar = kinematics == "finite-plane-strain"
+    axial, tangent = (1, 0) if revolved else (0, 1)
+    length, width = .04, .01
+    lam_axial, lam_side, young, nu = 1.12, .975, 1e6, .25
+    stretches = np.full(3, lam_side)
+    stretches[axial] = lam_axial
+    if planar:
+        stretches[2] = 1.
+    jacobian = stretches.prod()
+    shear = young/(2*(1+nu))
+    lame = young*nu/((1+nu)*(1-2*nu))
+    cauchy = (lame*(jacobian**2-1)/2 + shear*(stretches**2-1))/jacobian
+    traction = cauchy[axial]*jacobian/lam_axial
+
+    with Service.blank(tmp_path/"neo-hookean") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi" if revolved else "2D" if planar else "3D")
+        a.interface("solid")
+        if planar:
+            with pytest.raises(Error, match="neo-hookean-plane-stress-unavailable"):
+                a.edit("configure-solid", kinematics="finite-plane-stress", finite_material="neo-hookean")
+        a.edit("configure-solid", kinematics=kinematics, finite_material="neo-hookean")
+        a.interface("stationary")
+        if revolved or planar:
+            a.insert("rectangle", w="10[mm]" if revolved else "40[mm]", h="40[mm]" if revolved else "10[mm]")
+        else:
+            a.insert("block", w="40[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("material", [1], E="1[MPa]", nu=".25", rho="1000")
+        boundaries = a.shape["entities"]["boundary"]
+
+        def face(axis, coordinate):
+            return next(item["number"] for item in boundaries
+                        if np.allclose(item["bounds"][axis::3], coordinate, atol=1e-9))
+
+        def prescribe(axis, coordinate, value):
+            direction = "xyz"[axis]
+            a.edit("assign", kind="solid.disp", variant=direction, build=a.shape["build"],
+                   numbers=[face(axis, coordinate)], fields={"u"+direction: f"{value}[m]"})
+
+        prescribe(axial, 0., 0.)
+        for axis in (tangent,) if planar or revolved else (1, 2):
+            prescribe(axis, 0., 0.)
+            prescribe(axis, width, width*(lam_side-1))
+        area = width if planar else np.pi*width**2 if revolved else width**2
+        outlet = face(axial, length)
+        if planar or revolved:
+            a.assign("solid.bload", [outlet],
+                     **{"F"+axis: f"{cauchy[axial] if index == axial else 0.}[Pa]"
+                        for index, axis in enumerate("xy")})
+        else:
+            a.edit("assign", kind="solid.bload", variant="total", build=a.shape["build"],
+                   numbers=[outlet], fields={"Ftx": f"{traction*area}[N]", "Fty": "0[N]", "Ftz": "0[N]"})
+        a.size("4[mm]")
+        info = a.science()
+        assert info["finite_material"] == "neo-hookean"
+        assert not info["diagnostics"], info["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])
+        job = run_job(a, "compute", study=info["study"], mesh=mesh["run"])
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert result["finite_material"] == "neo-hookean"
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(addr), source) as sol:
+            coordinates = sol.topo.nodes*sol.scale
+            displacement = sol.arrays(0)["displacement"]
+            np.testing.assert_allclose(displacement, coordinates*(stretches-1), atol=2e-8, rtol=0)
+        labels = ("Radial", "Axial", "Hoop") if revolved else ("xx", "yy", "zz")
+        for i, label in enumerate(labels):
+            stress = result["statistics"]["stress"][label]
+            assert stress["minimum"] == pytest.approx(cauchy[i], abs=.2)
+            assert stress["maximum"] == pytest.approx(cauchy[i], abs=.2)
+        support = result["support_reactions"]
+        restraint = next(row for row in support["values"] if face(axial, 0.) in row["boundaries"])
+        force_key = "force_N_per_m" if planar else "force_N"
+        assert restraint[force_key][axial] == pytest.approx(-traction*area, rel=1e-7)
+        print(kinematics, cauchy.tolist(), restraint[force_key][axial], flush=True)

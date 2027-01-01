@@ -55,7 +55,7 @@ ROUTES = {
     "solid": Route("Isotropic elasticity", ("E", "nu", "rho"),
                    ("solid.fixed", "solid.bload", "solid.disp", "solid.roller", "solid.symmetry", "solid.spring"),
                    ("displacement", "stress"),
-                   "experiments/p3c/test_routes.py", "One domain. Small strain or stationary Saint Venant–Kirchhoff deformation. Fixed supports for modes and buckling."),
+                   "experiments/p3c/test_routes.py", "One domain. Small strain or stationary finite elasticity. Fixed supports for modes and buckling."),
 }
 
 

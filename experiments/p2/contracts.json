@@ -3386,6 +3386,22 @@
     "ConfigureSolid": {
       "additionalProperties": false,
       "properties": {
+        "finite_material": {
+          "anyOf": [
+            {
+              "enum": [
+                "saint-venant-kirchhoff",
+                "neo-hookean"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finite Material"
+        },
         "kinematics": {
           "enum": [
             "small-strain",

@@ -461,6 +461,7 @@ class ConfigureSolid(Record):
     op: Literal["configure-solid"]
     kinematics: Literal["small-strain", "finite-deformation", "plane-stress", "plane-strain",
                         "finite-plane-stress", "finite-plane-strain", "axisymmetric", "finite-axisymmetric"]
+    finite_material: Literal["saint-venant-kirchhoff", "neo-hookean"] | None = None
 
 
 class BlockDistribution(Record):

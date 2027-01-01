@@ -541,6 +541,8 @@ def apply(state, model, change, lookup):
 
 
 def displayed_label(node):
+    if node.kind == "solid.lemm" and node.meta.get("default") and node.parent.get("nlgeom"):
+        return "Finite Elastic Material"
     if node.kind == "geom.finalize" and node.get("action") == "none":
         return "Form Assembly"
     if node.kind in ("physics.ht", "ht.solid"):

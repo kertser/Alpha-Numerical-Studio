@@ -351,7 +351,11 @@ def _solid_bload(n, ctx, d=None):
         area = ctx.selection_measure(n, "boundary")
         if not area > 0:
             raise ValueError(f"{n.label}: total force needs a boundary selection with nonzero area")
-        return {f"Force {i + 1}": ctx.value(f"({n.get('Ft' + c, '0')})/({area!r})") for i, c in enumerate("xyz"[:ctx.sdim])}
+        load = {f"Force {i + 1}": ctx.value(f"({n.get('Ft' + c, '0')})/({area!r})")
+                for i, c in enumerate("xyz"[:ctx.sdim])}
+        if n.parent.get("nlgeom") and ctx.step.kind == "study.stationary":
+            load["Pseudo-Traction"] = True
+        return load
     return {f"Force {i + 1}": ctx.value(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])}
 
 
@@ -437,12 +441,11 @@ def _solid_solvers(ph, ctx):
         ctx.equation_extra["Plane Stress"] = True
     if ph.get("nlgeom", False):
         if ctx.step.kind == "study.stationary":
-            # finite deformation: Elmer's ElasticSolve with Large Deflection (Green-Lagrange strain, Saint
-            # Venant-Kirchhoff material), Newton iterations on the consistent tangent.  Only pressure loads
-            # follow the deforming surface (Elmer's Normal Force); force loads keep their direction. Ramp the loads
-            # with a Parametric Sweep (continuation).
+            # Pressure follows the deforming surface. Applied traction keeps its original direction.
             s["Procedure"] = ("ElasticSolve", "ElasticSolver")
             s["Large Deflection"] = True
+            if ph.get("finite_material") == "neo-hookean":
+                s["Neo-Hookean Material"] = True
             s.update(ctx.solver_settings(ph, nonlin(maxit=30, tol=1e-9, newton_after=0)))
         else:
             msg = (f"{ph.label}: geometric nonlinearity applies to Stationary steps only; "
@@ -501,9 +504,12 @@ define_physics(PhysicsDef(
                       choices=[("strain", "Plane strain"), ("stress", "Plane stress")], section="2D Approximation",
                       visible=lambda p: p.get("__sdim", 3) == 2 and not p.get("__axi", False)),
                  Prop("nlgeom", "Include geometric nonlinearity", "bool", False, section="Geometric Nonlinearity",
-                      tip="Finite deformation (Green-Lagrange strain, Saint Venant-Kirchhoff material) in Stationary "
-                          "steps, solved by Newton iteration. Pressure loads follow the deformed surface. Ramp the "
-                          "loads with a parameter and a Parametric Sweep for large deformations")])
+                      tip="Use finite deformation in Stationary steps. Pressure loads follow the deformed surface."),
+                 Prop("finite_material", "Finite elastic material:", "choice", "saint-venant-kirchhoff",
+                      choices=[("saint-venant-kirchhoff", "Saint Venant–Kirchhoff"),
+                               ("neo-hookean", "Compressible neo-Hookean")], section="Geometric Nonlinearity",
+                      visible=lambda p: p.get("nlgeom", False) and
+                          (p.get("__sdim", 3) != 2 or p.get("__axi", False) or p.get("plane") != "stress"))])
 
 
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)

@@ -138,6 +138,10 @@ type Input = {
 }
 type SolveScope = { active: string; active_id: string; disabled: string; node: string; interface: string; coupling: string | null }
 type StudyAlternative = { kind: 'stationary' | 'time' | 'freq' | 'eigen'; blocked?: string }
+const finiteMaterialLabels: Record<NonNullable<ConfigureSolid['finite_material']>, string> = {
+  'saint-venant-kirchhoff': 'Saint Venant–Kirchhoff',
+  'neo-hookean': 'Compressible neo-Hookean',
+}
 const studyLabels: Record<StudyAlternative['kind'], string> = {
   stationary: 'Stationary', time: 'Time Dependent', freq: 'Frequency Domain', eigen: 'Eigenfrequency',
 }
@@ -177,6 +181,7 @@ export type Info = {
   optical?: TraceSettings
   route?: string
   kinematics?: ConfigureSolid['kinematics']
+  finite_material?: NonNullable<ConfigureSolid['finite_material']>
   foam?: FoamSettings
   foam_versions?: NonNullable<FoamSettings['version']>[]
   foam_default?: NonNullable<FoamSettings['version']>
@@ -414,6 +419,7 @@ export type Job = {
     electrical_balance?: ElectricalBalanceReport
     conductive_heat_balance?: ConductiveHeatBalance
     support_reactions?: SupportReactionsReport
+    finite_material?: NonNullable<ConfigureSolid['finite_material']>
     capacitance_F?: number
     capacitance_F_per_rad?: number
     capacitance_F_per_m?: number
@@ -1822,13 +1828,13 @@ export function Science({
                     <option value="plane-stress">Plane stress · σzz = 0</option>
                     {!info.rows.some(row => row.kind === 'physics.ht') && <>
                       <option value="finite-plane-strain">Plane strain · finite deformation</option>
-                      <option value="finite-plane-stress">Plane stress · finite deformation</option>
+                      <option value="finite-plane-stress">Plane stress · finite Saint Venant–Kirchhoff</option>
                     </>}
                   </>
                 ) : (
                   <>
                     <option value="small-strain">Small strain</option>
-                    <option value="finite-deformation">Finite deformation · Saint Venant–Kirchhoff</option>
+                    <option value="finite-deformation">Finite deformation</option>
                   </>
                 )}
               </select>
@@ -1841,11 +1847,21 @@ export function Science({
             {(info.eigen || info.frequency || info.time) && (
               <p>Dynamic studies require small strain. Use a stationary study for finite deformation.</p>
             )}
-            {info.kinematics?.startsWith('finite-') && (
-              <p>
-                Stationary Saint Venant–Kirchhoff solve. Pressure follows the deformed surface.
-                Traction keeps its original direction.
-              </p>
+            {info.finite_material && (
+              <>
+                <EngineeringField label="Finite elastic material">
+                  <select value={info.finite_material} disabled={locked || info.kinematics === 'finite-plane-stress'}
+                    onChange={event => commit({
+                      op: 'configure-solid', kinematics: info.kinematics!,
+                      finite_material: event.target.value as ConfigureSolid['finite_material'],
+                    })}>
+                    {Object.entries(finiteMaterialLabels).filter(([law]) =>
+                      info.kinematics !== 'finite-plane-stress' || law === 'saint-venant-kirchhoff'
+                    ).map(([law, label]) => <option value={law} key={law}>{label}</option>)}
+                  </select>
+                </EngineeringField>
+                <small>Pressure follows the deformed surface. A specified total force uses the reference area.</small>
+              </>
             )}
           </>
         )}
@@ -3699,6 +3715,10 @@ export function Science({
                     {result.conductive_heat_balance && result.source && (
                       <ConductiveBalance key={`conductive-balance-${job.run}`} report={result.conductive_heat_balance} source={result.source} />
                     )}
+                    {result.finite_material && <PropertyFacts rows={[
+                      ['Finite elastic material', finiteMaterialLabels[result.finite_material]],
+                      ['Stress measure', 'Cauchy stress'],
+                    ]} />}
                     {result.support_reactions && <SupportReactions key={`support-reactions-${job.run}`} report={result.support_reactions}
                       run={job.run} revision={job.revision} source={result.source!} />}
                     {result.foam?.tank && result.source && (
