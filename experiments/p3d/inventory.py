@@ -669,14 +669,19 @@ def record_single_physics(rows):
 def record_domain_monitor(rows):
     for key in ("node:study.time", "node:results.datasets"):
         row = rows[key]
-        row["interaction"] += " and experiments/p3d/design-review/output-profiles.png, foil-monitor.png"
+        row["interaction"] += " and experiments/p3d/design-review/output-profiles.png, foil-monitor.png, annular-volume-monitor.png"
         row["scientific"] += " and experiments/p3d/test_domain_monitor.py, test_transient.py"
         row["limitation"] += (" Whole-domain scalar monitoring at each solver step for supported fixed-mesh "
-                              "planar and 3D serial Elmer studies. Frame presets preserve time integration.")
+                              "planar and 3D serial Elmer studies. Meridional Elmer heat studies on triangles record the "
+                              "full-revolution volume mean at each solver step and verify it against archive quadrature "
+                              "at the retained fields. Frame presets preserve time integration.")
         row["implementation"].extend(["studio/engineering/domain_monitor.py", "web/src/DomainMonitor.tsx"])
-        row["interaction"] += " and experiments/p3d/design-review/boundary-heat-setup.png, boundary-heat-analysis.png"
+        row["interaction"] += (" and experiments/p3d/design-review/boundary-heat-setup.png, boundary-heat-analysis.png, "
+                               "annular-heat-monitor-study.png, annular-heat-monitor-analysis.png")
         row["limitation"] += (" Up to four disjoint prescribed-temperature groups retain native signed heat reactions "
-                              "at every fixed heat solver step. Archived rate and energy reopen without adding field frames.")
+                              "at every fixed planar, meridional or 3D heat solver step. Meridional archives integrate "
+                              "over a full revolution and exclude symmetry-axis edges. Archived rate and energy reopen "
+                              "without adding field frames.")
         row["implementation"].append("web/src/BoundaryHeatMonitor.tsx")
 
 

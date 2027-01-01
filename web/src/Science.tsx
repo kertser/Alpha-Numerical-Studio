@@ -3242,7 +3242,7 @@ export function Science({
                           } />
                           Monitor {info.time.monitor_field} at every step
                         </label>
-                        <small>Record nodal limits and the spatial mean between field outputs.</small>
+                        <small>Record nodal limits and {axial ? 'the mean over the full revolution' : 'the spatial mean'} between field outputs.</small>
                       </>}
                       <OutputProfiles interval={info.time.interval} frames={info.time.outputs}
                         substeps={info.time.substeps} moving={!!info.time.integrator} enabled={!!info.time.monitor_field} />

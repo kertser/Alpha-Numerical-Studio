@@ -116,8 +116,20 @@ def test_revolved_boundary_heat_monitors_use_full_revolution(tmp_path):
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         assert [monitor["node"] for monitor in view["time"]["heat_monitors"] if monitor["selected"]] == clamps
+        assert view["output_schedule"]["monitor"] == dict(count=12, interval_s=.5, field="temperature", unit="K",
+                                                           measure="volume", revolved=True)
         mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
         job = run_job(a, "compute", study=study, mesh=mesh)
+        mean = job["result"]["domain_history"]
+        assert [row[0] for row in mean] == [i/2 for i in range(1, 13)]
+        inner, outer = .02, .03
+        radius_ratio = math.log(outer/inner)
+        volume_mean = 300+10*(.5-inner**2*radius_ratio/(outer**2-inner**2))/radius_ratio
+        print("Annular volume mean", mean[-1][2], "reference", volume_mean)
+        assert mean[-1][2] == pytest.approx(volume_mean, abs=.002)
+        for frame, row in zip(job["result"]["series"], mean[3::4], strict=True):
+            assert frame["values"]["volume_mean"] == pytest.approx(row[2], abs=1e-7)
+            assert "native shape functions" in frame["volume_method"]
         history = job["result"]["heat_monitors"]
         expected = 2*math.pi*.02*10*10/math.log(1.5)
         source = {key: job["result"]["source"][key] for key in ("run", "revision", "artifact")}

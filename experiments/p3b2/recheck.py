@@ -42,7 +42,7 @@ def recheck(root):
             _, archived = solution(blob, source)
             assert (archived == samples).all()
             if "volume_method" in result:
-                values, method = native.heat_values(sol, samples)
+                values, method = native.heat_values(sol, samples, native.revolved_volume_weights(sol))
                 assert method == result["volume_method"]
                 assert values == recorded["values"]
             else:

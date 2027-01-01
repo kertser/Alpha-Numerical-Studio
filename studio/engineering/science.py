@@ -971,12 +971,18 @@ def transient_pair(interfaces, dimension):
 
 
 def monitor_field(model, *, boundary_heat=False):
-    if foam_study(model) or model.component.get("sdim") == "2Daxi" and not boundary_heat:
+    if foam_study(model):
         return None
+    component = model.component
+    axial = component.get("sdim") == "2Daxi"
     active = {p.kind[8:] for p in builder.physics_nodes(model)}
     if active in ({"ht"}, {"ec", "ht"}, {"spf", "ht"}):
+        if axial and not boundary_heat:
+            mesh = component.child("mesh")
+            if any(n.enabled and n.kind in ("mesh.mapped", "mesh.fquad", "mesh.bl") for n in mesh.children):
+                return None
         return "temperature"
-    if boundary_heat:
+    if boundary_heat or axial:
         return None
     if active in ({"tds"}, {"spf", "tds"}) and not model.component.child("definitions").child("dg.pnmv"):
         species = dissolved_species(model)
@@ -3616,8 +3622,10 @@ def output_schedule(model):
         if field := step.meta.get("domain_monitor"):
             require(field == monitor_field(model), "monitor-unavailable")
             unit = {"temperature": "K", "concentration": "mol/m^3", "pressure": "Pa"}[field]
+            dimension = model.component.get("sdim")
             schedule["monitor"] = dict(field=field, unit=unit, count=count*substeps, interval_s=interval/substeps,
-                                       measure="area" if model.component.get("sdim") == "2D" else "volume")
+                                       measure="area" if dimension == "2D" else "volume",
+                                       **({"revolved": True} if dimension == "2Daxi" else {}))
         if step.meta.get("heat_monitors") and monitor_field(model, boundary_heat=True) == "temperature":
             from studio.core.sif import heat_monitor_faces
 

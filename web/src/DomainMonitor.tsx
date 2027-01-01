@@ -11,6 +11,7 @@ export type Sampling = {
   count: number
   interval_s: number
   measure: 'area' | 'volume'
+  revolved?: true
 }
 
 export function DomainMonitor({ plan, rows, live, run }: {
@@ -29,7 +30,9 @@ export function DomainMonitor({ plan, rows, live, run }: {
   }))
   function save() {
     const names = ['nodal_min', plan.measure + '_mean', 'nodal_max'].map(n => n + ' [' + plan.unit + ']')
-    const csv = [['time [s]', ...names], ...rows].map(row => row.join(',')).join('\r\n')
+    const data = plan.revolved ? rows.map(row => [...row, true]) : rows
+    const csv = [['time [s]', ...names, ...(plan.revolved ? ['revolved'] : [])], ...data]
+      .map(row => row.join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), plan.field + '-monitor-' + run + '.csv')
   }
   return (
@@ -40,7 +43,8 @@ export function DomainMonitor({ plan, rows, live, run }: {
         active={active} select={select} unit={unit} logarithmic={false} argument="Time" argumentUnit="s" />}
       <PropertyFacts rows={[
         ['Time', describe(time) + ' s'],
-        [plan.measure === 'volume' ? 'Volume mean' : 'Area mean', describe(mean) + ' ' + unit],
+        [plan.revolved ? 'Revolved volume mean' : plan.measure === 'volume' ? 'Volume mean' : 'Area mean',
+          describe(mean) + ' ' + unit],
         ['Nodal min', describe(low) + ' ' + unit],
         ['Nodal max', describe(high) + ' ' + unit],
       ]} />

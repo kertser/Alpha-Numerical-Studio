@@ -220,9 +220,24 @@ def record(mesh, folder, intent):
     return result, blob
 
 
-def heat_values(sol, values):
-    mean = sol.topo.affine_tet10_mean(values)
-    method = "affine P2 tetrahedra" if mean is not None else "VTK integration"
+def revolved_volume_weights(sol):
+    from . import quadrature
+
+    if not sol.meta.get("axi"):
+        return None
+    groups = [group for domain in sol.topo.bulk.values() for group in domain]
+    integral = quadrature.nodal_weights(sol.topo.nodes*sol.scale, groups, True)
+    if integral is not None and np.isfinite(integral[1]) and integral[1] > 0:
+        return integral[0]/integral[1]
+
+
+def heat_values(sol, values, volume_weights):
+    if volume_weights is not None:
+        mean = np.dot(values, volume_weights)
+        method = "Revolved volume · native shape functions with 2πr weighting"
+    else:
+        mean = sol.topo.affine_tet10_mean(values)
+        method = "affine P2 tetrahedra" if mean is not None else "VTK integration"
     if mean is None:
         revolved = bool(sol.meta.get("axi"))
         mean = sol._integrate_values(values, average=True, revolved=revolved)
@@ -377,6 +392,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
     physics = [n.kind[8:] for n in interfaces]
+    volume_weights = None
     extra = ({"initial_temperature": dict(intent["initial_temperature"], **intent.get("temperature_transfer", {}))}
              if "initial_temperature" in intent else {})
     timed = model.studies()[0].child("study.time")
@@ -401,6 +417,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         from studio.core.results import Solution
         sol = Solution(str(path))
         meta = sol.meta
+        if "ht" in physics:
+            volume_weights = revolved_volume_weights(sol)
         params = model.parameters()
         if route == "cd" and not timed:
             for surface in model.component.child("physics.cd").children:
@@ -460,10 +478,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 from . import domain_monitor
                 require(intent["output_schedule"] == science.output_schedule(model), "monitor-mismatch")
                 history = domain_monitor.read(path, plan)
+                revolved = plan.get("revolved")
+                require(not revolved or volume_weights is not None, "monitor-mismatch")
                 for index, row in enumerate(history[timed.get("substeps", 1)-1::timed.get("substeps", 1)]):
                     data = sol.arrays(index)[plan["field"]]
                     require(np.allclose((row[1], row[3]), (data.min(), data.max()), rtol=1e-8, atol=1e-12),
                             "monitor-mismatch")
+                    if revolved:
+                        require(np.isclose(row[2], np.dot(data, volume_weights), rtol=1e-8, atol=1e-12), "monitor-mismatch")
                 extra["domain_history"] = history
             if monitors := intent.get("output_schedule", {}).get("heat_monitors"):
                 from . import domain_monitor
@@ -495,7 +517,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names.extend(("pressure", "velocity"))
         if "solid" in physics:
             names.extend(formulations.ROUTES["solid"].fields)
-        data, extra["volume_method"] = heat_values(sol, values)
+        volume_weights = revolved_volume_weights(sol)
+        data, extra["volume_method"] = heat_values(sol, values, volume_weights)
     contacts = meta.get("thermal_contacts")
     if mesh.geometry.pairs:
         verify_assembly_cells(sol)
@@ -702,7 +725,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         entry["electrode_motion"][-1].update(solved_V=potential, average_A_m2=actual,
                                                             target_A_m2=control.target)
             if primary == "temperature":
-                entry["values"], entry["volume_method"] = heat_values(sol, scalar)
+                entry["values"], entry["volume_method"] = heat_values(sol, scalar, volume_weights)
             for point, coords in observers:
                 require(not cancel(), "cancelled")
                 pressure = fields.exterior_pressure(operators[point.tag], i, [coords])[0]
