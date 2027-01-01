@@ -653,6 +653,15 @@ def record_acoustic_source_spectra(rows):
                               "sources. Each frequency retains the pressure field checksum and links to its archived output.")
 
 
+def record_revolved_species_conversion(rows):
+    for key in ("node:physics.tds", "node:tds.reac", "feature:tds.reac", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_species.py::test_revolved_species_conversion"
+        row["interaction"] += " and experiments/p3d/design-review/revolved-species-conversion-result.png"
+        row["limitation"] += (" A fixed annular section supports stationary and BDF2 conversion with prescribed "
+                              "velocity. Results conserves and displays full-revolution molar amounts and rates.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -3429,6 +3438,7 @@ def inventory(main, extended, baseline):
     record_acoustic_monopoles(ledger["rows"])
     record_vented_source_cavity_lesson(ledger["rows"])
     record_acoustic_source_spectra(ledger["rows"])
+    record_revolved_species_conversion(ledger["rows"])
     return ledger
 
 

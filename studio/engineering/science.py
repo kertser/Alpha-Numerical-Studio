@@ -1070,7 +1070,7 @@ def dissolved_species(model):
 
 
 def supports_species_conversion(model):
-    return (model.component.get("sdim") in ("2D", "3D") and
+    return (not model.component.child("definitions").child("dg.pnmv") and
             [ph.kind for ph in builder.physics_nodes(model)] == ["physics.tds", "physics.tds"])
 
 
@@ -3357,7 +3357,7 @@ def issues(state, model, refs=None):
         scheme = "flow_supg" if flow else "supg"
         conversions = [node for ph in species for node in tds_conversions(ph)]
         if conversions and (not supports_species_conversion(model) or len(conversions) != 1):
-            issue("Use one conversion in a fixed planar or spatial model with two dissolved species.",
+            issue("Use one conversion with two dissolved species, prescribed velocities and a fixed mesh.",
                   "species-conversion-scope", node=conversions[0])
         if flow and not supports_shared_species_flow(model):
             issue("Use Elmer laminar or Stokes flow on a fixed mesh to transport both species.",

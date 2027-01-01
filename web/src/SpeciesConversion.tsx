@@ -8,6 +8,7 @@ export type SpeciesConversionReport = {
   domain: number
   rate_s_inv: number
   amount_unit: 'mol' | 'mol/m'
+  revolved?: true
   samples: { time_s?: number; precursor: number; product: number; total: number; rate: number
     precursor_sha256: string; product_sha256: string }[]
 }
@@ -37,6 +38,7 @@ export function SpeciesConversion({ report, source, anchor, frame, show }: {
       argument="Time" argumentUnit="s" active={frame} select={show} logarithmic={false} table={false} />}
     <PropertyFacts rows={[
       ['Reaction', 'c → c2'], ['Domain', String(report.domain)],
+      ...(report.revolved ? [['Integration', 'Full revolution'] as [string, string]] : []),
       ['First-order rate constant', describe(report.rate_s_inv) + ' s⁻¹'],
       ['Combined dissolved amount', describe(selected.total) + ' ' + unit],
       ['Conversion rate', describe(selected.rate) + ' ' + rateUnit],

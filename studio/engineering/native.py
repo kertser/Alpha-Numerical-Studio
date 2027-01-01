@@ -661,12 +661,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         rate = intent["inputs"][reaction.tag]["k"]["si"]
         domain_id, = reaction.selection.entities
         require(set(sol.topo.bulk) == {domain_id}, "invalid-species-conversion")
-        basis = nodal_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[domain_id], False)
+        revolved = sol.sdim == 2 and bool(sol.meta.get("axi"))
+        basis = nodal_weights(sol.topo.nodes*sol.scale, sol.topo.bulk[domain_id], revolved)
         if basis is not None:
             conversion_weights, measure = basis
             require(np.isfinite(measure) and measure > 0, "invalid-species-conversion")
+        require(not revolved or basis is not None, "invalid-species-conversion")
         conversion = dict(domain=domain_id, rate_s_inv=rate, samples=[],
-                          amount_unit="mol/m" if sol.sdim == 2 else "mol")
+                          amount_unit="mol/m" if sol.sdim == 2 and not revolved else "mol")
+        if revolved:
+            conversion["revolved"] = True
         extra["species_conversion"] = conversion
     quantity = evidence.FIELD
     if step:

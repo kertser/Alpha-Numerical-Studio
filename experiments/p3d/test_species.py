@@ -659,3 +659,78 @@ def test_stationary_spatial_species_conversion(tmp_path):
         relaxed, updated = solve(.4)
         assert relaxed > centre
         assert updated['result']['source']['mesh_hash'] == original['result']['source']['mesh_hash']
+
+
+def test_revolved_species_conversion(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    inner, outer, height, diffusion, rate = .01, .03, .01, 1e-5, .8
+    volume = np.pi*(outer**2-inner**2)*height
+    with Service.blank(tmp_path/'annular-conversion') as service:
+        a = Author(service)
+        a.edit('component', dimension='2Daxi')
+        a.insert('rectangle', x='10[mm]', w='20[mm]', h='10[mm]')
+        a.prepare()
+        a.interface('tds')
+        a.edit('interface', kind='tds', second_species=True)
+        a.interface('stationary')
+        first, second = (item['node'] for item in a.science()['species'])
+        constraints = []
+        for owner, inner_value, outer_value in ((first, 2., .5), (second, .4, .1)):
+            a.edit('assign', kind='tds.tp', variant='supg', build=a.shape['build'], species_interface=owner,
+                   fields=dict(D='1e-5[m^2/s]', ux='0', uy='0'))
+            for radius, value in ((inner, inner_value), (outer, outer_value)):
+                edge, = [row['number'] for row in a.shape['entities']['boundary']
+                         if np.allclose([row['bounds'][0], row['bounds'][3]], radius, atol=1e-9)]
+                constraints.append(a.edit('assign', kind='tds.conc', build=a.shape['build'], species_interface=owner,
+                                          numbers=[edge], fields=dict(c0=f'{value}[mol/m^3]')))
+        a.edit('assign', kind='tds.reac', variant='conversion', build=a.shape['build'], species_interface=second,
+               numbers=[1], fields=dict(k='0.8[1/s]'))
+        a.size('1[mm]')
+        view = a.science()
+        assert not view['diagnostics'], view['diagnostics']
+        mesh = run_job(a, 'generate-mesh', component=view['component'])
+        static = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        source = static['result']['source']
+        report = static['result']['species_conversion']
+        assert report['revolved'] and report['amount_unit'] == 'mol'
+        addr = dict(version=1, project=service.project, run=static['run'], artifact=source['artifact'])
+        with solution_archive(service.artifact(addr), source) as sol:
+            radius = sol.topo.nodes[:, 0]*sol.scale
+            scale = np.sqrt(rate/diffusion)
+            limits = scale*np.array([inner, outer])
+            # K0(x) = integral_0^infty exp(-x cosh(t)) dt. For x >= 2.8
+            # the tail after t = 8 vanishes at double precision.
+            abscissas, weights = np.polynomial.legendre.leggauss(64)
+            cosh = np.cosh(4*(abscissas+1))
+
+            def k0(x):
+                return 4*np.exp(-x[:, None]*cosh[None, :]) @ weights
+
+            alpha, beta = np.linalg.solve(np.c_[np.i0(limits), k0(limits)], [2., .5])
+            radial = alpha*np.i0(scale*radius)+beta*k0(scale*radius)
+            concentration = sol.arrays(0)
+            precursor = concentration['concentration']
+            product = concentration['concentration_c2']
+            total = 2.4-1.8*np.log(radius/inner)/np.log(outer/inner)
+            print('radial conversion',np.max(abs(precursor-radial)),np.max(abs(precursor+product-total)))
+            np.testing.assert_allclose(precursor, radial, atol=.001, rtol=0)
+            np.testing.assert_allclose(precursor+product, total, atol=3e-5, rtol=0)
+        for node in constraints:
+            a.edit('remove-input', node=node)
+        a.edit('change-study', study=view['study'], kind='time')
+        for owner, value in ((first, 2.), (second, .4)):
+            a.edit('assign', kind='tds.init', build=a.shape['build'], species_interface=owner,
+                   fields=dict(c0=f'{value}[mol/m^3]'))
+        a.edit('configure-time', study=view['study'], interval='250[ms]', outputs=4, substeps=10, bdf='2')
+        time = run_job(a, 'compute', study=view['study'], mesh=mesh['run'])
+        result = time['result']
+        assert result['source']['mesh_hash'] == source['mesh_hash']
+        final = result['species_conversion']
+        assert final['revolved'] and final['amount_unit'] == 'mol'
+        for frame, sample in zip(result['series'], final['samples'], strict=True):
+            assert sample['total'] == pytest.approx(2.4*volume, abs=2e-12)
+            assert sample['rate'] == pytest.approx(rate*sample['precursor'])
+            assert [sample['precursor_sha256'], sample['product_sha256']] == [field['hash'] for field in frame['fields']]
+        assert final['samples'][-1]['precursor'] == pytest.approx(2.*volume*np.exp(-rate), rel=.0004)
+        print('revolved conversion at 1 s', final['samples'][-1])
