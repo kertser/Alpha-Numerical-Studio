@@ -2022,15 +2022,18 @@ def distribution(spec, project, result, blob):
         if spec.weight == "spatial":
             from . import spatial_distribution
 
-            require(sol.sdim in (2, 3) and not sol.meta.get("axi") and fixed_snapshot(source),
+            require(sol.sdim in (2, 3) and fixed_snapshot(source),
                     "spatial-distribution-unavailable")
             allowed = set(record["regions"]) if selection(record) != "all domains" else set(sol.topo.bulk)
             domains = sorted(spec.domains or allowed)
             require(bool(domains) and len(set(domains)) == len(domains) and set(domains) <= allowed,
                     "spatial-distribution-domains")
-            report = spatial_distribution.report(sol.topo, column, domains, spec.bins, spec.threshold)
-            method = ("Area weighting on planar triangles or volume weighting on tetrahedra. Thresholds and quantiles "
-                      "integrate the piecewise-linear nodal field. Quadratic elements are divided at their midside nodes.")
+            revolved = bool(sol.meta.get("axi"))
+            report = spatial_distribution.report(sol.topo, column, domains, spec.bins, spec.threshold, revolved=revolved)
+            method = ("Full-revolution volume weighting with 2πr on meridional triangles. " if revolved else
+                      "Area weighting on planar triangles or volume weighting on tetrahedra. ")
+            method += ("Thresholds and quantiles integrate the piecewise-linear nodal field. "
+                       "Quadratic elements are divided at their midside nodes.")
         else:
             require(spec.domains is None, "spatial-distribution-domains")
             indices = field_nodes(sol, record)

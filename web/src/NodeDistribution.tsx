@@ -53,7 +53,7 @@ export function DistributionForm({ spec, change }: {
         onChange={e => change({ ...spec, threshold: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
     </EngineeringField>
     <small>{spec.weight === 'spatial'
-      ? 'Integrate the linearized field on the fixed Cartesian mesh. In 2D the measure is planar area.'
+      ? 'Integrate the linearized field on the fixed mesh. Use planar area in 2D and full volume for a revolved or 3D model.'
       : 'Each node has equal weight. Threshold counts use the original samples.'}</small>
   </>
 }
@@ -156,7 +156,7 @@ export function DistributionChart({ report, active, choose }: {
   const [unit, multiplier] = chartScale(q.unit, Math.max(Math.abs(report.minimum), Math.abs(report.maximum)), report.source.evaluation?.field)
   const value = (sample: number) => describe(sample * multiplier)
   const fraction = (n: number) => describe(n) + ' ' + basis.unit + ' (' + describe(n * 100 / basis.total) + '%)'
-  const measureLabel = basis.unit === 'm²' ? 'Area' : 'Volume'
+  const measureLabel = report.spatial?.revolved ? 'Revolved volume' : basis.unit === 'm²' ? 'Area' : 'Volume'
   return <>
     <PropertyFacts rows={[
       [report.spatial ? measureLabel : 'Nodes', report.spatial ? `${describe(basis.total)} ${basis.unit}` : String(basis.total)],

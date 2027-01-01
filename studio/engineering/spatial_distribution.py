@@ -1,4 +1,6 @@
 """Area and volume statistics of the linear field on each display simplex."""
+import math
+
 import numpy as np
 
 from studio.core.results import PERM_GMSH_TO_VTK, TET10_SUBCELLS, TRI6_SUBCELLS
@@ -52,19 +54,48 @@ def below_level(sorted_values, level):
     return portion
 
 
-def report(topo, column, domains, bins, threshold):
+def below_revolved(sorted_values, radii, level):
+    """Integrate radius on each clipped triangle, divided by the parent area."""
+    count = (sorted_values < level).sum(axis=1)
+    average = radii.mean(axis=1)
+    portion = np.where(count >= 2, average, 0.)
+    for corners_below, order, sign in ((1, (0, 1, 2), 1), (2, (2, 0, 1), -1)):
+        selected = count == corners_below
+        values = sorted_values[selected][:, order]
+        radius = radii[selected][:, order]
+        crossings = fraction(values[:, :1], values[:, 1:], level)
+        edge_radii = (1-crossings)*radius[:, :1] + crossings*radius[:, 1:]
+        portion[selected] += sign*crossings.prod(axis=1)*(radius[:, 0]+edge_radii.sum(axis=1))/3
+    return portion
+
+
+def report(topo, column, domains, bins, threshold, *, revolved=False):
     xyz = topo.nodes*topo.scale
-    values, measures = [], []
+    values, measures, radial = [], [], []
+    if revolved:
+        require(topo.sdim == 2 and np.min(xyz[:, 0]) >= -32*np.spacing(np.abs(xyz).max()),
+                "spatial-distribution-unavailable")
     for cells in simplices(topo, domains):
         relative = xyz[cells[:, 1:]]-xyz[cells[:, :1]]
         if topo.sdim == 2:
             weight = np.linalg.norm(np.cross(relative[:, 0], relative[:, 1]), axis=1)/2
         else:
             weight = np.abs(np.linalg.det(relative))/6
-        values.append(np.sort(column[cells], axis=1))
+        sample = column[cells]
+        if revolved:
+            order = np.argsort(sample, axis=1)
+            radial.append(np.maximum(0., np.take_along_axis(xyz[cells, 0], order, axis=1)))
+            sample = np.take_along_axis(sample, order, axis=1)
+        else:
+            sample = np.sort(sample, axis=1)
+        values.append(sample)
         measures.append(weight)
     samples = np.concatenate(values)
     weight = np.concatenate(measures)
+    if revolved:
+        radius = np.concatenate(radial)
+        area_tau = weight*math.tau
+        weight = area_tau*radius.mean(axis=1)
     measure = float(weight.sum())
     require(np.isfinite(weight).all() and (weight > 0).all() and np.isfinite(samples).all()
             and np.isfinite(measure) and measure > 0, "spatial-distribution-unavailable")
@@ -73,27 +104,42 @@ def report(topo, column, domains, bins, threshold):
     abs_scale = max(abs(lo), abs(hi)) or 1.
     normalized = samples/abs_scale
     normalized_weights = weight/measure
+    if revolved:
+        normalized_area = area_tau/measure
+        radius_sum = radius.sum(axis=1)
+
+    def moment_one(points):
+        if revolved:
+            return ((radius_sum*points.sum(axis=1) + (radius*points).sum(axis=1))*normalized_area).sum()/12
+        return (points.mean(axis=1)*normalized_weights).sum()
 
     def moment_two(points):
-        # Uniform barycentric coordinates on the simplex have diagonal
-        # second moment 2/(n*(n+1)) and off-diagonal moment 1/(n*(n+1)).
-        return ((points.sum(axis=1)**2 + (points**2).sum(axis=1)) * normalized_weights).sum() / (corners*(corners+1))
+        total, squared = points.sum(axis=1), points**2
+        uniform = total**2 + squared.sum(axis=1)
+        if revolved:
+            # On a triangle, E[lambda_i^3] = 6/60, E[lambda_i^2 lambda_j] = 2/60,
+            # and E[lambda_1 lambda_2 lambda_3] = 1/60. The third factor is radius.
+            weighted = radius_sum*uniform + 2*(total*(radius*points).sum(axis=1) + (radius*squared).sum(axis=1))
+            return (weighted*normalized_area).sum()/60
+        return (uniform*normalized_weights).sum()/(corners*(corners+1))
 
     span = hi-lo
     if not span:
         mean, deviation = lo, 0.
     elif np.isfinite(span):
         shifted = (samples-lo)/span
-        center = float(np.clip((shifted.mean(axis=1)*normalized_weights).sum(), 0., 1.))
+        center = float(np.clip(moment_one(shifted), 0., 1.))
         mean = float(np.clip(lo + center*span, lo, hi))
         deviation = float(np.sqrt(moment_two(shifted-center)) * span)
     else:
-        center = float(np.clip((normalized.mean(axis=1)*normalized_weights).sum(), -1., 1.))
+        center = float(np.clip(moment_one(normalized), -1., 1.))
         mean = center*abs_scale
         deviation = float(min(1., np.sqrt(moment_two(normalized-center))) * abs_scale)
     rms = float(min(1., np.sqrt(moment_two(normalized))) * abs_scale)
 
     def below(level):
+        if revolved:
+            return float((area_tau*below_revolved(samples, radius, level)).sum())
         return float((weight * below_level(samples, level)).sum())
 
     fractions = np.arange(1, bins, dtype=float)/bins
@@ -115,8 +161,8 @@ def report(topo, column, domains, bins, threshold):
                 right = trial
         return right
 
-    spatial = dict(measure=measure, measure_unit="m^2" if topo.sdim == 2 else "m^3", domains=domains,
-                   simplices=len(samples), intervals=histogram)
+    spatial = dict(measure=measure, measure_unit="m^3" if revolved or topo.sdim == 3 else "m^2", domains=domains,
+                   simplices=len(samples), intervals=histogram, **({"revolved": True} if revolved else {}))
     data = dict(minimum=lo, maximum=hi, mean=mean, rms=rms, deviation=deviation, edges=edges,
                 spatial=spatial, quantiles=[percentile(share) for share in (.05,.5,.95)])
     if threshold is not None:

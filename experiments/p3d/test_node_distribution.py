@@ -63,3 +63,26 @@ def test_two_sided_tetrahedral_clip_and_plateau_mass():
     single = spatial_distribution(topo, values, [1], 4, 0)
     assert single["spatial"]["intervals"] == [.5]
     assert single["quantiles"] == [0., 0., 0.]
+
+
+def test_revolved_distribution_integrates_radius_at_clipped_edges():
+    points = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+    topo = SimpleNamespace(nodes=points, scale=1., sdim=2, bulk={1: [(2, np.array([[0, 1, 2]]))]})
+    volume = np.pi/3
+    cuts = np.arange(5)/4
+    cumulative = 3*cuts**2-2*cuts**3
+    for radial_field in (points[:, 0], 1-points[:, 0]):
+        call = spatial_distribution(topo, radial_field, [1], 4, .25, revolved=True)
+        stats = call['spatial']
+        assert stats['revolved'] and stats['measure_unit'] == 'm^3'
+        assert stats['measure'] == pytest.approx(volume)
+        assert stats['intervals'] == pytest.approx(volume*np.diff(cumulative))
+        assert (stats['below'], stats['equal'], stats['above']) == pytest.approx((volume*cumulative[1], 0, volume*(1-cumulative[1])))
+        assert call['mean'] == pytest.approx(.5)
+        assert call['rms'] == pytest.approx(np.sqrt(.3))
+        assert call['deviation'] == pytest.approx(np.sqrt(.05))
+        assert call['quantiles'][1] == pytest.approx(.5, abs=1e-9)
+
+    plateau = spatial_distribution(topo, np.full(3, 2.), [1], 4, 2., revolved=True)
+    assert plateau['spatial']['equal'] == pytest.approx(volume)
+    assert plateau['spatial']['intervals'] == pytest.approx([volume])

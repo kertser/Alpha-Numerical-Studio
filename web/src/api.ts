@@ -212,7 +212,7 @@ export function explain(e: unknown) {
   if (p?.error === 'assembly-result-connectivity')
     return 'The solver output did not preserve both sides of the thermal contact.'
   if (p?.error === 'spatial-distribution-unavailable')
-    return 'Area and volume weighting require a fixed Cartesian result on triangles or tetrahedra.'
+    return 'Area and volume weighting require a fixed result on planar or meridional triangles or on spatial tetrahedra.'
   if (p?.error === 'spatial-distribution-domains')
     return 'Choose distinct domains that contain the archived field.'
   if (p?.error === 'spatial-distribution-limit')

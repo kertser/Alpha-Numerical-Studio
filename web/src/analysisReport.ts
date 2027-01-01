@@ -177,7 +177,7 @@ export type DistributionReport = {
 } & (
   { spatial?: undefined; counts: number[]; count: number; below?: number; equal?: number; above?: number }
   | { spatial: { measure: number; measure_unit: 'm^2' | 'm^3'; domains: number[]; simplices: number;
-        intervals: number[]; below?: number; equal?: number; above?: number } }
+        intervals: number[]; revolved?: true; below?: number; equal?: number; above?: number } }
 )
 
 export function distributionIntervals(report: DistributionReport) {
@@ -194,6 +194,7 @@ export function distributionRows(report: DistributionReport): [string, string | 
   const basis = distributionIntervals(report)
   const rows: [string, string | number][] = report.spatial ? [['Measure (' + basis.unit + ')', basis.total],
     ['Domains', report.spatial.domains.join(' ')], ['Linear cells', report.spatial.simplices]] : [['Nodes', basis.total]]
+  if (report.spatial?.revolved) rows.push(['Measure basis', 'Full revolution with 2πr'])
   if (q.study === 'freq') rows.push(['Frequency (Hz)', q.frequency_Hz])
   if (q.study === 'time') rows.push(['Time (s)', q.time_s])
   if (q.study === 'eigen') rows.push(['Mode', q.mode])

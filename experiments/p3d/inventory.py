@@ -355,10 +355,12 @@ def record_nodal_distribution(rows):
         row = rows[key]
         row["implementation"] = [*row["implementation"], "web/src/NodeDistribution.tsx", "studio/engineering/spatial_distribution.py"]
         row["scientific"] += " and experiments/p3d/test_node_distribution.py"
-        row["interaction"] += " and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/spatial-distribution.png"
-        row["limitation"] += (" Distribution supports equal node weights or geometric measures on selected fixed Cartesian domains. "
+        row["interaction"] += (" and experiments/p3d/design-review/nodal-histogram.png and experiments/p3d/design-review/spatial-distribution.png "
+                               "and experiments/p3d/design-review/revolved-distribution.png")
+        row["limitation"] += (" Distribution supports equal node weights or geometric measures on selected fixed Cartesian and meridional domains. "
                               "Spatial statistics are exact for the linear interpolant on the displayed triangles or tetrahedra, "
-                              "with piecewise-linear approximation on quadratic elements.")
+                              "with piecewise-linear approximation on quadratic elements. Meridional moments, percentiles "
+                              "and threshold volumes use the full revolution with 2πr weighting.")
 
 
 def record_bend(rows):
