@@ -2031,3 +2031,93 @@ def test_revolved_joint_resistance_temperature_law(tmp_path, transverse):
             np.testing.assert_allclose(potential, exact_v, atol=.000005 if transverse else .00015, rtol=0.)
         print("Revolved joint resistance", transverse, job["run"], contact["current"],
               contact["resistance_ohm_m2"], heat["total_W"], heat["residual_W"], flush=True)
+
+
+def test_spatial_joint_resistance_temperature_gradient(tmp_path):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    width, length = .01, .02
+    sigma, density = 80., 8.
+    base, slope = .00015, .0000015
+    area = width**2
+    bulk_gradient = density/sigma
+    expected_power = area*density**2*(base+slope*20.)
+    with Service.blank(tmp_path/"spatial-joint-resistance") as service:
+        a = Author(service)
+        for interface in ("ht", "ec", "mp.jh", "stationary"):
+            a.interface(interface)
+        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        a.insert("block", x="10[mm]", w="10[mm]", d="10[mm]", h="10[mm]")
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        pair, = [row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity"]
+        a.edit("define", kind="func.interp", name="jointResistance", argument="temperature", argument_unit="K",
+               output_unit="ohm*m^2", table=[dict(x=f"{t}[K]", y=f"{base+slope*(t-300):.12g}[ohm*m^2]")
+                                            for t in (295, 310, 325, 345)])
+        a.edit("configure", node=pair, fields=dict(electrical_resistance="jointResistance(T)"))
+        a.assign("material", [1, 2], k="1[W/(m*K)]", sigma="80[S/m]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        a.assign("ht.init", T0="300[K]")
+        boundaries = a.shape["entities"]["boundary"]
+        for y, temperature in ((0., 300.), (width, 340.)):
+            sides = [face["number"] for face in boundaries if np.allclose(face["bounds"][1::3], y, atol=1e-9)]
+            a.assign("ht.temperature", sides, T0=f"{temperature}[K]")
+        ground, = [face["number"] for face in boundaries if np.allclose(face["bounds"][::3], 0., atol=1e-9)]
+        a.assign("ec.ground", [ground])
+        prefix = f"-{bulk_gradient}[V/m]*x"
+        jump = f"{density*base}[V]+{density*slope*4000}[V/m]*y"
+        for region, voltage in ((1, prefix), (2, f"{prefix}-({jump})")):
+            faces = [face["number"] for face in boundaries if face["up"] == [region] and face["number"] != ground
+                     and not np.allclose(face["bounds"][::3], length/2, atol=1e-9)]
+            a.assign("ec.pot", faces, V0=voltage)
+        a.size(".9[mm]")
+        view = a.science()
+        for interface in ("ec", "ht"):
+            a.edit("configure-solver", study=view["study"], interface=interface, linear="iterative",
+                   tolerance=1e-14 if interface == "ht" else 1e-12)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        contact, = result["electrical_contacts"]
+        heat = result["contact_joule_heat"]
+        detail, = heat["pairs"]
+        assert contact["current_unit"] == "A"
+        assert contact["measure"] == pytest.approx(area)
+        assert contact["current"] == pytest.approx(area*density, rel=.003)
+        assert detail["maximum_relative_flux_error"] < .01
+        assert heat["total_W"] == pytest.approx(expected_power, rel=.003)
+        assert result["electrical_balance"]["contact_power"][contact["pair"]] == pytest.approx(heat["total_W"], rel=1e-7)
+        assert abs(heat["residual_W"]) < 1e-8
+        assert heat["contact_heat_at_prescribed_W"] > 0
+        assert heat["outward_W"] == pytest.approx(result["thermal_reaction"]["outward_W"]+heat["contact_heat_at_prescribed_W"])
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as sol:
+            xyz = sol.topo.nodes*sol.scale
+            x, y, _ = xyz.T
+            first = sol._node_mask("domain", [1])
+            expected_temperature = 300+4000*y
+            expected_potential = -bulk_gradient*x-np.where(first, 0., density*(base+slope*(expected_temperature-300.)))
+            np.testing.assert_allclose(sol.arrays(0)["temperature"], expected_temperature, atol=.0003, rtol=0.)
+            np.testing.assert_allclose(sol.arrays(0)["potential"], expected_potential, atol=5e-6, rtol=0.)
+            clamp_power = 0.
+            for boundary in contact["source"]+contact["destination"]:
+                for kind, cells in sol.topo.bnd[boundary]:
+                    assert kind == 9
+                    coordinates = xyz[cells]
+                    a1, a2 = coordinates[:, 1]-coordinates[:, 0], coordinates[:, 2]-coordinates[:, 0]
+                    triangle_area = .5*np.linalg.norm(np.cross(a1, a2), axis=1)
+                    heat_at_corners = density**2*(base+slope*4000*coordinates[:, :3, 1])
+                    heat_sum = heat_at_corners.sum(axis=1)[:, None]
+                    # Closed-form integrals of a linear heat flux against each
+                    # quadratic nodal basis over a triangle.
+                    corner = (3*heat_at_corners-heat_sum)/60
+                    midpoint = (2*heat_sum-heat_at_corners[:, [2, 0, 1]])/15
+                    clamped = np.isclose(coordinates[:, :, 1], 0.) | np.isclose(coordinates[:, :, 1], width)
+                    clamp_power += .5*float(triangle_area @ np.sum(np.column_stack((corner, midpoint))*clamped, axis=1))
+            assert heat["contact_heat_at_prescribed_W"] == pytest.approx(clamp_power, rel=.01)
+        print("Spatial joint resistance", job["run"], contact["current"], heat["total_W"],
+              heat["contact_heat_at_prescribed_W"], heat["residual_W"], detail["maximum_relative_flux_error"], flush=True)

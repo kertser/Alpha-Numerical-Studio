@@ -499,8 +499,9 @@ def reaction_values(sol, mask, frame):
     return loads[mask]
 
 
-def contact_heat_at_prescribed_edges(sol, profiles, mask):
+def contact_heat_at_prescribed_boundaries(sol, profiles, mask):
     """Recover the boundary load that flows directly into clamped temperature nodes."""
+    from studio.core.contact_joule import spatial_flux_density
     from . import quadrature
 
     xyz = sol.topo.nodes*sol.scale
@@ -508,15 +509,22 @@ def contact_heat_at_prescribed_edges(sol, profiles, mask):
     heat = []
     for profile in profiles:
         fraction = profile["source_fraction"]
-        flux = np.interp(xyz[:, profile["tangent"]], profile["coordinates_m"], profile["flux_density_W_m2"])
-        for side, share in (("source", fraction), ("destination", 1-fraction)):
+        spatial = profile.get("spatial")
+        if not spatial:
+            flux = np.interp(xyz[:, profile["tangent"]], profile["coordinates_m"], profile["flux_density_W_m2"])
+        for index, (side, share) in enumerate((("source", fraction), ("destination", 1-fraction))):
             groups = [(kind, cells[mask[cells].any(axis=1)]) for boundary in profile[side]
                       for kind, cells in sol.topo.bnd[boundary] if mask[cells].any()]
             if not groups or not share:
                 continue
-            weighted = quadrature.nodal_weights(xyz, groups, revolved, test_field=mask, native_mass=True)
+            weighted = quadrature.nodal_weights(xyz, groups, revolved, test_field=mask, native_boundary=spatial)
             require(weighted is not None and np.isfinite(weighted[0]).all(), "contact-joule-balance")
-            heat.append(share*float(np.dot(flux, weighted[0])))
+            if spatial:
+                active = weighted[0] != 0
+                applied = spatial_flux_density(profile, xyz[active], index) @ weighted[0][active]
+            else:
+                applied = flux @ weighted[0]
+            heat.append(share*float(applied))
     return math.fsum(heat)
 
 

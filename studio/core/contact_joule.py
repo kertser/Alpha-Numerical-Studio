@@ -58,6 +58,14 @@ class ContactHeat:
 
 
 @dataclass(frozen=True)
+class FaceResistance:
+    samples: list
+    temperature: np.ndarray
+    summary: dict
+    flux_error: float
+
+
+@dataclass(frozen=True)
 class FaceContactHeat:
     pair: str
     source: tuple[int, ...]
@@ -71,19 +79,35 @@ class FaceContactHeat:
     trace_error: float
     power_scale: tuple[float, float]
     source_fraction: float
+    law: FaceResistance | None = None
+
+    @property
+    def resistance_result(self):
+        return self.law.summary if self.law else None
 
     def record(self):
-        return dict(pair=self.pair, source=self.source, destination=self.destination, spatial=True,
-                    tangent_axes=list(self.axes), origin_m=self.low.tolist(), spans_m=self.spans.tolist(),
-                    area_m2=float(np.prod(self.spans)), jump_coefficients_V=self.coefficients.tolist(),
-                    resistance_ohm_m2=self.resistance, maximum_trace_error_V=self.trace_error,
-                    flux_scale=list(self.power_scale),
-                    source_fraction=self.source_fraction, power_W=self.power)
+        record = dict(pair=self.pair, source=self.source, destination=self.destination, spatial=True,
+                      tangent_axes=list(self.axes), origin_m=self.low.tolist(), spans_m=self.spans.tolist(),
+                      area_m2=float(np.prod(self.spans)), jump_coefficients_V=self.coefficients.tolist(),
+                      resistance_ohm_m2=self.resistance, maximum_trace_error_V=self.trace_error,
+                      flux_scale=list(self.power_scale), source_fraction=self.source_fraction, power_W=self.power)
+        if self.law:
+            record.update(resistance_result=self.law.summary, resistance_samples=self.law.samples,
+                          temperature_coefficients_K=self.law.temperature.tolist(),
+                          maximum_relative_flux_error=self.law.flux_error)
+        return record
+
     def flux_expression(self, share, side, symbols):
         u, v = [f"(({symbols[axis]}-({low:.17g}))/({span:.17g}))"
                 for axis, low, span in zip(self.axes, self.low, self.spans, strict=True)]
         basis = ("1", u, v, f"{u}^2", f"{u}*{v}", f"{v}^2")
-        jump = "+".join(f"({value:.17g})*{term}" for value, term in zip(self.coefficients, basis, strict=True))
+
+        def polynomial(coefficients):
+            return "+".join(f"({value:.17g})*{term}" for value, term in zip(coefficients, basis, strict=True))
+
+        jump = polynomial(self.coefficients)
+        if self.law:
+            return f"({share*self.power_scale[side]:.17g})*({jump})^2/({self.law.summary['table']}({polynomial(self.law.temperature)}))"
         return f"({share*self.power_scale[side]/self.resistance:.17g})*({jump})^2"
 
     def sif_flux(self, share, side):
@@ -325,8 +349,8 @@ def _overlap(first, second):
     return np.asarray(polygon)
 
 
-def _face_power_matrix(sides, resistance):
-    """Integrate all products of potential jumps on the two native P2 traces."""
+def _face_overlap_samples(sides, order):
+    """Integrate where each triangle from one P2 trace overlaps the other."""
     first, second = [side[0] for side in sides]
     bounds = [(vertices.min(axis=1), vertices.max(axis=1)) for vertices in (first, second)]
     inverse = [np.linalg.inv(np.swapaxes(vertices[:, 1:]-vertices[:, :1], 1, 2)) for vertices in (first, second)]
@@ -340,10 +364,10 @@ def _face_power_matrix(sides, resistance):
     for j in range(len(second)):
         for key in tiles(bounds[1], j):
             bucket.setdefault(key, []).append(j)
-    root, weight = np.polynomial.legendre.leggauss(3)
+    root, weight = np.polynomial.legendre.leggauss(order)
     t, s = (component.ravel() for component in np.meshgrid((root+1)/2, (root+1)/2))
     weights = (np.outer(weight, weight).ravel()/4)*(1-s)
-    areas, integrals = [], []
+    areas = []
 
     def value(side, index, q):
         vertices, potentials = sides[side]
@@ -364,11 +388,18 @@ def _face_power_matrix(sides, resistance):
                 if jac <= 1e-16:
                     continue
                 points = a + s[:, None]*(b-a) + ((1-s)*t)[:, None]*(c-a)
-                jump = value(0, i, points) - value(1, j, points)
                 areas.append(jac/2)
-                integrals.append(jac/resistance*(jump.T @ (weights[:, None]*jump)))
+                yield points, jac*weights, value(0, i, points), value(1, j, points)
     if not math.isclose(math.fsum(areas), 1., abs_tol=1e-9, rel_tol=0):
         raise ValueError("The two native spatial potential traces must cover the full common rectangle.")
+
+
+def _face_power_matrix(sides, resistance):
+    """Integrate all products of potential jumps on the two native P2 traces."""
+    integrals = []
+    for _, weights, source, destination in _face_overlap_samples(sides, 3):
+        jump = source-destination
+        integrals.append((jump.T @ (weights[:, None]*jump))/resistance)
     return np.sum(integrals, axis=0)
 
 
@@ -401,8 +432,9 @@ def _surface_traces(xyz, groups, nodes, potential):
     return axes, low, spans, points, sides, samples
 
 
-def _surface_profile(xyz, groups, nodes, potential, contact):
-    axes, low, spans, points, sides, samples = _surface_traces(xyz, groups, nodes, potential)
+def _surface_profile(xyz, groups, nodes, potential, contact, temperature):
+    fields = potential if temperature is None else np.column_stack((potential, temperature))
+    axes, low, spans, points, sides, samples = _surface_traces(xyz, groups, nodes, fields)
     coefficients, errors = [], []
     for indices, xy in zip(nodes, points, strict=True):
         basis = _face_basis(*((xy-low)/spans).T)
@@ -424,16 +456,74 @@ def _surface_profile(xyz, groups, nodes, potential, contact):
     # Its integral is conserved against direct quadrature on the two original meshes.
     if jump_error > 1e-10 + .02*np.max(np.abs(voltage)):
         raise ValueError("The interface voltage is too irregular for a quadratic spatial heat distribution.")
-    resistance = contact["resistance_ohm_m2"]
+    area = float(np.prod(spans))
+    variable = None
+    if law := contact.get("resistance_law"):
+        variable, power, applied = _variable_face_loss(law, temperature[nodes[0]], (points[0]-low)/spans,
+                                                       area, sides, samples, jump)
+        resistance = variable.summary["mean_ohm_m2"]
+    else:
+        resistance = contact["resistance_ohm_m2"]
+        power = float(_face_power_matrix(sides, resistance)[0, 0]*area)
+        applied = [float(areas @ np.mean(((_face_basis(*uv.T) @ jump)**2).reshape(-1, 3), axis=1)/resistance)
+                   for areas, uv in samples]
     fraction = contact.get("source_heat_fraction", .5)
-    power = float(_face_power_matrix(sides, resistance)[0, 0]*np.prod(spans))
-    applied = [float(areas @ np.mean(((_face_basis(*uv.T) @ jump)**2).reshape(-1, 3), axis=1)/resistance)
-               for areas, uv in samples]
     if not np.isfinite([power, *applied]).all() or not 0 <= fraction <= 1 or (power > 0 and min(applied) <= 0):
         raise ValueError("Spatial contact dissipation or heat partition is invalid.")
     power_scale = tuple(power/approximation if approximation else 1. for approximation in applied)
     return FaceContactHeat(contact["pair"], tuple(contact["source"]), tuple(contact["destination"]), axes,
-                           low, spans, jump, resistance, power, trace_error, power_scale, fraction)
+                           low, spans, jump, resistance, power, trace_error, power_scale, fraction, variable)
+
+
+def _variable_face_loss(law, source_temperature, points, area, sides, samples, jump):
+    temperatures, resistances = np.asarray(law["samples"]).T
+    bound = [float(source_temperature.min()), float(source_temperature.max())]
+    basis = _face_basis(*points.T)
+    offset = float(source_temperature.mean())
+    polynomial, _, rank, _ = np.linalg.lstsq(basis, source_temperature-offset, rcond=None)
+    polynomial[0] += offset
+    if rank != 6:
+        raise ValueError("The native spatial trace does not determine a quadratic temperature.")
+
+    def resistance_at(values):
+        if min(values) < temperatures[0]-1e-8 or max(values) > temperatures[-1]+1e-8:
+            raise ValueError("The source-side temperature is outside the joint resistance table.")
+        return np.interp(values, temperatures, resistances)
+
+    def approximated_flux(uv):
+        basis = _face_basis(*uv.T)
+        return (basis @ jump)**2/resistance_at(basis @ polynomial)
+
+    resistance_bounds = resistance_at(source_temperature)
+    power = current = mean_resistance = peak = error = 0.
+    for uv, w, source, destination in _face_overlap_samples(sides, 5):
+        resistance = resistance_at(source[:, 1])
+        voltage = source[:, 0]-destination[:, 0]
+        flow = voltage/resistance
+        density = voltage*flow
+        power += w @ density
+        current += w @ flow
+        mean_resistance += w @ resistance
+        peak = max(peak, float(density.max()))
+        error = max(error, float(np.max(abs(approximated_flux(uv)-density))))
+    if error > 1e-10 + .02*peak:
+        raise ValueError("The native temperature and voltage traces are too irregular for a spatial contact heat profile.")
+    applied = [float(areas @ np.mean(approximated_flux(uv).reshape(-1, 3), axis=1)) for areas, uv in samples]
+    summary = dict(table=law["table"], temperature_range_K=bound,
+                   resistance_range_ohm_m2=[float(resistance_bounds.min()), float(resistance_bounds.max())],
+                   mean_ohm_m2=float(mean_resistance), current_A=float(current*area))
+    return FaceResistance(law["samples"], polynomial, summary, error/peak if peak else 0.), float(power*area), applied
+
+
+def spatial_flux_density(profile, points, side):
+    uv = (points[:, profile["tangent_axes"]]-profile["origin_m"])/profile["spans_m"]
+    basis = _face_basis(*uv.T)
+    if samples := profile.get("resistance_samples"):
+        temperature, resistance = np.asarray(samples).T
+        local = np.interp(basis @ profile["temperature_coefficients_K"], temperature, resistance)
+    else:
+        local = profile["resistance_ohm_m2"]
+    return profile["flux_scale"][side]*(basis @ profile["jump_coefficients_V"])**2/local
 
 
 def _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jumps):
@@ -595,16 +685,16 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False, t
     law = contact.get("resistance_law")
     if law:
         temperature = np.asarray(temperature)
-        if (mesh.sdim != 2 or scheduled_edge or temperature.shape != value.shape
+        if (scheduled_edge or temperature.shape != value.shape
                 or not np.isfinite(temperature).all()):
-            raise ValueError("Temperature-dependent joint resistance needs the native temperature on the paired edges.")
+            raise ValueError("Temperature-dependent joint resistance needs the native temperature on both sides.")
         inputs = np.stack((value, temperature))
     else:
         inputs = value[None, :]
     groups = [[group for face in contact[side] for group in mesh.bnd[face]] for side in ("source", "destination")]
     all_nodes = [np.unique(np.concatenate([cells.ravel() for _, cells in side])) for side in groups]
     if mesh.sdim == 3:
-        return _surface_profile(xyz, groups, all_nodes, value, contact)
+        return _surface_profile(xyz, groups, all_nodes, value, contact, temperature)
     _, tangent, per_side, breaks = _edge_traces(mesh, xyz, inputs, contact)
     traces = [side[0] for side in per_side]
     high = breaks[-1]

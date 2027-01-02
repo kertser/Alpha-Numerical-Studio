@@ -329,13 +329,14 @@ def integrate(xyz, groups, values, revolved):
     return float(total), float(size)
 
 
-def nodal_weights(xyz, groups, revolved, *, test_field=None, native_mass=False):
+def nodal_weights(xyz, groups, revolved, *, test_field=None, native_mass=False, native_boundary=False):
     """Assemble the integral of every basis function once for a fixed mesh."""
     if not simplex_groups(groups):
         return None
     weights, size = np.zeros(len(xyz)), 0.
     try:
-        for ids, measure, basis in weighted_basis(xyz, groups, revolved, product=test_field is not None, native_mass=native_mass):
+        for ids, measure, basis in weighted_basis(xyz, groups, revolved, product=test_field is not None,
+                                                  native_mass=native_mass, native_boundary=native_boundary):
             if test_field is not None:
                 measure = measure*(test_field[ids] @ basis.T)
             np.add.at(weights, ids, measure @ basis)

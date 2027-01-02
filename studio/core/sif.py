@@ -373,7 +373,7 @@ class SifContext:
                 break
         return self._inline_interp(s)
 
-    def _inline_interp(self, s: str) -> str:
+    def _inline_interp(self, s: str, *, force_compact=False) -> str:
         """Interpolation functions used inside a larger expression become piecewise-linear expressions
         (constant extrapolation), built from comparisons so that MATC can evaluate them."""
         for name, pts in self.interp.items():
@@ -396,7 +396,7 @@ class SifContext:
                 N = lambda v: f"({fmt_num(v)})"  # noqa: E731
                 # Keep repeated kinetic laws and time tables multiplied by a
                 # geometric weight out of Elmer's length-limited input lines.
-                compact = argument.strip() == "t" or (
+                compact = force_compact or argument.strip() == "t" or (
                     self._current_physics is not None and self._current_physics.kind == "physics.cd")
                 terms = [N(ys[0])]
                 for k in range(len(xs) - 1):
@@ -416,8 +416,14 @@ class SifContext:
                         fn = f"_pol{list(self.interp).index(name)}_{j}"
                         code = "+".join(terms[j:j+8])
                         self.matc_defs[fn] = f"$ function {fn}(u) {{ _{fn} = {code} }}"
-                        calls.append(f"{fn}({a})")
-                    terms = calls
+                        calls.append(fn)
+                    if force_compact:
+                        combined = f"_pol{list(self.interp).index(name)}_all"
+                        code = "+".join(f"{fn}(u)" for fn in calls)
+                        self.matc_defs[combined] = f"$ function {combined}(u) {{ _{combined} = {code} }}"
+                        terms = [f"{combined}({a})"]
+                    else:
+                        terms = [f"{fn}({a})" for fn in calls]
                 s = s[:m.start()] + "(" + "+".join(terms) + ")" + s[i:]
                 m = pat.search(s)
         return s
@@ -1082,11 +1088,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             expression = pair.get("electrical_resistance", "0")
             name = resistance_table_name(expression)
             if name:
-                if (step.kind != "study.stationary" or nproc != 1 or ctx.comp.get("sdim") not in ("2D", "2Daxi")
-                        or active_kinds != {"ec", "ht"} or len(src) != 1 or len(dst) != 1
-                        or any(cartesian_face(geo.bbox_of["boundary"][face], 2) is None for face in src + dst)):
-                    raise SifError("Temperature-dependent joint resistance requires stationary planar or axisymmetric "
-                                   "Joule Heating with one process and coincident edges.")
+                if (step.kind != "study.stationary" or nproc != 1 or active_kinds != {"ec", "ht"}
+                        or len(src) != 1 or len(dst) != 1
+                        or any(cartesian_face(geo.bbox_of["boundary"][face], ctx.sdim) is None for face in src + dst)):
+                    raise SifError("Temperature-dependent joint resistance requires stationary Joule Heating "
+                                   "with one process and matching Cartesian boundaries.")
                 samples = ctx.interp.get(name)
                 if not samples or any(not np.isfinite([t, r]).all() or min(t, r) <= 0 for t, r in samples):
                     raise SifError("Use a positive interpolation table for temperature-dependent joint resistance.")
@@ -1217,6 +1223,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     if max(abs(heating.flux_density-mean_flux)) > 1e-9 + 1e-5*mean_flux:
                         raise SifError("Scheduled contact heating requires a uniform native heat flux on each paired edge.")
                     flux = ctx.value(f"{mean_flux*share:.17g}*({factor})")
+            elif ctx.sdim == 3 and heating.law:
+                coordinates = ("joint_x", "joint_y", "joint_z")
+                variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                shape = heating.flux_expression(share, side, coordinates)
+                formula = ctx._inline_interp(shape, force_compact=True)
+                names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
             else:
                 flux = SifValue(heating.sif_flux(share, side))
             for boundary in faces:

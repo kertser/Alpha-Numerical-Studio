@@ -388,7 +388,8 @@ type BulkJouleHeatReport = {
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
     power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number;
-    area_m2?: number; maximum_trace_error_V?: number; maximum_relative_trace_error?: number }[]
+    area_m2?: number; maximum_trace_error_V?: number; maximum_relative_trace_error?: number;
+    maximum_relative_flux_error?: number }[]
   revolved?: boolean
   spatial?: boolean
   voltage_table?: string
@@ -4897,12 +4898,14 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const { voltage_terminals: terminals, voltage_programs: programs, drive_programs: mixed } = report
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
+  const fluxFit = report.pairs.some(pair => pair.maximum_relative_flux_error !== undefined)
   const feedback = report.conductivity_feedback
   const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
     'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
     ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
       'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
     ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
+    ...(fluxFit ? ['maximum_relative_flux_error'] : []),
     ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
     ...(programs || mixed ? ['maximum_relative_trace_error'] : []),
     ...(programs ? programs.flatMap((_, i) => [`program_${i+1}_table`, `program_${i+1}_voltage_V`]) : []),
@@ -4920,6 +4923,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
     pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
     outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
     ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
+    ...(fluxFit ? [pair.maximum_relative_flux_error] : []),
     ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
     ...(programs || mixed ? [pair.maximum_relative_trace_error] : []),
     ...(programs ? programs.flatMap(program => [program.table, program.voltage_V]) : []),
@@ -5015,6 +5019,8 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
         ...(pair.area_m2 === undefined ? [] : [[pair.label + ' · contact area', describe(pair.area_m2) + ' m²'] as [string, string]]),
         ...(pair.maximum_relative_trace_error === undefined ? [] : [[pair.label + ' · maximum relative potential fit error',
           describe(pair.maximum_relative_trace_error*100) + '%'] as [string, string]]),
+        ...(pair.maximum_relative_flux_error === undefined ? [] : [[pair.label + ' · heat flux fit error relative to peak',
+          describe(pair.maximum_relative_flux_error*100) + '%'] as [string, string]]),
         ...(pair.maximum_trace_error_V === undefined ? [] : [[pair.label +
           (report.reference_voltage_V === undefined && report.reference_current_density_A_m2 === undefined
             ? ' · maximum potential fit error' : ' · maximum potential fit error at reference drive'),

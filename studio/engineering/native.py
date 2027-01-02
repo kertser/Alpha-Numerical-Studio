@@ -378,7 +378,7 @@ def electrical_contact_report(sol, contacts, model, potential):
             distribution = contact_joule.profile(sol.topo, potential, item, revolved=revolved,
                                                   temperature=sol.arrays(0)["temperature"])
             resistance_result = dict(distribution.resistance_result)
-            current = resistance_result.pop("current_A" if revolved else "current_A_per_m")
+            current = resistance_result.pop("current_A" if revolved or sol.sdim == 3 else "current_A_per_m")
             resistance = resistance_result.pop("mean_ohm_m2")
             density = current/measure
             row = dict(pair=item["pair"], source=item["source"], destination=item["destination"],
@@ -819,22 +819,20 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         and np.allclose(profile["flux_scale"], transferred["flux_scale"], rtol=1e-7, atol=1e-9),
                         "contact-joule-evidence")
                 face = dict(area_m2=transferred["area_m2"], maximum_trace_error_V=transferred["maximum_trace_error_V"])
+                if "resistance_law" in contact:
+                    require(profile["resistance_samples"] == transferred["resistance_samples"]
+                            and np.allclose(profile["temperature_coefficients_K"], transferred["temperature_coefficients_K"],
+                                            rtol=1e-7, atol=1e-7)
+                            and np.isclose(profile["maximum_relative_flux_error"],
+                                           transferred["maximum_relative_flux_error"], rtol=1e-6, atol=1e-7),
+                            "contact-resistance-law-evidence")
+                    face["maximum_relative_flux_error"] = transferred["maximum_relative_flux_error"]
             else:
                 require(profile["coordinates_m"] == transferred["coordinates_m"] and same_split
                         and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7)
                         and ("jump_coefficients_V" in profile) == ("jump_coefficients_V" in transferred),
                         "contact-joule-evidence")
                 face = {}
-                if "resistance_law" in contact:
-                    law = intent["inputs"][contact["pair"]]["electrical_resistance"]
-                    require(contact["resistance_law"] == dict(table=law["dependencies"][0], samples=law["samples"]),
-                            "contact-resistance-law-evidence")
-                    recovered = profile["resistance_result"]
-                    applied = transferred["resistance_result"]
-                    require(recovered["table"] == applied["table"]
-                            and all(np.allclose(recovered[key], applied[key], rtol=1e-7, atol=1e-10)
-                                    for key in recovered.keys()-{"table"}),
-                            "contact-resistance-law-evidence")
                 if "jump_coefficients_V" in profile:
                     require(np.allclose(profile["jump_coefficients_V"], transferred["jump_coefficients_V"],
                                         rtol=1e-7, atol=1e-9)
@@ -844,6 +842,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             and np.isclose(profile[power_key], transferred[power_key], rtol=1e-7, atol=1e-12),
                             "contact-joule-evidence")
                     face["maximum_trace_error_V"] = transferred["maximum_trace_error_V"]
+            if "resistance_law" in contact:
+                law = intent["inputs"][contact["pair"]]["electrical_resistance"]
+                require(contact["resistance_law"] == dict(table=law["dependencies"][0], samples=law["samples"]),
+                        "contact-resistance-law-evidence")
+                recovered = profile["resistance_result"]
+                applied = transferred["resistance_result"]
+                require(recovered["table"] == applied["table"]
+                        and all(np.allclose(recovered[key], applied[key], rtol=1e-7, atol=1e-10)
+                                for key in recovered.keys()-{"table"}),
+                        "contact-resistance-law-evidence")
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
                               source_fraction=transferred["source_fraction"],
@@ -924,11 +932,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         outward_key = "outward_"+power_suffix
                         outward = extra["thermal_reaction"][outward_key]
                         total = summary["total_"+power_suffix] + extra["bulk_joule_heat"]["generated"]
-                        if sol.sdim == 2:
-                            direct = thermal.contact_heat_at_prescribed_edges(sol, contact_heat, mask)
-                            if direct:
-                                outward += direct
-                                summary["contact_heat_at_prescribed_"+power_suffix] = direct
+                        direct = thermal.contact_heat_at_prescribed_boundaries(sol, contact_heat, mask)
+                        if direct:
+                            outward += direct
+                            summary["contact_heat_at_prescribed_"+power_suffix] = direct
                         require(np.isclose(outward, total, rtol=1e-3, atol=1e-7), "contact-joule-balance")
                         summary.update({outward_key: outward, "residual_"+power_suffix: total-outward,
                                         "reaction_boundaries": faces})

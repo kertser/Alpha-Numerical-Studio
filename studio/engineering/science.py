@@ -3230,8 +3230,8 @@ def issues(state, model, refs=None):
             resistance = pair.get("electrical_resistance", "0")
             law = contact_resistance_table(model, resistance)
             serial = int(study.get("np", 1) or 1) == 1
-            if law and not (joule_assembly and stationary and sdim in ("2D", "2Daxi") and serial):
-                issue("Use stationary planar or axisymmetric Joule Heating with one Elmer process for temperature-dependent joint resistance.",
+            if law and not (joule_assembly and stationary and sdim in ("2D", "2Daxi", "3D") and serial):
+                issue("Use stationary Joule Heating with one Elmer process for temperature-dependent joint resistance.",
                       "contact-resistance-temperature-study", node=pair, field="electrical_resistance")
             if joule_assembly and (law or units.evaluate(resistance, parameters) > 0):
                 faces = scope["entities"]["boundary"]
