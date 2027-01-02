@@ -131,7 +131,8 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
     | { field: 'nodal'; unit: 'm/s' }
     | { field: 'nodal'; unit: 'm/s^2' }
     | { field: 'T' | 'nodal'; unit: 'K' }
-    | { field: 'displacement_norm' | 'nodal'; unit: 'm' }
+    | { field: 'displacement_norm' | 'beam_displacement_norm' | 'nodal'; unit: 'm' }
+    | { field: 'nodal'; unit: 'rad' }
   )
 export function modeLabel(q: ModalQuantity) {
   return (
@@ -708,6 +709,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
                     'mol/(m^2*s):species_flux', 'mol/(m^2*s):convective_flux', 'mol/(m^2*s):diffusive_flux',
                     'W/m^3:heat_advection', 'W/m^3:ohmic_loss', 'A/m^2:conduction_current',
                     'Pa*s:dynamic_viscosity'].includes(s.quantity.unit + ':' + s.evaluation.field)
+                : s.quantity.unit === 'rad' ? s.evaluation?.field !== 'beam_rotation'
                 : !['V', 'K', 'm', 'T', 'Wb/m', 'A/m^2', 'Pa', 'm/s', 'm/s^2', 'mol/m^3', '1'].includes(s.quantity.unit))
             : s.quantity.frame !== 0 || s.quantity.study !== 'stationary') ||
       s.quantity.components !== 1 ||

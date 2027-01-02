@@ -958,7 +958,7 @@ export function Science({
     : dimensions[0] === '1D' ? 'Gmsh · linear beam segments'
     : dimensions[0] === '2Dsurf' ? 'Gmsh · mapped linear shell quadrilaterals'
     : triangleLabel
-  const structuralTime = info.route === 'solid'
+  const structuralTime = info.route === 'solid' || info.route === 'beam'
   const [electrodeId, setElectrodeId] = useState('')
   const [speciesId, setSpeciesId] = useState('')
   const surfaces = (info.rows || []).filter(
@@ -1060,7 +1060,7 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    const structuralSchedule = kind === 'solid.bload' || kind === 'solid.bodyload' || kind === 'solid.disp'
+    const structuralSchedule = ['solid.bload', 'solid.bodyload', 'solid.disp', 'beam.tip', 'beam.line_load'].includes(kind)
     if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
       'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0', 'pde.cfeq/f', 'pde.dir/r', 'pde.flux/g', 'pde.flux/q'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
@@ -3418,7 +3418,8 @@ export function Science({
                         <>
                           <p>{info.time.maxwell ? 'First-order backward differentiation · Maxwell relaxation' :
                             'Bossak integration · zero initial displacement and velocity'}</p>
-                          {(!info.time.maxwell || info.time.sine_frequency) && <>
+                          {info.route === 'beam' && <small>Use an interpolation table for each varying force or moment.</small>}
+                          {info.route === 'solid' && (!info.time.maxwell || info.time.sine_frequency) && <>
                             <label>
                               Sinusoidal drive (Hz)
                               <input

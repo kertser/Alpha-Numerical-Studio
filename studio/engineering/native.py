@@ -496,7 +496,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     if timed:
         species = science.dissolved_species(model)
         for kind, channel in (("ht", "heat_schedules"), ("ec", "electrical_schedules"),
-                              ("tds", "species_schedules"), ("solid", "load_schedules")):
+                              ("tds", "species_schedules"), ("solid", "load_schedules"), ("beam", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
                 for node, key, law in science.time_tables(interface, intent["inputs"]):
@@ -842,7 +842,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names = ("pressure", "velocity")
         primary = names[0]
         field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "displacement": "displacement_norm",
-                      "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude",
+                      "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude", "beam_displacement": "beam_displacement_norm",
                       "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []

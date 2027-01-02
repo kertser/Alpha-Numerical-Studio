@@ -619,6 +619,8 @@ def _beam_solvers(ph, ctx):
         for key in [key for key in s if key.startswith(("Linear System", "BiCGstabl"))]:
             del s[key]
         s.update({"Harmonic Analysis": True, "Optimize Bandwidth": False, **linsys("direct", "UMFPack")})
+    elif ctx.step.kind == "study.time":
+        s["Timestepping Method"] = "Bossak"
     return [s]
 
 
@@ -643,7 +645,7 @@ feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "bounda
         description="Forces and moments are entered in global coordinates at a beam endpoint.")
 
 define_physics(PhysicsDef(
-    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary", "freq", "eigen"),
+    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("beam.section", "domain")], domain=["beam.section", "beam.line_load"], boundary=["beam.fixed", "beam.tip"],
     mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],

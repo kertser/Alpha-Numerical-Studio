@@ -54,6 +54,9 @@ TIME_TABLE_FIELDS = {
     ("solid.bload", "Fty"): "Y total force",
     ("solid.bload", "Ftz"): "Z total force",
     ("solid.bload", "p"): "Pressure",
+    **{("beam.tip", prefix+axis.lower()): f"{axis} {label}"
+       for prefix, label in (("F", "point force"), ("M", "point moment")) for axis in "XYZ"},
+    **{("beam.line_load", "q"+axis.lower()): f"{axis} force per length" for axis in "XYZ"},
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
@@ -1049,7 +1052,7 @@ def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
-    dynamic = interfaces == ["physics.solid"]
+    dynamic = interfaces in (["physics.solid"], ["physics.beam"])
     motion = interfaces == ["physics.cd"] or bool(model.component.child("definitions").child("dg.pnmv"))
     if not motion:
         step.meta.pop("motion", None)
@@ -1211,7 +1214,7 @@ def add_interface(model, kind):
         require(not active and kind == "shell" or active == ["shell"] and kind == "stationary",
                 "unsupported-shell-interface")
     elif dimension == "1D":
-        require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "freq", "eigen"),
+        require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "time", "freq", "eigen"),
                 "unsupported-linear-interface")
     elif dimension == "2Daxi":
         require(coupled
@@ -2222,7 +2225,8 @@ def apply(state, model, change, lookup):
         step = model.studies()[0].child("study.time")
         require(step is not None, "time-study-required")
         step.meta.update(interval=change.interval, outputs=change.outputs)
-        dynamic = formulations.route(model) == "solid"
+        route = formulations.route(model)
+        dynamic = route in ("solid", "beam")
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
         if change.op == "configure-time" and change.monitor is not None:
             require(monitor_field(solve_model(model)), "monitor-unavailable")
@@ -2252,6 +2256,7 @@ def apply(state, model, change, lookup):
         if motion:
             step.meta["motion"] = dict(integrator=change.integrator, cfl=change.cfl)
         elif dynamic:
+            require(route != "beam" or change.sine_frequency is None, "beam-drive-table-required")
             step.meta["sine_frequency"] = change.sine_frequency
         elif not (solid and solid.enabled and maxwell_materials(solid)):
             step.props["bdf"] = change.bdf
@@ -2487,7 +2492,7 @@ def time_table(model, expression, kind, key, unit, env):
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     category = {"ht": "thermal", "ec": "electrical", "tds": "species",
-                "pde": "pde", "solid": "structural"}[kind.split(".", 1)[0]]
+                "pde": "pde", "solid": "structural", "beam": "structural"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
@@ -3567,8 +3572,10 @@ def issues(state, model, refs=None):
             problems.append("Apply the force and moment at the endpoint opposite the clamp.")
         if modal and kinds.intersection(("beam.tip", "beam.line_load")):
             problems.append("Remove or deactivate the point and line loads for unloaded beam modes.")
-        if harmonic and int(study.get("np", 1) or 1) != 1:
-            issue("Use one solver process for beam frequency response.", "beam-frequency-serial", node=study)
+        if (harmonic or transient) and int(study.get("np", 1) or 1) != 1:
+            issue("Use one solver process for beam dynamics.", "beam-dynamics-serial", node=study)
+        end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
+        check_time_coverage(time_tables(beam, evaluate(model)), end, "structural", issue)
     elif route == "plate":
         plate = comp.child("physics.plate")
         if not plate.child("plate.lemm").meta.get("configured"):
@@ -4028,7 +4035,7 @@ STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "fre
 def study_options(interfaces, dimension, finite=False):
     interfaces = tuple(interfaces)
     if dimension == "1D":
-        return ["stationary", "freq", "eigen"] if interfaces == ("beam",) else []
+        return ["stationary", "time", "freq", "eigen"] if interfaces == ("beam",) else []
     if dimension == "2Dsurf":
         return ["stationary"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
@@ -4255,8 +4262,9 @@ def inspect(state, model, db, revision):
         if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])
-        if route == "solid":
+        if route in ("solid", "beam"):
             view["time"].pop("bdf")
+        if route == "solid":
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
     if model.studies():
         view["study"] = ids[model.studies()[0].tag]

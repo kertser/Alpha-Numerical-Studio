@@ -283,3 +283,83 @@ def test_harmonic_beam(tmp_path):
         assert phase["deformationField"] == "beam_displacement_phasor" and phase["referenceLines"] == base["lines"]
         assert phase["deformation"] == dict(scale=200, phase_deg=180, outline=True)
         print("Harmonic beam archive", job["run"], source["artifact"], flush=True)
+
+
+def test_transient_beam_wave(tmp_path):
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    length, young, density, area = .6, 70e9, 2700., 216e-6
+    c = np.sqrt(young/density)
+    polar_area = (2592+5832)*1e-12
+    torsion_speed = np.sqrt((young/(2*(1+.27)))*5000e-12/(density*polar_area))
+    interval, outputs = 25e-6, 8
+    path = tmp_path/"beam-wave"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]",
+                 J="5000[mm^4]", kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [1])
+        a.size("6.25[mm]")
+        first = a.science()
+        mesh = run_job(a, "generate-mesh", component=first["component"])
+        study = first["study"]
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-dynamics", study=study, interval="25e-6[s]", outputs=outputs, substeps=25)
+        for name, unit, peak in (("tipRamp", "N", 10), ("lineRamp", "N/m", 8), ("twistRamp", "N*m", .2)):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit=unit, table=[dict(x="0[s]", y=f"0[{unit}]"), dict(x="2e-4[s]", y=f"{peak}[{unit}]")])
+        a.assign("beam.tip", [2], Fx="tipRamp(t)", Fy="0", Fz="0", Mx="twistRamp(t)", My="0", Mz="0")
+        a.assign("beam.line_load", [1], qx="lineRamp(t)", qy="0", qz="0")
+        a.edit("change-study", study=study, kind="stationary")
+        assert {row["code"] for row in a.science()["issue_refs"].values()} == {"structural-time-study"}
+        a.edit("change-study", study=study, kind="time")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+
+    with Service(path) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        assert {row["table"]: row["unit"] for row in result["load_schedules"]} == {
+            "tipRamp": "N", "lineRamp": "N/m", "twistRamp": "N*m",
+        }
+        source = result["source"]
+        assert source["mesh_hash"] == mesh["result"]["artifact"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        times = interval*np.arange(1,outputs+1)
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            axis = sol.topo.nodes[:,0]*sol.scale
+            tip = np.argmax(axis)
+            for i, (frame, time) in enumerate(zip(result["series"], times, strict=True)):
+                np.testing.assert_allclose(frame["source"]["quantity"]["time_s"], time, rtol=1e-14)
+                data = sol.arrays(i)
+                displacement = data["u"]
+                # The time window ends before the reflected tip-force wave reaches the tip.
+                # A uniform force per length has a cubic free response. Reflect its
+                # clamp correction at the free tip to keep the axial traction zero there.
+                from_tip = np.maximum(time-(length-axis)/c, 0.)
+                from_clamp = np.maximum(time-(length+axis)/c, 0.)
+                imposed = (10/times[-1])*(from_tip**2-from_clamp**2)/(2*density*area*c)
+                line = (8/times[-1])*(time**3 - np.maximum(time-axis/c, 0.)**3
+                                       - np.maximum(time-(2*length-axis)/c, 0.)**3)/(6*density*area)
+                np.testing.assert_allclose(displacement[:, 0], imposed+line, atol=1e-10, rtol=0)
+                twist = (.2/times[-1])*np.maximum(time-(length-axis)/torsion_speed, 0.)**2/(
+                    2*density*polar_area*torsion_speed)
+                np.testing.assert_allclose(data["theta"][:, 0], twist, atol=4e-7, rtol=0)
+                assert not displacement[:, 1:].any() and not data["theta"][:, 1:].any()
+                for name, vector in (("beam_displacement", displacement), ("beam_rotation", data["theta"])):
+                    field = next(f for f in frame["fields"] if f["name"] == name)
+                    assert field["hash"] == digest(vector.astype("<f8").tobytes())
+                print("Beam wave", time, displacement[tip, 0], (imposed+line)[tip],
+                      float(np.max(np.abs(displacement[:, 0]-imposed-line))), data["theta"][tip, 0], twist[tip],
+                      float(np.max(np.abs(data["theta"][:, 0]-twist))), flush=True)
+        render = manifest(render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=outputs-1,
+                                    deformation=dict(scale="auto", outline=True))))
+        assert render["deformationField"] == "beam_displacement"
+        assert render["source"]["field_hash"] == result["series"][-1]["source"]["field_hash"]
+        print("Saved beam wave", job["run"], source["artifact"], flush=True)

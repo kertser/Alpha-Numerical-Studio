@@ -2011,6 +2011,25 @@ def record_harmonic_beam(rows):
                               "across the first in-plane resonance. Finite amplitude near resonance requires "
                               "a damping law or another qualified model.")
 
+
+def record_transient_beam(rows):
+    for key in ("node:physics.beam", "node:beam.tip", "node:beam.line_load", "node:study.time",
+                "node:func.interp", "node:results.datasets", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+            "studio/engineering/native.py", "studio/engineering/fields.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_beam.py::test_transient_beam_wave")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-beam-wave-input.png and "
+            "experiments/p3d/design-review/p3d-beam-wave-history.png")))
+        row["limitation"] = row["limitation"].replace("transient beam dynamics remain open.", "")
+        row["limitation"] += (" Serial Bossak dynamics starts from rest on the original straight beam mesh. "
+                              "Time tables can drive global point forces, point moments and uniform distributed forces. "
+                              "The control checks all nodes against axial and torsional wave solutions and Results "
+                              "retains the submitted tables and native displacement and rotation.")
+
 def record_beam_section_resultants(rows):
     for key in ("node:physics.beam", "node:beam.section", "feature:beam.section", "node:results.derived",
                 "node:results.datasets", "register:P3"):
@@ -4363,6 +4382,7 @@ def inventory(main, extended, baseline):
     record_beam_line_load(ledger["rows"])
     record_beam_modes(ledger["rows"])
     record_harmonic_beam(ledger["rows"])
+    record_transient_beam(ledger["rows"])
     record_beam_section_resultants(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
