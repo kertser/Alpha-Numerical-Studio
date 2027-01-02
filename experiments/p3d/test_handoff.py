@@ -685,6 +685,8 @@ def test_paired_electrical_contact_resistance(tmp_path, dimension):
         blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
         with solution_archive(blob, source) as sol:
             native = sol.arrays(0)["potential loads"]
+            if revolved:
+                native = native*(math.tau/sol.meta["axial_current_factor"])
             terminal_currents = [float(native[sol._node_mask("boundary", [boundary])].sum())
                                  for boundary in electrodes]
             if dimension == "2D":

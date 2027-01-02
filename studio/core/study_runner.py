@@ -439,6 +439,7 @@ class StudyRunner:
         self.foam = foam.snapshot() if foam is not None else None
         self.initial_restart = initial_restart
         self._solver_environments = {}
+        self._axial_current_factor = None
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None
         self._stop = threading.Event()
@@ -623,6 +624,10 @@ class StudyRunner:
                             init = self.initial_restart or initial_solution(self.model, self.workdir, step, comp, mesh)
                             options = dict(continuation=cont, save_restart=True, initial_restart=init is not None,
                                            nproc=self.nproc, structural_load_factor=factor)
+                            currents = comp.child("physics.ec")
+                            if (comp.get("sdim") == "2Daxi" and currents and currents.enabled
+                                    and step.props.get("physics", {}).get(currents.tag, True)):
+                                options["axial_current_factor"] = self._check_axial_current(step, job, total)
                             sif_args = (self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides)
                             sif = build_sif(*sif_args, **options)
                             if (sif.meta.get("electrical_contacts")
@@ -779,8 +784,26 @@ class StudyRunner:
             self._nproc = n
         return self._nproc
 
-    def _run_elmer(self, folder, step, job, total, variables=(), sources=()) -> RunState:
-        nproc = self.nproc
+    def _check_axial_current(self, step, job, total):
+        from .current_scaling import annular_probe, axial_factor
+
+        if self._axial_current_factor is not None:
+            return self._axial_current_factor
+        self.emit("message", f"{step.label}: checking the angular measure of the selected electric current solver")
+        mesh, sif, expected = annular_probe()
+        with tempfile.TemporaryDirectory(prefix="current-normalization-", dir=self.workdir) as folder:
+            write_case(folder, mesh, sif)
+            result = self._run_elmer(folder, step, job, total, solver_variables(sif), processes=1)
+            files = result_files(folder)
+            if result.returncode == 0 and len(files) == 1:
+                self._axial_current_factor = axial_factor(files[0], expected)
+        if self._axial_current_factor is None:
+            raise StudyRunError("The selected Elmer did not pass the axisymmetric current normalization check.",
+                                "failed", self.workdir)
+        return self._axial_current_factor
+
+    def _run_elmer(self, folder, step, job, total, variables=(), sources=(), *, processes=None) -> RunState:
+        nproc = self.nproc if processes is None else processes
         seen_keywords: set = set()
         pc = partition_command(self.inst, nproc)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)

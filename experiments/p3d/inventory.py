@@ -820,6 +820,19 @@ def record_electrical_contact_power(rows):
             "Results integrates local contact Joule loss from both archived meshes. Coupling that loss into heat transfer remains open.")
 
 
+def record_axial_current_normalization(rows):
+    for key in ("node:physics.ec", "node:pair.identity", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/current_scaling.py", "studio/core/study_runner.py", "studio/core/sif.py"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_paired_electrical_contact_resistance[2Daxi]"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-portable-revolved-current.png"
+        row["limitation"] += (" A native annular probe identifies per-radian versus full-revolution electric "
+                              "current assembly before the paired-resistance solve. Both runtime conventions pass "
+                              "the same full-revolution reference on the original mesh. Earlier archives use their "
+                              "original solver input and native fields.")
+
+
 def record_paired_joule_heating(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
                 "node:results.derived"):
@@ -3955,6 +3968,7 @@ def inventory(main, extended, baseline):
     record_finite_load_continuation(ledger["rows"])
     record_paired_electrical_contact(ledger["rows"])
     record_electrical_contact_power(ledger["rows"])
+    record_axial_current_normalization(ledger["rows"])
     record_paired_joule_heating(ledger["rows"])
     record_resistive_contact_joule_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])

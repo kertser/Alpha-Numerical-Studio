@@ -816,7 +816,8 @@ def lanczos_vectors(neig: int, ndof: int) -> int | None:
 def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
               output_name="case", continuation: str | None = None, quasi_static_time: float | None = None,
               skip_post: bool = False, save_restart: bool = False, initial_restart: bool = False,
-              nproc: int = 1, structural_load_factor: float = 1., only_physics=None, contact_heat=()) -> SifResult:
+              nproc: int = 1, structural_load_factor: float = 1., only_physics=None, contact_heat=(),
+              axial_current_factor: float | None = None) -> SifResult:
     """*continuation*: for a stationary step, "save" writes the solution as an Elmer restart file
     (mesh/restart.result); "reuse" also starts from mesh/previous.result (the previous sweep step's).
 
@@ -998,10 +999,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 if resistance:
                     bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
                 if electric_resistance:
-                    # Scalar StatCurrentSolve uses full-revolution bulk weights.
-                    # The mortar resistivity is assembled on the meridian.
+                    # The scalar current and mortar assemblies can use different angular measures.
+                    if ctx.axi and axial_current_factor is None:
+                        raise SifError("Check the selected Elmer's axial current normalization before solving this pair.")
                     bc[b]["Mortar BC Resistivity Potential"] = ctx.value(
-                        electric_resistance/math.tau if ctx.axi else electric_resistance)
+                        electric_resistance/axial_current_factor if ctx.axi else electric_resistance)
         pair_names.append((tag, src, dst))
         if resistance:
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
@@ -1103,6 +1105,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["thermal_contacts"] = thermal_contacts
     if electrical_contacts:
         meta["electrical_contacts"] = electrical_contacts
+    if axial_current_factor is not None:
+        meta["axial_current_factor"] = axial_current_factor
     if contact_heat:
         meta["contact_joule_heat"] = [heating.record() for heating in contact_heat]
     if mechanical_contacts:
