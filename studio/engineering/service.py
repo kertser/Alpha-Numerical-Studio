@@ -313,6 +313,13 @@ class Service(Workspace):
             from .dose import history
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return history(cmd, self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact)))
+        if isinstance(cmd, contracts.MechanicalContactProfile):
+            from . import analyses, structural_contact
+
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                result, blob, _ = analyses.verified_run(db, cmd, self.project)
+            return structural_contact.edge_profile(result, blob, cmd.pair)
         if isinstance(cmd, (contracts.SweepReview, contracts.SweepResponse)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:

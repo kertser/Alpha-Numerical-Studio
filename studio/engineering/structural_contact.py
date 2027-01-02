@@ -6,7 +6,7 @@ from .contracts import digest, require
 from .quadrature import nodal_weights
 
 
-def report(sol, model, pair):
+def contact_arrays(sol, pair):
     require(sol.sdim == 2 and not sol.meta.get("axi") and len(sol.frames) == 1,
             "structural-contact-evidence")
     arrays = sol.arrays(0)
@@ -22,17 +22,32 @@ def report(sol, model, pair):
     weights = native["weight"]
     selected = weights > 0
     require((weights >= 0).all() and np.array_equal(selected, source), "structural-contact-evidence")
+    return arrays, native, source, destination
+
+
+def checksums(native, residual):
+    return {**{name: digest(value.astype("<f8").tobytes()) for name, value in native.items()},
+            "contact_load": digest(residual.astype("<f8").tobytes())}
+
+
+def gap_tolerance(sol):
+    return 1e-8*np.ptp(sol.topo.nodes*sol.scale, axis=0).max()
+
+
+def report(sol, model, pair):
+    arrays, native, source, destination = contact_arrays(sol, pair)
+    weights = native["weight"]
     groups = [group for face in pair["source"] for group in sol.topo.bnd[face]]
     expected = nodal_weights(sol.topo.nodes*sol.scale, groups, False)
     require(expected is not None and np.isclose(weights.sum(), expected[1], rtol=1e-6, atol=0),
             "structural-contact-evidence")
-    gap, pressure, active = (native[name][selected] for name in ("gap", "pressure", "active"))
+    gap, pressure, active = (native[name][source] for name in ("gap", "pressure", "active"))
     require(np.all(np.isin(active, [-1., 0., 1.])), "structural-contact-evidence")
-    tolerance = 1e-8*np.ptp(sol.topo.nodes*sol.scale, axis=0).max()
-    force = float(weights[selected] @ pressure)
+    tolerance = gap_tolerance(sol)
+    force = float(weights[source] @ pressure)
     require(gap.min() >= -tolerance and force >= -1e-8, "structural-contact-evidence")
     residual = arrays.get("displacement contact load")
-    require(residual is not None and residual.shape == (count, 3) and np.isfinite(residual).all(),
+    require(residual is not None and residual.shape == (len(source), 3) and np.isfinite(residual).all(),
             "structural-contact-evidence")
     # Elmer reports the normal component in each side's local frame.
     signed = [float(np.sum(residual[mask, 0])) for mask in (source, destination)]
@@ -43,6 +58,38 @@ def report(sol, model, pair):
                 minimum_gap_m=float(gap.min()), maximum_gap_m=float(gap.max()),
                 length_m=float(weights.sum()), compressive_force_N_per_m=max(0., force),
                 mean_pressure_Pa=max(0., force)/weights.sum(), active_nodes=int(np.count_nonzero(active == 1)),
-                nodes=int(np.count_nonzero(selected)),
-                inputs={**{name: digest(value.astype("<f8").tobytes()) for name, value in native.items()},
-                        "contact_load": digest(residual.astype("<f8").tobytes())})
+                nodes=int(np.count_nonzero(source)), inputs=checksums(native, residual))
+
+
+def edge_profile(result, blob, tag):
+    from .fields import solution_archive
+
+    contact = next((row for row in result.get("mechanical_contacts", ()) if row["pair"] == tag), None)
+    require(contact is not None, "structural-contact-pair")
+    field = result["source"]
+    with solution_archive(blob, field) as sol:
+        pairs = sol.meta.get("mechanical_contacts", ())
+        native_pair = next((row for row in pairs if row["pair"] == tag), None)
+        require(native_pair is not None and all(native_pair[side] == contact[side]
+                                                for side in ("source", "destination")),
+                "structural-contact-evidence")
+        arrays, native, mask, _ = contact_arrays(sol, native_pair)
+        residual = arrays.get("displacement contact load")
+        require(residual is not None and checksums(native, residual) == contact["inputs"],
+                "structural-contact-evidence")
+        indices = np.flatnonzero(mask)
+        xyz = sol.topo.nodes[indices]*sol.scale
+        axis = int(np.argmax(np.ptp(xyz[:, :2], axis=0)))
+        order = np.argsort(xyz[:, axis])
+        indices, xyz = indices[order], xyz[order]
+        distances = xyz[:, axis]-xyz[0, axis]
+        require(len(distances) >= 2 and (np.diff(distances) > 0).all()
+                and np.isclose(distances[-1], contact["length_m"], rtol=1e-6, atol=0),
+                "structural-contact-evidence")
+        return dict(axis="xy"[axis], edge=contact["source"][0], pair=tag, inputs=contact["inputs"],
+                    gap_tolerance_m=gap_tolerance(sol),
+                    mesh_hash=field["mesh_hash"], samples=[
+                        dict(index=int(node), coordinate_m=float(distance), xyz_m=point.tolist(),
+                             pressure_Pa=float(native["pressure"][node]), gap_m=float(native["gap"][node]),
+                             weight_m=float(native["weight"][node]), active=int(native["active"][node]))
+                        for node, point, distance in zip(indices, xyz, distances, strict=True)])

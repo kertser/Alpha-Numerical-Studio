@@ -2794,6 +2794,7 @@
             "geometry": "#/components/schemas/Read",
             "inertial-reference": "#/components/schemas/InertialReference",
             "library": "#/components/schemas/Library",
+            "mechanical-contact-profile": "#/components/schemas/MechanicalContactProfile",
             "mesh": "#/components/schemas/Submit",
             "mesh-face-range": "#/components/schemas/MeshFaceRange",
             "model-commit": "#/components/schemas/ModelCommit",
@@ -3030,6 +3031,9 @@
           },
           {
             "$ref": "#/components/schemas/InertialReference"
+          },
+          {
+            "$ref": "#/components/schemas/MechanicalContactProfile"
           }
         ],
         "title": "Command"
@@ -6414,6 +6418,58 @@
           "acknowledged"
         ],
         "title": "MaterialOrigin",
+        "type": "object"
+      },
+      "MechanicalContactProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Artifact",
+            "type": "string"
+          },
+          "op": {
+            "const": "mechanical-contact-profile",
+            "title": "Op",
+            "type": "string"
+          },
+          "pair": {
+            "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Pair",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run",
+          "revision",
+          "artifact",
+          "version",
+          "project",
+          "op",
+          "pair"
+        ],
+        "title": "MechanicalContactProfile",
         "type": "object"
       },
       "MeshAsset": {

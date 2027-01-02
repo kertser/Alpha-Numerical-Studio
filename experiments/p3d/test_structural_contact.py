@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from experiments.p3b2.test_science import Author, run_job
-from studio.engineering.contracts import digest
+from studio.engineering.contracts import Error, digest
 from studio.engineering.fields import solution_archive
 from studio.engineering.service import Service
 
@@ -55,6 +55,17 @@ def test_planar_frictionless_contact(tmp_path, size, loads):
                 assert contact[key] == pytest.approx(max(0., distance), abs=1e-9)
             assert contact["active_nodes"] == (contact["nodes"] if pressure else 0)
             source = job["result"]["source"]
+            query = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], pair=contact["pair"])
+            profile = a.call("mechanical-contact-profile", **query)
+            assert profile["mesh_hash"] == source["mesh_hash"] and profile["inputs"] == contact["inputs"]
+            assert profile["axis"] == "y" and profile["edge"] == contact["source"][0]
+            samples = profile["samples"]
+            assert samples[0]["coordinate_m"] == 0 and samples[-1]["coordinate_m"] == pytest.approx(.01)
+            assert sum(row["weight_m"]*row["pressure_Pa"] for row in samples) == pytest.approx(
+                contact["compressive_force_N_per_m"])
+            assert [row["gap_m"] for row in samples] == pytest.approx([max(0., distance)]*len(samples), abs=1e-9)
+            with pytest.raises(Error, match="analysis-source-changed"):
+                a.call("mechanical-contact-profile", **dict(query, artifact="0"*64))
             address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
             with solution_archive(service.artifact(address), source) as sol:
                 arrays = sol.arrays(0)

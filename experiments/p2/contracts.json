@@ -2793,6 +2793,7 @@
           "geometry": "#/$defs/Read",
           "inertial-reference": "#/$defs/InertialReference",
           "library": "#/$defs/Library",
+          "mechanical-contact-profile": "#/$defs/MechanicalContactProfile",
           "mesh": "#/$defs/Submit",
           "mesh-face-range": "#/$defs/MeshFaceRange",
           "model-commit": "#/$defs/ModelCommit",
@@ -3029,6 +3030,9 @@
         },
         {
           "$ref": "#/$defs/InertialReference"
+        },
+        {
+          "$ref": "#/$defs/MechanicalContactProfile"
         }
       ],
       "title": "Command"
@@ -6413,6 +6417,58 @@
         "acknowledged"
       ],
       "title": "MaterialOrigin",
+      "type": "object"
+    },
+    "MechanicalContactProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Artifact",
+          "type": "string"
+        },
+        "op": {
+          "const": "mechanical-contact-profile",
+          "title": "Op",
+          "type": "string"
+        },
+        "pair": {
+          "pattern": "^[a-zA-Z0-9_.-]{1,64}$",
+          "title": "Pair",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "run": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Run",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run",
+        "revision",
+        "artifact",
+        "version",
+        "project",
+        "op",
+        "pair"
+      ],
+      "title": "MechanicalContactProfile",
       "type": "object"
     },
     "MeshAsset": {

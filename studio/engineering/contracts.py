@@ -1335,6 +1335,11 @@ class InertialReference(Request, AnalysisRun):
     inertia: ParticleInertia
 
 
+class MechanicalContactProfile(Request, AnalysisRun):
+    op: Literal["mechanical-contact-profile"]
+    pair: Key
+
+
 class ExposureHistory(Request):
     op: Literal["exposure-history"]
     run: Id
@@ -1477,7 +1482,7 @@ COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, OpticalPaths, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, MeshFaceRange, PlotHistory, SavePlot, ProjectPlots,
                                       Analyses, AnalysisReferences, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
-                                      ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference],
+                                      ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference, MechanicalContactProfile],
                                 Field(discriminator="op")])
 
 

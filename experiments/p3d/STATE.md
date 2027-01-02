@@ -2364,6 +2364,8 @@ Form Assembly creates a pair of coincident Cartesian edges on two independently 
 
 On the checksum-pinned portable Elmer, the confined two-bar control gives 48 N/m and 4.8 kPa for 100 µm of prescribed closure. Both supports carry the same force in opposite directions on the original and refined meshes. Reversing the displacement on the original mesh opens the interface by 100 µm with zero contact load. Chromium checked both archived states and exported the pair, gap, active node count, force and original checksums at 825 px. [Engaged](design-review/p3d-mortar-engaged.png) · [Open](design-review/p3d-mortar-open.png)
 
+Inspect edge profile reopens the source-side normal pressure and current normal gap from the original fixed mesh. It verifies the archived revision, pair, mesh and native arrays before plotting. The CSV includes original coordinates, pressure, gap, weights and active set, so the pressure integral can be checked independently. At 825 px Chromium loaded both profiles from the previous Preview archives, recovered 48 N/m from the CSV and verified the 100 µm gap on every original source node without another solve. [Pressure profile](design-review/p3d-mortar-profile-engaged.png) · [Gap profile](design-review/p3d-mortar-profile-open.png)
+
 ### Principal stress axes at extrema
 
 At each reported extremum of a Cartesian 3D nodal principal stress, the inspector evaluates the symmetric archived tensor and projects its unsigned principal axis into Graphics. Separation must exceed 10⁻⁸ of the largest absolute principal stress at the node. Values within that tolerance show an unresolved axis. CSV preserves coordinates, the raw signed representative of the axis and the source field checksum. The glyph indicates orientation on the reference mesh.

@@ -100,7 +100,7 @@ export function ProfileChart({
 
 export function XYChart({ series, ordinate, active, select, unit, logarithmic, logArgument = false,
   argument, argumentUnit, label, vertices, markSamples = false, separateMarkers = false, stems = false,
-  integerTicks = false, table = true }: {
+  integerTicks = false, table = true, ordinateResolution = 0 }: {
   ordinate?: string
   series: { label: string; samples: { coordinate: number; value: number | null }[] }[]
   active: number
@@ -117,6 +117,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
   stems?: boolean
   integerTicks?: boolean
   table?: boolean
+  ordinateResolution?: number
 }) {
   const samples = series[0].samples
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -192,7 +193,8 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
     const fromZero = stems && !logarithmic
     const lo = Math.min(fromZero ? 0 : Infinity, ...values)
     const hi = Math.max(fromZero ? 0 : -Infinity, ...values)
-    const flat = values.length > 0 && hi - lo <= 256 * Number.EPSILON * Math.max(Math.abs(lo), Math.abs(hi))
+    const precision = Math.max(ordinateResolution, 256 * Number.EPSILON * Math.max(Math.abs(lo), Math.abs(hi)))
+    const flat = values.length > 0 && hi - lo <= precision
     const render = () => {
       const { width, height } = element.getBoundingClientRect()
       if (width <= inset.x + inset.right) return
@@ -235,7 +237,8 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
       }
       if (!values.length) return
       if (flat) {
-        ctx.fillText(describe(lo + (hi-lo)/2), left - 4, y(lo) + 4, left - 8)
+        const midpoint = lo + (hi-lo)/2
+        ctx.fillText(describe(Math.abs(midpoint) < ordinateResolution ? 0 : midpoint), left - 4, y(lo) + 4, left - 8)
       } else {
         const ticks = Array.from({ length: 5 }, (_, tick) => {
           const at = (1 - tick / 4) * project(lo) + (tick / 4) * project(hi)
@@ -351,7 +354,7 @@ export function XYChart({ series, ordinate, active, select, unit, logarithmic, l
     const observer = new ResizeObserver(render)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, vertices, markSamples, separateMarkers, stems, integerTicks])
+  }, [active, start, end, from, to, samples, series, logarithmic, logArgument, argumentUnit, xMin, xMax, scaleX, vertices, markSamples, separateMarkers, stems, integerTicks, ordinateResolution])
   return (
     <figure className="profile-chart">
       <figcaption>

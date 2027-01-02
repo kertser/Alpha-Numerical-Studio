@@ -1107,6 +1107,18 @@ def record_structural_contact(rows):
                               "friction, large sliding and opening from an initial gap remain open.")
 
 
+def record_contact_edge_profile(rows):
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/contracts.py", "studio/engineering/service.py", "web/src/MechanicalContact.tsx"]))
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-mortar-profile-engaged.png and "
+                               "experiments/p3d/design-review/p3d-mortar-profile-open.png")
+        row["limitation"] += (" A profile plots the exact native source-edge nodes in reference coordinates. "
+                              "CSV retains pressure, gap, nodal weights, active set and array digests. "
+                              "An existing qualified archive supplies both profiles without another solve.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3928,6 +3940,7 @@ def inventory(main, extended, baseline):
     record_plastic_tensile_coupon(ledger["rows"])
     record_rigid_stop(ledger["rows"])
     record_structural_contact(ledger["rows"])
+    record_contact_edge_profile(ledger["rows"])
     return ledger
 
 
