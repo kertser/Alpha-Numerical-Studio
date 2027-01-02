@@ -242,6 +242,8 @@ Draft PR #23 pins the corrected candidate at `cf02bd05ff833880d2914b1abb166099fe
 
 [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53227216852) passed on `cf02bd0`. The [protected publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53228338462) verified the signed-candidate inputs and reached owner review. The obsolete waiting run for `43dc49b` was cancelled so it would release the signing slot. The draft retains the exact corrected SHA while local work progresses.
 
+After owner approval, the [protected publication](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53228338462) published [signed Preview cf02bd0](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-cf02bd05ff833880d2914b1abb166099fee82168). The canonical timestamp `53228338462001` expires at `2027-01-09T09:29:46Z`. All four package digests and the signed source match the exact approved revision. The following candidate includes the locally qualified work on contacts, shell and beam mechanics, optics, flow, project reports, tutorials, native MPI supervision and detached graphics. The axisymmetric turbulence trial continues locally.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
