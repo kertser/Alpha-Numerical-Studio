@@ -406,6 +406,17 @@ type ContactJouleHeatReport = {
   residual_W?: number
   reaction_boundaries?: number[]
 }
+type ContactThermalEnergyReport = {
+  stored: number
+  energy_unit: 'J' | 'J/m'
+  power_unit: 'W' | 'W/m'
+  reference_time_s: number
+  temperature_sha256: string
+  bdf: number
+  substeps: number
+  storage_rate: number | null
+  balance?: { outward: number; bulk_joule: number; contact_joule: number; volumetric: number; residual: number }
+}
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ElectricalContact = {
   pair: string
@@ -467,6 +478,7 @@ export type Job = {
       radiation_enclosure?: RadiationSurface[]
       thermal_contacts?: ThermalContactReport[]
       bulk_joule_heat?: BulkJouleHeatReport
+      contact_thermal_energy?: ContactThermalEnergyReport
       support_reactions?: SupportReactionsReport
       plastic_state?: PlasticState
       foam_balance?: FlowBalanceReport
@@ -553,6 +565,7 @@ export type Job = {
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     bulk_joule_heat?: BulkJouleHeatReport
     contact_joule_heat?: ContactJouleHeatReport
+    contact_thermal_energy?: ContactThermalEnergyReport
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
     beam?: BeamTerminals
@@ -3837,6 +3850,8 @@ export function Science({
                     )}
                     {result.contact_joule_heat && result.source &&
                       <ContactJouleHeat report={result.contact_joule_heat} source={result.source} />}
+                    {result.contact_thermal_energy && result.source && series &&
+                      <ContactThermalEnergy report={result.contact_thermal_energy} source={result.source} series={series} format={format} />}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
@@ -4750,6 +4765,52 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
     {report.partition === 'equal' && <small>The contact flux is split equally between the two solids.</small>}
     {report.revolved && <small>Power includes the full revolution.</small>}
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export contact heat (CSV)</button></div>
+  </PropertySection>
+}
+
+function ContactThermalEnergy({ report, source, series, format }: {
+  report: ContactThermalEnergyReport; source: FieldSource
+  series: NonNullable<NonNullable<Job['result']>['series']>; format: Props['format']
+}) {
+  const history = series.flatMap(frame => {
+    const sample = frame.contact_thermal_energy
+    const time = frame.source?.quantity.study === 'time' ? frame.source.quantity.time_s : undefined
+    return sample && time !== undefined ? [{time, sample}] : []
+  })
+  const power = (value: number) => format(value) + ' ' + report.power_unit
+  function exportEnergy() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'time_s', 'reference_time_s',
+      'temperature_sha256', 'stored_heat', 'energy_unit', 'storage_rate', 'power_unit',
+      'bulk_joule', 'contact_joule', 'volumetric', 'outward', 'residual', 'bdf_order', 'substeps']
+    const rows = history.map(({time, sample}) => [
+      source.run, source.revision, source.artifact, source.mesh_hash, time, sample.reference_time_s,
+      sample.temperature_sha256, sample.stored, sample.energy_unit, sample.storage_rate, sample.power_unit,
+      sample.balance?.bulk_joule, sample.balance?.contact_joule, sample.balance?.volumetric,
+      sample.balance?.outward, sample.balance?.residual, sample.bdf, sample.substeps,
+    ])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], {type: 'text/csv'}), source.run + '-transient-heat-balance.csv')
+  }
+  return <PropertySection title="Transient heat balance">
+    <PropertyFacts rows={[
+      ['Heat change since ' + format(report.reference_time_s) + ' s', format(report.stored) + ' ' + report.energy_unit],
+      ...(report.storage_rate === null ? [] : [['Storage rate · BDF' + report.bdf, power(report.storage_rate)] as [string, string]]),
+      ...(report.balance ? [
+        ['Bulk Joule heat', power(report.balance.bulk_joule)], ['Contact Joule heat', power(report.balance.contact_joule)],
+        ['Volumetric heat source', power(report.balance.volumetric)], ['Outward heat', power(report.balance.outward)],
+        ['Balance residual', power(report.balance.residual)],
+      ] as [string, string][] : []),
+    ]} />
+    {report.storage_rate === null ? <p>{report.substeps > 1 ? 'The native time derivative requires intermediate solver steps.'
+      : 'BDF' + report.bdf + ' requires ' + report.bdf + ' earlier saved temperatures.'}</p>
+      : !report.balance && <p>Additional boundary or volumetric heat contributions are required to close the balance.</p>}
+    {history.length > 1 && <details>
+      <summary>Stored heat over time</summary>
+      <Graph name="Heat change" argument="Time" format={format} plot={{
+        x:history.map(row => row.time), y:history.map(row => row.sample.stored), x_unit:'s', y_unit:report.energy_unit,
+      }} />
+    </details>}
+    <button type="button" onClick={exportEnergy}>Export heat balance (CSV)</button>
   </PropertySection>
 }
 

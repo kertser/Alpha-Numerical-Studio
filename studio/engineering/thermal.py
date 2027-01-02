@@ -283,6 +283,50 @@ def bulk_joule_heat(sol, domains, frame):
                 unit=power_unit, checksum=digest(heat.astype("<f8").tobytes()))
 
 
+def contact_heat_capacity(deck, domains, count):
+    from .fields import material_constant
+
+    capacity = np.zeros(count)
+    for domain, nodes, weights in domains:
+        density = material_constant(deck, "Density", domain=domain)
+        specific_heat = material_constant(deck, "Heat Capacity", domain=domain)
+        if density is None or specific_heat is None:
+            return None
+        capacity[nodes] += density*specific_heat*weights
+    require(np.isfinite(capacity).all() and capacity.sum() > 0, "field-mismatch")
+    return capacity
+
+
+def contact_volumetric_heat(model, inputs, domains):
+    """The scalar volumetric contribution is available for constant sources and closed exterior accounting."""
+    interface = model.component.child("physics.ht")
+    measure = {domain: float(weights.sum()) for domain, _, weights in domains}
+    amounts = {}
+    domain_ids = list(measure)
+    for node in interface.children:
+        if not node.enabled or not node.meta.get("assignment"):
+            continue
+        if node.kind in ("ht.heatflux", "ht.radiation", "ht.enclosure"):
+            return None
+        if node.kind == "ht.source":
+            power_density = inputs.get(node.tag, {}).get("Q0", {}).get("si")
+            if power_density is None:
+                return None
+            for domain in node.selection.resolve(domain_ids):
+                amounts[domain] = power_density*measure[domain]
+    return math.fsum(amounts.values())
+
+
+def archived_bdf_rate(values, seconds, order, substeps):
+    """Evaluate the native constant-step BDF stencil when its complete history is saved."""
+    if substeps != 1 or len(values) <= order:
+        return None
+    if order == 1:
+        return (values[-1]-values[-2])/seconds
+    if order == 2:
+        return (1.5*(values[-1]-values[-2]) - .5*(values[-2]-values[-3]))/seconds
+
+
 def electrochemical_stack_heat(sol, surfaces):
     """Integrate the irreversible bulk and interface heat on the solved phases."""
     from . import quadrature

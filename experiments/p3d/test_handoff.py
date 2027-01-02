@@ -1232,8 +1232,30 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
                 rate = stored[1] if i == 0 else (3*stored[i+1]-4*stored[i]+stored[i-1])/2
                 outward = frame["thermal_reaction"]["outward_"+suffix]
                 assert bulk["generated"]+heat["total_"+suffix] == pytest.approx(outward+rate, abs=1e-8)
+                energy = frame["contact_thermal_energy"]
+                assert energy["reference_time_s"] == 1. and energy["bdf"] == 2 and energy["substeps"] == 1
+                assert energy["stored"] == pytest.approx(stored[i+1]-stored[1], abs=1e-9)
+                assert energy["energy_unit"] == ("J" if spatial else "J/m")
+                assert energy["temperature_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "temperature")
+                if i >= 2:
+                    assert energy["storage_rate"] == pytest.approx(rate, abs=1e-9)
+                    assert energy["balance"]["outward"] == outward
+                    assert energy["balance"]["contact_joule"] == heat["total_"+suffix]
+                    assert energy["balance"]["bulk_joule"] == bulk["generated"]
+                    assert abs(energy["balance"]["residual"]) < 1e-8
+                else:
+                    assert energy["storage_rate"] is None and "balance" not in energy
                 print("Two-terminal contact", dimension, job["run"], a_volts, b_volts,
                       heat["total_"+suffix], bulk["generated"], outward, rate, flush=True)
+
+
+def test_contact_heat_rate_requires_native_bdf_history():
+    from studio.engineering.thermal import archived_bdf_rate
+
+    assert archived_bdf_rate([0., 3.], .5, 1, 1) == 6.
+    assert archived_bdf_rate([1., 4., 9.], 1., 2, 1) == 6.
+    assert archived_bdf_rate([1., 4.], 1., 2, 1) is None
+    assert archived_bdf_rate([1., 4., 9.], 1., 2, 2) is None
 
 
 def test_radial_resistive_contact_joule_heating(tmp_path):

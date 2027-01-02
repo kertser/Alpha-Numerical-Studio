@@ -675,6 +675,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     contact_heat = meta.get("contact_joule_heat")
     contact_drive = meta.get("contact_joule_drive")
     terminal_samples = None
+    contact_capacity = None
     if contact_heat:
         from studio.core import contact_joule
 
@@ -745,6 +746,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                            precursor_sha256=meta["contact_potential_sha256"],
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
         extra["contact_joule_heat"] = contact_report
+        if timed:
+            contact_capacity = thermal.contact_heat_capacity((path/"case.sif").read_text(), bulk_heat, len(mesh.nodes))
+            if contact_capacity is not None:
+                reference_temperature = sol.evaluate("T", 0)
+                energy_history = []
+                power_unit = thermal.reaction_measure(sol)[1]
+                energy_unit = "J/m" if power_unit == "W/m" else "J"
+                volume_power = thermal.contact_volumetric_heat(model, intent["inputs"], bulk_heat)
+                bdf = int(timed.get("bdf", "2"))
+                substeps = int(timed.get("substeps", 1))
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -982,6 +993,22 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(np.allclose(potential, expected, rtol=1e-7, atol=1e-9),
                             "contact-joule-time-drive")
                     entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
+                    if contact_capacity is not None:
+                        temperature_record, temperature = arrays["temperature"]
+                        stored = float(contact_capacity @ (temperature-reference_temperature))
+                        require(np.isfinite(stored), "field-mismatch")
+                        energy_history.append(stored)
+                        rate = thermal.archived_bdf_rate(energy_history, timed.meta["seconds"], bdf, substeps)
+                        energy = dict(stored=stored, energy_unit=energy_unit, power_unit=power_unit,
+                                      reference_time_s=times[0], bdf=bdf, substeps=substeps,
+                                      temperature_sha256=temperature_record["hash"], storage_rate=rate)
+                        if rate is not None and volume_power is not None:
+                            outward = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
+                            bulk = entry["bulk_joule_heat"]["generated"]
+                            joint = report["total_"+power_suffix]
+                            energy.update(balance=dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
+                                                       volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate))
+                        entry["contact_thermal_energy"] = energy
                 if induction:
                     report = entry["bulk_joule_heat"]
                     key, _, _ = thermal.reaction_measure(sol)
@@ -1076,7 +1103,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat", "contact_joule_heat",
+                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
+                            "contact_joule_heat", "contact_thermal_energy",
                             "support_reactions", "plastic_state"):
                     if key in entry:
                         extra[key] = entry[key]

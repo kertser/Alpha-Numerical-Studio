@@ -1029,6 +1029,26 @@ def record_two_terminal_contact_heat(rows):
                              "Additional independently shaped electrodes and mixed voltage and current drives remain open.").strip()
 
 
+def record_contact_transient_energy(rows):
+    control = "experiments/p3d/test_handoff.py::test_contact_heat_rate_requires_native_bdf_history"
+    interaction = "experiments/p3d/design-review/p3d-contact-heat-balance.png"
+    for key in ("node:physics.ht", "node:mp.jh", "node:study.time", "node:results.datasets",
+                "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/native.py", "studio/engineering/thermal.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(dict.fromkeys(filter(None, (
+            *(row.get("scientific") or "").split(" and "),
+            "experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating", control))))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = ((row.get("limitation") or "") + " Transient resistive-contact Results integrates "
+                             "sensible heat relative to the first archived temperature with constant capacity. "
+                             "The planar and spatial BDF2 controls verify the signed Joule sources, original "
+                             "temperature hashes and the Dirichlet reaction balance. A rate requires "
+                             "every native step and enough earlier saved temperatures. Flux and radiation "
+                             "boundaries and dynamic heat sources lack a complete balance.").strip()
+
+
 def record_transient_spatial_contact_heat(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
                 "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
@@ -4689,6 +4709,7 @@ def inventory(main, extended, baseline):
     record_transient_spatial_contact_heat(ledger["rows"])
     record_current_driven_contact_heat(ledger["rows"])
     record_two_terminal_contact_heat(ledger["rows"])
+    record_contact_transient_energy(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
