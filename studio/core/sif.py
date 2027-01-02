@@ -954,7 +954,22 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     mortar = set()
     pair_names: list[tuple[str, list, list]] = []
     thermal_contacts, electrical_contacts = [], []
+    mechanical_contacts = []
+    solid_contact = (ctx.active[0] if len(ctx.active) == 1 and ctx.active[0].kind == "physics.solid"
+                     and ctx.sdim == 2 and not ctx.axi and step.kind == "study.stationary"
+                     and not ctx.active[0].get("nlgeom") else None)
     for tag, src, dst in active_pairs(model, geo):
+        if solid_contact:
+            for side, faces in (("source", src), ("destination", dst)):
+                for b in faces:
+                    bc[b].update({"Name": f"{tag} {side}", "Normal-Tangential Displacement": True,
+                                  "Mass Consistent Normals": True})
+            for b in src:
+                bc[b].update({"Mortar BC": ("__pair__", tag), "Mortar BC Nonlinear": True,
+                              "Flat Projector": True, "Galerkin Projector": True})
+            pair_names.append((tag, src, dst))
+            mechanical_contacts.append(dict(pair=tag, source=src, destination=dst))
+            continue
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]
         if not users:
@@ -1026,6 +1041,14 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if (thermal_contacts and s.physics.kind == "physics.ht"
                     or electrical_contacts and s.physics.kind == "physics.ec"):
                 s.keywords["Calculate Loads"] = True
+        if mechanical_contacts and s.physics is solid_contact and not s.post:
+            s.keywords.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
+                               "Elasticity Solver Linear": True,
+                               "Apply Contact BCs": True, "Apply Mortar BCs": True, "Save Contact": True,
+                               "Optimize Bandwidth": False, "Calculate Loads": True,
+                               "Nonlinear System Convergence Without Constraints": True,
+                               **ctx.solver_settings(solid_contact, {"Nonlinear System Max Iterations": 30,
+                                                                   "Nonlinear System Convergence Tolerance": 1e-9})})
     _check_solvers(solvers, phys_domains)
     if skip_post:                  # an intermediate solve (e.g. a deforming-electrode predictor): no derived fields
         for s in solvers:
@@ -1068,6 +1091,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["thermal_contacts"] = thermal_contacts
     if electrical_contacts:
         meta["electrical_contacts"] = electrical_contacts
+    if mechanical_contacts:
+        meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
     if eigen:
@@ -1188,6 +1213,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     sim: dict = {"Max Output Level": 5,
                  "Coordinate System": "Axi Symmetric" if axi else f"Cartesian {sd}D",
                  "Coordinate Mapping": [1, 2, 3]}
+    if mechanical_contacts:
+        sim["Initialize Dirichlet Conditions"] = False
     n_primary = sum(1 for s in solvers if not s.post)
     coupling = max(int(step.get("coupling", 30) or 30), coupling_min)
     if transient:

@@ -1072,7 +1072,7 @@ def record_rigid_stop(rows):
     limitation = ("A stationary small-strain solid has one plane rigid stop on a Cartesian end face. "
                   "Axisymmetry supports axial ends. The native limiter leaves tangential motion free. "
                   "Results verifies clearance, compressive resultant and mean pressure over the selected face. "
-                  "Contact between two deformable bodies, local pressure maps and friction remain open.")
+                  "Local pressure maps and friction remain open for rigid stops.")
     for key in ("node:solid.stop", "feature:solid.stop"):
         rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Rigid Stop",
                                         implementation=implementation, scientific=scientific,
@@ -1083,6 +1083,28 @@ def record_rigid_stop(rows):
         row["scientific"] += " and " + scientific
         row["interaction"] += " and " + interaction
         row["limitation"] += " " + limitation
+
+
+def record_structural_contact(rows):
+    implementation = [
+        "studio/core/sif.py", "studio/engineering/modeling.py", "studio/engineering/science.py",
+        "studio/engineering/structural_contact.py", "studio/engineering/native.py",
+        "web/src/CadStudio.tsx", "web/src/Science.tsx",
+    ]
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and experiments/p3d/test_structural_contact.py::test_planar_frictionless_contact"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-mortar-engaged.png and "
+                               "experiments/p3d/design-review/p3d-mortar-open.png")
+        row["limitation"] = row["limitation"].replace(
+            "Contact between two deformable bodies, local pressure maps and friction remain open.",
+            "Local pressure maps and friction remain open for rigid stops.")
+        row["limitation"] += (" A stationary planar assembly supports one initially matching straight edge pair "
+                              "between two independently restrained linear elastic solids. Native mortar contact "
+                              "retains the gap, normal load and active set. Results integrates compressive force "
+                              "per section depth and links to the original native arrays. Spatial interfaces, "
+                              "friction, large sliding and opening from an initial gap remain open.")
 
 
 def record_pulsed_annular_heater(rows):
@@ -3905,6 +3927,7 @@ def inventory(main, extended, baseline):
     record_j2_solver_capability(ledger["rows"])
     record_plastic_tensile_coupon(ledger["rows"])
     record_rigid_stop(ledger["rows"])
+    record_structural_contact(ledger["rows"])
     return ledger
 
 

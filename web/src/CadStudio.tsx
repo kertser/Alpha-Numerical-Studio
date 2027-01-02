@@ -3419,7 +3419,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       </>}
     </div>
   )
-  const thermalPair = node.pair_key && scene?.pairs?.find(pair => pair.key === node.pair_key)
+  const boundaryPair = node.pair_key && scene?.pairs?.find(pair => pair.key === node.pair_key)
   const inspect = (
     <PropertyEditor>
       {editorOrigin.current?.context?.area === 'Results' && (
@@ -3522,10 +3522,12 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         )}
         {node.kind === 'geom.finalize' && <p>Form Assembly keeps each solid and its mesh separate. Build all to create matching boundary pairs under Definitions.</p>}
         {node.kind === 'pair.identity' && <>
-          <p>An areal resistance allows temperature or electric potential to jump across the paired boundaries.</p>
-          {live && thermalPair && <div className="row wrap">
-            <button type="button" onClick={() => set('boundary', thermalPair.source)}>Show source side</button>
-            <button type="button" onClick={() => set('boundary', thermalPair.destination)}>Show destination side</button>
+          <p>{lib?.fields.some(property => ['rth', 'electrical_resistance'].includes(property.key))
+            ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
+            : 'For stationary planar elasticity, paired edges can separate or transmit compression. Restrain each body and leave the contact normal free at both edges.'}</p>
+          {live && boundaryPair && <div className="row wrap">
+            <button type="button" onClick={() => set('boundary', boundaryPair.source)}>Show source side</button>
+            <button type="button" onClick={() => set('boundary', boundaryPair.destination)}>Show destination side</button>
           </div>}
         </>}
         {['geom.fillet3d', 'geom.chamfer3d'].includes(actual) && (

@@ -39,6 +39,8 @@ def visible(model, n):
         component = model.component_of(n)
         heat = component and component.child("physics.ht")
         currents = component and component.child("physics.ec")
+        if component and component.child("physics.solid") and not heat and not currents:
+            return {}
         keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
         return {key: n.type.prop(key) for key in keys}
     if n.kind not in CONFIGURABLE:

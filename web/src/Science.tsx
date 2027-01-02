@@ -370,6 +370,21 @@ type RigidStopReport = {
   contact_load_sha256: string
   displacement_sha256: string
 }
+type MechanicalContactReport = {
+  pair: string
+  label: string
+  source: number[]
+  destination: number[]
+  status: 'open' | 'touching' | 'engaged'
+  minimum_gap_m: number
+  maximum_gap_m: number
+  length_m: number
+  compressive_force_N_per_m: number
+  mean_pressure_Pa: number
+  active_nodes: number
+  nodes: number
+  inputs: Record<'gap' | 'pressure' | 'weight' | 'active' | 'contact_load', string>
+}
 type BulkJouleHeatReport = {
   domains: { domain: number; power: number }[]
   generated: number
@@ -524,6 +539,7 @@ export type Job = {
     bulk_joule_heat?: BulkJouleHeatReport
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
+    mechanical_contacts?: MechanicalContactReport[]
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
       electrode: number
@@ -3801,6 +3817,8 @@ export function Science({
                       <PlasticStateSummary report={result.plastic_state} source={result.source} />}
                     {result.rigid_stop && result.source &&
                       <RigidStopSummary report={result.rigid_stop} source={result.source} />}
+                    {result.source && result.mechanical_contacts?.map(report =>
+                      <MechanicalContact key={report.pair} report={report} source={result.source!} />)}
                     {result.foam?.tank && result.source && (
                       <>
                         <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
@@ -4491,6 +4509,32 @@ function PlasticStateSummary({ report, source }: { report: PlasticState; source:
     ]} />
     <small>Elmer archived one equivalent plastic strain value per element at this time.</small>
     <div className="engineering-actions"><button type="button" onClick={exportState}>Export element summary (CSV)</button></div>
+  </PropertySection>
+}
+
+function MechanicalContact({ report, source }: { report: MechanicalContactReport; source: FieldSource }) {
+  function exportContact() {
+    const fields = ['gap', 'pressure', 'weight', 'active', 'contact_load'] as const
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'pair', 'source_edges',
+      'destination_edges', 'state', 'minimum_gap_m', 'maximum_gap_m', 'length_m', 'compressive_force_N_per_m',
+      'mean_pressure_Pa', 'active_nodes', 'nodes', ...fields.map(name => name + '_sha256')]
+    const row = [source.run, source.revision, source.artifact, source.mesh_hash, report.pair,
+      report.source.join(' '), report.destination.join(' '), report.status, report.minimum_gap_m,
+      report.maximum_gap_m, report.length_m, report.compressive_force_N_per_m, report.mean_pressure_Pa,
+      report.active_nodes, report.nodes, ...fields.map(name => report.inputs[name])]
+    const csv = [columns, row].map(values => values.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-' + report.pair + '-mechanical-contact.csv')
+  }
+  return <PropertySection title="Frictionless contact results">
+    <PropertyFacts rows={[
+      ['Pair', report.label + ' · edges ' + report.source.join(', ') + ' ↔ ' + report.destination.join(', ')],
+      ['State', report.status.charAt(0).toUpperCase() + report.status.slice(1)],
+      ['Gap range', describe(report.minimum_gap_m) + ' … ' + describe(report.maximum_gap_m) + ' m'],
+      ['Compressive force', describe(report.compressive_force_N_per_m) + ' N/m'],
+      ['Mean pressure over the source edge', describe(report.mean_pressure_Pa) + ' Pa'],
+      ['Active source nodes', report.active_nodes + ' / ' + report.nodes],
+    ]} />
+    <div className="engineering-actions"><button type="button" onClick={exportContact}>Export contact results (CSV)</button></div>
   </PropertySection>
 }
 

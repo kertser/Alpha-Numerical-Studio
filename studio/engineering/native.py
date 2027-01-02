@@ -615,6 +615,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
         if electrical_contacts := meta.get("electrical_contacts"):
             extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
+        if mechanical_contacts := meta.get("mechanical_contacts"):
+            from . import structural_contact
+
+            extra["mechanical_contacts"] = [structural_contact.report(sol, model, pair)
+                                            for pair in mechanical_contacts]
     if induction:
         bulk_heat = thermal.bulk_heat_weights(sol)
     elif set(physics) == {"ec", "ht"}:

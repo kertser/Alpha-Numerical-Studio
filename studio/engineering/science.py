@@ -2826,7 +2826,7 @@ def rigid_stop_faces(scope, solid, sdim):
             yield feature, face, rigid_stop_frame(scope, faces[face-1], sdim)
 
 
-def shares_stop_normal(scope, face, axis, solid, sdim):
+def shares_normal_constraint(scope, face, axis, solid, sdim):
     boundaries = scope["entities"]["boundary"]
     edges = scope["entities"].get("edge", ())
 
@@ -2839,6 +2839,26 @@ def shares_stop_normal(scope, face, axis, solid, sdim):
                if condition.enabled and condition.meta.get("assignment") and
                (condition.kind == "solid.fixed" or condition.kind == "solid.disp" and condition.get("on"+"xyz"[axis]))
                for other in condition.selection.entities)
+
+
+def restrained_planar_body(solid, scope, domain):
+    rows = []
+    faces = scope["entities"]["boundary"]
+    points = scope["entities"]["point"]
+    for condition in solid.children:
+        if not condition.enabled or not condition.meta.get("assignment") or condition.kind not in ("solid.fixed", "solid.disp"):
+            continue
+        axes = "xy" if condition.kind == "solid.fixed" else variant_of(condition)
+        for face in condition.selection.entities:
+            if faces[face-1]["up"] != [domain]:
+                continue
+            for number in faces[face-1]["down"]:
+                x, y = points[number-1]["bounds"][:2]
+                if "x" in axes:
+                    rows.append((1., 0., -y))
+                if "y" in axes:
+                    rows.append((0., 1., x))
+    return len(rows) >= 3 and np.linalg.matrix_rank(rows) == 3
 
 
 def magnetic_axis_exclusions(scope, kind):
@@ -2917,6 +2937,7 @@ def issues(state, model, refs=None):
         if not set(time.meta["heat_monitors"]) <= choices:
             issue("Review the boundary heat monitor selections in Study.", "heat-monitor-selection", node=study)
     contacts = ()
+    mechanical_assembly = False
     if saved_pairs := assembly_pairs(scope):
         from types import SimpleNamespace
         from studio.core.geometry import active_pairs
@@ -2930,11 +2951,30 @@ def issues(state, model, refs=None):
         multiphysics = comp.child("multiphysics")
         joule = multiphysics and multiphysics.enabled and multiphysics.child("mp.jh")
         joule_assembly = kinds == {"physics.ht", "physics.ec"} and solid_heat and (stationary or transient) and joule and joule.enabled
-        if not (heat_assembly or electrical_assembly or joule_assembly):
-            issue("Use Heat Transfer in Solids, stationary Electric Currents or Joule Heating for this paired assembly.",
+        solid = comp.child("physics.solid")
+        mechanical_assembly = (kinds == {"physics.solid"} and stationary and comp.get("sdim") == "2D"
+                               and not solid.get("nlgeom") and len(scope["entities"]["domain"]) == 2)
+        if not (heat_assembly or electrical_assembly or joule_assembly or mechanical_assembly):
+            issue("Use heat conduction, stationary electric currents, Joule heating or stationary planar elasticity for a paired assembly.",
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
+        if mechanical_assembly:
+            from studio.core.sif import cartesian_face
+
+            if len(contacts) != 1 or any(len(source) != 1 or len(destination) != 1 for _, source, destination in contacts):
+                issue("Enable one complete matching contact pair between the two solids.",
+                      "structural-contact-pair", node=study)
+            if not all(restrained_planar_body(solid, scope, i) for i in (1, 2)):
+                issue("Restrain each solid against rigid motion with fixed or component displacement conditions.",
+                      "structural-contact-restraints", node=solid)
+            for tag, source, destination in contacts:
+                for number in source + destination:
+                    face = scope["entities"]["boundary"][number-1]
+                    axis = cartesian_face(face["bounds"], 2)
+                    if axis is None or shares_normal_constraint(scope, number, axis, solid, "2D"):
+                        issue("Use Cartesian contact edges and keep their normal displacement free at the end points.",
+                              "structural-contact-normal", node=model.by_tag(tag))
         if joule_assembly:
             parameters = model.parameters()
             for tag, _, _ in contacts:
@@ -3009,7 +3049,7 @@ def issues(state, model, refs=None):
             problems.append("Use a stationary or time-dependent Elmer study with laminar or Stokes flow.")
         if study and study.meta.get("particle"):
             problems.append("Remove the particle release. This study restricts velocity to the fluid domain.")
-    elif route != "mf" and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
+    elif route != "mf" and not mechanical_assembly and (route or expansion or flow or heating) and len(scope["entities"]["domain"]) != 1:
         if (route == "cd" or heating) and len(scope["entities"]["domain"]) == 2:
             if not any(n.kind == "cd.electrode" and n.meta.get("assignment") for n in comp.walk()):
                 problems.append("Assign one domain as the solid Electrode.")
@@ -3223,7 +3263,7 @@ def issues(state, model, refs=None):
                 if frame is None:
                     issue("Select an exterior face at a Cartesian extreme or an axial end in axisymmetry.",
                           "rigid-stop-face", node=stop, field="selection")
-                elif shares_stop_normal(scope, face, frame[0], solid, comp.get("sdim")):
+                elif shares_normal_constraint(scope, face, frame[0], solid, comp.get("sdim")):
                     issue("Keep the normal displacement free at the stop, including shared edge and corner nodes.",
                           "rigid-stop-restraint", node=stop, field="selection")
         axis_symmetry = False
