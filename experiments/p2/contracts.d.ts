@@ -436,6 +436,7 @@ export type Kind2 =
   | "cir.vsource"
   | "cir.isource"
   | "beam.section"
+  | "beam.segment_section"
   | "beam.fixed"
   | "beam.tip"
   | "beam.line_load"

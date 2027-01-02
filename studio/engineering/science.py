@@ -69,14 +69,15 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("beam.line_load", "shell.pressure", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("beam.line_load", "beam.segment_section", "shell.pressure", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
 REGION_FIELDS = {f"{vector}_{axis}": (vector, axis) for vector in REGION_VECTORS for axis in "xyz"}
 REGION = ("power", *(key for key, (vector, _) in REGION_FIELDS.items() if vector != "direction"))
 PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
-              "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"), "beam.fixed": (),
+              "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"),
+              "beam.segment_section": ("A", "I2", "I3", "J", "kappa"), "beam.fixed": (),
               "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
               "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (), "shell.clamped": (), "shell.simple": (),
               "shell.edge_load": ("qx", "qy", "qz"),
@@ -1455,7 +1456,8 @@ def assign(state, model, scope, change, node):
                          "shell.simple", "shell.edge_load") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
-        require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip", "beam.line_load") and not change.algorithm,
+        require(kind in ("material", "mesh.size", "beam.section", "beam.segment_section",
+                         "beam.fixed", "beam.tip", "beam.line_load") and not change.algorithm,
                 "unsupported-linear-feature")
     if model.component.get("sdim") == "2Daxi":
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
@@ -2952,7 +2954,7 @@ def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
         return None
-    return kind if kind in ("solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
+    return kind if kind in ("beam.segment_section", "solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
 
 
 def shell_symmetry_edge(scope, item, axis):
@@ -2967,6 +2969,20 @@ def simple_shell_axis(component, edge):
 
     if shell_surface_kind(component.child("geometry")) in SHELL_PLANAR_SURFACES:
         return cartesian_face(edge["bounds"], 2)
+
+
+def straight_beam_endpoints(scope):
+    vertices = scope["entities"]["boundary"]
+    ends = [vertex for vertex in vertices if len(vertex["up"]) == 1]
+    if len(ends) != 2 or (len(scope["entities"]["domain"]) > 1 and not conforming_domains(scope)):
+        return []
+    origin, tip = np.asarray([vertex["bounds"][:3] for vertex in ends])
+    tangent = tip-origin
+    length = np.linalg.norm(tangent)
+    points = np.asarray([vertex["bounds"][:3] for vertex in vertices])-origin
+    if length and np.max(np.linalg.norm(np.cross(points, tangent/length), axis=1)) <= 1e-9*length:
+        return ends
+    return []
 
 
 def sufficient_3d_constraints(solid, entities, domain=None):
@@ -3219,7 +3235,7 @@ def issues(state, model, refs=None):
                                and (harmonic or modal and modal.get("analysis") == "modal"))):
             if not conforming_domains(scope):
                 problems.append("Use a connected solid with shared faces between domains.")
-        else:
+        elif route != "beam":
             problems.append("This formulation requires one domain")
     enclosure = enclosure_nodes(comp)
     if enclosure and (len(physics) != 1 or comp.get("sdim") != "3D" or not study
@@ -3612,10 +3628,10 @@ def issues(state, model, refs=None):
         check_time_coverage(time_tables(shell, evaluate(model)), end, "shell-pressure", issue)
     elif route == "beam":
         beam = comp.child("physics.beam")
-        ends = scope["entities"]["boundary"]
+        ends = straight_beam_endpoints(scope)
         section = beam.child("beam.section")
-        if len(ends) != 2 or len(scope["entities"]["domain"]) != 1:
-            problems.append("Build one straight segment with two endpoints.")
+        if not ends:
+            problems.append("Build one straight beam from connected collinear segments with two endpoints.")
         elif not section.meta.get("configured"):
             issue("Set area, moments of area, torsional constant and orientation in Elastic Beam Section.",
                   "beam-section-required", node=section)
@@ -3629,13 +3645,18 @@ def issues(state, model, refs=None):
         active = [n for n in beam.children if n.enabled and n.meta.get("assignment")]
         fixed = [i for n in active if n.kind == "beam.fixed" for i in n.selection.entities]
         loaded = [i for n in active if n.kind == "beam.tip" for i in n.selection.entities]
-        if sum(n.kind == "beam.line_load" and bool(n.selection.entities) for n in active) > 1:
+        distributed = [n for n in active if n.kind == "beam.line_load" and n.selection.entities]
+        if len(distributed) > 1:
             problems.append("Set one distributed line load on the beam axis. Combine its force components in that feature.")
-        if len(fixed) != 1:
+        expected_domains = {item["number"] for item in scope["entities"]["domain"]}
+        if any(set(node.selection.entities) != expected_domains for node in distributed):
+            problems.append("Assign a distributed line load to all segments of the straight beam.")
+        outer = {vertex["number"] for vertex in ends}
+        if len(fixed) != 1 or ends and not set(fixed) <= outer:
             problems.append("Select exactly one endpoint in Fixed End.")
-        if len(loaded) > 1 or set(loaded).intersection(fixed):
+        if len(loaded) > 1 or set(loaded).intersection(fixed) or ends and not set(loaded) <= outer:
             problems.append("Apply the force and moment at the endpoint opposite the clamp.")
-        if modal and kinds.intersection(("beam.tip", "beam.line_load")):
+        if modal and any(n.kind in ("beam.tip", "beam.line_load") for n in active):
             problems.append("Remove or deactivate the point and line loads for unloaded beam modes.")
         if (harmonic or transient) and int(study.get("np", 1) or 1) != 1:
             issue("Use one solver process for beam dynamics.", "beam-dynamics-serial", node=study)

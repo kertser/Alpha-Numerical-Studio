@@ -20,13 +20,14 @@ class Route:
 
 
 ROUTES = {
-    "shell": Route("Elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry", "shell.clamped", "shell.edge_load"),
+    "shell": Route("Elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load"),
                    ("shell_displacement", "shell_radial_displacement", "shell_director_change"), "experiments/p3d/test_shell.py",
-                   "A clamped flat surface or a symmetric quarter-cylinder with constant thickness and normal pressure.",
+                   "A flat surface with clamped or simply supported edges, or a symmetric quarter-cylinder. One homogeneous section.",
                    dimension=2, element="quadrilateral4"),
     "beam": Route("Timoshenko beam · BeamSolver3D", ("E", "nu", "rho"), ("beam.fixed", "beam.tip"),
                   ("beam_displacement", "beam_rotation"), "experiments/p3d/test_beam.py",
-                  "A straight beam with a constant section and one fixed end. Stationary point or uniform line loads, unloaded eigenfrequency, undamped frequency response and transient table-driven loads.",
+                  "A straight beam with one fixed end, shared axes and optional segment sections. "
+                  "Stationary point or uniform line loads. Dynamics qualified for one constant section.",
                   dimension=1, element="line2"),
     "mf": Route("Planar magnetic fields · MagnetoDynamics2D", ("mur", "sigma"),
                 ("mf.pot", "mf.pmc"), ("flux_density", "magnetic_potential", "current_density"),

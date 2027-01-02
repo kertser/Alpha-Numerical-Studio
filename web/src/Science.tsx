@@ -4587,6 +4587,8 @@ type BeamTerminals = {
   tip_displacement_m: number[]
   tip_rotation_rad: number[]
   reaction_sha256: string
+  sections?: { domain: number; section: string; label: string; start_m: number; end_m: number;
+    area_m2: number; moment2_m4: number; moment3_m4: number; torsion_m4: number; shear_factor: number }[]
 }
 
 function BeamResults({ report, source }: { report: BeamTerminals; source: FieldSource }) {
@@ -4615,12 +4617,37 @@ function BeamResults({ report, source }: { report: BeamTerminals; source: FieldS
     ]
     download(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }), source.run + '-beam-endpoints.csv')
   }
+  function exportSections() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'domain', 'section_tag', 'label',
+      'start_m', 'end_m', 'area_m2', 'moment2_m4', 'moment3_m4', 'torsion_m4', 'shear_factor']
+    const rows = (report.sections ?? []).map(row => [
+      source.run, source.revision, source.artifact, source.mesh_hash, row.domain, row.section, row.label,
+      row.start_m, row.end_m, row.area_m2, row.moment2_m4, row.moment3_m4, row.torsion_m4, row.shear_factor,
+    ])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-beam-sections.csv')
+  }
   return <PropertySection title="Beam endpoints">
     <small>Clamp {report.clamp} · tip {report.tip} · {describe(report.length_m)} m along the undeformed axis</small>
     <PropertyFacts rows={quantities.filter(([, key]) => !key.startsWith('applied_')).map(([label, , unit, values]) => [
       label, '(' + values.map(describe).join(', ') + ') ' + (unit === 'N*m' ? 'N·m' : unit),
     ])} />
     <div className="engineering-actions"><button type="button" onClick={exportTerminals}>Export beam endpoints (CSV)</button></div>
+    {!!report.sections?.length && <details>
+      <summary>Beam segment sections</summary>
+      {report.sections.map(row => <div key={row.domain}>
+        <h4>Segment {row.domain} · {row.label}</h4>
+        <PropertyFacts rows={[
+          ['Distance from clamp', `${describe(row.start_m*1000)} to ${describe(row.end_m*1000)} mm`],
+          ['Area', describe(row.area_m2*1e6) + ' mm²'],
+          ['Second moment about axis 2', describe(row.moment2_m4*1e12) + ' mm⁴'],
+          ['Second moment about axis 3', describe(row.moment3_m4*1e12) + ' mm⁴'],
+          ['Torsional constant', describe(row.torsion_m4*1e12) + ' mm⁴'],
+          ['Shear correction factor', describe(row.shear_factor)],
+        ]} />
+      </div>)}
+      <button type="button" onClick={exportSections}>Export beam sections (CSV)</button>
+    </details>}
   </PropertySection>
 }
 

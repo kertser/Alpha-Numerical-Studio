@@ -67,6 +67,67 @@ def test_cantilever(tmp_path):
         assert moved["deformationFactor"] == 200
 
 
+def test_two_section_beam_axial_extension_and_torsion(tmp_path):
+    from studio.engineering.fields import field_record, solution_archive
+
+    project = tmp_path/"two-section-beam"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="40[mm]")
+        a.insert("line", x0="40[mm]", x1="120[mm]")
+        a.prepare()
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for domain, young, poisson in zip(domains, (70, 100), (.27, .25), strict=True):
+            a.assign("material", [domain["number"]], E=f"{young}[GPa]", nu=str(poisson), rho="2700[kg/m^3]")
+        a.assign("beam.section", A="100[mm^2]", I2="833[mm^4]", I3="833[mm^4]", J="1406[mm^4]",
+                 kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.segment_section", [domains[1]["number"]], A="40[mm^2]", I2="290[mm^4]", I3="250[mm^4]",
+                 J="270[mm^4]", kappa="5/6")
+        ends = [item for item in a.shape["entities"]["boundary"] if len(item["up"]) == 1]
+        root, tip = [item["number"] for item in sorted(ends, key=lambda row: row["bounds"][0])]
+        a.assign("beam.fixed", [root])
+        a.assign("beam.tip", [tip], Fx="10[N]", Fy="0", Fz="0", Mx="0.003[N*m]", My="0", Mz="0")
+        a.size("4[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        report = result["beam"]
+        assert (report["clamp"], report["tip"]) == (root, tip)
+        sections = report["sections"]
+        np.testing.assert_allclose([(row["start_m"], row["end_m"], row["area_m2"], row["torsion_m4"])
+                                    for row in sections], [(0., .04, 100e-6, 1406e-12), (.04, .12, 40e-6, 270e-12)])
+        assert sections[0]["section"] != sections[1]["section"]
+        np.testing.assert_allclose(report["force_N"], [-10., 0., 0.], atol=1e-7)
+        np.testing.assert_allclose(report["moment_N_m"], [-.003, 0., 0.], atol=1e-9)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            assert np.count_nonzero(np.isclose(x, .04)) == 1
+            l1, l2 = np.minimum(x, .04), np.maximum(x-.04, 0.)
+            u = 10*(l1/(70e9*100e-6) + l2/(100e9*40e-6))
+            spin = .003*(l1/(70e9/(2*1.27)*1406e-12) + l2/(100e9/(2*1.25)*270e-12))
+            deflection = field_record(sol, "beam_displacement", job["intent"]["component"], with_array=True)[1]
+            rotation = field_record(sol, "beam_rotation", job["intent"]["component"], with_array=True)[1]
+            np.testing.assert_allclose(deflection[:, 0], u, rtol=0, atol=1e-11)
+            np.testing.assert_allclose(rotation[:, 0], spin, rtol=0, atol=1e-10)
+            np.testing.assert_allclose(deflection[:, 1:], 0., atol=1e-11)
+            np.testing.assert_allclose(rotation[:, 1:], 0., atol=1e-10)
+        for field, value in (("beam_axial_force", 10.), ("beam_torque", .003)):
+            record, = (row for row in result["fields"] if row["name"] == field)
+            address = dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], mesh=record["mesh"],
+                           checksum=record["hash"], field=field, name=field, derived=False)
+            profile = a.call("spatial-samples", **address, start_m=[0., 0., 0.], end_m=[.12, 0., 0.], count=25)
+            np.testing.assert_allclose([row["value"] for row in profile["samples"]], value, atol=1e-9)
+        print("Two-section beam", job["run"], report["tip_displacement_m"][0], report["tip_rotation_rad"][0], flush=True)
+
+
 def test_oblique_axial_force_and_torque(tmp_path):
     project = tmp_path/"oblique"
     with Service.blank(project) as service:

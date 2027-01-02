@@ -25,11 +25,20 @@ def reactions(sol):
     return np.column_stack([data[name] for name in names])
 
 
-def endpoint_nodes(sol, end, tip):
-    require({end, tip} == set(sol.topo.bnd) and end != tip, "beam-evidence")
-    clamp, free = (np.flatnonzero(sol._node_mask("boundary", [i])) for i in (end, tip))
-    require(len(clamp) == len(free) == 1, "beam-evidence")
-    return clamp.item(), free.item()
+def endpoint_nodes(sol, end):
+    elements = [cells for domain in sol.topo.bulk.values() for _, cells in domain]
+    incidence = np.bincount(np.concatenate(elements).ravel(), minlength=len(sol.topo.nodes))
+    terminals = {}
+    for boundary in sol.topo.bnd:
+        points = np.flatnonzero(sol._node_mask("boundary", [boundary]))
+        require(len(points) == 1, "beam-evidence")
+        point = points.item()
+        if incidence[point] == 1:
+            terminals[boundary] = point
+    require(len(terminals) == 2 and end in terminals, "beam-evidence")
+    clamp = terminals.pop(end)
+    tip, free = terminals.popitem()
+    return tip, clamp, free
 
 
 def terminal_report(sol, model, intent, fields):
@@ -37,8 +46,7 @@ def terminal_report(sol, model, intent, fields):
     fixed, = (node for node in beam.children if node.kind == "beam.fixed" and node.enabled
               and node.meta.get("assignment"))
     end, = fixed.selection.entities
-    tip, = set(sol.topo.bnd) - {end}
-    root, terminal = endpoint_nodes(sol, end, tip)
+    tip, root, terminal = endpoint_nodes(sol, end)
     direction = (sol.topo.nodes[terminal] - sol.topo.nodes[root]) * sol.scale
     native = reactions(sol)
     force, moment = native[root, :3], native[root, 3:]
@@ -66,13 +74,31 @@ def terminal_report(sol, model, intent, fields):
             and np.linalg.norm(moment_residual) <= 1e-10 + 1e-5*moment_scale, "beam-equilibrium")
     displacement, rotation = (fields[name][1] for name in ("beam_displacement", "beam_rotation"))
     require(np.array_equal(displacement[root], np.zeros(3)) and np.array_equal(rotation[root], np.zeros(3)), "beam-evidence")
+    overrides = {domain: node for node in beam.children
+                 if node.kind == "beam.segment_section" and node.enabled and node.meta.get("assignment")
+                 for domain in node.selection.entities}
+    sections = []
+    if overrides or len(sol.topo.bulk) > 1:
+        coordinates = (sol.topo.nodes-sol.topo.nodes[root])*sol.scale @ (direction/length)
+        default = beam.child("beam.section")
+        for domain in sol.topo.bulk:
+            node = overrides.get(domain, default)
+            properties = intent["inputs"][node.tag]
+            axis = coordinates[sol._node_mask("domain", [domain])]
+            sections.append(dict(domain=domain, section=node.tag, label=node.label,
+                                 start_m=float(axis.min()), end_m=float(axis.max()),
+                                 area_m2=properties["A"]["si"], moment2_m4=properties["I2"]["si"],
+                                 moment3_m4=properties["I3"]["si"], torsion_m4=properties["J"]["si"],
+                                 shear_factor=properties["kappa"]["si"]))
+        sections.sort(key=lambda row: row["start_m"])
     return dict(clamp=end, tip=tip, length_m=length,
                 force_N=force.tolist(), moment_N_m=moment.tolist(),
                 applied_force_N=applied_force.tolist(), applied_moment_N_m=applied_moment.tolist(),
                 force_residual_N=force_residual.tolist(),
                 moment_residual_N_m=moment_residual.tolist(),
                 tip_displacement_m=displacement[terminal].tolist(), tip_rotation_rad=rotation[terminal].tolist(),
-                reaction_sha256=digest(native.astype("<f8").tobytes()), **distributed)
+                reaction_sha256=digest(native.astype("<f8").tobytes()), **distributed,
+                **({"sections": sections} if sections else {}))
 
 
 def section_actions(sol, snapshot, report):
@@ -85,7 +111,8 @@ def section_actions(sol, snapshot, report):
     interface = model.component.child("physics.beam")
     require(interface is not None and interface.child("beam.section") is not None, "beam-evidence")
     section = interface.child("beam.section")
-    root, terminal = endpoint_nodes(sol, report["clamp"], report["tip"])
+    tip, root, terminal = endpoint_nodes(sol, report["clamp"])
+    require(tip == report["tip"], "beam-evidence")
     native = reactions(sol)
     require(digest(native.astype("<f8").tobytes()) == report["reaction_sha256"], "beam-evidence")
     xyz = (sol.topo.nodes-sol.topo.nodes[root])*sol.scale

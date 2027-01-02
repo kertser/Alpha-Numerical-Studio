@@ -2150,6 +2150,29 @@ def record_beam_section_resultants(rows):
                               "members, sectional stresses and dynamic section loads remain open.")
 
 
+def record_piecewise_beam(rows):
+    implementation = ["studio/core/physics.py", "studio/engineering/beam.py", "studio/engineering/native.py",
+                      "studio/engineering/science.py", "web/src/Science.tsx"]
+    scientific = "experiments/p3d/test_beam.py::test_two_section_beam_axial_extension_and_torsion"
+    interaction = ("experiments/p3d/design-review/p3d-two-section-beam-sections.png and "
+                   "experiments/p3d/design-review/p3d-two-section-beam-profile.png")
+    limitation = ("A straight conforming beam can use piecewise constant section properties and materials along "
+                  "connected collinear segments with shared axes. The two-segment stationary control verifies "
+                  "native displacement, rotation, clamp reactions and equilibrium across the common node. "
+                  "Distributed load uses the entire beam. Frames, general joints and dynamic segment loads remain open.")
+    for prefix in ("node:", "feature:"):
+        rows.setdefault(prefix+"beam.segment_section", {}).update(
+            state="Verified bounded", ui="Beam > Beam Segment Section", implementation=implementation,
+            scientific=scientific, interaction=interaction, limitation=limitation)
+    for key in ("node:geom.line", "node:physics.beam", "node:beam.section", "feature:beam.section",
+                "node:results.datasets", "node:results.derived", "register:P3", "register:G2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "") + " " + limitation
+
+
 def record_offset_sensor_arm(rows):
     for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
         row = rows[key]
@@ -4678,6 +4701,7 @@ def inventory(main, extended, baseline):
     record_harmonic_beam(ledger["rows"])
     record_transient_beam(ledger["rows"])
     record_beam_section_resultants(ledger["rows"])
+    record_piecewise_beam(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     record_rectangular_shell(ledger["rows"])

@@ -590,7 +590,8 @@ def _beam_section(n, ctx, d):
 
     youngs = ctx.matnum(n, "E", d)
     poisson = ctx.matnum(n, "nu", d)
-    reference = np.array([float(units.evaluate(n.get("n"+axis), ctx.params)) for axis in "xyz"])
+    orientation = n.parent.child("beam.section")
+    reference = np.array([float(units.evaluate(orientation.get("n"+axis), ctx.params)) for axis in "xyz"])
     first, second = (ctx.geo.bbox_of["boundary"][end][:3] for end in ctx.geo.adj_down["domain"][d])
     tangent = np.subtract(second, first)
     tangent /= np.linalg.norm(tangent)
@@ -625,15 +626,21 @@ def _beam_solvers(ph, ctx):
     return [s]
 
 
+BEAM_SECTION_SHAPE = [
+    Prop("A", "Cross section area:", default="100[mm^2]", unit="m^2", section="Section"),
+    Prop("I2", "Second moment about axis 2:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+    Prop("I3", "Second moment about axis 3:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+    Prop("J", "Torsional constant:", default="1406[mm^4]", unit="m^4", section="Section"),
+    Prop("kappa", "Shear correction factor:", default="1", unit="1", section="Section"),
+]
 feature("beam.section", "Elastic Beam Section", "section", "feature_domain", "domain", "material", _beam_section, default=True,
-        props=[Prop("A", "Cross section area:", default="100[mm^2]", unit="m^2", section="Section"),
-               Prop("I2", "Second moment about axis 2:", default="833.333333[mm^4]", unit="m^4", section="Section"),
-               Prop("I3", "Second moment about axis 3:", default="833.333333[mm^4]", unit="m^4", section="Section"),
-               Prop("J", "Torsional constant:", default="1406[mm^4]", unit="m^4", section="Section"),
-               Prop("kappa", "Shear correction factor:", default="1", unit="1", section="Section"),
+        props=[*BEAM_SECTION_SHAPE,
                *(Prop("n"+axis, "Axis 2 reference · "+axis.upper()+":", default="1" if axis == "y" else "0",
                        unit="1", section="Section orientation") for axis in "xyz")],
         description="Use the projection of the axis 2 reference onto the cross-section plane.")
+feature("beam.segment_section", "Beam Segment Section", "segsec", "feature_domain", "domain", "material", _beam_section,
+        props=BEAM_SECTION_SHAPE,
+        description="Set section properties on selected beam segments using the axes from Elastic Beam Section.")
 feature("beam.line_load", "Distributed Line Load", "bll", "feature_domain", "domain", "bodyforce", _beam_line_load,
         props=[Prop("q"+axis, "Load per length · "+axis.upper()+":", default="0", unit="N/m", section="Line load")
                for axis in "xyz"],
@@ -648,9 +655,10 @@ feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "bounda
 define_physics(PhysicsDef(
     "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
-    defaults=[("beam.section", "domain")], domain=["beam.section", "beam.line_load"], boundary=["beam.fixed", "beam.tip"],
+    defaults=[("beam.section", "domain")], domain=["beam.section", "beam.segment_section", "beam.line_load"],
+    boundary=["beam.fixed", "beam.tip"],
     mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],
-    description="Timoshenko model of a straight beam with a constant section and global point or line loads."))
+    description="Timoshenko model of a straight beam with segment sections and global point or line loads."))
 
 
 # =========================================================================== Shells (Reissner–Naghdi)

@@ -146,10 +146,19 @@ def validate(mesh):
                         and np.issubdtype(conn.dtype, np.integer) and 0 <= conn.min() and conn.max() < len(mesh.nodes)
                         and (np.diff(np.sort(conn, axis=1), axis=1) > 0).all(), "invalid-connectivity")
     if mesh.sdim == 1:
-        require(len(mesh.bulk) == 1 and len(mesh.bnd) == 2 and mesh.scale > 0, "beam-mesh-topology")
-        (_, segments), = next(iter(mesh.bulk.values()))
-        endpoint_nodes = [cells.item() for ((_, cells),) in mesh.bnd.values()]
+        require(mesh.bulk and mesh.scale > 0 and all(blocks[0][1].size == 1 for blocks in mesh.bnd.values()),
+                "beam-mesh-topology")
+        by_domain = {domain: blocks[0][1] for domain, blocks in mesh.bulk.items()}
+        segments = np.concatenate(list(by_domain.values()))
+        boundary_nodes = {boundary: blocks[0][1].item() for boundary, blocks in mesh.bnd.items()}
+        attached = mesh.geometry.adj_up["boundary"]
+        endpoint_nodes = [node for boundary, node in boundary_nodes.items() if len(attached[boundary]) == 1]
+        require(len(endpoint_nodes) == 2 and len(set(boundary_nodes.values())) == len(boundary_nodes),
+                "beam-mesh-topology")
         degrees = np.bincount(segments.ravel(), minlength=len(mesh.nodes))
+        require(all(degrees[node] == len(attached[boundary])
+                    and all(node in by_domain[domain] for domain in attached[boundary])
+                    for boundary, node in boundary_nodes.items()), "beam-mesh-topology")
         lengths = np.linalg.norm(mesh.nodes[segments[:, 1]] - mesh.nodes[segments[:, 0]], axis=1)
         chord = np.linalg.norm(mesh.nodes[endpoint_nodes[1]] - mesh.nodes[endpoint_nodes[0]])
         require(len(segments) == len(mesh.nodes)-1 and set(np.flatnonzero(degrees == 1)) == set(endpoint_nodes)
