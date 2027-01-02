@@ -54,12 +54,16 @@ class FaceContactHeat:
                     resistance_ohm_m2=self.resistance, maximum_trace_error_V=self.trace_error,
                     flux_scale=list(self.power_scale),
                     source_fraction=self.source_fraction, power_W=self.power)
-    def sif_flux(self, share, side):
-        u, v = [f"((tx({axis})-({low:.17g}))/({span:.17g}))"
+    def flux_expression(self, share, side, symbols):
+        u, v = [f"(({symbols[axis]}-({low:.17g}))/({span:.17g}))"
                 for axis, low, span in zip(self.axes, self.low, self.spans, strict=True)]
         basis = ("1", u, v, f"{u}^2", f"{u}*{v}", f"{v}^2")
         jump = "+".join(f"({value:.17g})*{term}" for value, term in zip(self.coefficients, basis, strict=True))
-        return f'Variable Coordinate\n    Real MATC "({share*self.power_scale[side]/self.resistance:.17g})*({jump})^2"'
+        return f"({share*self.power_scale[side]/self.resistance:.17g})*({jump})^2"
+
+    def sif_flux(self, share, side):
+        expression = self.flux_expression(share, side, ("tx(0)", "tx(1)", "tx(2)"))
+        return f'Variable Coordinate\n    Real MATC "{expression}"'
 
 
 def scheduled_voltage(interface, constant):

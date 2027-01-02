@@ -3064,12 +3064,11 @@ def issues(state, model, refs=None):
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
                     faces = scope["entities"]["boundary"]
                     face_dimension = 3 if sdim == "3D" else 2
-                    if (sdim not in ("2D", "2Daxi", "3D") or sdim == "3D" and not stationary
-                            or int(study.get("np", 1) or 1) != 1
+                    if (sdim not in ("2D", "2Daxi", "3D") or int(study.get("np", 1) or 1) != 1
                             or len(source) != 1 or len(destination) != 1 or any(
                                 cartesian_face(faces[number-1]["bounds"], face_dimension) is None
                                 for number in source + destination)):
-                        issue("Use matching Cartesian boundaries and a serial Elmer study. Spatial contact heat requires a stationary study.",
+                        issue("Use matching Cartesian boundaries and a serial Elmer study.",
                               "joule-resistive-contact", node=pair, field="electrical_resistance")
                     else:
                         resistive_heating = True

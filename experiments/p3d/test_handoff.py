@@ -973,7 +973,8 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 print(dimension, dt, float(np.max(np.abs(arrays["temperature"]-before["temperature"]-2*dt))),
                       row["heat_rate"], generated["generated"], frame["thermal_reaction"][reaction], flush=True)
 
-        if dimension == "2D":
+        if dimension in ("2D", "3D"):
+            total_key = "total_W" if spatial else "total_W_per_m"
             a.edit("configure", node=pair, fields={"electrical_resistance": ".0015[ohm*m^2]"})
             a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
                    bdf="2", initial_temperature_run=joint["run"])
@@ -994,7 +995,7 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 heat = frame["contact_joule_heat"]
                 assert heat["voltage_V"] == voltage and heat["reference_voltage_V"] == 3.
                 assert heat["voltage_table"] == "driveRamp"
-                assert heat["total_W_per_m"] == pytest.approx(expected*(voltage/2)**2, rel=1e-7)
+                assert heat[total_key] == pytest.approx(contact_heat[total_key]*(voltage/2)**2, rel=1e-7)
                 assert heat["potential_sha256"] == next(f["hash"] for f in frame["fields"] if f["name"] == "potential")
                 assert heat["potential_sha256"] != contact_heat["potential_sha256"]
             print("Scheduled contact voltage", scheduled["run"], [row["contact_joule_heat"] for row in result["series"]])
@@ -1013,9 +1014,9 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 volume = quadrature.integrate(xyz, groups, np.ones(len(xyz)), False)[1]
                 for frame, rate in zip(result["series"], heat_capacity_rate, strict=True):
                     inward = (2e6*volume + frame["bulk_joule_heat"]["generated"]
-                              + frame["contact_joule_heat"]["total_W_per_m"])
-                    outward = frame["thermal_reaction"]["outward_W_per_m"]
-                    assert inward-outward == pytest.approx(rate, abs=2e-4)
+                              + frame["contact_joule_heat"][total_key])
+                    outward = frame["thermal_reaction"][reaction]
+                    assert inward-outward == pytest.approx(rate, abs=2e-8 if spatial else 2e-4)
             a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
                    bdf="2", initial_temperature_run=joint["run"])
             a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
@@ -1034,11 +1035,11 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                     assert dt == i+1
                     arrays = sol.arrays(i)
                     heat = frame["contact_joule_heat"]
-                    assert heat["total_W_per_m"] == pytest.approx(expected, rel=1e-7)
+                    assert heat[total_key] == pytest.approx(contact_heat[total_key], rel=1e-7)
                     assert heat["potential_sha256"] == digest(arrays["potential"].astype("<f8").tobytes())
                     error = float(np.max(np.abs(arrays["temperature"]-before.arrays(0)["temperature"]-2*dt)))
                     assert error < .002
-                    print("Transient resistive contact", follow["run"], dt, heat["total_W_per_m"], error, flush=True)
+                    print("Transient resistive contact", follow["run"], dt, heat[total_key], error, flush=True)
 
 
 def test_radial_resistive_contact_joule_heating(tmp_path):

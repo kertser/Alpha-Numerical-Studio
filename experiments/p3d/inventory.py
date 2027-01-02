@@ -957,6 +957,24 @@ def record_scheduled_resistive_contact(rows):
                               "spatial deposition remain open.")
 
 
+
+def record_transient_spatial_contact_heat(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["scientific"] = " and ".join(dict.fromkeys(filter(None, (
+            *(row["scientific"] or "").split(" and "),
+            "experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact[3D]"))))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-spatial-scheduled-resistive-joule.png")))
+        row["limitation"] = row["limitation"].replace(
+            "nonuniform scheduled contact loading and timed spatial deposition remain open.",
+            "and nonuniform scheduled contact loading remain open.")
+        row["limitation"] += (" Serial transient 3D also supports fixed spatial contact heat and a common voltage "
+                              "table on matching Cartesian faces. The uniform-drive control verifies the native "
+                              "potential and the discrete thermal energy balance in watts at each saved time.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4268,6 +4286,7 @@ def inventory(main, extended, baseline):
     record_transient_contact_joule_heat(ledger["rows"])
     record_spatial_contact_joule_heat(ledger["rows"])
     record_scheduled_resistive_contact(ledger["rows"])
+    record_transient_spatial_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

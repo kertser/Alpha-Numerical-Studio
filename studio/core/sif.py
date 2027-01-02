@@ -1023,7 +1023,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
     contact_drive = None
-    if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim == 2:
+    if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
             from .contact_joule import scheduled_voltage
@@ -1046,12 +1046,22 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
                                                (heating.destination, 1-heating.source_fraction))):
             if contact_drive:
-                mean_flux = heating.power/heating.measure
-                if max(abs(heating.flux_density-mean_flux)) > 1e-9 + 1e-5*mean_flux:
-                    raise SifError("Scheduled contact heating requires a uniform native heat flux on each paired edge.")
                 voltage = contact_drive["reference_voltage_V"]
                 table = contact_drive["table"]
-                flux = ctx.value(f"{mean_flux*share:.17g}*({table}(t)/({voltage:.17g}))^2") if voltage else ctx.value(0.)
+                factor = f"({table}(t)/({voltage:.17g}))^2" if voltage else "0"
+                if ctx.sdim == 3:
+                    coordinates = ("joint_x", "joint_y", "joint_z")
+                    variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                    variables["t"] = "Time"
+                    shape = heating.flux_expression(share, side, coordinates)
+                    formula = ctx._inline_funcs(f"({shape})*({factor})")
+                    names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                    flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+                else:
+                    mean_flux = heating.power/heating.measure
+                    if max(abs(heating.flux_density-mean_flux)) > 1e-9 + 1e-5*mean_flux:
+                        raise SifError("Scheduled contact heating requires a uniform native heat flux on each paired edge.")
+                    flux = ctx.value(f"{mean_flux*share:.17g}*({factor})")
             else:
                 flux = SifValue(heating.sif_flux(share, side))
             for boundary in faces:
