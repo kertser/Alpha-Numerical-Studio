@@ -4096,7 +4096,7 @@ def issues(state, model, refs=None):
                 return material_facts.get(node.tag, {}).get(key, {}).get("si")
 
             try:
-                independent = independent_voltage_tables(e, constant_input) if sdim == "2D" else None
+                independent = independent_voltage_tables(e, constant_input) if sdim in ("2D", "3D") else None
                 if independent:
                     tables = {law["dependencies"][0]: law["samples"] for _, _, law in laws}
                     independent_voltage_samples(independent, tables, end)

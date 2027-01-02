@@ -715,7 +715,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     "contact-joule-predictor")
             if independent_drive:
                 drive_tables = contact_drive["tables"]
-                require(len(drive_tables) == 2 and sol.sdim == 2 and not meta.get("axi"), "contact-joule-predictor")
+                require(len(drive_tables) == 2 and sol.sdim in (2, 3) and not meta.get("axi"), "contact-joule-predictor")
                 matrix_by_pair = {}
             else:
                 drive_quantity, drive_table = (("voltage_V", "voltage_table") if "reference_voltage_V" in contact_drive
@@ -744,7 +744,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         for contact in electrical_contacts:
             transferred = staged[contact["pair"]]
             if independent_drive:
-                distribution = contact_joule.independent_edge_profile(sol.topo, contact_reference_potential, contact)
+                recover = contact_joule.independent_face_profile if spatial else contact_joule.independent_edge_profile
+                distribution = recover(sol.topo, contact_reference_potential, contact)
                 profile = distribution.record()
                 matrix_by_pair[contact["pair"]] = distribution.power_matrix
             else:
@@ -752,12 +753,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                                scheduled_edge=bool(contact_drive) and not (spatial or revolved)).record()
             same_split = profile["source_fraction"] == transferred["source_fraction"]
             if independent_drive:
-                arrays = ("power_matrix_W_per_m_V2", "jump_coefficients", "maximum_relative_trace_error")
+                arrays = ("power_matrix_"+power_suffix+"_V2", "jump_coefficients", "maximum_relative_trace_error")
                 require(profile.keys() == transferred.keys()
                         and all(profile[key] == transferred[key] for key in profile.keys()-set(arrays))
                         and all(np.allclose(profile[key], transferred[key], rtol=1e-9, atol=1e-12) for key in arrays),
                         "contact-joule-evidence")
                 face = dict(maximum_relative_trace_error=transferred["maximum_relative_trace_error"])
+                if spatial:
+                    face["area_m2"] = transferred["area_m2"]
             elif spatial:
                 require(profile["tangent_axes"] == transferred["tangent_axes"]
                         and profile["origin_m"] == transferred["origin_m"]

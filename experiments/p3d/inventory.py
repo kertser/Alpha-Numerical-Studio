@@ -1177,9 +1177,10 @@ def record_graded_planar_contact_drive(rows):
                               "and original spatial multiplier.")
 
 
-def record_independent_planar_contact_drive(rows):
-    scientific = "experiments/p3d/test_handoff.py::test_independent_planar_transient_contact_voltages"
-    interaction = "experiments/p3d/design-review/p3d-independent-contact-result.png"
+def record_independent_contact_drive(rows):
+    scientific = "experiments/p3d/test_handoff.py::test_independent_transient_contact_voltages"
+    interaction = ("experiments/p3d/design-review/p3d-independent-contact-result.png and "
+                   "experiments/p3d/design-review/p3d-independent-spatial-contact-result.png")
     implementation = ["studio/core/contact_joule.py", "studio/core/sif.py", "studio/core/study_runner.py",
                       "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx"]
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
@@ -1189,10 +1190,10 @@ def record_independent_planar_contact_drive(rows):
         row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
         row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
         row["limitation"] = (row.get("limitation") or "") + (
-            " Two separate voltage programs on matching straight planar edges can use distinct spatial shapes. "
-            "The native linear electric responses conserve edge power for each combination, and the cosine "
-            "control verifies the potential and transient thermal balance. Results exports both sampled programs, "
-            "the fit error and sealed evidence. General 3D shapes, mixed electrical conditions and feedback remain open.")
+            " Two independent voltage tables can drive distinct spatial shapes on planar edges and Cartesian 3D faces. "
+            "Native electric trace products conserve interface power for every combination. Laplace controls verify "
+            "each potential and transient heat balance. Results exports both programs, fit error and sealed evidence. "
+            "General face geometries, mixed electrical conditions and temperature feedback remain open.")
 
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
@@ -5231,7 +5232,7 @@ def inventory(main, extended, baseline):
     record_graded_transient_contact_heat(ledger["rows"])
     record_tabulated_contact_capacity(ledger["rows"])
     record_graded_planar_contact_drive(ledger["rows"])
-    record_independent_planar_contact_drive(ledger["rows"])
+    record_independent_contact_drive(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

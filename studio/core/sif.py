@@ -1102,8 +1102,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                independent_tables = (independent_voltage_tables(currents, constant_input)
-                                      if ctx.sdim == 2 and not ctx.axi else None)
+                independent_tables = independent_voltage_tables(currents, constant_input) if not ctx.axi else None
                 if independent_tables:
                     if any(name not in ctx.interp for name in independent_tables):
                         raise ValueError("Use interpolation tables for the independently scheduled terminal potentials.")
@@ -1135,9 +1134,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
                                                (heating.destination, 1-heating.source_fraction))):
             if independent_tables:
-                coordinate = "joint_coordinate"
-                expression = heating.flux_expression(share, side, coordinate, independent_tables)
-                variables = {coordinate: f"Coordinate {heating.tangent+1}", "t": "Time"}
+                coordinates = ("joint_x", "joint_y", "joint_z")[:ctx.sdim]
+                expression = heating.flux_expression(share, side, coordinates, independent_tables)
+                variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                variables["t"] = "Time"
                 names, code = units.to_matc(ctx._inline_funcs(expression), {}, variables, ctx.matc_defs)
                 flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
             elif contact_drive:

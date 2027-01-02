@@ -769,7 +769,9 @@ class StudyRunner:
         try:
             if independent:
                 potential = np.linalg.solve(np.asarray(predictors)[:, 1:], np.stack(samples))
-                heat = [contact_joule.independent_edge_profile(mesh, potential, row) for row in contacts]
+                profile = (contact_joule.independent_face_profile if dimension == "3D"
+                           else contact_joule.independent_edge_profile)
+                heat = [profile(mesh, potential, row) for row in contacts]
             else:
                 potential, = samples
                 heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,

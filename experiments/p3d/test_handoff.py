@@ -1481,7 +1481,8 @@ def test_graded_planar_transient_contact_heat(tmp_path):
                       pair_heat["maximum_trace_error_V"], energy.get("balance"), flush=True)
 
 
-def test_independent_planar_transient_contact_voltages(tmp_path):
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_independent_transient_contact_voltages(tmp_path, dimension):
     import numpy as np
     from studio.core.contact_joule import independent_voltage_samples
     from studio.engineering.fields import solution_archive
@@ -1490,11 +1491,15 @@ def test_independent_planar_transient_contact_voltages(tmp_path):
         independent_voltage_samples(["a", "b"], {"a": [(0, 0), (1, 1), (2, 1)],
                                                    "b": [(0, 0), (1, 2), (2, 0)]}, end=1.)
     length, height, sigma, resistance = .010, .020, 10., .0015
-    with Service.blank(tmp_path/"independent-planar-contact-voltage") as service:
+    spatial = dimension == "3D"
+    with Service.blank(tmp_path/"independent-contact-voltage") as service:
         a = Author(service)
-        a.edit("component", dimension="2D")
+        a.edit("component", dimension=dimension)
         for x in ("0[mm]", "10[mm]"):
-            a.insert("rectangle", x=x, w="10[mm]", h="20[mm]")
+            if spatial:
+                a.insert("block", x=x, w="10[mm]", d="20[mm]", h="20[mm]")
+            else:
+                a.insert("rectangle", x=x, w="10[mm]", h="20[mm]")
         finalizer, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
         a.edit("configure", node=finalizer, fields=dict(action="none"))
         a.prepare()
@@ -1509,6 +1514,10 @@ def test_independent_planar_transient_contact_voltages(tmp_path):
         a.assign("ht.init", T0="300[K]")
         study = a.science()["study"]
         a.edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
+        if spatial:
+            for interface in ("ec", "ht"):
+                a.edit("configure-solver", study=study, interface=interface, linear="iterative",
+                       tolerance=1e-14 if interface == "ht" else 1e-12)
         pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
         a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]",
                                                    source_heat_fraction=".7"))
@@ -1517,8 +1526,8 @@ def test_independent_planar_transient_contact_voltages(tmp_path):
             a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
                    output_unit="V", table=[dict(x=f"{time}[s]", y=f"{level}[V]") for time, level in values])
         a.assign("ec.pot", [left], V0="leftBias(t)*(1+0.5*cos(pi*y/20[mm]))")
-        a.assign("ec.pot", [right], V0="rightBias(t)")
-        a.size(".75[mm]")
+        a.assign("ec.pot", [right], V0="rightBias(t)*(1+0.3*cos(pi*z/20[mm]))" if spatial else "rightBias(t)")
+        a.size("1.3[mm]" if spatial else ".75[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
@@ -1531,7 +1540,7 @@ def test_independent_planar_transient_contact_voltages(tmp_path):
         k = np.pi/height
         admittance = sigma*k/np.tanh(k*length)
         with solution_archive(blob, source) as sol:
-            x, y = (sol.topo.nodes*sol.scale)[:, :2].T
+            x, y, z = (sol.topo.nodes*sol.scale).T
             first = sol._node_mask("domain", [domains[0]["number"]])
             for i, (frame, (a_v, b_v)) in enumerate(zip(result["series"], [(2., -1.), (1., 1.), (0., 3.), (-1., 0.)],
                                                        strict=True)):
@@ -1542,18 +1551,38 @@ def test_independent_planar_transient_contact_voltages(tmp_path):
                 assert pair_heat["source_fraction"] == .7
                 assert pair_heat["maximum_relative_trace_error"] < .005
                 j0 = (a_v-b_v)/(2*length/sigma+resistance)
-                jk = .5*a_v/np.cosh(k*length)/(resistance+2/admittance)
-                face_left = .5*a_v/np.cosh(k*length)-jk/admittance
-                face_right = jk/admittance
-                sinusoidal = np.where(first, .5*a_v*np.sinh(k*(length-x))+face_left*np.sinh(k*x),
-                                      face_right*np.sinh(k*(2*length-x)))/np.sinh(k*length)
-                voltage = np.where(first, a_v-j0*x/sigma, b_v+j0*(2*length-x)/sigma)+sinusoidal*np.cos(k*y)
-                np.testing.assert_allclose(sol.arrays(i)["potential"], voltage, atol=3e-4, rtol=0)
-                power = height*resistance*(j0**2+jk**2/2)
-                assert heat["total_W_per_m"] == pytest.approx(power, rel=.002)
+                voltage = np.where(first, a_v-j0*x/sigma, b_v+j0*(2*length-x)/sigma)
+                squared_current = j0**2
+                modes = [(y, .5*a_v, 0.)]
+                if spatial:
+                    modes.append((z, 0., .3*b_v))
+                for axis, left_level, right_level in modes:
+                    jk = (left_level-right_level)/np.cosh(k*length)/(resistance+2/admittance)
+                    face_left = left_level/np.cosh(k*length)-jk/admittance
+                    face_right = right_level/np.cosh(k*length)+jk/admittance
+                    sine = np.where(first, left_level*np.sinh(k*(length-x))+face_left*np.sinh(k*x),
+                                    face_right*np.sinh(k*(2*length-x))+right_level*np.sinh(k*(x-length)))
+                    voltage += sine*np.cos(k*axis)/np.sinh(k*length)
+                    squared_current += jk**2/2
+                potential = sol.arrays(i)["potential"]
+                if spatial:
+                    # The separate tetrahedral meshes have a weak mortar trace.
+                    # Bound the full nodal error and resolve the smaller bulk error separately.
+                    bulk = ~np.isclose(x, length, atol=1e-12, rtol=0.)
+                    np.testing.assert_allclose(potential, voltage, atol=.003, rtol=0)
+                    np.testing.assert_allclose(potential[bulk], voltage[bulk], atol=.001, rtol=0)
+                    assert np.sqrt(np.mean((potential-voltage)**2)) < .00025
+                else:
+                    np.testing.assert_allclose(potential, voltage, atol=.0003, rtol=0)
+                measure = height**2 if spatial else height
+                power = measure*resistance*squared_current
+                suffix = "W" if spatial else "W_per_m"
+                assert heat["total_"+suffix] == pytest.approx(power, rel=.002)
+                if spatial:
+                    assert pair_heat["area_m2"] == pytest.approx(measure)
                 assert heat["potential_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "potential")
                 energy = frame["contact_thermal_energy"]
                 if i >= 2:
                     assert abs(energy["balance"]["residual"]) < 1e-8
-                print("Independent contact programs", job["run"], a_v, b_v, heat["total_W_per_m"], power,
+                print("Independent contact programs", job["run"], dimension, a_v, b_v, heat["total_"+suffix], power,
                       pair_heat["maximum_relative_trace_error"], energy.get("balance"), flush=True)

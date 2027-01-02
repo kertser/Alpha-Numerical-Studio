@@ -89,31 +89,54 @@ class FaceContactHeat:
 
 
 @dataclass(frozen=True)
-class IndependentEdgeHeat:
+class IndependentContactHeat:
     pair: str
     source: tuple[int, ...]
     destination: tuple[int, ...]
     source_fraction: float
-    tangent: int
-    origin: float
-    length: float
+    axes: tuple[int, ...]
+    origin: tuple[float, ...]
+    spans: tuple[float, ...]
     resistance: float
     power_matrix: np.ndarray
     coefficients: np.ndarray
+    degrees: tuple[tuple[int, ...], ...]
     trace_error: float
 
     def record(self):
+        if len(self.axes) == 1:
+            geometry = dict(tangent=self.axes[0], origin_m=self.origin[0], length_m=self.spans[0])
+            power_key = "power_matrix_W_per_m_V2"
+        else:
+            geometry = dict(spatial=True, tangent_axes=list(self.axes), origin_m=list(self.origin),
+                            spans_m=list(self.spans), area_m2=math.prod(self.spans))
+            power_key = "power_matrix_W_V2"
         return dict(pair=self.pair, source=list(self.source), destination=list(self.destination),
-                    source_fraction=self.source_fraction, tangent=self.tangent, origin_m=self.origin, length_m=self.length,
-                    power_matrix_W_per_m_V2=self.power_matrix.tolist(), jump_coefficients=self.coefficients.tolist(),
+                    source_fraction=self.source_fraction, **geometry,
+                    **{power_key: self.power_matrix.tolist()}, jump_coefficients=self.coefficients.tolist(),
                     maximum_relative_trace_error=self.trace_error)
 
-    def flux_expression(self, share, side, coordinate, tables):
-        u = f"(({coordinate}-({self.origin:.17g}))/({self.length:.17g}))"
+    def flux_expression(self, share, side, symbols, tables):
+        coordinates = [f"(({symbols[axis]}-({origin:.17g}))/({span:.17g}))"
+                       for axis, origin, span in zip(self.axes, self.origin, self.spans, strict=True)]
+
+        def horner(terms, coordinate):
+            folded = terms[-1]
+            for term in reversed(terms[:-1]):
+                folded = f"({term}+{coordinate}*{folded})"
+            return folded
+
         terms = []
         for table, coefficients in zip(tables, self.coefficients[side].T, strict=True):
-            polynomial = "+".join(f"({value:.17g})" + (f"*{u}^{degree}" if degree else "")
-                                  for degree, value in enumerate(coefficients))
+            count = max(powers[0] for powers in self.degrees)+1
+            rows = [[] for _ in range(count)]
+            for powers, value in zip(self.degrees, coefficients, strict=True):
+                rows[powers[0]].append(f"({value:.17g})")
+            if len(coordinates) == 2:
+                along_first = [horner(row, coordinates[1]) for row in rows]
+            else:
+                along_first = [row[0] for row in rows]
+            polynomial = horner(along_first, coordinates[0])
             terms.append(f"{table}(t)*({polynomial})")
         return f"({share/self.resistance:.17g})*({'+'.join(terms)})^2"
 
@@ -153,7 +176,7 @@ def voltage_pair(interface, constant):
 
 
 def independent_voltage_tables(interface, constant):
-    """A pair of Cartesian voltage programs with independent spatial shapes."""
+    """Two Cartesian voltage programs with independent spatial shapes."""
     inputs = [(node, voltage_program(node.get("V0"), spatial=True))
               for node in prescribed_drives(interface) if node.kind == "ec.pot"]
     tables = sorted({match[1] for _, match in inputs if match})
@@ -269,8 +292,8 @@ def _overlap(first, second):
     return np.asarray(polygon)
 
 
-def _face_power(sides, resistance):
-    """Integrate the original squared jump on both P2 traces' common refinement."""
+def _face_power_matrix(sides, resistance):
+    """Integrate all products of potential jumps on the two native P2 traces."""
     first, second = [side[0] for side in sides]
     bounds = [(vertices.min(axis=1), vertices.max(axis=1)) for vertices in (first, second)]
     inverse = [np.linalg.inv(np.swapaxes(vertices[:, 1:]-vertices[:, :1], 1, 2)) for vertices in (first, second)]
@@ -294,7 +317,7 @@ def _face_power(sides, resistance):
         b, c = (np.matmul(q-vertices[index, 0], inverse[side][index].T)).T
         a = 1-b-c
         shape = np.column_stack((a*(2*a-1), b*(2*b-1), c*(2*c-1), 4*a*b, 4*b*c, 4*c*a))
-        return shape @ potentials[index]
+        return shape @ potentials[index].reshape(6, -1)
 
     for i in range(len(first)):
         matches = {j for key in tiles(bounds[0], i) for j in bucket.get(key, ())}
@@ -310,13 +333,13 @@ def _face_power(sides, resistance):
                 points = a + s[:, None]*(b-a) + ((1-s)*t)[:, None]*(c-a)
                 jump = value(0, i, points) - value(1, j, points)
                 areas.append(jac/2)
-                integrals.append(float(jac * (weights @ (jump**2)) / resistance))
+                integrals.append(jac/resistance*(jump.T @ (weights[:, None]*jump)))
     if not math.isclose(math.fsum(areas), 1., abs_tol=1e-9, rel_tol=0):
         raise ValueError("The two native spatial potential traces must cover the full common rectangle.")
-    return math.fsum(integrals)
+    return np.sum(integrals, axis=0)
 
 
-def _surface_profile(xyz, groups, nodes, potential, contact):
+def _surface_traces(xyz, groups, nodes, potential):
     normal = int(np.argmin(np.ptp(xyz[nodes[0]], axis=0)))
     axes = tuple(axis for axis in range(3) if axis != normal)
     points = [xyz[side][:, axes] for side in nodes]
@@ -327,8 +350,8 @@ def _surface_profile(xyz, groups, nodes, potential, contact):
             or np.intersect1d(*nodes).size or not all(np.allclose(limit, actual, rtol=0, atol=tolerance)
                  for limit, actual in zip((low, high), (points[1].min(axis=0), points[1].max(axis=0)), strict=True))):
         raise ValueError("Spatial contact heat requires coincident Cartesian rectangles on separate meshes.")
-    coefficients, errors, sides, samples = [], [], [], []
-    for side, indices, xy in zip(groups, nodes, points, strict=True):
+    sides, samples = [], []
+    for side in groups:
         if len(side) != 1 or side[0][0] != 9:
             raise ValueError("Spatial contact heat requires quadratic triangular faces on both sides.")
         triangle = xyz[side[0][1]][:, :, axes]
@@ -341,8 +364,14 @@ def _surface_profile(xyz, groups, nodes, potential, contact):
             raise ValueError("Both spatial contact sides must cover the complete rectangular interface.")
         sides.append(((corners-low)/spans, potential[side[0][1]]))
         # The midside functions each integrate to one third of triangle area.
-        basis_at_midpoints = _face_basis(*(((midsides-low)/spans).reshape(-1, 2)).T)
-        samples.append((areas, basis_at_midpoints))
+        samples.append((areas, ((midsides-low)/spans).reshape(-1, 2)))
+    return axes, low, spans, points, sides, samples
+
+
+def _surface_profile(xyz, groups, nodes, potential, contact):
+    axes, low, spans, points, sides, samples = _surface_traces(xyz, groups, nodes, potential)
+    coefficients, errors = [], []
+    for indices, xy in zip(nodes, points, strict=True):
         basis = _face_basis(*((xy-low)/spans).T)
         values = potential[indices]
         # Removing the mean reduces cancellation when the voltage jump is small.
@@ -364,9 +393,9 @@ def _surface_profile(xyz, groups, nodes, potential, contact):
         raise ValueError("The interface voltage is too irregular for a quadratic spatial heat distribution.")
     resistance = contact["resistance_ohm_m2"]
     fraction = contact.get("source_heat_fraction", .5)
-    power = float(_face_power(sides, resistance)*np.prod(spans))
-    applied = [float(areas @ np.mean(((basis @ jump)**2).reshape(-1, 3), axis=1)/resistance)
-               for areas, basis in samples]
+    power = float(_face_power_matrix(sides, resistance)[0, 0]*np.prod(spans))
+    applied = [float(areas @ np.mean(((_face_basis(*uv.T) @ jump)**2).reshape(-1, 3), axis=1)/resistance)
+               for areas, uv in samples]
     if not np.isfinite([power, *applied]).all() or not 0 <= fraction <= 1 or (power > 0 and min(applied) <= 0):
         raise ValueError("Spatial contact dissipation or heat partition is invalid.")
     power_scale = tuple(power/approximation if approximation else 1. for approximation in applied)
@@ -419,8 +448,7 @@ def independent_edge_profile(mesh, potentials, contact):
     check_points = np.unique(np.r_[local, (breaks-origin)/length, (points.ravel()-origin)/length])
     check_jump = jump(origin+length*check_points)
     coefficients, errors = [], []
-    if not np.isfinite(power).all() or np.linalg.cond(power) > 1e8:
-        raise ValueError("The two voltage programs must excite independent distributions of contact voltage.")
+    factor = _independent_power_factor(power)
     for side in groups:
         applied = np.zeros((2, 2))
         for kind, cells in side:
@@ -428,12 +456,7 @@ def independent_edge_profile(mesh, potentials, contact):
             value = np.polynomial.polynomial.polyval((x-origin)/length, raw).transpose(1, 2, 0)
             weights = np.array([1., 1.])/2 if kind == 1 else np.array([1., 4., 1.])/6
             applied += np.einsum("n,nki,k,nkj->ij", (x[:, -1]-x[:, 0])/resistance, value, weights, value)
-        try:
-            # Match the integral of the square of every linear combination on each native side.
-            correction = np.linalg.solve(np.linalg.cholesky(applied).T, np.linalg.cholesky(power).T)
-        except np.linalg.LinAlgError as error:
-            raise ValueError("The paired mesh cannot represent both contact voltage shapes.") from error
-        adjusted = raw @ correction
+        adjusted = _conservative_coefficients(raw, applied, factor)
         delta = np.polynomial.polynomial.polyval(check_points, adjusted).T-check_jump
         errors.append(float(np.max(np.max(abs(delta), axis=0)/np.max(abs(check_jump), axis=0))))
         coefficients.append(adjusted)
@@ -443,8 +466,73 @@ def independent_edge_profile(mesh, potentials, contact):
     fraction = contact.get("source_heat_fraction", .5)
     if not 0 <= fraction <= 1:
         raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
-    return IndependentEdgeHeat(contact["pair"], tuple(contact["source"]), tuple(contact["destination"]),
-                               fraction, tangent, origin, length, resistance, power, np.asarray(coefficients), error)
+    return IndependentContactHeat(contact["pair"], tuple(contact["source"]), tuple(contact["destination"]),
+                                  fraction, (tangent,), (origin,), (length,), resistance, power,
+                                  np.asarray(coefficients), tuple((degree,) for degree in range(6)), error)
+
+
+def _independent_power_factor(power):
+    if not np.isfinite(power).all() or np.linalg.cond(power) > 1e8:
+        raise ValueError("The two voltage programs must excite independent distributions of contact voltage.")
+    return np.linalg.cholesky(power).T
+
+
+def _conservative_coefficients(raw, applied, factor):
+    try:
+        # Match the integral of the square of every linear combination on each native side.
+        correction = np.linalg.solve(np.linalg.cholesky(applied).T, factor)
+    except np.linalg.LinAlgError as error:
+        raise ValueError("The paired mesh cannot represent both contact voltage shapes.") from error
+    return raw @ correction
+
+
+def independent_face_profile(mesh, potentials, contact):
+    xyz = mesh.nodes*mesh.scale
+    groups = [[group for face in contact[side] for group in mesh.bnd[face]] for side in ("source", "destination")]
+    nodes = [np.unique(np.concatenate([cells.ravel() for _, cells in side])) for side in groups]
+    axes, low, spans, points, sides, samples = _surface_traces(xyz, groups, nodes, potentials.T)
+    resistance = contact["resistance_ohm_m2"]
+    power = _face_power_matrix(sides, resistance)*np.prod(spans)
+    factor = _independent_power_factor(power)
+    degrees = tuple((i, total-i) for total in range(6) for i in range(total+1))
+
+    def design(uv):
+        u, v = uv.T
+        return np.column_stack([u**i*v**j for i, j in degrees])
+
+    fits, errors, check = [], [], []
+    for indices, xy in zip(nodes, points, strict=True):
+        basis = design((xy-low)/spans)
+        values = potentials[:, indices].T
+        offset = values.mean(axis=0)
+        coefficients, _, rank, _ = np.linalg.lstsq(basis, values-offset, rcond=None)
+        if rank != len(degrees):
+            raise ValueError("The paired mesh does not determine both spatial contact voltage distributions.")
+        coefficients[0] += offset
+        fits.append(coefficients)
+        errors.append(np.max(abs(basis @ coefficients-values), axis=0))
+        check.append(basis)
+    raw = fits[0]-fits[1]
+    check_basis = np.concatenate(check)
+    scale = np.max(abs(check_basis @ raw), axis=0)
+    coefficients = []
+    error = 0.
+    for areas, uv in samples:
+        value = design(uv) @ raw
+        weights = np.repeat(areas/(3*resistance), 3)
+        adjusted = _conservative_coefficients(raw, value.T @ (weights[:, None]*value), factor)
+        difference = np.max(abs(check_basis @ (adjusted-raw)), axis=0)
+        error = max(error, float(np.max((errors[0]+errors[1]+difference)/scale)))
+        coefficients.append(adjusted)
+    if not np.isfinite(error) or error > .02:
+        raise ValueError("The native contact voltage is too irregular for the independently scheduled spatial source.")
+    fraction = contact.get("source_heat_fraction", .5)
+    if not 0 <= fraction <= 1:
+        raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
+    return IndependentContactHeat(contact["pair"], tuple(contact["source"]), tuple(contact["destination"]),
+                                  fraction, axes, tuple(low), tuple(spans), resistance, power,
+                                  np.asarray(coefficients), degrees, error)
+
 
 
 def _edge_traces(mesh, xyz, potentials, contact):
