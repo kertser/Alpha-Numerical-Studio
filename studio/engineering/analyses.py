@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, meridian, pde_results, plate, strain, streamlines, thermal, traction
+from . import acoustic_power, cell_results, domain, electric, fields, flow_gradients, ion_flux, jobs, meridian, pde_results, plate, shell, strain, streamlines, thermal, traction
 from .contracts import (AcousticPowerAnalysis, AnalysisField, CartesianGridAnalysis, CellAnalysis, DetectorAnalysis, DifferenceAnalysis, DistributionAnalysis, Error, FoamDomainFlowAnalysis, FoamFlowAnalysis, IntegralAnalysis, NodalStatistics, ParticleAnalysis, PdeDiffusionAnalysis, PhotochemicalAnalysis, SaveAnalysis, SectionPortAnalysis, SpatialSamples, StreamlineAnalysis, SupportReactionAnalysis, TemporalFieldAnalysis, ThermalReactionAnalysis, WallAnalysis,
                         decode, digest, encode, require)
 from .storage import event, load
@@ -70,6 +70,7 @@ def archived_selections(state, intent):
 RECOVERED = {
     **dict.fromkeys(thermal.QUANTITIES, ("temperature",)),
     **dict.fromkeys(plate.QUANTITIES, ("deflection",)),
+    **dict.fromkeys(shell.QUANTITIES, ("shell_displacement",)),
     **dict.fromkeys(strain.QUANTITIES, ("displacement",)),
     **dict.fromkeys(electric.QUANTITIES, ("potential", "terminal_potential")),
     **dict.fromkeys(flow_gradients.PRESSURES, ("pressure",)),

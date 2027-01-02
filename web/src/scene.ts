@@ -77,7 +77,7 @@ type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & 
     | 'C/m^2'
     | 'Pa*s'
     | 'K/m' | 'K/s'
-    | '1/m' | 'N' | 'N*m' | 'J/m^2'
+    | '1/m' | 'N' | 'N*m' | 'N/m' | 'J/m^2'
     | 'J/m^3'
     | 'A/m^2'
     | 'W/m^2'
@@ -590,12 +590,15 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
           (['local_temperature_rate', 'material_temperature_rate'].includes(s.evaluation.field) &&
             (!s.evaluation.derived || s.quantity.study !== 'time')) ||
           ((s.quantity.unit === '1/m') !== (s.evaluation.field === 'plate_curvature')) ||
-          ((s.quantity.unit === 'N') !== ['plate_moment', 'beam_axial_force', 'beam_shear_2', 'beam_shear_3'].includes(s.evaluation.field)) ||
+          ((s.quantity.unit === 'N') !== ['plate_moment', 'shell_bending_moment', 'beam_axial_force', 'beam_shear_2', 'beam_shear_3'].includes(s.evaluation.field)) ||
+          ((s.quantity.unit === 'N/m') !== (s.evaluation.field === 'shell_membrane_force')) ||
           ((s.quantity.unit === 'N*m') !== ['beam_torque', 'beam_bending_2', 'beam_bending_3'].includes(s.evaluation.field)) ||
           ((s.quantity.unit === 'J/m^2') !== (s.evaluation.field === 'plate_bending_energy')) ||
-          (['plate_top', 'plate_bottom'].includes(s.evaluation.field) && s.quantity.unit !== 'Pa') ||
+          (['plate_top', 'plate_bottom', 'shell_top', 'shell_bottom'].includes(s.evaluation.field) && s.quantity.unit !== 'Pa') ||
           (['plate_curvature', 'plate_moment', 'plate_bending_energy', 'plate_top', 'plate_bottom'].includes(s.evaluation.field)
             && (!s.evaluation.derived || s.quantity.study !== 'stationary')) ||
+          (['shell_membrane_force', 'shell_bending_moment', 'shell_top', 'shell_bottom'].includes(s.evaluation.field)
+            && (!m.flatShell || !s.evaluation.derived || s.quantity.study !== 'stationary')) ||
           ((s.quantity.unit === 'J/m^3') !== (s.evaluation.field === 'electric_energy')) ||
           (s.evaluation.field === 'conduction_current' && s.quantity.unit !== 'A/m^2') ||
           (['dynamic_pressure', 'total_pressure'].includes(s.evaluation.field) &&
@@ -618,7 +621,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'm',
             'rad',
             'T',
-            'K/m', 'K/s', '1/m', 'N', 'N*m', 'J/m^2',
+            'K/m', 'K/s', '1/m', 'N', 'N*m', 'N/m', 'J/m^2',
             'V/m', 'C/m^2', 'J/m^3', 'A/m^2', 'Pa*s',
             'A/m',
             'Wb/m',

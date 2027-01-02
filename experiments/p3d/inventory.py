@@ -2246,6 +2246,29 @@ def record_cylindrical_shell_dynamics(rows):
                               "use zero Poisson ratio to isolate the membrane response.")
 
 
+def record_rectangular_shell_edge_and_stress(rows):
+    scientific = "experiments/p3d/test_shell.py::test_clamped_rectangular_shell"
+    interaction = ("experiments/p3d/design-review/p3d-shell-layer-stress.png and "
+                   "experiments/p3d/design-review/p3d-shell-layer-profile.png")
+    implementation = ["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/shell.py",
+                      "studio/engineering/gradients.py", "studio/engineering/fields.py", "web/src/fieldCatalogue.ts"]
+    limitation = ("Stationary homogeneous rectangular shells support force per unit edge length in global XYZ. "
+                  "Jacobian-weighted archived displacement and director gradients recover membrane force, "
+                  "moment per width and in-plane stress at the two faces of the shell. "
+                  "The layer calculation assumes one isotropic material and linear kinematics.")
+    for prefix in ("node:", "feature:"):
+        rows.setdefault(prefix+"shell.edge_load", {}).update(
+            state="Verified bounded", ui="Shell > Shell Edge Load", implementation=implementation,
+            scientific=scientific, interaction=interaction, limitation=limitation)
+    for key in ("node:physics.shell", "node:shell.section", "feature:shell.section", "node:results.datasets",
+                "node:results.derived", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] = " and ".join(dict.fromkeys(row["scientific"].split(" and ") + [scientific]))
+        row["interaction"] += " and " + interaction
+        row["limitation"] += " " + limitation
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4554,6 +4577,7 @@ def inventory(main, extended, baseline):
     record_transient_shell_pressure(ledger["rows"])
     record_vibrating_cover_lesson(ledger["rows"])
     record_cylindrical_shell_dynamics(ledger["rows"])
+    record_rectangular_shell_edge_and_stress(ledger["rows"])
     return ledger
 
 

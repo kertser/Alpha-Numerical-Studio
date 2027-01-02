@@ -691,11 +691,17 @@ feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", 
         lambda n, ctx, d: {"Normal Pressure": ctx.value(n.get("p"))},
         props=[Prop("p", "Normal pressure:", default="30[kPa]", unit="Pa", section="Load")],
         description="Positive pressure follows the mid-surface normal. The XY rectangle uses global +Z.")
+feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {f"Resultant Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)},
+        props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
+               for axis in "xyz"],
+        description="Force per unit edge length in global XYZ on a stationary rectangular shell.")
 
 define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
-    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"], boundary=["shell.symmetry", "shell.clamped"],
+    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"],
+    boundary=["shell.symmetry", "shell.clamped", "shell.edge_load"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
     description="Isotropic shell under normal pressure or unloaded eigenfrequency on a rectangle or quarter-cylinder."))
 

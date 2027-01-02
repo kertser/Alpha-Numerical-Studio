@@ -79,6 +79,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"), "beam.fixed": (),
               "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
               "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (), "shell.clamped": (),
+              "shell.edge_load": ("qx", "qy", "qz"),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
@@ -237,7 +238,7 @@ def variant_of(node):
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
-            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip", "shell.symmetry", "shell.clamped",
+            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip", "shell.symmetry", "shell.clamped", "shell.edge_load",
             "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -1448,7 +1449,7 @@ def assign(state, model, scope, change, node):
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2Dsurf":
-        require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry", "shell.clamped") and not change.algorithm,
+        require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry", "shell.clamped", "shell.edge_load") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
         require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip", "beam.line_load") and not change.algorithm,
@@ -2641,7 +2642,7 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind in ("cd.es", "tds.esc") and k == "nel":
                 require(val > 0 and float(val).is_integer(), "invalid-electron-count")
-            elif kind in ("beam.tip", "beam.line_load", "shell.pressure") or kind == "beam.section" and k in ("nx", "ny", "nz"):
+            elif kind in ("beam.tip", "beam.line_load", "shell.pressure", "shell.edge_load") or kind == "beam.section" and k in ("nx", "ny", "nz"):
                 pass  # Signed global components.
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
@@ -3567,10 +3568,12 @@ def issues(state, model, refs=None):
             elif "shell.clamped" not in kinds:
                 issue("Clamp at least one shell edge to restrain the rectangular mid-surface.",
                       "shell-clamp-required", node=shell, command="input-shell.clamped")
-        if modal and "shell.pressure" in kinds:
-            issue("Disable Normal Pressure to solve unloaded shell modes.", "shell-modes-unloaded", node=shell)
-        elif not modal and "shell.pressure" not in kinds:
-            problems.append("Apply Normal Pressure to the shell mid-surface.")
+        if modal and kinds.intersection(("shell.pressure", "shell.edge_load")):
+            issue("Remove shell loads to solve unloaded modes.", "shell-modes-unloaded", node=shell)
+        if "shell.edge_load" in kinds and (not rectangle or harmonic or transient):
+            issue("Use Shell Edge Load on a stationary rectangular mid-surface.", "shell-edge-load-study", node=shell)
+        if not modal and not kinds.intersection(("shell.pressure", "shell.edge_load")):
+            problems.append("Apply Normal Pressure or a stationary rectangular Shell Edge Load.")
         if (harmonic or transient or modal) and int(study.get("np", 1) or 1) != 1:
             issue("Use one solver process for shell dynamics.", "shell-dynamics-serial", node=study)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None

@@ -1,4 +1,4 @@
-"""Local Jacobian-weighted gradient recovery on archived Elmer simplices."""
+"""Local Jacobian-weighted gradient recovery on archived Elmer elements."""
 
 import numpy as np
 
@@ -21,20 +21,22 @@ def shape_gradients(dimension, quadratic):
     return np.array(result)
 
 
-def recovered_gradient(nodes, cells, values):
+def recovered_gradient(nodes, cells, values, *, derivatives=None):
     """Average one-sided derivatives at shared nodes with local Jacobian weights."""
     dimension = nodes.shape[1]
-    quadratic = cells.shape[1] > dimension+1
-    derivatives = shape_gradients(dimension, quadratic)
+    if derivatives is None:
+        quadratic = cells.shape[1] > dimension+1
+        derivatives = shape_gradients(dimension, quadratic)
+        values = values[:, :dimension]
     if len(derivatives) != cells.shape[1]:
-        raise ValueError("Expected a linear or quadratic simplex.")
-    total = np.zeros((len(nodes), min(dimension, values.shape[1]), dimension),
+        raise ValueError("Element shape derivatives do not match the connectivity.")
+    total = np.zeros((len(nodes), values.shape[1], dimension),
                      dtype=np.result_type(np.float64, values.dtype))
     weights = np.zeros(len(nodes))
     for start in range(0, len(cells), 2048):
         ids = cells[start:start+2048]
         x = nodes[ids]
-        v = values[ids, :dimension]
+        v = values[ids]
         # Subtract a common origin to preserve small spatial and field differences.
         x -= x[:, :1].copy()
         v -= v[:, :1].copy()
@@ -84,3 +86,25 @@ def on_simplices(sol, values, domain=None, *, grid=None):
         padded = np.zeros((len(nodes), *gradient.shape[1:]), dtype=gradient.dtype)
         padded[ids] = gradient
         return padded
+
+
+def on_planar_quadrilaterals(sol, values):
+    blocks = [block for groups in sol.topo.bulk.values() for block in groups]
+    if not blocks or any(kind != 3 for kind, _ in blocks):
+        return
+    nodes = sol.topo.nodes*sol.scale
+    if not (nodes[:, 2] == 0.).all():
+        return
+    cells = np.concatenate([cells for _, cells in blocks])
+    if not len(cells):
+        return
+    signs = np.array([[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]])
+    u, v = signs.T
+    derivatives = .25*np.stack([(1+v[:, None]*v)*u, (1+u[:, None]*u)*v], axis=2)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        try:
+            result = recovered_gradient(nodes[:, :2], cells, values, derivatives=derivatives)
+        except np.linalg.LinAlgError:
+            return
+    if result is not None and np.isfinite(result).all():
+        return result

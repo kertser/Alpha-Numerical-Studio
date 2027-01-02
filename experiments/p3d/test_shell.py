@@ -142,6 +142,7 @@ def check_archive(service, job):
 
 def test_clamped_rectangular_shell(tmp_path):
     length, width, thickness, young, pressure = .6, .24, .005, 70e9, 100.
+    edge_force = 2000.
     project = tmp_path/"rectangular-shell"
     with Service.blank(project) as service:
         a = Author(service)
@@ -154,7 +155,10 @@ def test_clamped_rectangular_shell(tmp_path):
         assert any(item["code"] == "shell-clamp-required" for item in a.science()["issue_refs"].values())
         left, = (edge["number"] for edge in a.shape["entities"]["boundary"]
                  if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-8)
+        right, = (edge["number"] for edge in a.shape["entities"]["boundary"]
+                  if max(abs(edge["bounds"][0]-length), abs(edge["bounds"][3]-length)) < 1e-8)
         a.assign("shell.clamped", [left])
+        a.assign("shell.edge_load", [right], qx="2000[N/m]", qy="0", qz="0")
         science = a.science()
         assert not science["diagnostics"], science["diagnostics"]
         jobs = []
@@ -167,6 +171,7 @@ def test_clamped_rectangular_shell(tmp_path):
     with Service(project) as service:
         a = Author(service)
         errors = []
+        moment_errors = []
         for job in jobs:
             result = a.call("run", run=job["run"])["result"]
             assert result["convergence"] == "converged"
@@ -176,6 +181,7 @@ def test_clamped_rectangular_shell(tmp_path):
             with solution_archive(blob, source) as sol:
                 assert [row["name"] for row in result["fields"]] == [
                     "shell_displacement", "shell_normal_displacement", "shell_director_change",
+                    "shell_membrane_force", "shell_bending_moment", "shell_top", "shell_bottom",
                 ]
                 record, normal = field_record(sol, "shell_normal_displacement", job["intent"]["component"], with_array=True)
                 assert record == result["fields"][1]
@@ -191,6 +197,27 @@ def test_clamped_rectangular_shell(tmp_path):
                 native = sol.arrays(0)
                 fixed = x == 0
                 assert not native["u"][fixed].any() and not native["dnu"][fixed].any()
+                np.testing.assert_allclose(native["u"][:, 0], edge_force*x/(young*thickness), atol=1e-12, rtol=0)
+                recovered = {}
+                for row in result["fields"][3:]:
+                    recovered_record, values = field_record(sol, row["name"], job["intent"]["component"], with_array=True)
+                    assert recovered_record == row
+                    recovered[row["name"]] = values
+                force = recovered["shell_membrane_force"]
+                moment = recovered["shell_bending_moment"]
+                top, bottom = recovered["shell_top"], recovered["shell_bottom"]
+                np.testing.assert_allclose(force[:, 0], edge_force, atol=1e-5, rtol=0)
+                np.testing.assert_allclose(force[:, 1:], 0., atol=1e-5, rtol=0)
+                expected_moment = pressure*(length-x)**2/2
+                moment_error = np.abs(moment[:, 0]-expected_moment)
+                interior = (x > 0) & (x < length)
+                assert moment_error.max() < .9 and moment_error[interior].max() < .026
+                np.testing.assert_allclose(moment[:, 1:], 0., atol=1e-5, rtol=0)
+                moment_errors.append(float(moment_error.max()))
+                membrane_stress = edge_force/thickness
+                bending_stress = 6*expected_moment/thickness**2
+                np.testing.assert_allclose(top[interior, 0], (membrane_stress-bending_stress)[interior], atol=6300., rtol=0)
+                np.testing.assert_allclose(bottom[interior, 0], (membrane_stress+bending_stress)[interior], atol=6300., rtol=0)
             packet = render_data(service, Scene(**address, op="scene", revision=job["revision"],
                                  evaluation=dict(field=record["name"], checksum=record["hash"],
                                                  name=record["name"], derived=False),
@@ -199,8 +226,11 @@ def test_clamped_rectangular_shell(tmp_path):
             manifest = json.loads(packet[4:4+size])
             assert manifest["flatShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
             assert manifest["source"]["evaluation"]["checksum"] == record["hash"]
-            print("Rectangular shell", job["run"], normal.max(), errors[-1], flush=True)
+            print("Rectangular shell", job["run"], "tip", normal.max(), "error", errors[-1],
+                  "moment error", moment_errors[-1], "stress at the clamp", top[x == 0, 0].mean(),
+                  bottom[x == 0, 0].mean(), flush=True)
         assert errors[1] < errors[0]
+        assert moment_errors[1] < .55*moment_errors[0]
 
 
 def test_harmonic_rectangular_shell_pressure(tmp_path):

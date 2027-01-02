@@ -125,6 +125,7 @@ const art: Record<string, LucideIcon> = {
   'shell.symmetry': Shield,
   'shell.clamped': Shield,
   'shell.pressure': ArrowRightToLine,
+  'shell.edge_load': ArrowRightToLine,
   'acpr.pam': Waves,
   'acpr.init': Clock3,
   'mf.init': Clock3,
@@ -603,7 +604,7 @@ for (const [title, kinds] of Object.entries({
   'Damping': 'solid.damp',
   'Boundary conditions': [
     'solid.free solid.fixed solid.disp solid.roller solid.symmetry solid.spring solid.bload',
-    'plate.free plate.clamped plate.simple plate.disp beam.fixed shell.symmetry shell.clamped ht.temperature ht.heatflux ht.insulation ht.symmetry ht.radiation',
+    'plate.free plate.clamped plate.simple plate.disp beam.fixed shell.symmetry shell.clamped shell.edge_load ht.temperature ht.heatflux ht.insulation ht.symmetry ht.radiation',
     'ec.ins ec.ground ec.pot ec.ncd es.zc es.pot es.ground es.terminal es.scd es.infinity mf.mi mf.pot mf.pmc',
     'spf.wall spf.symmetry spf.open spf.inlet spf.outlet acpr.hard acpr.pressure acpr.soft acpr.nacc acpr.imp acpr.pwr acpr.swr',
     'cd.ins cd.pot cd.ncd cd.sym cd.es cd.epot cd.egnd cd.encd pde.dir pde.flux pde.zf tds.nf tds.conc tds.flux tds.outflow tds.sym tds.esc',

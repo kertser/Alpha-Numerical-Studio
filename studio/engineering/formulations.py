@@ -20,7 +20,7 @@ class Route:
 
 
 ROUTES = {
-    "shell": Route("Elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry", "shell.clamped"),
+    "shell": Route("Elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry", "shell.clamped", "shell.edge_load"),
                    ("shell_displacement", "shell_radial_displacement", "shell_director_change"), "experiments/p3d/test_shell.py",
                    "A rectangular clamped surface or a symmetric quarter-cylinder with constant thickness and normal pressure.",
                    dimension=2, element="quadrilateral4"),
