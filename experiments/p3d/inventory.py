@@ -1802,6 +1802,17 @@ def record_stationary_beam(rows):
         entry["limitation"] += " Includes the bounded stationary straight-beam route."
 
 
+def record_offset_sensor_arm(rows):
+    for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + ["tools/tutorial_models.py"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_offset_sensor_arm"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-offset-sensor-arm-gallery.png and "
+                               "experiments/p3d/design-review/p3d-offset-sensor-arm-guide.png")
+        row["limitation"] += (" The editable sensor arm compares centered and eccentric loads on the same "
+                              "line mesh. The load is reduced to an equivalent force and couple at the tip.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4067,6 +4078,7 @@ def inventory(main, extended, baseline):
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])
+    record_offset_sensor_arm(ledger["rows"])
     return ledger
 
 

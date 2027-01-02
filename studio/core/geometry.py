@@ -1607,9 +1607,13 @@ class GeometryBuilder:
             keys = []
             boxes = {}
             for t in ents:
-                b = gmsh.model.getBoundingBox(dim, t)
-                # OpenCASCADE pads boxes by Precision::Confusion (1e-7); remove it
-                b = tuple(b[i] + OCC_PAD for i in range(3)) + tuple(b[i] - OCC_PAD for i in range(3, 6))
+                if sd == 1 and dim == 0:
+                    # A beam endpoint is a vertex. OCC does not pad its zero-size box.
+                    b = tuple(gmsh.model.getValue(0, t, [])) * 2
+                else:
+                    b = gmsh.model.getBoundingBox(dim, t)
+                    # OpenCASCADE pads boxes by Precision::Confusion (1e-7); remove it.
+                    b = tuple(b[i] + OCC_PAD for i in range(3)) + tuple(b[i] - OCC_PAD for i in range(3, 6))
                 boxes[t] = b
                 keys.append((tuple(round(v / tol) for v in b), t))
             keys.sort()

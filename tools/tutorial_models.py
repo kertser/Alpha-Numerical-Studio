@@ -18,6 +18,19 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "offset-sensor-arm": Tutorial(
+        "Bending and twist of an offset sensor arm", "Beam · Bending and Torsion", "Stationary · 1D", 14,
+        "Estimate tip motion when an instrument rests on a rectangular aluminum arm. The instrument load acts "
+        "15 mm off the beam axis, so its equivalent endpoint load includes a twisting couple.",
+        "The 8 N load produces a 1.92 N·m bending reaction and a 0.12 N·m torsional reaction at the clamp. "
+        "The tip bends about 1.03 mm and twists about 0.90 mrad. Centering the instrument removes the torque.",
+        ("Inspect the 240 mm straight beam axis and the 8 × 12 mm section. The displayed geometry is the neutral axis.",
+         "Open Point Force and Moment. The downward force is −8 N in Y. The 15 mm offset along +Z produces +0.12 N·m about X.",
+         "Build the line mesh and compute. Under Beam endpoints check the clamp reactions and their balance. Export the endpoint CSV.",
+         "Plot Beam displacement. In Plot options apply the automatic shape with the reference outline. Plot the X component of Beam rotation for twist.",
+         "Set sensorOffset to 0 mm in Parameters and compute on the same mesh. Compare the tip deflection and twist with the original result."),
+        "offset-sensor-arm", "Intermediate", "Engineering tutorials",
+    ),
     "seating-shoe": Tutorial(
         "Frictionless seating of a tapered shoe", "Solid Mechanics · Frictionless Contact", "Stationary · Planar", 16,
         "Check the force transmitted through a replaceable tapered shoe in a guided fixture. "
@@ -1257,7 +1270,7 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
                       "pulsed-annular-heater", "induction-sleeve"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1308,6 +1321,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "offset-sensor-arm": ("beam", .240, .008, None),
         "tank-release": ("spf", .320, .160, None),
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
@@ -1377,7 +1391,7 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
+    geom = edit("component", dimension="1D" if interface == "beam" else "2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
                 "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
                 "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon")
                 else "3D" if depth else "2D")
@@ -1393,7 +1407,14 @@ def author(service, key):
                     fields=dict(ptype="solid", xs=coordinates(0), ys=coordinates(1)))
         return named(node, title) if title else node
 
-    if key == "buoyant-cavity":
+    if key == "offset-sensor-arm":
+        edit("parameters", rows=[
+            dict(name="armLength", expr="240[mm]"),
+            dict(name="sensorLoad", expr="8[N]"),
+            dict(name="sensorOffset", expr="15[mm]"),
+        ])
+        named(edit("insert", parent=geom, kind="geom.line", fields=dict(x1="armLength")), "Sensor arm axis")
+    elif key == "buoyant-cavity":
         edit("parameters", rows=[
             dict(name="cavitySide", expr="20[mm]"), dict(name="referenceT", expr="300[K]"),
             dict(name="rayleigh", expr="1000"), dict(name="prandtl", expr="0.71"),
@@ -2104,7 +2125,14 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "cooled-coupon":
+    if key == "offset-sensor-arm":
+        named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Aluminum arm")
+        assign("beam.section", [], A="96[mm^2]", I2="1152[mm^4]", I3="512[mm^4]", J="1210[mm^4]",
+               kappa="5/6", nx="0", ny="1", nz="0")
+        named(assign("beam.fixed", left), "Instrument panel clamp")
+        named(assign("beam.tip", right, Fx="0", Fy="-sensorLoad", Fz="0", Mx="sensorLoad*sensorOffset", My="0", Mz="0"),
+              "Equivalent sensor load")
+    elif key == "cooled-coupon":
         for terminal, conductivity, label in ((coupon, "2[S/m]", "Coupon material"),
                                                (bath, "20[S/m]", "Electrolyte material")):
             named(assign("material", terminal["up"], sigma=conductivity, k="1[W/(m*K)]",
@@ -2662,7 +2690,9 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if key == "capillary-jacket":
+    if key == "offset-sensor-arm":
+        assign("mesh.size", [], hmax="5[mm]", hmin="2.5[mm]", hcurve="0.2")
+    elif key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
     elif key == "pulsed-annular-heater":
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")

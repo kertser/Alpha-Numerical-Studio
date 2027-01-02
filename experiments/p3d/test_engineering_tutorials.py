@@ -2535,3 +2535,29 @@ def test_seating_shoe(tmp_path, size, travels):
                 assert [contact["minimum_gap_m"], contact["maximum_gap_m"]] == pytest.approx([85e-6]*2, abs=1e-9)
             print(job["run"], result["mesh"]["elements"], force, pressure.min(), pressure.max(),
                   contact["minimum_gap_m"], contact["maximum_gap_m"], flush=True)
+
+
+def test_offset_sensor_arm(tmp_path):
+    with Service.blank(tmp_path/"offset-sensor-arm") as service:
+        author(service, "offset-sensor-arm")
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        eccentric = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        rows = [dict(name=key, expr=value) for key, value in
+                (("armLength", "240[mm]"), ("sensorLoad", "8[N]"), ("sensorOffset", "0[mm]"))]
+        a.edit("parameters", rows=rows)
+        centered = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        assert eccentric["source"]["mesh_hash"] == centered["source"]["mesh_hash"]
+        shear = 70e9/(2*(1+.33))
+        twist = .12*.24/(shear*1210e-12)
+        bending = 8*.24**3/(3*70e9*512e-12)
+        shear_deflection = 8*.24/((5/6)*shear*96e-6)
+        for result, torque, rotation in ((eccentric, -.12, twist), (centered, 0., 0.)):
+            beam = result["beam"]
+            assert beam["force_N"] == pytest.approx([0., 8., 0.], abs=1e-7)
+            assert beam["moment_N_m"] == pytest.approx([torque, 0., 1.92], abs=1e-7)
+            assert beam["tip_rotation_rad"][0] == pytest.approx(rotation, abs=1e-10)
+            assert beam["tip_displacement_m"][1] == pytest.approx(-bending-shear_deflection, rel=2e-4)
+        assert eccentric["beam"]["tip_displacement_m"] == pytest.approx(centered["beam"]["tip_displacement_m"], abs=1e-11)
