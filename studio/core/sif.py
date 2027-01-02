@@ -1457,7 +1457,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     "Timestep Sizes": sizes, "Timestep Intervals": counts, "Output Intervals": outs,
                     # One-way expansion uses the current heat solution for each mechanical step.
                     "Steady State Max Iterations": coupling if n_primary > 1 and not thermal_first else 1})
-        if plastic or any(ph.kind in ("physics.beam", "physics.shell") for ph in ctx.active):
+        if plastic or any(ph.kind in ("physics.beam", "physics.shell", "physics.acpr") for ph in ctx.active):
             sim["Timestepping Method"] = "Bossak"
             sim.pop("BDF Order")
         if plastic:

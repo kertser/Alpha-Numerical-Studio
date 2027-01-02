@@ -85,6 +85,7 @@ CATALOG = [
     ("spf.k", "kinetic energy", None, "Turbulent kinetic energy", "m^2/s^2", "scalar"),
     ("spf.ep", "kinetic dissipation", None, "Turbulent dissipation rate", "m^2/s^3", "scalar"),
     ("p", "pressure", None, "Pressure", "Pa", "scalar"),
+    ("acpr.p", "acoustic pressure", None, "Instantaneous acoustic pressure", "Pa", "scalar"),
     ("acpr.p_t", "pressure wave", 0, "Total acoustic pressure (real part)", "Pa", "scalar"),
     ("acpr.p_im", "pressure wave", 1, "Total acoustic pressure (imaginary part)", "Pa", "scalar"),
     ("acpr.absp", "pressure wave", "mag", "Absolute pressure amplitude", "Pa", "scalar"),

@@ -2304,12 +2304,22 @@ define_physics(PhysicsDef(
                           "well-posed turbulent case needs a few thousand iterations to reach Elmer's own 1e-4..1e-5 "
                           "coupling tolerance. The study's Max coupling iterations applies instead when larger.")])
 
-# =========================================================================== Pressure Acoustics, Frequency Domain
+# =========================================================================== Pressure Acoustics
+ACOUSTIC_FREQUENCY_ONLY = frozenset(("acpr.src", "acpr.imp", "acpr.swr", "acpr.efc"))
+
+
 def _acpr_material(node, ctx, domain):
     values = {"Sound Speed": ctx.matval(node, "c", domain), "Density": ctx.matval(node, "rho", domain)}
     material = ctx.material_for(domain)
     if material and material.get("values").get("sound_damping"):
-        values["Sound Damping"] = ctx.matval(node, "sound_damping", domain)
+        damping = ctx.matval(node, "sound_damping", domain)
+        if ctx.step.kind == "study.time":
+            from .sif import SifError
+
+            if damping.depends or float(damping.text.removeprefix("Real ")) != 0.:
+                raise SifError("Transient pressure acoustics requires lossless fluids.")
+        else:
+            values["Sound Damping"] = damping
     return values
 
 
@@ -2335,15 +2345,31 @@ feature("acpr.src", "Monopole Domain Source", "src", "feature_domain", "domain",
 
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")
+def _acpr_pressure(ctx, pressure):
+    if ctx.step.kind == "study.time":
+        return {"Acoustic Pressure": pressure}
+    return {"Pressure Wave 1": pressure, "Pressure Wave 2": 0.0}
+
+
 feature("acpr.soft", "Sound Soft Boundary", "ssb", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Pressure Wave 1": 0.0, "Pressure Wave 2": 0.0}, equation=r"$p = 0$")
+        lambda n, ctx, d=None: _acpr_pressure(ctx, 0.0), equation=r"$p = 0$")
 feature("acpr.pressure", "Pressure", "pr", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Pressure Wave 1": ctx.value(n.get("p0")), "Pressure Wave 2": 0.0},
+        lambda n, ctx, d=None: _acpr_pressure(ctx, ctx.value(n.get("p0"))),
         props=[Prop("p0", "Pressure:", default="1[Pa]", unit="Pa", section="Pressure", symbol="p₀")],
         equation=r"$p = p_0$")
+
+
+def _acpr_acceleration(n, ctx, domain):
+    density = ctx.matnum(n, "rho", domain, src_key="rho_src", boundary=True)
+    forcing = f"({density})*({n.get('an', '0')})"
+    if ctx.step.kind == "study.time":
+        # WaveSolver subtracts this boundary source in the weak form.
+        return {"Source Acceleration": ctx.value(f"-({forcing})")}
+    return {"Wave Flux 1": ctx.value(forcing), "Wave Flux 2": 0.0}
+
+
 feature("acpr.nacc", "Normal Acceleration", "nacc", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Wave Flux 1": ctx.value(f"({ctx.matnum(n, 'rho', d, src_key='rho_src', boundary=True)})*({n.get('an', '0')})"),
-                                "Wave Flux 2": 0.0},
+        _acpr_acceleration,
         props=[Prop("an", "Inward normal acceleration:", default="1", unit="m/s^2", section="Normal Acceleration", symbol="aₙ"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n$")
@@ -2444,6 +2470,18 @@ feature("acpr.efc", "Exterior Field Calculation", "efc", "far_field", "boundary"
 
 
 def _acpr_solvers(ph, ctx):
+    if ctx.step.kind == "study.time":
+        from .sif import SifError
+
+        if ctx.comp.get("sdim") not in ("2D", "3D"):
+            raise SifError("Transient pressure acoustics requires a Cartesian component.")
+        for node in ph.children:
+            if node.enabled and node.kind in ACOUSTIC_FREQUENCY_ONLY:
+                raise SifError(f"{node.label} requires a Frequency Domain study.")
+        s = {"Equation": "Pressure Wave Equation", "Procedure": ("WaveSolver", "WaveSolver"),
+             "Variable": "Acoustic Pressure"}
+        s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
+        return [s]
     s = {"Equation": "Helmholtz Equation", "Procedure": ("HelmholtzSolve", "HelmholtzSolver"),
          "Variable": "-dofs 2 Pressure Wave"}
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
@@ -2452,15 +2490,17 @@ def _acpr_solvers(ph, ctx):
 
 define_physics(PhysicsDef(
     "acpr", "Pressure Acoustics, Frequency Domain", "physics_acpr", "Acoustics", "Pressure Acoustics",
-    studies=("freq",),
+    studies=("freq", "time"),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
     domain=["acpr.pam", "acpr.init", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
     mat_props=["c", "rho"], solvers=_acpr_solvers,
     plots=lambda ph, sd, st: [
+        {"label": "Instantaneous acoustic pressure", "type": "surface", "expr": "acpr.p",
+         "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "time" else [
         {"label": "Acoustic Pressure (acpr)", "type": "surface", "expr": "p_re", "cmap": "Wave", "dims": sd, "symmetric": True},
         {"label": "Sound Pressure Level (acpr)", "type": "surface", "expr": "Lp", "cmap": "RainbowLight", "dims": sd}],
-    description="Time-harmonic acoustic pressure waves (Helmholtz equation). Elmer HelmholtzSolver.",
+    description="Harmonic Helmholtz pressure waves and time-dependent Cartesian wave propagation.",
     equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{k^2}{\rho}p = 0,\quad k=\frac{\omega}{c}$"))
 
 

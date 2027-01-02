@@ -60,7 +60,7 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> &
     | { field: 'potential' | 'terminal_potential' | 'phil'; unit: 'V' }
     | { field: 'u'; unit: '1' }
     | { field: 'concentration'; unit: 'mol/m^3' }
-    | { field: 'pressure'; unit: 'Pa' }
+    | { field: 'pressure' | 'transient_acoustic_pressure'; unit: 'Pa' }
     | { field: 'flux_density'; unit: 'T' }
     | { field: 'displacement_norm' | 'beam_displacement_norm' | 'shell_displacement_norm' | 'deflection'; unit: 'm' }
   )
@@ -198,6 +198,7 @@ export function fieldTitle(source?: FieldSource | null): string {
         : fieldLabel(e.field) + ' · ' + e.name
   if (source?.quantity.field === 'az_amplitude') return 'Magnetic vector potential amplitude'
   if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
+  if (source?.quantity.field === 'transient_acoustic_pressure') return 'Instantaneous acoustic pressure'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'shell_displacement_amplitude') return 'Shell displacement amplitude'
   if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
@@ -651,6 +652,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'potential:V',
             'terminal_potential:V',
             'pressure:Pa',
+            'transient_acoustic_pressure:Pa',
             'flux_density:T',
             'u:1',
             'liquid_fraction:1',

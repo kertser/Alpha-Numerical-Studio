@@ -601,3 +601,172 @@ def test_monopole_sources_preserve_closed_cavity_phasor(tmp_path, dimension):
                     absorbed = damping*abs(expected)**2*volume/(2*density*speed)
                     assert report["absorbed_W"] == pytest.approx(absorbed, abs=1e-14)
                     assert supplied.real == pytest.approx(absorbed, abs=1e-14)
+
+
+@pytest.mark.parametrize("dimension, drive", [("2D", "pressure"), ("3D", "acceleration")])
+def test_transient_duct_pulse(tmp_path, dimension, drive):
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import field_record, solution_archive
+
+    length, duration, amplitude = .16, .0006, 5.
+    rho, speed = 1.204, 343.2
+    interval, outputs = .00008, 16
+    t = np.linspace(0, duration, 31)
+    pressure = amplitude*np.sin(np.pi*t/duration)**2
+    if drive == "pressure":
+        unit, values, key, kind = "Pa", pressure, "p0", "acpr.pressure"
+    else:
+        acceleration = amplitude*np.pi/duration*np.sin(2*np.pi*t/duration)/(rho*speed)
+        unit, values, key, kind = "m/s^2", acceleration, "an", "acpr.nacc"
+    sample_times = np.r_[t, interval*outputs]
+    sample_values = np.r_[values, 0.]
+    sample_values[-2] = 0.
+
+    with Service.blank(tmp_path/"acoustic-pulse") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w=f"{length}[m]", h="20[mm]")
+        else:
+            a.insert("block", w=f"{length}[m]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        a.assign("material", [1], library="Air")
+        ends = sorted(a.shape["entities"]["boundary"], key=lambda face: sum(face["bounds"][::3]))
+        inlet, outlet = ends[0]["number"], ends[-1]["number"]
+        a.edit("define", kind="func.interp", name="pulse", argument="time", argument_unit="s", output_unit=unit,
+               table=[dict(x=f"{x:.12g}[s]", y=f"{y:.12g}[{unit}]")
+                      for x, y in zip(sample_times, sample_values, strict=True)])
+        a.assign(kind, [inlet], **{key: "pulse(t)"})
+        radiation = a.assign("acpr.pwr", [outlet])
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-time", study=study, interval=f"{interval}[s]", outputs=outputs+1, substeps=10, bdf="2")
+        assert any(ref["code"] == "acoustic-time-coverage" and ref["field"] == key
+                   for ref in a.science()["issue_refs"].values())
+        a.edit("configure-time", study=study, interval=f"{interval}[s]", outputs=outputs, substeps=10, bdf="2")
+        a.size("6[mm]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        schedule, = result["load_schedules"]
+        assert schedule["entities"] == [inlet] and schedule["unit"] == unit and schedule["table"] == "pulse"
+        np.testing.assert_allclose(schedule["samples"], np.column_stack([sample_times, sample_values]), rtol=1e-11)
+        assert schedule["checksum"] == digest({key: value for key, value in schedule.items() if key != "checksum"})
+        source = result["source"]
+        addr = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(addr)
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            np.testing.assert_allclose([frame.value for frame in sol.frames],
+                                       np.arange(1, outputs+1)*interval, rtol=0, atol=1e-12)
+            integral = np.r_[0., np.cumsum(np.diff(sample_times)*(sample_values[:-1]+sample_values[1:])/2)]
+            errors = []
+            for i, frame in enumerate(sol.frames):
+                delay = np.clip(frame.value - x/speed, 0., sample_times[-1])
+                if drive == "pressure":
+                    reference = np.interp(delay, sample_times, sample_values)
+                else:
+                    j = np.clip(np.searchsorted(sample_times, delay, side="right")-1, 0, len(sample_times)-2)
+                    dt = delay-sample_times[j]
+                    slope = (sample_values[j+1]-sample_values[j])/(sample_times[j+1]-sample_times[j])
+                    reference = rho*speed*(integral[j]+dt*(sample_values[j]+slope*dt/2))
+                record, = result["series"][i]["fields"]
+                checked, actual = field_record(sol, "transient_acoustic_pressure", view["component"], i,
+                                               with_array=True)
+                assert record == checked and record["unit"] == "Pa"
+                assert record["axes"] == {"time_s": frame.value}
+                assert record["hash"] == digest(actual.astype("<f8").tobytes())
+                errors.append(np.max(np.abs(actual-reference)))
+            print(dimension, drive, len(x), "max and final error [Pa]", max(errors), errors[-1])
+            assert max(errors) < .065
+            assert errors[-1] < .004
+        record, = result["series"][7]["fields"]
+        spec = dict(kind="profile", start_m=[.08, .01, .01 if dimension == "3D" else 0], history_axis="time",
+                    source=dict(run=job["run"], revision=job["revision"], frame=7, artifact=source["artifact"],
+                                field=record["name"], checksum=record["hash"], mesh=record["mesh"],
+                                name=record["name"], derived=False))
+        history = a.call("evaluate-analysis", spec=spec)
+        assert len(history["samples"]) == outputs
+        assert max(row["value"] for row in history["samples"]) > 4.8
+
+        if dimension == "2D":
+            a.edit("remove-input", node=radiation)
+            a.assign("acpr.soft", [outlet])
+            reflected = run_job(a, "compute", study=study, mesh=mesh["run"])
+            source = reflected["result"]["source"]
+            addr.update(run=reflected["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(addr), source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale
+                errors = []
+                for i, frame in enumerate(sol.frames):
+                    outgoing = [frame.value-(2*j*length+x)/speed for j in range(2)]
+                    incoming = [frame.value-(2*(j+1)*length-x)/speed for j in range(2)]
+                    reference = sum(np.interp(delay, sample_times, sample_values) for delay in outgoing)
+                    reference -= sum(np.interp(delay, sample_times, sample_values) for delay in incoming)
+                    actual = sol.arrays(i)["acoustic pressure"]
+                    np.testing.assert_array_equal(actual[np.isclose(x, length)], 0.)
+                    errors.append(np.max(np.abs(actual-reference)))
+                print("2D soft termination max error [Pa]", max(errors))
+                assert max(errors) < .075
+
+
+def test_transient_transmission_through_a_fluid_interface(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    length, junction, width = .16, .10, .02
+    rho_left, speed_left = 1.204, 343.2
+    rho_right, speed_right = 2.4, 260.
+    impedance_left, impedance_right = rho_left*speed_left, rho_right*speed_right
+    reflection = (impedance_right-impedance_left)/(impedance_left+impedance_right)
+    pulse_times = np.linspace(0., .0006, 31)
+    times = np.r_[pulse_times, .00128]
+    pressures = np.r_[5*np.sin(np.pi*pulse_times/.0006)**2, 0.]
+    pressures[-2] = 0.
+
+    with Service.blank(tmp_path/"layered-pulse") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.insert("rectangle", w=f"{junction}[m]", h=f"{width}[m]")
+        a.insert("rectangle", x=f"{junction}[m]", w=f"{length-junction}[m]", h=f"{width}[m]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        geometry = a.shape["entities"]
+        left, right = sorted(geometry["domain"], key=lambda domain: domain["bounds"][0])
+        for region, rho, speed in ((left, rho_left, speed_left), (right, rho_right, speed_right)):
+            a.assign("material", [region["number"]], rho=f"{rho}[kg/m^3]", c=f"{speed}[m/s]")
+        inlet, outlet = [next(face["number"] for face in geometry["boundary"]
+                              if np.allclose(face["bounds"][::3], x, atol=1e-9)) for x in (0., length)]
+        a.edit("define", kind="func.interp", name="pulse", argument="time", argument_unit="s", output_unit="Pa",
+               table=[dict(x=f"{t:.12g}[s]", y=f"{p:.12g}[Pa]") for t, p in zip(times, pressures, strict=True)])
+        a.assign("acpr.pressure", [inlet], p0="pulse(t)")
+        a.assign("acpr.pwr", [outlet])
+        a.size("5[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-time", study=study, interval="0.08[ms]", outputs=16, substeps=10, bdf="2")
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        source = job["result"]["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as sol:
+            assert len(sol.topo.bulk) == 2
+            x = sol.topo.nodes[:, 0]*sol.scale
+            for index, frame in enumerate(sol.frames):
+                def pulse(delay):
+                    return np.interp(frame.value-delay, times, pressures)
+
+                # Each return to the pressure-controlled inlet changes sign.
+                # At the absorbing end of the second fluid no wave returns.
+                incident = sum((-reflection)**n*pulse((2*n*junction+x)/speed_left) for n in range(3))
+                reflected = reflection*sum((-reflection)**n*pulse((2*(n+1)*junction-x)/speed_left)
+                                           for n in range(3))
+                transmitted = (1+reflection)*sum((-reflection)**n*pulse((2*n+1)*junction/speed_left
+                                                                       +(x-junction)/speed_right)
+                                                 for n in range(3))
+                expected = np.where(x <= junction, incident+reflected, transmitted)
+                actual = sol.arrays(index)["acoustic pressure"]
+                np.testing.assert_allclose(actual, expected, atol=.045, rtol=0.)

@@ -16,7 +16,9 @@ from studio.core import builder, materials, units
 from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, shell_surface_kind
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
-from studio.core.physics import maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions
+from studio.core.physics import (
+    ACOUSTIC_FREQUENCY_ONLY, maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions,
+)
 
 from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
@@ -26,6 +28,8 @@ TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-c
                     "sigma": ("S/m", "electrical-conductivity"), "mu": ("Pa*s", "dynamic-viscosity"),
                     "E": ("Pa", "youngs-modulus")}
 TIME_TABLE_FIELDS = {
+    ("acpr.pressure", "p0"): "Prescribed acoustic pressure",
+    ("acpr.nacc", "an"): "Inward acoustic acceleration",
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
     ("ht.heatflux", "q0"): "Inward heat flux",
@@ -1063,15 +1067,17 @@ def sync_times(model):
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
     dynamic = interfaces in (["physics.solid"], ["physics.beam"], ["physics.shell"])
+    acoustic = interfaces == ["physics.acpr"] and model.component.get("sdim") in ("2D", "3D")
     motion = interfaces == ["physics.cd"] or bool(model.component.child("definitions").child("dg.pnmv"))
     if not motion:
         step.meta.pop("motion", None)
     require(not motion or model.component.get("sdim") == "2D", "planar-component-required")
-    require(dynamic or motion or transient_pair((k[8:] for k in interfaces), model.component.get("sdim"))
+    require(acoustic or dynamic or motion or transient_pair((k[8:] for k in interfaces), model.component.get("sdim"))
             or interfaces in (["physics.mf", "physics.cir"], ["physics.ht"], ["physics.tds"], ["physics.pde"], ["physics.spf"]), "unsupported-combination")
     if "physics.solid" in interfaces:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
-    interval = step.meta.get("interval", "1e-5[s]" if dynamic else "0.1[s]")
+    default_interval = "0.1[ms]" if acoustic else "1e-5[s]" if dynamic else "0.1[s]"
+    interval = step.meta.get("interval", default_interval)
     outputs = step.meta.get("outputs", 10)
     seconds, _ = definitions.scalar(declared(interval, "s"), modeling.parameters(model), "s", "interval")
     substeps = step.get("substeps", 1)
@@ -1239,7 +1245,8 @@ def add_interface(model, kind):
                 or (kind in ("stationary", "time") and active in (["cd"], ["spf"]))
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"], ["solid"]) and kind in ("stationary", "time"))
-                or (kind == "freq" and active in (["acpr"], ["mf"], ["solid"]))
+                or (kind == "freq" and active in (["mf"], ["solid"]))
+                or (kind in ("freq", "time") and active == ["acpr"])
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "spf" and active == ["tds", "tds"])
@@ -1263,7 +1270,8 @@ def add_interface(model, kind):
         if kind == "time" and active == ["cd"]:
             require(model.component.get("sdim") == "2D", "planar-component-required")
         require(not model.studies(), "duplicate-study")
-        require("acpr" not in active or kind == "freq", "frequency-study-required")
+        require("acpr" not in active or kind in study_options(active, dimension),
+                "frequency-study-required")
         require(pair != INDUCTION_INTERFACES or kind == "freq", "frequency-study-required")
         require(len(active) < 2 or active == ["mf", "cir"] or pair == INDUCTION_INTERFACES or kind == "stationary"
                 or kind == "time" and transient_pair(active, model.component.get("sdim")), "stationary-required")
@@ -1314,7 +1322,10 @@ def add_interface(model, kind):
         mesh = model.component.child("mesh")
         if mesh.child("mesh.size"):
             mesh.props["order"] = "1"
-    return builder.add_physics(model, kind)
+    node = builder.add_physics(model, kind)
+    if kind == "acpr":
+        node.label = "Pressure Acoustics"
+    return node
 
 
 def configure_windows(state, model, scope, window):
@@ -2101,7 +2112,7 @@ def study_alternatives(model, scope):
     active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     options = study_options(active, dimension, finite)
-    if active in (["beam"], ["shell"]) or active == ["solid"] and "freq" in options:
+    if active in (["beam"], ["shell"], ["acpr"]) or active == ["solid"] and "freq" in options:
         if active == ["solid"] and scope and not conforming_domains(scope):
             options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
@@ -2527,7 +2538,7 @@ def time_table(model, expression, kind, key, unit, env):
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     category = {"ht": "thermal", "ec": "electrical", "tds": "species",
-                "pde": "pde", "solid": "structural", "beam": "structural",
+                "pde": "pde", "solid": "structural", "beam": "structural", "acpr": "acoustic",
                 "shell": "shell-edge-load" if kind == "shell.edge_load" else "shell-pressure"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
@@ -3753,9 +3764,26 @@ def issues(state, model, refs=None):
                     for n in plate.children) for edge in scope["entities"]["boundary"]):
             problems.append("Clamp an edge or simply support the entire plate perimeter.")
     elif route == "acpr":
-        if model.studies() and not harmonic:
-            problems.append("Pressure acoustics requires a frequency-domain study.")
-        excited = [n for n in comp.child("physics.acpr").children if n.enabled and n.meta.get("assignment")]
+        acoustic = comp.child("physics.acpr")
+        if model.studies() and not (harmonic or transient):
+            problems.append("Use a Frequency Domain or Cartesian Time Dependent study for Pressure Acoustics.")
+        excited = [n for n in acoustic.children if n.enabled and n.meta.get("assignment")]
+        if transient:
+            if comp.get("sdim") not in ("2D", "3D"):
+                issue("Use a Cartesian component for time-dependent pressure acoustics.",
+                      "acoustic-transient-cartesian", node=study)
+            for node in excited:
+                if node.kind in ACOUSTIC_FREQUENCY_ONLY:
+                    issue(f"{node.label} requires a Frequency Domain study.",
+                          "acoustic-frequency-feature", node=node)
+        facts = evaluate(model)
+        end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
+        check_time_coverage(time_tables(acoustic, facts), end, "acoustic", issue)
+        if transient:
+            for material in comp.child("materials").children:
+                if material.enabled and facts.get(material.tag, {}).get("sound_damping", {}).get("si", 0) != 0:
+                    issue("Set sound damping to zero for the transient wave equation.",
+                          "acoustic-transient-lossless", node=material, field="sound_damping")
         sources = [n for n in excited if n.kind == "acpr.src"]
         surfaces = [n for n in excited if n.selection.level == "boundary"]
         if comp.get("sdim") == "2Daxi":
@@ -3778,7 +3806,6 @@ def issues(state, model, refs=None):
         if len(observers) > 32:
             problems.append("Use at most 32 exterior observation points per study.")
         if waves or observers:
-            facts = evaluate(model)
             if any(n.enabled and facts.get(n.tag, {}).get("sound_damping", {}).get("si", 0) > 0
                    for n in comp.child("materials").children):
                 problems.append("Spherical radiation and exterior pressure evaluation require a lossless fluid.")
@@ -3798,8 +3825,7 @@ def issues(state, model, refs=None):
             if len(waves) != 1 or len(scope["entities"]["domain"]) != 1:
                 problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
         elif not kinds.intersection(("acpr.pressure", "acpr.nacc")):
-            source_facts = evaluate(model) if sources else {}
-            if not any(value["si"] != 0 for source in sources for value in source_facts[source.tag].values()):
+            if not any(value["si"] != 0 for source in sources for value in facts[source.tag].values()):
                 if sources:
                     issue("Set a nonzero real or imaginary volume injection.", "zero-acoustic-source",
                           node=sources[0], field="source_real")
@@ -4223,7 +4249,9 @@ def study_options(interfaces, dimension, finite=False):
     active = frozenset(interfaces)
     if active == {"optics"}:
         return ["raytrace"]
-    if active in ({"acpr"}, INDUCTION_INTERFACES):
+    if active == {"acpr"}:
+        return ["freq", "time"] if dimension in ("2D", "3D") else ["freq"]
+    if active == INDUCTION_INTERFACES:
         return ["freq"]
     options = ["stationary"]
     if (transient_pair(interfaces, dimension) and not finite or active in ({"ht"}, {"pde"}, {"tds"}, {"mf", "cir"}, {"spf"})
@@ -4271,9 +4299,10 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
         pair = set(active) | {kind}
         shared_species = kind in ("spf", "tds") and pair == {"spf", "tds"}
         convection = kind in ("spf", "ht") and pair == {"spf", "ht"}
-        yield dict(kind=kind, category=categories.get(entry.category, entry.category), title=entry.name,
+        yield dict(kind=kind, category=categories.get(entry.category, entry.category),
+                   title="Pressure Acoustics" if kind == "acpr" else entry.name,
                    dimensions=interface_dimensions(kind) if kind in INTERFACES else entry.dims,
-                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else ["freq"] if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
+                   studies=["raytrace"] if kind == "optics" else ["stationary", "freq", "time"] if kind == "cir" or kind == "mf" and "cir" in active else ["stationary", "freq"] if kind == "mf" else ["stationary","eigen"] if kind == "plate" else study_options(("acpr",), "2Daxi" if axial else "3D") if kind == "acpr" else ["stationary", "time"] if shared_species or convection else ["stationary"] if kind in available and len(set(active) | {kind}) > 1 else
                    ["stationary", "time"] if kind in ("ht", "tds", "pde", "spf") or planar and kind=="cd" else ["stationary", "eigen", "freq", "time"] if kind == "solid" else ["stationary"] if kind in INTERFACES else entry.studies,
                    backend="Native CPU" if kind == "optics" else
                    "Elmer / OpenFOAM Foundation" if kind == "spf" and not (shared_species or convection)
@@ -4287,6 +4316,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Plane strain or plane stress. Time-dependent response uses fixed supports and in-plane traction or pressure." if planar and kind == "solid"
+                                else "Harmonic Helmholtz waves and transient propagation in lossless Cartesian fluids." if kind == "acpr"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -4442,7 +4472,7 @@ def inspect(state, model, db, revision):
         if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])
-        if route in ("solid", "beam", "shell"):
+        if route in ("solid", "beam", "shell", "acpr"):
             view["time"].pop("bdf")
         if route == "solid":
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")
@@ -4541,6 +4571,16 @@ def inspect(state, model, db, revision):
         for entry in view["physics"]:
             if entry["kind"] == "ht":
                 entry["features"] = [f for f in entry["features"] if f["kind"] != "ht.fluid"]
+    if timed and route == "acpr":
+        acoustic = view["formulations"]["acpr"]
+        acoustic.update(formulation="Transient pressure waves · WaveSolver", study="time",
+            fields=["transient_acoustic_pressure"], initial="Zero pressure and zero pressure rate",
+            boundaries=[feature for feature in acoustic["boundaries"] if feature not in ACOUSTIC_FREQUENCY_ONLY],
+            restriction="Lossless Cartesian fluids. Use pressure, normal acceleration, hard or soft walls and plane wave radiation.")
+        for entry in view["physics"]:
+            if entry["kind"] == "acpr":
+                entry["features"] = [feature for feature in entry["features"]
+                                     if feature["kind"] not in ACOUSTIC_FREQUENCY_ONLY]
     if axial:
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
@@ -4648,6 +4688,10 @@ def inspect(state, model, db, revision):
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
             "The azimuthal vector potential stays zero on the symmetry axis and on other exterior edges without an explicit condition."
             if axial and n.kind == "mf.mi" else
+            "The transient wave equation starts with zero pressure and pressure rate."
+            if timed and n.kind == "acpr.init" else
+            "The transient wave equation uses the density and sound speed of each lossless fluid."
+            if timed and n.kind == "acpr.pam" else
             "Explicitly assign all edges. No-slip walls use Reichardt wall functions and require the wall distance."
             if turbulent(comp) and n.kind == "spf.wall" else
             "RANS k-epsilon uses the fluid density and dynamic viscosity with the standard turbulent viscosity model."

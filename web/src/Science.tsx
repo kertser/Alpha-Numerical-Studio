@@ -3484,6 +3484,8 @@ export function Science({
                               'Leave blank for constant loads or time tables. Enter a frequency to scale all constant boundary loads by sin(2πft). Save more than two samples per cycle.'}</small>
                           </>}
                         </>
+                      ) : info.route === 'acpr' ? (
+                        <p>Bossak integration · zero initial pressure and pressure rate</p>
                       ) : info.time.integrator ? (
                         <>
                           <label>
@@ -3601,7 +3603,9 @@ export function Science({
                               : info.route === 'mf'
                                 ? 'Elmer MagnetoDynamics2DHarmonic'
                                 : 'Direct complex solve · UMFPACK'
-                            : info.eigen
+                            : info.time && info.route === 'acpr'
+                              ? 'Elmer WaveSolver · transient acoustic pressure'
+                              : info.eigen
                               ? 'Direct linear solver · eigenvalue tolerance 10⁻⁹ · smallest magnitude about shift'
                               : (planar
                                   ? mapped
@@ -4075,8 +4079,9 @@ export function Science({
                             run: result.source!.run, revision: result.source!.revision, artifact: result.source!.artifact,
                           } },
                         }) : undefined} />}
-                    <SubmittedSchedules title={result.load_schedules?.some(schedule => schedule.unit === 'm')
-                      ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
+                    <SubmittedSchedules title={result.source?.quantity.field === 'transient_acoustic_pressure'
+                      ? 'Submitted acoustic excitation' : result.load_schedules?.some(schedule => schedule.unit === 'm')
+                        ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}
                       artifact={result.source?.artifact} format={format} />
                     {!inResults && frames}
                     {series?.[frame].electrode_motion?.map((m) => (
@@ -4420,7 +4425,9 @@ export function Science({
                                     ? 'View concentration'
                                     : result.source.quantity.field === 'T'
                                       ? 'View temperature'
-                                      : result.source.quantity.field === 'pressure'
+                                      : result.source.quantity.field === 'transient_acoustic_pressure'
+                                        ? 'View instantaneous acoustic pressure'
+                                        : result.source.quantity.field === 'pressure'
                                         ? 'View pressure'
                                         : result.source.quantity.field === 'potential'
                                           ? 'View electric potential'

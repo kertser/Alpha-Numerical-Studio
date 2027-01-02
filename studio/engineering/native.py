@@ -512,7 +512,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         species = science.dissolved_species(model)
         for kind, channel in (("ht", "heat_schedules"), ("ec", "electrical_schedules"),
                               ("tds", "species_schedules"), ("solid", "load_schedules"),
-                              ("beam", "load_schedules"), ("shell", "load_schedules")):
+                              ("beam", "load_schedules"), ("shell", "load_schedules"), ("acpr", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
                 for node, key, law in science.time_tables(interface, intent["inputs"]):
@@ -978,6 +978,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names = ("az_phasor", "eddy_loss", "temperature") if induction else ("az_phasor", "eddy_loss")
         if route == "spf":
             names = ("pressure", "velocity")
+        if route == "acpr" and timed:
+            names = ("transient_acoustic_pressure",)
         primary = names[0]
         field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "shell_mode": "shell_mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude",
@@ -989,7 +991,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         observers = []
         impedances = None
         acoustic_sides = None
-        if route == "acpr":
+        if route == "acpr" and harmonic:
             from . import acoustic_power
             from studio.core.acoustics import efc_operators
             operators = efc_operators(model, sol, mesh.geometry)

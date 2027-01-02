@@ -85,6 +85,7 @@ POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.ite
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
+         "transient_acoustic_pressure": ("acpr.p", "Pa", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []),
          "displacement_phasor": ("solid.dispAmp", "m", VECTOR_PARTS),
          harmonic.PHASOR: ("solid.sigma", "Pa", harmonic.COMPONENTS),
@@ -368,6 +369,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(name in gradients, "field-mismatch")
         array = gradients[name]
         layout = gradient_layout(sol)
+    elif name == "transient_acoustic_pressure":
+        require(sol.kind == "study.time" and sol.meta["physics"] == ["acpr"]
+                and sol.sdim in (2, 3) and not sol.meta.get("axi")
+                and "acoustic pressure" in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data["acoustic pressure"])
+        layout = "Elmer instantaneous acoustic pressure"
     elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
