@@ -747,10 +747,11 @@ class StudyRunner:
 
         dimension = self.model.component.get("sdim")
         revolved = dimension == "2Daxi"
-        if mesh.sdim != 2 or dimension not in ("2D", "2Daxi") or step.kind != "study.stationary" or self.nproc != 1:
-            raise StudyRunError("Contact Joule heating requires a serial Stationary study on planar or meridional edges.",
+        if mesh.sdim != 2 or dimension not in ("2D", "2Daxi") or step.kind not in ("study.stationary", "study.time") or self.nproc != 1:
+            raise StudyRunError("Contact Joule heating requires a serial Elmer study on planar or meridional edges.",
                                 "failed", self.workdir)
         predictor = build_sif(*sif_args, only_physics={"physics.ec"},
+                              quasi_static_time=0. if step.kind == "study.time" else None,
                               axial_current_factor=self._axial_current_factor if revolved else None)
         self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
         with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:

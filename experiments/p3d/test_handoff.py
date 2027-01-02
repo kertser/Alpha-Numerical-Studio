@@ -911,6 +911,36 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 print(dimension, dt, float(np.max(np.abs(arrays["temperature"]-before["temperature"]-2*dt))),
                       row["heat_rate"], generated["generated"], frame["thermal_reaction"][reaction], flush=True)
 
+        if dimension == "2D":
+            a.edit("configure", node=pair, fields={"electrical_resistance": ".0015[ohm*m^2]"})
+            a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
+                   bdf="2", initial_temperature_run=joint["run"])
+            a.edit("define", kind="func.interp", name="driveRamp", argument="time", argument_unit="s", output_unit="V",
+                   table=[dict(x="0[s]", y="2[V]"), dict(x="2[s]", y="3[V]")])
+            a.assign("ec.pot", [inlet], node=drive, V0="driveRamp(t)")
+            assert any(row["code"] == "contact-joule-time-drive" for row in a.science()["issue_refs"].values())
+            a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
+            assert not a.science()["diagnostics"], a.science()["diagnostics"]
+            follow = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            resumed = follow["result"]
+            assert resumed["convergence"] == "converged"
+            assert resumed["initial_temperature"]["run"] == joint["run"]
+            assert resumed["source"]["mesh_hash"] == joint_source["mesh_hash"]
+            addr = dict(version=1, project=service.project, run=follow["run"], artifact=resumed["source"]["artifact"])
+            ref_addr = dict(addr, run=joint["run"], artifact=joint_source["artifact"])
+            with solution_archive(service.artifact(addr), resumed["source"]) as sol, solution_archive(
+                    service.artifact(ref_addr), joint_source) as before:
+                for i, frame in enumerate(resumed["series"]):
+                    dt = frame["source"]["quantity"]["time_s"]
+                    assert dt == i+1
+                    arrays = sol.arrays(i)
+                    heat = frame["contact_joule_heat"]
+                    assert heat["total_W_per_m"] == pytest.approx(expected, rel=1e-7)
+                    assert heat["potential_sha256"] == digest(arrays["potential"].astype("<f8").tobytes())
+                    error = float(np.max(np.abs(arrays["temperature"]-before.arrays(0)["temperature"]-2*dt)))
+                    assert error < .002
+                    print("Transient resistive contact", follow["run"], dt, heat["total_W_per_m"], error, flush=True)
+
 
 def test_radial_resistive_contact_joule_heating(tmp_path):
     inner, joint, outer, height = .02, .03, .045, .02

@@ -2994,11 +2994,11 @@ def issues(state, model, refs=None):
                 pair = model.by_tag(tag)
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
                     faces = scope["entities"]["boundary"]
-                    if (not stationary or comp.get("sdim") not in ("2D", "2Daxi") or int(study.get("np", 1) or 1) != 1
+                    if (comp.get("sdim") not in ("2D", "2Daxi") or int(study.get("np", 1) or 1) != 1
                             or len(source) != 1 or len(destination) != 1 or any(
                                 cartesian_face(faces[number-1]["bounds"], 2) is None
                                 for number in source + destination)):
-                        issue("Use a serial Stationary planar or meridional study with matching Cartesian edges for contact Joule heating.",
+                        issue("Use a serial planar or meridional study with matching Cartesian edges for contact Joule heating.",
                               "joule-resistive-contact", node=pair, field="electrical_resistance")
                     else:
                         resistive_heating = True
@@ -3800,7 +3800,12 @@ def issues(state, model, refs=None):
         if "ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd")):
             problems.append("Set ground and a potential or normal current density")
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
-        check_time_coverage(time_tables(e, material_facts), end, "electrical", issue)
+        laws = time_tables(e, material_facts)
+        check_time_coverage(laws, end, "electrical", issue)
+        if transient and resistive_heating:
+            for node, key, _ in laws:
+                issue("Use a time-independent electric drive for transient contact Joule heating.",
+                      "contact-joule-time-drive", node=node, field=key)
     return problems
 
 

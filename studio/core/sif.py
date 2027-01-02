@@ -941,8 +941,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                         bc[b]["Heat Flux"] = ctx.value(expr)
     ctx._current_physics = None
 
-    heat_monitors = heat_monitor_faces(model, step)
-    if step.meta.get("heat_monitors"):
+    heat_active = any(phase.kind == "physics.ht" for phase in ctx.active)
+    heat_monitors = heat_monitor_faces(model, step) if heat_active else []
+    if heat_active and step.meta.get("heat_monitors"):
         if (step.kind != "study.time" or quasi_static_time is not None or nproc != 1
                 or len(heat_monitors) != len(step.meta["heat_monitors"])):
             raise SifError("Boundary heat monitoring requires a prepared serial transient study on a fixed mesh.")

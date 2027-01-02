@@ -634,8 +634,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         from studio.core import contact_joule
 
         arrays = sol.arrays(0)
-        potential = arrays.get("potential")
-        require(potential is not None and len(sol.frames) == 1 and not timed and bulk_heat is not None,
+        contact_reference_potential = arrays.get("potential")
+        require(contact_reference_potential is not None and bulk_heat is not None,
                 "contact-joule-evidence")
         staged = {entry["pair"]: entry for entry in contact_heat}
         require(staged.keys() == {entry["pair"] for entry in electrical_contacts}, "contact-joule-evidence")
@@ -644,7 +644,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         power_key = "power_"+power_suffix
         power = []
         for contact in electrical_contacts:
-            profile = contact_joule.profile(sol.topo, potential, contact, revolved=revolved).record()
+            profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved).record()
             transferred = staged[contact["pair"]]
             require(profile["coordinates_m"] == transferred["coordinates_m"]
                     and profile["source_fraction"] == transferred["source_fraction"]
@@ -656,7 +656,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                               profile_sha256=digest(transferred), **{power_key: transferred[power_key]}))
         partition = "equal" if all(row["source_fraction"] == .5 for row in power) else "prescribed"
         extra["contact_joule_heat"] = dict(pairs=power, revolved=revolved,
-                                           potential_sha256=contact_joule.potential_checksum(potential),
+                                           potential_sha256=contact_joule.potential_checksum(contact_reference_potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
     reaction_scope = None
@@ -854,6 +854,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
+                if contact_heat:
+                    record, potential = arrays["potential"]
+                    require(np.allclose(potential, contact_reference_potential, rtol=1e-7, atol=1e-9),
+                            "contact-joule-time-drive")
+                    entry["contact_joule_heat"] = dict(extra["contact_joule_heat"], potential_sha256=record["hash"])
                 if induction:
                     report = entry["bulk_joule_heat"]
                     key, _, _ = thermal.reaction_measure(sol)
@@ -948,7 +953,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["statistics"] = entry["statistics"]
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
-                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
+                for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat", "contact_joule_heat",
                             "support_reactions", "plastic_state"):
                     if key in entry:
                         extra[key] = entry[key]

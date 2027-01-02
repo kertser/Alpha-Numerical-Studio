@@ -900,6 +900,19 @@ def record_contact_heat_partition(rows):
                               "to one. Results reports both applied heat rates and archives the selected fraction.")
 
 
+def record_transient_contact_joule_heat(rows):
+    for key in ("node:pair.identity", "node:mp.jh", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact[2D]"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-transient-resistive-joule.png"
+        row["limitation"] = row["limitation"].replace(
+            "Transient and spatial contact heat deposition remain open.",
+            "Spatial contact heat deposition and scheduled electrical drives with resistive contacts remain open.")
+        row["limitation"] += (" Transient section heating supports a fixed electrical drive and an archived "
+                              "stationary temperature on the same mesh. Every retained output verifies the "
+                              "potential and exports the original time and heat split.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4000,6 +4013,7 @@ def inventory(main, extended, baseline):
     record_resistive_contact_joule_heat(ledger["rows"])
     record_revolved_contact_joule_heat(ledger["rows"])
     record_contact_heat_partition(ledger["rows"])
+    record_transient_contact_joule_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
