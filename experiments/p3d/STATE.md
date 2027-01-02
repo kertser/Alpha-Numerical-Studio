@@ -230,6 +230,8 @@ The draft pins `edddb7c4d6a1ab24a07382e2ce2985a3a64f4244`, with axisymmetric J2 
 
 After `kertser` approved, the protected workflow published [signed Preview edddb7c](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-edddb7c4d6a1ab24a07382e2ce2985a3a64f4244). Canonical timestamp `53222720124001` expires at `2027-01-09T00:32:21Z`. The manifest, snapshot and targets identify the exact revision and four packages. The next block adds the editable tensile-coupon lesson, native rigid stops in planar, revolved and spatial solids, and the planar two-body frictionless contact route.
 
+Draft PR #23 pins that block at `3bd84c13f3c7001356fda246c29adf53678bef41`. The [Windows and Linux Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53223847810) passed. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53223854676) is running on the same revision. The [verify-only publisher](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53224219827) verified the package set.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -237,6 +239,8 @@ The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`
 New owner feedback updates the applicable entry, its priority and its
 acceptance evidence. The [capability ledger](ledger.json) is the feature-level
 inventory. Local AI_GUIDELINES remain the owner acceptance specification.
+
+The [2 January capability audit](CAPABILITY_AUDIT_RU.md) separates historical evidence from functional requirements, classifies the checked scenarios by qualification and lists the remaining engineering packages and P3D-V1 handoff conditions.
 
 | Priority | Requirement | Dependencies | Implementation and acceptance |
 |---|---|---|---|
