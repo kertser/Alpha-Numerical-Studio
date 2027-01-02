@@ -117,6 +117,24 @@ TUTORIALS = {
          "Change peakVoltage from 1.8 to 0.9 V and solve on the same mesh. In Results compare the final temperature and the power at 0.6 s."),
         "pulsed-annular-heater", "Intermediate", "Engineering tutorials",
     ),
+    "graded-contact-pad": Tutorial(
+        "Contact heating with a graded electrode", "Electric Currents · Heat Transfer", "Time Dependent · Planar", 17,
+        "Estimate contact heating in a conductive pad with independent drive programs on its two ends. "
+        "Check what happens when the average voltages agree but one electrode varies along its edge.",
+        "At 2 s both table values are 1 V and the contact dissipates about 0.08369 W per metre of depth. "
+        "Halving the electrode variation reduces this power to about 0.02092 W/m.",
+        ("Inspect the two 10 × 20 mm pads and the identity pair. Check the electrical resistance "
+         "and the 70% heat share deposited on the source side.",
+         "Open Graded electrode and Uniform electrode. The first multiplies Left Bias by a transverse cosine "
+         "profile. The second uses Right Bias alone. Both tables are independent.",
+         "Build the mesh and compute. In Results choose 2 s and open Contact Joule heat. Export the two "
+         "voltage amplitudes and the nonzero contact power. The amplitudes match at this output.",
+         "Plot Electric potential at 2 s and compare the two traces along the joint. The variation changes "
+         "the current along the joint even when the average potential drop is zero.",
+         "Set gradeAmplitude to 0.25 in Parameters. Recompute on the same mesh, then compare the "
+         "two archived 2 s readings and review Transient heat balance at 3 s."),
+        "busbar", "Intermediate", "Engineering tutorials",
+    ),
     "pulsed-resistive-joint": Tutorial(
         "Pulse heating in a resistive contact", "Electric Currents · Heat Transfer", "Time Dependent · 3D", 16,
         "Separate the heat produced in a replaceable conductive pad from the heat produced at its contact "
@@ -1324,7 +1342,7 @@ BENCHMARK = {
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
-    "pulsed-annular-heater": "busbar", "pulsed-resistive-joint": "busbar",
+    "pulsed-annular-heater": "busbar", "pulsed-resistive-joint": "busbar", "graded-contact-pad": "busbar",
     "induction-sleeve": "coil",
     "plastic-tensile-coupon": "axial", "seating-shoe": "axial",
 }
@@ -1333,7 +1351,7 @@ TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
-                      "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
+                      "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch",
                   "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm",
                   "loaded-sensor-rail", "vibrating-cover"),
@@ -1342,7 +1360,7 @@ TOPICS = {
     "Particles": ("offset-bend", "flow-cell", "cyclone", "settling-duct"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core", "induction-sleeve"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
@@ -1351,7 +1369,7 @@ TOPICS = {
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
                         "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity",
-                        "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
+                        "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve"),
 }
 
 
@@ -1396,6 +1414,7 @@ def author(service, key):
         "elastomer-bushing": ("solid", .020, .016, None),
         "pulsed-annular-heater": ("ht", .036, .015, None),
         "pulsed-resistive-joint": ("ht", .024, .012, .008),
+        "graded-contact-pad": ("ht", .020, .020, None),
         "induction-sleeve": ("mf", .032, .014, None),
         "plastic-tensile-coupon": ("solid", .040, .0045, None),
         "seating-shoe": ("solid", .042, .016, None),
@@ -1501,6 +1520,13 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "graded-contact-pad":
+        edit("parameters", rows=[dict(name="gradeAmplitude", expr="0.5")])
+        for title, x in (("Graded drive pad", 0), ("Uniform drive pad", 10)):
+            named(edit("insert", parent=geom, kind="geom.rectangle",
+                       fields=dict(x=f"{x}[mm]", w="10[mm]", h="20[mm]")), title)
+        finalizer = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "geom.finalize")
+        edit("configure", node=finalizer, fields=dict(action="none"))
     elif key == "pulsed-resistive-joint":
         edit("parameters", rows=[
             dict(name="peakDrive", expr="3[V]"), dict(name="clampT", expr="300[K]"),
@@ -2084,7 +2110,7 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket", "buoyant-cavity"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint"):
+    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
@@ -2096,7 +2122,8 @@ def author(service, key):
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
-                            "foil-heater": "time", "pulsed-annular-heater": "time", "pulsed-resistive-joint": "time", "species-decay": "time", "sensor-carrier": "time",
+                            "foil-heater": "time", "pulsed-annular-heater": "time", "pulsed-resistive-joint": "time",
+                            "graded-contact-pad": "time", "species-decay": "time", "sensor-carrier": "time",
                             "sleeve-pulse": "time", "tank-release": "time", "induction-sleeve": "freq",
                             "plastic-tensile-coupon": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
@@ -2307,6 +2334,25 @@ def author(service, key):
              free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
                                gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
         edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
+    elif key == "graded-contact-pad":
+        domains = build["entities"]["domain"]
+        require(len(domains) == 2, "tutorial-topology")
+        pair, = (node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity")
+        edit("configure", node=pair, fields=dict(electrical_resistance="0.0015[ohm*m^2]",
+                                                rth="0.002[m^2*K/W]", source_heat_fraction="0.7"))
+        named(pair, "Resistive pad contact")
+        named(assign("material", [item["number"] for item in domains], sigma="10[S/m]", k="8[W/(m*K)]",
+                     rho="2000[kg/m^3]", Cp="800[J/(kg*K)]"), "Illustrative conductive pad")
+        for table, label, points in (("leftBias", "Left Bias", ((0, 0), (1, 2), (2, 1), (4, -1))),
+                                     ("rightBias", "Right Bias", ((0, 0), (1, -1), (3, 3), (4, 0)))):
+            node = edit("define", kind="func.interp", name=table, argument="time", argument_unit="s",
+                        output_unit="V", table=[dict(x=f"{t}[s]", y=f"{v}[V]") for t, v in points])
+            named(node, label)
+        named(assign("ec.pot", left, V0="leftBias(t)*(1+gradeAmplitude*cos(pi*y/20[mm]))"), "Graded electrode")
+        named(assign("ec.pot", right, V0="rightBias(t)"), "Uniform electrode")
+        named(assign("ht.init", [], T0="300[K]"), "Initial pad temperature")
+        named(assign("ht.temperature", left+right, T0="300[K]"), "Isothermal electrode clamps")
+        edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
     elif key == "pulsed-resistive-joint":
         pad, return_block = sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])
         require(len(left) == len(right) == 1, "tutorial-topology")
@@ -2830,6 +2876,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "pulsed-resistive-joint":
         assign("mesh.size", [], hmax="2[mm]", hmin="1[mm]", hcurve="0.2")
+    elif key == "graded-contact-pad":
+        assign("mesh.size", [], hmax=".75[mm]", hmin=".375[mm]", hcurve="0.2")
     elif key == "induction-sleeve":
         assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
     elif key == "seating-shoe":

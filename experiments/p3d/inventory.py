@@ -1577,6 +1577,23 @@ def record_resistive_joint_lesson(rows):
                               "The constant pad and return-block properties and isothermal clamps are illustrative.")
 
 
+def record_graded_contact_pad_lesson(rows):
+    scientific = "experiments/p3d/test_engineering_tutorials.py::test_graded_contact_pad_tutorial"
+    for key in ("file:tools/dev_manager.py", "node:pair.identity", "node:physics.ec", "node:mp.jh",
+                "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + ["tools/tutorial_models.py"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-graded-contact-pad-gallery.png",
+            "experiments/p3d/design-review/p3d-graded-contact-pad-guide.png",
+            "experiments/p3d/design-review/p3d-graded-contact-pad-lesson-result.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " The editable graded electrode lesson compares two spatial modulation amplitudes on a shared mesh "
+            "while both table values are equal. The planar pads and isothermal clamps are illustrative.")
+
+
+
 def record_contact_heat_balance_lesson(rows):
     for key in ("file:tools/dev_manager.py", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -5054,6 +5071,7 @@ def inventory(main, extended, baseline):
     record_native_joule_source(ledger["rows"])
     record_pulsed_annular_heater(ledger["rows"])
     record_resistive_joint_lesson(ledger["rows"])
+    record_graded_contact_pad_lesson(ledger["rows"])
     record_contact_heat_balance_lesson(ledger["rows"])
     record_maxwell_relaxation(ledger["rows"])
     record_support_reaction_history(ledger["rows"])

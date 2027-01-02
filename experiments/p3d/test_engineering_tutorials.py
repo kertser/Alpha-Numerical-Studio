@@ -2707,3 +2707,30 @@ def test_loaded_sensor_rail(tmp_path):
             print("Sensor rail", job["run"], side_load, report["tip_displacement_m"], flush=True)
         assert sources[0]["mesh_hash"] == sources[1]["mesh_hash"]
         assert sources[0]["artifact"] != sources[1]["artifact"]
+
+
+def test_graded_contact_pad_tutorial(tmp_path):
+    with Service.blank(tmp_path/"graded-contact-pad") as service:
+        author(service, "graded-contact-pad")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        records = []
+        for grade in (.5, .25):
+            if grade != .5:
+                a.edit("parameters", rows=[dict(name="gradeAmplitude", expr=str(grade))])
+            job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            assert source["mesh_hash"] == mesh["result"]["artifact"]
+            assert service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            frame = result["series"][1]
+            assert frame["source"]["quantity"]["time_s"] == 2.
+            heat = frame["contact_joule_heat"]
+            assert heat["voltage_programs"] == [dict(table="leftBias", voltage_V=1.), dict(table="rightBias", voltage_V=1.)]
+            records.append(heat["total_W_per_m"])
+            assert abs(result["series"][2]["contact_thermal_energy"]["balance"]["residual"]) < 1e-8
+            print("Graded contact pad", job["run"], grade, records[-1], flush=True)
+        assert records[0] == pytest.approx(.0836905453, rel=.002)
+        assert records[1] == pytest.approx(records[0]/4, rel=1e-7)
