@@ -435,6 +435,79 @@ def test_shell_membrane_around_a_circular_cutout(tmp_path):
     assert abs(areas[1]) < abs(areas[0]) < .02*np.pi*radius**2
 
 
+def test_simply_supported_shell_bending_and_first_mode(tmp_path):
+    length, h, young, nu, rho, pressure = .12, .0012, 70e9, .3, 2700., 100.
+    rigidity = young*h**3/(12*(1-nu**2))
+    shear = 5/6 * young/(2*(1+nu))*h
+    project = tmp_path/"simply-supported-shell"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        a.insert("rectangle", w="120[mm]", h="120[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".3", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="1.2[mm]")
+        load = a.assign("shell.pressure", [1], p="100[Pa]")
+        restrained = []
+        sliding = []
+        for edge in a.shape["entities"]["boundary"]:
+            if any(abs(edge["bounds"][axis])+abs(edge["bounds"][axis+3]) < 1e-10 for axis in (0, 1)):
+                restrained.append(edge["number"])
+            else:
+                sliding.append(edge["number"])
+        assert len(restrained) == len(sliding) == 2
+        a.edit("assign", build=a.shape["build"], kind="shell.simple", variant="slip", numbers=sliding, fields={})
+        assert any(row["code"] == "shell-restraint-required" for row in a.science()["issue_refs"].values())
+        a.edit("assign", build=a.shape["build"], kind="shell.simple", variant="normal", numbers=restrained, fields={})
+        a.size("3[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        static = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        a.edit("change-study", study=view["study"], kind="eigen")
+        a.edit("remove-input", node=load)
+        a.edit("configure-eigen", study=view["study"], modes=1, analysis="modal", shift="0[Hz]")
+        assert a.science()["mesh"] == mesh["run"]
+        modes = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+    odd = np.arange(1, 60, 2)
+    indices_x, indices_y = np.meshgrid(odd, odd, indexing="ij")
+    x_modes, y_modes = indices_x.ravel(), indices_y.ravel()
+    wave_squared = (np.pi/length)**2*(x_modes**2+y_modes**2)
+    loaded = 16*pressure/(np.pi**2*x_modes*y_modes)
+    amplitudes = loaded*(1/(rigidity*wave_squared**2) + 1/(shear*wave_squared))
+    with Service(project) as service:
+        for job in (static, modes):
+            result = Author(service).call("run", run=job["run"])["result"]
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                x, y, _ = (sol.topo.nodes*sol.scale).T
+                displacement = sol.arrays(0)["u"]
+                director = sol.arrays(0)["dnu"]
+                x_edges = np.isclose(x, 0., atol=1e-12) | np.isclose(x, length, atol=1e-12)
+                y_edges = np.isclose(y, 0., atol=1e-12) | np.isclose(y, length, atol=1e-12)
+                np.testing.assert_allclose(displacement[x_edges | y_edges, 2], 0., atol=1e-10)
+                np.testing.assert_allclose(director[x_edges, 1], 0., atol=1e-10)
+                np.testing.assert_allclose(director[y_edges, 0], 0., atol=1e-10)
+                centre = np.argmin((x-length/2)**2+(y-length/2)**2)
+                if job is static:
+                    reference = (np.sin(np.pi*x[:, None]/length*x_modes) *
+                                 np.sin(np.pi*y[:, None]/length*y_modes)) @ amplitudes
+                    error = np.max(np.abs(displacement[:, 2]-reference))
+                    assert error < .012*np.max(reference)
+                    assert np.max(np.abs(director[x_edges, 0])) > 1e-5
+                    print("Simply supported shell", job["run"], displacement[centre, 2], reference[centre],
+                          "max deflection error", error, flush=True)
+                else:
+                    frequency = result["series"][0]["source"]["quantity"]["frequency_Hz"]
+                    thin_plate = np.pi/length**2*np.sqrt(rigidity/(rho*h))
+                    assert abs(frequency/thin_plate-1.) < .01
+                    shape = np.sin(np.pi*x/length)*np.sin(np.pi*y/length)
+                    np.testing.assert_allclose(displacement[:, 2]/displacement[centre, 2], shape, rtol=0, atol=.004)
+                    print("Simply supported shell first mode", job["run"], frequency, thin_plate, flush=True)
+
+
 def test_transient_rectangular_shell_ramp(tmp_path):
     length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
     project = tmp_path/"shell-pressure-ramp"

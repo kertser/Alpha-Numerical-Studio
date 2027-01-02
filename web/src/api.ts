@@ -153,6 +153,7 @@ export function explain(e: unknown) {
     return 'Select an edge away from the symmetry axis. The azimuthal magnetic potential is zero at X = 0.'
   if (p?.error === 'plastic-umat-unavailable')
     return 'Select an Elmer installation with the J2 plastic routine in UMATLib.'
+  if (p?.error === 'shell-simple-edge') return 'Select straight Cartesian edges on a flat shell.'
   if (p?.error === 'rigid-stop-face')
     return 'Select one exterior face at a Cartesian extreme, or an axial end in a revolved model.'
   if (p?.error === 'electrode-axis-area')

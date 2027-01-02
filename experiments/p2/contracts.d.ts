@@ -442,6 +442,7 @@ export type Kind2 =
   | "shell.section"
   | "shell.symmetry"
   | "shell.clamped"
+  | "shell.simple"
   | "shell.pressure"
   | "shell.edge_load"
   | "plate.lemm"

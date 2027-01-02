@@ -686,6 +686,11 @@ feature("shell.section", "Elastic Shell Section", "shsec", "feature_domain", "do
         default=True, props=[Prop("h", "Shell thickness:", default="2.5[mm]", unit="m", section="Section")])
 feature("shell.clamped", "Clamped Shell Edge", "shfix", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "DNU") for i in (1, 2, 3)})
+feature("shell.simple", "Simply Supported Shell Edge", "shpin", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"U 3": 0.},
+        props=[Prop("type", "In-plane displacement:", "choice", "slip",
+                    choices=[("slip", "Free in-plane"), ("normal", "Restrain in-plane normal")], section="Support")],
+        description="Hard simple support on a Cartesian edge of a flat shell. Transverse displacement and tangential director change are fixed.")
 feature("shell.symmetry", "Shell Symmetry", "shsym", "feature_boundary", "boundary", "bc", _shell_symmetry,
         props=[Prop("axis", "Normal axis:", "choice", "x", choices=[(a, a.upper()) for a in "xyz"], section="Symmetry")])
 feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", "bodyforce",
@@ -702,7 +707,7 @@ define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"],
-    boundary=["shell.symmetry", "shell.clamped", "shell.edge_load"],
+    boundary=["shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
     description="Isotropic shell under normal pressure or unloaded eigenfrequency on a flat surface or quarter-cylinder."))
 

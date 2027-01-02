@@ -2324,6 +2324,26 @@ def record_polygon_shell(rows):
         row["limitation"] = (row.get("limitation") or "") + limitation
 
 
+def record_simple_shell_supports(rows):
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py", "web/src/Science.tsx"]
+    scientific = "experiments/p3d/test_shell.py::test_simply_supported_shell_bending_and_first_mode"
+    interaction = ("experiments/p3d/design-review/p3d-simply-supported-editor.png and "
+                   "experiments/p3d/design-review/p3d-simply-supported-mode.png")
+    limitation = ("Cartesian edges of a homogeneous flat shell admit hard simple support with optional in-plane "
+                  "normal restraint. The numerical control covers stationary bending and the first unloaded mode "
+                  "on four edges of a square with in-plane restraint on two orthogonal edges.")
+    for prefix in ("node:", "feature:"):
+        rows.setdefault(prefix+"shell.simple", {}).update(
+            state="Verified bounded", ui="Shell > Simply Supported Shell Edge", implementation=implementation,
+            scientific=scientific, interaction=interaction, limitation=limitation)
+    for key in ("node:physics.shell", "node:study.eigen", "node:results.datasets", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "") + " " + limitation
+
+
 def record_shell_cutout(rows):
     scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
     interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
@@ -4668,6 +4688,7 @@ def inventory(main, extended, baseline):
     record_cylindrical_shell_dynamics(ledger["rows"])
     record_rectangular_shell_edge_and_stress(ledger["rows"])
     record_polygon_shell(ledger["rows"])
+    record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])
     return ledger

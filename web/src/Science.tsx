@@ -960,10 +960,12 @@ export function Science({
         : 'Gmsh · quadratic triangles'
   const axial = dimensions[0] === '2Daxi'
   const planar = axial || dimensions[0] === '2D'
+  const shellSurface = dimensions[0] === '2Dsurf'
+  const boundaryName = dimensions[0] === '1D' ? 'endpoints' : planar || shellSurface ? 'edges' : 'faces'
   const tetrahedra = dimensions[0] === '3D' && !info.structured_contact
   const fixedMeshLabel = info.structured_contact ? 'Gmsh · mapped linear bricks for spatial contact'
     : dimensions[0] === '1D' ? 'Gmsh · linear beam segments'
-    : dimensions[0] === '2Dsurf' ? 'Gmsh · mapped linear shell quadrilaterals'
+    : shellSurface ? 'Gmsh · ' + (info.assignments.find(row => row.kind === 'mesh.size')?.title || 'Shell mesh')
     : triangleLabel
   const structuralTime = info.route === 'solid' || info.route === 'beam' || info.route === 'shell'
   const [electrodeId, setElectrodeId] = useState('')
@@ -1337,7 +1339,7 @@ export function Science({
       fail(
         form.spec.kind === 'cd.ies'
           ? 'Select the shared edge between the electrode and electrolyte.'
-          : 'Only exterior faces can receive this condition.',
+          : `Select exterior ${boundaryName} for this condition.`,
       )
       return
     }
@@ -1824,7 +1826,7 @@ export function Science({
       </PropertyHeader>
       {targetPick && spec?.level && (
         <div ref={pickBar} tabIndex={-1} className="pad targetPick" role="region" aria-label="Pick assignment targets">
-          <strong>{spec.title} · {planar && spec.level === 'boundary' ? 'Edges' : targetLabels[spec.level]}</strong>
+          <strong>{spec.title} · {spec.level === 'boundary' ? boundaryName : targetLabels[spec.level]}</strong>
           <p role="status">
             {!reviewed ? 'Build the current geometry to select targets.' :
               level !== spec.level ? 'Restore the target level to continue.' :
@@ -2034,7 +2036,7 @@ export function Science({
           <>
             <small>
               {info.domains.length} {info.domains.length === 1 ? 'domain' : 'domains'} ·{' '}
-              {info.exterior.length} exterior {planar ? 'edges' : 'faces'} · r{base}
+              {info.exterior.length} exterior {boundaryName} · r{base}
             </small>
             {live && !form && !def && scene.build !== info.build && (!info.ready || scene.topology !== info.topology) && (
               <button disabled={locked} onClick={() => commit({ op: 'prepare', build: scene.build })}>
@@ -2096,12 +2098,13 @@ export function Science({
                 )}
                 {spec?.variants && (!form?.node || !['optics.medium', 'pde.cfeq'].includes(spec.kind)) && (
                   <EngineeringField label={spec.kind === 'solid.disp' ? 'Constrained components' : ['optics.medium', 'pde.cfeq'].includes(spec.kind) ? 'Scope' :
-                    spec.kind === 'optics.detector' ? 'Measurement' : 'Formulation'}
+                    spec.kind === 'optics.detector' ? 'Measurement' : spec.kind === 'shell.simple' ? 'In-plane displacement' : 'Formulation'}
                     stacked title={spec.variants.find(v => v.key === spec.variant)?.label}>
                     {spec.kind === 'tds.tp' && spec.variants.length === 1 ? (
                       <output aria-label="Feature formulation">{spec.variants[0].label}</output>
                     ) : <select
-                      aria-label={spec.kind === 'optics.detector' ? 'Detector measurement' : 'Feature formulation'}
+                      aria-label={spec.kind === 'optics.detector' ? 'Detector measurement'
+                        : spec.kind === 'shell.simple' ? 'In-plane displacement' : 'Feature formulation'}
                       value={spec.variant || ''}
                       onChange={(e) => {
                         const choice = spec.variants!.find((v) => v.key === e.target.value)!
@@ -2547,7 +2550,7 @@ export function Science({
                                   ? 'Shared optical faces'
                                   : opticalFaceSelection
                                     ? 'Optical faces'
-                                    : 'Exterior faces'}
+                                    : 'Exterior ' + boundaryName}
                           <input
                             id="input-selection"
                             aria-label="Native targets"

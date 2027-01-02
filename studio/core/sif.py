@@ -16,6 +16,7 @@ import numpy as np
 
 from . import units
 from .builder import ensure_solver_configs, physics_nodes
+from .geometry import SHELL_PLANAR_SURFACES, shell_surface_kind
 from .materials import MATPROPS
 from .model import Model, Node, is_axisymmetric, space_dim
 from .physics import COUPLINGS, FEATURES, instance_variable, maxwell_materials, physics_def, plastic_materials
@@ -937,6 +938,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     kws.update(fn(f, ctx, domain))
                 for b in faces:
                     values = _rigid_stop(ctx, b, f) if f.kind == "solid.stop" else kws
+                    if f.kind == "shell.simple":
+                        axis = cartesian_face(geo.bbox_of["boundary"][b], 2)
+                        if axis is None or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
+                            raise SifError(f"{f.label}: use a Cartesian edge of a flat shell.")
+                        values = {**kws, f"DNU {2-axis}": 0.}
+                        if f.get("type") == "normal":
+                            values[f"U {axis+1}"] = 0.
                     if b in per and physics_def(ph.kind).id == "solid":
                         per[b] = _stack_solid_bc(per[b], values)
                     else:
