@@ -1007,9 +1007,11 @@ def sync_frequencies(model):
 def sync_modes(model):
     step = model.studies()[0].child("study.eigen")
     route = formulations.route(model)
-    require(route in ("solid", "plate", "beam", "shell"), "unsupported-combination")
-    if route in ("plate", "beam"):
+    require(route in ("solid", "plate", "beam", "shell", "acpr"), "unsupported-combination")
+    if route in ("plate", "beam", "acpr"):
         require(step.get("analysis") == "modal", f"unloaded-{route}-required")
+        if route == "acpr":
+            require(model.component.get("sdim") in ("2D", "3D"), "acoustic-modal-cartesian")
     elif route == "shell":
         require(step.get("analysis") in ("modal", "buckling"), "unsupported-shell-analysis")
     else:
@@ -1248,7 +1250,7 @@ def add_interface(model, kind):
                 or (kind == "cir" and active == ["mf"]) or (not active and kind in PLANAR)
                 or (active in (["ht"], ["pde"], ["tds"], ["tds", "tds"], ["solid"]) and kind in ("stationary", "time"))
                 or (kind == "freq" and active in (["mf"], ["solid"]))
-                or (kind in ("freq", "time") and active == ["acpr"])
+                or (kind in ("freq", "time", "eigen") and active == ["acpr"])
                 or (kind in ("freq", "time") and active == ["mf", "cir"])
                 or (kind == "stationary" and active in (["spf"], ["solid"], ["plate"], ["mf"], ["mf", "cir"]))
                 or (kind == "spf" and active == ["tds", "tds"])
@@ -3805,13 +3807,21 @@ def issues(state, model, refs=None):
             problems.append("Clamp an edge or simply support the entire plate perimeter.")
     elif route == "acpr":
         acoustic = comp.child("physics.acpr")
-        if model.studies() and not (harmonic or transient):
-            problems.append("Use a Frequency Domain or Cartesian Time Dependent study for Pressure Acoustics.")
+        if model.studies() and not (harmonic or transient or modal):
+            problems.append("Use Frequency Domain, Cartesian Time Dependent or Cartesian Eigenfrequency for Pressure Acoustics.")
         excited = [n for n in acoustic.children if n.enabled and n.meta.get("assignment")]
         initial = acoustic.child("acpr.start")
         if initial and initial.enabled and not transient:
             issue("Select a Time Dependent study for Initial Pressure and Rate.",
                   "acoustic-initial-time-study", node=initial)
+        if modal:
+            if comp.get("sdim") not in ("2D", "3D") or int(study.get("np", 1) or 1) != 1:
+                issue("Use a serial Cartesian study for an acoustic cavity's eigenfrequencies.",
+                      "acoustic-modal-cartesian", node=study)
+            for node in excited:
+                if node.kind != "acpr.soft":
+                    issue(f"Disable {node.label} for unloaded acoustic cavity modes.",
+                          "acoustic-modal-unloaded", node=node)
         if transient:
             if comp.get("sdim") not in ("2D", "3D"):
                 issue("Use a Cartesian component for time-dependent pressure acoustics.",
@@ -3828,6 +3838,10 @@ def issues(state, model, refs=None):
             if not material.enabled:
                 continue
             values = facts.get(material.tag, {})
+            if modal and any(values.get(key, {}).get("si", 0) > 0 for key in ("sound_damping", "sound_diffusivity")):
+                issue("Acoustic cavity modes require a lossless fluid.",
+                      "acoustic-modal-lossless", node=material, field="sound_damping" if
+                      values.get("sound_damping", {}).get("si", 0) else "sound_diffusivity")
             if transient and values.get("sound_damping", {}).get("si", 0) != 0:
                 issue("Set harmonic sound damping to zero for the transient wave equation.",
                       "acoustic-transient-lossless", node=material, field="sound_damping")
@@ -3881,7 +3895,8 @@ def issues(state, model, refs=None):
         if incident:
             if len(waves) != 1 or len(scope["entities"]["domain"]) != 1:
                 problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
-        elif not kinds.intersection(("acpr.pressure", "acpr.nacc")) and not (transient and initial and initial.enabled):
+        elif not modal and not kinds.intersection(("acpr.pressure", "acpr.nacc")) and not (
+                transient and initial and initial.enabled):
             if not any(value["si"] != 0 for source in sources for value in facts[source.tag].values()):
                 if sources:
                     issue("Set a nonzero real or imaginary volume injection.", "zero-acoustic-source",
@@ -4310,7 +4325,7 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"optics"}:
         return ["raytrace"]
     if active == {"acpr"}:
-        return ["freq", "time"] if dimension in ("2D", "3D") else ["freq"]
+        return ["freq", "time", "eigen"] if dimension in ("2D", "3D") else ["freq"]
     if active == INDUCTION_INTERFACES:
         return ["freq"]
     options = ["stationary"]
@@ -4376,7 +4391,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Plane strain or plane stress. Time-dependent response uses fixed supports and in-plane traction or pressure." if planar and kind == "solid"
-                                else "Harmonic Helmholtz waves and transient propagation in Cartesian fluids." if kind == "acpr"
+                                else "Harmonic Helmholtz waves, transient propagation and unloaded Cartesian cavity modes." if kind == "acpr"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -4642,10 +4657,17 @@ def inspect(state, model, db, revision):
             initial="Authored pressure and pressure rate" if authored_acoustic_initial else "Zero pressure and zero pressure rate",
             boundaries=[feature for feature in acoustic["boundaries"] if feature not in ACOUSTIC_FREQUENCY_ONLY],
             restriction="Cartesian fluids. Viscous diffusivity uses pressure, hard or soft walls. Lossless fluids also support normal acceleration and plane wave radiation.")
+    if modal and route == "acpr":
+        view["formulations"]["acpr"].update(formulation="Lossless acoustic cavity modes", study="eigen",
+            fields=["acoustic_mode"], initial="Homogeneous acoustic eigenproblem", boundaries=["acpr.soft"],
+            restriction="Cartesian cavity with hard or pressure-release walls. A closed hard cavity includes its constant-pressure mode.")
     for entry in view["physics"]:
         if entry["kind"] == "acpr":
-            excluded = ACOUSTIC_FREQUENCY_ONLY if timed else {"acpr.start"}
-            entry["features"] = [feature for feature in entry["features"] if feature["kind"] not in excluded]
+            if modal:
+                entry["features"] = [feature for feature in entry["features"] if feature["kind"] == "acpr.soft"]
+            else:
+                excluded = ACOUSTIC_FREQUENCY_ONLY if timed else {"acpr.start"}
+                entry["features"] = [feature for feature in entry["features"] if feature["kind"] not in excluded]
     if axial:
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
@@ -4753,6 +4775,8 @@ def inspect(state, model, db, revision):
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
             "The azimuthal vector potential stays zero on the symmetry axis and on other exterior edges without an explicit condition."
             if axial and n.kind == "mf.mi" else
+            "Eigenfrequency solves the unforced cavity modes."
+            if modal and n.kind == "acpr.init" else
             "The study applies the authored Initial Pressure and Rate."
             if authored_acoustic_initial and n.kind == "acpr.init" else
             "The transient wave equation starts with zero pressure and pressure rate."

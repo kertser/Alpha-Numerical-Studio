@@ -29,7 +29,7 @@ BEAM_FIELDS = {"beam_displacement": ("u", "m", XYZ), "beam_rotation": ("theta", 
 BEAM_MODES = {"beam_mode": ("u", "a.u.", XYZ), "beam_rotation_mode": ("theta", "a.u.", XYZ)}
 SHELL_MODES = {"shell_mode": ("u", "a.u.", XYZ), "shell_director_mode": ("dnu", "a.u.", XYZ)}
 EMBEDDED_MODES = BEAM_MODES | SHELL_MODES
-MODES = frozenset(("mode_shape", "plate_mode", *EMBEDDED_MODES))
+MODES = frozenset(("mode_shape", "plate_mode", "acoustic_mode", *EMBEDDED_MODES))
 SHELL_FIELDS = {"shell_displacement": ("u", "m", XYZ), "shell_director_change": ("dnu", "1", XYZ),
                 "shell_radial_displacement": ("shell.ur", "m", []), "shell_normal_displacement": ("shell.uz", "m", [])}
 ARRAY_NAMES.update({name: alias for name, (alias, _, _) in (BEAM_FIELDS | SHELL_FIELDS).items()})
@@ -87,6 +87,7 @@ POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.ite
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "transient_acoustic_pressure": ("acpr.p", "Pa", []),
          "acoustic_pressure_rate": ("acpr.dpdt", "Pa/s", []),
+         "acoustic_mode": ("acpr.mode", "a.u.", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []),
          "displacement_phasor": ("solid.dispAmp", "m", VECTOR_PARTS),
          harmonic.PHASOR: ("solid.sigma", "Pa", harmonic.COMPONENTS),
@@ -251,7 +252,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = "1"
     else:
         observed = sol.describe(alias)[1]
-    require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal and name not in EMBEDDED_MODES else unit),
+    require(modal == (sol.kind == "study.eigen") and observed == ("m" if name in ("mode_shape", "plate_mode") else unit),
             "field-mismatch")
     layout = "native"
     if name in beam.SECTION_FIELDS:
@@ -378,6 +379,12 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                 and native in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[native])
         layout = "Elmer instantaneous acoustic pressure" if primary else "Elmer time derivative of acoustic pressure"
+    elif name == "acoustic_mode":
+        native = f"acoustic pressure EigenMode{sol.frames[frame].mode}"
+        require(sol.kind == "study.eigen" and sol.meta["physics"] == ["acpr"]
+                and sol.sdim in (2, 3) and not sol.meta.get("axi") and native in grid.point_data, "field-mismatch")
+        array = np.asarray(grid.point_data[native])
+        layout = "Elmer acoustic pressure eigenmode"
     elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)

@@ -23,7 +23,7 @@ from .elmer import (ElmerInstall, RunState, parallel_problem, partition_command,
                     write_case)
 from .meshing import build_mesh
 from .model import Model, Node
-from .results import Solution, mode_shape_problems, topology_to_npz, write_solution_meta
+from .results import Solution, has_uniform_acoustic_mode, mode_shape_problems, topology_to_npz, write_solution_meta
 from .sif import build_sif, parse_list
 from .solver_runtime import elmer_environment, elmer_mpi_problem
 from .update_activity import protect_simulation
@@ -688,6 +688,9 @@ class StudyRunner:
                                 # convention to the load multiplier shown in Study.
                                 meta["native_eigen"] = list(rs.eigen)
                                 meta["eigen"] = [-value for value in rs.eigen]
+                            if meta.get("acoustic_modes") == "hard" and rs.eigen and has_uniform_acoustic_mode(folder):
+                                meta["native_acoustic_eigen"] = list(rs.eigen)
+                                meta["eigen"] = [0., *rs.eigen[1:]]
                             if step.kind == "study.time":
                                 tfac = units.unit_info(step.get("tunit", "s"))[0]
                                 meta["times"] = [t / tfac for t in meta.get("times", [])]

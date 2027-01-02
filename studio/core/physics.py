@@ -2316,6 +2316,13 @@ def _acpr_material(node, ctx, domain):
     material = ctx.material_for(domain)
     entries = material.get("values") if material else {}
     timed = ctx.step.kind == "study.time"
+    if ctx.step.kind == "study.eigen":
+        for key in ("sound_damping", "sound_diffusivity"):
+            if entries.get(key):
+                value = ctx.matval(node, key, domain)
+                if value.depends or float(value.text.removeprefix("Real ")) != 0.:
+                    raise SifError("Acoustic eigenfrequencies require a lossless fluid.")
+        return values
     applicable, incompatible = (("sound_diffusivity", "sound_damping") if timed
                                 else ("sound_damping", "sound_diffusivity"))
     if entries.get(incompatible):
@@ -2378,7 +2385,7 @@ feature("acpr.src", "Monopole Domain Source", "src", "feature_domain", "domain",
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")
 def _acpr_pressure(ctx, pressure):
-    if ctx.step.kind == "study.time":
+    if ctx.step.kind in ("study.time", "study.eigen"):
         return {"Acoustic Pressure": pressure}
     return {"Pressure Wave 1": pressure, "Pressure Wave 2": 0.0}
 
@@ -2502,13 +2509,18 @@ feature("acpr.efc", "Exterior Field Calculation", "efc", "far_field", "boundary"
 
 
 def _acpr_solvers(ph, ctx):
-    if ctx.step.kind == "study.time":
+    if ctx.step.kind in ("study.time", "study.eigen"):
         from .sif import SifError
 
+        eigen = ctx.step.kind == "study.eigen"
         if ctx.comp.get("sdim") not in ("2D", "3D"):
-            raise SifError("Transient pressure acoustics requires a Cartesian component.")
+            raise SifError("Transient and modal pressure acoustics require a Cartesian component.")
         for node in ph.children:
-            if node.enabled and node.kind in ACOUSTIC_FREQUENCY_ONLY:
+            if not node.enabled:
+                continue
+            if eigen and node.kind not in ("acpr.pam", "acpr.init", "acpr.hard", "acpr.soft"):
+                raise SifError(f"{node.label}: acoustic modes require an unloaded cavity with hard or soft boundaries.")
+            if not eigen and node.kind in ACOUSTIC_FREQUENCY_ONLY:
                 raise SifError(f"{node.label} requires a Frequency Domain study.")
         s = {"Equation": "Pressure Wave Equation", "Procedure": ("WaveSolver", "WaveSolver"),
              "Variable": "Acoustic Pressure"}
@@ -2525,7 +2537,7 @@ def _acpr_solvers(ph, ctx):
 
 define_physics(PhysicsDef(
     "acpr", "Pressure Acoustics, Frequency Domain", "physics_acpr", "Acoustics", "Pressure Acoustics",
-    studies=("freq", "time"),
+    studies=("freq", "time", "eigen"),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
     domain=["acpr.pam", "acpr.init", "acpr.start", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
@@ -2533,9 +2545,11 @@ define_physics(PhysicsDef(
     plots=lambda ph, sd, st: [
         {"label": "Instantaneous acoustic pressure", "type": "surface", "expr": "acpr.p",
          "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "time" else [
+        {"label": "Acoustic pressure mode", "type": "surface", "expr": "acpr.mode",
+         "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "eigen" else [
         {"label": "Acoustic Pressure (acpr)", "type": "surface", "expr": "p_re", "cmap": "Wave", "dims": sd, "symmetric": True},
         {"label": "Sound Pressure Level (acpr)", "type": "surface", "expr": "Lp", "cmap": "RainbowLight", "dims": sd}],
-    description="Harmonic Helmholtz pressure waves and time-dependent Cartesian wave propagation.",
+    description="Harmonic Helmholtz pressure waves, time-dependent propagation and Cartesian cavity modes.",
     equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{k^2}{\rho}p = 0,\quad k=\frac{\omega}{c}$"))
 
 

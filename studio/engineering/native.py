@@ -625,14 +625,21 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if route == "tds" and "spf" in physics:
             names = (*names, *formulations.ROUTES["spf"].fields)
         if modal:
-            from studio.core.results import mode_shape_problems
+            from studio.core.results import has_uniform_acoustic_mode, mode_shape_problems
             buckling = modal.get("analysis") == "buckling"
-            require(meta["analysis"] == modal.get("analysis") and len(meta.get("eigen", [])) == len(sol.frames)
-                    and all(np.isfinite(v) and (v != 0 if buckling else v > 0) for v in meta["eigen"])
+            eigenvalues = meta.get("eigen", [])
+            if raw_acoustic := meta.get("native_acoustic_eigen"):
+                require((route, meta.get("acoustic_modes")) == ("acpr", "hard")
+                        and len(raw_acoustic) == len(eigenvalues) and eigenvalues == [0., *raw_acoustic[1:]]
+                        and np.isfinite(raw_acoustic[0]) and has_uniform_acoustic_mode(str(path)), "mode-mismatch")
+                extra["acoustic_uniform_mode"] = dict(native_eigenvalue=raw_acoustic[0])
+            nonzero_values = eigenvalues[1:] if raw_acoustic else eigenvalues
+            require(meta["analysis"] == modal.get("analysis") and len(eigenvalues) == len(sol.frames)
+                    and all(np.isfinite(v) and (v != 0 if buckling else v > 0) for v in nonzero_values)
                     and Path(sol.frames[0].file).stat().st_size <= 64 << 20, "mode-mismatch")
             facet_eigen = meta.get("native_eigen", ())
             if meta.get("facet_shell_buckling"):
-                require(route == "shell" and buckling and [-value for value in facet_eigen] == meta["eigen"],
+                require(route == "shell" and buckling and [-value for value in facet_eigen] == eigenvalues,
                         "mode-mismatch")
             require(not mode_shape_problems(str(path), len(sol.frames), facet_eigen=facet_eigen), "empty-mode")
         if harmonic:
@@ -1006,7 +1013,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     quantity = evidence.FIELD
     if step:
         if modal:
-            names = {"plate": ("plate_mode",), "beam": tuple(fields.BEAM_MODES),
+            names = {"acpr": ("acoustic_mode",), "plate": ("plate_mode",), "beam": tuple(fields.BEAM_MODES),
                      "shell": tuple(fields.SHELL_MODES)}.get(route, ("mode_shape",))
         elif harmonic and route == "solid":
             names = ("displacement_phasor",)

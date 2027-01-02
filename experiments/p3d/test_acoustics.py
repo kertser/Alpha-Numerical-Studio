@@ -913,3 +913,60 @@ def test_transient_acoustic_initial_pressure_and_rate(tmp_path, dimension):
         assert len(history["samples"]) == 16
         assert any(sample["value"] < 0 for sample in history["samples"])
         assert any(sample["value"] > 0 for sample in history["samples"])
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_acoustic_cavity_modes_include_the_closed_uniform_mode(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    length, speed = .16, 343.2
+    count = 4
+    with Service.blank(tmp_path/"acoustic-cavity-modes") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="160[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="160[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("eigen")
+        a.assign("material", [1], library="Air")
+        outlet, = [face["number"] for face in a.shape["entities"]["boundary"]
+                   if np.allclose(face["bounds"][::3], length, atol=1e-9)]
+        soft = a.assign("acpr.soft", [outlet])
+        a.size("6[mm]" if dimension == "2D" else "8[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-eigen", study=study, analysis="modal", modes=count, shift="0[Hz]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        cases = (False, True) if dimension == "2D" else (False,)
+        for closed in cases:
+            if closed:
+                a.edit("remove-input", node=soft)
+                assert a.science()["mesh"] == mesh
+            job = run_job(a, "compute", study=study, mesh=mesh)
+            result = job["result"]
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            harmonics = np.arange(count) if closed else np.arange(count)+.5
+            reference_Hz = harmonics*speed/(2*length)
+            with solution_archive(service.artifact(address), source) as sol:
+                observed_Hz = np.array([frame.value for frame in sol.frames])
+                np.testing.assert_allclose(observed_Hz, reference_Hz, rtol=.001, atol=0.)
+                x = sol.topo.nodes[:, 0]*sol.scale
+                for index, (factor, entry) in enumerate(zip(harmonics, result["series"], strict=True)):
+                    record, = entry["fields"]
+                    native = sol.arrays(index)["acoustic pressure"]
+                    assert record["name"] == "acoustic_mode" and record["unit"] == "a.u."
+                    assert record["axes"] == dict(frequency_Hz=observed_Hz[index], mode=index+1)
+                    if factor == 0:
+                        assert np.ptp(native) <= 1e-8*np.max(abs(native))
+                        assert observed_Hz[0] == 0
+                        assert (result["acoustic_uniform_mode"]["native_eigenvalue"]
+                                == sol.meta["native_acoustic_eigen"][0])
+                    else:
+                        exact = np.cos(factor*np.pi*x/length)
+                        assert abs(np.corrcoef(exact, native)[0, 1]) > .9999
+                print("Acoustic cavity modes", dimension, closed, job["run"], observed_Hz, flush=True)

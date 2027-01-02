@@ -1332,16 +1332,23 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if eigen:
         neig = int(step.get("neig", 6))
         meta["neig"] = neig
+        closed_acoustic = False
+        if "acpr" in active_kinds:
+            if analysis != "modal" or nproc != 1:
+                raise SifError("Use a serial modal study for acoustic eigenfrequencies.")
+            acoustic = ctx.comp.child("physics.acpr")
+            closed_acoustic = not any(n.kind == "acpr.soft" and n.enabled for n in acoustic.children)
+            meta["acoustic_modes"] = "hard" if closed_acoustic else "pressure-release"
         for s in solvers:
             pid = None if s.post or s.physics is None else physics_def(s.physics.kind).id
-            if pid in ("solid", "plate", "beam", "shell"):
+            if pid in ("solid", "plate", "beam", "shell", "acpr"):
                 s.keywords["Eigen Analysis"] = True
                 s.keywords["Eigen System Values"] = neig
                 s.keywords["Eigen System Select"] = "Smallest Magnitude"
                 # Elmer 26.2's ARPACK default (a Krylov space of about 2*neig) skips modes when few are asked for:
                 # a fixed-free rod with neig = 2 returned 1 and 5 times the first frequency, missing the 3rd.
                 # A larger space makes the lowest neig modes the ones returned.
-                dofs = 6 if pid in ("beam", "shell") else ctx.sdim
+                dofs = 6 if pid in ("beam", "shell") else 1 if pid == "acpr" else ctx.sdim
                 ncv = lanczos_vectors(neig, dofs * max(ctx.n_nodes, 1))
                 if ncv:
                     s.keywords["Eigen System Lanczos Vectors"] = ncv
@@ -1350,6 +1357,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 shift = 0.0 if analysis == "buckling" else float(np.real(units.evaluate(step.get("shift", "0") or "0", ctx.params)))
                 if shift:
                     s.keywords["Eigen System Shift"] = float((2 * math.pi * shift) ** 2)
+                elif pid == "acpr" and closed_acoustic:
+                    # An inviscid sound-hard cavity has a constant-pressure null mode.
+                    s.keywords["Eigen System Shift"] = -1.0
                 s.keywords["Linear System Solver"] = "Direct"
                 s.keywords["Linear System Direct Method"] = s.keywords.get("Linear System Direct Method", "UMFPack")
                 for k in [k for k in s.keywords if k.startswith("Linear System Iterative") or k.startswith("Linear System Precond")]:

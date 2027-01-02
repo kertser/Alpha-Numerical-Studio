@@ -115,7 +115,7 @@ type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   mode: number
   frequency_Hz?: number
   load_factor?: number
-  field: 'mode_norm' | 'beam_mode_norm' | 'shell_mode_norm' | 'plate_mode' | 'nodal'
+  field: 'mode_norm' | 'beam_mode_norm' | 'shell_mode_norm' | 'plate_mode' | 'acoustic_mode' | 'nodal'
   unit: 'a.u.'
 }
 type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame' | 'field' | 'unit'> & {
@@ -144,7 +144,8 @@ export function modeLabel(q: ModalQuantity) {
     ' · ' +
     (q.load_factor !== undefined
       ? 'Load factor ' + q.load_factor.toPrecision(7)
-      : q.frequency_Hz!.toPrecision(7) + ' Hz')
+      : q.field === 'acoustic_mode' && q.frequency_Hz === 0
+        ? 'Uniform pressure (0 Hz)' : q.frequency_Hz!.toPrecision(7) + ' Hz')
   )
 }
 export type FieldSource = (
@@ -204,6 +205,7 @@ export function fieldTitle(source?: FieldSource | null): string {
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'shell_displacement_amplitude') return 'Shell displacement amplitude'
   if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
+  if (source?.quantity.field === 'acoustic_mode') return 'Acoustic pressure mode'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'beam_mode_norm') return 'Beam mode displacement · Magnitude'
   if (source?.quantity.field === 'shell_mode_norm') return 'Shell mode displacement · Magnitude'
@@ -668,6 +670,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'beam_mode_norm:a.u.',
             'shell_mode_norm:a.u.',
             'plate_mode:a.u.',
+            'acoustic_mode:a.u.',
             'pressure_amplitude:Pa',
             'az_amplitude:Wb/m',
             'displacement_amplitude:m',
@@ -700,7 +703,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             s.quantity.frequency_Hz !== expected.source.quantity.frequency_Hz ||
             s.quantity.load_factor !== expected.source.quantity.load_factor ||
             (s.quantity.load_factor === undefined
-              ? !Number.isFinite(s.quantity.frequency_Hz) || !(s.quantity.frequency_Hz! > 0)
+              ? !Number.isFinite(s.quantity.frequency_Hz) || s.quantity.frequency_Hz! < 0 ||
+                (s.quantity.frequency_Hz === 0 && s.quantity.field !== 'acoustic_mode' && s.evaluation?.field !== 'acoustic_mode')
               : s.quantity.frequency_Hz !== undefined ||
                 !Number.isFinite(s.quantity.load_factor) ||
                 s.quantity.load_factor === 0) ||

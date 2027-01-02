@@ -87,6 +87,7 @@ CATALOG = [
     ("p", "pressure", None, "Pressure", "Pa", "scalar"),
     ("acpr.p", "acoustic pressure", None, "Instantaneous acoustic pressure", "Pa", "scalar"),
     ("acpr.dpdt", "acoustic pressure velocity", None, "Acoustic pressure rate", "Pa/s", "scalar"),
+    ("acpr.mode", "acoustic pressure", None, "Acoustic pressure mode", "a.u.", "scalar"),
     ("acpr.p_t", "pressure wave", 0, "Total acoustic pressure (real part)", "Pa", "scalar"),
     ("acpr.p_im", "pressure wave", 1, "Total acoustic pressure (imaginary part)", "Pa", "scalar"),
     ("acpr.absp", "pressure wave", "mag", "Absolute pressure amplitude", "Pa", "scalar"),
@@ -1468,6 +1469,20 @@ def write_solution_meta(folder: str, meta: dict):
 def mode_suffix(mode: int, facet_eigen=()) -> str:
     # Elmer rotates negative stability eigenvectors onto the imaginary axis.
     return f"{' Im' if facet_eigen and facet_eigen[mode-1] < 0 else ''} EigenMode{mode}"
+
+
+def has_uniform_acoustic_mode(folder: str):
+    """Recognize the constant pressure mode directly in the native first eigenvector."""
+    import pyvista as pv
+
+    files = sorted(glob.glob(os.path.join(folder, "results", "case_t*.vtu")))
+    if not files:
+        return False
+    data = pv.read(files[-1]).point_data
+    values = next((np.asarray(data[key]) for key in data.keys()
+                   if key.lower() == "acoustic pressure eigenmode1"), None)
+    return bool(values is not None and values.ndim == 1 and np.isfinite(values).all() and np.any(values)
+                and np.ptp(values) <= 1e-8*np.max(np.abs(values)))
 
 
 def mode_shape_problems(folder: str, modes: int, *, facet_eigen=()) -> list[str]:

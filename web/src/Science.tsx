@@ -823,6 +823,7 @@ function explainGeometry(code: string) {
 const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].includes(state)
 
 function ModeSettings({
+  acoustic,
   plate,
   beam,
   shell,
@@ -834,6 +835,7 @@ function ModeSettings({
   dirty,
   commit,
 }: Pick<Props, 'dirty' | 'commit' | 'locked'> & {
+  acoustic: boolean
   plate: boolean
   beam: boolean
   shell: boolean
@@ -843,7 +845,7 @@ function ModeSettings({
   settings: NonNullable<Info['eigen']>
 }) {
   const [draftAnalysis, setAnalysis] = useState(settings.analysis)
-  const unloaded = plate || beam || axial
+  const unloaded = acoustic || plate || beam || axial
   const analysis = unloaded ? 'modal' : draftAnalysis
   return (
     <form
@@ -862,8 +864,9 @@ function ModeSettings({
       }}
     >
       <fieldset className="engineering-form" disabled={locked}>
-        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : shell ? 'Shell modes and stability' : axial ? 'Section modes · unloaded' :
+        <legend>{acoustic ? 'Acoustic cavity modes' : plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : shell ? 'Shell modes and stability' : axial ? 'Section modes · unloaded' :
           section ? 'Planar modes and stability' : 'Structural modes · fixed supports'}</legend>
+        {acoustic && <p>Hard and pressure-release walls define the cavity. A closed hard cavity includes a uniform 0 Hz mode.</p>}
         {axial && <p>Axisymmetric modes are uniform around the axis.</p>}
         {!unloaded && (
           <EngineeringField label="Analysis">
@@ -3342,6 +3345,7 @@ export function Science({
                 )}
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
+                    acoustic={info.route === 'acpr'}
                     plate={info.route === 'plate'}
                     beam={info.route === 'beam'}
                     shell={info.route === 'shell'}
