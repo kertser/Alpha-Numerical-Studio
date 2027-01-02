@@ -773,6 +773,85 @@ def test_transient_transmission_through_a_fluid_interface(tmp_path):
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_transient_monopole_volume_source(tmp_path, dimension):
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    length, speed, density = .16, 343.2, 1.204
+    times = np.array([0., .08, .16, .32, .40, .48, 1.28])*1e-3
+    derivative = np.array([0., 750., 0., 0., -750., 0., 0.])
+    project = tmp_path/"acoustic-volume-injection"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="80[mm]", h="20[mm]")
+            a.insert("rectangle", x="80[mm]", w="80[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="160[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        domains = a.shape["entities"]["domain"]
+        driven = min(domains, key=lambda domain: domain["bounds"][0])["number"]
+        a.assign("material", [domain["number"] for domain in domains], c="343.2[m/s]", rho="1.204[kg/m^3]")
+        node = a.assign("acpr.pulse", [driven], injection_derivative="0[1/s^2]")
+        view = a.science()
+        assert any(issue["code"] == "zero-transient-acoustic-source" for issue in view["issue_refs"].values())
+        if dimension == "2D":
+            a.edit("define", kind="func.interp", name="cavityInjection", argument="time", argument_unit="s",
+                   output_unit="1/s^2", table=[dict(x=f"{t:.14g}[s]", y=f"{s:.14g}[1/s^2]")
+                                               for t, s in zip(times, derivative, strict=True)])
+        a.assign("acpr.pulse", [driven], node=node,
+                 injection_derivative="cavityInjection(t)" if dimension == "2D" else "20[1/s^2]")
+        a.size("4[mm]" if dimension == "2D" else "20[mm]")
+        interval, substeps = ("80[us]", 20) if dimension == "2D" else ("34[us]", 32)
+        a.edit("configure-time", study=view["study"], interval=interval, outputs=16, substeps=substeps, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        schedule, = result["load_schedules"]
+        assert schedule["entities"] == [driven] and schedule["level"] == "domain" and schedule["unit"] == "1/s^2"
+        assert schedule["checksum"] == digest({k: v for k, v in schedule.items() if k != "checksum"})
+        if dimension == "2D":
+            assert schedule["table"] == "cavityInjection"
+            np.testing.assert_allclose(schedule["samples"], np.column_stack((times, derivative)), atol=1e-14)
+        else:
+            assert "table" not in schedule
+            np.testing.assert_allclose(schedule["samples"], [[0., 20.], [.000544, 20.]], atol=1e-14)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            modes = np.arange(1, 402, 2)
+            wave = modes*np.pi/length
+            omega = speed*wave
+            shape = np.cos(wave[:, None]*x)
+            coefficients = 2*np.sin(modes*np.pi/2)/(modes*np.pi)
+            slope_changes = np.diff(np.r_[0., np.diff(derivative)/np.diff(times), 0.])
+            errors = []
+            for i, frame in enumerate(sol.frames):
+                t = frame.value
+                if dimension == "2D":
+                    # Expand the driven half in hard-wall cosine modes and
+                    # use the step-ramp response for every slope change.
+                    delay = np.maximum(t-times, 0.)
+                    response = (omega[:, None]*delay-np.sin(omega[:, None]*delay))/omega[:, None]**3
+                    mean = slope_changes @ (delay**3/12)
+                    exact = density*speed**2*(mean + (coefficients*(response @ slope_changes)) @ shape)
+                else:
+                    exact = .5*density*speed**2*20.*t**2
+                actual = sol.arrays(i)["acoustic pressure"]
+                errors.append(np.max(abs(exact-actual)))
+                if dimension == "3D":
+                    assert np.ptp(actual) < 1e-9
+                assert result["series"][i]["fields"][0]["name"] == "transient_acoustic_pressure"
+            print("Transient monopole", dimension, job["run"], max(errors), float(actual.min()), float(actual.max()))
+            assert max(errors) < (.008 if dimension == "2D" else .001)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_viscous_acoustic_diffusivity_damps_transient_response(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
 

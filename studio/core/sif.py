@@ -896,6 +896,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 for sec, target in (("material", mat), ("bodyforce", bf), ("ic", ic), ("equation", eqx)):
                     for fn in _feature_fns(f.kind, sec):
                         _merge(target[d], fn(f, ctx, d), owners.setdefault((sec, d), {}), ph, f"domain {d}")
+        if ph.kind == "physics.acpr" and any("Sound Source" in bf[d] for d in doms):
+            # A missing body force can leave WaveSolver's last source value in use.
+            for d in doms:
+                bf[d].setdefault("Sound Source", 0.)
     # multiphysics couplings
     electrode_heat = False
     internal_electrode_heat = False

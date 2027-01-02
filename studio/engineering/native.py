@@ -528,10 +528,20 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                               ("beam", "load_schedules"), ("shell", "load_schedules"), ("acpr", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
-                for node, key, law in science.time_tables(interface, intent["inputs"]):
+                inputs = intent["inputs"]
+                laws = science.time_tables(interface, inputs)
+                if kind == "acpr":
+                    end = timed.meta["seconds"]*timed.meta["outputs"]
+                    key = "injection_derivative"
+                    for node in interface.children:
+                        if node.enabled and node.kind == "acpr.pulse" and "si" in (law := inputs.get(node.tag, {}).get(key, {})):
+                            laws.append((node, key, dict(unit=law["unit"], samples=[[0., law["si"]], [end, law["si"]]])))
+                for node, key, law in laws:
                     report = dict(label=node.label, field=science.TIME_TABLE_FIELDS[node.kind, key],
                                   level=node.selection.level, entities=node.selection.entities,
-                                  table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
+                                  unit=law["unit"], samples=law["samples"])
+                    if law.get("dependencies"):
+                        report["table"] = law["dependencies"][0]
                     if kind == "tds" and (len(species) > 1 or interface.get("species", "c") != "c"):
                         report["species"] = interface.get("species", "c")
                     if "spatial_multiplier" in law:

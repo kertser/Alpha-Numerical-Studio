@@ -457,6 +457,7 @@ export type Kind2 =
   | "plate.disp"
   | "acpr.start"
   | "acpr.src"
+  | "acpr.pulse"
   | "acpr.pressure"
   | "acpr.soft"
   | "acpr.nacc"

@@ -2421,6 +2421,24 @@ feature("acpr.src", "Monopole Domain Source", "src", "feature_domain", "domain",
                     section="Volume Injection", symbol="sᵢ")],
         description="Complex peak volume injection per unit fluid volume, using exp(+iωt).")
 
+
+def _acpr_transient_source(node, ctx, domain):
+    from .sif import SifError
+
+    if ctx.step.kind != "study.time":
+        raise SifError("A transient monopole source requires a Time Dependent study.")
+    density = ctx.matnum(node.parent.child("acpr.pam"), "rho", domain)
+    # WaveSolver subtracts Sound Source before applying the inverse-density weight.
+    return {"Sound Source": ctx.value(f"-({density})*({node.get('injection_derivative')})")}
+
+
+feature("acpr.pulse", "Transient Monopole Source", "pulse", "feature_domain", "domain", "bodyforce",
+        _acpr_transient_source,
+        props=[Prop("injection_derivative", "Volume injection rate derivative", default="1[1/s^2]", unit="1/s^2",
+                    section="Volume Injection")],
+        description="Apply the time derivative of volume injection per unit fluid volume. Use a signed constant or a time table.")
+
+
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")
 def _acpr_pressure(ctx, pressure):
@@ -2579,7 +2597,7 @@ define_physics(PhysicsDef(
     studies=("freq", "time", "eigen"),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
-    domain=["acpr.pam", "acpr.init", "acpr.start", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
+    domain=["acpr.pam", "acpr.init", "acpr.start", "acpr.src", "acpr.pulse"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
     mat_props=["c", "rho"], solvers=_acpr_solvers,
     plots=lambda ph, sd, st: [
         {"label": "Instantaneous acoustic pressure", "type": "surface", "expr": "acpr.p",

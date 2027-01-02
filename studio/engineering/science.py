@@ -35,6 +35,7 @@ TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-c
 TIME_TABLE_FIELDS = {
     ("acpr.pressure", "p0"): "Prescribed acoustic pressure",
     ("acpr.nacc", "an"): "Inward acoustic acceleration",
+    ("acpr.pulse", "injection_derivative"): "Volume injection rate derivative",
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
     ("ht.heatflux", "q0"): "Inward heat flux",
@@ -81,7 +82,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("beam.line_load", "beam.segment_section", "shell.pressure", "shell.local_section", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("beam.line_load", "beam.segment_section", "shell.pressure", "shell.local_section", "acpr.src", "acpr.pulse", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -97,7 +98,9 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
-              "plate.disp": ("w0",), "acpr.start": ("initial_pressure", "initial_pressure_rate"), "acpr.src": ("source_real", "source_imag"), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
+              "plate.disp": ("w0",), "acpr.start": ("initial_pressure", "initial_pressure_rate"),
+              "acpr.src": ("source_real", "source_imag"), "acpr.pulse": ("injection_derivative",),
+              "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
@@ -2717,8 +2720,8 @@ def evaluate(model):
                 require(val >= 0 if k == "hardening" else val > 0, "range", field=k)
             elif kind == "solid.stop":
                 require(val >= 0, "range", field=k)
-            elif kind == "acpr.src":
-                pass  # signed peak phasor components
+            elif kind in ("acpr.src", "acpr.pulse"):
+                pass  # signed monopole excitation
             elif kind == "acpr.swr" and k == "p0":
                 require(val > 0, "nonpositive", field=k)
             elif kind == "tds.tp" and k == "z":
@@ -3832,6 +3835,7 @@ def issues(state, model, refs=None):
             problems.append("Use Frequency Domain, Cartesian Time Dependent or Cartesian Eigenfrequency for Pressure Acoustics.")
         excited = [n for n in acoustic.children if n.enabled and n.meta.get("assignment")]
         initial = acoustic.child("acpr.start")
+        volume_sources = [n for n in excited if n.kind == "acpr.pulse"]
         if initial and initial.enabled and not transient:
             issue("Select a Time Dependent study for Initial Pressure and Rate.",
                   "acoustic-initial-time-study", node=initial)
@@ -3851,6 +3855,10 @@ def issues(state, model, refs=None):
                 if node.kind in ACOUSTIC_FREQUENCY_ONLY:
                     issue(f"{node.label} requires a Frequency Domain study.",
                           "acoustic-frequency-feature", node=node)
+        elif not modal:
+            for node in volume_sources:
+                issue("Select a Time Dependent study for a transient monopole source.",
+                      "acoustic-volume-source-time-study", node=node)
         facts = evaluate(model)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
         check_time_coverage(time_tables(acoustic, facts), end, "acoustic", issue)
@@ -3918,16 +3926,22 @@ def issues(state, model, refs=None):
                 problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
         elif not modal and not kinds.intersection(("acpr.pressure", "acpr.nacc")) and not (
                 transient and initial and initial.enabled):
-            if not any(value["si"] != 0 for source in sources for value in facts[source.tag].values()):
+            if transient:
+                laws = [facts[node.tag]["injection_derivative"] for node in volume_sources]
+                active = any(law.get("si") or any(value for _, value in law.get("samples", ())) for law in laws)
+                if not active:
+                    if volume_sources:
+                        issue("Set a nonzero volume injection rate derivative.", "zero-transient-acoustic-source",
+                              node=volume_sources[0], field="injection_derivative")
+                    else:
+                        problems.append("Set an initial pressure or rate, add a transient monopole source, prescribe pressure or use normal acceleration.")
+            elif not any(value["si"] != 0 for source in sources for value in facts[source.tag].values()):
                 if sources:
                     issue("Set a nonzero real or imaginary volume injection.", "zero-acoustic-source",
                           node=sources[0], field="source_real")
                 else:
-                    if transient:
-                        problems.append("Set an initial pressure or rate, prescribe a pressure or use normal acceleration.")
-                    else:
-                        problems.append("Add a monopole domain source, prescribe a pressure or normal acceleration, "
-                                        "or specify an incident plane wave.")
+                    problems.append("Add a monopole domain source, prescribe a pressure or normal acceleration, "
+                                    "or specify an incident plane wave.")
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
@@ -4687,7 +4701,7 @@ def inspect(state, model, db, revision):
             if modal:
                 entry["features"] = [feature for feature in entry["features"] if feature["kind"] == "acpr.soft"]
             else:
-                excluded = ACOUSTIC_FREQUENCY_ONLY if timed else {"acpr.start"}
+                excluded = ACOUSTIC_FREQUENCY_ONLY if timed else {"acpr.start", "acpr.pulse"}
                 entry["features"] = [feature for feature in entry["features"] if feature["kind"] not in excluded]
     if axial:
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
@@ -4869,7 +4883,8 @@ def inspect(state, model, db, revision):
     specs = [descriptor(k, planar=planar and not (axial and k == "cd.es"), circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
              and (k != "tds.esc" or "cd" in interfaces)
-             and (k != "acpr.start" or timed or initial_acoustic)]
+             and (k != "acpr.start" or timed or initial_acoustic)
+             and (k != "acpr.pulse" or timed or projected.component.child("physics.acpr").child("acpr.pulse"))]
     if section_migration(comp):
         specs = [item for item in specs if item["kind"] not in MIGRATION_EXCLUDED]
     if not mapped_supported(comp, scope) and not comp.child("mesh").child("mesh.mapped"):

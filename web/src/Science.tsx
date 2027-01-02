@@ -462,7 +462,7 @@ type ThermalContactReport = {
   revolved?: true
 }
 type SubmittedSchedule = {
-  label: string; field: string; level: string; entities: number[]; table: string; unit: string
+  label: string; field: string; level: string; entities: number[]; table?: string; unit: string
   samples: [number, number][]; checksum: string
   species?: string
   spatial_multiplier?: string
@@ -4561,7 +4561,7 @@ function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
         [law.unit, 1] as const
       return <details key={law.checksum}>
         <summary>{law.species && law.species + ' · '}{law.label} · {law.field}</summary>
-        <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
+        <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table ? law.table + '(t)' : 'Constant'}</p>
         {law.spatial_multiplier !== undefined && <p>Spatial multiplier <code>{law.spatial_multiplier}</code></p>}
         <Graph name={law.field} argument="Time" knots format={format}
           plot={{ x: law.samples.map(row => row[0]*timeScale), y: law.samples.map(row => row[1]*valueScale),

@@ -630,7 +630,7 @@ class Assignment(Record):
                   "beam.section", "beam.segment_section", "beam.fixed", "beam.tip", "beam.line_load",
                   "shell.section", "shell.local_section", "shell.symmetry", "shell.clamped", "shell.simple", "shell.diaphragm",
                   "shell.pressure", "shell.edge_load", "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
-                  "acpr.start", "acpr.src", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
+                  "acpr.start", "acpr.src", "acpr.pulse", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
                   "dg.pnmv", "tds.esc", "tds.tp", "tds.init", "tds.conc", "tds.flux", "tds.reac", "tds.sym", "tds.outflow",
