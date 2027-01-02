@@ -525,7 +525,8 @@ def evaluate(spec, project, primary, reference):
             data = fields.trace(solution, model, release, stokes=stokes)
         method = "One-way particle tracking through the archived velocity field."
         if stokes is not None:
-            method += " Spherical Stokes drag and buoyancy use the archived fluid density and molecular viscosity."
+            drag_name = "Schiller–Naumann" if stokes.get("drag_model") == "schiller-naumann" else "Stokes"
+            method += f" Spherical {drag_name} drag and buoyancy use the archived fluid density and molecular viscosity."
         foam = result.get("foam", {})
         if foam:
             method += " Uses the archived velocity reconstructed from the original OpenFOAM cells."

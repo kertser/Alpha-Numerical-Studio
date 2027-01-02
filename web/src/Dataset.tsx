@@ -44,9 +44,10 @@ export function ParticleSetup({
   const inlet = mode === 'inlet'
   const spatial = mode === 'line' || mode === 'region'
   const [draft, setDraft] = useState<Record<string, string>>({})
-  const [motion, setMotion] = useState(stokes ? 'stokes' : release?.inertia ? 'linear' : 'passive')
+  const [motion, setMotion] = useState(stokes?.drag_model ?? (stokes ? 'stokes' : release?.inertia ? 'linear' : 'passive'))
   const inertial = motion === 'linear'
-  const sphere = motion === 'stokes'
+  const nonlinear = motion === 'schiller-naumann'
+  const sphere = motion === 'stokes' || nonlinear
   function changeValue(key: string, value: string) {
     setDraft((current) => ({ ...current, [key]: value }))
     setError('')
@@ -95,7 +96,8 @@ export function ParticleSetup({
             duration: value('duration'), step: value('step'), delay: value('delay'),
             ...(inertial ? { inertia: readMotion(data) } : {}),
           }
-          const submit = (next: Release) => apply(next, sphere ? readStokesSphere(data) : undefined)
+          const submit = (next: Release) => apply(next,
+            sphere ? readStokesSphere(data, nonlinear ? 'schiller-naumann' : undefined) : undefined)
           const schedule = {
             ...tracking,
             count: value('count'),
@@ -142,10 +144,11 @@ export function ParticleSetup({
               <option value="passive">Passive tracer</option>
               <option value="linear">Inertial · linear drag</option>
               {replay && (stokes || stokesSupported) && <option value="stokes">Spherical Stokes drag and buoyancy</option>}
+              {replay && (stokes || stokesSupported) && <option value="schiller-naumann">Spherical Schiller–Naumann drag and buoyancy</option>}
             </select>
           </EngineeringField>
           {inertial && <ParticleMotion original={release?.inertia} draft={draft} edit={changeValue} />}
-          {sphere && <ParticleMotion sphere={{input: stokes}} draft={draft} edit={changeValue} />}
+          {sphere && <ParticleMotion sphere={{input: stokes, nonlinear}} draft={draft} edit={changeValue} />}
           <EngineeringField label="Release from">
             <select
               value={mode}

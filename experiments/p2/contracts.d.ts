@@ -1484,6 +1484,7 @@ export type Kind18 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
 export type DensityKgM3 = number;
 export type DiameterM = number;
+export type DragModel = "schiller-naumann" | null;
 /**
  * @minItems 3
  * @maxItems 3
@@ -3138,6 +3139,7 @@ export interface ParticleAnalysis {
 export interface StokesSphere {
   density_kg_m3: DensityKgM3;
   diameter_m: DiameterM;
+  drag_model?: DragModel;
   gravity_m_s2: GravityMS2;
   initial_slip_m_s: InitialSlipMS1;
   wall_restitution?: WallRestitution1;

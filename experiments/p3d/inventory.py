@@ -3539,6 +3539,19 @@ def record_particle_stokes_settling(rows):
                              "The point-particle approximation uses one-way forcing and omits added mass.").strip()
 
 
+def record_particle_schiller_naumann(rows):
+    interaction = "experiments/p3d/design-review/p3d-schiller-naumann-result.png"
+    for key in ("node:results.particles", "node:results.derived", "node:export.report",
+                "node:particle.outlet", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + ["studio/core/particles.py"]))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" Schiller–Naumann drag uses the local slip Reynolds number, with analytic "
+                              "controls for settling at finite Reynolds number and quadratic deceleration "
+                              "above 1000 on the same archived carrier. Added mass, turbulence dispersion "
+                              "and finite-size particle collision remain open.")
+
+
 def record_particle_replay(rows):
     for key in ("node:results.particles", "node:results.derived", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -4657,6 +4670,7 @@ def inventory(main, extended, baseline):
     record_particle_replay(ledger["rows"])
     record_particle_wall_rebound(ledger["rows"])
     record_particle_stokes_settling(ledger["rows"])
+    record_particle_schiller_naumann(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])

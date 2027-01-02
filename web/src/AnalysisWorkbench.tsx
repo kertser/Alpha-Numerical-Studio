@@ -179,7 +179,7 @@ function failureText(reason: unknown) {
     'particle-trace-inlet': 'Inlet release requires a designated inlet in the archived flow.',
     'particle-trace-outlet': 'The archived flow needs a designated outlet to classify recovered particles.',
     'stokes-fluid-source': 'Choose a 3D single-phase OpenFOAM archive with fluid density and molecular viscosity.',
-    'stokes-motion-conflict': 'Choose either manual relaxation and acceleration or the spherical Stokes model.',
+    'stokes-motion-conflict': 'Choose manual relaxation and acceleration or a spherical drag model.',
     'stokes-parameters': 'The particle inputs produce values outside the supported numerical range.',
     'step-limit': 'The resolved duration and step exceed 2000 nominal steps. Shorten the tracking duration or review the particle inputs.',
     'release-budget': 'The resolved release exceeds the total tracking budget. Shorten the duration or release fewer particles.',
@@ -974,7 +974,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'particle-trace' ? <>
                     <PropertyFacts rows={[
                       ['Release', 'mode' in input.spec.release ? input.spec.release.mode : 'Point'],
-                      ['Motion', input.spec.stokes ? 'Spherical Stokes drag and buoyancy'
+                      ['Motion', input.spec.stokes ? (input.spec.stokes.drag_model === 'schiller-naumann'
+                        ? 'Spherical Schiller–Naumann drag and buoyancy' : 'Spherical Stokes drag and buoyancy')
                         : input.spec.release.inertia ? 'Inertial · linear drag' : 'Passive'],
                       ['Tracking duration', reading(input.spec.release.duration, 's')],
                     ]}/>

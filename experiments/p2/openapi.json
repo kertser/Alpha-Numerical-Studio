@@ -12718,6 +12718,19 @@
             "gt": 0,
             "title": "Diameter M"
           },
+          "drag_model": {
+            "anyOf": [
+              {
+                "const": "schiller-naumann",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Drag Model"
+          },
           "gravity_m_s2": {
             "items": {
               "anyOf": [

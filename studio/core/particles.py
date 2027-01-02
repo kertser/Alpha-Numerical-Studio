@@ -575,6 +575,11 @@ def make_release(field, *, mode="point", count=100, point=(0, 0, 0), end=(1, 0, 
                     else "equal spatial samples (not flux weighted)"})
 
 
+def schiller_naumann_multiplier(reynolds):
+    """Ratio of spherical drag to linear Stokes drag at the same slip."""
+    return np.where(reynolds < 1000., 1. + .15 * reynolds**.687, (.44 / 24) * reynolds)
+
+
 @dataclass
 class TrackingSettings:
     max_time: float = 100.0
@@ -590,6 +595,7 @@ class TrackingSettings:
     initial_slip_m_s: tuple[float, float, float] = (0., 0., 0.)
     acceleration_m_s2: tuple[float, float, float] = (0., 0., 0.)
     wall_restitution: float | None = None
+    schiller_naumann_re_per_m_s: float | None = None
 
     def validate(self):
         for k in ("max_time", "max_step", "min_step", "rtol", "atol"):
@@ -612,6 +618,9 @@ class TrackingSettings:
                 raise ValueError("Initial slip requires inertial tracking.")
         elif not np.isfinite(self.relaxation_s) or self.relaxation_s < 2 * self.min_step:
             raise ValueError("Relaxation time must be finite and at least twice the minimum step.")
+        factor = self.schiller_naumann_re_per_m_s
+        if factor is not None and (self.relaxation_s is None or not np.isfinite(factor) or factor <= 0):
+            raise ValueError("Schiller–Naumann drag requires inertia and a positive Reynolds number per unit slip.")
         if self.wall_restitution is not None and (self.relaxation_s is None or not self.walls or
                 not np.isfinite(self.wall_restitution) or not 0 < self.wall_restitution <= 1):
             raise ValueError("Specular rebound requires inertial tracking, exterior walls and restitution above zero through one.")
@@ -857,6 +866,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
     n = len(release.positions)
     t = release.times.copy()
     tau = settings.relaxation_s
+    reynolds_factor = settings.schiller_naumann_re_per_m_s
     acceleration = np.asarray(settings.acceleration_m_s2, dtype=float)
     if field.dimension == 2 and acceleration[2]:
         raise ValueError("Planar tracking requires zero out-of-plane acceleration.")
@@ -903,7 +913,12 @@ def trace(field: MeshField, release: Release, settings=None, *,
         if tau is None:
             return np.column_stack((fluid[:, :3], np.linalg.norm(fluid[:, :3], axis=1), fluid[:, 3:]))
         vp = state[:, -3:]
-        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], (fluid[:, :3] - vp) / tau + acceleration))
+        slip = fluid[:, :3] - vp
+        drag = slip / tau
+        if reynolds_factor is not None:
+            re = reynolds_factor * np.linalg.norm(slip, axis=1)
+            drag *= schiller_naumann_multiplier(re)[:, None]
+        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], drag + acceleration))
 
     while np.any(status == ""):
         active = np.flatnonzero(status == "")

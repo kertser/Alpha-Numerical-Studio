@@ -1237,6 +1237,7 @@ class StokesSphere(Record):
     gravity_m_s2: Annotated[list[Number], Field(min_length=3, max_length=3)]
     initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]
     wall_restitution: Annotated[Number, Field(gt=0, le=1)] | None = None
+    drag_model: Literal["schiller-naumann"] | None = None
 
 
 class ParticleRelease(Record):

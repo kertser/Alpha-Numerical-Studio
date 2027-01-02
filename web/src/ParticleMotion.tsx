@@ -20,27 +20,28 @@ export function readMotion(data: FormData): ParticleInertia {
   }
 }
 
-export function readStokesSphere(data: FormData): StokesSphere {
+export function readStokesSphere(data: FormData, dragModel?: StokesSphere['drag_model']): StokesSphere {
   return {
     ...motionSettings(data),
     diameter_m: Number(data.get('diameter'))*1e-6,
     density_kg_m3: Number(data.get('particleDensity')),
     gravity_m_s2: motionVector(data, 'gravity'),
+    ...(dragModel ? {drag_model: dragModel} : {}),
   }
 }
 
 export function ParticleMotion({ original, sphere, draft, edit }: {
   original?: ParticleInertia | null
-  sphere?: { input?: StokesSphere }
+  sphere?: { input?: StokesSphere; nonlinear: boolean }
   draft: Record<string,string>
   edit: (key: string, value: string) => void
 }) {
   const input = sphere ? sphere.input : original
   const wallImpact = draft.wallImpact ?? (input?.wall_restitution != null ? 'rebound' : 'stop')
   return <>
-    <small>One-way linear drag at low relative Reynolds number.</small>
     {sphere ? <>
-      <small>Relaxation and buoyancy use the saved fluid density and molecular viscosity. The analysis caps the maximum step at τ/2.</small>
+      <small>{sphere.nonlinear ? 'Drag varies with the local slip Reynolds number.' : 'Stokes drag applies at low slip Reynolds number.'}
+        {' '}Drag and buoyancy use the saved fluid density and molecular viscosity.</small>
       <EngineeringField label="Particle diameter (µm)">
         <input type="number" name="diameter" required min={Number.MIN_VALUE} step="any"
           value={draft.diameter ?? (sphere.input ? sphere.input.diameter_m*1e6 : '')}
@@ -61,7 +62,7 @@ export function ParticleMotion({ original, sphere, draft, edit }: {
           </EngineeringField>
         ))}
       </details>
-    </> : <EngineeringField label="Relaxation time τ (s)">
+    </> : <EngineeringField label="Relaxation time τ (s)" hint="One-way linear drag">
       <input type="number" name="tau" required min={2e-9} max={1e6} step="any"
         value={draft.tau ?? original?.relaxation_s ?? ''}
         onChange={e => edit('tau', e.target.value)} />

@@ -45,6 +45,7 @@ def test_stokes_settling_on_archived_foundation_flow(tmp_path):
         saved = a.call("save-analysis", analysis=uid(), key=uid(), previous=0,
                        title="Spherical particle settling", spec=spec)
     check_saved_stokes(path, saved["analysis"], spec, original)
+    check_schiller_naumann(path, spec, original)
 
 
 def check_saved_stokes(path, analysis_id, spec, original):
@@ -92,6 +93,62 @@ def check_saved_stokes(path, analysis_id, spec, original):
         assert times[-1] == pytest.approx(.2)
         print("Sphere settling", source["run"], "tau", tau, "drop", .008-positions[-1, 2],
               "sampled Reynolds number", summary["peak_particle_reynolds"], flush=True)
+
+
+def check_schiller_naumann(path, original_spec, original):
+    diameter, density, nu, fluid_density = 250e-6, 1000., 1.5e-5, 1.2
+    tau = density*diameter**2/(18*fluid_density*nu)
+    acceleration = 9.81*(1-fluid_density/density)
+    factor = diameter/nu
+    spec = dict(original_spec, release=dict(original_spec["release"], duration=.035, step=.00025),
+                stokes=dict(original_spec["stokes"], diameter_m=diameter, drag_model="schiller-naumann"))
+    with Service(path) as service:
+        a = Author(service)
+        saved = a.call("save-analysis", analysis=uid(), key=uid(), previous=0,
+                       title="Finite Reynolds sphere settling", spec=spec)
+        reports = a.call("analyses")["analyses"]
+        persisted = next(row["spec"] for row in reports if row["analysis"] == saved["analysis"])
+        assert persisted == spec
+        report = a.call("evaluate-analysis", spec=persisted)
+        track, source = report["tracking"], report["source"]
+        assert source["artifact"] == original["source"]["artifact"]
+        assert [row["hash"] for row in report["velocity_frames"]] == [
+            item["hash"] for item in original["fields"] if item["name"] == "velocity"]
+        assert track["method"] == "Schiller–Naumann drag and buoyancy RK3(2)"
+        summary = track["stokes"]
+        assert summary["drag_model"] == "schiller-naumann"
+        terminal_speed = -summary["terminal_slip_m_s"][2]
+        assert 0. < terminal_speed < acceleration*tau
+        assert terminal_speed/tau*(1+.15*(terminal_speed*factor)**.687) == pytest.approx(acceleration, rel=1e-12)
+        time = np.asarray(track["time_s"])
+        vertical_speed = np.maximum(-np.asarray(track["velocity_m_s"])[:, 2], 0.)
+        height = np.asarray(track["position_m"])[:, 2]
+        assert time[-1] == pytest.approx(.035)
+        assert summary["matched_samples"] == summary["total_samples"] == len(time)
+        assert 4. < summary["peak_particle_reynolds"] < 6.
+        # Integrate the independent still-fluid time and displacement as functions of vertical velocity.
+        nodes, weights = np.polynomial.legendre.leggauss(32)
+        u = vertical_speed[:, None]*(nodes+1.)/2
+        dt_du = 1./(acceleration-u*(1+.15*(factor*u)**.687)/tau)
+        expected_time = vertical_speed/2*(dt_du @ weights)
+        expected_drop = vertical_speed/2*((u*dt_du) @ weights)
+        np.testing.assert_allclose(time, expected_time, atol=1e-5, rtol=0)
+        np.testing.assert_allclose(.008-height, expected_drop, atol=4e-7, rtol=0)
+
+        # Start above the correlation's transition and compare with quadratic deceleration over that branch.
+        fast = dict(spec, release=dict(spec["release"], duration=50e-6, step=2e-6),
+                    stokes=dict(spec["stokes"], gravity_m_s2=[0., 0., 0.], initial_slip_m_s=[0., 0., -80.]))
+        high_re = a.call("evaluate-analysis", spec=fast)["tracking"]
+        time_fast = np.asarray(high_re["time_s"])
+        damping = .44*factor/(24*tau)
+        expected_speed = 80./(1+80*damping*time_fast)
+        assert time_fast[-1] == pytest.approx(50e-6) and factor*expected_speed[-1] > 1000
+        np.testing.assert_allclose(-np.asarray(high_re["velocity_m_s"])[:, 2], expected_speed,
+                                   atol=3e-5, rtol=0)
+        np.testing.assert_allclose(.008-np.asarray(high_re["position_m"])[:, 2],
+                                   np.log1p(80*damping*time_fast)/damping, atol=1e-8, rtol=0)
+        print("Schiller–Naumann sphere", source["run"], terminal_speed, .008-height[-1],
+              summary["peak_particle_reynolds"], high_re["stokes"]["peak_particle_reynolds"], flush=True)
 
 
 def test_foundation_14_particles_to_spectral_dose(tmp_path):

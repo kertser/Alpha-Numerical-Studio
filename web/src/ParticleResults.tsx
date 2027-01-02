@@ -129,6 +129,8 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   const stats = data.rtd
   const inertia = data.release?.inertia
   const stokes = data.stokes
+  const nonlinear = stokes?.drag_model === 'schiller-naumann'
+  const sphereDrag = stokes ? (nonlinear ? 'Schiller–Naumann' : 'Stokes') : undefined
   const [reference, compare] = useState<Tracking | undefined>(() => {
     const cache = preferences?.referenceCache.current
     return cache?.run === run && cache.artifact === artifact ? cache.data : undefined
@@ -178,8 +180,8 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   return (
     <section className="particle-analysis" aria-label="Particle analysis">
       {inertia && <>
-        <h4>{stokes ? 'Spherical Stokes drag and buoyancy' : 'Inertial particle · linear drag'}</h4>
-        <p>τ = {number(inertia.relaxation_s)} s · Initial slip (m/s) {inertia.initial_slip_m_s.map(number).join(', ')}</p>
+        <h4>{sphereDrag ? 'Spherical ' + sphereDrag + ' drag and buoyancy' : 'Inertial particle · linear drag'}</h4>
+        <p>{nonlinear ? 'Stokes relaxation time ' : ''}τ = {number(inertia.relaxation_s)} s · Initial slip (m/s) {inertia.initial_slip_m_s.map(number).join(', ')}</p>
         {inertia.acceleration_m_s2 && <p>Acceleration (m/s²) {inertia.acceleration_m_s2.map(number).join(', ')}</p>}
         {inertia.wall_restitution != null && <p>Specular wall rebound · normal restitution {number(inertia.wall_restitution)}</p>}
       </>}
@@ -189,12 +191,12 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
           ['Particle density', number(stokes.density_kg_m3) + ' kg/m³'],
           ['Archived fluid density', number(stokes.fluid_density_kg_m3) + ' kg/m³'],
           ['Archived molecular viscosity', number(stokes.dynamic_viscosity_Pa_s) + ' Pa·s'],
-          ['Terminal slip (m/s)', stokes.terminal_slip_m_s.map(number).join(', ')],
+          ['Still-fluid terminal slip (m/s)', stokes.terminal_slip_m_s.map(number).join(', ')],
           ['Peak sampled particle Reynolds number', stokes.peak_particle_reynolds == null ? 'Unavailable'
             : String(number(stokes.peak_particle_reynolds))],
           ['Velocity samples used', stokes.matched_samples + '/' + stokes.total_samples],
         ]} />
-        {stokes.peak_particle_reynolds != null && stokes.peak_particle_reynolds >= .1 && <p>
+        {!nonlinear && stokes.peak_particle_reynolds != null && stokes.peak_particle_reynolds >= .1 && <p>
           The sampled particle Reynolds number reaches 0.1 or more. Review the accuracy of Stokes drag for this release.
         </p>}
       </>}
@@ -223,7 +225,8 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
               rows.map(row => {
                 const release = row[0] === 'A' ? data.release : reference?.release
                 const motion = release?.inertia
-                return [...row, motion ? 'linear drag' : 'passive', motion?.relaxation_s ?? '',
+                return [...row, row[0] === 'A' && sphereDrag ? sphereDrag : motion ? 'linear drag' : 'passive',
+                  motion?.relaxation_s ?? '',
                   ...(motion?.initial_slip_m_s ?? [0,0,0]), ...(motion?.acceleration_m_s2 ?? [0,0,0]),
                   release?.step ?? '', run, revision, artifact]
               }))}
@@ -326,7 +329,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
             const release = (j ? reference : data).release
             const motion = release?.inertia
             return [
-              i + 1, motion ? 'linear drag' : 'passive', row.summary.statistical_weight,
+              i + 1, !j && sphereDrag ? sphereDrag : motion ? 'linear drag' : 'passive', row.summary.statistical_weight,
               row.summary.termination_status, row.summary.termination_boundary ?? '', row.time_s[0],
               row.summary.residence_time, ...row.position_m[row.position_m.length - 1], j ? 'B' : 'A',
               motion?.relaxation_s ?? '', ...(motion?.initial_slip_m_s ?? ['','','']),
@@ -379,7 +382,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
               ...event.position_m, ...event.normal, ...event.incident_m_s, ...event.reflected_m_s, event.restitution]))}>Export wall rebounds (CSV)</button>
         </div>
       </details>}
-      {controls && <PathComparison labels={[motionLabel(inertia),motionLabel(variant)]} plane={plane} project={project} original={track} reference={controls[particle]} sample={n} />}
+      {controls && <PathComparison labels={[sphereDrag ?? motionLabel(inertia),motionLabel(variant)]} plane={plane} project={project} original={track} reference={controls[particle]} sample={n} />}
       {values.length > 1 && track.time_s[values.length - 1] > track.time_s[0] && <>
         <label>Particle velocity
           <select value={axis} onChange={e => setAxis(e.target.value)}>

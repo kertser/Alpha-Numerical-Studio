@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from collections import OrderedDict
 from threading import Lock
 import io
+import math
 from pathlib import Path
 import re
 import tempfile
@@ -544,6 +545,8 @@ def particle_budget(settings):
 
 
 def stokes_motion(foam, sphere):
+    from studio.core.particles import schiller_naumann_multiplier
+
     density, nu = foam.get("rho"), foam.get("nu")
     require(not foam.get("tank") and isinstance(density, (int, float)) and isinstance(nu, (int, float))
             and np.isfinite([density, nu]).all() and density > 0 and nu > 0, "stokes-fluid-source")
@@ -555,8 +558,26 @@ def stokes_motion(foam, sphere):
     inertia = dict(relaxation_s=tau, acceleration_m_s2=acceleration.tolist(), initial_slip_m_s=sphere.initial_slip_m_s)
     if sphere.wall_restitution is not None:
         inertia["wall_restitution"] = sphere.wall_restitution
+    terminal = acceleration*tau
+    if sphere.drag_model == "schiller-naumann":
+        factor = diameter/nu
+        terminal_re = math.hypot(*terminal)*factor
+        require(np.isfinite([factor, terminal_re, math.hypot(*sphere.initial_slip_m_s)*factor]).all()
+                and factor > 0, "stokes-parameters")
+        # Solve the still-fluid force balance along buoyancy. The high-Re branch is quadratic.
+        if terminal_re >= 1000.*schiller_naumann_multiplier(1000.):
+            terminal *= math.sqrt((24./.44)/terminal_re)
+        else:
+            lo, hi = 0., 1.
+            for _ in range(56):
+                trial = (lo+hi)/2
+                if trial*schiller_naumann_multiplier(trial*terminal_re) < 1.:
+                    lo = trial
+                else:
+                    hi = trial
+            terminal *= (lo+hi)/2
     summary = dict(sphere.model_dump(exclude_none=True), fluid_density_kg_m3=density, dynamic_viscosity_Pa_s=mu,
-                   kinematic_viscosity_m2_s=nu, terminal_slip_m_s=(acceleration*tau).tolist())
+                   kinematic_viscosity_m2_s=nu, terminal_slip_m_s=terminal.tolist())
     return inertia, summary
 
 
@@ -593,10 +614,13 @@ def trace(sol, model, release, cancel=lambda: False, *, stokes=None):
     walls = tuple(sorted(exterior - ports)) if inertia else ()
     restitution = inertia.get("wall_restitution") if inertia else None
     require(restitution is None or walls, "particle-rebound-walls")
+    nonlinear_drag = stokes is not None and stokes.get("drag_model") == "schiller-naumann"
+    reynolds_factor = stokes["diameter_m"]/stokes["kinematic_viscosity_m2_s"] if nonlinear_drag else None
     settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
                                           max_steps=min(4096, 16384//len(seed.positions)),
                                           outlets=boundaries("spf.outlet"),
                                           walls=walls, wall_restitution=restitution,
+                                          schiller_naumann_re_per_m_s=reynolds_factor,
                                           relaxation_s=inertia["relaxation_s"] if inertia else None,
                                           acceleration_m_s2=tuple(inertia.get("acceleration_m_s2", (0., 0., 0.)))
                                           if inertia else (0., 0., 0.),
@@ -627,8 +651,10 @@ def trace(sol, model, release, cancel=lambda: False, *, stokes=None):
         factor = stokes["diameter_m"]/stokes["kinematic_viscosity_m2_s"]
         peak = float(relative.max()*factor) if len(relative) else None
         require(peak is None or np.isfinite(peak), "stokes-parameters")
-        data.update(method="Stokes drag and buoyancy RK3(2)", stokes=dict(stokes, peak_particle_reynolds=peak,
-                    matched_samples=int(valid.sum()), total_samples=len(times)))
+        drag_name = "Schiller–Naumann" if nonlinear_drag else "Stokes"
+        data.update(method=f"{drag_name} drag and buoyancy RK3(2)",
+                    stokes=dict(stokes, peak_particle_reynolds=peak,
+                                matched_samples=int(valid.sum()), total_samples=len(times)))
     if mode == "point":
         return dict(data, **history(result.trajectories[0]))
     return dict(data, tracks=[history(p) for p in result.trajectories],
