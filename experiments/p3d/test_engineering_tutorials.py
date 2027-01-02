@@ -2510,6 +2510,12 @@ def test_pulsed_resistive_joint(tmp_path):
                     rate = stored[-1] if i == 0 else (3*stored[-1]-4*stored[-2]+stored[-3])/2
                     outward = frame["thermal_reaction"]["outward_W"]
                     assert bulk+heat["total_W"]-outward == pytest.approx(rate, abs=1e-8)
+                    energy = frame["contact_thermal_energy"]
+                    assert energy["stored"] == pytest.approx(stored[-1]-stored[1], abs=1e-9)
+                    if i >= 2:
+                        assert energy["balance"]["outward"] > 0.
+                        assert energy["storage_rate"] == pytest.approx(-outward, abs=1e-8)
+                        assert abs(energy["balance"]["residual"]) < 1e-8
             assert maximum[1] > maximum[0] > 0
             assert maximum[1] > maximum[2] >= maximum[3] > 0
             print("Resistive contact pulse", job["run"], result["series"][1]["contact_joule_heat"]["total_W"],
@@ -2667,3 +2673,37 @@ def test_offset_sensor_arm(tmp_path):
             assert beam["tip_rotation_rad"][0] == pytest.approx(rotation, abs=1e-10)
             assert beam["tip_displacement_m"][1] == pytest.approx(-bending-shear_deflection, rel=2e-4)
         assert eccentric["beam"]["tip_displacement_m"] == pytest.approx(centered["beam"]["tip_displacement_m"], abs=1e-11)
+
+
+def test_loaded_sensor_rail(tmp_path):
+    with Service.blank(tmp_path/"loaded-sensor-rail") as service:
+        author(service, "loaded-sensor-rail")
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        sources = []
+        for side_load in (18., 0.):
+            if side_load == 0.:
+                a.edit("parameters", rows=[dict(name="farSideLoad", expr="0[N/m]")])
+            job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = a.call("run", run=job["run"])["result"]
+            report = result["beam"]
+            assert [row["label"] for row in report["line_loads"]] == ["Near-end loading", "Far-end loading"]
+            assert report["force_N"] == pytest.approx([-.40, .48-.04*side_load, 0.], abs=1e-8)
+            assert report["moment_N_m"] == pytest.approx([0., 0., .0096-.004*side_load], abs=1e-8)
+            source = result["source"]
+            field, = [row for row in result["fields"] if row["name"] == "beam_shear_2"]
+            profile = a.call("spatial-samples", run=job["run"], revision=job["revision"],
+                             artifact=source["artifact"], mesh=field["mesh"], checksum=field["hash"],
+                             field=field["name"], name=field["name"], derived=False,
+                             start_m=[0., 0., 0.], end_m=[.12, 0., 0.], count=61)
+            assert len(profile["samples"]) == 61
+            for index, sample in enumerate(profile["samples"]):
+                x = index*.002
+                shear = -12.*max(0., .04-x) + side_load*max(0., .12-max(x, .08))
+                assert sample["value"] == pytest.approx(shear, abs=1e-9)
+            sources.append(source)
+            print("Sensor rail", job["run"], side_load, report["tip_displacement_m"], flush=True)
+        assert sources[0]["mesh_hash"] == sources[1]["mesh_hash"]
+        assert sources[0]["artifact"] != sources[1]["artifact"]

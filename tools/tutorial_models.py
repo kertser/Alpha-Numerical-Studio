@@ -46,6 +46,21 @@ TUTORIALS = {
          "Set sensorOffset to 0 mm in Parameters and compute on the same mesh. Compare the tip deflection and twist with the original result."),
         "offset-sensor-arm", "Intermediate", "Engineering tutorials",
     ),
+    "loaded-sensor-rail": Tutorial(
+        "Distributed loads on a sensor rail", "Beam · Section forces", "Stationary · 1D", 16,
+        "Check what a pair of opposing loads transmits through a 120 mm aluminum rail. "
+        "Only the first and last 40 mm carry applied line loads. The rail has a uniform 10 × 10 mm section.",
+        "The clamp reacts with −0.40 N axially, −0.24 N transversely and −0.0624 N·m about Z. "
+        "The unloaded span carries a constant 0.72 N in shear. The free end moves about 5.15 µm toward +Y.",
+        ("Inspect the three connected segments and the rail clamp. Check that Near-end loading and Far-end loading "
+         "are assigned to separate segments.",
+         "Build the line mesh and compute. Open Loaded beam segments in Results and export the two submitted load vectors.",
+         "Check the signs of the clamp reactions in Beam endpoints. Open Shear along the rail. "
+         "Read the shear plateau from 40 to 80 mm.",
+         "Set farSideLoad to 0 N/m in Parameters and recompute on the same mesh. Compare the two saved shear profiles. "
+         "The plateau falls to zero and the clamp's transverse reaction becomes +0.48 N."),
+        "loaded-sensor-rail", "Intermediate", "Engineering tutorials",
+    ),
     "seating-shoe": Tutorial(
         "Frictionless seating of a tapered shoe", "Solid Mechanics · Frictionless Contact", "Stationary · Planar", 16,
         "Check the force transmitted through a replaceable tapered shoe in a guided fixture. "
@@ -107,13 +122,16 @@ TUTORIALS = {
         "Separate the heat produced in a replaceable conductive pad from the heat produced at its contact "
         "with the return block. The blocks have separate meshes and illustrative constant material properties.",
         "At 3 V the 96 mm² contact releases about 0.216 W. The two blocks generate about 0.216 W in total. "
-        "Halving the peak drive reduces each power to about 0.054 W. The joint remains warm after the drive returns to zero.",
+        "Halving the peak drive reduces each power to about 0.054 W. After switch-off the joint is still warm "
+        "and its discrete storage rate is negative.",
         ("Inspect the two blocks in Geometry. In Definitions open Pad contact and read the electrical "
          "and thermal resistance per unit area.",
          "Open Contact voltage pulse in Definitions. The drive reaches 3 V at 1 s, holds until 2 s and returns to zero at 3 s.",
          "Build the mesh and solve through 4 s. In Results select 2 s and read Contact Joule heat and Bulk Joule heat.",
          "Export Contact Joule heat at 2 s and verify that the source and destination receive the assigned shares. "
-         "At 3 s check that electrical power has fallen to zero while the solid is still warmer than its clamps.",
+         "At 3 s check that electrical power has fallen to zero while the solid is still warmer than its clamps. "
+         "Open Transient heat balance. With the electrical sources off, check that the outward power equals "
+         "the magnitude of the negative storage rate. Export the heat balance CSV.",
          "Set peakDrive to 1.5 V in Parameters and recompute with the same mesh. Compare contact power and "
          "temperature rise at 2 s."),
         "pulsed-resistive-joint", "Intermediate", "Engineering tutorials",
@@ -1280,7 +1298,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
-    "vibrating-cover": "plate", "offset-sensor-arm": "axial", "tank-release": "column",
+    "vibrating-cover": "plate", "offset-sensor-arm": "axial", "loaded-sensor-rail": "axial", "tank-release": "column",
     "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial", "elastomer-bushing": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
@@ -1303,7 +1321,8 @@ TOPICS = {
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
                       "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch",
-                  "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm", "vibrating-cover"),
+                  "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm",
+                  "loaded-sensor-rail", "vibrating-cover"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1356,6 +1375,7 @@ def author(service, key):
     recipes = {
         "vibrating-cover": ("shell", .120, .048, None),
         "offset-sensor-arm": ("beam", .240, .008, None),
+        "loaded-sensor-rail": ("beam", .120, .010, None),
         "tank-release": ("spf", .320, .160, None),
         "pulse-latch": ("solid", .044, .018, .0022),
         "sleeve-pulse": ("solid", .400, .010, None),
@@ -1450,6 +1470,11 @@ def author(service, key):
             dict(name="sensorOffset", expr="15[mm]"),
         ])
         named(edit("insert", parent=geom, kind="geom.line", fields=dict(x1="armLength")), "Sensor arm axis")
+    elif key == "loaded-sensor-rail":
+        edit("parameters", rows=[dict(name="farSideLoad", expr="18[N/m]")])
+        for label, start, end in (("Near-end span", 0, 40), ("Clear span", 40, 80), ("Far-end span", 80, 120)):
+            named(edit("insert", parent=geom, kind="geom.line",
+                       fields=dict(x0=f"{start}[mm]", x1=f"{end}[mm]")), label)
     elif key == "buoyant-cavity":
         edit("parameters", rows=[
             dict(name="cavitySide", expr="20[mm]"), dict(name="referenceT", expr="300[K]"),
@@ -2185,6 +2210,14 @@ def author(service, key):
         named(assign("beam.fixed", left), "Instrument panel clamp")
         named(assign("beam.tip", right, Fx="0", Fy="-sensorLoad", Fz="0", Mx="sensorLoad*sensorOffset", My="0", Mz="0"),
               "Equivalent sensor load")
+    elif key == "loaded-sensor-rail":
+        rail = [d["number"] for d in sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])]
+        named(assign("material", rail, E="70[GPa]", nu=".27", rho="2700[kg/m^3]"), "Aluminum rail")
+        assign("beam.section", [], A="100[mm^2]", I2="833[mm^4]", I3="833[mm^4]", J="1406[mm^4]",
+               kappa="5/6", nx="0", ny="1", nz="0")
+        named(assign("beam.fixed", left), "Rail clamp")
+        named(assign("beam.line_load", rail[:1], qx="30[N/m]", qy="-12[N/m]", qz="0"), "Near-end loading")
+        named(assign("beam.line_load", rail[2:], qx="-20[N/m]", qy="farSideLoad", qz="0"), "Far-end loading")
     elif key == "cooled-coupon":
         for terminal, conductivity, label in ((coupon, "2[S/m]", "Coupon material"),
                                                (bath, "20[S/m]", "Electrolyte material")):
@@ -2769,6 +2802,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="3[mm]", hmin="1.5[mm]", hcurve="0.2")
     elif key == "offset-sensor-arm":
         assign("mesh.size", [], hmax="5[mm]", hmin="2.5[mm]", hcurve="0.2")
+    elif key == "loaded-sensor-rail":
+        assign("mesh.size", [], hmax="1[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
     elif key == "pulsed-annular-heater":

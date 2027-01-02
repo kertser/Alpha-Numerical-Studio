@@ -1453,6 +1453,15 @@ def record_resistive_joint_lesson(rows):
                               "the source heat fraction and the remaining heat after a voltage pulse. "
                               "The constant pad and return-block properties and isothermal clamps are illustrative.")
 
+
+def record_contact_heat_balance_lesson(rows):
+    for key in ("file:tools/dev_manager.py", "node:mp.jh", "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/p3d-pulsed-resistive-joint-guide.png"
+        row["limitation"] += (" The contact pulse lesson exports the signed BDF2 balance after switch-off. "
+                              "The 3 V and 1.5 V archives verify the storage and outward heat terms on the same mesh.")
+
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -2224,6 +2233,19 @@ def record_offset_sensor_arm(rows):
                                "experiments/p3d/design-review/p3d-offset-sensor-arm-guide.png")
         row["limitation"] += (" The editable sensor arm compares centered and eccentric loads on the same "
                               "line mesh. The load is reduced to an equivalent force and couple at the tip.")
+
+
+def record_sensor_rail_lesson(rows):
+    for key in ("file:tools/dev_manager.py", "node:beam.line_load", "feature:beam.line_load",
+                "node:results.datasets", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_loaded_sensor_rail"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-loaded-sensor-rail-gallery.png and "
+                               "experiments/p3d/design-review/p3d-loaded-sensor-rail-lesson-shear.png")
+        row["limitation"] += (" The editable sensor rail lesson varies one line-load component on the same mesh. "
+                              "Its 61-point guided shear profiles retain the original solution and field identities.")
 
 
 def record_cylindrical_shell(rows):
@@ -4738,6 +4760,7 @@ def inventory(main, extended, baseline):
     record_native_joule_source(ledger["rows"])
     record_pulsed_annular_heater(ledger["rows"])
     record_resistive_joint_lesson(ledger["rows"])
+    record_contact_heat_balance_lesson(ledger["rows"])
     record_maxwell_relaxation(ledger["rows"])
     record_support_reaction_history(ledger["rows"])
     record_thermal_maxwell_relaxation(ledger["rows"])
@@ -4766,6 +4789,7 @@ def inventory(main, extended, baseline):
     record_piecewise_beam(ledger["rows"])
     record_beam_segment_loads(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
+    record_sensor_rail_lesson(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     record_rectangular_shell(ledger["rows"])
     record_rectangular_shell_modes(ledger["rows"])

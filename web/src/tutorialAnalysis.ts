@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['loaded-sensor-rail', { title: 'Shear along the rail', field: 'beam_shear_2',
+    start_m: [0, 0, 0], end_m: [.12, 0, 0], count: 61 }],
   ['plastic-tensile-coupon', { title: 'Plastic strain at the gauge centre', field: 'equivalent_plastic_strain',
     history_axis: 'time', start_m: [.00125, .020, 0] }],
   ['induction-sleeve', { title: 'Sleeve temperature by frequency', field: 'temperature',
@@ -210,6 +212,7 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   const { title, field, quantity, ...location } = template
   const native = data.fields?.find((item) => item.name === field && item.association === 'point')
   if (!native || (quantity && quantity !== 'Magnitude' && !native.components.includes(quantity))) return
+  if (id === 'loaded-sensor-rail' && (native.dimension !== 1 || native.unit !== 'N' || native.axes)) return
   if (id === 'vented-source-cavity' && (native.dimension !== 2 || native.unit !== 'Pa' ||
       native.axes?.frequency_Hz === undefined)) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
