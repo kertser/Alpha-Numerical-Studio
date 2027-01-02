@@ -248,6 +248,12 @@ def particle_inputs(db, spec, result, blob, intent):
     boundaries = {node.kind for node in ph.children if node.enabled and node.meta.get("assignment")
                   and node.selection.entities}
     release = fields.release_settings(spec.release)
+    stokes = None
+    if spec.stokes is not None:
+        require(not release.get("inertia"), "stokes-motion-conflict")
+        release["inertia"], stokes = fields.stokes_motion(result.get("foam", {}), spec.stokes)
+        release["step"] = min(release["step"], release["inertia"]["relaxation_s"]/2)
+        fields.particle_budget(release)
     require("spf.outlet" in boundaries, "particle-trace-outlet")
     require(release.get("mode") != "inlet" or "spf.inlet" in boundaries, "particle-trace-inlet")
 
@@ -269,7 +275,7 @@ def particle_inputs(db, spec, result, blob, intent):
                 "particle-trace-source")
         velocities.append(dict(frame=velocity["frame"], hash=velocity["hash"],
                                **({"time_s": output["source"]["quantity"]["time_s"]} if study == "time" else {})))
-    return result, blob, model, release, velocities
+    return result, blob, model, release, velocities, stokes
 
 
 def inputs(db, spec, project):
@@ -508,18 +514,27 @@ def evaluate(spec, project, primary, reference):
     if isinstance(spec, StreamlineAnalysis):
         return streamlines.evaluate(spec, project, *primary)
     if isinstance(spec, ParticleAnalysis):
-        result, blob, model, release, velocities = primary
+        result, blob, model, release, velocities, stokes = primary
         with fields.solution_archive(blob, result["source"]) as solution:
             require(not solution.moving and solution.sdim == 3, "particle-trace-source")
-            data = fields.trace(solution, model, release)
+            if stokes is not None:
+                medium = solution.meta.get("foam", {})
+                require(solution.meta.get("backend") == "openfoam" and not medium.get("tank")
+                        and medium.get("rho") == stokes["fluid_density_kg_m3"]
+                        and medium.get("nu") == stokes["kinematic_viscosity_m2_s"], "stokes-fluid-source")
+            data = fields.trace(solution, model, release, stokes=stokes)
         method = "One-way particle tracking through the archived velocity field."
-        if result.get("foam"):
+        if stokes is not None:
+            method += " Spherical Stokes drag and buoyancy use the archived fluid density and molecular viscosity."
+        foam = result.get("foam", {})
+        if foam:
             method += " Uses the archived velocity reconstructed from the original OpenFOAM cells."
-        closure = result.get("foam", {}).get("closure")
+        closure = foam.get("closure")
         if closure not in (None, "laminar") or model.component.child("physics.spf").get("turbulence_model") == "k_epsilon":
             method += " RANS uses the mean velocity field without turbulent dispersion."
         return dict(kind="particle-trace", source=result["source"], tracking=data, method=method,
-                    velocity_frames=velocities, convergence=result.get("convergence"))
+                    velocity_frames=velocities, convergence=result.get("convergence"),
+                    stokes_supported=bool(foam.get("rho") and foam.get("nu") and not foam.get("tank")))
     if isinstance(spec, ThermalReactionAnalysis):
         return thermal.reaction_history(spec, *primary)
     if isinstance(spec, (AcousticPowerAnalysis, SectionPortAnalysis, PdeDiffusionAnalysis, SupportReactionAnalysis)):

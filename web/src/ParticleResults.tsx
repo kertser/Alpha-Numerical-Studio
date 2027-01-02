@@ -2,11 +2,12 @@ import { RecoveryChart } from './RecoveryChart'
 import type { RecoveryView } from './recovery'
 import { useEffect, useState, type RefObject } from 'react'
 import { ParticleMotion, readMotion } from './ParticleMotion'
+import { PropertyFacts } from './EngineeringForm'
 import { pathPosition, restoreParticleView, type ParticleView } from './particleView'
 import { download, explain, type Client } from './api'
 import { XYChart } from './ScientificChart'
 import { chartScale } from './fieldCatalogue'
-import type { ParticleInertia } from '../../experiments/p2/contracts'
+import type { ParticleInertia, StokesSphere } from '../../experiments/p2/contracts'
 import type { ParticlePath } from './scene'
 
 type Track = {
@@ -44,6 +45,10 @@ export type Tracking = (
   hydraulic?: { time?: number; outflow?: number; volume?: number } | null
   rtd?: Distribution
   pressure_statistics?: Distribution | null
+  stokes?: StokesSphere & {
+    fluid_density_kg_m3: number; dynamic_viscosity_Pa_s: number; kinematic_viscosity_m2_s: number
+    terminal_slip_m_s: number[]; peak_particle_reynolds: number | null; matched_samples: number; total_samples: number
+  }
 }
 
 export type ParticleControls = {
@@ -123,6 +128,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   const n = Math.min(index, track.time_s.length - 1)
   const stats = data.rtd
   const inertia = data.release?.inertia
+  const stokes = data.stokes
   const [reference, compare] = useState<Tracking | undefined>(() => {
     const cache = preferences?.referenceCache.current
     return cache?.run === run && cache.artifact === artifact ? cache.data : undefined
@@ -172,10 +178,25 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
   return (
     <section className="particle-analysis" aria-label="Particle analysis">
       {inertia && <>
-        <h4>Inertial particle · linear drag</h4>
+        <h4>{stokes ? 'Spherical Stokes drag and buoyancy' : 'Inertial particle · linear drag'}</h4>
         <p>τ = {number(inertia.relaxation_s)} s · Initial slip (m/s) {inertia.initial_slip_m_s.map(number).join(', ')}</p>
         {inertia.acceleration_m_s2 && <p>Acceleration (m/s²) {inertia.acceleration_m_s2.map(number).join(', ')}</p>}
         {inertia.wall_restitution != null && <p>Specular wall rebound · normal restitution {number(inertia.wall_restitution)}</p>}
+      </>}
+      {stokes && <>
+        <PropertyFacts rows={[
+          ['Particle diameter', number(stokes.diameter_m*1e6) + ' µm'],
+          ['Particle density', number(stokes.density_kg_m3) + ' kg/m³'],
+          ['Archived fluid density', number(stokes.fluid_density_kg_m3) + ' kg/m³'],
+          ['Archived molecular viscosity', number(stokes.dynamic_viscosity_Pa_s) + ' Pa·s'],
+          ['Terminal slip (m/s)', stokes.terminal_slip_m_s.map(number).join(', ')],
+          ['Peak sampled particle Reynolds number', stokes.peak_particle_reynolds == null ? 'Unavailable'
+            : String(number(stokes.peak_particle_reynolds))],
+          ['Velocity samples used', stokes.matched_samples + '/' + stokes.total_samples],
+        ]} />
+        {stokes.peak_particle_reynolds != null && stokes.peak_particle_reynolds >= .1 && <p>
+          The sampled particle Reynolds number reaches 0.1 or more. Review the accuracy of Stokes drag for this release.
+        </p>}
       </>}
       {stats && (
         <>

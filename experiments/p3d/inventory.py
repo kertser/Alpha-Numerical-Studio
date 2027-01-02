@@ -3368,6 +3368,24 @@ def record_particle_wall_rebound(rows):
                               "moving walls, and particle interactions remain open.")
 
 
+def record_particle_stokes_settling(rows):
+    scientific = "experiments/p3d/test_particle_dose.py::test_stokes_settling_on_archived_foundation_flow"
+    interaction = "experiments/p3d/design-review/p3d-stokes-settling-result.png"
+    for key in ("node:results.particles", "node:results.derived", "node:export.report",
+                "node:particle.outlet", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/analyses.py", "studio/engineering/fields.py", "studio/engineering/contracts.py",
+            "web/src/Dataset.tsx", "web/src/ParticleMotion.tsx", "web/src/ParticleResults.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        limitation = (row.get("limitation") or "").replace("Automatic buoyancy, ", "")
+        row["limitation"] = (limitation + " Spherical Stokes drag and buoyancy use the sealed density and molecular "
+                             "viscosity of a 3D single-phase OpenFOAM archive. The stationary control verifies "
+                             "settling, relaxation, source identities and the sampled relative Reynolds number. "
+                             "The point-particle approximation uses one-way forcing and omits added mass.").strip()
+
+
 def record_particle_replay(rows):
     for key in ("node:results.particles", "node:results.derived", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -4485,6 +4503,7 @@ def inventory(main, extended, baseline):
     record_particle_motion(ledger["rows"])
     record_particle_replay(ledger["rows"])
     record_particle_wall_rebound(ledger["rows"])
+    record_particle_stokes_settling(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])

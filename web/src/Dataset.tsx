@@ -7,11 +7,11 @@ import { fieldIdentity, magneticVector, recordChoice, sameChoice, type FieldChoi
 import { LessonPlots, prepareLesson } from './TutorialGuide'
 import { tutorialAnalyses } from './tutorialAnalysis'
 import { SpatialProbe } from './SpatialProbe'
-import { ParticleMotion, readMotion } from './ParticleMotion'
+import { ParticleMotion, readMotion, readStokesSphere } from './ParticleMotion'
 import { ParticleResults, type Tracking } from './ParticleResults'
 import { fieldTitle, type FieldSource, type ParticlePath, type NodeLocation } from './scene'
 import { useEffect, useRef, useState } from 'react'
-import type { Release } from '../../experiments/p2/contracts'
+import type { Release, StokesSphere } from '../../experiments/p2/contracts'
 import { download, explain, type Client } from './api'
 import type { AnalysisDraft } from './AnalysisWorkbench'
 
@@ -22,14 +22,18 @@ export function ParticleSetup({
   apply,
   locked,
   focus,
+  stokes,
+  stokesSupported = false,
   replay = false,
 }: {
   start?: number
   release?: Release
   dirty?: (v: boolean) => void
-  apply: (release: Release | null) => unknown
+  apply: (release: Release | null, stokes?: StokesSphere) => unknown
   locked: boolean
   focus?: boolean
+  stokes?: StokesSphere
+  stokesSupported?: boolean
   replay?: boolean
 }) {
   const [error, setError] = useState('')
@@ -40,7 +44,9 @@ export function ParticleSetup({
   const inlet = mode === 'inlet'
   const spatial = mode === 'line' || mode === 'region'
   const [draft, setDraft] = useState<Record<string, string>>({})
-  const [inertial, setInertial] = useState(!!release?.inertia)
+  const [motion, setMotion] = useState(stokes ? 'stokes' : release?.inertia ? 'linear' : 'passive')
+  const inertial = motion === 'linear'
+  const sphere = motion === 'stokes'
   function changeValue(key: string, value: string) {
     setDraft((current) => ({ ...current, [key]: value }))
     setError('')
@@ -89,6 +95,7 @@ export function ParticleSetup({
             duration: value('duration'), step: value('step'), delay: value('delay'),
             ...(inertial ? { inertia: readMotion(data) } : {}),
           }
+          const submit = (next: Release) => apply(next, sphere ? readStokesSphere(data) : undefined)
           const schedule = {
             ...tracking,
             count: value('count'),
@@ -98,7 +105,7 @@ export function ParticleSetup({
             integrate_pressure: data.has('pressure'),
           }
           if (inlet)
-            return void apply({
+            return void submit({
               mode: 'inlet',
               distribution: data.get('distribution') === 'flux' ? 'flux' : 'uniform',
               ...schedule,
@@ -110,7 +117,7 @@ export function ParticleSetup({
               return setError('Enter distinct start and end points for the release line.')
             if (mode === 'region' && first.some((x, i) => x >= last[i]))
               return setError('Each upper coordinate of the release box must exceed its lower coordinate.')
-            return void apply({
+            return void submit({
               mode,
               distribution: data.get('distribution') === 'random' ? 'random' : 'uniform',
               first,
@@ -118,7 +125,7 @@ export function ParticleSetup({
               ...schedule,
             })
           }
-          void apply({
+          void submit({
             x: value('x'),
             y: value('y'),
             z: value('z'),
@@ -128,15 +135,17 @@ export function ParticleSetup({
       >
         <fieldset className="engineering-form" disabled={locked}>
           <EngineeringField label="Motion">
-            <select value={inertial ? 'linear' : 'passive'} onChange={e => {
-              setInertial(e.target.value === 'linear')
+            <select value={motion} onChange={e => {
+              setMotion(e.target.value)
               setError('')
             }}>
               <option value="passive">Passive tracer</option>
               <option value="linear">Inertial · linear drag</option>
+              {replay && (stokes || stokesSupported) && <option value="stokes">Spherical Stokes drag and buoyancy</option>}
             </select>
           </EngineeringField>
           {inertial && <ParticleMotion original={release?.inertia} draft={draft} edit={changeValue} />}
+          {sphere && <ParticleMotion sphere={{input: stokes}} draft={draft} edit={changeValue} />}
           <EngineeringField label="Release from">
             <select
               value={mode}
@@ -258,7 +267,7 @@ export function ParticleSetup({
           {particles > 0 && Number.isInteger(particles) && (
             <output aria-live="polite">
               {particles} of 64 particles
-              {Number.isFinite(estimated) && estimated > 0 && ' · ' + estimated + ' of 8192 nominal steps'}
+              {!sphere && Number.isFinite(estimated) && estimated > 0 && ' · ' + estimated + ' of 8192 nominal steps'}
             </output>
           )}
         </fieldset>
@@ -278,10 +287,12 @@ export function ParticleSetup({
   )
 }
 
-export function ParticleReleaseDialog({ release, start, apply, close }: {
+export function ParticleReleaseDialog({ release, start, stokes, stokesSupported, apply, close }: {
   release: NonNullable<Release>
   start?: number
-  apply: (release: NonNullable<Release>) => void
+  stokes?: StokesSphere
+  stokesSupported?: boolean
+  apply: (release: NonNullable<Release>, stokes?: StokesSphere) => void
   close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -295,7 +306,8 @@ export function ParticleReleaseDialog({ release, start, apply, close }: {
     <header><h2>Edit particle release</h2><button type="button" onClick={close}>Cancel</button></header>
     <div className="review-content">
       <ParticleSetup replay focus release={release} start={start} locked={false}
-        apply={next => { if (next) apply(next) }} />
+        stokes={stokes} stokesSupported={stokesSupported}
+        apply={(next, sphere) => { if (next) apply(next, sphere) }} />
     </div>
   </EngineeringDialog>
 }
@@ -875,7 +887,7 @@ export function DatasetView({
   particleStart,
 }: Address &
   Plot & {
-    data: Dataset & { foam?: { cell_hash?: string } }
+    data: Dataset & { foam?: { cell_hash?: string; rho?: number; nu?: number; tank?: unknown } }
     particleControls?: import('./ParticleResults').ParticleControls
     particlePath?: ParticlePath
     previewPath?: (path?: ParticlePath) => void
@@ -1253,10 +1265,11 @@ export function DatasetView({
       {data.trajectory && (
         <ParticleResults key={run} controls={particleControls} client={client} artifact={artifact} revision={revision} data={data.trajectory} run={run} path={particlePath} preview={previewPath} />
       )}
-      {canTrace && <ParticleSetup key={'release-' + run} replay start={particleStart} locked={false} apply={release => {
-        if (release) onAnalyze?.({ title: 'Particle release on saved flow', evaluateOnOpen: true,
-          spec: { kind: 'particle-trace', source: { run, revision, artifact }, release } })
-      }} />}
+      {canTrace && <ParticleSetup key={'release-' + run} replay start={particleStart} locked={false}
+        stokesSupported={!!(data.foam?.rho && data.foam.nu && !data.foam.tank)} apply={(release, stokes) => {
+          if (release) onAnalyze?.({ title: 'Particle release on saved flow', evaluateOnOpen: true,
+            spec: { kind: 'particle-trace', source: { run, revision, artifact }, release, stokes } })
+        }} />}
       <button
         onClick={() =>
           download(new Blob([JSON.stringify(data)], { type: 'application/json' }), run + '-dataset.json')

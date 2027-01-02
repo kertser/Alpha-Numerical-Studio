@@ -178,6 +178,11 @@ function failureText(reason: unknown) {
     'particle-trace-source': 'Use an archived 3D single-phase flow on a fixed mesh.',
     'particle-trace-inlet': 'Inlet release requires a designated inlet in the archived flow.',
     'particle-trace-outlet': 'The archived flow needs a designated outlet to classify recovered particles.',
+    'stokes-fluid-source': 'Choose a 3D single-phase OpenFOAM archive with fluid density and molecular viscosity.',
+    'stokes-motion-conflict': 'Choose either manual relaxation and acceleration or the spherical Stokes model.',
+    'stokes-parameters': 'The particle inputs produce values outside the supported numerical range.',
+    'step-limit': 'The resolved duration and step exceed 2000 nominal steps. Shorten the tracking duration or review the particle inputs.',
+    'release-budget': 'The resolved release exceeds the total tracking budget. Shorten the duration or release fewer particles.',
     'particle-release-time': 'Release all particles before the last saved velocity frame.',
     'invalid-injection': 'The release could not be placed in the archived fluid mesh.',
     'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
@@ -969,7 +974,8 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                   input.spec.kind === 'particle-trace' ? <>
                     <PropertyFacts rows={[
                       ['Release', 'mode' in input.spec.release ? input.spec.release.mode : 'Point'],
-                      ['Motion', input.spec.release.inertia ? 'Inertial · linear drag' : 'Passive'],
+                      ['Motion', input.spec.stokes ? 'Spherical Stokes drag and buoyancy'
+                        : input.spec.release.inertia ? 'Inertial · linear drag' : 'Passive'],
                       ['Tracking duration', reading(input.spec.release.duration, 's')],
                     ]}/>
                     <button type="button" onClick={() => editRelease(true)}>Edit release…</button>
@@ -1167,9 +1173,10 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
       {reportsOpen && <ProjectReports client={client} analyses={index ?? []} close={() => showReports(false)} capture={savedFigures} />}
       {editingRelease && input?.spec.kind === 'particle-trace' && <ParticleReleaseDialog
         release={input.spec.release} start={report?.kind === 'particle-trace' ? report.velocity_frames[0]?.time_s : undefined}
-        close={() => editRelease(false)} apply={release => {
+        stokes={input.spec.stokes ?? undefined} stokesSupported={report?.kind === 'particle-trace' && report.stokes_supported}
+        close={() => editRelease(false)} apply={(release, stokes) => {
           if (input.spec.kind !== 'particle-trace') return
-          const spec = { ...input.spec, release }
+          const spec = { ...input.spec, release, stokes }
           const draft = { ...input, spec, report: undefined }
           editRelease(false)
           setInput(draft)

@@ -133,6 +133,7 @@ export type ParticleAnalysisReport = {
   tracking: Tracking
   method: string
   convergence?: string
+  stokes_supported?: boolean
   velocity_frames: { frame: number; hash: string; time_s?: number }[]
 }
 
@@ -659,7 +660,9 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
     : report.kind === 'particle-trace'
     ? `<li>Run ${escape(report.source.run)} · Revision ${report.source.revision}<br>Artifact <code>${escape(report.source.artifact)}</code></li>` +
       report.velocity_frames.map(frame =>
-        `<li>Velocity frame ${frame.frame + 1}${frame.time_s == null ? '' : ` · ${frame.time_s} s`} SHA-256 <code>${escape(frame.hash)}</code></li>`).join('')
+        `<li>Velocity frame ${frame.frame + 1}${frame.time_s == null ? '' : ` · ${frame.time_s} s`} SHA-256 <code>${escape(frame.hash)}</code></li>`).join('') +
+      (report.tracking.stokes ? '<li>Stokes sphere, carrier properties and diagnostics <pre>' +
+        escape(JSON.stringify(report.tracking.stokes, null, 2)) + '</pre></li>' : '')
     : [a, b].filter((s) => s !== undefined).map((s, i) =>
     `<li>${profiles[i] ? escape(profileLabel(profiles[i])) + '<br>' : ''}${cases[i] ? escape(caseTitle(cases[i]!)) + '<br>' : ''}Run ${escape(s.run)} · Revision ${s.revision} · Frame ${s.quantity.frame}<br>` +
     `Artifact <code>${escape(s.artifact)}</code><br>Mesh <code>${escape(s.mesh_hash)}</code><br>` +
@@ -799,7 +802,8 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256',
       ...(report.stress_hash ? ['wallShearStress SHA-256', 'yPlus SHA-256'] : []), 'Query JSON'] :
       report.kind === 'particle-trace' ? ['Method', 'Run', 'Revision', 'Artifact', 'Mesh SHA-256',
-        'Archived velocity frames', 'Flow convergence', 'Release JSON'] :
+        'Archived velocity frames', 'Flow convergence', 'Release JSON',
+        ...(report.tracking.stokes ? ['Stokes sphere JSON'] : [])] :
       ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
       'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
     const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
@@ -811,7 +815,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       ...(report.stress_hash ? [report.stress_hash, report.y_plus_hash] : []), JSON.stringify(spec)] :
       report.kind === 'particle-trace' ? [method(report), report.source.run, report.source.revision, report.source.artifact,
         report.source.mesh_hash, JSON.stringify(report.velocity_frames), report.convergence,
-        JSON.stringify(report.tracking.release)] :
+        JSON.stringify(report.tracking.release), ...(report.tracking.stokes ? [JSON.stringify(report.tracking.stokes)] : [])] :
       [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
       b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
       report.kind === 'cells' ? report.cells.cell_hash : null]

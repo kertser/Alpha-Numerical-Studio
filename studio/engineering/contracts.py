@@ -1129,6 +1129,7 @@ class ParticleAnalysis(Record):
     kind: Literal["particle-trace"]
     source: AnalysisRun
     release: ParticleRelease | InletRelease | SpatialRelease
+    stokes: StokesSphere | None = None
 
 
 class StreamlineAnalysis(Record):
@@ -1227,6 +1228,14 @@ class ParticleInertia(Record):
     acceleration_m_s2: Annotated[list[Number], Field(min_length=3, max_length=3)] | None = None
     relaxation_s: Number = Field(ge=2e-9, le=1e6)
     initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]
+
+
+class StokesSphere(Record):
+    diameter_m: Number = Field(gt=0)
+    density_kg_m3: Number = Field(gt=0)
+    gravity_m_s2: Annotated[list[Number], Field(min_length=3, max_length=3)]
+    initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]
+    wall_restitution: Annotated[Number, Field(gt=0, le=1)] | None = None
 
 
 class ParticleRelease(Record):

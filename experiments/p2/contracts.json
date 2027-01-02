@@ -8544,6 +8544,17 @@
         },
         "source": {
           "$ref": "#/$defs/AnalysisRun"
+        },
+        "stokes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StokesSphere"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -12654,6 +12665,96 @@
         "quantity"
       ],
       "title": "StaticExposure",
+      "type": "object"
+    },
+    "StokesSphere": {
+      "additionalProperties": false,
+      "properties": {
+        "density_kg_m3": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "title": "Density Kg M3"
+        },
+        "diameter_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "gt": 0,
+          "title": "Diameter M"
+        },
+        "gravity_m_s2": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Gravity M S2",
+          "type": "array"
+        },
+        "initial_slip_m_s": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Initial Slip M S",
+          "type": "array"
+        },
+        "wall_restitution": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wall Restitution"
+        }
+      },
+      "required": [
+        "diameter_m",
+        "density_kg_m3",
+        "gravity_m_s2",
+        "initial_slip_m_s"
+      ],
+      "title": "StokesSphere",
       "type": "object"
     },
     "Stop": {

@@ -1481,6 +1481,19 @@ export type Kind17 = "support-reaction";
 export type Support2 = string;
 export type Kind18 = "particle-trace";
 export type Release1 = ParticleRelease | InletRelease | SpatialRelease;
+export type DensityKgM3 = number;
+export type DiameterM = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type GravityMS2 = [number | number, number | number, number | number];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type InitialSlipMS1 = [number | number, number | number, number | number];
+export type WallRestitution1 = number | null;
 export type Kind19 = "field-difference";
 export type Count6 = number;
 export type Direction1 = "both" | "forward" | "backward";
@@ -3118,6 +3131,14 @@ export interface ParticleAnalysis {
   kind: Kind18;
   release: Release1;
   source: AnalysisRun;
+  stokes?: StokesSphere | null;
+}
+export interface StokesSphere {
+  density_kg_m3: DensityKgM3;
+  diameter_m: DiameterM;
+  gravity_m_s2: GravityMS2;
+  initial_slip_m_s: InitialSlipMS1;
+  wall_restitution?: WallRestitution1;
 }
 export interface DifferenceAnalysis {
   kind: Kind19;

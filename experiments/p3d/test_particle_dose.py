@@ -12,6 +12,88 @@ from studio.engineering.contracts import Error, uid
 from studio.engineering.service import Service
 
 
+def test_stokes_settling_on_archived_foundation_flow(tmp_path):
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    path = tmp_path/"stokes-settling"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w="80[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("spf")
+        a.interface("stationary")
+        a.assign("material", [1], rho="1.2[kg/m^3]", mu="1.8e-5[Pa*s]")
+        faces = a.shape["entities"]["boundary"]
+        inlet, outlet = (next(row["number"] for row in faces if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, atol=1e-9, rtol=0)) for x in (0., .08))
+        a.assign("spf.inlet", [inlet], U0=".001[m/s]")
+        a.assign("spf.outlet", [outlet], p0="0[Pa]")
+        study = a.science()["study"]
+        a.edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0025)
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        job = run_job(a, "solve-foam", study=study)
+        original = job["result"]
+        source = {key: original["source"][key] for key in ("run", "revision", "artifact")}
+        release = dict(x=.06, y=.005, z=.008, duration=.2, step=.005, delay=0.)
+        sphere = dict(diameter_m=25e-6, density_kg_m3=1000., gravity_m_s2=[0., 0., -9.81],
+                      initial_slip_m_s=[0., 0., 0.])
+        spec = dict(kind="particle-trace", source=source, release=release, stokes=sphere)
+        with pytest.raises(Error, match="stokes-motion-conflict"):
+            a.call("evaluate-analysis", spec=dict(spec, release=dict(release, inertia=dict(
+                relaxation_s=.01, initial_slip_m_s=[0., 0., 0.]))))
+        saved = a.call("save-analysis", analysis=uid(), key=uid(), previous=0,
+                       title="Spherical particle settling", spec=spec)
+    check_saved_stokes(path, saved["analysis"], spec, original)
+
+
+def check_saved_stokes(path, analysis_id, spec, original):
+    from studio.core.particles import MeshField
+    from studio.engineering.fields import solution_archive
+
+    source = spec["source"]
+    with Service(path) as service:
+        a = Author(service)
+        analysis, = a.call("analyses")["analyses"]
+        assert analysis["analysis"] == analysis_id and analysis["spec"] == spec
+        report = a.call("evaluate-analysis", spec=analysis["spec"])
+        assert report["stokes_supported"]
+        assert report["source"]["artifact"] == source["artifact"]
+        assert [row["hash"] for row in report["velocity_frames"]] == [
+            item["hash"] for item in original["fields"] if item["name"] == "velocity"]
+        track = report["tracking"]
+        summary = track["stokes"]
+        motion = track["release"]["inertia"]
+        mu, density, diameter = 1.8e-5, 1.2, 25e-6
+        tau = 1000*diameter**2/(18*mu)
+        settling = -9.81*(1000-density)*diameter**2/(18*mu)
+        assert summary["dynamic_viscosity_Pa_s"] == pytest.approx(mu)
+        assert summary["fluid_density_kg_m3"] == density
+        assert motion["relaxation_s"] == pytest.approx(tau)
+        assert track["release"]["step"] == pytest.approx(tau/2)
+        assert summary["matched_samples"] == summary["total_samples"] == len(track["time_s"])
+        np.testing.assert_allclose(summary["terminal_slip_m_s"], [0., 0., settling], atol=1e-12)
+        assert summary["peak_particle_reynolds"] == pytest.approx(abs(settling)*diameter*density/mu, rel=.01)
+        times = np.asarray(track["time_s"])
+        positions = np.asarray(track["position_m"])
+        velocities = np.asarray(track["velocity_m_s"])
+        assert np.all(np.diff(positions[:, 0]) > 0) and .06 < positions[-1, 0] < .061
+        blob = service.artifact(dict(version=1, project=service.project, run=source["run"], artifact=source["artifact"]))
+        with solution_archive(blob, original["source"]) as solution:
+            fluid = MeshField.from_solution(solution).sample(positions, times)
+        lateral_speed = np.max(np.abs(fluid[:, 1:3]), axis=0)
+        assert np.max(lateral_speed) < 2e-5
+        # A bounded carrier cross-flow perturbs the still-fluid solution by at most its integrated displacement.
+        delta = times+tau*np.expm1(-times/tau)
+        assert np.all(np.abs(positions[:, 1]-.005) < times*lateral_speed[0]+2e-7)
+        assert np.all(np.abs(positions[:, 2]-(.008+settling*delta)) < times*lateral_speed[1]+2e-7)
+        np.testing.assert_allclose(velocities[:, 2], settling*(-np.expm1(-times/tau)),
+                                   rtol=0, atol=lateral_speed[1]+2e-5)
+        assert times[-1] == pytest.approx(.2)
+        print("Sphere settling", source["run"], "tau", tau, "drop", .008-positions[-1, 2],
+              "sampled Reynolds number", summary["peak_particle_reynolds"], flush=True)
+
+
 def test_foundation_14_particles_to_spectral_dose(tmp_path):
     if "14" not in foam.choices():
         pytest.skip("OpenFOAM Foundation 14 is not installed")

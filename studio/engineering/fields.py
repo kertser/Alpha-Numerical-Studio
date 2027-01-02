@@ -526,11 +526,7 @@ def release_settings(release):
     settings = release.model_dump(exclude_none=True)
     if inertia := settings.get("inertia"):
         require(settings["step"] <= .5 * inertia["relaxation_s"], "particle-relaxation-step")
-    ratio = settings["duration"]/settings["step"]
-    require(ratio <= 2000, "step-limit")
-    if "mode" in settings:
-        total = settings["count"] * settings["pulses"]
-        require(total <= 64 and ratio <= 8192//total, "release-budget")
+    particle_budget(settings)
     if settings.get("mode") == "line":
         require(settings["first"] != settings["last"], "particle-release-segment")
     if settings.get("mode") == "region":
@@ -539,7 +535,32 @@ def release_settings(release):
     return settings
 
 
-def trace(sol, model, release, cancel=lambda: False):
+def particle_budget(settings):
+    ratio = settings["duration"]/settings["step"]
+    require(ratio <= 2000, "step-limit")
+    if "mode" in settings:
+        total = settings["count"] * settings["pulses"]
+        require(total <= 64 and ratio <= 8192//total, "release-budget")
+
+
+def stokes_motion(foam, sphere):
+    density, nu = foam.get("rho"), foam.get("nu")
+    require(not foam.get("tank") and isinstance(density, (int, float)) and isinstance(nu, (int, float))
+            and np.isfinite([density, nu]).all() and density > 0 and nu > 0, "stokes-fluid-source")
+    diameter, solid_density = float(sphere.diameter_m), float(sphere.density_kg_m3)
+    mu = density*nu
+    tau = solid_density*diameter*diameter/(18*mu)
+    acceleration = np.asarray(sphere.gravity_m_s2, dtype=float)*(1-density/solid_density)
+    require(2e-9 <= tau <= 1e6 and np.isfinite(acceleration*tau).all(), "stokes-parameters")
+    inertia = dict(relaxation_s=tau, acceleration_m_s2=acceleration.tolist(), initial_slip_m_s=sphere.initial_slip_m_s)
+    if sphere.wall_restitution is not None:
+        inertia["wall_restitution"] = sphere.wall_restitution
+    summary = dict(sphere.model_dump(exclude_none=True), fluid_density_kg_m3=density, dynamic_viscosity_Pa_s=mu,
+                   kinematic_viscosity_m2_s=nu, terminal_slip_m_s=(acceleration*tau).tolist())
+    return inertia, summary
+
+
+def trace(sol, model, release, cancel=lambda: False, *, stokes=None):
     from studio.core import particles
     from studio.core.study_runner import StudyCancelled
     scalars = {"pressure": "p"} if release.get("integrate_pressure") else {}
@@ -596,6 +617,18 @@ def trace(sol, model, release, cancel=lambda: False):
     data = dict(version=1, association="particle", frame="Cartesian", release=release,
                 method="linear drag RK3(2)" if inertia else "passive RK3(2)",
                 rtd=result.statistics(), hydraulic=result.metadata["hydraulic_residence"])
+    if stokes is not None:
+        positions = np.concatenate([track.position for track in result.trajectories])
+        times = np.concatenate([track.time for track in result.trajectories])
+        velocity = np.concatenate([track.velocity for track in result.trajectories])
+        fluid = field.sample(positions, times)
+        valid = np.isfinite(fluid[:, :3]).all(axis=1)
+        relative = np.linalg.norm(velocity[valid]-fluid[valid, :3], axis=1)
+        factor = stokes["diameter_m"]/stokes["kinematic_viscosity_m2_s"]
+        peak = float(relative.max()*factor) if len(relative) else None
+        require(peak is None or np.isfinite(peak), "stokes-parameters")
+        data.update(method="Stokes drag and buoyancy RK3(2)", stokes=dict(stokes, peak_particle_reynolds=peak,
+                    matched_samples=int(valid.sum()), total_samples=len(times)))
     if mode == "point":
         return dict(data, **history(result.trajectories[0]))
     return dict(data, tracks=[history(p) for p in result.trajectories],
