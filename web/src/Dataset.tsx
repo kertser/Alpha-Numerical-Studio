@@ -1023,7 +1023,8 @@ export function DatasetView({
         <div className="engineering-actions">
           {lessons.map(lesson => {
             const draft = prepareLesson(lesson)
-            const label = (lesson.spec.kind === 'integral' ? 'Tutorial analysis' : 'Tutorial plot') + ' · ' + lesson.title
+            const label = (lesson.spec.kind === 'integral' || lesson.spec.kind === 'particle-trace'
+              ? 'Tutorial analysis' : 'Tutorial plot') + ' · ' + lesson.title
             return <button key={lesson.title} type="button" aria-label={label}
               title={draft.evaluateOnOpen ? label : label + (lesson.spec.kind === 'integral' && lesson.spec.magnetic_force
                 ? ' · Choose bodies' : ' · Choose boundaries')}

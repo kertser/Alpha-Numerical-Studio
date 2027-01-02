@@ -3552,6 +3552,22 @@ def record_particle_schiller_naumann(rows):
                               "and finite-size particle collision remain open.")
 
 
+def record_settling_duct_lesson(rows):
+    scientific = "experiments/p3d/test_particle_dose.py::test_stokes_settling_on_archived_foundation_flow"
+    for key in ("file:tools/dev_manager.py", "node:physics.spf", "node:results.particles", "register:O6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        evidence = row.get("scientific") or ""
+        row["scientific"] = evidence if scientific in evidence else " and ".join(filter(None, (evidence, scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-settling-duct-gallery.png",
+            "experiments/p3d/design-review/p3d-settling-duct-lesson-result.png")))
+        row["limitation"] += (" The editable sampling duct lesson replays Stokes and Schiller–Naumann droplet "
+                              "settling on the same Foundation velocity archive and includes an exercise "
+                              "with smaller particles at low slip Reynolds number.")
+
+
 def record_particle_replay(rows):
     for key in ("node:results.particles", "node:results.derived", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -4671,6 +4687,7 @@ def inventory(main, extended, baseline):
     record_particle_wall_rebound(ledger["rows"])
     record_particle_stokes_settling(ledger["rows"])
     record_particle_schiller_naumann(ledger["rows"])
+    record_settling_duct_lesson(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])

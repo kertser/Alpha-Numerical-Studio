@@ -13,24 +13,15 @@ from studio.engineering.service import Service
 
 
 def test_stokes_settling_on_archived_foundation_flow(tmp_path):
+    from tools.tutorial_models import author
+
     if "14" not in foam.choices():
         pytest.skip("OpenFOAM Foundation 14 is not installed")
     path = tmp_path/"stokes-settling"
     with Service.blank(path) as service:
+        author(service, "settling-duct")
         a = Author(service)
-        a.edit("component", dimension="3D")
-        a.insert("block", w="80[mm]", d="10[mm]", h="10[mm]")
-        a.prepare()
-        a.interface("spf")
-        a.interface("stationary")
-        a.assign("material", [1], rho="1.2[kg/m^3]", mu="1.8e-5[Pa*s]")
-        faces = a.shape["entities"]["boundary"]
-        inlet, outlet = (next(row["number"] for row in faces if np.allclose(
-            [row["bounds"][0], row["bounds"][3]], x, atol=1e-9, rtol=0)) for x in (0., .08))
-        a.assign("spf.inlet", [inlet], U0=".001[m/s]")
-        a.assign("spf.outlet", [outlet], p0="0[Pa]")
         study = a.science()["study"]
-        a.edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0025)
         assert not a.science()["diagnostics"], a.science()["diagnostics"]
         job = run_job(a, "solve-foam", study=study)
         original = job["result"]
@@ -134,6 +125,12 @@ def check_schiller_naumann(path, original_spec, original):
         expected_drop = vertical_speed/2*((u*dt_du) @ weights)
         np.testing.assert_allclose(time, expected_time, atol=1e-5, rtol=0)
         np.testing.assert_allclose(.008-height, expected_drop, atol=4e-7, rtol=0)
+        linear = a.call("evaluate-analysis", spec=dict(spec, stokes=dict(original_spec["stokes"],
+                    diameter_m=diameter)))["tracking"]
+        duration = spec["release"]["duration"]
+        linear_drop = acceleration*tau*(duration+tau*np.expm1(-duration/tau))
+        assert .008-linear["position_m"][-1][2] == pytest.approx(linear_drop, abs=4e-7)
+        assert (.008-height[-1]) < linear_drop - 80e-6
 
         # Start above the correlation's transition and compare with quadratic deceleration over that branch.
         fast = dict(spec, release=dict(spec["release"], duration=50e-6, step=2e-6),

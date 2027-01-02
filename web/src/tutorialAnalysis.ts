@@ -103,9 +103,22 @@ const templates = new Map<string, Template>([
 // The lesson provides editable coordinates only. Source identity, component
 // availability and checksums always come from the selected archived dataset.
 export function tutorialAnalysis(id: string, data: Dataset & {
-  foam?: { cell_hash?: string; wall?: WallReport }
+  foam?: { cell_hash?: string; wall?: WallReport; rho?: number; nu?: number; tank?: unknown }
 }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'settling-duct' && !historyAxis) {
+    const foam = data.foam
+    const velocity = data.fields?.find(field => field.name === 'velocity' && field.association === 'point' &&
+      field.dimension === 3 && field.unit === 'm/s' && !field.axes)
+    if (!foam?.rho || !foam.nu || foam.tank || !velocity) return
+    return {
+      title: 'Droplet settling with Stokes drag',
+      spec: { kind: 'particle-trace', source: { run, artifact, revision },
+        release: { x: .060, y: .005, z: .008, duration: .035, step: .00025 },
+        stokes: { diameter_m: .00025, density_kg_m3: 1000, gravity_m_s2: [0, 0, -9.81],
+          initial_slip_m_s: [0, 0, 0] } },
+    }
+  }
   if (id === 'vibrating-cover' && historyAxis === 'frequency') {
     const field = data.fields?.find(f => f.name === 'shell_displacement_phasor' && f.association === 'point' &&
       f.dimension === 2 && f.unit === 'm' && f.axes?.frequency_Hz && f.components.includes('Re z'))
@@ -245,6 +258,10 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
   const main = tutorialAnalysis(...args)
   if (!main) return []
   const { spec } = main
+  if (args[0] === 'settling-duct' && spec.kind === 'particle-trace' && spec.stokes) {
+    return [main, { title: 'Droplet settling with Schiller–Naumann drag',
+      spec: { ...spec, stokes: { ...spec.stokes, drag_model: 'schiller-naumann' } } }]
+  }
   if (args[0] === 'lined-silencer' && spec.kind === 'profile' && args[5] === 'frequency') {
     const data = args[1]
     const field = data.fields?.find(f => f.name === 'active_intensity' && f.unit === 'W/m^2' &&

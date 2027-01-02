@@ -785,6 +785,19 @@ TUTORIALS = {
          "before interpreting differences in particle paths."),
         "cyclone", "Advanced", "Engineering tutorials",
     ),
+    "settling-duct": Tutorial(
+        "Gravitational settling in a sampling duct", "Laminar Flow and Particle Tracking", "Stationary · OpenFOAM 14", 15,
+        "Compare two drag laws for a spherical 250 µm water droplet on one saved laminar air flow. "
+        "Air flows along +X and gravity acts along −Z. The short tracking interval keeps the droplet inside the duct.",
+        "After 35 ms the droplet settles about 5.654 mm with Stokes drag and 5.560 mm with Schiller–Naumann drag. "
+        "The second calculation reaches a particle Reynolds number near 5.07. The particle diameter is fixed throughout each trace.",
+        ("Check the 80 × 10 × 10 mm air duct, the 1 mm/s inlet and the zero-pressure outlet. Compute with OpenFOAM Foundation 14.",
+         "In Results open Droplet settling with Stokes drag. The release starts at X = 60 mm, Y = 5 mm and Z = 8 mm with zero slip.",
+         "Return to the same Results dataset and open Droplet settling with Schiller–Naumann drag. Compare the last Z coordinate and peak particle Reynolds number.",
+         "Save both analyses or export their tables. In Edit release, set the diameter to 25 µm, the duration to 0.2 s and the maximum step to 0.005 s. "
+         "Compare the two predictions again. The smaller sphere stays within the low-Reynolds-number range of Stokes drag."),
+        "column", "Intermediate", "Engineering tutorials",
+    ),
     "gapped-core": Tutorial(
         "Gapped magnetic core", "Magnetic Fields and Electrical Circuit", "Frequency domain", 20,
         "Estimate how a 2 mm gap affects the impedance of a 60-turn winding in a split yoke. A 1 V "
@@ -1305,7 +1318,8 @@ BENCHMARK = {
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
-    "splitter": "column", "cyclone": "column", "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
+    "splitter": "column", "cyclone": "column", "settling-duct": "column",
+    "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
@@ -1324,8 +1338,8 @@ TOPICS = {
                   "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm",
                   "loaded-sensor-rail", "vibrating-cover"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
-    "Particles": ("offset-bend", "flow-cell", "cyclone"),
+                   "flow-cell", "cyclone", "settling-duct", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
+    "Particles": ("offset-bend", "flow-cell", "cyclone", "settling-duct"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint"),
@@ -1410,6 +1424,7 @@ def author(service, key):
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "cyclone": ("spf", .044, .020, .052),
+        "settling-duct": ("spf", .080, .010, .010),
         "gapped-core": ("mf", .1, .1, None),
         "drive-shaft": ("pde", .024, .024, None),
         "flow-cell": ("spf", .04, .02, .006),
@@ -2456,6 +2471,11 @@ def author(service, key):
                                              count=9, distribution="uniform", pulses=1, seed=0, period=1,
                                              duration=3, step=.004,
                                              inertia=dict(relaxation_s=.01, initial_slip_m_s=[0., 0., 0.])))
+    elif key == "settling-duct":
+        named(assign("material", [1], rho="1.2[kg/m^3]", mu="1.8e-5[Pa*s]"), "Air at constant density")
+        named(assign("spf.inlet", left, U0="1[mm/s]"), "Duct inlet")
+        named(assign("spf.outlet", right, p0="0[Pa]"), "Duct outlet")
+        edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.0025)
     elif key == "offset-bend":
         assign("material", [1], rho="1.2", mu="1.8e-5[Pa*s]")
         assign("spf.inlet", left, U0="10[mm/s]")
@@ -2832,7 +2852,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif key == "gel-cassette":
         assign("mesh.size", [], hmax="0.25[mm]", hmin="0.125[mm]", hcurve="0.2")
-    elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release"):
+    elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release", "settling-duct"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "tracer-conversion": .0015, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
                 "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
