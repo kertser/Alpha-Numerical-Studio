@@ -22,7 +22,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AcousticPowerAnalysis, AnalysisField, AnalysisRun, CellAnalysis, DifferenceAnalysis, IntegralAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisField, AnalysisRun, CellAnalysis, DifferenceAnalysis, IntegralAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis, WallAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -56,7 +56,7 @@ type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'fie
   CellDraft | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & SavedView & { spec: DraftSpec }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
-type CellTarget = { source: AnalysisRun; frames: { frame: number | null; time_s: number | null }[]; case?: SweepCase }
+type ArchivedTarget = { source: AnalysisRun; frames: { frame: number | null; time_s: number | null }[]; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
@@ -291,11 +291,11 @@ function ReuseNodalExpressions({ client, spec, copy }: {
 type Vertex = ProfileAnalysis['start_m']
 const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]
 
-function CellAnalysisDatasetPicker({ client, spec, copy }: {
-  client: Client; spec: CellDraft; copy: (source: AnalysisRun, frame: number | null) => void
+function ArchivedDatasetPicker({ client, spec, copy }: {
+  client: Client; spec: CellDraft | WallAnalysis; copy: (source: AnalysisRun, frame: number | null) => void
 }) {
   const [visible, show] = useState(false)
-  const [targets, setTargets] = useState<CellTarget[]>([])
+  const [targets, setTargets] = useState<ArchivedTarget[]>([])
   const [before, setBefore] = useState<string | null>(null)
   const [choice, choose] = useState('')
   const [loading, wait] = useState(false)
@@ -309,8 +309,9 @@ function CellAnalysisDatasetPicker({ client, spec, copy }: {
     request.current = controller
     wait(true)
     fail('')
-    client.query<{ targets: CellTarget[]; before_run: string | null }>({ op: 'cell-analysis-sources',
-      source: spec.source, ...(older && { before_run: older }) }, controller.signal)
+    client.query<{ targets: ArchivedTarget[]; before_run: string | null }>(spec.kind === 'wall'
+      ? { op: 'wall-analysis-sources', spec, before_run: older }
+      : { op: 'cell-analysis-sources', source: spec.source, before_run: older }, controller.signal)
       .then(value => {
         if (!controller.signal.aborted) {
           setTargets(current => older ? [...current, ...value.targets] : value.targets)
@@ -327,7 +328,9 @@ function CellAnalysisDatasetPicker({ client, spec, copy }: {
     .map(sample => ({ source, ...sample, trial, id: source.run + '/' + sample.frame })))
   const selected = choices.find(entry => entry.id === choice)
   return <div className="engineering-form">
-    <EngineeringField label="Archived cell dataset" hint="The same expressions will be evaluated on the selected native cells.">
+    <EngineeringField label={spec.kind === 'wall' ? 'Archived wall dataset' : 'Archived cell dataset'}
+      hint={spec.kind === 'wall' ? 'The copy keeps the wall, quantity and reference speed on the selected native faces.'
+        : 'The same expressions will be evaluated on the selected native cells.'}>
       <select value={choice} onChange={e => choose(e.target.value)} disabled={loading || !choices.length}>
         <option value="">{loading ? 'Finding archived datasets…' : choices.length ? 'Select a dataset…' : 'No other compatible datasets found'}</option>
         {choices.map(({ id, source, trial, time_s }) => <option value={id} key={id}>
@@ -1026,12 +1029,20 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
               </fieldset>
               <fieldset className="analysis-submit" disabled={busy}>
                 {input.spec.kind === 'cells' && !input.spec.window && input.saved &&
-                  <CellAnalysisDatasetPicker client={client} spec={input.spec} copy={(source, frame) => {
+                  <ArchivedDatasetPicker key={input.spec.source.run} client={client} spec={input.spec} copy={(source, frame) => {
                     if (input.spec.kind !== 'cells' || !validated(input.spec)) return setIssue('Enter at least one valid expression.')
                     const view = input.spec.view ? { ...input.spec.view, through_cell: undefined } : undefined
                     open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
                       spec: { ...input.spec, source, frame: frame ?? undefined, view }, evaluateOnOpen: true })
                   }} />}
+                {input.spec.kind === 'wall' && input.saved &&
+                  <ArchivedDatasetPicker key={input.spec.source.run + '/' + input.spec.boundary + '/' + input.spec.quantity +
+                    '/' + input.spec.history + '/' + input.spec.reference_speed_m_s}
+                    client={client} spec={input.spec} copy={(source, frame) => {
+                      if (input.spec.kind !== 'wall') return
+                      open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
+                        spec: { ...input.spec, source, frame: frame ?? undefined }, evaluateOnOpen: true })
+                    }} />}
                 {input.spec.kind === 'integral' && input.spec.expressions && input.saved &&
                   <ReuseNodalExpressions key={input.spec.source.run + '/' + input.spec.source.frame}
                     client={client} spec={input.spec} copy={source => {

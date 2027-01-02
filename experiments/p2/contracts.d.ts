@@ -74,6 +74,7 @@ export type Command =
   | Analyses
   | AnalysisReferences
   | CellAnalysisSources
+  | WallAnalysisSources
   | EvaluateAnalysis
   | SaveAnalysis
   | RemoveAnalysis
@@ -1335,8 +1336,20 @@ export type BeforeRun1 = string | null;
 export type Op91 = "cell-analysis-sources";
 export type Project56 = string;
 export type Version57 = 1;
-export type Op92 = "evaluate-analysis";
+export type BeforeRun2 = string | null;
+export type Op92 = "wall-analysis-sources";
 export type Project57 = string;
+export type Boundary = number;
+export type Frame8 = number | null;
+export type History1 = boolean;
+export type Kind7 = "wall";
+export type Frequency = boolean;
+export type Values1 = boolean;
+export type Quantity4 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
+export type ReferenceSpeedMS = number | null;
+export type Version58 = 1;
+export type Op93 = "evaluate-analysis";
+export type Project58 = string;
 export type Spec =
   | DetectorAnalysis
   | ProfileAnalysis
@@ -1358,7 +1371,7 @@ export type Spec =
   | SectionPortAnalysis
   | PdeDiffusionAnalysis;
 export type Detector2 = number;
-export type Kind7 = "detector";
+export type Kind8 = "detector";
 export type ProfileSource = string;
 export type Response = "transmission" | "responsivity" | "quantum_efficiency";
 export type Spectrum = string;
@@ -1383,13 +1396,11 @@ export type Normalization = "peak" | "axis" | "pressure";
 export type EndM1 = [number | number, number | number, number | number] | null;
 export type ExteriorTag = string | null;
 export type HistoryAxis = ("time" | "frequency") | null;
-export type Kind8 = "profile";
+export type Kind9 = "profile";
 export type OverlayFrames = [number, number, ...number[]] | null;
 export type Phasor = ("amplitude" | "rms" | "phase" | "real" | "imaginary") | null;
 export type PhasorAxis = ("x" | "y" | "z" | "xx" | "yy" | "zz" | "xy" | "yz" | "xz") | null;
 export type PhasorView = "polar" | null;
-export type Frequency = boolean;
-export type Values1 = boolean;
 export type ProbeIndex = number | null;
 export type ProbeView = "difference" | null;
 export type ProbesM =
@@ -1411,8 +1422,8 @@ export type Threshold = number | null;
  * @maxItems 8
  */
 export type Expressions2 = [string, ...string[]];
-export type Frame8 = number | null;
-export type Kind9 = "cells";
+export type Frame9 = number | null;
+export type Kind10 = "cells";
 export type Edges1 = boolean;
 export type Index1 = number;
 export type Normal1 = 0 | 1 | 2;
@@ -1422,12 +1433,6 @@ export type ThroughCell = number | null;
 export type First1 = number;
 export type Last1 = number;
 export type Statistic = "mean" | "fluctuation";
-export type Boundary = number;
-export type Frame9 = number | null;
-export type History1 = boolean;
-export type Kind10 = "wall";
-export type Quantity4 = "shear" | "y_plus" | "friction_velocity" | "skin_friction";
-export type ReferenceSpeedMS = number | null;
 /**
  * @maxItems 512
  */
@@ -1537,12 +1542,12 @@ export type ReferenceTemperatureK = number | null;
 export type Boundary3 = number | null;
 export type Domain1 = number;
 export type Kind25 = "pde-diffusion";
-export type Version58 = 1;
+export type Version59 = 1;
 export type Analysis1 = string;
 export type Key18 = string;
-export type Op93 = "save-analysis";
+export type Op94 = "save-analysis";
 export type Previous3 = number;
-export type Project58 = string;
+export type Project59 = string;
 export type Spec1 =
   | DetectorAnalysis
   | ProfileAnalysis
@@ -1564,21 +1569,21 @@ export type Spec1 =
   | SectionPortAnalysis
   | PdeDiffusionAnalysis;
 export type Title1 = string;
-export type Version59 = 1;
+export type Version60 = 1;
 export type Analysis2 = string;
 export type Key19 = string;
-export type Op94 = "remove-analysis";
+export type Op95 = "remove-analysis";
 export type Previous4 = number;
-export type Project59 = string;
-export type Version60 = 1;
-export type Op95 = "project-reports";
 export type Project60 = string;
-export type Report = string | null;
 export type Version61 = 1;
-export type Key20 = string;
-export type Op96 = "save-project-report";
-export type Previous5 = number;
+export type Op96 = "project-reports";
 export type Project61 = string;
+export type Report = string | null;
+export type Version62 = 1;
+export type Key20 = string;
+export type Op97 = "save-project-report";
+export type Previous5 = number;
+export type Project62 = string;
 export type Report1 = string;
 /**
  * @minItems 1
@@ -1586,44 +1591,44 @@ export type Report1 = string;
  */
 export type Sections = [ReportSection | ProjectPlotReference, ...(ReportSection | ProjectPlotReference)[]];
 export type Analysis3 = string;
-export type Version62 = number;
+export type Version63 = number;
 export type Title2 = string;
-export type Version63 = 1;
-export type Key21 = string;
-export type Op97 = "remove-project-report";
-export type Previous6 = number;
-export type Project62 = string;
-export type Report2 = string;
 export type Version64 = 1;
-export type Artifact15 = string;
-export type Op98 = "passive-reference";
+export type Key21 = string;
+export type Op98 = "remove-project-report";
+export type Previous6 = number;
 export type Project63 = string;
+export type Report2 = string;
+export type Version65 = 1;
+export type Artifact15 = string;
+export type Op99 = "passive-reference";
+export type Project64 = string;
 export type Revision13 = number;
 export type Run21 = string;
-export type Version65 = 1;
+export type Version66 = 1;
 export type Artifact16 = string;
-export type Op99 = "inertial-reference";
-export type Project64 = string;
+export type Op100 = "inertial-reference";
+export type Project65 = string;
 export type Revision14 = number;
 export type Run22 = string;
-export type Version66 = 1;
+export type Version67 = 1;
 export type Artifact17 = string;
-export type Op100 = "mechanical-contact-profile";
+export type Op101 = "mechanical-contact-profile";
 export type Pair = string;
-export type Project65 = string;
+export type Project66 = string;
 export type Revision15 = number;
 export type Run23 = string;
-export type Version67 = 1;
-export type Artifact19 = string;
-export type Project66 = string;
-export type Run24 = string;
 export type Version68 = 1;
+export type Artifact19 = string;
+export type Project67 = string;
+export type Run24 = string;
+export type Version69 = 1;
 export type Kind26 = string;
 export type Producer = "owner" | "worker" | "agent";
-export type Project67 = string;
+export type Project68 = string;
 export type Seq = number;
 export type Time = number;
-export type Version69 = 1;
+export type Version70 = 1;
 export type Caption = string;
 export type Interpolation = "none";
 export type Scale2 = "linear";
@@ -1644,7 +1649,7 @@ export type Attempt5 = string;
 export type FieldHash = string;
 export type InputHash = string;
 export type MeshHash = string;
-export type Project68 = string;
+export type Project69 = string;
 export type Association1 = "point";
 export type Components = 1;
 export type Configuration = "undeformed";
@@ -1678,7 +1683,7 @@ export type CanUndo = boolean;
 export type Capability = "cad-v1";
 export type Historical = boolean | null;
 export type Hash = string;
-export type Project69 = string;
+export type Project70 = string;
 export type Revision18 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
@@ -1703,7 +1708,7 @@ export type Level4 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Prefix = string;
 export type Build7 = string;
 export type Component4 = string;
-export type Project70 = string;
+export type Project71 = string;
 export type Revision19 = number;
 export type Target2 = string;
 export type Topology1 = string;
@@ -1719,7 +1724,7 @@ export type Si = number;
 export type Symbols = string[];
 export type Unit4 = string;
 export type Parameters1 = CadParameter[];
-export type Project71 = string;
+export type Project72 = string;
 export type Revision20 = number;
 export type Entities2 = CadEntity[];
 export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
@@ -1754,7 +1759,7 @@ export type Key22 = string;
 export type Source1 = number[];
 export type Pairs = CadAssemblyPair[];
 export type Prefix1 = string;
-export type Project72 = string;
+export type Project73 = string;
 export type Revision21 = number;
 export type Scale3 = number;
 export type Target3 = string;
@@ -1807,7 +1812,7 @@ export type Regions = number[];
 export type Study21 = string;
 export type TransferFrom = string | null;
 export type Unit9 = string;
-export type Version70 = 1;
+export type Version71 = 1;
 export type Component7 = string;
 export type Edges2 = string | null;
 export type Elements = number;
@@ -1825,7 +1830,7 @@ export type PreviousMesh = string | null;
 export type Regions1 = number[];
 export type TimeS4 = number | null;
 export type Unit10 = string;
-export type Version71 = 1;
+export type Version72 = 1;
 
 export interface History {
   op: Op;
@@ -2960,15 +2965,36 @@ export interface CellAnalysisSources {
   source: AnalysisRun;
   version: Version57;
 }
-export interface EvaluateAnalysis {
+export interface WallAnalysisSources {
+  before_run?: BeforeRun2;
   op: Op92;
   project: Project57;
-  spec: Spec;
+  spec: WallAnalysis;
   version: Version58;
+}
+export interface WallAnalysis {
+  boundary: Boundary;
+  frame?: Frame8;
+  history?: History1;
+  kind: Kind7;
+  plot_scale?: ProfilePlotScale | null;
+  quantity: Quantity4;
+  reference_speed_m_s?: ReferenceSpeedMS;
+  source: AnalysisRun;
+}
+export interface ProfilePlotScale {
+  frequency?: Frequency;
+  values?: Values1;
+}
+export interface EvaluateAnalysis {
+  op: Op93;
+  project: Project58;
+  spec: Spec;
+  version: Version59;
 }
 export interface DetectorAnalysis {
   detector: Detector2;
-  kind: Kind7;
+  kind: Kind8;
   profile_source: ProfileSource;
   response: Response;
   source: AnalysisRun;
@@ -2984,7 +3010,7 @@ export interface ProfileAnalysis {
   end_m?: EndM1;
   exterior_tag?: ExteriorTag;
   history_axis?: HistoryAxis;
-  kind: Kind8;
+  kind: Kind9;
   overlay_frames?: OverlayFrames;
   phasor?: Phasor;
   phasor_axis?: PhasorAxis;
@@ -3019,15 +3045,11 @@ export interface Directivity {
   log_frequency?: LogFrequency;
   normalization: Normalization;
 }
-export interface ProfilePlotScale {
-  frequency?: Frequency;
-  values?: Values1;
-}
 export interface CellAnalysis {
   distribution?: CellDistribution | null;
   expressions: Expressions2;
-  frame?: Frame8;
-  kind: Kind9;
+  frame?: Frame9;
+  kind: Kind10;
   source: AnalysisRun;
   view?: CellView | null;
   window?: TemporalWindow | null;
@@ -3049,16 +3071,6 @@ export interface TemporalWindow {
   first: First1;
   last: Last1;
   statistic: Statistic;
-}
-export interface WallAnalysis {
-  boundary: Boundary;
-  frame?: Frame9;
-  history?: History1;
-  kind: Kind10;
-  plot_scale?: ProfilePlotScale | null;
-  quantity: Quantity4;
-  reference_speed_m_s?: ReferenceSpeedMS;
-  source: AnalysisRun;
 }
 export interface IntegralAnalysis {
   entities: Entities;
@@ -3197,89 +3209,89 @@ export interface PdeDiffusionAnalysis {
 export interface SaveAnalysis {
   analysis: Analysis1;
   key: Key18;
-  op: Op93;
+  op: Op94;
   previous: Previous3;
-  project: Project58;
+  project: Project59;
   spec: Spec1;
   title: Title1;
-  version: Version59;
+  version: Version60;
 }
 export interface RemoveAnalysis {
   analysis: Analysis2;
   key: Key19;
-  op: Op94;
+  op: Op95;
   previous: Previous4;
-  project: Project59;
-  version: Version60;
+  project: Project60;
+  version: Version61;
 }
 export interface ProjectReports {
-  op: Op95;
-  project: Project60;
+  op: Op96;
+  project: Project61;
   report?: Report;
-  version: Version61;
+  version: Version62;
 }
 export interface SaveProjectReport {
   key: Key20;
-  op: Op96;
+  op: Op97;
   previous: Previous5;
-  project: Project61;
+  project: Project62;
   report: Report1;
   sections: Sections;
   title: Title2;
-  version: Version63;
+  version: Version64;
 }
 export interface ReportSection {
   analysis: Analysis3;
-  version: Version62;
+  version: Version63;
 }
 export interface RemoveProjectReport {
   key: Key21;
-  op: Op97;
+  op: Op98;
   previous: Previous6;
-  project: Project62;
+  project: Project63;
   report: Report2;
-  version: Version64;
+  version: Version65;
 }
 export interface PassiveReference {
   artifact: Artifact15;
-  op: Op98;
-  project: Project63;
+  op: Op99;
+  project: Project64;
   revision: Revision13;
   run: Run21;
-  version: Version65;
+  version: Version66;
 }
 export interface InertialReference {
   artifact: Artifact16;
   inertia: ParticleInertia;
-  op: Op99;
-  project: Project64;
+  op: Op100;
+  project: Project65;
   revision: Revision14;
   run: Run22;
-  version: Version66;
+  version: Version67;
 }
 export interface MechanicalContactProfile {
   artifact: Artifact17;
-  op: Op100;
+  op: Op101;
   pair: Pair;
-  project: Project65;
+  project: Project66;
   revision: Revision15;
   run: Run23;
-  version: Version67;
+  version: Version68;
 }
 export interface Artifact18 {
   artifact: Artifact19;
-  project: Project66;
+  project: Project67;
   run: Run24;
-  version: Version68;
+  version: Version69;
 }
 export interface Event {
   data: Data;
   kind: Kind26;
   producer: Producer;
-  project: Project67;
+  project: Project68;
   seq: Seq;
   time: Time;
-  version: Version69;
+  version: Version70;
 }
 export interface Data {
   [k: string]: unknown;
@@ -3337,7 +3349,7 @@ export interface Source {
   field_hash: FieldHash;
   input_hash: InputHash;
   mesh_hash: MeshHash;
-  project: Project68;
+  project: Project69;
   quantity: Quantity10;
   revision: Revision17;
   run: Run25;
@@ -3395,13 +3407,13 @@ export interface CadSnapshot {
   model_hash: ModelHash;
   nodes: Nodes1;
   parameters: Parameters1;
-  project: Project71;
+  project: Project72;
   revision: Revision20;
   selections: Selections1;
 }
 export interface Lineage {
   hash: Hash;
-  project: Project69;
+  project: Project70;
   revision: Revision18;
 }
 export interface CadNode {
@@ -3443,7 +3455,7 @@ export interface CadEntity {
 export interface CadSource {
   build: Build7;
   component: Component4;
-  project: Project70;
+  project: Project71;
   revision: Revision19;
   target: Target2;
   topology: Topology1;
@@ -3481,7 +3493,7 @@ export interface CadBuild {
   packet: Packet;
   pairs?: Pairs;
   prefix: Prefix1;
-  project: Project72;
+  project: Project73;
   revision: Revision21;
   scale: Scale3;
   smooth?: Smooth;
@@ -3605,7 +3617,7 @@ export interface NativeField {
   study: Study21;
   transfer_from?: TransferFrom;
   unit: Unit9;
-  version: Version70;
+  version: Version71;
 }
 /**
  * Optional identities absent from the single stationary frame.
@@ -3638,5 +3650,5 @@ export interface MeshTopology {
   regions: Regions1;
   time_s?: TimeS4;
   unit: Unit10;
-  version: Version71;
+  version: Version72;
 }

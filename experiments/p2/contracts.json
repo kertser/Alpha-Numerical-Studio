@@ -2910,7 +2910,8 @@
           "sweep-review": "#/$defs/SweepReview",
           "trace-rays": "#/$defs/TraceRays",
           "undo": "#/$defs/Undo",
-          "upload": "#/$defs/Upload"
+          "upload": "#/$defs/Upload",
+          "wall-analysis-sources": "#/$defs/WallAnalysisSources"
         },
         "propertyName": "op"
       },
@@ -3082,6 +3083,9 @@
         },
         {
           "$ref": "#/$defs/CellAnalysisSources"
+        },
+        {
+          "$ref": "#/$defs/WallAnalysisSources"
         },
         {
           "$ref": "#/$defs/EvaluateAnalysis"
@@ -13838,6 +13842,50 @@
         "quantity"
       ],
       "title": "WallAnalysis",
+      "type": "object"
+    },
+    "WallAnalysisSources": {
+      "additionalProperties": false,
+      "properties": {
+        "before_run": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before Run"
+        },
+        "op": {
+          "const": "wall-analysis-sources",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "spec": {
+          "$ref": "#/$defs/WallAnalysis"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "spec"
+      ],
+      "title": "WallAnalysisSources",
       "type": "object"
     },
     "WindowIllumination": {

@@ -239,6 +239,50 @@ def cell_analysis_sources(db, cmd):
     return dict(targets=targets, before_run=page[15]["run"] if len(page) > 16 else None)
 
 
+def wall_analysis_sources(db, cmd):
+    from .wall_results import selected_wall
+
+    spec = cmd.spec
+    result, _, intent = verified_run(db, spec.source, cmd.project)
+    wall, _ = selected_wall(spec, result)
+    topology, component = intent.get("topology"), intent.get("component")
+    require(topology and component, "wall-source-unavailable")
+    page = db.execute("""SELECT run,rev,result,intent FROM jobs
+        WHERE status='completed' AND op='solve' AND json_extract(intent,'$.study')=?
+        AND json_extract(intent,'$.topology')=? AND json_extract(intent,'$.component')=?
+        AND json_extract(result,'$.foam.wall.status')='available'
+        AND (? IS NULL OR rowid < (SELECT rowid FROM jobs WHERE run=?))
+        ORDER BY rowid DESC LIMIT 17""",
+                      (intent["study"], topology, component, cmd.before_run, cmd.before_run)).fetchall()
+    targets = []
+    target_selection = spec.model_copy(update={"frame": None})
+    for row in page[:16]:
+        candidate, submitted = decode(row["result"]), decode(row["intent"])
+        source = candidate.get("source", {})
+        if (source.get("project"), source.get("run"), source.get("revision")) != (cmd.project, row["run"], row["rev"]):
+            continue
+        quantity = source["quantity"]
+        if quantity["study"] != result["source"]["quantity"]["study"]:
+            continue
+        try:
+            other_wall, _ = selected_wall(target_selection, candidate)
+        except Error:
+            continue
+        if other_wall["measure_unit"] != wall["measure_unit"]:
+            continue
+        frames = [dict(frame=None, time_s=quantity.get("time_s"))]
+        if not spec.history and quantity["study"] == "time":
+            frames = [dict(frame=frame, time_s=time) for frame, time in sorted(
+                (item["frame"], item["time_s"]) for item in other_wall.get("frames", ()))]
+            if not frames or frames[-1]["frame"] != quantity["frame"]:
+                frames.append(dict(frame=None, time_s=quantity["time_s"]))
+        target = dict(source={key: source[key] for key in ("run", "revision", "artifact")}, frames=frames)
+        if submitted.get("sweep") and "index" in submitted["sweep"]:
+            target["case"] = submitted["sweep"]
+        targets.append(target)
+    return dict(targets=targets, before_run=page[15]["run"] if len(page) > 16 else None)
+
+
 def particle_inputs(db, spec, result, blob, intent):
     _, state = load(db, spec.source.revision)
     require(not intent.get("sweep") and intent["input_hash"] == digest(state), "particle-trace-source")

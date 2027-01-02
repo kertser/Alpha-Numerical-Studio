@@ -2911,7 +2911,8 @@
             "sweep-review": "#/components/schemas/SweepReview",
             "trace-rays": "#/components/schemas/TraceRays",
             "undo": "#/components/schemas/Undo",
-            "upload": "#/components/schemas/Upload"
+            "upload": "#/components/schemas/Upload",
+            "wall-analysis-sources": "#/components/schemas/WallAnalysisSources"
           },
           "propertyName": "op"
         },
@@ -3083,6 +3084,9 @@
           },
           {
             "$ref": "#/components/schemas/CellAnalysisSources"
+          },
+          {
+            "$ref": "#/components/schemas/WallAnalysisSources"
           },
           {
             "$ref": "#/components/schemas/EvaluateAnalysis"
@@ -13839,6 +13843,50 @@
           "quantity"
         ],
         "title": "WallAnalysis",
+        "type": "object"
+      },
+      "WallAnalysisSources": {
+        "additionalProperties": false,
+        "properties": {
+          "before_run": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before Run"
+          },
+          "op": {
+            "const": "wall-analysis-sources",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/WallAnalysis"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "spec"
+        ],
+        "title": "WallAnalysisSources",
         "type": "object"
       },
       "WindowIllumination": {

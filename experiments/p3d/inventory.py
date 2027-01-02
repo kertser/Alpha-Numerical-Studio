@@ -1610,6 +1610,24 @@ def record_reusable_cell_analysis(rows):
                               "the same project report. Reuse of time windows and other associations remains open.")
 
 
+def record_wall_analysis_reuse(rows):
+    scientific = "experiments/p3d/test_foam.py::test_foundation_conforming_spatial_flow_domains"
+    interaction = ("experiments/p3d/design-review/p3d-wall-reuse-stationary-result.png and "
+                   "experiments/p3d/design-review/p3d-wall-reuse-history-result.png")
+    for key in ("node:results.derived", "node:results.datasets", "node:spf.wall", "feature:spf.wall",
+                "node:export.report", "register:L4"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/analyses.py", "studio/engineering/wall_results.py", "web/src/AnalysisWorkbench.tsx"]))
+        evidence = row.get("scientific") or ""
+        row["scientific"] = evidence if scientific in evidence else " and ".join(filter(None, (evidence, scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" Saved native wall analyses can be copied to a different mesh or output with "
+                              "the same CAD topology, component and Study. The target wall and quantity "
+                              "must be available. Result histories and reports retain the target face "
+                              "digests. Cross-geometry wall matching remains open.")
+
+
 def record_wall_friction(rows):
     for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall"):
         row = rows[key]
@@ -4808,6 +4826,7 @@ def inventory(main, extended, baseline):
     record_native_wall_results(ledger["rows"])
     record_free_surface_tank(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
+    record_wall_analysis_reuse(ledger["rows"])
     record_wall_friction(ledger["rows"])
     record_sand_grain_wall(ledger["rows"])
     record_spalart_allmaras(ledger["rows"])

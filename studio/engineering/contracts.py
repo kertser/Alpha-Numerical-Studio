@@ -1166,6 +1166,12 @@ class CellAnalysisSources(Request):
     before_run: Id | None = None
 
 
+class WallAnalysisSources(Request):
+    op: Literal["wall-analysis-sources"]
+    spec: WallAnalysis
+    before_run: Id | None = None
+
+
 class EvaluateAnalysis(Request):
     op: Literal["evaluate-analysis"]
     spec: AnalysisSpec
@@ -1502,7 +1508,7 @@ COMMAND = TypeAdapter(Annotated[Union[History, Snapshot, Read, Describe, Preview
                                       Decide, Submit, Stop, ForceJob, RetryJob, Query, Evaluate, Events, ModelPreview,
                                       ModelCommit, ModelHistory, Library, CadEvaluate, Construct, CancelBuild, BuildActivity, Upload,
                                       Science, SampleFunction, MeshAsset, Compute, TraceRays, DoseInputs, ParticleDose, ExposureHistory, OpticalVolume, OpticalSpectrum, OpticalMedia, OpticalPaths, SolveFoam, SolveSweepCase, SweepResponse, SweepReview, SaveSweepRepair, ControlSweep, DisplayValue, PersonalLibrary, SaveMaterials, NativeSamples, NodalStatistics, SpatialSamples, CellEvaluation, MeshFaceRange, PlotHistory, SavePlot, ProjectPlots,
-                                      Analyses, AnalysisReferences, CellAnalysisSources, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
+                                      Analyses, AnalysisReferences, CellAnalysisSources, WallAnalysisSources, EvaluateAnalysis, SaveAnalysis, RemoveAnalysis,
                                       ProjectReports, SaveProjectReport, RemoveProjectReport, PassiveReference, InertialReference, MechanicalContactProfile],
                                 Field(discriminator="op")])
 

@@ -1120,6 +1120,16 @@ def test_foundation_conforming_spatial_flow_domains(tmp_path, version, transient
                 assert reading['coordinate'] == frame['source']['quantity']['time_s']
             with pytest.raises(Error, match='foam-domain-selection'):
                 a.call('evaluate-analysis', spec=dict(spec, domains=list(reversed(spec['domains']))))
+            wall = result['foam'].get('wall', {})
+            if wall.get('status') == 'available' and len(wall.get('frames', ())) > 1:
+                query = dict(kind='wall', source=address, boundary=wall['boundaries'][0]['boundary'], quantity='shear')
+                target, = a.call('wall-analysis-sources', spec=query)['targets']
+                assert target['source'] == address
+                assert target['frames'] == [{key: frame[key] for key in ('frame', 'time_s')} for frame in wall['frames']]
+                all_times, = a.call('wall-analysis-sources', spec=dict(query, history=True))['targets']
+                assert all_times['frames'] == [dict(frame=None, time_s=source['quantity']['time_s'])]
+                with pytest.raises(Error, match='wall-quantity-unavailable'):
+                    a.call('wall-analysis-sources', spec=dict(query, boundary=shared))
         faces_source = balance['interfaces']['face_source']
         with zipfile.ZipFile(io.BytesIO(blob)) as archived:
             raw = archived.read('work/std1/sol_0_0/'+faces_source['entry'])
