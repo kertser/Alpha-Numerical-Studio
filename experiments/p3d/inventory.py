@@ -2601,7 +2601,7 @@ def record_local_shell_sections(rows):
                       "studio/engineering/native.py", "studio/engineering/science.py", "web/src/Science.tsx"]
     limitation = (" A stationary flat shell can use connected planar domains with disjoint local thicknesses. "
                   "The native membrane control verifies continuous displacement and section compliance. "
-                  "Layered sections, dynamic local sections and per-region resultants remain open.")
+                  "Layered and dynamic local sections remain open.")
     for key in ("node:shell.local_section", "feature:shell.local_section"):
         rows[key] = dict(state="Verified bounded", ui="Shell > Local Shell Section", implementation=implementation,
                          scientific=scientific, interaction=interaction, limitation=limitation.strip())
@@ -2611,6 +2611,27 @@ def record_local_shell_sections(rows):
         row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
         row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
         row["limitation"] = (row.get("limitation") or "") + limitation
+
+
+def record_shell_region_resultants(rows):
+    scientific = "experiments/p3d/test_shell.py::test_segmented_shell_with_distinct_thickness"
+    interaction = "experiments/p3d/design-review/p3d-shell-regional-resultants.png"
+    implementation = ["studio/engineering/shell.py", "studio/engineering/native.py", "web/src/Science.tsx"]
+    for key in ("node:shell.local_section", "feature:shell.local_section", "node:physics.shell",
+                "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        if scientific not in (row.get("scientific") or ""):
+            row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        earlier = (row.get("limitation") or "").replace(
+            "Layered sections, dynamic local sections and per-region resultants remain open.",
+            "Layered and dynamic local sections remain open.")
+        row["limitation"] = earlier + (
+            " Stationary flat triangular shell regions have independently area-weighted signed membrane forces, "
+            "bending moments and face stresses with source-pinned CSV. The controls use stepped thickness "
+            "under axial and transverse edge loads. This aggregate does not resolve interfacial stresses.")
+
 
 
 def record_shell_cutout(rows):
@@ -5039,6 +5060,7 @@ def inventory(main, extended, baseline):
     record_rectangular_shell_edge_and_stress(ledger["rows"])
     record_polygon_shell(ledger["rows"])
     record_local_shell_sections(ledger["rows"])
+    record_shell_region_resultants(ledger["rows"])
     record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])

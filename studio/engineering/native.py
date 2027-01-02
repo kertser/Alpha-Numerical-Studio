@@ -12,7 +12,7 @@ from studio.core.geometry import SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACE
 from studio.core.physics import plastic_materials
 from studio.core.results import Topology
 
-from . import domain, evidence, fields, jobs, meridian, science, formulations, thermal
+from . import domain, evidence, fields, jobs, meridian, science, formulations, shell, thermal
 from .contracts import MeshTopology, decode, digest, encode, require
 from .storage import transaction
 
@@ -577,6 +577,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     sections = [dict(domain=domain, thickness_m=fields.material_constant(deck, "Shell Thickness", domain=domain))
                                 for domain in sorted(mesh.bulk)]
                     require(all(section["thickness_m"] is not None for section in sections), "shell-section-evidence")
+                    if len(mesh.bulk) > 1:
+                        regional = shell.region_resultants(sol, deck, fields.material_constant)
+                        for section in sections:
+                            section.update(regional.get(section["domain"], {}))
                     extra["shell_sections"] = sections
         if maxwell:
             if route == "solid":

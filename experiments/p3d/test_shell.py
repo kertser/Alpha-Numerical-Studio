@@ -714,7 +714,7 @@ def test_segmented_shell_with_distinct_thickness(tmp_path):
         a.assign("shell.clamped", left)
         with pytest.raises(Error, match="exterior-required"):
             a.assign("shell.edge_load", [shared], qx="1000[N/m]", qy="0", qz="0")
-        a.assign("shell.edge_load", right, qx="1000[N/m]", qy="0", qz="0")
+        load = a.assign("shell.edge_load", right, qx="1000[N/m]", qy="0", qz="0")
         a.size("1[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
@@ -722,8 +722,15 @@ def test_segmented_shell_with_distinct_thickness(tmp_path):
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         result = job["result"]
         assert result["convergence"] == "converged"
-        assert result["shell_sections"] == [dict(domain=domain, thickness_m=thickness)
-                                            for domain, thickness in zip(domains, (.001, .002), strict=True)]
+        assert [row["domain"] for row in result["shell_sections"]] == domains
+        for row, thickness, area in zip(result["shell_sections"], (.001, .002), (.0002, .0004), strict=True):
+            assert row["thickness_m"] == thickness
+            assert row["area_m2"] == pytest.approx(area)
+            resultants = row["resultants"]
+            np.testing.assert_allclose(resultants["shell_membrane_force"], [1000., 0., 0.], atol=1e-8, rtol=0)
+            np.testing.assert_allclose(resultants["shell_bending_moment"], 0., atol=1e-9, rtol=0)
+            for face in ("shell_top", "shell_bottom"):
+                np.testing.assert_allclose(resultants[face], [1000./thickness, 0., 0.], atol=1e-5, rtol=0)
         source = result["source"]
         blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
         with solution_archive(blob, source) as sol:
@@ -737,3 +744,15 @@ def test_segmented_shell_with_distinct_thickness(tmp_path):
             np.testing.assert_allclose(x[interface], .02, atol=1e-9, rtol=0)
             print("Segmented shell", job["run"], displacement[x.argmax(), 0],
                   float(max(abs(displacement[:, 0]-expected))), flush=True)
+
+        a.assign("shell.edge_load", right, node=load, qx="0", qy="0", qz="10[N/m]")
+        bending = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        assert bending["result"]["convergence"] == "converged"
+        for row, thickness, expected in zip(bending["result"]["shell_sections"], (.001, .002), (.5, .2), strict=True):
+            regional = row["resultants"]
+            np.testing.assert_allclose(regional["shell_membrane_force"], 0., atol=1e-8, rtol=0)
+            np.testing.assert_allclose(regional["shell_bending_moment"][0], expected, rtol=.01)
+            stress = 6*expected/thickness**2
+            np.testing.assert_allclose(regional["shell_top"][0], -stress, rtol=.01)
+            np.testing.assert_allclose(regional["shell_bottom"][0], stress, rtol=.01)
+        print("Regional shell bending", bending["run"], flush=True)

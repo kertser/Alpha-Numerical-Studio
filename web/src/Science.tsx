@@ -576,7 +576,7 @@ export type Job = {
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
     beam?: BeamTerminals
-    shell_sections?: { domain: number; thickness_m: number }[]
+    shell_sections?: ShellSection[]
     mechanical_contacts?: MechanicalContactReport[]
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
@@ -4635,18 +4635,43 @@ type BeamTerminals = {
     area_m2: number; moment2_m4: number; moment3_m4: number; torsion_m4: number; shear_factor: number }[]
 }
 
-function ShellSections({ sections, source }: {
-  sections: { domain: number; thickness_m: number }[]; source: FieldSource
-}) {
+type ShellSection = {
+  domain: number; thickness_m: number; area_m2?: number
+  resultants?: Record<'shell_membrane_force' | 'shell_bending_moment' | 'shell_top' | 'shell_bottom', number[]>
+}
+
+const shellRegionQuantities = [
+  ['shell_membrane_force', 'Membrane force', 'N/m', 'membrane_N_m'],
+  ['shell_bending_moment', 'Bending moment', 'N', 'bending_N'],
+  ['shell_top', 'Top-face stress', 'Pa', 'top_Pa'],
+  ['shell_bottom', 'Bottom-face stress', 'Pa', 'bottom_Pa'],
+] as const
+
+function ShellSections({ sections, source }: { sections: ShellSection[]; source: FieldSource }) {
+  const regional = sections.some(section => section.resultants)
   function exportSections() {
-    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'domain', 'thickness_m']
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'domain', 'thickness_m',
+      ...(regional ? ['area_m2', ...shellRegionQuantities.flatMap(([, , , key]) =>
+        ['xx', 'yy', 'xy'].map(axis => key+'_'+axis))] : [])]
     const rows = sections.map(row => [source.run, source.revision, source.artifact, source.mesh_hash,
-      row.domain, row.thickness_m])
+      row.domain, row.thickness_m, ...(regional ? [row.area_m2, ...shellRegionQuantities.flatMap<string | number>(([key]) =>
+        row.resultants?.[key] ?? ['', '', ''])] : [])])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-shell-sections.csv')
   }
   return <PropertySection title="Shell sections">
     <PropertyFacts rows={sections.map(row => ['Domain ' + row.domain, describe(row.thickness_m*1000) + ' mm'])} />
+    {regional && <details>
+      <summary>Area-weighted resultants and face stresses</summary>
+      <table>
+        <thead><tr><th>Domain</th><th>Quantity</th><th>xx</th><th>yy</th><th>xy</th></tr></thead>
+        <tbody>{sections.flatMap(row => row.resultants ? shellRegionQuantities.map(([key, label, unit]) => (
+          <tr key={row.domain+'/'+key}><td>{row.domain}</td><th scope="row">{label} ({unit})</th>
+            {row.resultants![key].map((value, index) => <td key={index}>{describe(value)}</td>)}
+          </tr>
+        )) : [])}</tbody>
+      </table>
+    </details>}
     <button type="button" onClick={exportSections}>Export shell sections (CSV)</button>
   </PropertySection>
 }
