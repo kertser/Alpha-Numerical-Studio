@@ -2784,6 +2784,26 @@ def record_local_shell_modes(rows):
 
 
 
+def record_forced_spatial_shell_sections(rows):
+    scientific = "experiments/p3d/test_shell.py::test_forced_dynamic_response_of_segmented_shell"
+    modules = ["studio/core/physics.py", "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx"]
+    for key in ("node:physics.shell", "node:shell.local_section", "feature:shell.local_section", "node:shell.edge_load",
+                "feature:shell.edge_load", "node:study.freq", "node:study.time", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + modules))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-forced-segmented-shell-spectrum.png",
+            "experiments/p3d/design-review/p3d-forced-segmented-shell-ramp.png")))
+        earlier = (row.get("limitation") or "").replace(
+            "Layered sections and forced response remain open.", "Layered sections remain open.")
+        row["limitation"] = earlier + (
+            " Flat shells with local thickness support native harmonic and transient forcing. "
+            "The axial edge-load control checks harmonic sign reversal and a ramp propagating through "
+            "the thickness step on the same mesh. Dynamic section resultants and prestress remain open.")
+
+
+
 def record_shell_cutout(rows):
     scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
     interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
@@ -5219,6 +5239,7 @@ def inventory(main, extended, baseline):
     record_local_shell_sections(ledger["rows"])
     record_shell_region_resultants(ledger["rows"])
     record_local_shell_modes(ledger["rows"])
+    record_forced_spatial_shell_sections(ledger["rows"])
     record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])

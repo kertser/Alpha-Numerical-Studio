@@ -693,29 +693,32 @@ def check_quarter_cylinder_dynamics(project, jobs, mesh_hash, radius, angular, p
             assert manifest["source"]["field_hash"] == result["series"][index]["source"]["field_hash"]
 
 
-def test_segmented_shell_with_distinct_thickness(tmp_path):
-    from studio.engineering.fields import solution_archive
+def prepare_segmented_shell(a, study):
+    a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study=study)
+    first = a.insert("rectangle", w="20[mm]", h="10[mm]")
+    second = a.insert("rectangle", x="20[mm]", w="40[mm]", h="10[mm]")
+    a.insert("union", input=[first, second], interior=True)
+    a.prepare()
+    domains = [row["number"] for row in sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])]
+    left, right = ([row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+        [row["bounds"][0], row["bounds"][3]], coordinate, rtol=0, atol=1e-8)] for coordinate in (0., .06))
+    shared, = [row["number"] for row in a.shape["entities"]["boundary"] if len(row["up"]) == 2]
+    assert len(domains) == 2 and len(left) == len(right) == 1
+    a.assign("material", domains, E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+    a.assign("shell.section", h="1[mm]")
+    a.assign("shell.local_section", [domains[1]], h="2[mm]")
+    a.assign("shell.clamped", left)
+    a.size("1[mm]")
+    return domains, right, shared
 
+
+def test_segmented_shell_with_distinct_thickness(tmp_path):
     with Service.blank(tmp_path/"segmented-shell") as service:
         a = Author(service)
-        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
-        first = a.insert("rectangle", w="20[mm]", h="10[mm]")
-        second = a.insert("rectangle", x="20[mm]", w="40[mm]", h="10[mm]")
-        a.insert("union", input=[first, second], interior=True)
-        a.prepare()
-        domains = [row["number"] for row in sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])]
-        left, right = ([row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
-            [row["bounds"][0], row["bounds"][3]], coordinate, rtol=0, atol=1e-8)] for coordinate in (0., .06))
-        shared, = [row["number"] for row in a.shape["entities"]["boundary"] if len(row["up"]) == 2]
-        assert len(domains) == 2 and len(left) == len(right) == 1
-        a.assign("material", domains, E="70[GPa]", nu="0", rho="2700[kg/m^3]")
-        a.assign("shell.section", h="1[mm]")
-        a.assign("shell.local_section", [domains[1]], h="2[mm]")
-        a.assign("shell.clamped", left)
+        domains, right, shared = prepare_segmented_shell(a, "stationary")
         with pytest.raises(Error, match="exterior-required"):
             a.assign("shell.edge_load", [shared], qx="1000[N/m]", qy="0", qz="0")
         load = a.assign("shell.edge_load", right, qx="1000[N/m]", qy="0", qz="0")
-        a.size("1[mm]")
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
         mesh = run_job(a, "generate-mesh", component=view["component"])
@@ -787,3 +790,76 @@ def test_segmented_shell_with_distinct_thickness(tmp_path):
             np.testing.assert_allclose(displacement[:, 1:]/tip, 0., atol=1e-4, rtol=0)
             np.testing.assert_allclose(directors/tip, 0., atol=1e-6, rtol=0)
         print("Segmented shell axial mode", mode["run"], frequency, expected_frequency, flush=True)
+
+
+def test_forced_dynamic_response_of_segmented_shell(tmp_path):
+    young, density = 70e9, 2700.
+    length, join = .06, .02
+    first_thickness, second_thickness = .001, .002
+    speed = np.sqrt(young/density)
+    force, ramp = 1000., 10e-6
+    project = tmp_path/"forced-segmented-shell"
+    with Service.blank(project) as service:
+        a = Author(service)
+        _, right, _ = prepare_segmented_shell(a, "freq")
+        load = a.assign("shell.edge_load", right, qx="1000[N/m]", qy="0", qz="0")
+        view = a.science()
+        a.edit("configure-frequency", study=view["study"], frequencies=["4000[Hz]", "21000[Hz]"])
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        harmonic = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+        a.edit("change-study", study=view["study"], kind="time")
+        a.edit("define", kind="func.interp", name="edgeRamp", argument="time", argument_unit="s",
+               output_unit="N/m", table=[dict(x="0[us]", y="0[N/m]"), dict(x="10[us]", y="1000[N/m]")])
+        a.assign("shell.edge_load", right, node=load, qx="edgeRamp(t)", qy="0", qz="0")
+        a.edit("configure-dynamics", study=view["study"], interval="2[us]", outputs=6, substeps=20)
+        assert any(issue["code"] == "shell-edge-load-time-coverage" for issue in a.science()["issue_refs"].values())
+        a.edit("configure-dynamics", study=view["study"], interval="2[us]", outputs=5, substeps=20)
+        transient = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+    with Service(project) as service:
+        a = Author(service)
+        for name, job in (("shell_displacement_phasor", harmonic), ("shell_displacement", transient)):
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            assert [row["thickness_m"] for row in result["shell_sections"]] == [first_thickness, second_thickness]
+            source = result["source"]
+            assert source["mesh_hash"] == mesh["result"]["artifact"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            with solution_archive(blob, source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale
+                tips, errors = [], []
+                for i, frame in enumerate(result["series"]):
+                    record, displacement = field_record(sol, name, job["intent"]["component"], i, with_array=True)
+                    assert record == frame["fields"][0]
+                    quantity = frame["source"]["quantity"]
+                    if job is harmonic:
+                        k = 2*np.pi*quantity["frequency_Hz"]/speed
+                        # Continuity of displacement and axial force, with the loaded-end force prescribed.
+                        p, q = k*join, k*(length-join)
+                        end = -force/(young*second_thickness*k)
+                        left, rightward = np.linalg.solve(
+                            [[np.sin(p), -np.cos(q)], [first_thickness*np.cos(p), -second_thickness*np.sin(q)]],
+                            [end*np.sin(q), -second_thickness*end*np.cos(q)])
+                        expected = np.where(x <= join, left*np.sin(k*x),
+                                            rightward*np.cos(k*(length-x))+end*np.sin(k*(length-x)))
+                        atol = 3e-10
+                    else:
+                        time = quantity["time_s"]
+                        # Before any return from the clamp or tip, continuity gives reflection 1/3 and transmission 4/3.
+                        incoming = np.maximum(time-(length-x)/speed, 0.)**2
+                        reflected = np.maximum(time-(length+x-2*join)/speed, 0.)**2
+                        wave = np.where(x <= join, 4*incoming/3, incoming+reflected/3)
+                        expected = force*wave/(2*ramp*density*second_thickness*speed)
+                        atol = 6e-11
+                    np.testing.assert_allclose(displacement[:, 0], expected, atol=atol, rtol=0)
+                    np.testing.assert_allclose(displacement[:, 1:], 0., atol=atol, rtol=0)
+                    tips.append(float(displacement[x.argmax(), 0]))
+                    errors.append(float(max(abs(displacement[:, 0]-expected))))
+                if job is harmonic:
+                    assert tips[0] > 0. > tips[1]
+                else:
+                    schedule, = result["load_schedules"]
+                    assert schedule["field"] == "X edge force per length" and schedule["unit"] == "N/m"
+                    np.testing.assert_allclose(schedule["samples"], [[0., 0.], [ramp, force]])
+                print("Forced segmented shell", job["run"], name, tips, max(errors), flush=True)

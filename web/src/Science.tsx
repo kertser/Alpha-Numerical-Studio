@@ -1094,7 +1094,7 @@ export function Science({
   }
 
   function timeSchedule(kind: string, key: string, unit: string) {
-    const structuralSchedule = ['solid.bload', 'solid.bodyload', 'solid.disp', 'beam.tip', 'beam.line_load'].includes(kind)
+    const structuralSchedule = ['solid.bload', 'solid.bodyload', 'solid.disp', 'beam.tip', 'beam.line_load', 'shell.edge_load'].includes(kind)
     if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
       'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0', 'pde.cfeq/f', 'pde.dir/r', 'pde.flux/g',
       'pde.flux/q', 'shell.pressure/p', 'ec.pot/V0', 'ec.ncd/Jn'].includes(kind + '/' + key))

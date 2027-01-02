@@ -712,7 +712,7 @@ feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "bounda
         lambda n, ctx, d=None: {f"Resultant Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)},
         props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
                for axis in "xyz"],
-        description="Force per unit edge length in global XYZ on a stationary flat shell.")
+        description="Force per unit edge length in global XYZ on a flat shell.")
 
 define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),

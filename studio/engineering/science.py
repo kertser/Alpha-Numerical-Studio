@@ -59,6 +59,7 @@ TIME_TABLE_FIELDS = {
        for prefix, label in (("F", "point force"), ("M", "point moment")) for axis in "XYZ"},
     **{("beam.line_load", "q"+axis.lower()): f"{axis} force per length" for axis in "XYZ"},
     ("shell.pressure", "p"): "Normal pressure",
+    **{("shell.edge_load", "q"+axis.lower()): f"{axis} edge force per length" for axis in "XYZ"},
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
@@ -2525,7 +2526,7 @@ def time_table(model, expression, kind, key, unit, env):
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     category = {"ht": "thermal", "ec": "electrical", "tds": "species",
                 "pde": "pde", "solid": "structural", "beam": "structural",
-                "shell": "shell-pressure"}[kind.split(".", 1)[0]]
+                "shell": "shell-edge-load" if kind == "shell.edge_load" else "shell-pressure"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
@@ -3643,8 +3644,8 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             local_sections = [n for n in shell.children if n.enabled and n.kind == "shell.local_section" and n.meta.get("assignment")]
-            if (joined_faces or local_sections) and (not planar_shell or not (modal or study and study.child("study.stationary"))):
-                issue("Use a stationary or unloaded eigenfrequency study on a flat shell for joined faces and local sections.",
+            if (joined_faces or local_sections) and not planar_shell:
+                issue("Use a flat shell for joined faces and local sections.",
                       "shell-local-section-study", node=local_sections[0] if local_sections else shell)
             normals = set()
             simple_supports = [n for n in shell.children if n.enabled and n.kind == "shell.simple" and n.meta.get("assignment")]
@@ -3674,14 +3675,16 @@ def issues(state, model, refs=None):
                       node=shell, command="input-shell.simple" if simple_supports else "input-shell.clamped")
         if modal and kinds.intersection(("shell.pressure", "shell.edge_load")):
             issue("Remove shell loads to solve unloaded modes.", "shell-modes-unloaded", node=shell)
-        if "shell.edge_load" in kinds and (not planar_shell or harmonic or transient):
-            issue("Use Shell Edge Load on a stationary flat mid-surface.", "shell-edge-load-study", node=shell)
+        if "shell.edge_load" in kinds and not planar_shell:
+            issue("Use Shell Edge Load on a flat mid-surface.", "shell-edge-load-study", node=shell)
         if not modal and not kinds.intersection(("shell.pressure", "shell.edge_load")):
-            problems.append("Apply Normal Pressure or a stationary Shell Edge Load on a flat surface.")
+            problems.append("Apply Normal Pressure or a Shell Edge Load on a flat surface.")
         if (harmonic or transient or modal) and int(study.get("np", 1) or 1) != 1:
             issue("Use one solver process for shell dynamics.", "shell-dynamics-serial", node=study)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
-        check_time_coverage(time_tables(shell, evaluate(model)), end, "shell-pressure", issue)
+        schedules = time_tables(shell, evaluate(model))
+        for feature, category in (("shell.pressure", "shell-pressure"), ("shell.edge_load", "shell-edge-load")):
+            check_time_coverage([law for law in schedules if law[0].kind == feature], end, category, issue)
     elif route == "beam":
         beam = comp.child("physics.beam")
         ends = straight_beam_endpoints(scope)
