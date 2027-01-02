@@ -1767,6 +1767,27 @@ def record_spalart_allmaras(rows):
                              "qualification remain open. Sand-grain wall functions require a two-equation closure.").strip()
 
 
+def record_spatial_spalart_startup(rows):
+    scientific = "experiments/p3d/test_foam.py::test_foundation_spalart_allmaras_startup[3D]"
+    for key in ("node:physics.spf", "node:spf.wall", "feature:spf.wall", "node:results.datasets",
+                "node:results.derived", "register:P6", "register:L9", "register:M3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/foam.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-sa-spatial-submitted-grid.png",
+            "experiments/p3d/design-review/p3d-sa-spatial-startup-cells.png")))
+        earlier = (row.get("limitation") or "").replace(
+            "Spatial and external-flow qualification remain open.",
+            "Fully developed spatial and external-flow qualification remain open.")
+        row["limitation"] = earlier + (
+            " The smooth 3D Foundation 14 startup uses four no-slip walls and graded blockMesh. "
+            "Three original cell and wall outputs verify viscosity damping and flux closure. "
+            "Results keeps the submitted counts and ratios after the current grid is edited.")
+
+
+
 def record_pin_insert_lesson(rows):
     for key in ("node:physics.spf", "node:spf.wall", "register:M3"):
         row = rows[key]
@@ -5037,6 +5058,7 @@ def inventory(main, extended, baseline):
     record_wall_friction(ledger["rows"])
     record_sand_grain_wall(ledger["rows"])
     record_spalart_allmaras(ledger["rows"])
+    record_spatial_spalart_startup(ledger["rows"])
     record_native_association_catalogue(ledger["rows"])
     record_reusable_cell_analysis(ledger["rows"])
     record_pin_insert_lesson(ledger["rows"])

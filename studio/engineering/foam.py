@@ -516,6 +516,10 @@ def measure(model, intent, work, folder, count, cad_mesh=None, *, cancel=lambda:
         pm = PolyMesh(str(root), face_width=3, cells=cells_from_mesh(cad_mesh)[1])
         connectivity = {"tetrahedra": pm.cells}
     require(pm.n_cells == report["cells"] == count, "mesh-mismatch")
+    grid = model.studies()[0].meta.get("foam_options", {}).get("distribution")
+    if grid:
+        require(cad_mesh is None and count == grid["nx"]*grid["ny"]*(grid.get("nz") or 1), "mesh-mismatch")
+        report["block_distribution"] = dict(grid)
     if tank := free_surface(model.studies()[0]):
         configuration = report.get("tank", {})
         require(step is not None and report["app"] == vof.MODULE and intent["profile"]["version"] == "14"

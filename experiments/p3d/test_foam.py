@@ -652,28 +652,39 @@ def qualify_spalart_allmaras_channel(a, job, nu, folder):
         assert row["unit"] == "m^2/s"
 
 
-def test_foundation_spalart_allmaras_startup(tmp_path):
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_foundation_spalart_allmaras_startup(tmp_path, dimension):
     from studio.core.backends.openfoam.convert import _read_field
     from studio.engineering import foam
 
     if "14" not in foam.choices():
         pytest.skip("OpenFOAM Foundation 14 is not installed")
     path = tmp_path/"spalart-allmaras-startup"
+    spatial = dimension == "3D"
+    length = .060 if spatial else .100
+    grid = dict(nx=36, ny=24, nz=20, expansion_y=18., expansion_z=18.) if spatial else dict(
+        nx=40, ny=32, expansion_y=40.)
     with Service.blank(path) as service:
         a = Author(service)
-        a.edit("component", dimension="2D")
+        a.edit("component", dimension=dimension)
         a.interface("spf")
-        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        if spatial:
+            a.insert("block", w="60[mm]", d="10[mm]", h="8[mm]")
+        else:
+            a.insert("rectangle", w="100[mm]", h="10[mm]")
         a.prepare()
         a.interface("time")
         a.assign("material", [1], library="Water, liquid")
         water = a.science()["materials"]["Water, liquid"]
         nu = float(water["mu"])/float(water["rho"])
-        a.assign("spf.inlet", [1], U0="0.5[m/s]")
-        a.assign("spf.outlet", [4], p0="0[Pa]")
+        inlet_faces, outlet_faces = ([row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, rtol=0, atol=1e-8)] for x in (0., length))
+        assert len(inlet_faces) == len(outlet_faces) == 1
+        a.assign("spf.inlet", inlet_faces, U0="0.5[m/s]")
+        a.assign("spf.outlet", outlet_faces, p0="0[Pa]")
         study = a.science()["study"]
         a.edit("flow-backend", study=study, backend="openfoam", version="14",
-               distribution=dict(nx=40, ny=32, expansion_y=40.),
+               distribution=grid,
                numerics=dict(linear_tolerance=1e-10, pressure_correctors=3, outer_correctors=2))
         a.edit("configure-flow", formulation="rans",
                turbulence=dict(closure="spalart_allmaras", modified_viscosity_ratio=5.))
@@ -683,6 +694,14 @@ def test_foundation_spalart_allmaras_startup(tmp_path):
         result = job["result"]
         report = result["foam"]
         assert report["iterations"] == 3 and report["closure"] == "spalart_allmaras"
+        assert report["block_distribution"] == grid
+        if spatial:
+            assert result["mesh"]["family"] == "hexahedron" and report["cells"] == 17280
+            assert report["mesh_check"]["status"] == "passed"
+            wall = report["wall"]
+            assert wall["status"] == "available" and len(wall["frames"]) == 3
+            assert len(wall["boundaries"]) == 4
+            assert sum(row["measure"] for row in wall["boundaries"]) == pytest.approx(2*length*(.010+.008))
         inlet, = report["resolved_turbulence"]
         assert inlet["basis"] == "Inherited modified viscosity ratio" and inlet["modified_viscosity_ratio"] == 5.
         assert [frame["time_s"] for frame in report["cell_frames"]] == [.002, .004, .006]
@@ -705,9 +724,9 @@ def test_foundation_spalart_allmaras_startup(tmp_path):
             assert value["maximum"]["value"] == pytest.approx(modified.max())
             means.append(value["weighted_mean"])
         assert len(set(means)) == 3
-        flow = a.call("evaluate-analysis", spec=dict(kind="foam-flow", source=source, quantity="flow", boundaries=[1, 4]))
+        flow = a.call("evaluate-analysis", spec=dict(kind="foam-flow", source=source, quantity="flow", boundaries=inlet_faces+outlet_faces))
         assert [row["value"] for row in flow["samples"]] == pytest.approx([0.]*3, abs=2e-8)
-        print("Spalart–Allmaras startup", job["run"], means, flush=True)
+        print("Spalart–Allmaras startup", job["run"], dimension, means, flush=True)
 
 
 @pytest.mark.parametrize("version", ["13", "14"])

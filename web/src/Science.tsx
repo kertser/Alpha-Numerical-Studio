@@ -535,6 +535,7 @@ export type Job = {
       cell_hash?: string
       cell_frames?: { frame: number; time_s: number; cell_hash: string }[]
       cell_history_issue?: 'archive-budget'
+      block_distribution?: NonNullable<FoamSettings['distribution']>
       tank?: TankReport
       version?: string
       closure?: keyof typeof foamClosureLabels
@@ -3918,6 +3919,13 @@ export function Science({
                           OpenFOAM {result.foam.version} · {result.foam.cells} cells ·{' '}
                           {result.foam.iterations} {series ? 'time steps' : 'iterations'}
                         </h4>
+                        {result.foam.block_distribution && <PropertyFacts rows={[
+                          ['Submitted cell counts', [result.foam.block_distribution.nx, result.foam.block_distribution.ny,
+                            result.foam.block_distribution.nz].filter(count => count != null).join(' × ')],
+                          ['Y expansion ratio', describe(result.foam.block_distribution.expansion_y)],
+                          ...(result.foam.block_distribution.nz == null ? [] : [['Z expansion ratio',
+                            describe(result.foam.block_distribution.expansion_z ?? 1)] as [string, string]]),
+                        ]} />}
                         {result.foam.closure && (
                           <p>{foamClosureLabels[result.foam.closure]}</p>
                         )}
