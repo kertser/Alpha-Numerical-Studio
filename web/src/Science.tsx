@@ -387,13 +387,14 @@ type BulkJouleHeatReport = {
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
     power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number;
-    area_m2?: number; maximum_trace_error_V?: number }[]
+    area_m2?: number; maximum_trace_error_V?: number; maximum_relative_trace_error?: number }[]
   revolved?: boolean
   spatial?: boolean
   voltage_table?: string
   voltage_V?: number
   reference_voltage_V?: number
   voltage_terminals?: { tag: string; label: string; table: string | null; voltage_V: number }[]
+  voltage_programs?: { table: string; voltage_V: number }[]
   current_density_table?: string
   current_density_A_m2?: number
   reference_current_density_A_m2?: number
@@ -4800,6 +4801,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
     (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const terminals = report.voltage_terminals
+  const programs = report.voltage_programs
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
@@ -4808,6 +4810,8 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
         'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
       ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
       ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
+      ...(programs ? ['maximum_relative_trace_error', ...programs.flatMap((_, i) =>
+        ['table', 'voltage_V'].map(key => `program_${i+1}_${key}`))] : []),
       ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
         ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
       ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
@@ -4817,6 +4821,8 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
       ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
       ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
+      ...(programs ? [pair.maximum_relative_trace_error, ...programs.flatMap(program =>
+        [program.table, program.voltage_V])] : []),
       ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
         [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
       ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
@@ -4832,6 +4838,8 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
       ...(terminals?.map((terminal): [string, string] => [terminal.label + (terminal.table ? ' · ' + terminal.table : ''),
         describe(terminal.voltage_V) + ' V']) ?? []),
+      ...(programs?.map((program): [string, string] => [program.table + ' · voltage table',
+        describe(program.voltage_V) + ' V']) ?? []),
       ...(report.voltage_V !== undefined ? [[terminals ? 'Terminal voltage difference' : 'Drive voltage',
         describe(report.voltage_V) + ' V'] as [string, string]] : []),
       ...((report.spatial || traceFit) && report.reference_voltage_V !== undefined
@@ -4849,6 +4857,8 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
           ]),
       ...report.pairs.flatMap((pair): [string, string][] => [
         ...(pair.area_m2 === undefined ? [] : [[pair.label + ' · contact area', describe(pair.area_m2) + ' m²'] as [string, string]]),
+        ...(pair.maximum_relative_trace_error === undefined ? [] : [[pair.label + ' · maximum relative potential fit error',
+          describe(pair.maximum_relative_trace_error*100) + '%'] as [string, string]]),
         ...(pair.maximum_trace_error_V === undefined ? [] : [[pair.label +
           (report.reference_voltage_V === undefined && report.reference_current_density_A_m2 === undefined
             ? ' · maximum potential fit error' : ' · maximum potential fit error at reference drive'),

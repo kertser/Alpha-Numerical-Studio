@@ -1088,19 +1088,30 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if any(ph.kind == "physics.ht" for ph in users):
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
+    independent_tables = None
     contact_drive = None
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
-            from .contact_joule import scheduled_drive, voltage_pair, voltage_pair_samples
+            from .contact_joule import (
+                independent_voltage_samples, independent_voltage_tables, scheduled_drive, voltage_pair, voltage_pair_samples,
+            )
 
             def constant_input(node, key, expression):
                 value = ctx.value(expression)
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                terminals = None if ctx.axi else voltage_pair(currents, constant_input)
-                drive = None if terminals else scheduled_drive(currents, constant_input, spatial=not ctx.axi)
+                independent_tables = (independent_voltage_tables(currents, constant_input)
+                                      if ctx.sdim == 2 and not ctx.axi else None)
+                if independent_tables:
+                    if any(name not in ctx.interp for name in independent_tables):
+                        raise ValueError("Use interpolation tables for the independently scheduled terminal potentials.")
+                    end = step.meta.get("seconds", 0.)*step.meta.get("outputs", 0) or None
+                    samples, predictors = independent_voltage_samples(independent_tables, ctx.interp, end)
+                    contact_drive = dict(tables=independent_tables, samples=samples.tolist(), predictors=predictors.tolist())
+                terminals = None if ctx.axi or independent_tables else voltage_pair(currents, constant_input)
+                drive = None if independent_tables or terminals else scheduled_drive(currents, constant_input, spatial=not ctx.axi)
             except ValueError as error:
                 raise SifError(str(error)) from error
             if terminals:
@@ -1123,7 +1134,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     for heating in contact_heat:
         for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
                                                (heating.destination, 1-heating.source_fraction))):
-            if contact_drive:
+            if independent_tables:
+                coordinate = "joint_coordinate"
+                expression = heating.flux_expression(share, side, coordinate, independent_tables)
+                variables = {coordinate: f"Coordinate {heating.tangent+1}", "t": "Time"}
+                names, code = units.to_matc(ctx._inline_funcs(expression), {}, variables, ctx.matc_defs)
+                flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+            elif contact_drive:
                 reference = contact_drive.get("reference_voltage_V", contact_drive.get("reference_current_density_A_m2"))
                 if terminals := contact_drive.get("terminals"):
                     a, b = [f"{row['table']}(t)" if "table" in row else f"({row['constant_V']:.17g})"

@@ -754,8 +754,6 @@ class StudyRunner:
         return self.folders
 
     def _contact_heat(self, sif_args, contacts, mesh, step, job, total, drive=None):
-        import pyvista as pv
-
         dimension = self.model.component.get("sdim")
         revolved = dimension == "2Daxi"
         studied = (dimension in ("2D", "2Daxi", "3D") and mesh.sdim == (3 if dimension == "3D" else 2)
@@ -763,11 +761,29 @@ class StudyRunner:
         if not studied or self.nproc != 1:
             raise StudyRunError("Use a serial stationary or transient study for paired contact heating.",
                                 "failed", self.workdir)
-        time = drive["reference_time_s"] if drive else 0.
+        independent = bool(drive and "tables" in drive)
+        predictors = drive["predictors"] if independent else [(drive["reference_time_s"] if drive else 0.,)]
+        self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
+        samples = [self._contact_potential(sif_args, mesh, step, job, total, time, revolved)
+                   for time, *_ in predictors]
+        try:
+            if independent:
+                potential = np.linalg.solve(np.asarray(predictors)[:, 1:], np.stack(samples))
+                heat = [contact_joule.independent_edge_profile(mesh, potential, row) for row in contacts]
+            else:
+                potential, = samples
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,
+                                             scheduled_edge=bool(drive) and dimension == "2D") for row in contacts]
+        except (ValueError, np.linalg.LinAlgError) as error:
+            raise StudyRunError(str(error), "failed", self.workdir) from error
+        return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
+
+    def _contact_potential(self, sif_args, mesh, step, job, total, time, revolved):
+        import pyvista as pv
+
         predictor = build_sif(*sif_args, only_physics={"physics.ec"},
                               quasi_static_time=time if step.kind == "study.time" else None,
                               axial_current_factor=self._axial_current_factor if revolved else None)
-        self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
         with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:
             write_case(folder, mesh.to_elmer(), predictor.text)
             rs = self._run_elmer(folder, step, job, total, solver_variables(predictor.text))
@@ -781,12 +797,7 @@ class StudyRunner:
             if (potential is None or grid.points.shape != xyz.shape
                     or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
                 raise StudyRunError("The electrical contact predictor has an incompatible native mesh.", "failed", folder)
-            try:
-                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,
-                                             scheduled_edge=bool(drive) and dimension == "2D") for row in contacts]
-            except ValueError as error:
-                raise StudyRunError(str(error), "failed", folder) from error
-            return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
+            return np.array(potential, dtype=np.float64, copy=True)
 
     def _automatic_contact(self, sif_args, options, mesh, step, folder, sif, rs, pair, job, total):
         from pathlib import Path

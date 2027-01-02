@@ -4080,16 +4080,23 @@ def issues(state, model, refs=None):
         laws = time_tables(e, material_facts)
         check_time_coverage(laws, end, "electrical", issue)
         if transient and resistive_heating and laws:
-            from studio.core.contact_joule import prescribed_drives, scheduled_drive, voltage_pair
+            from studio.core.contact_joule import (
+                independent_voltage_samples, independent_voltage_tables, prescribed_drives, scheduled_drive, voltage_pair,
+            )
 
             def constant_input(node, key, _):
                 return material_facts.get(node.tag, {}).get(key, {}).get("si")
 
             try:
-                if any(node.kind == "ec.ground" for node in prescribed_drives(e)):
-                    scheduled_drive(e, constant_input, spatial=sdim in ("2D", "3D"))
-                elif sdim not in ("2D", "3D") or not voltage_pair(e, constant_input):
-                    raise ValueError("Set an electrical ground and scheduled drive, or two prescribed terminal potentials on a Cartesian joint.")
+                independent = independent_voltage_tables(e, constant_input) if sdim == "2D" else None
+                if independent:
+                    tables = {law["dependencies"][0]: law["samples"] for _, _, law in laws}
+                    independent_voltage_samples(independent, tables, end)
+                else:
+                    if any(node.kind == "ec.ground" for node in prescribed_drives(e)):
+                        scheduled_drive(e, constant_input, spatial=sdim in ("2D", "3D"))
+                    elif sdim not in ("2D", "3D") or not voltage_pair(e, constant_input):
+                        raise ValueError("Set an electrical ground and scheduled drive, or two prescribed terminal potentials on a Cartesian joint.")
             except ValueError as error:
                 node, key, _ = laws[0]
                 issue(str(error), "contact-joule-time-drive", node=node, field=key)

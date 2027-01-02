@@ -1117,6 +1117,23 @@ def record_graded_planar_contact_drive(rows):
                               "and original spatial multiplier.")
 
 
+def record_independent_planar_contact_drive(rows):
+    scientific = "experiments/p3d/test_handoff.py::test_independent_planar_transient_contact_voltages"
+    interaction = "experiments/p3d/design-review/p3d-independent-contact-result.png"
+    implementation = ["studio/core/contact_joule.py", "studio/core/sif.py", "studio/core/study_runner.py",
+                      "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx"]
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "feature:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Two separate voltage programs on matching straight planar edges can use distinct spatial shapes. "
+            "The native linear electric responses conserve edge power for each combination, and the cosine "
+            "control verifies the potential and transient thermal balance. Results exports both sampled programs, "
+            "the fit error and sealed evidence. General 3D shapes, mixed electrical conditions and feedback remain open.")
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -5031,6 +5048,7 @@ def inventory(main, extended, baseline):
     record_contact_external_heat_balance(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_graded_planar_contact_drive(ledger["rows"])
+    record_independent_planar_contact_drive(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

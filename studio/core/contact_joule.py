@@ -88,6 +88,37 @@ class FaceContactHeat:
         return f'Variable Coordinate\n    Real MATC "{expression}"'
 
 
+@dataclass(frozen=True)
+class IndependentEdgeHeat:
+    pair: str
+    source: tuple[int, ...]
+    destination: tuple[int, ...]
+    source_fraction: float
+    tangent: int
+    origin: float
+    length: float
+    resistance: float
+    power_matrix: np.ndarray
+    coefficients: np.ndarray
+    trace_error: float
+
+    def record(self):
+        return dict(pair=self.pair, source=list(self.source), destination=list(self.destination),
+                    source_fraction=self.source_fraction, tangent=self.tangent, origin_m=self.origin, length_m=self.length,
+                    power_matrix_W_per_m_V2=self.power_matrix.tolist(), jump_coefficients=self.coefficients.tolist(),
+                    maximum_relative_trace_error=self.trace_error)
+
+    def flux_expression(self, share, side, coordinate, tables):
+        u = f"(({coordinate}-({self.origin:.17g}))/({self.length:.17g}))"
+        terms = []
+        for table, coefficients in zip(tables, self.coefficients[side].T, strict=True):
+            polynomial = "+".join(f"({value:.17g})" + (f"*{u}^{degree}" if degree else "")
+                                  for degree, value in enumerate(coefficients))
+            terms.append(f"{table}(t)*({polynomial})")
+        return f"({share/self.resistance:.17g})*({'+'.join(terms)})^2"
+
+
+
 def voltage_program(expression, spatial=False):
     """Recognize a time-only voltage table or that table times a parenthesized shape."""
     suffix = r"(?:\*\s*\((.+)\)\s*)?" if spatial else ""
@@ -119,6 +150,37 @@ def voltage_pair(interface, constant):
             raise ValueError(error)
         pair.append(dict(tag=node.tag, label=node.label, **({"table": match[1]} if match else {"constant_V": level})))
     return pair
+
+
+def independent_voltage_tables(interface, constant):
+    """A pair of Cartesian voltage programs with independent spatial shapes."""
+    inputs = [(node, voltage_program(node.get("V0"), spatial=True))
+              for node in prescribed_drives(interface) if node.kind == "ec.pot"]
+    tables = sorted({match[1] for _, match in inputs if match})
+    if len(tables) < 2 or not any(match and match[2] for _, match in inputs):
+        return None
+    if (len(tables) != 2 or any(not match and constant(node, "V0", node.get("V0")) != 0. for node, match in inputs)
+            or any(node.kind == "ec.ncd" and constant(node, "Jn", node.get("Jn")) != 0.
+                   for node in prescribed_drives(interface))):
+        raise ValueError("Use two scheduled voltage programs with zero static potentials and no applied current density.")
+    return tables
+
+
+def independent_voltage_samples(names, tables, end=None):
+    knots = {t for name in names for t, _ in tables[name]}
+    if end is not None:
+        knots = {t for t in knots if 0. < t < end} | {0., end}
+    knots = sorted(knots)
+    samples = np.column_stack([knots, *(np.interp(knots, *np.asarray(tables[name]).T) for name in names)])
+    scales = np.max(abs(samples[:, 1:]), axis=0)
+    normalized = samples[:, 1:]/np.where(scales > 0, scales, 1.)
+    first = np.argmax(np.linalg.norm(normalized, axis=1))
+    areas = abs(_cross(normalized[first], normalized))
+    second = areas.argmax()
+    if areas[second] < 1e-3:
+        raise ValueError("Give the two voltage tables independently varying values over the study.")
+    return samples, samples[[first, second]]
+
 
 
 def voltage_pair_samples(terminals, tables):
@@ -335,6 +397,75 @@ def _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jump
     return ScheduledEdgeHeat(origin, length, coefficients, resistance, scale, trace_error)
 
 
+def independent_edge_profile(mesh, potentials, contact):
+    xyz = mesh.nodes*mesh.scale
+    groups, tangent, traces, breaks = _edge_traces(mesh, xyz, potentials, contact)
+    resistance = contact["resistance_ohm_m2"]
+    origin, length = float(breaks[0]), float(breaks[-1]-breaks[0])
+    start, widths = breaks[:-1], np.diff(breaks)
+
+    def jump(points):
+        values = [np.column_stack([_value(trace, points) for trace in side]) for side in traces]
+        return values[0]-values[1]
+
+    roots, weights = np.polynomial.legendre.leggauss(3)
+    points = start[:, None]+widths[:, None]*(roots+1)/2
+    voltages = jump(points.ravel())
+    power_weights = (widths[:, None]*weights/(2*resistance)).ravel()
+    power = voltages.T @ (power_weights[:, None]*voltages)
+    local = np.linspace(0., 1., 129)
+    target = jump(origin+length*local)
+    raw = np.polynomial.polynomial.polyfit(local, target, 5)
+    check_points = np.unique(np.r_[local, (breaks-origin)/length, (points.ravel()-origin)/length])
+    check_jump = jump(origin+length*check_points)
+    coefficients, errors = [], []
+    if not np.isfinite(power).all() or np.linalg.cond(power) > 1e8:
+        raise ValueError("The two voltage programs must excite independent distributions of contact voltage.")
+    for side in groups:
+        applied = np.zeros((2, 2))
+        for kind, cells in side:
+            x = np.sort(xyz[cells, tangent], axis=1)
+            value = np.polynomial.polynomial.polyval((x-origin)/length, raw).transpose(1, 2, 0)
+            weights = np.array([1., 1.])/2 if kind == 1 else np.array([1., 4., 1.])/6
+            applied += np.einsum("n,nki,k,nkj->ij", (x[:, -1]-x[:, 0])/resistance, value, weights, value)
+        try:
+            # Match the integral of the square of every linear combination on each native side.
+            correction = np.linalg.solve(np.linalg.cholesky(applied).T, np.linalg.cholesky(power).T)
+        except np.linalg.LinAlgError as error:
+            raise ValueError("The paired mesh cannot represent both contact voltage shapes.") from error
+        adjusted = raw @ correction
+        delta = np.polynomial.polynomial.polyval(check_points, adjusted).T-check_jump
+        errors.append(float(np.max(np.max(abs(delta), axis=0)/np.max(abs(check_jump), axis=0))))
+        coefficients.append(adjusted)
+    error = max(errors)
+    if not np.isfinite(error) or error > .02:
+        raise ValueError("The native contact voltage is too irregular for the independently scheduled edge source.")
+    fraction = contact.get("source_heat_fraction", .5)
+    if not 0 <= fraction <= 1:
+        raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
+    return IndependentEdgeHeat(contact["pair"], tuple(contact["source"]), tuple(contact["destination"]),
+                               fraction, tangent, origin, length, resistance, power, np.asarray(coefficients), error)
+
+
+def _edge_traces(mesh, xyz, potentials, contact):
+    groups = [[group for face in contact[side] for group in mesh.bnd[face]] for side in ("source", "destination")]
+    coords = [xyz[np.unique(np.concatenate([cells.ravel() for _, cells in side])), :2] for side in groups]
+    tangent = int(np.argmax(np.ptp(coords[0], axis=0)))
+    tolerance = 1e-10*np.ptp(coords[0][:, tangent])
+    if (tolerance <= 0 or np.ptp(np.concatenate(coords)[:, 1-tangent]) > tolerance
+            or np.intersect1d(*[np.concatenate([cells.ravel() for _, cells in side]) for side in groups]).size):
+        raise ValueError("Electrical contact heating requires separate meshes on a coincident Cartesian edge.")
+    traces = [[_trace(xyz, side, value, tangent, tolerance) for value in potentials] for side in groups]
+    low, high = traces[0][0][0][0], traces[0][0][1][-1]
+    if max(abs(traces[1][0][0][0]-low), abs(traces[1][0][1][-1]-high)) > tolerance:
+        raise ValueError("Contact heating requires both traces to cover the same edge.")
+    breaks = np.sort(np.clip(np.concatenate([side[0][1] for side in traces] + [np.asarray([low])]), low, high))
+    breaks = breaks[np.r_[True, np.diff(breaks) > tolerance]]
+    breaks[-1] = high
+    return groups, tangent, traces, breaks
+
+
+
 def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
     xyz = mesh.nodes*mesh.scale
     value = np.asarray(potential)
@@ -344,20 +475,9 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
     all_nodes = [np.unique(np.concatenate([cells.ravel() for _, cells in side])) for side in groups]
     if mesh.sdim == 3:
         return _surface_profile(xyz, groups, all_nodes, value, contact)
-    coords = [xyz[nodes, :2] for nodes in all_nodes]
-    tangent = int(np.argmax(np.ptp(coords[0], axis=0)))
-    tolerance = 1e-10*np.ptp(coords[0][:, tangent])
-    normal = 1-tangent
-    if (tolerance <= 0 or np.ptp(np.concatenate(coords)[:, normal]) > tolerance
-            or np.intersect1d(*all_nodes).size):
-        raise ValueError("Electrical contact heating requires separate meshes on a coincident Cartesian edge.")
-    traces = [_trace(xyz, side, value, tangent, tolerance) for side in groups]
-    low, high = traces[0][0][0], traces[0][1][-1]
-    if max(abs(traces[1][0][0]-low), abs(traces[1][1][-1]-high)) > tolerance:
-        raise ValueError("Electrical contact heating requires both traces to cover the same edge.")
-    breaks = np.sort(np.clip(np.concatenate([ends for _, ends, _ in traces] + [np.asarray([low])]), low, high))
-    breaks = breaks[np.r_[True, np.diff(breaks) > tolerance]]
-    breaks[-1] = high
+    _, tangent, per_side, breaks = _edge_traces(mesh, xyz, value[None, :], contact)
+    traces = [side[0] for side in per_side]
+    high = breaks[-1]
     left, widths = breaks[:-1], np.diff(breaks)
     resistance = contact["resistance_ohm_m2"]
 
@@ -369,10 +489,10 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
     def measure(x):
         if not revolved:
             return np.ones_like(x)
-        radius = x if tangent == 0 else coords[0][0, 0]
+        radius = x if tangent == 0 else xyz[all_nodes[0][0], 0]
         return math.tau*radius
 
-    if revolved and (np.any(np.concatenate(coords)[:, 0] < 0) or np.max(measure(breaks)) <= 0):
+    if revolved and (np.any(xyz[np.concatenate(all_nodes), 0] < 0) or np.max(measure(breaks)) <= 0):
         raise ValueError("Contact heating requires a finite full-revolution contact area.")
     # The squared jump is quartic between trace endpoints. The revolved
     # area contributes at most one additional power of the edge coordinate.

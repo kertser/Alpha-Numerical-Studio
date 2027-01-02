@@ -1429,3 +1429,81 @@ def test_graded_planar_transient_contact_heat(tmp_path):
                     assert abs(energy["balance"]["residual"]) < 1e-8
                 print("Graded planar transient", job["run"], level, heat["total_W_per_m"],
                       pair_heat["maximum_trace_error_V"], energy.get("balance"), flush=True)
+
+
+def test_independent_planar_transient_contact_voltages(tmp_path):
+    import numpy as np
+    from studio.core.contact_joule import independent_voltage_samples
+    from studio.engineering.fields import solution_archive
+
+    with pytest.raises(ValueError, match="independently varying"):
+        independent_voltage_samples(["a", "b"], {"a": [(0, 0), (1, 1), (2, 1)],
+                                                   "b": [(0, 0), (1, 2), (2, 0)]}, end=1.)
+    length, height, sigma, resistance = .010, .020, 10., .0015
+    with Service.blank(tmp_path/"independent-planar-contact-voltage") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        for x in ("0[mm]", "10[mm]"):
+            a.insert("rectangle", x=x, w="10[mm]", h="20[mm]")
+        finalizer, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        for kind in ("ec", "ht", "mp.jh", "time"):
+            a.interface(kind)
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        a.assign("material", [row["number"] for row in domains], sigma="10[S/m]", k="8[W/(m*K)]",
+                 rho="2000[kg/m^3]", Cp="800[J/(kg*K)]")
+        left, right = (next(row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, atol=1e-9, rtol=0)) for x in (0., 2*length))
+        a.assign("ht.temperature", [left, right], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]",
+                                                   source_heat_fraction=".7"))
+        for name, values in (("leftBias", [(0, 0), (1, 2), (2, 1), (4, -1)]),
+                             ("rightBias", [(0, 0), (1, -1), (3, 3), (4, 0)])):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit="V", table=[dict(x=f"{time}[s]", y=f"{level}[V]") for time, level in values])
+        a.assign("ec.pot", [left], V0="leftBias(t)*(1+0.5*cos(pi*y/20[mm]))")
+        a.assign("ec.pot", [right], V0="rightBias(t)")
+        a.size(".75[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert {law["table"] for law in result["electrical_schedules"]} == {"leftBias", "rightBias"}
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        k = np.pi/height
+        admittance = sigma*k/np.tanh(k*length)
+        with solution_archive(blob, source) as sol:
+            x, y = (sol.topo.nodes*sol.scale)[:, :2].T
+            first = sol._node_mask("domain", [domains[0]["number"]])
+            for i, (frame, (a_v, b_v)) in enumerate(zip(result["series"], [(2., -1.), (1., 1.), (0., 3.), (-1., 0.)],
+                                                       strict=True)):
+                heat = frame["contact_joule_heat"]
+                pair_heat, = heat["pairs"]
+                assert heat["voltage_programs"] == [dict(table="leftBias", voltage_V=a_v),
+                                                     dict(table="rightBias", voltage_V=b_v)]
+                assert pair_heat["source_fraction"] == .7
+                assert pair_heat["maximum_relative_trace_error"] < .005
+                j0 = (a_v-b_v)/(2*length/sigma+resistance)
+                jk = .5*a_v/np.cosh(k*length)/(resistance+2/admittance)
+                face_left = .5*a_v/np.cosh(k*length)-jk/admittance
+                face_right = jk/admittance
+                sinusoidal = np.where(first, .5*a_v*np.sinh(k*(length-x))+face_left*np.sinh(k*x),
+                                      face_right*np.sinh(k*(2*length-x)))/np.sinh(k*length)
+                voltage = np.where(first, a_v-j0*x/sigma, b_v+j0*(2*length-x)/sigma)+sinusoidal*np.cos(k*y)
+                np.testing.assert_allclose(sol.arrays(i)["potential"], voltage, atol=3e-4, rtol=0)
+                power = height*resistance*(j0**2+jk**2/2)
+                assert heat["total_W_per_m"] == pytest.approx(power, rel=.002)
+                assert heat["potential_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "potential")
+                energy = frame["contact_thermal_energy"]
+                if i >= 2:
+                    assert abs(energy["balance"]["residual"]) < 1e-8
+                print("Independent contact programs", job["run"], a_v, b_v, heat["total_W_per_m"], power,
+                      pair_heat["maximum_relative_trace_error"], energy.get("balance"), flush=True)

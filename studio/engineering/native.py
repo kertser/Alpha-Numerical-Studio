@@ -688,37 +688,44 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     contact_heat = meta.get("contact_joule_heat")
     contact_drive = meta.get("contact_joule_drive")
     terminal_samples = None
+    independent_drive = bool(contact_drive and "tables" in contact_drive)
     contact_capacity = None
     if contact_heat:
         from studio.core import contact_joule
 
         if contact_drive:
             predictor = path/"contact-potential.npy"
-            require(timed and predictor.is_file() and predictor.stat().st_size <= 8*len(mesh.nodes)+512,
+            shape = (2, len(mesh.nodes)) if independent_drive else (len(mesh.nodes),)
+            require(timed and predictor.is_file() and predictor.stat().st_size <= 8*math.prod(shape)+512,
                     "contact-joule-predictor")
             contact_reference_potential = np.load(predictor, allow_pickle=False)
-            require(contact_reference_potential.shape == (len(mesh.nodes),)
+            require(contact_reference_potential.shape == shape
                     and contact_reference_potential.dtype == np.float64
                     and np.isfinite(contact_reference_potential).all()
                     and contact_joule.potential_checksum(contact_reference_potential) == meta["contact_potential_sha256"],
                     "contact-joule-predictor")
             schedule = np.asarray(contact_drive["samples"])
-            require(schedule.ndim == 2 and schedule.shape[1] == 2 and len(schedule) >= 2
+            require(schedule.ndim == 2 and schedule.shape[1] == (3 if independent_drive else 2) and len(schedule) >= 2
                     and np.isfinite(schedule).all() and (np.diff(schedule[:, 0]) > 0).all(),
                     "contact-joule-predictor")
-            drive_quantity, drive_table = (("voltage_V", "voltage_table") if "reference_voltage_V" in contact_drive
-                                          else ("current_density_A_m2", "current_density_table"))
-            reference_drive = contact_drive["reference_"+drive_quantity]
-            require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_drive,
-                    "contact-joule-predictor")
-            if terminals := contact_drive.get("terminals"):
-                terminal_samples = np.asarray(contact_drive["terminal_samples"])
-                require(len(terminals) == 2 and drive_quantity == "voltage_V"
-                        and terminal_samples.shape == (len(schedule), 3) and np.isfinite(terminal_samples).all()
-                        and np.array_equal(terminal_samples[:, 0], schedule[:, 0])
-                        and np.array_equal(terminal_samples[:, 1]-terminal_samples[:, 2], schedule[:, 1]),
+            if independent_drive:
+                drive_tables = contact_drive["tables"]
+                require(len(drive_tables) == 2 and sol.sdim == 2 and not meta.get("axi"), "contact-joule-predictor")
+                matrix_by_pair = {}
+            else:
+                drive_quantity, drive_table = (("voltage_V", "voltage_table") if "reference_voltage_V" in contact_drive
+                                              else ("current_density_A_m2", "current_density_table"))
+                reference_drive = contact_drive["reference_"+drive_quantity]
+                require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_drive,
                         "contact-joule-predictor")
-                reference_offset = np.interp(contact_drive["reference_time_s"], terminal_samples[:, 0], terminal_samples[:, 2])
+                if terminals := contact_drive.get("terminals"):
+                    terminal_samples = np.asarray(contact_drive["terminal_samples"])
+                    require(len(terminals) == 2 and drive_quantity == "voltage_V"
+                            and terminal_samples.shape == (len(schedule), 3) and np.isfinite(terminal_samples).all()
+                            and np.array_equal(terminal_samples[:, 0], schedule[:, 0])
+                            and np.array_equal(terminal_samples[:, 1]-terminal_samples[:, 2], schedule[:, 1]),
+                            "contact-joule-predictor")
+                    reference_offset = np.interp(contact_drive["reference_time_s"], terminal_samples[:, 0], terminal_samples[:, 2])
         else:
             contact_reference_potential = sol.arrays(0).get("potential")
         require(contact_reference_potential is not None and bulk_heat is not None, "contact-joule-evidence")
@@ -730,11 +737,23 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         power_key = "power_"+power_suffix
         power = []
         for contact in electrical_contacts:
-            profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved,
-                                           scheduled_edge=bool(contact_drive) and not (spatial or revolved)).record()
             transferred = staged[contact["pair"]]
+            if independent_drive:
+                distribution = contact_joule.independent_edge_profile(sol.topo, contact_reference_potential, contact)
+                profile = distribution.record()
+                matrix_by_pair[contact["pair"]] = distribution.power_matrix
+            else:
+                profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved,
+                                               scheduled_edge=bool(contact_drive) and not (spatial or revolved)).record()
             same_split = profile["source_fraction"] == transferred["source_fraction"]
-            if spatial:
+            if independent_drive:
+                arrays = ("power_matrix_W_per_m_V2", "jump_coefficients", "maximum_relative_trace_error")
+                require(profile.keys() == transferred.keys()
+                        and all(profile[key] == transferred[key] for key in profile.keys()-set(arrays))
+                        and all(np.allclose(profile[key], transferred[key], rtol=1e-9, atol=1e-12) for key in arrays),
+                        "contact-joule-evidence")
+                face = dict(maximum_relative_trace_error=transferred["maximum_relative_trace_error"])
+            elif spatial:
                 require(profile["tangent_axes"] == transferred["tangent_axes"]
                         and profile["origin_m"] == transferred["origin_m"]
                         and profile["spans_m"] == transferred["spans_m"] and same_split
@@ -762,7 +781,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
                               source_fraction=transferred["source_fraction"],
-                              profile_sha256=digest(transferred), **face, **{power_key: transferred[power_key]}))
+                              profile_sha256=digest(transferred), **face, **{power_key: transferred.get(power_key, 0.)}))
         partition = "equal" if all(row["source_fraction"] == .5 for row in power) else "prescribed"
         contact_report = dict(pairs=power, revolved=revolved,
                                            **({"spatial": True} if spatial else {}),
@@ -1006,7 +1025,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     potential_record, potential = arrays["potential"]
                     expected = contact_reference_potential
                     report = contact_report
-                    if contact_drive:
+                    if independent_drive:
+                        voltage = np.array([np.interp(times[i], schedule[:, 0], values) for values in schedule[:, 1:].T])
+                        expected = voltage @ contact_reference_potential
+                        pairs = [dict(pair, **{power_key: max(0., float(voltage @ matrix_by_pair[pair["pair"]] @ voltage))})
+                                 for pair in report["pairs"]]
+                        report = dict(report, pairs=pairs, voltage_programs=[
+                            dict(table=name, voltage_V=float(value)) for name, value in zip(drive_tables, voltage, strict=True)],
+                            **{"total_"+power_suffix: math.fsum(row[power_key] for row in pairs)})
+                    elif contact_drive:
                         drive_value = float(np.interp(times[i], *schedule.T))
                         ratio = drive_value/reference_drive if reference_drive else 0.
                         expected = contact_reference_potential*ratio
