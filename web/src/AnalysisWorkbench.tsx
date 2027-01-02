@@ -56,7 +56,9 @@ type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'fie
   CellDraft | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & SavedView & { spec: DraftSpec }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
-type ArchivedTarget = { source: AnalysisRun; frames: { frame: number | null; time_s: number | null }[]; case?: SweepCase }
+type ArchivedTarget = {
+  source: AnalysisRun; frames: { frame: number | null; time_s: number | null }[]; case?: SweepCase; window?: TemporalWindow
+}
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
@@ -292,7 +294,8 @@ type Vertex = ProfileAnalysis['start_m']
 const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]
 
 function ArchivedDatasetPicker({ client, spec, copy }: {
-  client: Client; spec: CellDraft | WallAnalysis; copy: (source: AnalysisRun, frame: number | null) => void
+  client: Client; spec: CellDraft | WallAnalysis
+  copy: (source: AnalysisRun, frame: number | null, window?: TemporalWindow) => void
 }) {
   const [visible, show] = useState(false)
   const [targets, setTargets] = useState<ArchivedTarget[]>([])
@@ -311,7 +314,7 @@ function ArchivedDatasetPicker({ client, spec, copy }: {
     fail('')
     client.query<{ targets: ArchivedTarget[]; before_run: string | null }>(spec.kind === 'wall'
       ? { op: 'wall-analysis-sources', spec, before_run: older }
-      : { op: 'cell-analysis-sources', source: spec.source, before_run: older }, controller.signal)
+      : { op: 'cell-analysis-sources', source: spec.source, window: spec.window, before_run: older }, controller.signal)
       .then(value => {
         if (!controller.signal.aborted) {
           setTargets(current => older ? [...current, ...value.targets] : value.targets)
@@ -323,14 +326,15 @@ function ArchivedDatasetPicker({ client, spec, copy }: {
   }
 
   if (!visible) return <button type="button" onClick={() => { show(true); load() }}>Reuse on another dataset…</button>
-  const choices = targets.flatMap(({ source, frames, case: trial }) => frames.filter(sample =>
+  const choices = targets.flatMap(({ source, frames, window, case: trial }) => frames.filter(sample =>
     source.run !== spec.source.run || (sample.frame ?? frames.at(-1)?.frame ?? null) !== (spec.frame ?? frames.at(-1)?.frame ?? null))
-    .map(sample => ({ source, ...sample, trial, id: source.run + '/' + sample.frame })))
+    .map(sample => ({ source, ...sample, window, trial, id: source.run + '/' + sample.frame })))
   const selected = choices.find(entry => entry.id === choice)
   return <div className="engineering-form">
     <EngineeringField label={spec.kind === 'wall' ? 'Archived wall dataset' : 'Archived cell dataset'}
       hint={spec.kind === 'wall' ? 'The copy keeps the wall, quantity and reference speed on the selected native faces.'
-        : 'The same expressions will be evaluated on the selected native cells.'}>
+        : spec.window ? 'The copy keeps the time interval and uses the target’s archived samples.'
+          : 'The same expressions will be evaluated on the selected native cells.'}>
       <select value={choice} onChange={e => choose(e.target.value)} disabled={loading || !choices.length}>
         <option value="">{loading ? 'Finding archived datasets…' : choices.length ? 'Select a dataset…' : 'No other compatible datasets found'}</option>
         {choices.map(({ id, source, trial, time_s }) => <option value={id} key={id}>
@@ -340,7 +344,8 @@ function ArchivedDatasetPicker({ client, spec, copy }: {
       </select>
     </EngineeringField>
     <div className="engineering-actions">
-      <button type="button" disabled={!selected || loading} onClick={() => selected && copy(selected.source, selected.frame)}>Evaluate copy</button>
+      <button type="button" disabled={!selected || loading}
+        onClick={() => selected && copy(selected.source, selected.frame, selected.window)}>Evaluate copy</button>
       {before && <button type="button" disabled={loading} onClick={() => load(before)}>Find older datasets</button>}
       <button type="button" onClick={() => { request.current?.abort(); show(false) }}>Cancel</button>
     </div>
@@ -1028,12 +1033,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 )}
               </fieldset>
               <fieldset className="analysis-submit" disabled={busy}>
-                {input.spec.kind === 'cells' && !input.spec.window && input.saved &&
-                  <ArchivedDatasetPicker key={input.spec.source.run} client={client} spec={input.spec} copy={(source, frame) => {
+                {input.spec.kind === 'cells' && input.saved &&
+                  <ArchivedDatasetPicker key={input.spec.source.run + '/' + input.spec.window?.first + '/' + input.spec.window?.last +
+                    '/' + input.spec.window?.statistic} client={client} spec={input.spec} copy={(source, frame, window) => {
                     if (input.spec.kind !== 'cells' || !validated(input.spec)) return setIssue('Enter at least one valid expression.')
                     const view = input.spec.view ? { ...input.spec.view, through_cell: undefined } : undefined
                     open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
-                      spec: { ...input.spec, source, frame: frame ?? undefined, view }, evaluateOnOpen: true })
+                      spec: { ...input.spec, source, frame: frame ?? undefined, window, view }, evaluateOnOpen: true })
                   }} />}
                 {input.spec.kind === 'wall' && input.saved &&
                   <ArchivedDatasetPicker key={input.spec.source.run + '/' + input.spec.boundary + '/' + input.spec.quantity +

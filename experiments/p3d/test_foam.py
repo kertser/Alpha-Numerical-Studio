@@ -323,6 +323,11 @@ def verify_cell_windows(author, address, result, blob):
     rms = np.sqrt((d0**2 + d0*d1 + 2*d1**2 + d1*d2 + d2**2)/6)
     spec = dict(kind="cells", source=address, expressions=["p"], distribution=dict(index=0, bins=8),
                 view=dict(normal=2, percent=50, index=0, palette="Viridis", edges=False))
+    window = dict(first=0, last=2, statistic="mean")
+    sources = author.call("cell-analysis-sources", source=address, window=window)["targets"]
+    assert next(target["window"] for target in sources if target["source"] == address) == window
+    with pytest.raises(Error, match="temporal-field-window"):
+        author.call("cell-analysis-sources", source=address, window=dict(window, last=63))
     for statistic, reference in (("mean", mean), ("fluctuation", rms)):
         report = author.call("evaluate-analysis", spec=dict(spec, window=dict(first=0, last=2, statistic=statistic)))["cells"]
         cells = np.asarray(report["section"]["rectangles"])

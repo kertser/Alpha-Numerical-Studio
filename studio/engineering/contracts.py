@@ -1164,6 +1164,7 @@ class CellAnalysisSources(Request):
     op: Literal["cell-analysis-sources"]
     source: AnalysisRun
     before_run: Id | None = None
+    window: TemporalWindow | None = None
 
 
 class WallAnalysisSources(Request):

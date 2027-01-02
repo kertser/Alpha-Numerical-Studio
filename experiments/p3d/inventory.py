@@ -2928,6 +2928,22 @@ def record_cell_time_statistics(rows):
                           "General expressions over windows and moving-cell statistics remain open.")
 
 
+def record_cell_window_reuse(rows):
+    scientific = "experiments/p3d/test_foam.py::verify_cell_windows"
+    interaction = "experiments/p3d/design-review/p3d-cell-window-reuse-result.png"
+    for key in ("node:results.derived", "node:results.datasets", "register:L9"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/analyses.py", "web/src/AnalysisWorkbench.tsx"]))
+        evidence = row.get("scientific") or ""
+        row["scientific"] = evidence if scientific in evidence else " and ".join(filter(None, (evidence, scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" A saved cellwise time reduction can carry its physical interval to "
+                              "a compatible archive with different saved indices. Only available native "
+                              "endpoint and intermediate fields are offered. The weighted quantities "
+                              "and export refer to the target's own mesh and time fields.")
+
+
 def record_boundary_layers(rows):
     row = rows["node:mesh.bl"]
     row.update(
@@ -4768,6 +4784,7 @@ def inventory(main, extended, baseline):
     record_cell_sections(ledger["rows"])
     record_transient_cells(ledger["rows"])
     record_cell_time_statistics(ledger["rows"])
+    record_cell_window_reuse(ledger["rows"])
     record_archived_selection_analysis(ledger["rows"])
     record_boundary_layers(ledger["rows"])
     record_cad_authoring(ledger["rows"])

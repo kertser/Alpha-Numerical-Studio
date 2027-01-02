@@ -212,6 +212,10 @@ def cell_analysis_sources(db, cmd):
 
     scope = basis(result, intent)
     require(all(scope[:3]), "native-cell-data-unavailable")
+    window = cmd.window
+    if window:
+        original = cell_results.temporal_cell_frames(result, window)
+        times = tuple(original[i][0]["quantity"]["time_s"] for i in (0, -1))
     page = db.execute("""SELECT run,rev,result,intent FROM jobs
         WHERE status='completed' AND op='solve' AND json_extract(intent,'$.study')=?
         AND json_extract(result,'$.foam.cell_hash') IS NOT NULL
@@ -224,7 +228,20 @@ def cell_analysis_sources(db, cmd):
         if not source or source.get("project") != cmd.project or source.get("run") != row["run"] or basis(candidate, submitted) != scope:
             continue
         quantity = source["quantity"]
-        if quantity["study"] == "time":
+        matched_window = None
+        if window:
+            try:
+                candidate_times, _ = fields.series_axis(candidate, "time")
+                indices = [next((i for i, time in enumerate(candidate_times) if math.isclose(
+                    time, endpoint, rel_tol=0., abs_tol=16*math.ulp(endpoint))), None) for endpoint in times]
+                if None in indices:
+                    continue
+                matched_window = window.model_copy(update=dict(first=indices[0], last=indices[1]))
+                cell_results.temporal_cell_frames(candidate, matched_window)
+            except Error:
+                continue
+            samples = [(None, None)]
+        elif quantity["study"] == "time":
             frames = {sample["frame"] for sample in candidate["foam"].get("cell_frames", ())}
             frames.add(quantity["frame"])
             samples = [(frame, cell_results.selected_cell_frame(candidate, frame)[0]["quantity"]["time_s"])
@@ -233,6 +250,8 @@ def cell_analysis_sources(db, cmd):
             samples = [(None, None)]
         target = dict(source={key: source[key] for key in ("run", "revision", "artifact")},
                       frames=[dict(frame=frame, time_s=time_s) for frame, time_s in samples])
+        if matched_window:
+            target["window"] = matched_window.model_dump()
         if submitted.get("sweep") and "index" in submitted["sweep"]:
             target["case"] = submitted["sweep"]
         targets.append(target)

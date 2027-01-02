@@ -1336,6 +1336,9 @@ export type BeforeRun1 = string | null;
 export type Op91 = "cell-analysis-sources";
 export type Project56 = string;
 export type Version57 = 1;
+export type First1 = number;
+export type Last1 = number;
+export type Statistic = "mean" | "fluctuation";
 export type BeforeRun2 = string | null;
 export type Op92 = "wall-analysis-sources";
 export type Project57 = string;
@@ -1430,9 +1433,6 @@ export type Normal1 = 0 | 1 | 2;
 export type Palette1 = "Viridis" | "Cividis" | "Blue–red";
 export type Percent = number;
 export type ThroughCell = number | null;
-export type First1 = number;
-export type Last1 = number;
-export type Statistic = "mean" | "fluctuation";
 /**
  * @maxItems 512
  */
@@ -2964,6 +2964,12 @@ export interface CellAnalysisSources {
   project: Project56;
   source: AnalysisRun;
   version: Version57;
+  window?: TemporalWindow | null;
+}
+export interface TemporalWindow {
+  first: First1;
+  last: Last1;
+  statistic: Statistic;
 }
 export interface WallAnalysisSources {
   before_run?: BeforeRun2;
@@ -3066,11 +3072,6 @@ export interface CellView {
   palette: Palette1;
   percent: Percent;
   through_cell?: ThroughCell;
-}
-export interface TemporalWindow {
-  first: First1;
-  last: Last1;
-  statistic: Statistic;
 }
 export interface IntegralAnalysis {
   entities: Entities;
