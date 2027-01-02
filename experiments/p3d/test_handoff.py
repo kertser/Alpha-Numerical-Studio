@@ -790,6 +790,25 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
             print("Resistive joint", joint["run"], contact_heat, flush=True)
 
             if not revolved:
+                with pytest.raises(Error, match="invalid-contact-heat-fraction"):
+                    a.edit("configure", node=pair, fields={"source_heat_fraction": "1.1"})
+                a.edit("configure", node=pair, fields={"source_heat_fraction": ".25"})
+                divided = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+                division = divided["result"]["contact_joule_heat"]
+                assert division["partition"] == "prescribed" and division["pairs"][0]["source_fraction"] == .25
+                assert division["total_W_per_m"] == pytest.approx(expected, rel=1e-7)
+                assert division["outward_W_per_m"] == pytest.approx(contact_heat["outward_W_per_m"], rel=1e-7)
+                assert division["potential_sha256"] == contact_heat["potential_sha256"]
+                divided_source = divided["result"]["source"]
+                divided_address = dict(version=1, project=service.project, run=divided["run"],
+                                       artifact=divided_source["artifact"])
+                with solution_archive(service.artifact(divided_address), divided_source) as sol:
+                    reaction = sol.arrays(0)["temperature loads"]
+                    assert [-reaction[sol._node_mask("boundary", [face])].sum() for face in (inlet, outlet)
+                            ] == pytest.approx([1.5051020408, 9.9234693878], rel=1e-6)
+                print("Prescribed partition", divided["run"], division, flush=True)
+                a.edit("configure", node=pair, fields={"source_heat_fraction": ".5"})
+
                 # Bilinear potentials give a nonuniform normal current and a quadratic joint source.
                 a.assign("ec.pot", [inlet], node=drive, V0="2[V]*(1+y/20[mm])")
                 voltage_sides = []

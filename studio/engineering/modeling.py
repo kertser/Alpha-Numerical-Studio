@@ -42,6 +42,9 @@ def visible(model, n):
         if component and component.child("physics.solid") and not heat and not currents:
             return {}
         keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
+        coupling = component and component.child("multiphysics")
+        if heat and currents and coupling and coupling.child("mp.jh"):
+            keys.append("source_heat_fraction")
         return {key: n.type.prop(key) for key in keys}
     if n.kind not in CONFIGURABLE:
         return {}
@@ -192,9 +195,9 @@ def evaluate_draft(model, ids, cmd):
                 elif prop.unit == "deg":
                     value, unit = builder.A(n, key), "rad"
                 elif n.kind == "pair.identity":
-                    electrical = key == "electrical_resistance"
-                    require(evaluated >= 0, "invalid-electrical-resistance" if electrical else "invalid-thermal-resistance")
-                    value, unit = evaluated, "Ω·m²" if electrical else "m²·K/W"
+                    check_pair_property(key, evaluated)
+                    value = evaluated
+                    unit = {"electrical_resistance": "Ω·m²", "rth": "m²·K/W"}.get(key, prop.unit)
                 else:
                     value, unit = builder.N(n, key), units.fmt_dim(units.unit_dims(prop.unit))
                 quantities[key] = dict(value=value, unit=unit)
@@ -205,15 +208,23 @@ def evaluate_draft(model, ids, cmd):
     return CadEvaluation(revision=cmd.base, quantities=quantities, issues=issues).model_dump()
 
 
+PAIR_PROPERTIES = {"rth": "invalid-thermal-resistance", "electrical_resistance": "invalid-electrical-resistance",
+                   "source_heat_fraction": "invalid-contact-heat-fraction"}
+
+
+def check_pair_property(key, value):
+    require(value >= 0 and (key != "source_heat_fraction" or value <= 1), PAIR_PROPERTIES[key], field=key)
+
+
 def validate(model, db):
     values, dims = parameters(model)
     require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
     for n in model.root.walk():
         if n.kind == "pair.identity":
-            for key, code in (("rth", "invalid-thermal-resistance"), ("electrical_resistance", "invalid-electrical-resistance")):
+            for key in PAIR_PROPERTIES:
                 prop = n.type.prop(key)
                 value = expression(n.get(key, prop.default), values, dims, n.tag+"."+key, prop.unit)
-                require(value >= 0, code, field=key)
+                check_pair_property(key, value)
         if n.kind not in FEATURES:
             continue
         require(n.kind in children(n.parent), "unsupported-kind")

@@ -217,6 +217,8 @@ export function explain(e: unknown) {
     return 'Enter a nonnegative thermal resistance in m²·K/W.'
   if (p?.error === 'invalid-electrical-resistance')
     return 'Enter a nonnegative electrical resistance in Ω·m².'
+  if (p?.error === 'invalid-contact-heat-fraction')
+    return 'Enter a heat fraction from 0 to 1.'
   if (p?.error === 'assembly-result-connectivity')
     return 'The solver output did not preserve both sides of the contact.'
   if (p?.error === 'spatial-distribution-unavailable')

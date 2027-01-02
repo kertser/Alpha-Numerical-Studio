@@ -647,15 +647,18 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             profile = contact_joule.profile(sol.topo, potential, contact, revolved=revolved).record()
             transferred = staged[contact["pair"]]
             require(profile["coordinates_m"] == transferred["coordinates_m"]
+                    and profile["source_fraction"] == transferred["source_fraction"]
                     and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
                     "contact-joule-evidence")
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
+                              source_fraction=transferred["source_fraction"],
                               profile_sha256=digest(transferred), **{power_key: transferred[power_key]}))
+        partition = "equal" if all(row["source_fraction"] == .5 for row in power) else "prescribed"
         extra["contact_joule_heat"] = dict(pairs=power, revolved=revolved,
                                            potential_sha256=contact_joule.potential_checksum(potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
-                                           partition="equal", **{"total_"+power_suffix: sum(row[power_key] for row in power)})
+                                           partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:

@@ -16,10 +16,12 @@ class ContactHeat:
     flux_density: np.ndarray
     power: float
     revolved: bool
+    source_fraction: float
 
     def record(self):
         return dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
                     coordinates_m=self.coordinates.tolist(), flux_density_W_m2=self.flux_density.tolist(),
+                    source_fraction=self.source_fraction,
                     **({"power_W": self.power, "revolved": True} if self.revolved else {"power_W_per_m": self.power}))
 
 
@@ -110,5 +112,8 @@ def profile(mesh, potential, contact, *, revolved=False):
         raise ValueError("The contact Joule heat integral could not be recovered.")
     if sampled:
         flux *= power/sampled
+    fraction = contact.get("source_heat_fraction", .5)
+    if not 0 <= fraction <= 1:
+        raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
-                       knots, flux, power, revolved)
+                       knots, flux, power, revolved, fraction)

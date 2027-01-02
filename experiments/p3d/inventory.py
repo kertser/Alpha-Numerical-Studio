@@ -886,6 +886,20 @@ def record_revolved_contact_joule_heat(rows):
                               "joints. Results gives contact power and the total exterior reaction in watts.")
 
 
+def record_contact_heat_partition(rows):
+    for key in ("node:pair.identity", "node:mp.jh", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/nodes.py", "studio/engineering/modeling.py", "web/src/CadStudio.tsx"]))
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-contact-partition-editor.png and "
+                               "experiments/p3d/design-review/p3d-contact-partition-results.png")
+        row["limitation"] = row["limitation"].replace(
+            "heat equation receives equal shares on the independently meshed contact sides.",
+            "heat equation receives prescribed shares on the independently meshed contact sides.")
+        row["limitation"] += (" The source-side heat fraction defaults to one half and can be set from zero "
+                              "to one. Results reports both applied heat rates and archives the selected fraction.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -3985,6 +3999,7 @@ def inventory(main, extended, baseline):
     record_paired_joule_heating(ledger["rows"])
     record_resistive_contact_joule_heat(ledger["rows"])
     record_revolved_contact_joule_heat(ledger["rows"])
+    record_contact_heat_partition(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

@@ -3630,8 +3630,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                       .map((p) => {
                         const value = fields[p.key] ?? p.value
                         if (p.editor === 'expr') {
-                          const unit = node.kind === 'pair.identity'
-                            ? p.key === 'electrical_resistance' ? 'Ω·m²' : 'm²·K/W'
+                          const unit = p.key === 'electrical_resistance' ? 'Ω·m²' : p.key === 'rth' ? 'm²·K/W'
                             : p.unit === 'LEN' ? geom?.unit : p.unit === 'deg' ? '°' : p.unit
                           return (
                             <EngineeringField key={p.key} title={p.help}

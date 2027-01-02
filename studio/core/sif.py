@@ -1008,16 +1008,20 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         if resistance:
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
         if electric_resistance:
-            electrical_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_ohm_m2=electric_resistance))
+            record = dict(pair=tag, source=src, destination=dst, resistance_ohm_m2=electric_resistance)
+            if any(ph.kind == "physics.ht" for ph in users):
+                record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
+            electrical_contacts.append(record)
     for heating in contact_heat:
-        # Half of the interfacial dissipation enters each body.
-        entries = "\n".join(f"      {s:.17g} {q/2:.17g}"
-                            for s, q in zip(heating.coordinates, heating.flux_density, strict=True))
-        flux = SifValue(f"Variable Coordinate {heating.tangent+1}\n    Real\n{entries}\n    End")
-        for boundary in heating.source + heating.destination:
-            if "Heat Flux" in bc[boundary]:
-                raise SifError("Use the paired contact heat source as the heat flux on these edges.")
-            bc[boundary]["Heat Flux"] = flux
+        for faces, share in ((heating.source, heating.source_fraction),
+                             (heating.destination, 1-heating.source_fraction)):
+            entries = "\n".join(f"      {s:.17g} {q*share:.17g}"
+                                for s, q in zip(heating.coordinates, heating.flux_density, strict=True))
+            flux = SifValue(f"Variable Coordinate {heating.tangent+1}\n    Real\n{entries}\n    End")
+            for boundary in faces:
+                if "Heat Flux" in bc[boundary]:
+                    raise SifError("Use the paired contact heat source as the heat flux on these edges.")
+                bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)

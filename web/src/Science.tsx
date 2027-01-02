@@ -383,13 +383,13 @@ type BulkJouleHeatReport = {
 }
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
-    power_W_per_m?: number; power_W?: number; profile_sha256: string }[]
+    power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number }[]
   revolved?: boolean
   total_W_per_m?: number
   total_W?: number
   potential_sha256: string
   precursor_sha256: string
-  partition: 'equal'
+  partition: 'equal' | 'prescribed'
   outward_W_per_m?: number
   residual_W_per_m?: number
   outward_W?: number
@@ -4555,15 +4555,16 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
   const total = (report.revolved ? report.total_W : report.total_W_per_m)!
   const power = (pair: ContactJouleHeatReport['pairs'][number]) =>
     (report.revolved ? pair.power_W : pair.power_W_per_m)!
+  const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
       'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_edges', 'destination_edges',
       ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
-        'balance_residual'].map(name => name + suffix), 'reaction_edges']
+        'balance_residual'].map(name => name + suffix), 'reaction_edges', 'source_heat_fraction']
     const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
-      pair.destination.join(' '), power(pair), power(pair)/2, power(pair)/2, total,
-      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? ''])
+      pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
+      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair)])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
   }
@@ -4574,10 +4575,15 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
-      ...report.pairs.map(pair => [pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit] as [string, string]),
+      ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5
+        ? [[pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit]]
+        : [
+            [pair.label + ' · source', describe(power(pair)*fraction(pair)) + ' ' + unit],
+            [pair.label + ' · destination', describe(power(pair)*(1-fraction(pair))) + ' ' + unit],
+          ]),
       ...balance,
     ]} />
-    <small>The contact flux is split equally between the two solids.</small>
+    {report.partition === 'equal' && <small>The contact flux is split equally between the two solids.</small>}
     {report.revolved && <small>Power includes the full revolution.</small>}
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export contact heat (CSV)</button></div>
   </PropertySection>

@@ -42,6 +42,7 @@ const reasons: Record<string, string> = {
   overlap: 'A tool cannot also be a base object.',
   'invalid-thermal-resistance': 'Enter a nonnegative thermal resistance in m²·K/W.',
   'invalid-electrical-resistance': 'Enter a nonnegative electrical resistance in Ω·m².',
+  'invalid-contact-heat-fraction': 'Enter a heat fraction from 0 to 1.',
 }
 export function feedback(e: unknown) {
   const p = e as { error?: string; details?: Record<string, unknown> }

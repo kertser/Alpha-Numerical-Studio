@@ -51,7 +51,10 @@ register(NodeType("pair.identity", "Identity Boundary Pair", "ap", "selection_no
                          Prop("rth", "Areal thermal resistance", default="0[m^2*K/W]", unit="m^2*K/W",
                               section="Thermal contact", tip="Zero enforces continuous temperature."),
                          Prop("electrical_resistance", "Areal electrical resistance", default="0[ohm*m^2]", unit="ohm*m^2",
-                              section="Electrical contact", tip="Zero enforces continuous electric potential.")]))
+                              section="Electrical contact", tip="Zero enforces continuous electric potential."),
+                         Prop("source_heat_fraction", "Contact heat to source side", default="0.5", unit="1",
+                              section="Contact Joule heat",
+                              tip="Fraction from 0 to 1 of the resistive heat deposited on the source side.")]))
 # Deformed geometry (COMSOL: Definitions > Deforming Domain, Prescribed Normal Mesh Velocity): in a Time Dependent
 # study the physics are solved on the present shape at every step and moving boundaries carry the mesh along
 register(NodeType("dg.ddom", "Deforming Domain", "dd", "feature_domain", selection="domain", selection_all=True,
