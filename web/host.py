@@ -306,6 +306,8 @@ class Host(ThreadingMixIn, local.Loopback):
 def files():
     dist = runtime.HERE / "dist"
     assets = {"/index.html": (dist / "index.html").read_bytes()}
+    if (dist / "graphics.html").is_file():
+        assets["/graphics.html"] = (dist / "graphics.html").read_bytes()
     for name in ("studio.png", "studio.ico", "alpha-numerical-studio.jpeg"):
         assets["/identity/" + name] = (dist / "identity" / name).read_bytes()
     for path in (dist / "assets").glob("*"):

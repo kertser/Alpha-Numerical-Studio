@@ -686,6 +686,26 @@
 .cad .body {
   scrollbar-gutter: auto;
 }
+.graphics-window-content,
+.detached-graphics {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.detached-graphics {
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+}
+.graphics-window-bar,
+.graphics-window-message {
+  flex: none;
+  padding: 6px 10px;
+  background: var(--light);
+  border-bottom: 1px solid var(--stroke);
+}
 .cadForm > .pad {
   padding: 0 14px 16px;
 }

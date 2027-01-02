@@ -47,6 +47,7 @@ import {
   FileInput,
   MousePointer2,
   SquareFunction,
+  ExternalLink,
 } from 'lucide-react'
 import type {
   Change,
@@ -86,6 +87,7 @@ import { CommandGroup, Workbench } from './Workbench'
 import { PhysicsPicker } from './PhysicsPicker'
 import { assignedSymbols, previewSymbols, symbolColors, type BoundaryDraft } from './physicsSymbols'
 import { Dock } from './Dock'
+import { GraphicsWindow } from './GraphicsWindow'
 import { initialStyle, Viewport } from './Viewport'
 import { analysisLayout, editLayout, labels, restore, show, travel, type Layout, type Panel, type Journal } from './layout'
 import { combine, collectGroups, parseIds, type Intent } from './selection'
@@ -159,6 +161,7 @@ function viewIds(build: Build, level: Level, ids: number[]) {
 }
 
 export function CadStudio({ client, initial }: { client: Client; initial: CadSnapshot }) {
+  const graphicsWindow = useRef<{ open: () => void }>(null)
   const [guide] = useState(readGuide)
   const [journal, update] = useState<Journal>(() => ({
     book: (() => {
@@ -2235,6 +2238,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
       pickPhysics(mode)
     }
   }
+  const canDetachGraphics = !!(asset || scene) &&
+    !(scientific?.area === 'Study' && caseRepair?.review.build.revision === base) &&
+    !(scientific?.area === 'Results' && !asset && (reportJob?.result?.dose || reportJob?.result?.optical))
   const actions: Action[] = [
     ...projectCommands(locked, returnToManager),
     ...(inputRow?.kind === 'local.size'
@@ -2282,6 +2288,14 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         Icon: PanelLeft,
         run: () => activate(key as Panel),
       })),
+    {
+      id: 'detach-graphics',
+      group: 'View',
+      title: 'Open graphics in new window',
+      Icon: ExternalLink,
+      off: !canDetachGraphics,
+      run: () => graphicsWindow.current?.open(),
+    },
     ...['Composition', 'History', 'Bodies'].map((id, i) => ({
       id: 'tree-' + id,
       title: ['Feature tree', 'Build sequence', 'Bodies'][i],
@@ -5294,7 +5308,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           ) : (
             inspect
           ),
-          view: displayLayer,
+          view: <GraphicsWindow key={initial.project} command={graphicsWindow} available={canDetachGraphics}
+            title={(asset ? asset.source ? 'Result view' : 'Mesh view' : 'Geometry view') + ' · Alpha-Numerical Studio'}
+            showInline={() => activate('view')}>{displayLayer}</GraphicsWindow>,
           jobs: selection,
           data: (
             <>

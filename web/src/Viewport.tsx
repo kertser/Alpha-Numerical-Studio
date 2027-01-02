@@ -53,6 +53,7 @@ type Events = {
 class View implements Renderer {
   worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' })
   observer: ResizeObserver
+  renderWindow: Window & typeof globalThis
   pending: Gesture[] = []
   size?: number[]
   pixelScale = 1
@@ -93,15 +94,31 @@ class View implements Renderer {
     const off = canvas.transferControlToOffscreen()
     this.worker.postMessage({ canvas: off }, [off])
     this.timer = window.setTimeout(() => events.error('Renderer startup timed out'), 110000)
-    this.observer = new ResizeObserver(this.measure)
+    this.renderWindow = canvas.ownerDocument.defaultView ?? window
+    this.observer = new this.renderWindow.ResizeObserver(this.measure)
     this.observer.observe(canvas)
-    window.addEventListener('resize', this.measure)
+    this.renderWindow.addEventListener('resize', this.measure)
+    canvas.addEventListener('studio-graphics-window', this.move)
+  }
+  move = () => {
+    const target = this.canvas.ownerDocument.defaultView
+    if (this.disposed || !target || this.renderWindow === target) return
+    this.renderWindow.cancelAnimationFrame(this.scheduled)
+    this.scheduled = 0
+    this.observer.disconnect()
+    this.renderWindow.removeEventListener('resize', this.measure)
+    this.renderWindow = target
+    this.observer = new target.ResizeObserver(this.measure)
+    this.observer.observe(this.canvas)
+    target.addEventListener('resize', this.measure)
+    this.lastSize = ''
+    this.measure()
   }
   measure = () => {
     const { width, height } = this.canvas.getBoundingClientRect()
     if (width < 2 || height < 2) return
     const scale = Math.min(
-      devicePixelRatio,
+      this.renderWindow.devicePixelRatio,
       4096 / width,
       4096 / height,
       Math.sqrt(6000000 / (width * height)),
@@ -115,7 +132,7 @@ class View implements Renderer {
   }
   schedule() {
     if (!this.scheduled)
-      this.scheduled = requestAnimationFrame(() => {
+      this.scheduled = this.renderWindow.requestAnimationFrame(() => {
         this.scheduled = 0
         this.flush()
       })
@@ -205,9 +222,10 @@ class View implements Renderer {
   dispose() {
     if (this.disposed) return
     this.disposed = true
-    cancelAnimationFrame(this.scheduled)
+    this.renderWindow.cancelAnimationFrame(this.scheduled)
     this.observer.disconnect()
-    window.removeEventListener('resize', this.measure)
+    this.renderWindow.removeEventListener('resize', this.measure)
+    this.canvas.removeEventListener('studio-graphics-window', this.move)
     clearTimeout(this.timer)
     this.worker.postMessage({ dispose: true })
     setTimeout(() => this.worker.terminate(), 350)
@@ -371,7 +389,7 @@ export function Viewport(props: Props) {
           ) {
             if (token !== undefined) {
               if (p.cad && token === hover.current) setHint(p.cad.hint(ids, intent))
-            } else if (document.activeElement === canvas.current) {
+            } else if (canvas.current?.ownerDocument.activeElement === canvas.current) {
               p.cad ? p.cad.pick(ids, intent, box, window) : p.onPick(a, ids, intent, true)
               const at = menuPick.current
               menuPick.current = null

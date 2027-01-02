@@ -112,6 +112,20 @@ def record_completion_work(rows):
         limitation="Verified download counts, staged Linux service transfer, service-only update when Manager matches, idle activation and pair rollback. Transfer counts describe bytes read locally by SSH, while remote success requires verification and health checks. Physical Windows/SSH acceptance is open.")
 
 
+def record_detached_graphics(rows):
+    implementation = ["web/src/GraphicsWindow.tsx", "web/src/Viewport.tsx", "web/src/CadStudio.tsx", "web/host.py"]
+    for key in ("register:D1", "register:L1", "register:L5", "node:results.datasets"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), "web/src/scene.test.mjs and web/src/resultView.test.mjs")))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-detached-graphics-result.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Graphics can open in a same-origin browser window while the current canvas and worker remain mounted. "
+            "Shell replay verifies two sealed frequency frames, camera interaction, explicit return, window close "
+            "and popup refusal in software Chromium. Hardware, Windows and multiple monitors need separate acceptance.")
+
+
 def record_workbench_backlog(rows):
     rows["register:L1"].update(
         state="Partially qualified", ui="Results > Source > Dataset and Fields & probes",
@@ -4990,6 +5004,7 @@ def inventory(main, extended, baseline):
             ("state", "ui", "implementation", "scientific", "interaction", "limitation")})
     record_completion_work(ledger["rows"])
     record_workbench_backlog(ledger["rows"])
+    record_detached_graphics(ledger["rows"])
     record_archived_reports(ledger["rows"])
     record_native_mpi_recovery(ledger["rows"])
     record_integration(ledger["rows"])
