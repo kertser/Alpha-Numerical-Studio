@@ -528,7 +528,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                 for node in maxwell for domain in node.selection.entities]
         if plastic:
             require(meta.get("j2_plasticity"), "plastic-state-unavailable")
-            names = (*names, plasticity.FIELD)
+            if meta.get("axi"):
+                names = ("displacement",)
+            names = (*names, *plasticity.QUANTITIES)
         if route == "tds":
             names = tuple(fields.SPECIES_FIELDS[ph.get("species", "c")] for ph in science.dissolved_species(model))
         if timed and "ht" in physics:

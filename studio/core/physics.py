@@ -513,6 +513,10 @@ def _solid_solvers(ph, ctx):
         s.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
                   "Timestepping Method": "Bossak", "Calculate Loads": True, "Output State Variables": True,
                   **ctx.solver_settings(ph, nonlin(maxit=20, tol=1e-8, newton_after=0))})
+        if ctx.axi:
+            # Use the invariants stored by the UMAT. The nodal tensor export
+            # has exchanged axial and hoop components in Elmer 26.2.
+            s["Calculate Stresses"] = False
     elif ctx.step.kind == "study.time":
         # second order in time: Elmer's Bossak scheme (its default for such systems, alpha = -0.05)
         s["Timestepping Method"] = "Bossak"

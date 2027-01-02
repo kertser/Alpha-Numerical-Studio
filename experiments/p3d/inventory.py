@@ -1026,6 +1026,19 @@ def record_j2_plasticity(rows):
         row["limitation"] += " " + limitation
 
 
+def record_revolved_j2_plasticity(rows):
+    for key in ("node:solid.plastic", "feature:solid.plastic", "node:physics.solid", "node:study.time",
+                "node:results.datasets", "node:results.derived"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/p3d-revolved-j2-field.png"
+        row["limitation"] = row["limitation"].replace(
+            "Axisymmetry, plane stress, finite-strain plasticity and hardening coupled to temperature remain open.",
+            "Plane stress, finite-strain plasticity and hardening coupled to temperature remain open.")
+        row["limitation"] += (" Axisymmetric J2 retains the full-revolution axial reaction, native equivalent "
+                              "plastic strain and the UMAT von Mises invariant. The tested Elmer tensor export "
+                              "exchanges axial and hoop labels, so its components are excluded in this route.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3842,6 +3855,7 @@ def inventory(main, extended, baseline):
     record_induction_sleeve_lesson(ledger["rows"])
     record_induction_temperature_feedback(ledger["rows"])
     record_j2_plasticity(ledger["rows"])
+    record_revolved_j2_plasticity(ledger["rows"])
     return ledger
 
 

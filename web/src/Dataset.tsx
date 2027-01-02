@@ -1131,6 +1131,9 @@ export function DatasetView({
             The plot averages incident element values at each node. Results also reports the original
             Elmer cell extrema.
           </p>}
+          {field.name === 'umat_von_mises' && <p>
+            The plot averages the von Mises values saved by the material law on the incident elements.
+          </p>}
           {field.layout?.startsWith('Recovered from potential') && <p>
             {field.name === 'electric_field' ? 'Electric field E = −∇V.'
               : field.name === 'electric_displacement' ? 'Displacement D = εE.'

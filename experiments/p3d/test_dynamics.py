@@ -411,17 +411,22 @@ def test_maxwell_relaxation_reactions(tmp_path, dimension):
             a.call("evaluate-analysis", spec=dict(spec, support="missing-restraint"))
 
 
-@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("dimension", ["2D", "3D", "2Daxi"])
 def test_j2_plastic_load_and_unload(tmp_path, dimension):
     from studio.engineering.fields import solution_archive
 
     spatial = dimension == "3D"
-    project = tmp_path/("spatial-j2-plasticity" if spatial else "plane-strain-j2-plasticity")
+    revolved = dimension == "2Daxi"
+    load_axis = 1 if revolved else 0
+    prefix = {"2D": "plane-strain", "3D": "spatial", "2Daxi": "revolved"}[dimension]
+    project = tmp_path/(prefix+"-j2-plasticity")
     with Service.blank(project) as service:
         a = Author(service)
         a.edit("component", dimension=dimension)
-        a.insert("block", w="40[mm]", h="10[mm]", d="10[mm]") if spatial else a.insert(
-            "rectangle", w="40[mm]", h="10[mm]")
+        if spatial:
+            a.insert("block", w="40[mm]", h="10[mm]", d="10[mm]")
+        else:
+            a.insert("rectangle", w="10[mm]" if revolved else "40[mm]", h="40[mm]" if revolved else "10[mm]")
         a.prepare()
         a.interface("solid")
         a.interface("time")
@@ -433,16 +438,17 @@ def test_j2_plastic_load_and_unload(tmp_path, dimension):
             return next(edge["number"] for edge in a.shape["entities"]["boundary"]
                         if np.allclose(edge["bounds"][axis::3], coordinate, rtol=0, atol=1e-9))
 
-        fixed = face(0, 0)
+        fixed = face(load_axis, 0)
         a.assign("solid.fixed", [fixed])
-        for axis in range(1, 3 if spatial else 2):
+        for axis in ((0,) if revolved else (1, 2) if spatial else (1,)):
             direction = "xyz"[axis]
             a.edit("assign", kind="solid.disp", variant=direction, build=a.shape["build"],
                    numbers=[face(axis, 0), face(axis, .01)], fields={"u"+direction: "0[m]"})
         a.edit("define", kind="func.interp", name="plasticRamp", argument="time", argument_unit="s", output_unit="m",
                table=[dict(x="0[s]", y="0[mm]"), dict(x=".5[s]", y=".4[mm]"), dict(x="1[s]", y="0[mm]")])
-        a.edit("assign", kind="solid.disp", variant="x", build=a.shape["build"],
-               numbers=[face(0, .04)], fields={"ux": "plasticRamp(t)"})
+        direction = "xyz"[load_axis]
+        a.edit("assign", kind="solid.disp", variant=direction, build=a.shape["build"],
+               numbers=[face(load_axis, .04)], fields={"u"+direction: "plasticRamp(t)"})
         a.edit("configure-dynamics", study=study, interval=".1[s]", outputs=10, substeps=2)
         a.size("4[mm]")
         view = a.science()
@@ -461,26 +467,32 @@ def test_j2_plastic_load_and_unload(tmp_path, dimension):
             increment = max(0., (abs(trial)-yield_stress-hardening*equivalent_plastic_strain)/(3*shear+hardening))
             equivalent_plastic_strain += increment
             deviatoric = trial - np.sign(trial)*3*shear*increment
-            reference.append((equivalent_plastic_strain, bulk*after + 2*deviatoric/3))
-        area = .01**2 if spatial else .01
-        force_key = "force_N" if spatial else "force_N_per_m"
+            reference.append((equivalent_plastic_strain, bulk*after + 2*deviatoric/3, abs(deviatoric)))
+        area = np.pi*.01**2 if revolved else .01**2 if spatial else .01
+        force_key = "force_N_per_m" if dimension == "2D" else "force_N"
         with solution_archive(blob, source) as sol:
-            for index, (entry, (strain, stress)) in enumerate(zip(result["series"], reference, strict=True)):
+            for index, (entry, (strain, stress, equivalent_stress)) in enumerate(zip(result["series"], reference, strict=True)):
                 state = entry["plastic_state"]
                 arrays = sol.arrays(index)
-                np.testing.assert_allclose(arrays["stress"][:, 0], stress, atol=22, rtol=0)
+                if revolved:
+                    assert not any(record["name"] == "stress" for record in entry["fields"])
+                else:
+                    np.testing.assert_allclose(arrays["stress"][:, load_axis], stress, atol=22, rtol=0)
+                measures = entry["statistics"]["umat_von_mises"]["umat_von_mises"]
+                assert measures["minimum"] == pytest.approx(equivalent_stress, abs=15)
+                assert measures["maximum"] == pytest.approx(equivalent_stress, abs=15)
                 assert state["minimum"] == pytest.approx(strain, abs=1e-5)
                 assert state["maximum"] == pytest.approx(strain, abs=1e-5)
                 restraint = next(row for row in entry["support_reactions"]["values"] if fixed in row["boundaries"])
-                assert restraint[force_key][0] == pytest.approx(-stress*area, abs=18*area)
+                assert restraint[force_key][load_axis] == pytest.approx(-stress*area, abs=18*area)
                 assert entry["support_reactions"]["checksum"] == digest(arrays["displacement loads"].astype("<f8").tobytes())
                 if index in (4, 9):
-                    print(dimension, index, state["maximum"], restraint[force_key][0], stress, flush=True)
+                    print(dimension, index, state["maximum"], restraint[force_key][load_axis], stress, flush=True)
         final = result["series"][-1]
         field = next(field for field in final["fields"] if field["name"] == "equivalent_plastic_strain")
         history = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time",
             source=dict(run=job["run"], revision=job["revision"], artifact=source["artifact"], mesh=field["mesh"],
                         checksum=field["hash"], field=field["name"], name=field["name"], derived=True, frame=9),
-            start_m=[.020, .005, .005 if spatial else 0.]))
+            start_m=[.005, .020, 0.] if revolved else [.020, .005, .005 if spatial else 0.]))
         np.testing.assert_allclose([row["value"] for row in history["samples"]],
-                                   [strain for strain, _ in reference], atol=1e-5, rtol=0)
+                                   [strain for strain, _, _ in reference], atol=1e-5, rtol=0)

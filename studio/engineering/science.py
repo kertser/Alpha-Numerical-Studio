@@ -1159,7 +1159,7 @@ def section_migration(comp):
             and comp.child("physics.tds") is not None)
 
 
-AXIAL_EXCLUDED = ("solid.rotframe", "solid.plastic", "mf.coil")
+AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil")
 
 
 # Interface pairs for planar and meridional sections.
@@ -3165,10 +3165,10 @@ def issues(state, model, refs=None):
                       "maxwell-constraints", node=maxwell[0])
         if plastic := plastic_materials(solid):
             if (not time or expansion or solid.get("nlgeom") or len(scope["entities"]["domain"]) != 1
-                    or comp.get("sdim") == "2Daxi" or (comp.get("sdim") == "2D" and solid.get("plane") == "stress")
+                    or (comp.get("sdim") == "2D" and solid.get("plane") == "stress")
                     or has_import(model) or comp.child("mesh").child("mesh.mapped")
                     or any(n.kind == "mesh.bl" and n.enabled for n in comp.child("mesh").children)):
-                issue("Use one small-strain solid in 3D or plane strain with a Time Dependent study.",
+                issue("Use one small-strain solid in 3D, plane strain or axisymmetry with a Time Dependent study.",
                       "plastic-study", node=plastic[0])
             if kinds.intersection(("solid.maxwell", "solid.damp", "solid.roller", "solid.symmetry", "solid.spring")):
                 issue("Use fixed or component displacement restraints and mechanical loads with J2 Plasticity.",

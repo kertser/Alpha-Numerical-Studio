@@ -67,7 +67,7 @@ POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.ite
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
          **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
-         plasticity.FIELD: ("solid.ep_eq", "1", []),
+         **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
          "rotation_y": ("plate.thy", "rad", []), "sound_level": ("acpr.Lp", "dB", []), "acoustic_phasor": ("acpr.absp", "Pa", ["Real", "Imaginary"]), "electrolyte_heat": ("cd.Qjh", "W/m^3", []), "phis": ("cd.phis", "V", []), "phil": ("cd.phil", "V", []), "u": ("pde.u", "1", []),
          "displacement_phasor": ("solid.dispAmp", "m", VECTOR_PARTS),
@@ -176,8 +176,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = strain.QUANTITIES[name][1]
     elif name in solid_motion.QUANTITIES:
         observed = solid_motion.QUANTITIES[name][1]
-    elif name == plasticity.FIELD:
-        observed = "1"
+    elif name in plasticity.QUANTITIES:
+        observed = plasticity.QUANTITIES[name][1]
     elif name in electric.QUANTITIES:
         observed = electric.QUANTITIES[name][1]
     elif name in ion_flux.QUANTITIES:
@@ -337,8 +337,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = solid_motion.recover(sol, frame).get(name)
         require(array is not None, "field-mismatch")
         layout = solid_motion.layout(sol, name)
-    elif name == plasticity.FIELD:
-        array = plasticity.nodal_state(sol, grid)
+    elif name in plasticity.QUANTITIES:
+        array = plasticity.nodal_state(sol, grid, name)
         layout = plasticity.LAYOUT
     elif name == harmonic.PHASOR:
         require(is_harmonic_solid(sol), "field-mismatch")
@@ -1184,7 +1184,7 @@ def series_catalogue(result, blob, seal):
                 add_projected(*joule_source_record(sol, base, report))
             if sol.kind == "study.time" and "solid" in sol.physics_kinds:
                 for record in entry["fields"]:
-                    if record["name"] in ("stress", "displacement", plasticity.FIELD):
+                    if record["name"] in ("stress", "displacement", *plasticity.QUANTITIES):
                         require(all(record[key] == base[key] for key in ("frame", "mesh", "native", "axes")),
                                 "field-mismatch")
                         observed, values = field_record(sol, record["name"], record["component"], index, with_array=True)
@@ -1309,7 +1309,7 @@ def nodal_columns(record, values, xyz):
     require(list(quantities) == quantity_names(record), "field-mismatch")
     for name, column in quantities.items():
         require(np.isfinite(column).all(), "field-mismatch")
-        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in solid_motion.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] in HARMONIC_KINEMATICS or record["name"] in (harmonic.PHASOR, "electrolyte_heat", plasticity.FIELD)
+        yield name, column, name in derived or record["name"] in thermal.QUANTITIES or record["name"] in plate.QUANTITIES or record["name"] in strain.QUANTITIES or record["name"] in solid_motion.QUANTITIES or record["name"] in electric.QUANTITIES or record["name"] in ion_flux.QUANTITIES or record["name"] in flow_gradients.PRESSURES or record["name"] in flow_gradients.QUANTITIES or record["name"] in ACOUSTIC_VECTORS or record["name"] in HARMONIC_KINEMATICS or record["name"] in (*plasticity.QUANTITIES, harmonic.PHASOR, "electrolyte_heat")
 
 
 def evaluated_source(source, record, name, column, derived):

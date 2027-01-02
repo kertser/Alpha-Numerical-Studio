@@ -224,6 +224,8 @@ After approval by `kertser`, the protected publisher completed the [signed Previ
 
 Draft PR #23 qualified `d5e7d47caf050dcbefe291d41e88fd4bdae18262` in [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53218725454) and the [Windows and Linux Manager builds](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53218718993). After `kertser` approved, the [protected workflow](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53220094076) published the [signed Preview](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-d5e7d47caf050dcbefe291d41e88fd4bdae18262). Canonical timestamp `53220094076001` expires at `2027-01-09T00:03:45Z`. The manifest, snapshot and targets identify that exact revision and the four packages. The next candidate adds the induction sleeve lesson, temperature-dependent induction heating and native J2 plasticity in plane strain and 3D.
 
+The draft now pins `78785187d8ec594aabcac557416cea02546257d2`. The [Windows and Linux Manager builds](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53220673527) passed. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53220680361) runs on the same revision. Axisymmetric J2 qualification continues locally.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -2334,7 +2336,9 @@ In the restrained controls, volumetric heating raises the temperature from 300 t
 
 The 40 mm specimens use 1 MPa Young's modulus, 4 kPa initial yield stress and 50 kPa hardening. Extension reaches 0.4 mm at 0.5 s and returns to zero at 1 s. The reference equivalent plastic strain is 0.0032 after loading and unloading. Both meshes retain a maximum of 0.00320157. At peak load the 3D restraint gives −0.94416873 N, versus −0.944 N analytically. At the end the signed force rises to +0.25622353 N, versus +0.256 N analytically. The corresponding plane-strain values are −94.416873 and +25.622353 N/m.
 
-Chromium at 825 px checked the [native element extrema and checksum](design-review/p3d-j2-plastic-cells.png) before yield, at peak load and after unloading. The [nodal field](design-review/p3d-j2-plastic-field.png) averages the incident native element values for plotting and point histories. Axisymmetric, plane-stress and finite-strain plasticity remain open.
+Chromium at 825 px checked the [native element extrema and checksum](design-review/p3d-j2-plastic-cells.png) before yield, at peak load and after unloading. The [nodal field](design-review/p3d-j2-plastic-field.png) averages the incident native element values for plotting and point histories.
+
+The same displacement cycle in a 10 mm radius cylinder gives −2.96619353 N axial reaction at peak loading and +0.80494997 N after unloading, over the full revolution. It retains 0.00320157 equivalent plastic strain. The [UMAT von Mises field](design-review/p3d-revolved-j2-field.png) comes from the native invariant and follows the analytical stress at all ten saved times. The tested Elmer axisymmetric UMAT tensor export exchanges axial and hoop labels. This route publishes the scalar invariant, equivalent plastic strain and native reactions. Chromium verified the [cell export](design-review/p3d-revolved-j2-cells.png) and displayed the projected invariant at 825 px. Plane stress and finite-strain plasticity remain open.
 
 ### Principal stress axes at extrema
 

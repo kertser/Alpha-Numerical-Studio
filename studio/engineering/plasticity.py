@@ -6,17 +6,19 @@ import numpy as np
 from .contracts import digest, require
 
 FIELD = "equivalent_plastic_strain"
+MISES = "umat_von_mises"
+QUANTITIES = {FIELD: ("solid.ep_eq", "1", []), MISES: ("solid.umat_mises", "Pa", [])}
 LAYOUT = "Mean of incident Elmer UMAT cell values"
 
 
-def state(sol, grid):
+def state(sol, grid, field):
     require(sol.meta.get("j2_plasticity") and sol.kind == "study.time" and not sol.moving
             and len(sol.topo.bulk) == 1, "plastic-state-unavailable")
     domain, = sol.topo.bulk
     require(len(sol.topo.bulk[domain]) == 1, "plastic-state-unavailable")
     (family, expected), = sol.topo.bulk[domain]
     vtk_type = {2: 5, 9: 22, 4: 10, 11: 24}.get(family)
-    values = grid.cell_data.get("umatstate 8")
+    values = grid.cell_data.get({FIELD: "umatstate 8", MISES: "umatstate 7"}[field])
     ids = grid.cell_data.get("GeometryIds")
     require(vtk_type is not None and values is not None and ids is not None
             and values.shape == ids.shape == (grid.n_cells,), "plastic-state-unavailable")
@@ -35,8 +37,8 @@ def state(sol, grid):
     return cells, cell_values
 
 
-def nodal_state(sol, grid):
-    cells, values = state(sol, grid)
+def nodal_state(sol, grid, field):
+    cells, values = state(sol, grid, field)
     indices = cells.ravel()
     count = len(sol.topo.nodes)
     hits = np.bincount(indices, minlength=count)
@@ -47,7 +49,7 @@ def nodal_state(sol, grid):
 def report(sol, frame):
     import pyvista as pv
 
-    _, values = state(sol, pv.read(sol.frames[frame].file))
+    _, values = state(sol, pv.read(sol.frames[frame].file), FIELD)
     return dict(cells=len(values), checksum=digest(values.astype("<f8").tobytes()),
                 minimum=float(values.min()), maximum=float(values.max()))
 
