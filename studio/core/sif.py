@@ -1033,7 +1033,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                table = scheduled_voltage(currents, constant_voltage)
+                table = scheduled_voltage(currents, constant_voltage, spatial=ctx.sdim == 3)
             except ValueError as error:
                 raise SifError(str(error)) from error
             if table:

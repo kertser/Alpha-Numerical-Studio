@@ -881,7 +881,8 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 else:
                     continue
                 base = "(1-x/35[mm])" if x0 < .009 else "(30[mm]-x)/70[mm]"
-                lateral.append(a.assign("ec.pot", [face["number"]], V0=f"2[V]*{factor}*({base})"))
+                shape = f"{factor}*({base})"
+                lateral.append((face["number"], shape, a.assign("ec.pot", [face["number"]], V0=f"2[V]*{shape}")))
             assert len(lateral) == 8
             a.size("1.25[mm]")
             graded_mesh = run_job(a, "generate-mesh", component=view["component"])
@@ -899,7 +900,7 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
             assert abs(spread["residual_W"]) < 1e-6
             assert spread["pairs"][0]["maximum_trace_error_V"] < .01
             print("Two-coordinate graded joint", nonuniform["run"], spread, flush=True)
-            for node in lateral:
+            for _, _, node in lateral:
                 a.edit("remove-input", node=node)
             a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
             a.size("2.5[mm]")
@@ -986,25 +987,37 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
             bias = a.assign("ec.pot", [side], V0="1[V]")
             assert any(row["code"] == "contact-joule-time-drive" for row in a.science()["issue_refs"].values())
             a.edit("remove-input", node=bias)
+            initial_run, thermal_mesh = (nonuniform, graded_mesh) if spatial else (joint, mesh)
+            initial_result = initial_run["result"]
+            initial_source = initial_result["source"]
+            initial_contact = initial_result["contact_joule_heat"]
+            scheduled_lateral = []
+            if spatial:
+                a.size("1.25[mm]")
+                a.assign("ec.pot", [inlet], node=drive, V0="driveRamp(t)*(1+y/20[mm]+z/40[mm])")
+                for face, shape, _ in lateral:
+                    scheduled_lateral.append(a.assign("ec.pot", [face], V0=f"driveRamp(t)*({shape})"))
             a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=1,
-                   bdf="2", initial_temperature_run=joint["run"])
+                   bdf="2", initial_temperature_run=initial_run["run"])
             assert not a.science()["diagnostics"], a.science()["diagnostics"]
-            scheduled = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            scheduled = run_job(a, "compute", study=view["study"], mesh=thermal_mesh["run"])
             result = scheduled["result"]
             for frame, voltage in zip(result["series"], (2.5, 3.), strict=True):
                 heat = frame["contact_joule_heat"]
                 assert heat["voltage_V"] == voltage and heat["reference_voltage_V"] == 3.
                 assert heat["voltage_table"] == "driveRamp"
-                assert heat[total_key] == pytest.approx(contact_heat[total_key]*(voltage/2)**2, rel=1e-7)
+                assert heat[total_key] == pytest.approx(initial_contact[total_key]*(voltage/2)**2, rel=1e-7)
                 assert heat["potential_sha256"] == next(f["hash"] for f in frame["fields"] if f["name"] == "potential")
-                assert heat["potential_sha256"] != contact_heat["potential_sha256"]
+                assert heat["potential_sha256"] != initial_contact["potential_sha256"]
+                if spatial:
+                    assert heat[total_key] == pytest.approx(analytic_contact*(voltage/2)**2, rel=.002)
             print("Scheduled contact voltage", scheduled["run"], [row["contact_joule_heat"] for row in result["series"]])
             from studio.engineering import quadrature
             scheduled_blob = service.artifact(dict(version=1, project=service.project, run=scheduled["run"],
                                                    artifact=result["source"]["artifact"]))
             with solution_archive(service.artifact(dict(version=1, project=service.project,
-                                                        run=joint["run"], artifact=joint_source["artifact"])),
-                                  joint_source) as initial, solution_archive(scheduled_blob, result["source"]) as evolved:
+                                                        run=initial_run["run"], artifact=initial_source["artifact"])),
+                                  initial_source) as initial, solution_archive(scheduled_blob, result["source"]) as evolved:
                 groups = [group for block in evolved.topo.bulk.values() for group in block]
                 xyz = evolved.topo.nodes*evolved.scale
                 start_temperature = initial.arrays(0)["temperature"]
@@ -1017,6 +1030,10 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                               + frame["contact_joule_heat"][total_key])
                     outward = frame["thermal_reaction"][reaction]
                     assert inward-outward == pytest.approx(rate, abs=2e-8 if spatial else 2e-4)
+            if spatial:
+                for node in scheduled_lateral:
+                    a.edit("remove-input", node=node)
+                a.size("2.5[mm]")
             a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
                    bdf="2", initial_temperature_run=joint["run"])
             a.assign("ec.pot", [inlet], node=drive, V0="2[V]")

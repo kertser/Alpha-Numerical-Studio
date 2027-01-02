@@ -2539,6 +2539,7 @@ def check_time_coverage(tables, end, category, issue):
 
 def evaluate(model):
     env, facts = definitions.inspect(model)
+    dimension = model.component.get("sdim")
     for n in model.component.walk():
         if not n.meta.get("configured"):
             continue
@@ -2555,19 +2556,29 @@ def evaluate(model):
             if (kind, k) in TIME_TABLE_FIELDS and (law := time_table(model, expr, kind, k, p["unit"], env)):
                 values[k] = law
                 continue
-            dimension = model.component.get("sdim")
-            spatial_joule = (dimension == "3D" and is_assembly(model)
-                             and {ph.kind for ph in builder.physics_nodes(model)} == {"physics.ec", "physics.ht"})
-            if (kind, k) == ("ec.pot", "V0") and (dimension == "2D" or spatial_joule):
-                symbols = units.free_symbols(expr)
-                coordinates = (symbols-env[0].keys()).intersection("xyz" if spatial_joule else "xy")
-                if coordinates:
-                    length = (units.unit_dims("m"), False)
-                    sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
-                              {**env[1], **dict.fromkeys(coordinates, length)}, *env[2:])
-                    definitions.scalar(expr, sample, "V", k)
-                    values[k] = dict(unit="V", coordinates=sorted(coordinates), dependencies=sorted(symbols))
-                    continue
+            if (kind, k) == ("ec.pot", "V0"):
+                spatial_joule = (dimension == "3D" and is_assembly(model)
+                                 and {ph.kind for ph in builder.physics_nodes(model)} == {"physics.ec", "physics.ht"})
+                if dimension == "2D" or spatial_joule:
+                    from studio.core.contact_joule import voltage_program
+
+                    program = voltage_program(expr, spatial=True) if spatial_joule else None
+                    multiplier = program[2] if program else None
+                    symbols = units.free_symbols(multiplier or expr)
+                    coordinates = (symbols-env[0].keys()).intersection("xyz" if spatial_joule else "xy")
+                    if coordinates or multiplier is not None:
+                        length = (units.unit_dims("m"), False)
+                        sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
+                                  {**env[1], **dict.fromkeys(coordinates, length)}, *env[2:])
+                        if multiplier is None:
+                            definitions.scalar(expr, sample, "V", k)
+                            values[k] = dict(unit="V", coordinates=sorted(coordinates), dependencies=sorted(symbols))
+                        else:
+                            law = time_table(model, f"{program[1]}(t)", kind, k, p["unit"], env)
+                            require(law is not None, "electrical-time-table", field=k)
+                            definitions.scalar(multiplier, sample, "1", k)
+                            values[k] = dict(law, coordinates=sorted(coordinates), spatial_multiplier=multiplier)
+                        continue
             # The native mesh size evaluator has global parameter scope only.
             if kind == "cd.es" and k in ("CO", "CR") and model.component.child("physics.tds") and re.search(r"\bc\b", expr):
                 require("c" not in env[0], "reserved-name", field="c")
@@ -3926,7 +3937,8 @@ def issues(state, model, refs=None):
             from studio.core.contact_joule import scheduled_voltage
 
             try:
-                scheduled_voltage(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"))
+                scheduled_voltage(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"),
+                                  spatial=sdim == "3D")
             except ValueError as error:
                 node, key, _ = laws[0]
                 issue(str(error), "contact-joule-time-drive", node=node, field=key)

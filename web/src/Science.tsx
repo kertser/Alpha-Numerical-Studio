@@ -4662,6 +4662,8 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
       ...(report.voltage_V !== undefined ? [['Drive voltage', describe(report.voltage_V) + ' V'] as [string, string]] : []),
+      ...(report.spatial && report.reference_voltage_V !== undefined
+        ? [['Reference drive voltage', describe(report.reference_voltage_V) + ' V'] as [string, string]] : []),
       ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5
         ? [[pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit]]
         : [
@@ -4670,7 +4672,10 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
           ]),
       ...(report.spatial ? report.pairs.flatMap((pair): [string, string][] => [
         [pair.label + ' · contact area', describe(pair.area_m2!) + ' m²'],
-        [pair.label + ' · maximum potential fit error', describe(pair.maximum_trace_error_V!) + ' V'],
+        [pair.label + (report.reference_voltage_V === undefined
+          ? ' · maximum potential fit error'
+          : ' · maximum potential fit error at reference drive'),
+        describe(pair.maximum_trace_error_V!) + ' V'],
       ]) : []),
       ...balance,
     ]} />

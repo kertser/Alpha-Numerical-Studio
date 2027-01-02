@@ -975,6 +975,20 @@ def record_transient_spatial_contact_heat(rows):
                               "potential and the discrete thermal energy balance in watts at each saved time.")
 
 
+
+def record_graded_transient_contact_heat(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["interaction"] += " and experiments/p3d/design-review/p3d-graded-scheduled-resistive-joule.png"
+        row["limitation"] = row["limitation"].replace(
+            "and nonuniform scheduled contact loading remain open.",
+            "and nonuniform scheduled contact loading on section edges remain open.")
+        row["limitation"] += (" On 3D faces each prescribed potential may multiply the common voltage table by "
+                              "a time-independent dimensionless shape. A manufactured two-coordinate voltage "
+                              "distribution verifies the time-dependent contact power and discrete thermal balance. "
+                              "Results gives the fit error at the reference drive.")
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4287,6 +4301,7 @@ def inventory(main, extended, baseline):
     record_spatial_contact_joule_heat(ledger["rows"])
     record_scheduled_resistive_contact(ledger["rows"])
     record_transient_spatial_contact_heat(ledger["rows"])
+    record_graded_transient_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

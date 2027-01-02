@@ -66,13 +66,19 @@ class FaceContactHeat:
         return f'Variable Coordinate\n    Real MATC "{expression}"'
 
 
-def scheduled_voltage(interface, constant):
+def voltage_program(expression, spatial=False):
+    """Recognize a time-only voltage table or that table times a parenthesized shape."""
+    suffix = r"(?:\*\s*\((.+)\)\s*)?" if spatial else ""
+    return re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*"+suffix, expression)
+
+
+def scheduled_voltage(interface, constant, spatial=False):
     """Return the shared voltage table for an electrical problem linear in one drive."""
     inputs = [(node, key, node.get(key)) for node in interface.children
               if node.enabled and not node.meta.get("default") and node.selection is not None
               and (node.selection.all or node.selection.entities)
               for key in ({"ec.pot": ("V0",), "ec.ncd": ("Jn",)}.get(node.kind, ()))]
-    varying = [(node, key, expression, re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*", expression))
+    varying = [(node, key, expression, voltage_program(expression, spatial))
                for node, key, expression in inputs]
     tables = {match[1] for _, _, _, match in varying if match}
     if not tables:
