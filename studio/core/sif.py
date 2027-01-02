@@ -958,6 +958,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     kws.update(fn(f, ctx, domain))
                 for b in faces:
                     values = _rigid_stop(ctx, b, f) if f.kind == "solid.stop" else kws
+                    if (f.kind == "acpr.pwr" and step.kind == "study.time" and axi
+                            and cartesian_face(geo.bbox_of["boundary"][b], 2) != 1):
+                        raise SifError("Use Plane Wave Radiation on an axial end of the annular meridian.")
                     if f.kind == "shell.simple":
                         axis = cartesian_face(geo.bbox_of["boundary"][b], 2)
                         if axis is None or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
@@ -1372,6 +1375,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
+    if axi and step.kind == "study.time" and "acpr" in active_kinds:
+        meta["acoustic_annulus"] = True
     facet_buckling = analysis == "buckling" and "shell" in active_kinds
     if facet_buckling:
         surface = shell_surface_kind(ctx.comp.child("geometry"))

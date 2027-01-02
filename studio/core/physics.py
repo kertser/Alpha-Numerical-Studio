@@ -2355,6 +2355,13 @@ def _acpr_material(node, ctx, domain):
     material = ctx.material_for(domain)
     entries = material.get("values") if material else {}
     timed = ctx.step.kind == "study.time"
+    if timed and ctx.axi:
+        if ctx.geo.bbox_of["domain"][domain][0] <= 0.:
+            raise SifError("Transient meridional acoustics requires a fluid with positive inner radius.")
+        # WaveSolver assembles the Cartesian weak form. Its inverse-density
+        # weight must include radius for both the volume and boundary terms.
+        density = ctx.matnum(node, "rho", domain)
+        values["Density"] = ctx.value(f"({density})/x")
     if ctx.step.kind == "study.eigen":
         for key in ("sound_damping", "sound_diffusivity"):
             if entries.get(key):
@@ -2402,7 +2409,7 @@ feature("acpr.start", "Initial Pressure and Rate", "start", "initial_values", "d
         props=[Prop("initial_pressure", "Initial pressure", default="0[Pa]", unit="Pa", section="Initial State", symbol="p₀"),
                Prop("initial_pressure_rate", "Initial pressure rate", default="0[Pa/s]", unit="Pa/s",
                     section="Initial State", symbol="∂ₜp₀")],
-        description="Set initial pressure and its time derivative throughout the fluid. Expressions may use Cartesian coordinates.")
+        description="Set initial pressure and its time derivative throughout the fluid. Expressions may use component coordinates.")
 
 
 def _acpr_source(node, ctx, domain):
@@ -2570,8 +2577,9 @@ def _acpr_solvers(ph, ctx):
         from .sif import SifError
 
         eigen = ctx.step.kind == "study.eigen"
-        if ctx.comp.get("sdim") not in ("2D", "3D"):
-            raise SifError("Transient and modal pressure acoustics require a Cartesian component.")
+        dimension = ctx.comp.get("sdim")
+        if dimension not in ("2D", "3D") and (eigen or dimension != "2Daxi"):
+            raise SifError("Use Cartesian pressure acoustics or a transient annular meridional section.")
         for node in ph.children:
             if not node.enabled:
                 continue

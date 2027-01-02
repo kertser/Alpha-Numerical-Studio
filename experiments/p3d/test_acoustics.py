@@ -772,6 +772,74 @@ def test_transient_transmission_through_a_fluid_interface(tmp_path):
                 np.testing.assert_allclose(actual, expected, atol=.045, rtol=0.)
 
 
+def test_annular_transient_acoustic_radial_wave(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    inner, outer, speed = .02, .18, 343.2
+    amplitude, slope, density = 10., 5000., 1.204
+    times = np.array([0., .00128])
+    project = tmp_path/"annular-acoustic-wave"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.edit("parameters", rows=[dict(name="boreRadius", expr="0[mm]")])
+        a.insert("rectangle", x="boreRadius", w="160[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        view = a.science()
+        assert any(row["code"] == "acoustic-transient-annulus" for row in view["issue_refs"].values())
+        a.edit("parameters", rows=[dict(name="boreRadius", expr="20[mm]")])
+        a.prepare()
+        a.assign("material", [1], c="343.2[m/s]", rho="1.204[kg/m^3]")
+        a.assign("acpr.start", initial_pressure="10[Pa/m^2]*x*x",
+                 initial_pressure_rate="5000[Pa/(m^2*s)]*x*x")
+        radial_edges = [next(face["number"] for face in a.shape["entities"]["boundary"]
+                             if np.allclose(face["bounds"][::3], radius, atol=1e-9)) for radius in (inner, outer)]
+        radiation = a.assign("acpr.pwr", [radial_edges[0]])
+        assert any(row["code"] == "acoustic-annular-radiation-end" for row in a.science()["issue_refs"].values())
+        a.edit("remove-input", node=radiation)
+        for wall, radius, edge in zip(("innerPressure", "outerPressure"), (inner, outer), radial_edges, strict=True):
+            values = radius**2*(amplitude+slope*times)
+            a.edit("define", kind="func.interp", name=wall, argument="time", argument_unit="s", output_unit="Pa",
+                   table=[dict(x=f"{t:.14g}[s]", y=f"{p:.14g}[Pa]") for t,p in zip(times, values, strict=True)])
+            a.assign("acpr.pressure", [edge], p0=wall+"(t)")
+        # p = r²(A + Bt) has zero second time derivative and radial Laplacian
+        # 4(A + Bt). The pressure and source tables both represent it exactly in time.
+        a.edit("define", kind="func.interp", name="radialInjection", argument="time", argument_unit="s",
+               output_unit="1/s^2", table=[dict(x=f"{t:.14g}[s]", y=f"{s:.14g}[1/s^2]")
+                                           for t,s in zip(times, -4*(amplitude+slope*times)/density, strict=True)])
+        a.assign("acpr.pulse", [1], injection_derivative="radialInjection(t)")
+        a.edit("configure-time", study=view["study"], interval="80[us]", outputs=16, substeps=20, bdf="2")
+        errors = []
+        for size in ("4[mm]", "2.5[mm]"):
+            a.size(size)
+            assert not a.science()["diagnostics"], a.science()["diagnostics"]
+            mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
+            source = result["source"]
+            assert {law["unit"] for law in result["load_schedules"]} == {"Pa", "1/s^2"}
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                assert sol.meta["axi"] and sol.meta["acoustic_annulus"]
+                radius = sol.topo.nodes[:, 0]*sol.scale
+                maximum = velocity_error = 0.
+                for i, frame in enumerate(sol.frames):
+                    native = sol.arrays(i)
+                    exact = radius**2*(amplitude+slope*frame.value)
+                    rate = slope*radius**2
+                    maximum = max(maximum, float(np.max(abs(native["acoustic pressure"]-exact))))
+                    velocity_error = max(velocity_error, float(np.max(abs(native["acoustic pressure velocity"]-rate))))
+                    pressure, derivative = result["series"][i]["fields"]
+                    assert pressure["coordinates"] == derivative["coordinates"] == "Meridional X radius, Y axial"
+                    assert pressure["unit"] == "Pa" and derivative["unit"] == "Pa/s"
+                errors.append(maximum)
+                print("Annular pressure wave", size, job["run"], maximum, velocity_error, flush=True)
+                assert velocity_error < .1
+        assert errors[1] < errors[0] < .00001
+
+
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_transient_monopole_volume_source(tmp_path, dimension):
     from studio.engineering.contracts import digest
