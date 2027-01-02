@@ -7,8 +7,10 @@ export type FaceMesh = {
 export type Pose = { azimuth: number; elevation: number }
 export const initialPose = { azimuth: .66, elevation: .65 }
 
-export function facePose(mesh: FaceMesh, index: number): Pose {
-  const [, i, j, k] = mesh.faces[index]
+export function facePose(mesh: FaceMesh, id: number): Pose {
+  const triangle = mesh.faces.find(face => face[0] === id)
+  if (!triangle) return initialPose
+  const [, i, j, k] = triangle
   const a = mesh.points[i], b = mesh.points[j], c = mesh.points[k]
   const u = b.map((value, axis) => value - a[axis])
   const v = c.map((value, axis) => value - a[axis])

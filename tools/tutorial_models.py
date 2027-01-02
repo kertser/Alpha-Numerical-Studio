@@ -778,6 +778,25 @@ TUTORIALS = {
          "mean against the finer archive. The mass balance alone does not demonstrate spatial convergence."),
         "pin-insert", "Intermediate", "Engineering tutorials",
     ),
+    "square-duct-rans": Tutorial(
+        "Turbulent loss in a square duct", "Single-Phase Flow · RANS k–ε", "Stationary · OpenFOAM Foundation 14", 20,
+        "Estimate the developed pressure loss of a smooth 10 mm square cooling duct. Compare the pressure gradient "
+        "with original wall tractions over the same downstream reach and check the wall-function resolution.",
+        "At 4 m/s the volume flow is 0.4 L/s and the hydraulic Reynolds number is 40,000. "
+        "Expect a Darcy friction factor near 0.02 in the developed section. The square-duct DNS gives 0.02228. "
+        "Use the RANS result for mean drag. Corner secondary motions require a model that resolves stress anisotropy.",
+        ("Inspect the one-metre duct and the 10 mm square section. Compute the hydraulic diameter as four times the "
+         "area divided by the wetted perimeter. Check the 4 m/s inlet and zero-gauge pressure outlet.",
+         "In Physics check RANS k–ε, 5% inlet intensity and hydraulic length. Foundation uses 7% of the hydraulic "
+         "diameter as the turbulence length. In Study check the 160 × 20 × 20 cells and run the solver.",
+         "Check the signed port flow balance. Open Developed pressure trace and divide its pressure drop by "
+         "the 0.25 m section length. The port pressure drop includes the inlet development region.",
+         "Open Developed wall friction. Inspect its range and use the 4 m/s reference speed. Multiply the "
+         "weighted skin-friction mean by four to obtain Darcy friction. Set Quantity to Wall y⁺ and evaluate again.",
+         "Compare the same coordinate range on the other three walls. Export the report with the native face IDs. "
+         "Compare the Darcy value with 0.02228 for the equivalent smooth square-duct DNS."),
+        "square-duct-rans", "Intermediate", "Engineering tutorials",
+    ),
     "cyclone": Tutorial(
         "Swirl and impaction in a cyclone", "Laminar Flow and Particle Tracking", "Stationary", 25,
         "Follow air through a tangential feed, a tapered chamber and a recessed axial outlet. "
@@ -1339,7 +1358,7 @@ BENCHMARK = {
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
-    "splitter": "column", "cyclone": "column", "settling-duct": "column",
+    "splitter": "column", "cyclone": "column", "settling-duct": "column", "square-duct-rans": "column",
     "sleeve-cell": "electrolyte", "ion-throat": "diffusion", "comb-cell": "electrolyte",
     "labyrinth": "diffusion", "thermal-flexure": "wall", "cold-plate": "wall", "gas-mixer": "diffusion",
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
@@ -1359,7 +1378,7 @@ TOPICS = {
                   "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm",
                   "loaded-sensor-rail", "vibrating-cover"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
-                   "flow-cell", "cyclone", "settling-duct", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
+                   "flow-cell", "cyclone", "settling-duct", "conjugate-plate", "pin-insert", "square-duct-rans", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone", "settling-duct"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
@@ -1443,6 +1462,7 @@ def author(service, key):
         "conjugate-plate": ("spf", .036, .022, .004),
         "capillary-jacket": ("spf", .020, .010, None),
         "pin-insert": ("spf", .044, .014, .006),
+        "square-duct-rans": ("spf", 1., .010, .010),
         "twin-driver": ("acpr", .48, .48, .48),
         "offset-bend": ("spf", .036, .016, .006),
         "cyclone": ("spf", .044, .020, .052),
@@ -2492,6 +2512,14 @@ def author(service, key):
         named(assign("spf.outlet", right, p0="0[Pa]"), "Return port")
         named(assign("spf.wall", centre, "noslip"), "Centre pin")
         edit("flow-backend", study=study, backend="openfoam", version="14", cell_size_m=.00105)
+    elif key == "square-duct-rans":
+        named(assign("material", [1], rho="1000[kg/m^3]", mu="0.001[Pa*s]"), "Coolant at constant properties")
+        named(assign("spf.inlet", left, U0="4[m/s]"), "Supply port")
+        named(assign("spf.outlet", right, p0="0[Pa]"), "Return port")
+        edit("configure-flow", formulation="rans", turbulence=dict(closure="k_epsilon", intensity=.05, length_rule="hydraulic"))
+        edit("flow-backend", study=study, backend="openfoam", version="14", processes=2,
+             distribution=dict(nx=160, ny=20, nz=20, expansion_y=1.05, expansion_z=1.05),
+             numerics=dict(iterations=1200, residual_tolerance=1e-6, relaxation=.7))
     elif key == "capillary-jacket":
         named(assign("mp.nitf", coolant, "conjugate"), "Heat transfer through sleeve and coolant")
         named(assign("material", coolant, rho="1000[kg/m^3]", mu=".01[Pa*s]", k=".6[W/(m*K)]",
@@ -2903,7 +2931,7 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.55[mm]", hmin="0.775[mm]", hcurve="0.2")
     elif key == "gel-cassette":
         assign("mesh.size", [], hmax="0.25[mm]", hmin="0.125[mm]", hcurve="0.2")
-    elif interface != "optics" and key not in ("flow-cell", "pin-insert", "tank-release", "settling-duct"):
+    elif interface != "optics" and key not in ("flow-cell", "pin-insert", "square-duct-rans", "tank-release", "settling-duct"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "tracer-conversion": .0015, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
                 "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)

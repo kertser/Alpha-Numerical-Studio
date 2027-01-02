@@ -1306,4 +1306,30 @@ def qualify_spatial_graded_duct(service, job, grid):
     balance = report["flow_balance"]
     ports = [row["outward"] for row in balance["boundaries"]]
     assert abs(sum(ports)) < 1e-10
+    if "foamPostProcess" in job["intent"]["profile"]:
+        wall = report["wall"]
+        address = {key: source[key] for key in ("run", "revision", "artifact")}
+        query = dict(kind="wall", source=address, quantity="shear", boundary=wall["boundaries"][0]["boundary"])
+        a = Author(service)
+        whole = a.call("evaluate-analysis", spec=query)
+        original = whole["faces"]
+        centres = np.asarray(original["centre_m"])[:, 0]
+        lower, upper = np.unique(centres.round(14))[[24, 38]]
+        lower = float(centres[np.argmin(abs(centres-lower))])
+        upper = float(centres[np.argmin(abs(centres-upper))])
+        band = dict(axis="x", lower_m=lower, upper_m=upper)
+        selected = a.call("evaluate-analysis", spec=dict(query, band=band))
+        keep = (centres >= lower) & (centres <= upper)
+        assert 1 < keep.sum() < len(centres)
+        area = np.asarray(original["measure"])[keep]
+        assert selected["band"] == band and selected["count"] == keep.sum()
+        assert selected["face_hash"] == whole["face_hash"] == wall["face_hash"]
+        assert selected["measure"] == pytest.approx(area.sum())
+        assert selected["statistics"]["mean"] == pytest.approx(np.average(np.asarray(original["values"])[keep], weights=area))
+        assert selected["faces"]["native_face"] == np.asarray(original["native_face"])[keep].tolist()
+        ids, frequencies = np.unique(np.asarray(selected["mesh"]["faces"])[:, 0], return_counts=True)
+        np.testing.assert_array_equal(ids, np.arange(1, selected["count"]+1))
+        np.testing.assert_array_equal(frequencies, np.full(selected["count"], 2))
+        with pytest.raises(Error, match="wall-face-range-empty"):
+            a.call("evaluate-analysis", spec=dict(query, band=dict(axis="x", lower_m=length, upper_m=2*length)))
     print("Graded square duct", job["run"], mesh.n_cells, gradient, mean, expected, ports, flush=True)

@@ -29,6 +29,7 @@ export type WallAnalysisReport = {
   statistics: { minimum: number; mean: number; maximum: number }
   measure: number
   measure_unit: 'm' | 'm^2'
+  band?: Query['band']
   face_hash: string
   utility_hash: string
   stress_hash?: string
@@ -114,7 +115,37 @@ export function WallAnalysisForm({ client, spec, change }: {
       <input type="number" step="any" min="0" max="1000000000" required value={spec.reference_speed_m_s ?? ''}
         onChange={event => change({ ...spec, reference_speed_m_s: event.target.value ? event.target.valueAsNumber : undefined })} />
     </EngineeringField>}
+    <WallFaceBand key={spec.source.run + '/' + JSON.stringify(spec.band ?? null)}
+      band={spec.band} planar={report.measure_unit === 'm'} change={band => change({ ...spec, band })} />
   </>
+}
+
+function WallFaceBand({ band, planar, change }: {
+  band: Query['band']; planar: boolean; change: (band: Query['band']) => void
+}) {
+  const [axis, setAxis] = useState(band?.axis ?? 'x')
+  const [lower, setLower] = useState(band?.lower_m?.toString() ?? '')
+  const [upper, setUpper] = useState(band?.upper_m?.toString() ?? '')
+  const low = Number(lower), high = Number(upper)
+  const valid = lower.trim() && upper.trim() && Number.isFinite(low) && Number.isFinite(high) && low < high
+  return <details open={band ? true : undefined}>
+    <summary>{band ? `Face range · ${band.axis.toUpperCase()}` : 'Face range'}</summary>
+    <EngineeringField label="Coordinate axis" hint="Keep faces whose original centre lies in the inclusive range.">
+      <select value={axis} onChange={event => setAxis(event.target.value as typeof axis)}>
+        <option value="x">X</option><option value="y">Y</option>{!planar && <option value="z">Z</option>}
+      </select>
+    </EngineeringField>
+    <EngineeringField label="Lower coordinate (m)">
+      <input type="number" step="any" value={lower} onChange={event => setLower(event.target.value)} />
+    </EngineeringField>
+    <EngineeringField label="Upper coordinate (m)">
+      <input type="number" step="any" value={upper} onChange={event => setUpper(event.target.value)} />
+    </EngineeringField>
+    <div className="engineering-actions">
+      <button type="button" disabled={!valid} onClick={() => change({ axis, lower_m: low, upper_m: high })}>Apply range</button>
+      {band && <button type="button" onClick={() => change(undefined)}>Use whole wall</button>}
+    </div>
+  </details>
 }
 
 export function WallAnalysisPlot({ report }: { report: WallAnalysisReport }) {
@@ -137,11 +168,13 @@ export function WallAnalysisPlot({ report }: { report: WallAnalysisReport }) {
     const index = faces.values.reduce((largest, value, i) => value > faces.values[largest] ? i : largest, 0)
     setHover(undefined)
     select(index)
-    if (mesh) setPose(facePose(mesh, index))
+    if (mesh) setPose(facePose(mesh, index + 1))
   }
   return <>
     <PropertyFacts rows={[
       ['Wall', [report.label, `Boundary ${report.boundary}`].filter(Boolean).join(' · ')],
+      ...(report.band ? [['Face centres along ' + report.band.axis.toUpperCase(),
+        `${describe(report.band.lower_m)} to ${describe(report.band.upper_m)} m`]] as [string,string][] : []),
       ...(report.stress_hash ? [['Saved time', report.time_directory + ' s']] as [string,string][] : []),
       ['Measure', reading(report.measure, measure) + ` · ${report.count} faces`],
       ['Minimum', reading(report.statistics.minimum * scale, unit)],
@@ -174,7 +207,7 @@ export function WallAnalysisPlot({ report }: { report: WallAnalysisReport }) {
         ['Face measure', reading(faces.measure[position], measure)],
         ['Tangential traction (Pa)', faces.traction_Pa[position].map(describe).join(', ')],
       ]}/>
-    </> : <p>Wall face maps support up to 24,000 faces per selected wall. The statistics cover the full wall.</p>}
+    </> : <p>Wall face maps support up to 24,000 selected faces. The statistics cover the selected faces.</p>}
     <p>{report.method}</p>
   </>
 }

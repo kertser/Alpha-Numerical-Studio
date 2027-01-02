@@ -95,6 +95,21 @@ test('the pin insert resolves the centre wall from the selected archive', () => 
   assert.equal(load([centre, {...centre, boundary:13}]).length, 1)
 })
 
+test('the square duct uses the same developed range for pressure and original wall faces', () => {
+  const source = { run: 'run', artifact: 'archive', revision: 15 }
+  const fields = [{ name: 'velocity', unit: 'm/s', dimension: 3 },
+    { name: 'pressure', unit: 'Pa', association: 'point', mesh: 'grid', hash: 'pressure-hash', frame: 0 }]
+  const [section, pressure, wall] = tutorialAnalyses('square-duct-rans', {
+    fields, foam: { cell_hash: 'cells', wall: { status: 'available', measure_unit: 'm^2', boundaries: [{ boundary: 4 }] } },
+  }, source.run, source.artifact, source.revision)
+  assert.deepEqual(section.spec.source, source)
+  assert.deepEqual(pressure.spec.source, { ...source, field: 'pressure', name: 'pressure', mesh: 'grid',
+    checksum: 'pressure-hash', derived: false })
+  assert.deepEqual(wall.spec.source, source)
+  assert.equal(wall.spec.boundary, 4)
+  assert.deepEqual(wall.spec.band, { axis: 'x', lower_m: pressure.spec.start_m[0], upper_m: pressure.spec.end_m[0] })
+})
+
 test('the instrument mount binds acceleration, displacement and stress to the selected harmonic frame', () => {
   const common = { dimension: 3, association: 'point', mesh: 'grid', frame: 4, axes: { frequency_Hz: 485 } }
   const acceleration = { ...common, name: 'solid_acceleration_phasor', hash: 'acceleration', unit: 'm/s^2',

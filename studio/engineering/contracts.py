@@ -1093,12 +1093,19 @@ class CellAnalysis(Record):
     window: TemporalWindow | None = None
 
 
+class WallBand(Record):
+    axis: Literal["x", "y", "z"]
+    lower_m: Number
+    upper_m: Number
+
+
 class WallAnalysis(Record):
     kind: Literal["wall"]
     source: AnalysisRun
     boundary: Annotated[int, Field(ge=1, le=2147483647)]
     quantity: Literal["shear", "y_plus", "friction_velocity", "skin_friction"]
     reference_speed_m_s: Annotated[Number, Field(gt=0, le=1e9)] | None = None
+    band: WallBand | None = None
     frame: Annotated[int, Field(ge=0, lt=64)] | None = None
     history: bool = False
     plot_scale: ProfilePlotScale | None = None

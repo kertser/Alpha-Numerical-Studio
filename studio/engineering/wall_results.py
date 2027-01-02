@@ -24,6 +24,9 @@ def selected_wall(spec, result):
     row = next((row for row in report["boundaries"] if row["boundary"] == spec.boundary), None)
     require(row is not None and (spec.quantity != "y_plus" or "y_plus" in row), "wall-quantity-unavailable")
     require((spec.reference_speed_m_s is not None) == (spec.quantity == "skin_friction"), "wall-reference-speed")
+    if spec.band:
+        require(spec.band.lower_m < spec.band.upper_m and
+                (spec.band.axis != "z" or report["measure_unit"] != "m"), "wall-face-range")
     if spec.quantity in ("friction_velocity", "skin_friction"):
         density = report.get("density_kg_m3")
         require(isinstance(density, (int, float)) and math.isfinite(density) and density > 0, "wall-density-unavailable")
@@ -104,16 +107,26 @@ def _mean(values, area):
     return float(np.average(values / peak, weights=area) * peak) if peak else 0.
 
 
+def _wall_indices(data, spec, row):
+    indices = np.flatnonzero(data["boundary"] == spec.boundary)
+    require(len(indices) == row["faces"] > 0, "wall-source-mismatch")
+    if spec.band:
+        position = data["centre_m"][indices, "xyz".index(spec.band.axis)]
+        require(np.isfinite(position).all(), "wall-source-mismatch")
+        indices = indices[(position >= spec.band.lower_m) & (position <= spec.band.upper_m)]
+        require(len(indices) > 0, "wall-face-range-empty")
+    return indices
+
+
 def _history(spec, result, blob, report, row):
     times, _ = fields.series_axis(result, "time")
     dates = {entry["frame"]: entry for entry in report["frames"]}
     require(len(dates) == len(report["frames"]), "wall-source-mismatch")
     series = []
     with zipfile.ZipFile(io.BytesIO(blob)) as archive, _read(archive, WALL_FACES, report["face_hash"]) as base:
-        indices = np.flatnonzero(base["boundary"] == spec.boundary)
+        indices = _wall_indices(base, spec, row)
         area = base["measure"][indices]
-        require(len(indices) == row["faces"] > 0 and np.isfinite(area).all() and np.all(area > 0),
-                "wall-source-mismatch")
+        require(np.isfinite(area).all() and np.all(area > 0), "wall-source-mismatch")
         for index, (time, frame) in enumerate(zip(times, result["series"], strict=True)):
             item = dict(frame=index, coordinate=time, source=frame["source"], value=None,
                         issue="Native wall data unavailable")
@@ -133,6 +146,9 @@ def _history(spec, result, blob, report, row):
     method = ("Spatial mean over the same native no-slip wall faces at each saved OpenFOAM output. "
               "Wall length weights planar faces and wall area weights spatial faces. "
               "Each face quantity is evaluated before averaging.")
+    if spec.band:
+        by_wall.update(measure=float(area.sum()), band=spec.band.model_dump())
+        method += " The inclusive coordinate range selects complete faces by their original centres."
     answer = dict(kind="series", axis="time", axis_unit="s", source=result["source"],
                   samples=series, native_wall=by_wall, method=method)
     if statistics := fields.time_statistics(series):
@@ -162,13 +178,12 @@ def evaluate_wall(spec, result, blob):
               + ("Wall traction projected onto the tangent plane using the archived fluid density."
                  if key == "shear_Pa" else "Dimensionless wall distance from the native turbulence model."))
     derived = spec.quantity in ("friction_velocity", "skin_friction")
-    if not derived and entry is None:
+    if not derived and entry is None and spec.band is None:
         coordinates["statistics"] = {field:row[key][field] for field in ("minimum", "mean", "maximum")}
     with zipfile.ZipFile(io.BytesIO(blob)) as archive, _read(archive, WALL_FACES, report["face_hash"]) as data:
-        if not derived and entry is None and row["faces"] > 24000:
+        if not derived and entry is None and spec.band is None and row["faces"] > 24000:
             return dict(coordinates, method=method, axis=None, mesh=None, faces=None)
-        indices = np.flatnonzero(data["boundary"] == spec.boundary)
-        require(indices.size == row["faces"] > 0, "wall-source-mismatch")
+        indices = _wall_indices(data, spec, row)
         centre, vertices, area, native = (data[k][indices] for k in
             ("centre_m", "vertices_m", "measure", "native_face"))
         traction, y_plus = _samples(archive, data, report, entry, indices, key == "y_plus")
@@ -177,14 +192,17 @@ def evaluate_wall(spec, result, blob):
             "wall-source-mismatch")
     values, extra = _values(spec, report, traction, y_plus)
     coordinates.update(extra)
+    if spec.band:
+        coordinates.update(band=spec.band.model_dump(), count=len(indices), measure=float(area.sum()))
+        method += " The inclusive coordinate range selects complete faces by their original centres."
     if derived:
         if spec.quantity == "friction_velocity":
             method += " Friction velocity is √(|τwall|/ρ), evaluated on each face before measure-weighted averaging."
         else:
             method += " Skin-friction magnitude is |τwall|/(ρ Uref²/2), evaluated with one declared reference speed."
-    if derived or entry:
+    if derived or entry or spec.band:
         coordinates["statistics"] = dict(minimum=float(values.min()), maximum=float(values.max()), mean=_mean(values, area))
-    if row["faces"] > 24000:
+    if len(indices) > 24000:
         return dict(coordinates, method=method, axis=None, mesh=None, faces=None)
     axis, mesh = None, None
     if report["measure_unit"] == "m":
@@ -193,11 +211,16 @@ def evaluate_wall(spec, result, blob):
         order = np.argsort(centre[:, axis], kind="stable")
         require(spans[axis] > 0 and spans[1-axis] < 1e-9*spans[axis], "wall-source-mismatch")
     else:
-        # A tetrahedral OpenFOAM wall face is an original triangle.
-        require(vertices.shape == (len(indices), 3, 3), "wall-source-mismatch")
+        # Split block faces for display, keeping one native ID and reading per face.
+        require(vertices.ndim == 3 and vertices.shape in ((len(indices), 3, 3), (len(indices), 4, 3)),
+                "wall-source-mismatch")
         points, inverse = np.unique(vertices.reshape(-1, 3), axis=0, return_inverse=True)
-        mesh = dict(points=points.tolist(),
-                    faces=np.column_stack((np.arange(len(indices))+1, inverse.reshape(-1, 3))).tolist())
+        connectivity = inverse.reshape(len(indices), vertices.shape[1])
+        face_ids = np.arange(len(indices)) + 1
+        triangles = np.column_stack((face_ids, connectivity[:, :3]))
+        if vertices.shape[1] == 4:
+            triangles = np.concatenate((triangles, np.column_stack((face_ids, connectivity[:, [0, 2, 3]]))))
+        mesh = dict(points=points.tolist(), faces=triangles.tolist())
         order = slice(None)
     return dict(coordinates, method=method, axis=axis, mesh=mesh,
                 faces=dict(native_face=native[order].tolist(), centre_m=centre[order].tolist(),

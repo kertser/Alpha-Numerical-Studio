@@ -164,13 +164,14 @@ export function tutorialAnalysis(id: string, data: Dataset & {
         source: { run, artifact, revision, field: c.name, name: c.name, mesh: c.mesh, checksum: c.hash, derived: false } },
     }
   }
-  if ((id === 'flow-cell' || id === 'pin-insert') && !historyAxis && data.foam?.cell_hash &&
+  if ((id === 'flow-cell' || id === 'pin-insert' || id === 'square-duct-rans') && !historyAxis && data.foam?.cell_hash &&
       data.fields?.some(f => f.name === 'velocity' && f.unit === 'm/s' && f.dimension === 3)) {
     const insert = id === 'pin-insert'
+    const duct = id === 'square-duct-rans'
     return {
-      title: insert ? 'Pin passage · speed and pressure' : 'Twin passages',
+      title: duct ? 'Developed duct · speed and pressure' : insert ? 'Pin passage · speed and pressure' : 'Twin passages',
       spec: { kind: 'cells', source: { run, artifact, revision },
-        expressions: insert ? ['speed', 'p', 'shear_rate'] : ['speed', 'curl_z', 'shear_rate', 'p'],
+        expressions: duct ? ['speed', 'p'] : insert ? ['speed', 'p', 'shear_rate'] : ['speed', 'curl_z', 'shear_rate', 'p'],
         view: { index: 0, normal: 2, percent: 50, palette: 'Viridis', edges: false } },
     }
   }
@@ -301,6 +302,23 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
         source: { ...source, field: stress.name, name: 'Peak elastic von Mises stress', checksum: stress.hash } },
     })
     return lessons
+  }
+  if (args[0] === 'square-duct-rans' && spec.kind === 'cells') {
+    const analyses = [main]
+    const { fields, foam } = args[1]
+    const pressure = fields?.find(f => f.name === 'pressure' && f.unit === 'Pa' && f.association === 'point')
+    if (pressure) analyses.push({ title: 'Developed pressure trace',
+      spec: { kind: 'profile', count: 81, start_m: [.68, .005, .005], end_m: [.93, .005, .005],
+        source: { ...spec.source, field: pressure.name, name: pressure.name, mesh: pressure.mesh,
+          checksum: pressure.hash, derived: false } },
+    })
+    const wall = foam?.wall
+    if (wall?.status === 'available' && wall.measure_unit === 'm^2' && wall.boundaries.length) analyses.push({
+      title: 'Developed wall friction',
+      spec: { kind: 'wall', source: spec.source, boundary: wall.boundaries[0].boundary,
+        quantity: 'skin_friction', reference_speed_m_s: 4, band: { axis: 'x', lower_m: .68, upper_m: .93 } },
+    })
+    return analyses
   }
   if (args[0] === 'pin-insert' && spec.kind === 'cells') {
     const wall = args[1].foam?.wall

@@ -1345,6 +1345,9 @@ export type Statistic = "mean" | "fluctuation";
 export type BeforeRun2 = string | null;
 export type Op92 = "wall-analysis-sources";
 export type Project57 = string;
+export type Axis1 = "x" | "y" | "z";
+export type LowerM = number;
+export type UpperM = number;
 export type Boundary = number;
 export type Frame8 = number | null;
 export type History1 = boolean;
@@ -1485,7 +1488,7 @@ export type Weight1 = "spatial" | null;
 export type Kind16 = "thermal-reaction";
 export type Monitor1 = string | null;
 export type Quantity7 = "power" | "energy";
-export type Axis1 = "x" | "y" | "z";
+export type Axis2 = "x" | "y" | "z";
 export type Kind17 = "support-reaction";
 export type Support2 = string;
 export type Kind18 = "particle-trace";
@@ -2984,6 +2987,7 @@ export interface WallAnalysisSources {
   version: Version58;
 }
 export interface WallAnalysis {
+  band?: WallBand | null;
   boundary: Boundary;
   frame?: Frame8;
   history?: History1;
@@ -2992,6 +2996,11 @@ export interface WallAnalysis {
   quantity: Quantity4;
   reference_speed_m_s?: ReferenceSpeedMS;
   source: AnalysisRun;
+}
+export interface WallBand {
+  axis: Axis1;
+  lower_m: LowerM;
+  upper_m: UpperM;
 }
 export interface ProfilePlotScale {
   frequency?: Frequency;
@@ -3142,7 +3151,7 @@ export interface ThermalReactionAnalysis {
   source: AnalysisRun;
 }
 export interface SupportReactionAnalysis {
-  axis: Axis1;
+  axis: Axis2;
   kind: Kind17;
   plot_scale?: ProfilePlotScale | null;
   source: AnalysisRun;

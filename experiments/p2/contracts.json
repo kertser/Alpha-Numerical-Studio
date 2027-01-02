@@ -13806,6 +13806,17 @@
     "WallAnalysis": {
       "additionalProperties": false,
       "properties": {
+        "band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallBand"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "boundary": {
           "maximum": 2147483647,
           "minimum": 1,
@@ -13933,6 +13944,49 @@
         "spec"
       ],
       "title": "WallAnalysisSources",
+      "type": "object"
+    },
+    "WallBand": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "lower_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Lower M"
+        },
+        "upper_m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Upper M"
+        }
+      },
+      "required": [
+        "axis",
+        "lower_m",
+        "upper_m"
+      ],
+      "title": "WallBand",
       "type": "object"
     },
     "WindowIllumination": {

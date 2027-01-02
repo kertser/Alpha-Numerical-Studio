@@ -190,6 +190,8 @@ function failureText(reason: unknown) {
     'wall-quantity-unavailable': 'The selected wall does not provide that quantity.',
     'wall-density-unavailable': 'The archived wall data do not include a positive fluid density.',
     'wall-reference-speed': 'Enter a positive reference speed for the skin-friction coefficient.',
+    'wall-face-range': 'Choose an available coordinate axis and enter increasing range limits.',
+    'wall-face-range-empty': 'No original wall face centre lies in this range.',
     'wall-friction-range': 'The wall calculation exceeds the numerical range. Review the archived fluid and the reference speed.',
     'analysis-source-unavailable': 'The saved solution is unavailable. Check its job and archive.',
     'analysis-source-changed': 'The saved source has a different revision or archive. Select the original solution.',
@@ -1696,7 +1698,7 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
   if (report.kind === 'series') return <HistoryReport report={report} responseView={responseView} exports={exports} showFrame={showFrame} />
   if (report.kind === 'wall') return <>
     <div className="analysis-report-header"><h3>{wallQuantity[report.quantity]}</h3>{exports}</div>
-    <WallAnalysisPlot report={report} />
+    <WallAnalysisPlot key={[report.face_hash, report.boundary, report.quantity, JSON.stringify(report.band)].join('/')} report={report} />
   </>
   const table = resultTable(report)
   const first = report.kind === 'profile' ? report.primary : undefined
@@ -2044,6 +2046,7 @@ function HistoryReport({ report: response, exports, showFrame, responseView }: {
         ['Support boundaries', support?.boundaries.join(', ') ?? ''],
         ['Force basis', support?.revolved ? 'Full revolution' : support?.unit === 'N/m' ? 'Per metre of section depth' : ''],
         ['Wall measure', wall ? reading(wall.measure, wall.measure_unit) : ''],
+        ['Face range', wall?.band ? `${wall.band.axis.toUpperCase()} · ${describe(wall.band.lower_m)} to ${describe(wall.band.upper_m)} m` : ''],
         ['Reference speed', wall?.reference_speed_m_s ? reading(wall.reference_speed_m_s, 'm/s') : ''],
         ['Diffusion coefficient', diffusion ? reading(diffusion.diffusivity_m2_s, 'm²/s') : ''],
         ['Integration', diffusion?.revolved ? 'Full revolution' : ''],

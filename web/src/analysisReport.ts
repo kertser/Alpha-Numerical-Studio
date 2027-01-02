@@ -164,7 +164,7 @@ export type SeriesReport = NamedIntegralResult & {
   expression_group?: { text: string; unit: string }[]
   native_flow?: { label: string; unit: string; domains?: [number, number]; boundaries: number[]; labels: (string | null)[]; checksum: string }
   native_wall?: { label: string; unit: string; boundary: number; boundary_label: string | null;
-    measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number }
+    measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number; band?: WallAnalysisReport['band'] }
   section_port?: { label: string; unit: 'm^2/s' | 'm^3/s' | 'Pa' | 'K' | 'mol/m^3' | 'mol/s' | 'mol/(m·s)' | 'W' | 'W/m'; boundary: number;
     boundary_label: string | null; thermal: boolean; species?: ('c' | 'c2')[]; heat_available?: boolean;
     reference_temperature_K?: number }
@@ -506,6 +506,7 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           : report.native_flow?.domains ? ['Domain A', 'Domain B', 'Native time directory', 'phi SHA-256', 'History SHA-256']
           : report.native_flow ? ['Boundary IDs', 'Boundary labels', 'Native time directory', 'p SHA-256', 'phi SHA-256', 'History SHA-256']
             : wall ? ['Wall boundary', 'Wall label', 'Wall measure', 'Measure unit', 'Reference speed (m/s)',
+              ...(wall.band ? ['Face range axis', 'Lower bound (m)', 'Upper bound (m)'] : []),
               'Native time directory', 'Wall faces SHA-256', 'wallShearStress SHA-256', 'yPlus SHA-256', 'foamPostProcess SHA-256']
             : report.heat_monitor ? ['Boundary IDs', `Solver reaction (${report.heat_monitor.rate_unit})`, 'History SHA-256']
               : report.thermal_reaction ? ['Boundary IDs', `Solver reaction (${unit.endsWith('/m') ? 'W/m' : 'W'})`, 'Nodal reaction SHA-256']
@@ -538,7 +539,8 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
           : report.native_flow ? [report.native_flow.boundaries.join(' '),
             report.native_flow.labels.join(' · '), sample.native_time, sample.native_inputs?.p, sample.native_inputs?.phi,
             report.native_flow.checksum] : wall ? [wall.boundary, wall.boundary_label, wall.measure, wall.measure_unit,
-              wall.reference_speed_m_s, sample.native_time, sample.native_wall?.face_hash, sample.native_wall?.stress_hash,
+              wall.reference_speed_m_s, ...(wall.band ? [wall.band.axis, wall.band.lower_m, wall.band.upper_m] : []),
+              sample.native_time, sample.native_wall?.face_hash, sample.native_wall?.stress_hash,
               sample.native_wall?.y_plus_hash, wall.utility_hash] : report.heat_monitor ? [report.thermal_reaction?.boundaries.join(' '),
                 sample.outward_rate, report.heat_monitor.checksum] : report.thermal_reaction ? [report.thermal_reaction.boundaries.join(' '),
               sample.heat_reaction?.outward_W ?? sample.heat_reaction?.outward_W_per_m, sample.heat_reaction?.checksum] : xyz_m ?? []),
