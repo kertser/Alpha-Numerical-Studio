@@ -201,3 +201,70 @@ def test_clamped_rectangular_shell(tmp_path):
             assert manifest["source"]["evaluation"]["checksum"] == record["hash"]
             print("Rectangular shell", job["run"], normal.max(), errors[-1], flush=True)
         assert errors[1] < errors[0]
+
+
+def test_harmonic_rectangular_shell_pressure(tmp_path):
+    length, thickness, young, density, pressure = .6, .005, 70e9, 2700., 100.
+    frequencies = (5., 9., 18.)
+    project = tmp_path/"shell-pressure-response"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="freq")
+        a.insert("rectangle", w="600[mm]", h="240[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="5[mm]")
+        a.assign("shell.pressure", [1], p="100[Pa]")
+        left, = (edge["number"] for edge in a.shape["entities"]["boundary"]
+                 if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-8)
+        a.assign("shell.clamped", [left])
+        a.size("15[mm]")
+        science = a.science()
+        a.edit("configure-frequency", study=science["study"], frequencies=[f"{f:g}[Hz]" for f in frequencies])
+        science = a.science()
+        assert not science["diagnostics"], science["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=science["component"])
+        job = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        residual = result["criteria"]["relative_linear_residual"]
+        assert len(residual["values"]) == len(frequencies)
+        assert max(residual["values"]) < residual["tolerance"] <= 1e-7
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            tip = np.argmax(x)
+            for i, (frame, frequency) in enumerate(zip(result["series"], frequencies, strict=True)):
+                assert frame["source"]["quantity"]["frequency_Hz"] == frequency
+                records, (translations, directors) = zip(*(field_record(sol, name, job["intent"]["component"], i,
+                    with_array=True) for name in ("shell_displacement_phasor", "shell_director_phasor")), strict=True)
+                assert list(records) == frame["fields"]
+                assert records[0]["unit"] == "m" and records[1]["unit"] == "1"
+                assert not translations[:, 3:].any() and not directors[:, 3:].any()
+                assert not translations[x == 0].any() and not directors[x == 0].any()
+                # Uniformly forced Euler–Bernoulli strip. The remaining constants impose
+                # zero displacement and slope at x=0, and zero moment and shear at x=L.
+                inertia = density*thickness*(2*np.pi*frequency)**2
+                wave = (inertia/(young*thickness**3/12))**.25
+                particular = -pressure/inertia
+                k = wave*length
+                c, s, ch, sh = np.cos(k), np.sin(k), np.cosh(k), np.sinh(k)
+                coefficients = np.linalg.solve([[1, 0, 1, 0], [0, 1, 0, 1],
+                    [ch, sh, -c, -s], [sh, ch, s, -c]], [-particular, 0, 0, 0])
+                z = wave*x
+                expected = particular+coefficients @ np.array([np.cosh(z), np.sinh(z), np.cos(z), np.sin(z)])
+                error = float(np.max(np.abs(translations[:, 2]-expected)))
+                assert error < 8e-7
+                assert np.sign(translations[tip, 2]) == (1 if frequency < 11.42 else -1)
+                print("Harmonic shell", job["run"], frequency, translations[tip, 2], error, flush=True)
+        packet = render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=2,
+                             deformation=dict(scale=10, phase_deg=180, outline=True)))
+        size, = struct.unpack_from("<I", packet)
+        manifest = json.loads(packet[4:4+size])
+        assert manifest["flatShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
+        assert manifest["deformationField"] == "shell_displacement_phasor"
+        assert manifest["deformation"]["phase_deg"] == 180
+        assert manifest["source"]["field_hash"] == result["series"][2]["source"]["field_hash"]

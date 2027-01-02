@@ -2158,6 +2158,19 @@ def record_rectangular_shell_modes(rows):
         row["limitation"] += " " + limitation
 
 
+def record_harmonic_shell_pressure(rows):
+    for key in ("node:physics.shell", "node:shell.pressure", "feature:shell.pressure", "node:study.freq",
+                "node:results.datasets", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_shell.py::test_harmonic_rectangular_shell_pressure"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-harmonic-shell-shape.png and "
+                               "experiments/p3d/design-review/p3d-harmonic-shell-director-response.png")
+        row["limitation"] += (" Undamped off-resonance response of a clamped isotropic rectangular shell "
+                              "to spatially uniform normal pressure. Each frequency requires a native relative "
+                              "linear residual below tolerance. Complex displacement and director change "
+                              "remain on the native mesh with phase view and signed point response.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4460,6 +4473,7 @@ def inventory(main, extended, baseline):
     record_cylindrical_shell(ledger["rows"])
     record_rectangular_shell(ledger["rows"])
     record_rectangular_shell_modes(ledger["rows"])
+    record_harmonic_shell_pressure(ledger["rows"])
     return ledger
 
 

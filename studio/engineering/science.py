@@ -980,7 +980,7 @@ def prepare(state, model, scene):
 def sync_frequencies(model):
     step = model.studies()[0].child("study.freq")
     route = formulations.route(model)
-    require(route in ("solid", "beam", "acpr", "mf") or induction_interfaces(model), "unsupported-combination")
+    require(route in ("solid", "beam", "shell", "acpr", "mf") or induction_interfaces(model), "unsupported-combination")
     require(route != "solid" or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     frequencies = step.meta.get("frequencies", ["500[Hz]"])
     env = modeling.parameters(model)
@@ -1211,7 +1211,7 @@ def add_interface(model, kind):
                     or kind == ("freq" if pair == INDUCTION_INTERFACES else "stationary")
                     or kind == "time" and transient_pair(active, dimension)))
     if dimension == "2Dsurf":
-        require(not active and kind == "shell" or active == ["shell"] and kind == "stationary",
+        require(not active and kind == "shell" or active == ["shell"] and kind in ("stationary", "freq", "eigen"),
                 "unsupported-shell-interface")
     elif dimension == "1D":
         require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "time", "freq", "eigen"),
@@ -3554,9 +3554,9 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             if quarter:
-                if modal:
-                    issue("Use a rectangular mid-surface for unloaded shell modes.",
-                          "shell-modes-rectangle", node=shell)
+                if modal or harmonic:
+                    issue("Use a rectangular mid-surface for shell eigenfrequency or frequency response.",
+                          "shell-dynamics-rectangle", node=shell)
                 if section.meta.get("configured"):
                     thickness = evaluate(model)[section.tag]["h"]["si"]
                     arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)
@@ -4067,7 +4067,7 @@ def study_options(interfaces, dimension, finite=False):
     if dimension == "1D":
         return ["stationary", "time", "freq", "eigen"] if interfaces == ("beam",) else []
     if dimension == "2Dsurf":
-        return ["stationary", "eigen"] if interfaces == ("shell",) else []
+        return ["stationary", "freq", "eigen"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
         return []
     active = frozenset(interfaces)

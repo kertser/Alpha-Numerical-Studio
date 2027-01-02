@@ -101,10 +101,11 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
   frequency_Hz: number
   frame: number
 } & (
-    | { field: 'displacement_amplitude' | 'beam_displacement_amplitude' | 'nodal'; unit: 'm' }
+    | { field: 'displacement_amplitude' | 'beam_displacement_amplitude' | 'shell_displacement_amplitude' | 'nodal'; unit: 'm' }
     | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
     | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' | 'K' | 'rad' }
     | { field: 'nodal'; unit: 'dB' }
+    | { field: 'nodal'; unit: '1' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
 type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'unit'> & {
@@ -198,6 +199,7 @@ export function fieldTitle(source?: FieldSource | null): string {
   if (source?.quantity.field === 'az_amplitude') return 'Magnetic vector potential amplitude'
   if (source?.quantity.field === 'pressure_amplitude') return 'Acoustic pressure amplitude'
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
+  if (source?.quantity.field === 'shell_displacement_amplitude') return 'Shell displacement amplitude'
   if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
   if (source?.quantity.field === 'beam_mode_norm') return 'Beam mode displacement · Magnitude'
@@ -297,7 +299,7 @@ export type Manifest = Geometry &
     nativePlanarEdges?: boolean
     nativeHexEdges?: boolean
     plotEvaluation?: Evaluation
-    deformationField?: 'shell_displacement' | 'shell_mode' | 'beam_displacement' | 'beam_mode' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'beam_displacement_phasor' | 'deflection' | 'plate_mode'
+    deformationField?: 'shell_displacement' | 'shell_mode' | 'shell_displacement_phasor' | 'beam_displacement' | 'beam_mode' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'beam_displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'
@@ -660,6 +662,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'az_amplitude:Wb/m',
             'displacement_amplitude:m',
             'beam_displacement_amplitude:m',
+            'shell_displacement_amplitude:m',
           ].includes(s.quantity.field + ':' + s.quantity.unit)) ||
       s.quantity.frame !== expected.source.quantity.frame ||
       s.quantity.study !== expected.source.quantity.study ||
@@ -680,7 +683,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               !['W/m^3:eddy_loss', 'K:temperature', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
                 'm/s:acoustic_velocity', 'm/s:solid_velocity_phasor', 'm/s^2:solid_acceleration_phasor',
                 'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
-                'A/m^2:current_density_phasor', 'rad:beam_rotation_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
+                'A/m^2:current_density_phasor', 'rad:beam_rotation_phasor', '1:shell_director_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

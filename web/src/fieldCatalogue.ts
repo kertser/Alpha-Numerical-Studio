@@ -20,6 +20,7 @@ type PlotSource = {
 const nativeField = new Map<string, [field: string, quantity: string]>([
   ['T', ['temperature', 'temperature']],
   ['shell_displacement_norm', ['shell_displacement', 'Magnitude']],
+  ['shell_displacement_amplitude', ['shell_displacement_phasor', 'Magnitude']],
   ['beam_displacement_norm', ['beam_displacement', 'Magnitude']],
   ['beam_displacement_amplitude', ['beam_displacement_phasor', 'Magnitude']],
   ['displacement_norm', ['displacement', 'Magnitude']],
@@ -85,6 +86,8 @@ const catalogue = new Map<string, Description>([
   ['shell_displacement', ['Shell displacement', 'u', 'shell translation magnitude']],
   ['shell_mode', ['Shell mode displacement', 'u', 'eigenmode flexural translation']],
   ['shell_director_mode', ['Shell mode director', 'dnu', 'eigenmode normal rotation']],
+  ['shell_displacement_phasor', ['Shell displacement phasor', 'u', 'shell frequency response bending']],
+  ['shell_director_phasor', ['Shell director phasor', 'dnu', 'shell frequency response normal rotation']],
   ['shell_radial_displacement', ['Shell radial displacement', 'uᵣ', 'cylindrical shell radial expansion']],
   ['shell_normal_displacement', ['Shell normal displacement', 'u_z', 'transverse planar shell bending']],
   ['shell_director_change', ['Change in shell director', 'Δn', 'shell normal change']],
