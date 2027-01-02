@@ -1104,6 +1104,27 @@ def record_transient_spatial_contact_heat(rows):
 
 
 
+def record_tabulated_contact_capacity(rows):
+    scientific = ("experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating"
+                  "[2D-tabulated-capacity, 3D-tabulated-capacity]")
+    implementation = ["studio/engineering/thermal.py", "studio/engineering/quadrature.py",
+                      "studio/engineering/native.py", "web/src/Science.tsx"]
+    for key in ("node:pair.identity", "node:physics.ht", "node:func.interp", "node:mp.jh",
+                "node:study.time", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-contact-capacity-0.png",
+            "experiments/p3d/design-review/p3d-contact-capacity-1.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Planar and fixed 3D contact heat balance separates BDF mass storage from nodal enthalpy "
+            "for temperature-dependent specific heat and constant density. The 3D recovery matches the Elmer "
+            "Tet10 heat mass rule. The history must contain all required BDF samples. "
+            "Radiation and latent heat are outside this qualification.")
+
+
+
 def record_graded_transient_contact_heat(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
                 "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
@@ -5101,6 +5122,7 @@ def inventory(main, extended, baseline):
     record_contact_transient_energy(ledger["rows"])
     record_contact_external_heat_balance(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
+    record_tabulated_contact_capacity(ledger["rows"])
     record_graded_planar_contact_drive(ledger["rows"])
     record_independent_planar_contact_drive(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])

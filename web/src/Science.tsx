@@ -418,6 +418,8 @@ type ContactThermalEnergyReport = {
   bdf: number
   substeps: number
   storage_rate: number | null
+  storage_method?: 'tabulated_heat_capacity'
+  enthalpy_rate?: number | null
   balance?: {
     outward: number; bulk_joule: number; contact_joule: number; volumetric: number; residual: number
     temperature_outward?: number; prescribed_inward?: number; convective_outward?: number; shared_surface_outward?: number
@@ -4883,10 +4885,12 @@ function ContactThermalEnergy({ report, source, series, format }: {
   })
   const power = (value: number) => format(value) + ' ' + report.power_unit
   const separateBoundaryTerms = history.some(({sample}) => sample.balance?.prescribed_inward !== undefined)
+  const tabulated = report.storage_method === 'tabulated_heat_capacity'
   function exportEnergy() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'time_s', 'reference_time_s',
       'temperature_sha256', 'stored_heat', 'energy_unit', 'storage_rate', 'power_unit',
       'bulk_joule', 'contact_joule', 'volumetric', 'outward', 'residual', 'bdf_order', 'substeps',
+      ...(tabulated ? ['storage_method', 'enthalpy_rate'] : []),
       ...(separateBoundaryTerms ? ['temperature_outward', 'prescribed_inward', 'convective_outward',
         'shared_surface_outward'] : [])]
     const rows = history.map(({time, sample}) => [
@@ -4894,6 +4898,7 @@ function ContactThermalEnergy({ report, source, series, format }: {
       sample.temperature_sha256, sample.stored, sample.energy_unit, sample.storage_rate, sample.power_unit,
       sample.balance?.bulk_joule, sample.balance?.contact_joule, sample.balance?.volumetric,
       sample.balance?.outward, sample.balance?.residual, sample.bdf, sample.substeps,
+      ...(tabulated ? [sample.storage_method, sample.enthalpy_rate] : []),
       ...(separateBoundaryTerms ? [sample.balance?.temperature_outward, sample.balance?.prescribed_inward,
         sample.balance?.convective_outward, sample.balance?.shared_surface_outward] : []),
     ])
@@ -4903,7 +4908,10 @@ function ContactThermalEnergy({ report, source, series, format }: {
   return <PropertySection title="Transient heat balance">
     <PropertyFacts rows={[
       ['Heat change since ' + format(report.reference_time_s) + ' s', format(report.stored) + ' ' + report.energy_unit],
-      ...(report.storage_rate === null ? [] : [['Storage rate · BDF' + report.bdf, power(report.storage_rate)] as [string, string]]),
+      ...(report.storage_rate === null ? [] : [[(tabulated ? 'Native storage rate' : 'Storage rate') +
+        ' · BDF' + report.bdf, power(report.storage_rate)] as [string, string]]),
+      ...(report.enthalpy_rate == null ? [] : [['Stored enthalpy rate · BDF' + report.bdf,
+        power(report.enthalpy_rate)] as [string, string]]),
       ...(report.balance ? [
         ['Bulk Joule heat', power(report.balance.bulk_joule)], ['Contact Joule heat', power(report.balance.contact_joule)],
         ['Volumetric heat source', power(report.balance.volumetric)],

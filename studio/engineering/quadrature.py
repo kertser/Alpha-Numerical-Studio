@@ -236,14 +236,16 @@ def outward_weights(xyz, bulk, faces):
         return nodal
 
 
-def tetrahedron_rule():
-    # A quadratic interpolant times det(J) has degree at most five.
-    # Duffy's map contributes at most two more powers in any coordinate.
-    t, w = np.polynomial.legendre.leggauss(4)
+def tetrahedron_rule(*, native_mass=False):
+    # Elmer's Tet10 heat mass uses 27 points with the collapsed direction
+    # along W. General field integration uses 64 points for curved geometry.
+    t, w = np.polynomial.legendre.leggauss(3 if native_mass else 4)
     t, w = (t+1)/2, w/2
     u, v, z = np.meshgrid(t, t, t, indexing="ij")
     weights = ((1-u)**2*(1-v)*np.einsum("i,j,k->ijk", w, w, w)).ravel()
     a, b, c = u.ravel(), ((1-u)*v).ravel(), ((1-u)*(1-v)*z).ravel()
+    if native_mass:
+        a, c = c, a
     basis = np.array([1-a-b-c, a, b, c]).T
     grad = np.vstack([-np.ones(3), np.eye(3)])
     return basis_rule(weights, basis, grad, True, PAIRS)
@@ -262,12 +264,12 @@ def simplex_groups(groups):
     return bool(groups) and all(kind in (1, 2, 4, 8, 9, 11) for kind, _ in groups)
 
 
-def weighted_basis(xyz, groups, revolved):
+def weighted_basis(xyz, groups, revolved, *, product=False, native_mass=False):
     """Native shape functions and physical quadrature measures, in bounded batches."""
     for kind, cells in groups:
         line = kind in (1, 8)
         if kind == 11:
-            weights, shape, grad = tetrahedron_rule()
+            weights, shape, grad = tetrahedron_rule(native_mass=native_mass)
         elif kind != 4:
             weights, shape, grad = edge_rule(kind == 8) if line else face_rule(kind == 9)
         batch = 512 if kind == 11 else 2048
@@ -277,7 +279,12 @@ def weighted_basis(xyz, groups, revolved):
             relative = points-points[:, :1]
             if kind == 4:
                 measure = np.abs(np.linalg.det(relative[:, 1:]))[:, None]/6
-                yield ids, measure, np.full((1, 4), .25)
+                if product:
+                    diagonal = np.sqrt(5.)/5
+                    basis = (1-diagonal)/4 + diagonal*np.eye(4)
+                    yield ids, np.broadcast_to(measure/4, (len(ids), 4)), basis
+                else:
+                    yield ids, measure, np.full((1, 4), .25)
                 continue
             if kind == 11:
                 det = np.linalg.det(np.einsum("qnk,cnd->cqkd", grad, relative))
@@ -311,13 +318,13 @@ def integrate(xyz, groups, values, revolved):
     return float(total), float(size)
 
 
-def nodal_weights(xyz, groups, revolved, *, test_field=None):
+def nodal_weights(xyz, groups, revolved, *, test_field=None, native_mass=False):
     """Assemble the integral of every basis function once for a fixed mesh."""
     if not simplex_groups(groups):
         return None
     weights, size = np.zeros(len(xyz)), 0.
     try:
-        for ids, measure, basis in weighted_basis(xyz, groups, revolved):
+        for ids, measure, basis in weighted_basis(xyz, groups, revolved, product=test_field is not None, native_mass=native_mass):
             if test_field is not None:
                 measure = measure*(test_field[ids] @ basis.T)
             np.add.at(weights, ids, measure @ basis)

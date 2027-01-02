@@ -283,18 +283,58 @@ def bulk_joule_heat(sol, domains, frame):
                 unit=power_unit, checksum=digest(heat.astype("<f8").tobytes()))
 
 
-def contact_heat_capacity(deck, domains, count):
+def contact_heat_capacity(deck, domains, count, laws):
     from .fields import material_constant
 
     capacity = np.zeros(count)
+    variable = []
     for domain, nodes, weights in domains:
         density = material_constant(deck, "Density", domain=domain)
-        specific_heat = material_constant(deck, "Heat Capacity", domain=domain)
-        if density is None or specific_heat is None:
+        if density is None:
             return None
-        capacity[nodes] += density*specific_heat*weights
-    require(np.isfinite(capacity).all() and capacity.sum() > 0, "field-mismatch")
-    return capacity
+        specific_heat = material_constant(deck, "Heat Capacity", domain=domain)
+        if specific_heat is None:
+            if domain not in laws:
+                return None
+            variable.append((domain, nodes, weights, density, np.asarray(laws[domain])))
+        else:
+            capacity[nodes] += density*specific_heat*weights
+    require(np.isfinite(capacity).all() and (capacity.sum() > 0 or variable), "field-mismatch")
+    return capacity, variable
+
+
+def _specific_enthalpy(temperatures, law):
+    knots, capacity = law.T
+    widths = np.diff(knots)
+    slope = np.diff(capacity)/widths
+    at_knots = np.r_[0., np.cumsum(widths*(capacity[:-1]+capacity[1:])/2)]
+    interval = np.clip(np.searchsorted(knots, temperatures, side="right")-1, 0, len(widths)-1)
+    offset = np.clip(temperatures, knots[0], knots[-1])-knots[interval]
+    return at_knots[interval]+offset*(capacity[interval]+.5*slope[interval]*offset)
+
+
+def contact_heat_storage(sol, capacities, reference, temperature, derivative):
+    """Stored nodal enthalpy and the native mass operator applied to the BDF temperature derivative."""
+    from . import quadrature
+
+    constant, variable = capacities
+    stored = float(constant @ (temperature-reference))
+    rate = float(constant @ derivative) if derivative is not None else None
+    if variable:
+        xyz = sol.topo.nodes*sol.scale
+        revolved = bool(sol.meta.get("axi"))
+        for domain, nodes, weights, density, law in variable:
+            stored += density*float(weights @ (_specific_enthalpy(temperature[nodes], law)-
+                                               _specific_enthalpy(reference[nodes], law)))
+            if rate is not None:
+                capacity = np.interp(temperature, *law.T)
+                mass = quadrature.nodal_weights(xyz, sol.topo.bulk[domain], revolved,
+                                                test_field=capacity, native_mass=True)
+                require(mass is not None and np.isfinite(mass[1]), "contact-heat-capacity")
+                rate += density*float(mass[0] @ derivative)
+    require(np.isfinite(stored) and (rate is None or np.isfinite(rate)), "contact-heat-capacity")
+    return stored, rate
+
 
 
 def prescribed_heat_value(law, time):

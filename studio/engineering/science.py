@@ -2507,7 +2507,7 @@ def temperature_table(model, expression, key):
     require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
     require(xs[0] > 0 and min(ys) > 0, "nonpositive", field=key)
     law = dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
-    if key == "E":
+    if key in ("Cp", "E"):
         law["samples"] = [[temperature, value] for temperature, value in zip(xs, ys, strict=True)]
     return law
 

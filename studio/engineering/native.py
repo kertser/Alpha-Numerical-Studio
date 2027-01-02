@@ -1,6 +1,8 @@
 """Scientific job inputs, native asset checks and evidence for prepared CAD."""
 from __future__ import annotations
 
+from collections import deque
+
 import io
 import math
 from pathlib import Path
@@ -790,10 +792,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
         extra["contact_joule_heat"] = contact_report
         if timed:
-            contact_capacity = thermal.contact_heat_capacity((path/"case.sif").read_text(), bulk_heat, len(mesh.nodes))
+            capacity_laws = {domain: law["samples"] for material in model.component.child("materials").children
+                             if material.enabled and material.meta.get("assignment")
+                             if (law := intent["inputs"].get(material.tag, {}).get("Cp", {})).get("variable") == "T"
+                             for domain in material.selection.resolve(mesh.bulk)}
+            contact_capacity = thermal.contact_heat_capacity((path/"case.sif").read_text(), bulk_heat, len(mesh.nodes),
+                                                             capacity_laws)
             if contact_capacity is not None:
                 reference_temperature = sol.evaluate("T", 0)
-                energy_history = []
+                energy_history = deque(maxlen=3)
+                temperature_history = deque(maxlen=3)
                 power_unit = thermal.reaction_measure(sol)[1]
                 energy_unit = "J/m" if power_unit == "W/m" else "J"
                 volume_sources = thermal.contact_volume_sources(model, intent["inputs"], bulk_heat)
@@ -1056,13 +1064,24 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
                     if contact_capacity is not None:
                         temperature_record, temperature = arrays["temperature"]
-                        stored = float(contact_capacity @ (temperature-reference_temperature))
-                        require(np.isfinite(stored), "field-mismatch")
+                        tabulated = bool(contact_capacity[1])
+                        if tabulated:
+                            temperature_history.append(temperature)
+                            derivative = thermal.archived_bdf_rate(temperature_history, timed.meta["seconds"], bdf, substeps)
+                            stored, rate = thermal.contact_heat_storage(
+                                sol, contact_capacity, reference_temperature, temperature, derivative)
+                        else:
+                            stored = float(contact_capacity[0] @ (temperature-reference_temperature))
+                            require(np.isfinite(stored), "field-mismatch")
                         energy_history.append(stored)
-                        rate = thermal.archived_bdf_rate(energy_history, timed.meta["seconds"], bdf, substeps)
+                        enthalpy_rate = thermal.archived_bdf_rate(energy_history, timed.meta["seconds"], bdf, substeps)
+                        if not tabulated:
+                            rate = enthalpy_rate
                         energy = dict(stored=stored, energy_unit=energy_unit, power_unit=power_unit,
                                       reference_time_s=times[0], bdf=bdf, substeps=substeps,
                                       temperature_sha256=temperature_record["hash"], storage_rate=rate)
+                        if tabulated:
+                            energy.update(storage_method="tabulated_heat_capacity", enthalpy_rate=enthalpy_rate)
                         if rate is not None and volume_sources is not None and boundary_conditions is not None:
                             bulk_reaction = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
                             volume_power = math.fsum(measure*thermal.prescribed_heat_value(law, times[i])

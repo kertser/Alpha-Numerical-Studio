@@ -1146,10 +1146,11 @@ def check_current_driven_joint(project, run, spatial):
                       bulk["generated"], outward, rate, flush=True)
 
 
-@pytest.mark.parametrize("dimension,external_heat", [
-    ("2D", False), ("3D", False), ("2D", True), ("3D", True),
-], ids=["2D", "3D", "2D-external-heat", "3D-external-heat"])
-def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, external_heat):
+@pytest.mark.parametrize("dimension,external_heat,tabulated", [
+    ("2D", False, False), ("3D", False, False), ("2D", True, False), ("3D", True, False),
+    ("2D", True, True), ("3D", False, True),
+], ids=["2D", "3D", "2D-external-heat", "3D-external-heat", "2D-tabulated-capacity", "3D-tabulated-capacity"])
+def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, external_heat, tabulated):
     import numpy as np
     from studio.engineering import quadrature
     from studio.engineering.fields import solution_archive
@@ -1177,9 +1178,13 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
         for kind in ("ec", "ht", "mp.jh", "time"):
             a.interface(kind)
         domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        if tabulated:
+            a.edit("define", kind="func.interp", name="padCp", argument="temperature", argument_unit="K",
+                   output_unit="J/(kg*K)", table=[dict(x="297[K]", y="200[J/(kg*K)]"),
+                                                    dict(x="305[K]", y="1800[J/(kg*K)]")])
         for body, sigma, k in zip(domains, (16, 32), (8, 16), strict=True):
             a.assign("material", [body["number"]], sigma=f"{sigma}[S/m]", k=f"{k}[W/(m*K)]",
-                     rho="2000[kg/m^3]", Cp="800[J/(kg*K)]")
+                     rho="2000[kg/m^3]", Cp="padCp(T)" if tabulated and sigma == 16 else "800[J/(kg*K)]")
         inlet, outlet = (next(face["number"] for face in a.shape["entities"]["boundary"]
                               if all(abs(face["bounds"][i]-x) < 1e-9 for i in (0, 3))) for x in (0., .024))
         for face in (inlet, outlet):
@@ -1239,6 +1244,7 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                 prescribed = sol._node_mask("boundary", [inlet, outlet]).astype(float)
                 heated_overlap = quadrature.integrate(xyz, heated_groups, prescribed, False)[0]
             stored = [0.]
+            temperatures = [np.full(len(xyz), 300.)]
             for i, frame in enumerate(result["series"]):
                 a_volts, b_volts = [float(np.interp(i+1, *np.asarray(table).T)) for table in programs.values()]
                 current = (a_volts-b_volts)/.002
@@ -1256,8 +1262,23 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                     from_return = .0015+(.008-x)/16 if index == 0 else (.024-x)/32
                     np.testing.assert_allclose(native["potential"][mask], b_volts+current*from_return,
                                                atol=absolute_potential_error, rtol=0)
-                stored.append(1.6e6*quadrature.integrate(xyz, groups, native["temperature"]-300, False)[0])
-                rate = stored[1] if i == 0 else (3*stored[i+1]-4*stored[i]+stored[i-1])/2
+                current_temperature = native["temperature"]
+                delta = current_temperature-300
+                physical_energy = 1.6e6*quadrature.integrate(xyz, groups, delta, False)[0]
+                if tabulated:
+                    physical_energy += 2.e5*quadrature.integrate(xyz, sol.topo.bulk[domains[0]], delta**2, False)[0]
+                stored.append(physical_energy)
+                enthalpy_rate = stored[1] if i == 0 else (3*stored[i+1]-4*stored[i]+stored[i-1])/2
+                if tabulated:
+                    derivative = current_temperature-temperatures[-1] if i == 0 else (
+                        1.5*(current_temperature-temperatures[-1])-.5*(temperatures[-1]-temperatures[-2]))
+                    rate = 1.6e6*quadrature.integrate(xyz, groups, derivative, False)[0]
+                    rate += 4.e5*sum(float(np.sum(measure*(delta[ids] @ shape.T)*(derivative[ids] @ shape.T)))
+                                     for ids, measure, shape in quadrature.weighted_basis(
+                                         xyz, sol.topo.bulk[domains[0]], False, product=True, native_mass=True))
+                    temperatures.append(current_temperature)
+                else:
+                    rate = enthalpy_rate
                 temperature_outward = frame["thermal_reaction"]["outward_"+suffix]
                 outward, volumetric, inward, convective = temperature_outward, 0., 0., 0.
                 if external_heat:
@@ -1278,8 +1299,14 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                 assert energy["stored"] == pytest.approx(stored[i+1]-stored[1], abs=1e-9)
                 assert energy["energy_unit"] == ("J" if spatial else "J/m")
                 assert energy["temperature_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "temperature")
+                if tabulated:
+                    assert energy["storage_method"] == "tabulated_heat_capacity"
                 if i >= 2:
                     assert energy["storage_rate"] == pytest.approx(rate, abs=1e-9)
+                    if tabulated:
+                        assert energy["enthalpy_rate"] == pytest.approx(enthalpy_rate, abs=1e-9)
+                        assert abs(rate-enthalpy_rate) > 1e-7
+                        print("Tabulated contact capacity", job["run"], dimension, i+1, energy, flush=True)
                     assert energy["balance"]["outward"] == pytest.approx(outward, abs=1e-11)
                     assert energy["balance"]["volumetric"] == pytest.approx(volumetric, abs=1e-12)
                     if external_heat:
