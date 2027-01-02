@@ -2518,6 +2518,16 @@ def evaluate(model):
             if (kind, k) in TIME_TABLE_FIELDS and (law := time_table(model, expr, kind, k, p["unit"], env)):
                 values[k] = law
                 continue
+            if (kind, k) == ("ec.pot", "V0") and model.component.get("sdim") == "2D":
+                symbols = units.free_symbols(expr)
+                coordinates = (symbols-env[0].keys()).intersection(("x", "y"))
+                if coordinates:
+                    length = (units.unit_dims("m"), False)
+                    sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
+                              {**env[1], **dict.fromkeys(coordinates, length)}, *env[2:])
+                    definitions.scalar(expr, sample, "V", k)
+                    values[k] = dict(unit="V", coordinates=sorted(coordinates), dependencies=sorted(symbols))
+                    continue
             # The native mesh size evaluator has global parameter scope only.
             if kind == "cd.es" and k in ("CO", "CR") and model.component.child("physics.tds") and re.search(r"\bc\b", expr):
                 require("c" not in env[0], "reserved-name", field="c")
@@ -2938,6 +2948,7 @@ def issues(state, model, refs=None):
             issue("Review the boundary heat monitor selections in Study.", "heat-monitor-selection", node=study)
     contacts = ()
     mechanical_assembly = False
+    resistive_heating = False
     if saved_pairs := assembly_pairs(scope):
         from types import SimpleNamespace
         from studio.core.geometry import active_pairs
@@ -2976,12 +2987,21 @@ def issues(state, model, refs=None):
                         issue("Use Cartesian contact edges and keep their normal displacement free at the end points.",
                               "structural-contact-normal", node=model.by_tag(tag))
         if joule_assembly:
+            from studio.core.sif import cartesian_face
+
             parameters = model.parameters()
-            for tag, _, _ in contacts:
+            for tag, source, destination in contacts:
                 pair = model.by_tag(tag)
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
-                    issue("Joule Heating in this assembly requires continuous electric potential at the contact.",
-                          "joule-resistive-contact", node=pair, field="electrical_resistance")
+                    faces = scope["entities"]["boundary"]
+                    if (not stationary or comp.get("sdim") != "2D" or int(study.get("np", 1) or 1) != 1
+                            or len(source) != 1 or len(destination) != 1 or any(
+                                cartesian_face(faces[number-1]["bounds"], 2) is None
+                                for number in source + destination)):
+                        issue("Use a serial Stationary planar study with matching Cartesian edges for contact Joule heating.",
+                              "joule-resistive-contact", node=pair, field="electrical_resistance")
+                    else:
+                        resistive_heating = True
         contact_faces = {face for _, source, destination in contacts for face in source + destination}
         for ph in physics:
             for node in ph.children:
@@ -3213,6 +3233,9 @@ def issues(state, model, refs=None):
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
             if conductivity and conductivity.get("variable") == "T":
+                if resistive_heating:
+                    issue("Use temperature-independent electrical conductivity for contact Joule heating.",
+                          "joule-resistive-conductivity", node=node, field="sigma")
                 continue  # temperature_table verified every knot of the piecewise linear law.
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
                 issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",

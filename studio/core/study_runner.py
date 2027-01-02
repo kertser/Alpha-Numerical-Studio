@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from . import units
+from . import contact_joule, units
 from .backends import study_backend
 from .builder import explicit_step_refusal, physics_nodes, step_components, study_steps, study_sweep
 from .elmer import (ElmerInstall, RunState, parallel_problem, partition_command, result_files, solver_command,
@@ -621,9 +621,17 @@ class StudyRunner:
                             if ctrl.node is not None:
                                 step_overrides = ctrl.overrides(step_overrides)
                             init = self.initial_restart or initial_solution(self.model, self.workdir, step, comp, mesh)
-                            sif = build_sif(self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides,
-                                            continuation=cont, save_restart=True, initial_restart=init is not None,
-                                            nproc=self.nproc, structural_load_factor=factor)
+                            options = dict(continuation=cont, save_restart=True, initial_restart=init is not None,
+                                           nproc=self.nproc, structural_load_factor=factor)
+                            sif_args = (self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides)
+                            sif = build_sif(*sif_args, **options)
+                            if (sif.meta.get("electrical_contacts")
+                                    and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
+                                    {"physics.ec", "physics.ht"}):
+                                joint_heat, predictor_hash = self._contact_heat(
+                                    sif_args, sif.meta["electrical_contacts"], mesh, step, job, total)
+                                sif = build_sif(*sif_args, **options, contact_heat=joint_heat)
+                                sif.meta["contact_potential_sha256"] = predictor_hash
                             for w in sif.meta.get("warnings", []):
                                 self.emit("warning", w)
                             write_case(folder, mesh.to_elmer(), sif.text)
@@ -728,6 +736,33 @@ class StudyRunner:
             shutil.rmtree(load_work, ignore_errors=True)
         self.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return self.folders
+
+    def _contact_heat(self, sif_args, contacts, mesh, step, job, total):
+        import pyvista as pv
+
+        if mesh.sdim != 2 or self.model.component.get("sdim") != "2D" or step.kind != "study.stationary" or self.nproc != 1:
+            raise StudyRunError("Contact Joule heating requires a serial Stationary study on planar contact edges.",
+                                "failed", self.workdir)
+        predictor = build_sif(*sif_args, only_physics={"physics.ec"})
+        self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
+        with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:
+            write_case(folder, mesh.to_elmer(), predictor.text)
+            rs = self._run_elmer(folder, step, job, total, solver_variables(predictor.text))
+            status, diagnostics = judge_run(rs, predictor.meta, folder, step.label)
+            outputs = result_files(folder)
+            if status != "converged" or len(outputs) != 1:
+                raise StudyRunError("The electrical contact predictor did not converge.", "failed", folder, diagnostics)
+            grid = pv.read(outputs[0])
+            potential = grid.point_data.get("potential")
+            xyz = mesh.nodes*mesh.scale
+            if (potential is None or grid.points.shape != xyz.shape
+                    or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
+                raise StudyRunError("The electrical contact predictor has an incompatible native mesh.", "failed", folder)
+            try:
+                heat = [contact_joule.profile(mesh, potential, row) for row in contacts]
+            except ValueError as error:
+                raise StudyRunError(str(error), "failed", folder) from error
+            return heat, contact_joule.potential_checksum(potential)
 
     @property
     def nproc(self) -> int:

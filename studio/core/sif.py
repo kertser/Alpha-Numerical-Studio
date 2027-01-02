@@ -161,7 +161,8 @@ class SolverEntry:
 
 
 class SifContext:
-    def __init__(self, model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None):
+    def __init__(self, model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
+                 only_physics=None):
         self.model = model
         self.study = study
         self.step = step
@@ -189,7 +190,7 @@ class SifContext:
         self.components: list[dict] = []          # Elmer Circuit components (cir)
         self._seen_components: set[tuple] = set()
         self._current_physics: Node | None = None
-        self.active = self._active_physics()
+        self.active = self._active_physics(only_physics)
         self.matc_defs: dict[str, str] = {}
         self.fields = self._fields()
         self.funcs, self.interp = self._functions()
@@ -214,7 +215,7 @@ class SifContext:
         return "(" + "+".join(f"({fmt_num(v)})*(t>{i + 0.5})*(t<{i + 1.5})" for i, v in enumerate(values)) + ")"
 
     # -- active physics
-    def _active_physics(self) -> list[Node]:
+    def _active_physics(self, only_physics=None) -> list[Node]:
         sel = self.step.props.get("physics", {})
         mp = self.comp.child("multiphysics")
         induction = mp.child("mp.ih") if mp and mp.enabled and self.step.kind == "study.freq" else None
@@ -223,6 +224,8 @@ class SifContext:
                                   and sel.get(magnetic.tag, True))
         out = []
         for ph in physics_nodes(self.model):
+            if only_physics and ph.kind not in only_physics:
+                continue
             if ph.enabled and sel.get(ph.tag, True) and physics_def(ph.kind).elmer:
                 pd = physics_def(ph.kind)
                 skind = self.step.kind.split(".", 1)[1]
@@ -813,7 +816,7 @@ def lanczos_vectors(neig: int, ndof: int) -> int | None:
 def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
               output_name="case", continuation: str | None = None, quasi_static_time: float | None = None,
               skip_post: bool = False, save_restart: bool = False, initial_restart: bool = False,
-              nproc: int = 1, structural_load_factor: float = 1.) -> SifResult:
+              nproc: int = 1, structural_load_factor: float = 1., only_physics=None, contact_heat=()) -> SifResult:
     """*continuation*: for a stationary step, "save" writes the solution as an Elmer restart file
     (mesh/restart.result); "reuse" also starts from mesh/previous.result (the previous sweep step's).
 
@@ -821,7 +824,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     *quasi_static_time*: one time step of a Time Dependent study whose geometry moves (deforming electrodes): the
     physics are solved as stationary on the present shape, with the time `t` in expressions fixed to this value (s)."""
-    ctx = SifContext(model, study, step, geo, n_nodes, overrides)
+    ctx = SifContext(model, study, step, geo, n_nodes, overrides, only_physics)
     ctx.structural_load_factor = structural_load_factor
     if quasi_static_time is not None:
         ctx.fields.pop("t", None)
@@ -1004,6 +1007,15 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
         if electric_resistance:
             electrical_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_ohm_m2=electric_resistance))
+    for heating in contact_heat:
+        # Half of the interfacial dissipation enters each body.
+        entries = "\n".join(f"      {s:.17g} {q/2:.17g}"
+                            for s, q in zip(heating.coordinates, heating.flux_density, strict=True))
+        flux = SifValue(f"Variable Coordinate {heating.tangent+1}\n    Real\n{entries}\n    End")
+        for boundary in heating.source + heating.destination:
+            if "Heat Flux" in bc[boundary]:
+                raise SifError("Use the paired contact heat source as the heat flux on these edges.")
+            bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
@@ -1091,6 +1103,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["thermal_contacts"] = thermal_contacts
     if electrical_contacts:
         meta["electrical_contacts"] = electrical_contacts
+    if contact_heat:
+        meta["contact_joule_heat"] = [heating.record() for heating in contact_heat]
     if mechanical_contacts:
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"

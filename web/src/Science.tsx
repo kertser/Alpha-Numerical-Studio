@@ -381,6 +381,17 @@ type BulkJouleHeatReport = {
   reaction_boundaries?: number[]
   feedback?: boolean
 }
+type ContactJouleHeatReport = {
+  pairs: { pair: string; label: string; source: number[]; destination: number[];
+    power_W_per_m: number; profile_sha256: string }[]
+  total_W_per_m: number
+  potential_sha256: string
+  precursor_sha256: string
+  partition: 'equal'
+  outward_W_per_m?: number
+  residual_W_per_m?: number
+  reaction_boundaries?: number[]
+}
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
 type ElectricalContact = {
   pair: string
@@ -523,6 +534,7 @@ export type Job = {
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     bulk_joule_heat?: BulkJouleHeatReport
+    contact_joule_heat?: ContactJouleHeatReport
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
     mechanical_contacts?: MechanicalContactReport[]
@@ -2868,6 +2880,9 @@ export function Science({
                                       ...functions,
                                       ...local,
                                       ...(schedule ? [{ name: 't', unit: 's', descr: 'Study time' }] : []),
+                                      ...(spec.kind === 'ec.pot' && p.key === 'V0' && planar && !axial
+                                        ? ['x', 'y'].filter(name => ![...symbols, ...local].some(item => item.name === name))
+                                            .map(name => ({ name, unit: 'm', descr: 'Reference coordinate' })) : []),
                                       ...(p.key === 'iexpr'
                                         ? [{ name: 'eta', unit: 'V', descr: 'Electrode overpotential' }]
                                         : []),
@@ -3777,6 +3792,8 @@ export function Science({
                     {result.bulk_joule_heat && result.source && (
                       <BulkJouleHeat report={result.bulk_joule_heat} source={result.source} />
                     )}
+                    {result.contact_joule_heat && result.source &&
+                      <ContactJouleHeat report={result.contact_joule_heat} source={result.source} />}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
                       run={job.run} revision={job.revision} artifact={result.source!.artifact} />}
                     {result.conductive_heat_balance && result.source && (
@@ -4523,6 +4540,35 @@ function RigidStopSummary({ report, source }: { report: RigidStopReport; source:
     <small>{report.revolved ? 'The reaction and area include the full revolution.' :
       report.force_unit === 'N/m' ? 'Force is reported per metre of section depth.' : 'The reaction is integrated over the selected face.'}</small>
     <div className="engineering-actions"><button type="button" onClick={exportContact}>Export stop results (CSV)</button></div>
+  </PropertySection>
+}
+
+function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; source: FieldSource }) {
+  function exportPower() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
+      'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_edges', 'destination_edges',
+      'contact_power_W_per_m', 'source_heat_W_per_m', 'destination_heat_W_per_m', 'total_contact_heat_W_per_m',
+      'total_outward_W_per_m', 'balance_residual_W_per_m', 'reaction_edges']
+    const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
+      report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
+      pair.destination.join(' '), pair.power_W_per_m, pair.power_W_per_m/2, pair.power_W_per_m/2, report.total_W_per_m,
+      report.outward_W_per_m ?? '', report.residual_W_per_m ?? '', report.reaction_boundaries?.join(' ') ?? ''])
+    const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
+  }
+  const total = report.outward_W_per_m
+  const balance: [string, string][] = total === undefined || report.residual_W_per_m === undefined ? [] : [
+    ['Outward heat from bulk and contacts', describe(total) + ' W/m'],
+    ['Balance residual', describe(report.residual_W_per_m) + ' W/m'],
+  ]
+  return <PropertySection title="Contact Joule heat">
+    <PropertyFacts rows={[
+      ['Total heat generated at contacts', describe(report.total_W_per_m) + ' W/m'],
+      ...report.pairs.map(pair => [pair.label + ' · each side', describe(pair.power_W_per_m/2) + ' W/m'] as [string, string]),
+      ...balance,
+    ]} />
+    <small>The contact flux is split equally between the two solids.</small>
+    <div className="engineering-actions"><button type="button" onClick={exportPower}>Export contact heat (CSV)</button></div>
   </PropertySection>
 }
 

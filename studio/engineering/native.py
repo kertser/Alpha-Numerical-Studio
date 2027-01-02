@@ -629,6 +629,30 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             bulk_heat = thermal.bulk_heat_weights(sol)
             if not timed:
                 extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)
+    contact_heat = meta.get("contact_joule_heat")
+    if contact_heat:
+        from studio.core import contact_joule
+
+        arrays = sol.arrays(0)
+        potential = arrays.get("potential")
+        require(potential is not None and len(sol.frames) == 1 and not timed and bulk_heat is not None,
+                "contact-joule-evidence")
+        staged = {entry["pair"]: entry for entry in contact_heat}
+        require(staged.keys() == {entry["pair"] for entry in electrical_contacts}, "contact-joule-evidence")
+        power = []
+        for contact in electrical_contacts:
+            profile = contact_joule.profile(sol.topo, potential, contact).record()
+            transferred = staged[contact["pair"]]
+            require(profile["coordinates_m"] == transferred["coordinates_m"]
+                    and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
+                    "contact-joule-evidence")
+            power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
+                              source=contact["source"], destination=contact["destination"],
+                              power_W_per_m=transferred["power_W_per_m"], profile_sha256=digest(transferred)))
+        extra["contact_joule_heat"] = dict(pairs=power, total_W_per_m=sum(row["power_W_per_m"] for row in power),
+                                           potential_sha256=contact_joule.potential_checksum(potential),
+                                           precursor_sha256=meta["contact_potential_sha256"],
+                                           partition="equal")
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -637,7 +661,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         heated_stack = electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")
         if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
-        if (induction or enclosure or contacts or science.conjugate_heat(model.component)
+        if (induction or enclosure or contacts or contact_heat or science.conjugate_heat(model.component)
                 or heated_stack and bool(sol.meta.get("axi"))
                 or ("ec" in physics or heated_stack) and sol.sdim == 3 and len(mesh.bulk) > 1):
             # Dirichlet reactions use the union of the prescribed faces.
@@ -650,6 +674,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 reaction_scope = faces, mask
                 if not step:
                     extra["thermal_reaction"] = heat_reaction(sol, faces, mask, 0)
+                    if contact_heat and not any(
+                            node.enabled and node.meta.get("assignment") and node.kind in
+                            ("ht.source", "ht.heatflux", "ht.radiation", "ht.enclosure")
+                            for node in model.component.child("physics.ht").children):
+                        summary = extra["contact_joule_heat"]
+                        outward = extra["thermal_reaction"]["outward_W_per_m"]
+                        total = summary["total_W_per_m"] + extra["bulk_joule_heat"]["generated"]
+                        require(np.isclose(outward, total, rtol=1e-3, atol=1e-7), "contact-joule-balance")
+                        summary.update(outward_W_per_m=outward, residual_W_per_m=total-outward,
+                                       reaction_boundaries=faces)
         laws = []
         conjugate = science.conjugate_heat(model.component)
         fluid = set(conjugate.selection.entities) if conjugate else set(mesh.bulk)

@@ -838,6 +838,28 @@ def record_paired_joule_heating(rows):
                               "into the heat equation remains open.")
 
 
+def record_resistive_contact_joule_heat(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/contact_joule.py", "studio/core/study_runner.py", "studio/core/sif.py",
+            "studio/engineering/native.py", "studio/engineering/science.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-resistive-joule-uniform.png and "
+                               "experiments/p3d/design-review/p3d-resistive-joule-graded.png")
+        row["limitation"] = row["limitation"].replace(
+            "Coupling that loss into heat transfer remains open.",
+            "Stationary planar Joule heating can deposit the loss into both solids.")
+        row["limitation"] = row["limitation"].replace(
+            "Coupling dissipation at a resistive electrical joint into the heat equation remains open.",
+            "Positive electrical resistance is also supported in stationary serial planar contact heating.")
+        row["limitation"] += (" Planar coordinate-dependent prescribed potential is evaluated by Elmer. "
+                              "The staged electrical solve recovers the local squared voltage jump and the "
+                              "heat equation receives equal shares on the independently meshed contact sides. "
+                              "Conductivity is temperature-independent. Transient, revolved and spatial contact "
+                              "heat deposition remain open.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -3934,6 +3956,7 @@ def inventory(main, extended, baseline):
     record_paired_electrical_contact(ledger["rows"])
     record_electrical_contact_power(ledger["rows"])
     record_paired_joule_heating(ledger["rows"])
+    record_resistive_contact_joule_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
