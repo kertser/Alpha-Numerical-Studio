@@ -2655,12 +2655,12 @@ def evaluate(model):
                                  **(dict(coordinates=sorted(coordinates)) if coordinates else dict(si=value)))
                 continue
             if (kind, k) == ("ec.pot", "V0"):
-                spatial_joule = (dimension in ("2D", "3D") and is_assembly(model)
+                spatial_joule = (dimension in ("2D", "2Daxi", "3D") and is_assembly(model)
                                  and {ph.kind for ph in builder.physics_nodes(model)} == {"physics.ec", "physics.ht"})
                 if dimension == "2D" or spatial_joule:
                     from studio.core.contact_joule import voltage_program
 
-                    program = voltage_program(expr, spatial=True) if spatial_joule else None
+                    program = voltage_program(expr, spatial=True) if spatial_joule and dimension != "2Daxi" else None
                     multiplier = program[2] if program else None
                     symbols = units.free_symbols(multiplier or expr)
                     coordinates = (symbols-env[0].keys()).intersection("xyz" if dimension == "3D" else "xy")
@@ -3230,8 +3230,8 @@ def issues(state, model, refs=None):
             resistance = pair.get("electrical_resistance", "0")
             law = contact_resistance_table(model, resistance)
             serial = int(study.get("np", 1) or 1) == 1
-            if law and not (joule_assembly and stationary and sdim == "2D" and serial):
-                issue("Use stationary planar Joule Heating with one Elmer process for temperature-dependent joint resistance.",
+            if law and not (joule_assembly and stationary and sdim in ("2D", "2Daxi") and serial):
+                issue("Use stationary planar or axisymmetric Joule Heating with one Elmer process for temperature-dependent joint resistance.",
                       "contact-resistance-temperature-study", node=pair, field="electrical_resistance")
             if joule_assembly and (law or units.evaluate(resistance, parameters) > 0):
                 faces = scope["entities"]["boundary"]

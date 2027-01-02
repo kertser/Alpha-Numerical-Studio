@@ -1082,11 +1082,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             expression = pair.get("electrical_resistance", "0")
             name = resistance_table_name(expression)
             if name:
-                if (step.kind != "study.stationary" or nproc != 1 or ctx.comp.get("sdim") != "2D"
+                if (step.kind != "study.stationary" or nproc != 1 or ctx.comp.get("sdim") not in ("2D", "2Daxi")
                         or active_kinds != {"ec", "ht"} or len(src) != 1 or len(dst) != 1
                         or any(cartesian_face(geo.bbox_of["boundary"][face], 2) is None for face in src + dst)):
-                    raise SifError("Temperature-dependent joint resistance requires stationary planar Joule Heating "
-                                   "with one process and coincident Cartesian edges.")
+                    raise SifError("Temperature-dependent joint resistance requires stationary planar or axisymmetric "
+                                   "Joule Heating with one process and coincident edges.")
                 samples = ctx.interp.get(name)
                 if not samples or any(not np.isfinite([t, r]).all() or min(t, r) <= 0 for t, r in samples):
                     raise SifError("Use a positive interpolation table for temperature-dependent joint resistance.")
@@ -1104,14 +1104,16 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[b]["Mortar BC"] = ("__pair__", tag)
                 if resistance:
                     bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
-                if resistance_law:
-                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(expression)
-                elif electric_resistance:
+                if resistance_law or electric_resistance:
                     # The scalar current and mortar assemblies can use different angular measures.
                     if ctx.axi and axial_current_factor is None:
                         raise SifError("Check the selected Elmer's axial current normalization before solving this pair.")
-                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(
-                        electric_resistance/axial_current_factor if ctx.axi else electric_resistance)
+                    factor = axial_current_factor if ctx.axi else 1.
+                    if resistance_law:
+                        effective = expression if factor == 1. else f"({expression})/({factor!r})"
+                    else:
+                        effective = electric_resistance/factor
+                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(effective)
         pair_names.append((tag, src, dst))
         if resistance:
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))

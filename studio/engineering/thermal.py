@@ -504,6 +504,7 @@ def contact_heat_at_prescribed_edges(sol, profiles, mask):
     from . import quadrature
 
     xyz = sol.topo.nodes*sol.scale
+    revolved = bool(sol.meta.get("axi"))
     heat = []
     for profile in profiles:
         fraction = profile["source_fraction"]
@@ -513,7 +514,7 @@ def contact_heat_at_prescribed_edges(sol, profiles, mask):
                       for kind, cells in sol.topo.bnd[boundary] if mask[cells].any()]
             if not groups or not share:
                 continue
-            weighted = quadrature.nodal_weights(xyz, groups, False, test_field=mask, native_mass=True)
+            weighted = quadrature.nodal_weights(xyz, groups, revolved, test_field=mask, native_mass=True)
             require(weighted is not None and np.isfinite(weighted[0]).all(), "contact-joule-balance")
             heat.append(share*float(np.dot(flux, weighted[0])))
     return math.fsum(heat)

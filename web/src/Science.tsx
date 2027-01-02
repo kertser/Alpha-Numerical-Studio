@@ -411,6 +411,7 @@ type ContactJouleHeatReport = {
   outward_W_per_m?: number
   residual_W_per_m?: number
   contact_heat_at_prescribed_W_per_m?: number
+  contact_heat_at_prescribed_W?: number
   outward_W?: number
   residual_W?: number
   reaction_boundaries?: number[]
@@ -4890,6 +4891,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
   const suffix = whole ? '_W' : '_W_per_m'
   const outward = whole ? report.outward_W : report.outward_W_per_m
   const residual = whole ? report.residual_W : report.residual_W_per_m
+  const direct = whole ? report.contact_heat_at_prescribed_W : report.contact_heat_at_prescribed_W_per_m
   const total = whole ? report.total_W : report.total_W_per_m
   const power = (pair: ContactJouleHeatReport['pairs'][number]) => (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
@@ -4912,7 +4914,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       'maximum_feedback_potential_change_V', 'feedback_potential_tolerance_V'] : []),
     ...(feedback?.temperature_sha256 ? ['temperature_sha256', 'precursor_temperature_sha256',
       'maximum_feedback_temperature_change_K', 'feedback_temperature_tolerance_K'] : []),
-    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : ['contact_heat_at_prescribed_W_per_m'])]
+    ...(direct === undefined ? [] : ['contact_heat_at_prescribed'+suffix])]
   const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
     report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
     pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
@@ -4929,7 +4931,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       feedback.maximum_potential_change_V, feedback.potential_tolerance_V] : []),
     ...(feedback?.temperature_sha256 ? [feedback.temperature_sha256, feedback.precursor_temperature_sha256,
       feedback.maximum_temperature_change_K, feedback.temperature_tolerance_K] : []),
-    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : [report.contact_heat_at_prescribed_W_per_m])])
+    ...(direct === undefined ? [] : [direct])])
   return {columns, rows}
 }
 
@@ -4941,6 +4943,7 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   const unit = whole ? 'W' : 'W/m'
   const outward = whole ? report.outward_W : report.outward_W_per_m
   const residual = whole ? report.residual_W : report.residual_W_per_m
+  const direct = whole ? report.contact_heat_at_prescribed_W : report.contact_heat_at_prescribed_W_per_m
   const total = (whole ? report.total_W : report.total_W_per_m)!
   const power = (pair: ContactJouleHeatReport['pairs'][number]) => (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
@@ -4970,8 +4973,8 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   }
   const balance: [string, string][] = outward === undefined || residual === undefined ? [] : [
     ['Outward heat from bulk and contacts', describe(outward) + ' ' + unit],
-    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : [
-      ['Contact heat removed at prescribed temperatures', describe(report.contact_heat_at_prescribed_W_per_m) + ' W/m'],
+    ...(direct === undefined ? [] : [
+      ['Contact heat removed at prescribed temperatures', describe(direct) + ' ' + unit],
     ] as [string, string][]),
     ['Balance residual', describe(residual) + ' ' + unit],
   ]

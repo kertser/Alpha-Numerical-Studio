@@ -375,9 +375,10 @@ def electrical_contact_report(sol, contacts, model, potential):
     for item, from_V, to_V, measure in assembly_contact_means(sol, potential, contacts):
         if "resistance_law" in item:
             require(sol.kind == "study.stationary", "contact-resistance-temperature-study")
-            distribution = contact_joule.profile(sol.topo, potential, item, temperature=sol.arrays(0)["temperature"])
+            distribution = contact_joule.profile(sol.topo, potential, item, revolved=revolved,
+                                                  temperature=sol.arrays(0)["temperature"])
             resistance_result = dict(distribution.resistance_result)
-            current = resistance_result.pop("current_A_per_m")
+            current = resistance_result.pop("current_A" if revolved else "current_A_per_m")
             resistance = resistance_result.pop("mean_ohm_m2")
             density = current/measure
             row = dict(pair=item["pair"], source=item["source"], destination=item["destination"],
@@ -923,11 +924,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         outward_key = "outward_"+power_suffix
                         outward = extra["thermal_reaction"][outward_key]
                         total = summary["total_"+power_suffix] + extra["bulk_joule_heat"]["generated"]
-                        if sol.sdim == 2 and not revolved:
+                        if sol.sdim == 2:
                             direct = thermal.contact_heat_at_prescribed_edges(sol, contact_heat, mask)
                             if direct:
                                 outward += direct
-                                summary["contact_heat_at_prescribed_W_per_m"] = direct
+                                summary["contact_heat_at_prescribed_"+power_suffix] = direct
                         require(np.isclose(outward, total, rtol=1e-3, atol=1e-7), "contact-joule-balance")
                         summary.update({outward_key: outward, "residual_"+power_suffix: total-outward,
                                         "reaction_boundaries": faces})

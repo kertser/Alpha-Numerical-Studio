@@ -595,9 +595,9 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False, t
     law = contact.get("resistance_law")
     if law:
         temperature = np.asarray(temperature)
-        if (mesh.sdim != 2 or revolved or scheduled_edge or temperature.shape != value.shape
+        if (mesh.sdim != 2 or scheduled_edge or temperature.shape != value.shape
                 or not np.isfinite(temperature).all()):
-            raise ValueError("Temperature-dependent joint resistance needs the native planar temperature field.")
+            raise ValueError("Temperature-dependent joint resistance needs the native temperature on the paired edges.")
         inputs = np.stack((value, temperature))
     else:
         inputs = value[None, :]
@@ -666,9 +666,10 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False, t
     if law:
         source_values = _value(source_temperature, knots)
         edge_resistance = resistance_at(knots)
+        current_key = "current_A" if revolved else "current_A_per_m"
         resistance_result = dict(table=law["table"], temperature_range_K=[float(source_values.min()), float(source_values.max())],
             resistance_range_ohm_m2=[float(edge_resistance.min()), float(edge_resistance.max())],
-            mean_ohm_m2=float(widths @ (local_r @ weights)/(2*area)),
-            current_A_per_m=float(widths @ (current @ weights)/2))
+            mean_ohm_m2=float(widths @ ((local_r*measure_at_points) @ weights)/(2*area)),
+            **{current_key: float(widths @ ((current*measure_at_points) @ weights)/2)})
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
                        knots, flux, power, revolved, fraction, area, shape, resistance_result)

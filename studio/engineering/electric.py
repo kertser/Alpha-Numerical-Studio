@@ -126,7 +126,8 @@ def contact_ohmic_power(sol, potential, contacts, owners):
                          if "resistance_law" in row}
     for contact in contacts:
         if native := variable_contacts.get(contact["pair"]):
-            distribution = contact_joule.profile(sol.topo, potential, native, temperature=sol.arrays(0)["temperature"])
+            distribution = contact_joule.profile(sol.topo, potential, native, revolved=revolved,
+                                                  temperature=sol.arrays(0)["temperature"])
             losses[contact["pair"]] = distribution.power
             continue
         sides = [contact["source"], contact["destination"]]

@@ -1899,3 +1899,135 @@ def test_stationary_joint_resistance_temperature_law(tmp_path, transverse):
                                        atol=1e-6 if transverse else .0004, rtol=0.)
             assert digest(temperature.astype("<f8").tobytes()) == heat["conductivity_feedback"]["temperature_sha256"]
         print("Joint resistance temperature law", transverse, job["run"], contact, heat["conductivity_feedback"], flush=True)
+
+
+@pytest.mark.parametrize("transverse", [False, True])
+def test_revolved_joint_resistance_temperature_law(tmp_path, transverse):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    lower, joint, upper = .02, .03, .045
+    height, sigma, conductivity = .01, 80., 1.
+    base, slope = .00015, .0000075
+    angle_height = math.tau*height
+    log_half = np.log(joint/lower)
+    log_depth = np.log(upper/lower)
+    project = tmp_path/"revolved-joint-resistance"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        for interface in ("ht", "ec", "mp.jh", "stationary"):
+            a.interface(interface)
+        if transverse:
+            a.insert("rectangle", x="20[mm]", w="25[mm]", h="10[mm]")
+            a.insert("rectangle", x="20[mm]", y="10[mm]", w="25[mm]", h="10[mm]")
+        else:
+            a.insert("rectangle", x="20[mm]", w="10[mm]", h="10[mm]")
+            a.insert("rectangle", x="30[mm]", w="15[mm]", h="10[mm]")
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        pair, = [row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity"]
+        a.edit("define", kind="func.interp", name="ringResistance", argument="temperature", argument_unit="K",
+               output_unit="ohm*m^2", table=[dict(x=f"{t}[K]", y=f"{base+slope*(t-300):.12g}[ohm*m^2]")
+                                            for t in (295, 345)])
+        a.edit("configure", node=pair, fields=dict(electrical_resistance="ringResistance(T)"))
+        a.assign("material", [1, 2], k="1[W/(m*K)]", sigma="80[S/m]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        a.assign("ht.init", T0="300[K]")
+        boundaries = a.shape["entities"]["boundary"]
+
+        def at(edge, axis, coordinate):
+            return np.allclose(edge["bounds"][axis::3], coordinate, atol=1e-9)
+
+        if transverse:
+            density = 8.
+            area = np.pi*(upper**2-lower**2)
+            for radius, temperature in ((lower, 300.), (upper, 340.)):
+                a.assign("ht.temperature", [edge["number"] for edge in boundaries if at(edge, 0, radius)],
+                         T0=f"{temperature}[K]")
+            ground, = [edge["number"] for edge in boundaries if at(edge, 1, 0.)]
+            a.assign("ec.ground", [ground])
+            axial_voltage = f"-{density/sigma}[V/m]*y"
+            temperature_shape = "log((x+sqrt(x*x+1[um]*1[um]))/40[mm])/log(2.25)"
+            jump = f"{density*base}[V]+{density*slope*40}[V]*{temperature_shape}"
+            for region, expression in ((1, axial_voltage), (2, f"{axial_voltage}-({jump})")):
+                sides = [edge["number"] for edge in boundaries if edge["up"] == [region]
+                         and not at(edge, 1, height) and edge["number"] != ground]
+                a.assign("ec.pot", sides, V0=expression)
+            average_log = (upper**2*log_depth)/(upper**2-lower**2)-.5
+            resistance = base+slope*40*average_log/log_depth
+            current = area*density
+        else:
+            area = angle_height*joint
+            voltage = 1.15
+            left, right = ([edge["number"] for edge in boundaries if at(edge, 0, x)]
+                           for x in (lower, upper))
+            a.assign("ec.ground", left)
+            a.assign("ec.pot", right, V0="1.15[V]")
+            a.assign("ht.temperature", left+right, T0="300[K]")
+            lo, hi = 300., 345.
+            for _ in range(55):
+                center = (lo+hi)/2
+                resistance = base+slope*(center-300.)
+                current = voltage/(log_depth/(angle_height*sigma)+resistance/area)
+                rise = (current/angle_height)**2*(log_half**2/sigma+(resistance/joint)*log_half)/(2*conductivity)
+                if 300+rise > center:
+                    lo = center
+                else:
+                    hi = center
+            density = current/area
+        a.size(".35[mm]" if transverse else ".45[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        contact, = result["electrical_contacts"]
+        heat = result["contact_joule_heat"]
+        assert contact["current_unit"] == "A"
+        assert contact["measure"] == pytest.approx(area)
+        assert abs(contact["current"]) == pytest.approx(current, rel=.002)
+        assert contact["resistance_ohm_m2"] == pytest.approx(resistance, rel=.002)
+        assert heat["total_W"] == pytest.approx(area*density**2*resistance, rel=.002)
+        assert result["electrical_balance"]["contact_power"][contact["pair"]] == pytest.approx(heat["total_W"], rel=2e-7)
+        assert abs(heat["residual_W"]) < (.00001 if transverse else .0001)
+        if transverse:
+            assert 0 < heat["contact_heat_at_prescribed_W"] < .02*heat["total_W"]
+            assert heat["outward_W"] == pytest.approx(result["thermal_reaction"]["outward_W"]+heat["contact_heat_at_prescribed_W"])
+        else:
+            assert heat["outward_W"] == pytest.approx(voltage*current, rel=.002)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as sol:
+            r, z, _ = (sol.topo.nodes*sol.scale).T
+            first = sol._node_mask("domain", [1])
+            potential = sol.arrays(0)["potential"]
+            if transverse:
+                temperature = 300+40*np.log(r/lower)/log_depth
+                exact_v = -density*z/sigma-np.where(first, 0., density*(base+slope*(temperature-300.)))
+                points, weights = np.polynomial.legendre.leggauss(3)
+                s = (points+1)/2
+                clamp_heat = 0.
+                for edge in contact["source"]+contact["destination"]:
+                    for kind, cells in sol.topo.bnd[edge]:
+                        assert kind == 8
+                        for cell in cells:
+                            lo, hi = r[cell].min(), r[cell].max()
+                            radius = lo+(hi-lo)*s
+                            local = base+slope*40*np.log(radius/lower)/log_depth
+                            if np.isclose(lo, lower):
+                                clamp_heat += math.tau*(hi-lo)/4*(weights @ (radius*density**2*local*2*(s-.5)*(s-1)))
+                            if np.isclose(hi, upper):
+                                clamp_heat += math.tau*(hi-lo)/4*(weights @ (radius*density**2*local*2*s*(s-.5)))
+                assert heat["contact_heat_at_prescribed_W"] == pytest.approx(clamp_heat, rel=.003)
+            else:
+                distance = np.where(first, np.log(r/lower), np.log(upper/r))
+                temperature = 300+(current/angle_height)**2*((2*log_half*distance-distance**2)/sigma
+                                                            +(resistance/joint)*distance)/(2*conductivity)
+                exact_v = np.where(first, current*distance/(angle_height*sigma),
+                                   voltage-current*distance/(angle_height*sigma))
+            np.testing.assert_allclose(sol.arrays(0)["temperature"], temperature,
+                                       atol=.0003 if transverse else .002, rtol=0.)
+            np.testing.assert_allclose(potential, exact_v, atol=.000005 if transverse else .00015, rtol=0.)
+        print("Revolved joint resistance", transverse, job["run"], contact["current"],
+              contact["resistance_ohm_m2"], heat["total_W"], heat["residual_W"], flush=True)
