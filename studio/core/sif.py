@@ -1060,14 +1060,30 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             continue
         mortar |= {ph.tag for ph in users}
         resistance, electric_resistance = 0., 0.
+        resistance_law = None
         if pair and any(ph.kind == "physics.ht" for ph in users):
             resistance = float(units.evaluate(pair.get("rth", "0"), ctx.params))
             if not math.isfinite(resistance) or resistance < 0:
                 raise SifError("Areal thermal resistance must be nonnegative and finite.")
         if pair and any(ph.kind == "physics.ec" for ph in users):
-            electric_resistance = float(units.evaluate(pair.get("electrical_resistance", "0"), ctx.params))
-            if not math.isfinite(electric_resistance) or electric_resistance < 0:
-                raise SifError("Areal electrical resistance must be nonnegative and finite.")
+            from .contact_joule import resistance_table_name
+
+            expression = pair.get("electrical_resistance", "0")
+            name = resistance_table_name(expression)
+            if name:
+                if (step.kind != "study.stationary" or nproc != 1 or ctx.comp.get("sdim") != "2D"
+                        or active_kinds != {"ec", "ht"} or len(src) != 1 or len(dst) != 1
+                        or any(cartesian_face(geo.bbox_of["boundary"][face], 2) is None for face in src + dst)):
+                    raise SifError("Temperature-dependent joint resistance requires stationary planar Joule Heating "
+                                   "with one process and coincident Cartesian edges.")
+                samples = ctx.interp.get(name)
+                if not samples or any(not np.isfinite([t, r]).all() or min(t, r) <= 0 for t, r in samples):
+                    raise SifError("Use a positive interpolation table for temperature-dependent joint resistance.")
+                resistance_law = dict(table=name, samples=[list(row) for row in samples])
+            else:
+                electric_resistance = float(units.evaluate(expression, ctx.params))
+                if not math.isfinite(electric_resistance) or electric_resistance < 0:
+                    raise SifError("Areal electrical resistance must be nonnegative and finite.")
         for b in dst:
             if b in bc:
                 bc[b]["Name"] = f"{tag} destination"
@@ -1077,7 +1093,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[b]["Mortar BC"] = ("__pair__", tag)
                 if resistance:
                     bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
-                if electric_resistance:
+                if resistance_law:
+                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(expression)
+                elif electric_resistance:
                     # The scalar current and mortar assemblies can use different angular measures.
                     if ctx.axi and axial_current_factor is None:
                         raise SifError("Check the selected Elmer's axial current normalization before solving this pair.")
@@ -1086,17 +1104,22 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         pair_names.append((tag, src, dst))
         if resistance:
             thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
-        if electric_resistance:
-            record = dict(pair=tag, source=src, destination=dst, resistance_ohm_m2=electric_resistance)
+        if electric_resistance or resistance_law:
+            record = dict(pair=tag, source=src, destination=dst)
+            if resistance_law:
+                record["resistance_law"] = resistance_law
+            else:
+                record["resistance_ohm_m2"] = electric_resistance
             if any(ph.kind == "physics.ht" for ph in users):
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
     independent_tables = None
     mixed_programs = None
     contact_drive = None
-    contact_feedback = bool(electrical_contacts and active_kinds == {"ec", "ht"} and any(
-        isinstance(value := material.get("Electric Conductivity"), SifValue) and "Temperature" in value.depends
-        for material in mat.values()))
+    contact_feedback = bool(electrical_contacts and active_kinds == {"ec", "ht"} and (
+        any("resistance_law" in row for row in electrical_contacts) or any(
+            isinstance(value := material.get("Electric Conductivity"), SifValue) and "Temperature" in value.depends
+            for material in mat.values())))
     if contact_feedback and (step.kind != "study.stationary" or nproc != 1):
         raise SifError("Use a serial stationary study for temperature-dependent electrical conductivity at a resistive contact.")
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):

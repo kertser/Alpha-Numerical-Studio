@@ -115,13 +115,20 @@ def section_flux(xyz, potential, coefficient, edges, triangles, revolved):
 
 
 def contact_ohmic_power(sol, potential, contacts, owners):
-    """Integrate the squared voltage jump on the finer contact trace."""
+    """Integrate the local resistive loss on the original contact traces."""
+    from studio.core import contact_joule
     from .fields import interpolate_grid, interpolation_grid
 
     xyz = sol.topo.nodes*sol.scale
     revolved = bool(sol.meta.get("axi"))
     grids, losses = {}, {}
+    variable_contacts = {row["pair"]: row for row in sol.meta.get("electrical_contacts", ())
+                         if "resistance_law" in row}
     for contact in contacts:
+        if native := variable_contacts.get(contact["pair"]):
+            distribution = contact_joule.profile(sol.topo, potential, native, temperature=sol.arrays(0)["temperature"])
+            losses[contact["pair"]] = distribution.power
+            continue
         sides = [contact["source"], contact["destination"]]
         faces = [[group for boundary in side for group in sol.topo.bnd[boundary]] for side in sides]
         if not all(quadrature.simplex_groups(groups) for groups in faces):

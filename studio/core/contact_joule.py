@@ -30,12 +30,15 @@ class ContactHeat:
     source_fraction: float
     measure: float
     scheduled_shape: ScheduledEdgeHeat | None = None
+    resistance_result: dict | None = None
 
     def record(self):
         record = dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
                       coordinates_m=self.coordinates.tolist(), flux_density_W_m2=self.flux_density.tolist(),
                       source_fraction=self.source_fraction,
                       **({"power_W": self.power, "revolved": True} if self.revolved else {"power_W_per_m": self.power}))
+        if self.resistance_result:
+            record["resistance_result"] = self.resistance_result
         if shape := self.scheduled_shape:
             record.update(jump_coefficients_V=shape.jump.tolist(), flux_scale=list(shape.power_scale),
                           maximum_trace_error_V=shape.trace_error)
@@ -141,6 +144,11 @@ class IndependentContactHeat:
             terms.append(f"({level})*({polynomial})")
         return f"({share/self.resistance:.17g})*({'+'.join(terms)})^2"
 
+
+
+def resistance_table_name(expression):
+    match = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*T\s*\)\s*", expression)
+    return match[1] if match else None
 
 
 def voltage_program(expression, spatial=False):
@@ -579,25 +587,43 @@ def _edge_traces(mesh, xyz, potentials, contact):
 
 
 
-def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
+def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False, temperature=None):
     xyz = mesh.nodes*mesh.scale
     value = np.asarray(potential)
     if value.shape != (len(xyz),) or not np.isfinite(value).all() or mesh.sdim not in (2, 3):
         raise ValueError("Electrical contact heating requires a finite native potential.")
+    law = contact.get("resistance_law")
+    if law:
+        temperature = np.asarray(temperature)
+        if (mesh.sdim != 2 or revolved or scheduled_edge or temperature.shape != value.shape
+                or not np.isfinite(temperature).all()):
+            raise ValueError("Temperature-dependent joint resistance needs the native planar temperature field.")
+        inputs = np.stack((value, temperature))
+    else:
+        inputs = value[None, :]
     groups = [[group for face in contact[side] for group in mesh.bnd[face]] for side in ("source", "destination")]
     all_nodes = [np.unique(np.concatenate([cells.ravel() for _, cells in side])) for side in groups]
     if mesh.sdim == 3:
         return _surface_profile(xyz, groups, all_nodes, value, contact)
-    _, tangent, per_side, breaks = _edge_traces(mesh, xyz, value[None, :], contact)
+    _, tangent, per_side, breaks = _edge_traces(mesh, xyz, inputs, contact)
     traces = [side[0] for side in per_side]
     high = breaks[-1]
     left, widths = breaks[:-1], np.diff(breaks)
-    resistance = contact["resistance_ohm_m2"]
+    resistance = contact.get("resistance_ohm_m2")
+    if law:
+        temperatures, resistances = np.asarray(law["samples"]).T
+        source_temperature = per_side[0][1]
 
-    def density(x):
-        flat = np.asarray(x).ravel()
-        jump = _value(traces[0], flat)-_value(traces[1], flat)
-        return (jump**2/resistance).reshape(np.shape(x))
+    def resistance_at(x):
+        if not law:
+            return resistance
+        local = _value(source_temperature, x)
+        if local.min() < temperatures[0]-1e-8 or local.max() > temperatures[-1]+1e-8:
+            raise ValueError("The source-side temperature is outside the joint resistance table.")
+        return np.interp(local, temperatures, resistances)
+
+    def jump_at(x):
+        return _value(traces[0], x)-_value(traces[1], x)
 
     def measure(x):
         if not revolved:
@@ -607,14 +633,20 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
 
     if revolved and (np.any(xyz[np.concatenate(all_nodes), 0] < 0) or np.max(measure(breaks)) <= 0):
         raise ValueError("Contact heating requires a finite full-revolution contact area.")
-    # The squared jump is quartic between trace endpoints. The revolved
-    # area contributes at most one additional power of the edge coordinate.
+    knots = np.r_[(left[:, None]+widths[:, None]*np.arange(16)/16).ravel(), high]
+    # Constant resistance gives a quartic squared jump. For tabulated resistance,
+    # integrate on the finer flux grid to resolve changes between law samples.
+    if law:
+        left, widths = knots[:-1], np.diff(knots)
     gauss, weights = np.polynomial.legendre.leggauss(3)
     points = left[:, None] + widths[:, None]*(gauss+1)/2
-    power = float(widths @ ((density(points)*measure(points)) @ weights)/2)
-    area = float(widths @ (measure(points) @ weights)/2)
-    knots = np.r_[(left[:, None]+widths[:, None]*np.arange(16)/16).ravel(), high]
-    flux = density(knots)
+    measure_at_points = measure(points)
+    local_jump = jump_at(points.ravel()).reshape(points.shape)
+    local_r = np.broadcast_to(resistance_at(points.ravel()), (points.size,)).reshape(points.shape)
+    current = local_jump/local_r
+    power = float(widths @ ((local_jump*current*measure_at_points) @ weights)/2)
+    area = float(widths @ (measure_at_points @ weights)/2)
+    flux = jump_at(knots)**2/resistance_at(knots)
     edge_weights = np.broadcast_to(measure(knots), knots.shape)
     # The tabulated flux and the area weight both vary linearly between knots.
     sampled = float(np.diff(knots) @ (
@@ -629,7 +661,14 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
         raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
     shape = None
     if scheduled_edge and max(abs(flux-power/area)) > 1e-9 + 1e-5*power/area:
-        jumps = _value(traces[0], knots)-_value(traces[1], knots)
-        shape = _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jumps)
+        shape = _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jump_at(knots))
+    resistance_result = None
+    if law:
+        source_values = _value(source_temperature, knots)
+        edge_resistance = resistance_at(knots)
+        resistance_result = dict(table=law["table"], temperature_range_K=[float(source_values.min()), float(source_values.max())],
+            resistance_range_ohm_m2=[float(edge_resistance.min()), float(edge_resistance.max())],
+            mean_ohm_m2=float(widths @ (local_r @ weights)/(2*area)),
+            current_A_per_m=float(widths @ (current @ weights)/2))
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
-                       knots, flux, power, revolved, fraction, area, shape)
+                       knots, flux, power, revolved, fraction, area, shape, resistance_result)

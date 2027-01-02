@@ -499,6 +499,26 @@ def reaction_values(sol, mask, frame):
     return loads[mask]
 
 
+def contact_heat_at_prescribed_edges(sol, profiles, mask):
+    """Recover the boundary load that flows directly into clamped temperature nodes."""
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    heat = []
+    for profile in profiles:
+        fraction = profile["source_fraction"]
+        flux = np.interp(xyz[:, profile["tangent"]], profile["coordinates_m"], profile["flux_density_W_m2"])
+        for side, share in (("source", fraction), ("destination", 1-fraction)):
+            groups = [(kind, cells[mask[cells].any(axis=1)]) for boundary in profile[side]
+                      for kind, cells in sol.topo.bnd[boundary] if mask[cells].any()]
+            if not groups or not share:
+                continue
+            weighted = quadrature.nodal_weights(xyz, groups, False, test_field=mask, native_mass=True)
+            require(weighted is not None and np.isfinite(weighted[0]).all(), "contact-joule-balance")
+            heat.append(share*float(np.dot(flux, weighted[0])))
+    return math.fsum(heat)
+
+
 def reaction_measure(sol):
     if sol.meta.get("axi"):
         return "outward_W", "W", 2*math.pi

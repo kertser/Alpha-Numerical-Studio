@@ -368,16 +368,29 @@ def thermal_contact_report(sol, values, contacts, model):
 def electrical_contact_report(sol, contacts, model, potential):
     require(potential is not None and potential.shape == (len(sol.topo.nodes),) and np.isfinite(potential).all(),
             "invalid-values")
+    from studio.core import contact_joule
+
     revolved = bool(sol.meta.get("axi"))
     reports = []
     for item, from_V, to_V, measure in assembly_contact_means(sol, potential, contacts):
-        resistance = item["resistance_ohm_m2"]
-        require(np.isfinite(resistance) and resistance > 0, "assembly-result-connectivity")
-        density = (from_V-to_V)/resistance
-        current = density*measure
+        if "resistance_law" in item:
+            require(sol.kind == "study.stationary", "contact-resistance-temperature-study")
+            distribution = contact_joule.profile(sol.topo, potential, item, temperature=sol.arrays(0)["temperature"])
+            resistance_result = dict(distribution.resistance_result)
+            current = resistance_result.pop("current_A_per_m")
+            resistance = resistance_result.pop("mean_ohm_m2")
+            density = current/measure
+            row = dict(pair=item["pair"], source=item["source"], destination=item["destination"],
+                       resistance_ohm_m2=resistance, resistance_result=resistance_result)
+        else:
+            resistance = item["resistance_ohm_m2"]
+            require(np.isfinite(resistance) and resistance > 0, "assembly-result-connectivity")
+            density = (from_V-to_V)/resistance
+            current = density*measure
+            row = item
         require(np.isfinite([density, current]).all(), "invalid-values")
         pair = model.by_tag(item["pair"])
-        reports.append(dict(**item, label=pair.label if pair else item["pair"],
+        reports.append(dict(**row, label=pair.label if pair else item["pair"],
                             source_V=from_V, destination_V=to_V, current_density_A_m2=density, current=current,
                             measure=measure, current_unit="A" if revolved or sol.sdim == 3 else "A/m",
                             **({"revolved": True} if revolved else {})))
@@ -763,8 +776,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 profile = distribution.record(normalized=bool(mixed_programs))
                 matrix_by_pair[contact["pair"]] = distribution.power_matrix
             else:
+                temperature = sol.arrays(0).get("temperature") if "resistance_law" in contact else None
                 profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved,
-                                               scheduled_edge=bool(contact_drive) and not (spatial or revolved)).record()
+                                               scheduled_edge=bool(contact_drive) and not (spatial or revolved),
+                                               temperature=temperature).record()
             same_split = profile["source_fraction"] == transferred["source_fraction"]
             if independent_drive:
                 matrix_key = "power_matrix_"+power_suffix+("" if mixed_programs else "_V2")
@@ -792,6 +807,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         and ("jump_coefficients_V" in profile) == ("jump_coefficients_V" in transferred),
                         "contact-joule-evidence")
                 face = {}
+                if "resistance_law" in contact:
+                    law = intent["inputs"][contact["pair"]]["electrical_resistance"]
+                    require(contact["resistance_law"] == dict(table=law["dependencies"][0], samples=law["samples"]),
+                            "contact-resistance-law-evidence")
+                    recovered = profile["resistance_result"]
+                    applied = transferred["resistance_result"]
+                    require(recovered["table"] == applied["table"]
+                            and all(np.allclose(recovered[key], applied[key], rtol=1e-7, atol=1e-10)
+                                    for key in recovered.keys()-{"table"}),
+                            "contact-resistance-law-evidence")
                 if "jump_coefficients_V" in profile:
                     require(np.allclose(profile["jump_coefficients_V"], transferred["jump_coefficients_V"],
                                         rtol=1e-7, atol=1e-9)
@@ -825,6 +850,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             contact_report["conductivity_feedback"] = dict(iterations=len(history),
                 initial_contact_power=history[0]["power"], potential_tolerance_V=tolerance,
                 maximum_potential_change_V=history[-1]["maximum_potential_change_V"])
+            if any("resistance_law" in contact for contact in electrical_contacts):
+                temperature = sol.arrays(0)["temperature"]
+                bound = feedback["temperature_tolerance_K"]
+                change = history[-1]["maximum_temperature_change_K"]
+                require(bound == 1e-8 + 1e-10*float(np.ptp(temperature)) and 0 <= change <= bound
+                        and history[-1]["temperature_sha256"] == digest(temperature.astype("<f8").tobytes()),
+                        "contact-resistance-law-evidence")
+                contact_report["conductivity_feedback"].update(maximum_temperature_change_K=change,
+                    temperature_tolerance_K=bound, temperature_sha256=history[-1]["temperature_sha256"],
+                    precursor_temperature_sha256=history[-2]["temperature_sha256"])
         extra["contact_joule_heat"] = contact_report
         if timed:
             capacity_laws = {domain: law["samples"] for material in model.component.child("materials").children
@@ -871,6 +906,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         outward_key = "outward_"+power_suffix
                         outward = extra["thermal_reaction"][outward_key]
                         total = summary["total_"+power_suffix] + extra["bulk_joule_heat"]["generated"]
+                        if sol.sdim == 2 and not revolved:
+                            direct = thermal.contact_heat_at_prescribed_edges(sol, contact_heat, mask)
+                            if direct:
+                                outward += direct
+                                summary["contact_heat_at_prescribed_W_per_m"] = direct
                         require(np.isclose(outward, total, rtol=1e-3, atol=1e-7), "contact-joule-balance")
                         summary.update({outward_key: outward, "residual_"+power_suffix: total-outward,
                                         "reaction_boundaries": faces})

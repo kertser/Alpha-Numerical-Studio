@@ -193,6 +193,11 @@ def evaluate_draft(model, ids, cmd):
             prop = props.get(key)
             require(prop and prop.kind == "expr", "unknown-field", field=key)
             try:
+                if n.kind == "pair.identity" and key == "electrical_resistance":
+                    from . import science
+
+                    if science.contact_resistance_table(model, text):
+                        continue
                 evaluated = expression(text, values, dims, key, prop.unit)
                 n.props[key] = text
                 if prop.unit == "LEN":
@@ -233,8 +238,12 @@ def validate(model, db):
             gap = expression(n.get("max_contact_gap"), values, dims, "max_contact_gap", "LEN")
             require(gap >= 0, "nonnegative-clearance", field="max_contact_gap")
         if n.kind == "pair.identity":
+            from . import science
+
             for key in (*PAIR_PROPERTIES, *("slide_"+axis for axis in "xyz")):
                 prop = n.type.prop(key)
+                if key == "electrical_resistance" and science.contact_resistance_table(model, n.get(key, prop.default)):
+                    continue
                 value = expression(n.get(key, prop.default), values, dims, n.tag+"."+key, prop.unit)
                 check_pair_property(key, value)
         if n.kind not in FEATURES:

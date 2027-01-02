@@ -764,28 +764,42 @@ class StudyRunner:
     def _contact_feedback(self, sif_args, options, mesh, step, folder, sif, result, job, total):
         contacts = sif.meta["electrical_contacts"]
         revolved = sif.meta["axi"]
+        resistance_law = any("resistance_law" in row for row in contacts)
         iteration_options = dict(options, initial_restart=True, continuation="save")
-        previous = None
+        previous = previous_temperature = None
         history = []
         for iteration in range(25):
             status, diagnostics = judge_run(result, sif.meta, folder, step.label)
             if status != "converged":
-                message = "A stationary contact conductivity iteration did not converge."
+                message = "A stationary electrothermal contact iteration did not converge."
                 raise StudyRunError(message, status, folder, diagnostics or [message])
-            potential = Solution(folder, sif.meta).arrays(0).get("potential")
+            fields = Solution(folder, sif.meta).arrays(0)
+            potential = fields.get("potential")
+            temperature = fields.get("temperature") if resistance_law else None
             if potential is None or potential.shape != (len(mesh.nodes),) or not np.isfinite(potential).all():
                 raise StudyRunError("The contact feedback solve did not return its native potential.", "failed", folder)
             try:
-                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved) for row in contacts]
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved, temperature=temperature)
+                        for row in contacts]
             except ValueError as error:
                 raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
             checksum = contact_joule.potential_checksum(potential)
             change = float(np.max(abs(potential-previous))) if previous is not None else None
-            history.append(dict(iteration=iteration, power=sum(profile.power for profile in heat),
-                                potential_sha256=checksum, maximum_potential_change_V=change))
-            tolerance = 1e-10 + 1e-10*float(np.ptp(potential))
-            if change is not None and change <= tolerance:
-                sif.meta["contact_conductivity_feedback"] = dict(history=history, potential_tolerance_V=tolerance)
+            entry = dict(iteration=iteration, power=sum(profile.power for profile in heat),
+                         potential_sha256=checksum, maximum_potential_change_V=change)
+            metadata = dict(history=history, potential_tolerance_V=1e-10 + 1e-10*float(np.ptp(potential)))
+            temperature_converged = True
+            if resistance_law:
+                delta = float(np.max(abs(temperature-previous_temperature))) if previous_temperature is not None else None
+                temperature_tolerance = 1e-8 + 1e-10*float(np.ptp(temperature))
+                entry.update(temperature_sha256=contact_joule.potential_checksum(temperature),
+                             maximum_temperature_change_K=delta)
+                metadata["temperature_tolerance_K"] = temperature_tolerance
+                temperature_converged = delta is not None and delta <= temperature_tolerance
+                previous_temperature = temperature.copy()
+            history.append(entry)
+            if change is not None and change <= metadata["potential_tolerance_V"] and temperature_converged:
+                sif.meta["contact_conductivity_feedback"] = metadata
                 return sif, result
             if iteration == 24:
                 break
@@ -803,7 +817,7 @@ class StudyRunner:
                 shutil.copyfile(saved, os.path.join(folder, "mesh", "initial.result"))
             self.emit("message", f"{step.label}: updating contact heat from the coupled potential ({iteration+1})")
             result = self._run_elmer(folder, step, job, total, solver_variables(sif.text))
-        message = "Stationary contact heat and temperature-dependent conductivity did not reach a fixed point."
+        message = "Stationary contact heat and temperature-dependent electrical properties did not reach a fixed point."
         raise StudyRunError(message, "not converged", folder, [message])
 
     def _contact_heat(self, sif_args, contacts, mesh, step, job, total, drive=None):

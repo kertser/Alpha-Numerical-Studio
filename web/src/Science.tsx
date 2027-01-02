@@ -405,9 +405,11 @@ type ContactJouleHeatReport = {
   precursor_sha256: string
   partition: 'equal' | 'prescribed'
   conductivity_feedback?: { iterations: number; initial_contact_power: number;
-    potential_tolerance_V: number; maximum_potential_change_V: number }
+    potential_tolerance_V: number; maximum_potential_change_V: number; temperature_tolerance_K?: number;
+    maximum_temperature_change_K?: number; temperature_sha256?: string; precursor_temperature_sha256?: string }
   outward_W_per_m?: number
   residual_W_per_m?: number
+  contact_heat_at_prescribed_W_per_m?: number
   outward_W?: number
   residual_W?: number
   reaction_boundaries?: number[]
@@ -435,6 +437,7 @@ type ElectricalContact = {
   source: number[]
   destination: number[]
   resistance_ohm_m2: number
+  resistance_result?: { table: string; temperature_range_K: [number, number]; resistance_range_ohm_m2: [number, number] }
   source_V: number
   destination_V: number
   current_density_A_m2: number
@@ -4888,7 +4891,10 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
     ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : []),
     ...(feedback ? ['conductivity_feedback_solves', 'initially_recovered_contact_power'+suffix,
-      'maximum_feedback_potential_change_V', 'feedback_potential_tolerance_V'] : [])]
+      'maximum_feedback_potential_change_V', 'feedback_potential_tolerance_V'] : []),
+    ...(feedback?.temperature_sha256 ? ['temperature_sha256', 'precursor_temperature_sha256',
+      'maximum_feedback_temperature_change_K', 'feedback_temperature_tolerance_K'] : []),
+    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : ['contact_heat_at_prescribed_W_per_m'])]
   const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
     report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
     pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
@@ -4902,7 +4908,10 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
     ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : []),
     ...(feedback ? [feedback.iterations, feedback.initial_contact_power,
-      feedback.maximum_potential_change_V, feedback.potential_tolerance_V] : [])])
+      feedback.maximum_potential_change_V, feedback.potential_tolerance_V] : []),
+    ...(feedback?.temperature_sha256 ? [feedback.temperature_sha256, feedback.precursor_temperature_sha256,
+      feedback.maximum_temperature_change_K, feedback.temperature_tolerance_K] : []),
+    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : [report.contact_heat_at_prescribed_W_per_m])])
   return {columns, rows}
 }
 
@@ -4943,15 +4952,21 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   }
   const balance: [string, string][] = outward === undefined || residual === undefined ? [] : [
     ['Outward heat from bulk and contacts', describe(outward) + ' ' + unit],
+    ...(report.contact_heat_at_prescribed_W_per_m === undefined ? [] : [
+      ['Contact heat removed at prescribed temperatures', describe(report.contact_heat_at_prescribed_W_per_m) + ' W/m'],
+    ] as [string, string][]),
     ['Balance residual', describe(residual) + ' ' + unit],
   ]
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
       ...(feedback ? [
-        ['Conductivity feedback', `${feedback.iterations} coupled solves`],
+        [feedback.temperature_sha256 ? 'Electrothermal feedback' : 'Conductivity feedback',
+          `${feedback.iterations} coupled solves`],
         ['Contact power inferred before feedback', describe(feedback.initial_contact_power) + ' ' + unit],
         ['Final potential change', `${describe(feedback.maximum_potential_change_V)} V`],
+        ...(feedback.maximum_temperature_change_K === undefined ? [] :
+          [['Final temperature change', `${describe(feedback.maximum_temperature_change_K)} K`]]),
       ] as [string, string][] : []),
       ...(terminals?.map((terminal): [string, string] => [terminal.label + (terminal.table ? ' · ' + terminal.table : ''),
         describe(terminal.voltage_V) + ' V']) ?? []),
@@ -5117,16 +5132,22 @@ function ElectricalContacts({ contacts, source, potentialHash, losses }: {
   const powerUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'W' : 'W/m'
   const loss = losses?.[contact.pair]
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
+  const law = contact.resistance_result
+  const hasLaw = contacts.some(row => row.resistance_result)
   function exportContacts() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256', 'pair', 'label',
       'source_boundaries', 'destination_boundaries', 'contact_measure', 'measure_unit', 'resistance_ohm_m2',
       'source_V', 'destination_V', 'voltage_jump_V', 'current_density_A_m2', 'current', 'current_unit',
-      'ohmic_power', 'power_unit', ...(time === undefined ? [] : ['time_s'])]
+      'ohmic_power', 'power_unit', ...(time === undefined ? [] : ['time_s']),
+      ...(hasLaw ? ['resistance_table', 'source_temperature_min_K', 'source_temperature_max_K',
+        'resistance_min_ohm_m2', 'resistance_max_ohm_m2'] : [])]
     const rows = contacts.map(row => [source.run, source.revision, source.artifact, source.mesh_hash, potentialHash,
       row.pair, row.label, row.source.join(' '), row.destination.join(' '), row.measure, measureUnit(row),
       row.resistance_ohm_m2, row.source_V, row.destination_V, row.source_V - row.destination_V,
       row.current_density_A_m2, row.current, row.current_unit, losses?.[row.pair],
-      losses?.[row.pair] === undefined ? '' : powerUnit(row), ...(time === undefined ? [] : [time])])
+      losses?.[row.pair] === undefined ? '' : powerUnit(row), ...(time === undefined ? [] : [time]),
+      ...(hasLaw ? [row.resistance_result?.table, ...(row.resistance_result?.temperature_range_K ?? ['', '']),
+        ...(row.resistance_result?.resistance_range_ohm_m2 ?? ['', ''])] : [])])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-electrical-contacts.csv')
   }
@@ -5141,7 +5162,12 @@ function ElectricalContacts({ contacts, source, potentialHash, losses }: {
       ['Contact boundaries', contact.source.join(', ') + ' → ' + contact.destination.join(', ')],
       [contact.revolved ? 'Revolved contact area' : contact.current_unit === 'A' ? 'Contact area' : 'Contact length',
         describe(contact.measure) + ' ' + measureUnit(contact)],
-      ['Areal resistance', describe(contact.resistance_ohm_m2) + ' Ω·m²'],
+      [law ? 'Mean areal resistance' : 'Areal resistance', describe(contact.resistance_ohm_m2) + ' Ω·m²'],
+      ...(law ? [
+        ['Resistance law', law.table + '(T)'],
+        ['Source temperature range', law.temperature_range_K.map(describe).join(' – ') + ' K'],
+        ['Areal resistance range', law.resistance_range_ohm_m2.map(describe).join(' – ') + ' Ω·m²'],
+      ] as [string, string][] : []),
       ['Source potential', describe(contact.source_V) + ' V'],
       ['Destination potential', describe(contact.destination_V) + ' V'],
       ['Voltage jump', describe(contact.source_V - contact.destination_V) + ' V'],

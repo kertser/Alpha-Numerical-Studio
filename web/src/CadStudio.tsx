@@ -3544,6 +3544,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <p>{lib?.fields.some(property => ['rth', 'electrical_resistance'].includes(property.key))
             ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
             : 'For stationary elasticity, paired boundaries can separate or transmit compression. Restrain each body and leave normal motion free at the joint.'}</p>
+          {lib?.fields.some(property => property.key === 'source_heat_fraction') && <p>
+            In stationary planar Joule Heating, enter an interpolation table as <code>resistanceTable(T)</code> to use the
+            local temperature on the source side. Set the table units to K and Ω·m².
+          </p>}
           {lib?.fields.some(property => property.key === 'tangential_contact') && <p>
             {contactMode === 'sticking' ? 'Stick while engaged restrains tangential motion across matching boundary nodes.'
               : contactMode === 'coulomb' ? 'Automatic Coulomb contact selects a single tangential state across the engaged interface.'

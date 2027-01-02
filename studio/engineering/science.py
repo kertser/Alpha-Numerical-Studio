@@ -13,6 +13,7 @@ import numpy as np
 from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
+from studio.core.contact_joule import resistance_table_name
 from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, shell_surface_kind
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
@@ -2531,6 +2532,21 @@ def temperature_table(model, expression, key):
     return law
 
 
+def contact_resistance_table(model, expression):
+    name = resistance_table_name(expression)
+    if not name:
+        return None
+    key, unit = "electrical_resistance", "ohm*m^2"
+    table = next((node for node in model.global_defs.children
+                  if node.kind == "func.interp" and node.enabled and node.get("fname") == name), None)
+    require(table is not None, "contact-resistance-temperature-table", field=key)
+    temperatures, resistances, dx, dy = definitions.points(table, modeling.parameters(model))
+    require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
+    require(temperatures[0] > 0 and min(resistances) > 0, "nonpositive", field=key)
+    return dict(unit=unit, variable="T", interval_K=[temperatures[0], temperatures[-1]],
+                dependencies=[name], samples=[[t, r] for t, r in zip(temperatures, resistances, strict=True)])
+
+
 def time_table(model, expression, kind, key, unit, env):
     call = re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*", expression)
     if not call or "t" in env[0]:
@@ -2593,6 +2609,8 @@ def evaluate(model):
     env, facts = definitions.inspect(model)
     dimension = model.component.get("sdim")
     for n in model.component.walk():
+        if n.kind == "pair.identity" and (law := contact_resistance_table(model, n.get("electrical_resistance", "0"))):
+            facts.setdefault(n.tag, {})["electrical_resistance"] = law
         if not n.meta.get("configured"):
             continue
         kind = kind_of(n)
@@ -3175,21 +3193,29 @@ def issues(state, model, refs=None):
                         contact_sliding(pair, parameters, dimension, axis)
                     except SifError as error:
                         issue(str(error), "sliding-contact-direction", node=pair, field="slide_y")
-        if joule_assembly:
-            from studio.core.sif import cartesian_face
-            for tag, source, destination in contacts:
-                pair = model.by_tag(tag)
-                if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
-                    faces = scope["entities"]["boundary"]
-                    face_dimension = 3 if sdim == "3D" else 2
-                    if (sdim not in ("2D", "2Daxi", "3D") or int(study.get("np", 1) or 1) != 1
-                            or len(source) != 1 or len(destination) != 1 or any(
-                                cartesian_face(faces[number-1]["bounds"], face_dimension) is None
-                                for number in source + destination)):
-                        issue("Use matching Cartesian boundaries and a serial Elmer study.",
-                              "joule-resistive-contact", node=pair, field="electrical_resistance")
-                    else:
-                        resistive_heating = True
+        from studio.core.sif import cartesian_face
+
+        for tag, source, destination in contacts:
+            pair = model.by_tag(tag)
+            if pair is None or "physics.ec" not in kinds:
+                continue
+            resistance = pair.get("electrical_resistance", "0")
+            law = contact_resistance_table(model, resistance)
+            serial = int(study.get("np", 1) or 1) == 1
+            if law and not (joule_assembly and stationary and sdim == "2D" and serial):
+                issue("Use stationary planar Joule Heating with one Elmer process for temperature-dependent joint resistance.",
+                      "contact-resistance-temperature-study", node=pair, field="electrical_resistance")
+            if joule_assembly and (law or units.evaluate(resistance, parameters) > 0):
+                faces = scope["entities"]["boundary"]
+                face_dimension = 3 if sdim == "3D" else 2
+                if (sdim not in ("2D", "2Daxi", "3D") or not serial
+                        or len(source) != 1 or len(destination) != 1 or any(
+                            cartesian_face(faces[number-1]["bounds"], face_dimension) is None
+                            for number in source + destination)):
+                    issue("Use matching Cartesian boundaries and a serial Elmer study.",
+                          "joule-resistive-contact", node=pair, field="electrical_resistance")
+                else:
+                    resistive_heating = True
         contact_faces = {face for _, source, destination in contacts for face in source + destination}
         for ph in physics:
             for node in ph.children:
