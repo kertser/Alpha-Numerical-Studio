@@ -1,9 +1,14 @@
+import { isQuality } from './meshQuality'
+import { flowLines, sectionFlow } from './flowLines'
+import { isolines } from './isolines'
 import { sectionFill, type Fill } from './caps'
-import { clippedCells, side, candidates, detailHits, boxHits, projectPoints, eligible } from './selection'
+import { clippedCells, side, sampleSurface, candidates, detailHits, boxHits, projectPoints, fitParallel, fitScale, eligible } from './selection'
 import { loadAsync } from '@kitware/vtk-wasm'
-import { readScene } from './scene'
-import { transfer, rgba } from './colors'
+import { matchesStreamlines, readScene } from './scene'
+import { transfer, rgba, colorLimits, qualityStops } from './colors'
+import { edgeSymbolAnchors, symbolAnchors, symbolColors, symbolLines } from './physicsSymbols'
 import type { Layer, Style, Gesture, Camera, Frame } from './scene'
+import { overlapsVolume } from './volumeCropBounds'
 
 // The upstream JS proxy resolves C++ methods at runtime. Keep it behind this worker.
 let session: any, runtime: any, vtk: any, win: any, renderer: any, camera: any, picker: any
@@ -21,11 +26,15 @@ let scalar: Frame['scalar']
 let opaqueCount = 0
 let main: any,
   edges: any,
+  flowOverlay: any,
+  contours: any,
+  reference: any,
   mark: any,
   cutter: any,
   points: any,
   owned: any[] = []
 let scene: Awaited<ReturnType<typeof readScene>> | undefined
+let volume: { actor: any; mapper: any; color: any; opacity: any; appearance?: string; crop?: string } | undefined
 let style: Style,
   selection: number[] = [],
   lost = false
@@ -77,6 +86,12 @@ async function init(target: OffscreenCanvas) {
   picker.setTolerance(0.00001)
   main = layer(true, 0.91, 0.56, 0.34)
   edges = layer(false, 0.16, 0.215, 0.29)
+  flowOverlay = layer(false, 1, 1, 1)
+  flowOverlay.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-4, -4)
+  contours = layer(false, 1, 1, 1)
+  contours.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-3, -3)
+  reference = layer(false, 0.44, 0.49, 0.55)
+  reference.prop.setOpacity(0.55)
   mark = layer(false, 0.04, 0.72, 0.94)
   mark.mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-3, -3)
   const lut = vtk.vtkLookupTable()
@@ -167,6 +182,10 @@ async function resolveLayers(packets: { layer: Layer; raw: ArrayBuffer | true }[
   load(next[0])
 }
 function load(data: Surface) {
+  if (volume) {
+    renderer.removeVolume(volume.actor)
+    volume = undefined
+  }
   for (const o of owned.reverse()) o.$delete()
   owned = []
   scene = data
@@ -186,30 +205,110 @@ function load(data: Surface) {
   }
   hiddenKey = ''
   capKey = 'reload'
+  symbolKey = anchorKey = ''
+  symbolCount = 0
+  for (const part of symbolActors.values()) part.actor.setVisibility(0)
+  pathLayer?.actor.setVisibility(0)
+  particleMarker?.actor.setVisibility(0)
+  surfaceProbe = lineStart = undefined
+  pathKey = markerKey = ''
   activeFaces = data.faces
-  opaqueCount = data.tri.length
+  const lineMesh = data.m.elementFamily === 'line2'
+  opaqueCount = lineMesh ? data.lines.length : data.tri.length
   activeTri = data.tri
-  activeLines = data.lines
+  const referenceLength = (data.m.referenceLines ?? 0) * 2
+  activeLines = data.lines.subarray(0, data.lines.length - referenceLength)
   activeCurves = data.curves
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
-  const skin = poly(data.tri, 3)
-  if (skin.getNumberOfCells() !== data.m.triangles) throw Error('Triangle count mismatch')
+  const skin = lineMesh ? poly(activeLines, 2) : poly(data.tri, 3)
+  if (skin.getNumberOfCells() !== (lineMesh ? activeLines.length / 2 : data.m.triangles)) throw Error('Cell count mismatch')
   scalar = undefined
   if (data.temp) {
     const t = array(data.temp, 1, 'T')
     skin.getPointData().setScalars(t)
-    const range = t.getRange(0)
-    scalar = { minimum: range[0], maximum: range[1] }
+    // The level itself is constant. Use the whole nodal range for its colour.
+    const range = (data.m.cut?.level != null || data.volume) && data.m.volumeRange ? data.m.volumeRange : t.getRange(0)
+    scalar = { dataMin: range[0], dataMax: range[1], ...colorLimits(range[0], range[1]) }
     main.mapper.setScalarRange(...range)
     main.lut.setTableRange(range)
   }
   main.mapper.setInputData(skin)
-  if (data.lines.length) edges.mapper.setInputData(poly(data.lines, 2))
+  if (data.volume) loadVolume(data.volume)
+  if (activeLines.length) edges.mapper.setInputData(poly(activeLines, 2))
+  if (referenceLength) reference.mapper.setInputData(poly(data.lines.subarray(activeLines.length), 2))
   selection = []
   if (cutter) cutter.actor.setVisibility(0)
   style = undefined!
   mark.actor.setVisibility(0)
+}
+
+function loadVolume(data: NonNullable<Surface['volume']>) {
+  const { grid, scalar: samples, mask } = data
+  function image(values: Float32Array | Uint8Array, name: string) {
+    const input = keep(vtk.vtkImageData())
+    input.setDimensions(...grid.dimensions)
+    input.setOrigin(...grid.origin)
+    input.setSpacing(...grid.spacing)
+    input.getPointData().setScalars(array(values, 1, name))
+    return input
+  }
+  const mapper = keep(vtk.vtkGPUVolumeRayCastMapper())
+  mapper.setInputData(image(samples, 'Quantity'))
+  mapper.setMaskInput(image(mask, 'Included'))
+  mapper.setMaskTypeToBinary()
+  mapper.autoAdjustSampleDistancesOff()
+  const distance = Math.min(...grid.spacing)
+  mapper.setSampleDistance(.8*distance)
+  const actor = keep(vtk.vtkVolume())
+  actor.setMapper(mapper)
+  const property = actor.getProperty()
+  const color = keep(vtk.vtkColorTransferFunction())
+  const opacity = keep(vtk.vtkPiecewiseFunction())
+  property.shadeOff()
+  property.setInterpolationTypeToNearest()
+  property.setColor(color)
+  property.setScalarOpacity(opacity)
+  property.setScalarOpacityUnitDistance(6*distance)
+  if (!mapper.isRenderSupported(win, property)) throw Error('Volume rendering is unavailable on this graphics device.')
+  actor.setVisibility(0)
+  renderer.addVolume(actor)
+  volume = { actor, mapper, color, opacity }
+}
+
+function displayVolume(next: Style) {
+  const grid = scene?.volume?.grid
+  if (!volume || !grid || !scalar) return
+  const crop = next.volumeStyle?.crop
+  const cropKey = crop?.join(',')
+  volume.actor.setVisibility(+(next.visible && (!crop || overlapsVolume(crop, grid))))
+  if (volume.crop !== cropKey) {
+    volume.crop = cropKey
+    if (crop) {
+      volume.mapper.setCroppingRegionPlanes(...crop)
+      volume.mapper.setCroppingRegionFlagsToSubVolume()
+      volume.mapper.croppingOn()
+    } else volume.mapper.croppingOff()
+  }
+  const { minimum, maximum, palette, center } = scalar
+  const { opacity, floor } = next.volumeStyle ?? { opacity: .65, floor: 0 }
+  const key = JSON.stringify([minimum, maximum, palette, center, opacity, floor])
+  if (key === volume.appearance) return
+  volume.appearance = key
+  const width = grid.maximum-grid.minimum
+  const normalize = (value: number) => width ? (value-grid.minimum)/width :
+    .5 + (value-grid.minimum)/(maximum-minimum)
+  volume.color.removeAllPoints()
+  for (const { t, color } of transfer(palette, center, minimum, maximum).stops) {
+    const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i+2), 16)/255)
+    volume.color.addRGBPoint(normalize(minimum + t*(maximum-minimum)), ...rgb)
+  }
+  const first = normalize(minimum + floor*(maximum-minimum))
+  const last = normalize(maximum)
+  volume.opacity.removeAllPoints()
+  volume.opacity.addPoint(first, 0)
+  volume.opacity.addPoint(first + .15*(last-first), .35*opacity)
+  volume.opacity.addPoint(last, opacity)
 }
 // Display-only meshes have no cell-to-boundary mapping or picker registration.
 const caps = new Map<string, ReturnType<typeof layer>>()
@@ -289,6 +388,66 @@ function displayCaps(next: Style) {
   }
   capState = { areas, fallback: false }
 }
+function setSegments(target: ReturnType<typeof layer>, coordinates: Float64Array, samples?: number[]) {
+  const start = owned.length
+  const vertices = keep(vtk.vtkPoints())
+  vertices.setData(array(coordinates, 3))
+  const ids = Int32Array.from({ length: coordinates.length / 3 }, (_, i) => i)
+  const lines = poly(ids, 2, vertices)
+  if (samples && scalar) {
+    // Keep direction markers legible over both ends of the scalar palette.
+    const {minimum, maximum, center, palette} = scalar
+    const table = rgba(transfer(palette, center, minimum, maximum).stops)
+    const colors = new Uint8Array(samples.length * 3)
+    samples.forEach((value,i) => {
+      const index = 4 * Math.round(Math.max(0,Math.min(1,(value-minimum)/(maximum-minimum))) * 1023)
+      const luma = table[index]*.213 + table[index+1]*.715 + table[index+2]*.072
+      colors.set(luma > 142 ? [20,40,60] : [255,255,255], i*3)
+    })
+    lines.getCellData().setScalars(array(colors, 3, 'Contrast'))
+    target.mapper.setScalarVisibility(1)
+    target.mapper.setScalarModeToUseCellData()
+    target.mapper.setColorModeToDirectScalars()
+  }
+  target.mapper.setInputData(lines)
+  for (const obj of owned.splice(start).reverse()) obj.$delete()
+}
+
+let flow: Frame['flow']
+function displayFlow(surface: Surface, next: Style, field: boolean) {
+  if (!style || next.mode !== style.mode || next.palette !== style.palette || next.centerK !== style.centerK ||
+      String(next.limits) !== String(style.limits) || JSON.stringify(next.flow) !== JSON.stringify(style.flow)) {
+    flow = undefined
+    if (surface.velocity && surface.temp && field && next.flow) {
+      const result = surface.m.cut
+        ? sectionFlow(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp, surface.m.cut.normal)
+        : flowLines(surface.xyz, surface.tri, surface.velocity, next.flow, surface.temp)
+      flow = result ? { count: result.count, plane: result.plane, peak: result.peak, mode: next.flow.mode, axis: next.flow.axis } : null
+      if (result?.coordinates.length) setSegments(flowOverlay, result.coordinates, result.samples)
+    }
+  }
+  flowOverlay.actor.setVisibility(+(next.visible && !!flow?.count))
+}
+
+let contourLevels: Frame['contourLevels']
+function displayContours(surface: Surface, next: Style, field: boolean) {
+  if (next.divisions !== style?.divisions || next.mode !== style?.mode ||
+      String(next.contourLevels) !== String(style?.contourLevels) ||
+      String(next.limits) !== String(style?.limits)) {
+    contourLevels = undefined
+    const cut = surface.m.cut
+    const planar = !cut && surface.m.surface === 'domain' && surface.m.fluidDomain === undefined && surface.m.domain3D === undefined
+    const specification = planar ? next.contourLevels ?? next.divisions :
+      cut && cut.level == null && !cut.contours ? next.contourLevels : undefined
+    if (field && surface.temp && surface.m.source && specification && scalar) {
+      const result = isolines(surface.xyz, surface.tri, surface.temp, scalar.minimum, scalar.maximum, specification)
+      contourLevels = result?.levels ?? null
+      if (result?.coordinates.length) setSegments(contours, result.coordinates)
+    }
+  }
+  contours.actor.setVisibility(+(next.visible && !!contourLevels?.length))
+}
+
 function display(next: Style, selected: number[]) {
   if (!scene) return
   const key = JSON.stringify([next.hidden, next.invisibleCurves, next.opacity])
@@ -338,22 +497,57 @@ function display(next: Style, selected: number[]) {
   if (
     field &&
     scalar &&
-    (style?.mode !== next.mode || style?.palette !== next.palette || style?.centerK !== next.centerK)
+    (style?.mode !== next.mode ||
+      style?.palette !== next.palette ||
+      style?.centerK !== next.centerK ||
+      String(style?.qualityFocus) !== String(next.qualityFocus) ||
+      String(style?.limits) !== String(next.limits))
   ) {
-    const { minimum, maximum } = scalar
-    scalar = { minimum, maximum, palette: next.palette, center: next.centerK }
-    setTable(main.lut, transfer(next.palette, next.centerK, minimum, maximum).stops)
+    const { dataMin, dataMax } = scalar
+    scalar = {
+      dataMin,
+      dataMax,
+      ...colorLimits(dataMin, dataMax, next.limits),
+      palette: next.palette,
+      center: next.centerK,
+    }
+    const { minimum, maximum } = isQuality(scene.m.metric) ? { minimum: 0, maximum: 12 } : scalar
+    main.mapper.setScalarRange(minimum, maximum)
+    main.lut.setTableRange([minimum, maximum])
+    const range = next.qualityFocus
+    setTable(
+      main.lut,
+      isQuality(scene.m.metric)
+        ? qualityStops.map((stop, category) =>
+            range && (category < range[0] || category > range[1]) ? { ...stop, color: '#c8d1d9' } : stop,
+          )
+        : transfer(next.palette, next.centerK, minimum, maximum).stops,
+    )
   }
-  main.actor.setVisibility(+(next.visible && !!opaqueCount))
-  main.prop.setLighting(!field)
-  main.prop.setAmbient(0.28)
-  main.prop.setDiffuse(0.73)
-  main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.96, 0.61, 0.37]))
+  const nativeEdges = !!(scene.m.nativePlanarEdges || scene.m.nativeHexEdges || scene.m.nativeShellEdges)
+  const wire = next.mode === 'Wire'
+  main.actor.setVisibility(+(next.visible && !!opaqueCount && !volume && (!nativeEdges || !wire)))
+  // A single level has uniform colour. Light only this constant-value
+  // surface to reveal its depth without shading quantitative field maps.
+  const isosurface = field && scene.m.cut?.level != null
+  const lineMesh = scene.m.elementFamily === 'line2'
+  main.prop.setLineWidth(lineMesh ? 4 : 1)
+  main.prop.setLighting(!lineMesh && (!field || isosurface))
+  main.prop.setAmbient(isosurface ? 0.52 : 0.28)
+  main.prop.setDiffuse(isosurface ? 0.48 : 0.73)
+  main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.64, 0.76, 0.82]))
   main.mapper.setScalarVisibility(+field)
-  main.prop.setRepresentation(next.mode === 'Wire' ? 1 : 2)
-  main.prop.setEdgeVisibility(+(next.mode === 'Mesh'))
+  main.prop.setRepresentation(wire && !nativeEdges ? 1 : 2)
+  main.prop.setEdgeVisibility(+(next.mode === 'Mesh' && !nativeEdges))
   main.prop.setEdgeColor(0.15, 0.24, 0.34)
-  edges.actor.setVisibility(+(next.visible && next.edges && activeLines.length > 0))
+  displayContours(scene, next, field)
+  displayFlow(scene, next, field)
+  displayVolume(next)
+  edges.actor.setVisibility(+(next.visible && activeLines.length > 0 &&
+    (!lineMesh && (next.edges || nativeEdges && (wire || next.mode === 'Mesh')))))
+  reference.prop.setLineWidth(lineMesh ? 2 : 1)
+  reference.prop.setOpacity(lineMesh ? 1 : 0.55)
+  reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected
     const cells: number[] = [],
@@ -454,8 +648,14 @@ function project(pt: number[]) {
   renderer.worldToDisplay()
   return renderer.getDisplayPoint()
 }
+let fitSpan: Camera['fitSpan']
+function resizeFit() {
+  const scale = fitScale(fitSpan, canvas.width / canvas.height)
+  if (scale) camera.setParallelScale(scale)
+}
 function adjust(g: Gesture) {
   const c = camera
+  if (g.direction || g.orient) fitSpan = undefined
   if (g.direction) {
     const delta = vector(c.getPosition(), c.getFocalPoint()),
       distance = Math.hypot(...delta)
@@ -464,15 +664,29 @@ function adjust(g: Gesture) {
     c.orthogonalizeViewUp()
   }
   if (g.orient) {
-    if (g.orient !== 'Fit') {
+    const bendsPlate = scene?.m.deformation && (scene.m.deformationField === 'deflection' || scene.m.deformationField === 'plate_mode')
+    const orient = g.orient === 'Default' ? (scene?.m.surface === 'domain' && scene.m.fluidDomain === undefined && scene.m.domain3D === undefined &&
+      !bendsPlate ? 'XY' : 'Iso') : g.orient
+    if (orient !== 'Fit') {
       const pos = ({ XY: [0, 0, 1], YZ: [1, 0, 0], ZX: [0, -1, 0] } as Record<string, number[]>)[
-        g.orient
+        orient
       ] || [0.95, -1.55, -0.93]
       c.setFocalPoint(0, 0, 0)
       c.setPosition(...pos)
-      c.setViewUp(...(g.orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
+      c.setViewUp(...(orient === 'XY' ? [0, 1, 0] : [0, 0, 1]))
     }
     renderer.resetCamera()
+    if (surfaces.length === 1 && scene && !style.hidden?.length && !style.invisibleCurves?.length && !style.plane) {
+      const view = state()
+      const fit = fitParallel(scene.xyz, { ...view, parallel: g.project ?? view.parallel },
+        canvas.width / canvas.height)
+      if (fit) {
+        c.setFocalPoint(...fit.target)
+        c.setPosition(...fit.position)
+        c.setParallelScale(fit.scale)
+        fitSpan = fit.fitSpan
+      }
+    }
   }
   if (g.bounds) {
     const b = g.bounds,
@@ -496,8 +710,11 @@ function adjust(g: Gesture) {
     c.setParallelScale(a.scale)
     c.setViewAngle(a.angle)
     c.setParallelProjection(+a.parallel)
+    fitSpan = a.parallel ? a.fitSpan : undefined
+    resizeFit()
   }
   if (g.project !== undefined) c.setParallelProjection(+g.project)
+  if (g.bounds || g.orbit || g.zoom || g.pan || g.project === false) fitSpan = undefined
   if (g.orbit) {
     c.azimuth(g.orbit[0])
     c.elevation(g.orbit[1])
@@ -533,10 +750,241 @@ function state(): Camera {
     target: camera.getFocalPoint(),
     up: camera.getViewUp(),
     scale: camera.getParallelScale(),
+    fitSpan,
     angle: camera.getViewAngle(),
     parallel: !!camera.getParallelProjection(),
   }
 }
+const symbolActors = new Map<string, ReturnType<typeof layer>>()
+let symbolOverlay: any
+let symbolOverlayActive = false
+let symbolCount = 0
+let symbolKey = '',
+  anchorKey = ''
+let anchors: ReturnType<typeof symbolAnchors> = new Map()
+let symbolStyle: Style | undefined
+let symbolModelKey = ''
+let pathLayer: ReturnType<typeof layer> | undefined
+let particleMarker: ReturnType<typeof layer> | undefined
+let lineStart: Frame['lineStart']
+let surfaceProbe: Frame['surfaceProbe']
+let pathKey = '',
+  markerKey = ''
+
+function overlayRenderer() {
+  if (!symbolOverlay) {
+    symbolOverlay = vtk.vtkRenderer()
+    win.setNumberOfLayers(2)
+    symbolOverlay.setLayer(1)
+    symbolOverlay.setActiveCamera(camera)
+    symbolOverlay.setInteractive(false)
+    win.addRenderer(symbolOverlay)
+  }
+  return symbolOverlay
+}
+
+function displayPath(pixelScale: number) {
+  const trajectory = style.particlePath
+  const valid = trajectory && scene?.m.run === trajectory.run && !scene.m.cut && style.visible
+  if (!valid) {
+    pathLayer?.actor.setVisibility(0)
+    particleMarker?.actor.setVisibility(0)
+    return 0
+  }
+  const count = trajectory.points.length
+  if (
+    !count ||
+    count > 16384 ||
+    !trajectory.points.every((p) => p.length === 3 && p.every(Number.isFinite))
+  )
+    return 0
+  if (!pathLayer || !particleMarker) {
+    pathLayer = layer(false, 0.99, 0.63, 0.15)
+    particleMarker = layer(false, 1, 0.98, 0.87)
+    for (const item of [pathLayer, particleMarker]) {
+      renderer.removeActor(item.actor)
+      overlayRenderer().addActor(item.actor)
+    }
+  }
+  const key = `${trajectory.run}/${trajectory.particle}`
+  if (key !== pathKey) {
+    pathKey = key
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(trajectory.points.flat()), 3))
+    const line = Int32Array.from({ length: 2 * (count - 1) }, (_, i) => (i >> 1) + (i % 2))
+    if (line.length) pathLayer.mapper.setInputData(poly(line, 2, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
+  const sample = Math.min(count - 1, Math.max(0, trajectory.sample))
+  if (markerKey !== `${key}/${sample}`) {
+    markerKey = `${key}/${sample}`
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(trajectory.points[sample]), 3))
+    particleMarker.mapper.setInputData(poly(new Int32Array([0]), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+  }
+  pathLayer.prop.setLineWidth(3 * pixelScale)
+  particleMarker.prop.setPointSize(9 * pixelScale)
+  pathLayer.actor.setVisibility(+(count > 1))
+  particleMarker.actor.setVisibility(1)
+  return count
+}
+
+let streamlineActors: { selected: ReturnType<typeof layer>; context: ReturnType<typeof layer>
+  seeds: ReturnType<typeof layer>; probe: ReturnType<typeof layer> } | undefined
+let streamlineKey = '', streamlineProbeKey = ''
+function displayStreamlines(pixelScale: number) {
+  function hide() {
+    if (streamlineActors) for (const item of Object.values(streamlineActors)) item.actor.setVisibility(0)
+    main.prop.setOpacity(1)
+    return 0
+  }
+  const overlay = style.streamlines
+  if (!overlay || !matchesStreamlines(overlay, scene?.m.source) || scene?.m.cut || volume || !style.visible) return hide()
+  const key = overlay.hash + '/' + overlay.active
+  if (key !== streamlineKey) {
+    const validPoint = (point: number[]) => point.length === 3 && point.every(Number.isFinite)
+    if (!overlay.paths.length || overlay.paths.length > 8 || overlay.active < 0 || overlay.active >= overlay.paths.length ||
+        overlay.paths.length !== overlay.seeds.length || !overlay.seeds.every(validPoint) ||
+        !overlay.paths.every(path => path.length > 0 && path.length <= 2049 && path.every(validPoint))) return hide()
+    streamlineActors ??= {
+      selected: layer(false, .025, .17, .36),
+      context: layer(false, .02, .41, .48),
+      seeds: layer(false, .72, .25, .04),
+      probe: layer(false, 1, .67, .09),
+    }
+    function segments(paths: number[][][]) {
+      const coordinates: number[] = []
+      for (const path of paths) for (let i = 1; i < path.length; i++)
+        coordinates.push(...path[i - 1], ...path[i])
+      return new Float64Array(coordinates)
+    }
+    const selected = segments([overlay.paths[overlay.active]])
+    const context = segments(overlay.paths.filter((_, index) => index !== overlay.active))
+    if (selected.length) setSegments(streamlineActors.selected, selected)
+    if (context.length) setSegments(streamlineActors.context, context)
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(overlay.seeds.flat()), 3))
+    streamlineActors.seeds.mapper.setInputData(poly(Int32Array.from(overlay.seeds.keys()), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    streamlineKey = key
+  }
+  const actors = streamlineActors!
+  const probePoint = overlay.paths[overlay.active][overlay.sample]
+  const probeKey = key + '/' + overlay.sample
+  if (probePoint && probeKey !== streamlineProbeKey) {
+    const start = owned.length
+    const coordinates = keep(vtk.vtkPoints())
+    coordinates.setData(array(new Float64Array(probePoint), 3))
+    actors.probe.mapper.setInputData(poly(new Int32Array([0]), 1, coordinates))
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    streamlineProbeKey = probeKey
+  }
+  actors.selected.prop.setLineWidth(3 * pixelScale)
+  actors.context.prop.setLineWidth(2 * pixelScale)
+  actors.seeds.prop.setPointSize(7 * pixelScale)
+  actors.probe.prop.setPointSize(8 * pixelScale)
+  actors.selected.actor.setVisibility(+(overlay.paths[overlay.active].length > 1))
+  actors.context.actor.setVisibility(+overlay.paths.some((path, index) => index !== overlay.active && path.length > 1))
+  actors.seeds.actor.setVisibility(1)
+  actors.probe.actor.setVisibility(+!!probePoint)
+  main.prop.setOpacity(.22)
+  return overlay.paths.length
+}
+
+function displaySymbols(pixelScale: number) {
+  if (!scene?.m.cad || !style.visible || style.plane || !style.symbols?.length) {
+    if (symbolKey) {
+      for (const a of symbolActors.values()) a.actor.setVisibility(0)
+      symbolKey = ''
+      symbolCount = 0
+    }
+    return
+  }
+  if (style.symbolsThrough) overlayRenderer()
+  if (!!style.symbolsThrough !== symbolOverlayActive) {
+    for (const item of symbolActors.values()) {
+      ;(symbolOverlayActive ? symbolOverlay : renderer).removeActor(item.actor)
+      ;(style.symbolsThrough ? symbolOverlay : renderer).addActor(item.actor)
+    }
+    symbolOverlayActive = !!style.symbolsThrough
+  }
+  if (symbolStyle !== style) {
+    symbolStyle = style
+    const hidden = new Set(scene.m.surface === 'domain' ? style.invisibleCurves : style.hidden)
+    const wanted = new Set(style.symbols.flatMap((symbol) => symbol.ids).filter((id) => !hidden.has(id)))
+    const density = style.symbolDensity || 1
+    const target = density + ':' + [...wanted].sort((a, b) => a - b).join(',')
+    if (target !== anchorKey) {
+      anchors =
+        scene.m.surface === 'domain' && scene.curves
+          ? edgeSymbolAnchors(scene.xyz, scene.lines, scene.curves, wanted, density)
+          : symbolAnchors(scene.xyz, scene.tri, scene.faces, wanted, density)
+      anchorKey = target
+    }
+    symbolModelKey = JSON.stringify([target, style.symbolSizing, style.symbols])
+  }
+  const c = state()
+  const viewScale = c.parallel
+    ? c.scale
+    : Math.hypot(...vector(c.position, c.target)) * Math.tan((c.angle * Math.PI) / 360)
+  const world = (2 * viewScale * pixelScale * (style.symbolScale || 1)) / canvas.height
+  const bucket = Math.round(Math.log(world) / Math.log(1.12))
+  const key = [symbolModelKey, bucket, pixelScale].join(':')
+  if (key === symbolKey) return
+  symbolKey = key
+  symbolCount = 0
+  for (const a of symbolActors.values()) a.actor.setVisibility(0)
+  const size = 9 * Math.pow(1.12, bucket)
+  const batches = new Map<string, number[]>()
+  const magnitudes = new Map<string, number>()
+  if (style.symbolSizing === 'magnitude') {
+    for (const { magnitude, magnitudeKey } of style.symbols) {
+      if (magnitudeKey && magnitude)
+        magnitudes.set(magnitudeKey, Math.max(magnitudes.get(magnitudeKey) || 0, magnitude))
+    }
+  }
+  for (const symbol of style.symbols) {
+    const group = symbol.family + ':' + Number(symbol.selected)
+    const coords = batches.get(group) || []
+    const maximum = symbol.magnitudeKey && magnitudes.get(symbol.magnitudeKey)
+    const glyphSize =
+      maximum && symbol.magnitude ? size * Math.max(0.35, Math.sqrt(symbol.magnitude / maximum)) : size
+    for (const id of symbol.ids) {
+      for (const anchor of anchors.get(id) || []) {
+        symbolCount++
+        for (const [a, b] of symbolLines(symbol, id, anchor, glyphSize)) coords.push(...a, ...b)
+      }
+    }
+    batches.set(group, coords)
+  }
+  for (const [group, coords] of batches) {
+    if (!coords.length) continue
+    const [family, active] = group.split(':')
+    let actor = symbolActors.get(group)
+    if (!actor) {
+      actor = layer(false, ...symbolColors[family])
+      if (symbolOverlayActive) {
+        renderer.removeActor(actor.actor)
+        symbolOverlay.addActor(actor.actor)
+      }
+      symbolActors.set(group, actor)
+    }
+    const start = owned.length
+    const vertices = keep(vtk.vtkPoints())
+    vertices.setData(array(new Float64Array(coords), 3))
+    const lines = Int32Array.from({ length: coords.length / 3 }, (_, i) => i)
+    actor.mapper.setInputData(poly(lines, 2, vertices))
+    actor.mapper.setRelativeCoincidentTopologyLineOffsetParameters(-4, -4)
+    for (const obj of owned.splice(start).reverse()) obj.$delete()
+    actor.prop.setLineWidth((active === '1' ? 3 : 2) * pixelScale)
+    actor.actor.setVisibility(1)
+  }
+}
+
 async function update(data: any) {
   if (data.canvas) return init(data.canvas)
   if (data.lose) {
@@ -552,7 +1000,10 @@ async function update(data: any) {
   }
   if (lost) return
   const start = performance.now()
-  if (data.size) win.setSize(...data.size)
+  if (data.size) {
+    win.setSize(...data.size)
+    resizeFit()
+  }
   if (data.raw) await resolveLayers([{ raw: data.raw, layer: data.layer }, ...data.extra])
   if (!scene) return
   if (scene.m.cad && (data.size || data.raw)) {
@@ -564,6 +1015,18 @@ async function update(data: any) {
   const picks = []
   for (const g of data.gestures as Gesture[]) {
     adjust(g)
+    if (g.anchor !== undefined) lineStart = g.anchor ? { xyz_m: g.anchor } : undefined
+    if (g.probe !== undefined) {
+      surfaceProbe = undefined
+      if (g.probe && scene.temp && style.visible && style.mode === 'Temperature') {
+        try {
+          surfaceProbe = sampleSurface(scene.xyz, activeTri, activeFaces, scene.temp, state(),
+            canvas.width / canvas.height, g.probe)
+        } catch (error) {
+          self.postMessage({ selectionError: String(error) })
+        }
+      }
+    }
     if (g.query && style.visible) {
       const { point, box, intent, filter } = g.query,
         valid = new Set(eligible(scene.m, filter))
@@ -655,6 +1118,14 @@ async function update(data: any) {
     self.postMessage({ picks })
     return
   }
+  displaySymbols(data.pixelScale)
+  const pathPoints = displayPath(data.pixelScale)
+  const streamlineCount = displayStreamlines(data.pixelScale)
+  if (contourLevels?.length) {
+    // Resolve coplanar depth ties in the cut overlay, including with an oblique camera.
+    const offset = scene.m.cut ? vector(camera.getPosition(), camera.getFocalPoint()).map(value => value * 1e-5) : [0, 0, 0]
+    contours.actor.setPosition(...offset)
+  }
   if (contextVisible || (style.visible && (activeTri.length || activeLines.length)))
     renderer.resetCameraClippingRange()
   await win.render()
@@ -667,6 +1138,20 @@ async function update(data: any) {
   }
   if (gl.isContextLost()) throw Error('Context lost')
   if (data.gestures.some((g: Gesture) => g.snapshot)) png = await canvas.convertToBlob()
+  let thumbnail: Blob | undefined
+  if (data.gestures.some((g: Gesture) => g.thumbnail)) {
+    const small = new OffscreenCanvas(176, 96)
+    const ctx = small.getContext('2d')
+    if (ctx) {
+      const scale = Math.min(small.width / canvas.width, small.height / canvas.height)
+      const width = canvas.width * scale
+      const height = canvas.height * scale
+      ctx.fillStyle = '#eaf0f5'
+      ctx.fillRect(0, 0, small.width, small.height)
+      ctx.drawImage(canvas, (small.width - width) / 2, (small.height - height) / 2, width, height)
+      thumbnail = await small.convertToBlob()
+    }
+  }
   const c = state(),
     origin = project(c.target)
   const axis = [0, 1, 2].map((i) =>
@@ -676,8 +1161,30 @@ async function update(data: any) {
     const p = project(b.slice(0, 3).map((v, j) => (v + b[j + 3]) / 2))
     return [p[0] / canvas.width, 1 - p[1] / canvas.height]
   })
+  const pathPoint = pathPoints && style.particlePath?.points[style.particlePath.sample]
+  const cursor = pathPoint ? project(pathPoint) : undefined
+  const node = style.visible && style.mode === 'Temperature' && style.nodeLocation
+  const location = node && project(node.xyz_m)
+  const screen = (xyz: number[]): [number, number] | undefined => {
+    const hit = project(xyz)
+    if (hit[2] >= 0 && hit[2] <= 1) return [hit[0] / canvas.width, 1 - hit[1] / canvas.height]
+  }
+  let nodeAxis: Frame['nodeAxis']
+  if (node && node.principal_axis && location) {
+    const direction = node.principal_axis
+    const scale = c.parallel ? c.scale : Math.hypot(...vector(c.position, node.xyz_m)) * Math.tan(c.angle * Math.PI / 360)
+    const step = .10 * scale
+    const a = screen(node.xyz_m.map((value, i) => value - step*direction[i]))
+    const b = screen(node.xyz_m.map((value, i) => value + step*direction[i]))
+    if (a && b && Math.hypot((a[0]-b[0])*canvas.width, (a[1]-b[1])*canvas.height) >= 3) nodeAxis = [...a, ...b]
+  }
   const frame: Frame = {
     camera: c,
+    surfaceProbe: surfaceProbe && { ...surfaceProbe, cursor: screen(surfaceProbe.xyz_m) },
+    lineStart: lineStart && { ...lineStart, cursor: screen(lineStart.xyz_m) },
+    nodeCursor: node && location && location[2] >= 0 && location[2] <= 1
+      ? [location[0] / canvas.width, 1 - location[1] / canvas.height, node.node] : undefined,
+    nodeAxis,
     axis,
     disk,
     heap: runtime.module.HEAPU8.byteLength,
@@ -688,11 +1195,23 @@ async function update(data: any) {
     window: windowClass,
     ms: performance.now() - start,
     png,
+    captureId: data.gestures.find((g: Gesture) => g.captureId)?.captureId,
+    thumbnail,
     pixels: [canvas.width, canvas.height],
     cap: capState,
+    contourLevels,
+    flow,
     scalar,
     draws: ++draws,
     highlights: selection.length,
+    symbolCount,
+    pathPoints,
+    streamlineCount,
+    streamlineSample: streamlineCount && style.streamlines ? style.streamlines.sample : undefined,
+    pathSelection: pathPoint && style.particlePath
+      ? [style.particlePath.particle, style.particlePath.sample] : undefined,
+    pathCursor: cursor && cursor[2] >= 0 && cursor[2] <= 1
+      ? [cursor[0] / canvas.width, 1 - cursor[1] / canvas.height] : undefined,
     curveCount: scene.m.cad ? curveCount : undefined,
   }
   self.postMessage({ frame, picks, manifest: data.raw ? scene.m : undefined })

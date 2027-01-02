@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import os
+import signal
 import sqlite3
 import sys
 import threading
@@ -12,6 +13,7 @@ from pathlib import Path
 import psutil
 
 from studio.core import meshing
+from studio.core.optics import NoCompleteBatch
 from studio.core.study_runner import (
     StudyCancelled,
     StudyNotConverged,
@@ -39,10 +41,24 @@ def poll(root, intent, progress, runner, write):
     with transaction(root, False, timeout=.2) as db:
         row = owned(db, root, intent)
         stopping = jobs.stop_requested(db, run)
+        guard = jobs.supervision(db, run) if stopping else None
     if stopping and runner is not None:
-        runner.stop()
+        if guard and guard["identity"] and isinstance(runner, StudyRunner):
+            runner.request_stop()
+        else:
+            runner.stop()
     if not write and row["status"] != "unknown":
         return False
+    schedule = intent.get("output_schedule", {})
+    plan, boundaries = schedule.get("monitor"), schedule.get("heat_monitors")
+    if (plan or boundaries) and isinstance(runner, StudyRunner) and progress.get("phase") == "solving" and not stopping:
+        from . import domain_monitor
+        solution = Path(runner.comp_dir(runner.model.component))/"sol_0_0"
+        if plan and (values := domain_monitor.read(solution, plan, partial=True)):
+            progress["domain_history"] = values
+        if boundaries:
+            progress["heat_history"] = {item["tag"]: domain_monitor.read_heat(solution, item, partial=True)
+                                       for item in boundaries}
     with transaction(root, timeout=.2) as db:
         row = owned(db, root, intent)
         if row["status"] == "unknown":
@@ -60,11 +76,11 @@ def publish(root, intent, result, blob):
         _, state = load(db, row["rev"])
         require(intent["input_hash"] == digest(state), "fenced")
         stopping = jobs.stop_requested(db, run)
-        if stopping and row["op"] == "mesh":
+        if stopping and (row["op"] in ("mesh", "dose") or "optical" in intent or "foam" in intent):
             raise StudyCancelled()
         db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?",
                    (encode(result), digest([row["intent"], result, digest(blob)]), blob, run))
-        jobs.status(db, run, "completed", stop_race=stopping)
+        jobs.finish_worker(db, run, "completed", stop_race=stopping)
 
 
 def perform(root, run, fds):
@@ -80,7 +96,7 @@ def perform(root, run, fds):
         owned(db, root, intent)
         require(row["progress"] is None, "already-claimed")
         if jobs.stop_requested(db, run):
-            jobs.status(db, run, "cancelled")
+            jobs.finish_worker(db, run, "cancelled")
             return
         require(row["status"] == "queued", "fenced")
         _, state = load(db, row["rev"])
@@ -90,6 +106,7 @@ def perform(root, run, fds):
     runner = None
 
     lost = threading.Event()
+    cancel = threading.Event()
 
     def supervise():
         last = time.monotonic()
@@ -110,6 +127,7 @@ def perform(root, run, fds):
         except BaseException:
             # Includes SystemExit. Never publish a scientific result from a blind attempt.
             lost.set()
+            cancel.set()
         finally:
             if not done.is_set():
                 lost.set()
@@ -141,15 +159,58 @@ def perform(root, run, fds):
     try:
         require(digest(state) == intent["input_hash"], "input-mismatch")
         require(intent["implementation"] == jobs.implementation(), "runtime-changed")
+        if intent["op"] == "dose":
+            from types import SimpleNamespace
+            from . import dose
+            progress["phase"] = phase = "evaluating"
+            runner = SimpleNamespace(stop=cancel.set, _proc=None)
+
+            def exposing(count, total):
+                progress.update(fraction=count/total, message=f"Integrating exposure along trajectory {count} of {total}")
+
+            result, blob = dose.run(root, intent, folder, cancel, exposing)
+            require(intent["implementation"] == jobs.implementation(), "runtime-changed")
+            if finish():
+                publish(root, intent, result, blob)
+            return
         model = domain.model_at(state)
         prepared = state.get("science")
-        if not prepared or intent["op"] == "solve":
+        tracing = prepared and "optical" in intent
+        foam_run = prepared and intent.get("foam")
+        foam_install = None
+        if foam_run:
+            from . import foam, science
+            study = model.studies()[0]
+            foam_install, profile = foam.binding(foam.study_version(study), foam.study_processes(study),
+                                                 tetrahedral=foam.uses_tetrahedral_mesh(model, study),
+                                                 tank=bool(foam.free_surface(study)))
+            require(profile == intent["profile"], "profile-changed")
+            require(science.foam_study(model) and not science.issues(state, model)
+                    and intent["inputs"] == science.evaluate(model)
+                    and intent["topology"] == science.current(state, model)["inventory"], "input-mismatch")
+            inst, mesh = None, None
+        elif tracing:
+            from . import optical, science
+            require(intent["profile"] == optical.profile(), "profile-changed")
+            require(not science.issues(state, model) and intent["inputs"] == science.evaluate(model)
+                    and intent["topology"] == science.current(state, model)["inventory"], "input-mismatch")
+            inst, mesh = None, None
+        elif not prepared or intent["op"] == "solve":
             inst, profile = jobs.binding()
             require(intent["profile"] == profile, "profile-changed")
-        if prepared:
+        execution = intent
+        sweep = intent.get("sweep")
+        if sweep:
+            from . import native, sweeps
+            model, facts, values = sweeps.prepare(state, intent)
+            execution = dict(intent, **facts)
+            mesh = native.build(root, model, state, execution, remesh=True)
+            mesh_result, _ = evidence.mesh_record(mesh, folder)
+            execution["mesh_artifact"] = mesh_result["artifact"]
+        elif prepared and not tracing and not foam_run:
             from . import native
-            mesh = native.build(root, model, state, intent)
-        else:
+            mesh = native.build(root, model, state, intent, fds=fds)
+        elif not prepared:
             require(intent["protocol"] == evidence.PROTOCOL and domain.inputs(model) == intent["inputs"],
                     "input-mismatch")
             mesh = meshing.build_mesh(model, inst=inst)
@@ -158,20 +219,25 @@ def perform(root, run, fds):
         if lost.is_set():
             raise Error("monitor-lost")
         require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")
-        if intent["op"] == "mesh":
+        if intent["op"] == "mesh" and not foam_run:
             result, blob = native.record(mesh, folder, intent) if prepared else evidence.mesh_record(mesh, folder)
         else:
-            progress["phase"] = phase = "solving"
+            progress["phase"] = phase = "building" if intent.get("foam_mesh_only") else "solving"
             def observe(kind, payload):
                 # Copy on append. The supervisor snapshots progress on its existing heartbeat.
                 if not prepared:
                     if kind == "conv":
                         progress.update(iteration=int(payload[-1]), equation=str(payload[1])[:80])
                     return
-                if kind in ("log", "warning", "error_line"):
+                if (tracing or foam_run) and kind == "progress":
+                    progress.update(fraction=float(payload[0]), message=str(payload[1])[:160])
+                if kind == "load-step":
+                    current, count = payload
+                    progress.update(fraction=(current-1)/count, message=f"Solving load increment {current} of {count}")
+                if kind in ("log", "message", "warning", "error_line"):
                     line = str(payload).strip()[:240]
                     if line:
-                        key = "log" if kind == "log" else "warnings"
+                        key = "log" if kind in ("log", "message") else "warnings"
                         progress[key] = progress.get(key, [])[-39:] + [line]
                 if kind == "conv":
                     _, equation, category, value, iteration = payload
@@ -181,11 +247,37 @@ def perform(root, run, fds):
                     progress["iteration"] = int(payload[-1])
                     progress["equation"] = str(payload[1])[:80]
 
-            if prepared:
-                from .science import bind_constants
-                bind_constants(model, intent["inputs"])
+            if tracing:
+                optical.bind(model, intent["inputs"], folder, state["ids"])
+                if science.has_import(model):
+                    from studio.core.ray_optics import optical_mesh_model
+                    from .cad import tetrahedral_mesh
+                    progress.update(fraction=.01, message="Meshing optical geometry")
+                    mesh = tetrahedral_mesh(root, state, optical_mesh_model(model, model.studies()[0]), fds)
+            elif foam_run:
+                science.bind_constants(model, intent["inputs"])
+                cells, mesh = foam.prepare(root, model, state, fds)
+                if mesh is not None:
+                    model.studies()[0].meta["foam_tetrahedral"] = True
+                if intent.get("foam_mesh_only"):
+                    model.studies()[0].meta["foam_mesh_only"] = True
+            elif prepared:
+                from .science import bind_constants, solve_model, solve_scope
+                projected = solve_model(model)
+                require(solve_scope(model, projected, state["ids"]) == intent.get("solve_scope"), "input-mismatch")
+                model = projected
+                bind_constants(model, execution["inputs"])
+                native.validate_radiation(model, mesh, execution["inputs"])
+            restart = None
+            if reference := intent.get("initial_temperature"):
+                from . import temperature_restart
+                restart, transfer = temperature_restart.prepare(root, reference, mesh, folder/"_initial-temperature.result",
+                                                                 intent.get("temperature_geometry"))
+                if transfer:
+                    execution = dict(execution, temperature_transfer=transfer)
             runner = StudyRunner(model, model.studies()[0], str(folder), inst, mesh_cache=mesh,
-                                 on_event=observe, lease_fds=fds)
+                                 initial_restart=restart,
+                                 on_event=observe, lease_fds=fds, foam=foam_install)
             with transaction(root, False) as db:
                 owned(db, root, intent)
                 if lost.is_set() or jobs.stop_requested(db, run):
@@ -196,8 +288,31 @@ def perform(root, run, fds):
                 solution = paths[0]
             except StudyNotConverged as exc:
                 solution = exc.folder
+            except (NoCompleteBatch, RuntimeError) as exc:
+                if tracing and runner._stop.is_set():
+                    raise StudyCancelled() from exc
+                raise
             progress["phase"] = phase = "evaluating"
-            result, blob = (native.measure if prepared else evidence.measure)(solution, model, mesh, intent, folder)
+            if tracing:
+                if runner._stop.is_set():
+                    raise StudyCancelled()
+                result, blob = optical.measure(model, intent, folder, solution, runner._stop, state["ids"])
+            elif foam_run:
+                if intent.get("foam_mesh_only"):
+                    result, blob = foam.measure_mesh(intent, solution, mesh)
+                else:
+                    result, blob = foam.measure(model, intent, folder, solution, cells, mesh,
+                                                cancel=lambda: lost.is_set() or runner._stop.is_set())
+            elif prepared:
+                result, blob = native.measure(solution, model, mesh, execution, folder,
+                                              cancel=lambda: lost.is_set() or runner._stop.is_set())
+                if sweep:
+                    scope = state["science"]
+                    result["sweep"] = dict(sweep, si=values, geometry={
+                        key: scope[key] for key in ("inventory", "entities", "source")
+                    })
+            else:
+                result, blob = evidence.measure(solution, model, mesh, intent, folder)
         if prepared:
             require(intent["implementation"] == jobs.implementation(), "runtime-changed")
         if finish():
@@ -217,17 +332,48 @@ def perform(root, run, fds):
             with transaction(root) as db:
                 owned(db, root, intent)
                 require(jobs.stop_requested(db, run), "unexpected-cancellation")
-                jobs.status(db, run, "cancelled")
+                jobs.finish_worker(db, run, "cancelled")
             return
+        if isinstance(exc, Error) and exc.code == "cad-mesh-interrupted":
+            with transaction(root) as db:
+                owned(db, root, intent)
+                if jobs.stop_requested(db, run):
+                    jobs.finish_worker(db, run, "cancelled")
+                    return
         reason = exc.code if isinstance(exc, Error) else type(exc).__name__
         failure = dict(phase=phase, code=reason)
+        review_packet = None
+        if isinstance(exc, Error) and reason == "sweep-assignment-review":
+            failure["diagnostics"] = exc.details["diagnostics"]
+            if review := exc.details.get("repair"):
+                failure["repair"] = review
+                review_packet = exc.details["packet"]
+        if isinstance(exc, Error) and reason in ("conductivity-outside-table", "heat-capacity-outside-table",
+                                                 "electrical-conductivity-outside-table", "dynamic-viscosity-outside-table"):
+            low, high = exc.details["valid_interval_K"]
+            actual_low, actual_high = exc.details["interval_K"]
+            failure["diagnostics"] = [f'{exc.details["material"]} covers {low:g}–{high:g} K. '
+                                      f'The saved temperature field spans {actual_low:g}–{actual_high:g} K.']
+        if isinstance(exc, Error) and reason == "openfoam-not-converged":
+            failure.update(exc.details)
+        if isinstance(exc, Error) and reason == "initial-temperature-coverage":
+            failure["diagnostics"] = [
+                f'{exc.details["uncovered"]} of {exc.details["nodes"]} target nodes are outside the valid archived field. '
+                "Reuse the original mesh, or choose Initial Values in Study."
+            ]
         if isinstance(exc, StudyRunError) and exc.folder:
-            meta = decode((Path(exc.folder)/"meta.json").read_bytes())
-            failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
+            metadata = Path(exc.folder)/"meta.json"
+            failure["diagnostics"] = exc.diagnostics
+            if metadata.is_file():
+                meta = decode(metadata.read_bytes())
+                failure.update(returncode=meta.get("returncode"), convergence=meta.get("status"))
+            if sys.platform.startswith("linux") and failure.get("returncode") == -signal.SIGXFSZ:
+                failure["code"] = "solver-file-limit"
         with transaction(root) as db:
-            owned(db, root, intent)
-            db.execute("UPDATE jobs SET result=? WHERE run=?", (encode(failure), run))
-            jobs.status(db, run, "failed", **failure)
+            row = owned(db, root, intent)
+            seal = digest([row["intent"], failure, digest(review_packet)]) if review_packet else None
+            db.execute("UPDATE jobs SET result=?,seal=?,artifact=? WHERE run=?", (encode(failure), seal, review_packet, run))
+            jobs.finish_worker(db, run, "failed", **{k:v for k,v in failure.items() if k != "repair"})
     finally:
         done.set()
         monitor.join()
@@ -242,4 +388,5 @@ if __name__ == "__main__":
         soft, hard = resource.getrlimit(limit)
         cap = min(x for x in (soft, hard, bound) if x != resource.RLIM_INFINITY)
         resource.setrlimit(limit, (cap, cap))
-    perform(Path(sys.argv[1]), sys.argv[2], tuple(map(int, sys.argv[3:])))
+    root = Path(sys.argv[1])
+    perform(root, sys.argv[2], tuple(map(int, sys.argv[3:])))

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import io
+import math
 import os
 import re
 import struct
@@ -13,7 +15,7 @@ from pathlib import Path
 
 from . import cad_transfer, domain
 from .contracts import CadActivity, CadBuild, ValidationError, Error, decode, digest, encode, require
-from .storage import load
+from .storage import load, transaction
 
 LIMIT = 2 << 20  # Legacy JSON command only. The owner binary path uses the configured policy.
 
@@ -29,6 +31,93 @@ def assets(db, state):
             blobs[name] = row[0]
     return blobs
 
+
+def tetrahedral_mesh(root, state, model, fds, *, order=1):
+    """Mesh the reviewed CAD in the isolated kernel process used for viewport evaluation."""
+    import numpy as np
+
+    from studio.core import meshing
+    from studio.core.results import Topology
+
+    scope = state["science"]
+    with transaction(root, False) as db:
+        blobs = assets(db, state)
+    snapshot = dict(state, model=model.to_dict())
+    with (tempfile.TemporaryDirectory() as temp, tempfile.TemporaryFile() as result,
+          tempfile.TemporaryFile() as progress):
+        for name, blob in blobs.items():
+            (Path(temp)/name).write_bytes(blob)
+        cmd = [sys.executable, "-m", "studio.engineering.cad_worker", temp,
+               str(result.fileno()), str(progress.fileno())]
+        try:
+            completed = subprocess.run(cmd, input=encode([snapshot, {"op": "tetrahedral-mesh", "order": order}]).encode(),
+                                       pass_fds=(result.fileno(), progress.fileno(), *fds),
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       timeout=45, env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+                                                        "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": temp})
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise Error("cad-mesh-interrupted") from exc
+        require(completed.returncode == 0, "cad-mesh-interrupted")
+        result.seek(0)
+        raw = result.read((19 << 20) + 1)
+    require(4 <= len(raw) <= 19 << 20, "tetrahedral-mesh-limit")
+    size, = struct.unpack("<I", raw[:4])
+    require(0 < size <= 1 << 16 and len(raw) >= 4 + size, "cad-mesh-metadata")
+    record = decode(raw[4:4+size])
+    if "error" in record:
+        raise Error(record["error"], **record["details"])
+    require(record == {"inventory": scope["inventory"], "kernel": scope["kernel"]}, "stale-topology")
+    topo = Topology(io.BytesIO(raw[4+size:]))
+    groups = scope["entities"]
+    domains = {item["number"] for item in groups["domain"]}
+    require(topo.sdim == 3 and topo.order == order and set(topo.bulk) == domains
+            and set(topo.bnd) == {item["number"] for item in groups["boundary"]}
+            and topo.nodes.ndim == 2 and topo.nodes.shape[1] == 3 and 0 < len(topo.nodes) <= 100000
+            and np.isfinite(topo.nodes).all() and math.isfinite(topo.scale) and 0 < topo.scale,
+            "invalid-cad-mesh")
+    families = ((4, 4), (2, 3)) if order == 1 else ((11, 10), (9, 6))
+    for blocks, (family, width) in zip((topo.bulk, topo.bnd), families, strict=True):
+        for entries in blocks.values():
+            require(len(entries) == 1, "invalid-cad-mesh")
+            kind, conn = entries[0]
+            require(kind == family and conn.ndim == 2 and conn.shape[1] == width
+                    and 0 < len(conn) <= 100000 and conn.dtype.kind in "iu"
+                    and 0 <= conn.min() <= conn.max() < len(topo.nodes), "invalid-cad-mesh")
+    counts = {region: len(entries[0][1]) for region, entries in topo.bulk.items()}
+    cells = sum(counts.values())
+    require(0 < cells <= 100000 and topo.quality.keys() == counts.keys(), "invalid-cad-mesh")
+    for region, count in counts.items():
+        q = topo.quality[region]
+        require(q.shape == (count,) and np.isfinite(q).all() and q.max() <= 1 + 8*np.finfo(float).eps,
+                "invalid-cad-mesh")
+        require(q.min() > 0, "invalid-curved-mesh-quality" if order == 2 else "invalid-cad-mesh",
+                minimum=float(q.min()))
+        topo.quality[region] = np.minimum(q, 1.)
+    quality = np.concatenate(list(topo.quality.values()))
+    geo = reviewed_geometry(scope, topo)
+    mesh = meshing.MeshResult(topo.sdim, topo.unit, topo.scale, topo.nodes, topo.bulk, topo.bnd,
+                              topo.quality, topo.point_nodes, geometry=geo, order=topo.order)
+    mesh.stats.update(nodes=len(topo.nodes), elements=cells, order=order,
+                      types={"Tetrahedron" if order == 1 else "Tetrahedron 10": cells},
+                      min_quality=float(quality.min()), mesher="Gmsh")
+    if order == 2:
+        mesh.stats.update(avg_quality=float(quality.mean()), boundary_elements=sum(len(entries[0][1]) for entries in topo.bnd.values()))
+    return mesh
+
+
+def reviewed_geometry(scope, topo):
+    from studio.core import geometry
+
+    groups = scope["entities"]
+    require(digest(groups) == scope["inventory"], "stale-topology")
+    bounds = list(zip(*(item["bounds"] for item in groups["domain"]), strict=True))
+    extent = tuple(min(axis) for axis in bounds[:3]) + tuple(max(axis) for axis in bounds[3:])
+    geo = geometry.GeometryResult(topo.sdim, topo.unit, topo.scale, extent)
+    geo.numbers = {key: [item["number"] for item in rows] for key, rows in groups.items()}
+    for key, attr in (("up", "adj_up"), ("down", "adj_down"), ("measure", "measure"), ("bounds", "bbox_of")):
+        setattr(geo, attr, {level: {item["number"]: item[key] for item in rows} for level, rows in groups.items()})
+    geo.named = {name: (item["level"], item["numbers"]) for name, item in scope["named"].items()}
+    return geo
 
 class Evaluator:
     def __init__(self):

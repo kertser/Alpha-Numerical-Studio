@@ -132,8 +132,9 @@ export async function startup(page, remote, error = false) {
     : remote
       ? 'Verifying the SSH host and requesting the project service…'
       : 'Starting the local project service…'
-  const icon = await readFile(new URL('./public/identity/studio.svg', import.meta.url), 'base64')
+  const icon = 'data:image/png;base64,' + await readFile(new URL('../studio/identity/studio.png', import.meta.url), 'base64')
   await page.setContent(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Alpha-Numerical Studio</title>
+ <link rel="icon" type="image/png" href="${icon}">
  <style>body{margin:0;background:#eff3f8;color:#18304e;display:grid;place-content:center;min-height:100vh;font:15px/1.6 system-ui}main{max-width:480px;padding:40px}b{font-size:18px}img{vertical-align:middle;margin-right:14px}h1{font-size:25px;margin:42px 0 5px}p{color:#4a627c;margin:5px 0 22px}progress{width:100%;height:6px;accent-color:#00786e}small{color:#526c88}</style>
- <main><b><img alt="" width="46" src="data:image/svg+xml;base64,${icon}">Alpha-Numerical Studio</b><h1>${title}</h1><p>${message}</p>${error ? '<small>Close this window to return to the launcher and retry.</small>' : '<progress aria-label="Connecting"></progress>'}</main></html>`)
+ <main><b><img alt="" width="46" height="46" src="${icon}">Alpha-Numerical Studio</b><h1>${title}</h1><p>${message}</p>${error ? '<small>Close this window to return to the launcher and retry.</small>' : '<progress aria-label="Connecting"></progress>'}</main></html>`)
 }

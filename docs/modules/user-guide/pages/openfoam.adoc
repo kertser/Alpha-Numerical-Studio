@@ -5,6 +5,14 @@ A study can be solved by *OpenFOAM* (finite volumes, with a *blockMesh* hexahedr
 
 OpenFOAM covers a narrow, exact subset. Anything it cannot represent faithfully is refused before anything runs, with a sentence saying why and what to use instead. Alpha-Numerical Studio never falls back to Elmer silently.
 
+== Workbench studies
+
+Open menu:Study[Configure solver] to choose the installed Foundation version and number of MPI processes. Save the OpenFOAM configuration to bind that version to the study. New compatible studies use the configured default if it is installed.
+
+Foundations 13 and 14 support stationary and time-dependent laminar flow on a single 3D fluid volume imported from STEP. Workbench builds the tetrahedral mesh with Gmsh and requires the selected Foundation installation to pass `checkMesh` before solving. Assign the inlet, outlet and wall conditions on the imported faces. Use Foundation 14 for 3D RANS and for the RNG and realizable k–ε closures.
+
+In Results, open *Native wall diagnostics*. Choose a no-slip wall and inspect the native faces at the selected output time or plot the wall history. Each history sample is a weighted mean over that wall. Selecting a new frame or saving a wall analysis uses the existing solution archive.
+
 == Choosing the backend
 
 Select the study node and set *Solver backend* (section _Study Settings_) to *OpenFOAM (blockMesh)*. The default is *Elmer*, and models saved before this setting existed open with Elmer.

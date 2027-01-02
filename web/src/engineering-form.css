@@ -1,0 +1,334 @@
+.engineering-dialog {
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+.engineering-dialog::backdrop {
+  background: var(--scrim);
+}
+.property-editor {
+  container: property-editor / inline-size;
+  min-inline-size: 0;
+}
+.property-editor :is(input, select, textarea) {
+  scroll-margin-block: var(--space-3) 44px;
+}
+.property-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-sm) var(--gap);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.property-header h2 {
+  margin: 0;
+  font-size: var(--title);
+  line-height: 1.25;
+}
+.property-header small {
+  text-align: end;
+  max-inline-size: 14ch;
+}
+.property-header button {
+  justify-self: start;
+}
+.property-group {
+  border-block-start: 1px solid var(--line);
+  margin-block: var(--space-3);
+  padding-block-start: var(--gap);
+  scroll-margin: var(--gap);
+  overflow-wrap: anywhere;
+}
+.property-group h3 {
+  color: var(--heading);
+  font-size: var(--body);
+  margin: 0 0 var(--gap);
+}
+.property-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-sm) var(--gap);
+  padding-block: var(--gap-sm);
+}
+.property-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  padding-inline: 6px;
+  color: var(--blue);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.property-links a:is(:hover, :focus-visible) {
+  background: var(--hover);
+  text-decoration: underline;
+}
+.engineering-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.engineering-actions > button {
+  white-space: normal;
+  text-wrap: balance;
+}
+.tool-options {
+  position: fixed;
+  inline-size: max-content;
+  max-inline-size: min(35rem, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 24px);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gap) var(--space-3);
+  border: 1px solid var(--control-stroke);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow-dialog);
+}
+.tool-options > header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
+  padding-bottom: var(--gap-sm);
+  margin-bottom: var(--gap);
+  border-bottom: 1px solid var(--stroke);
+}
+.tool-options > header button {
+  min-inline-size: 28px;
+  justify-content: center;
+}
+@supports (position-area: block-end span-inline-end) {
+  .tool-options {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block;
+    margin: var(--gap-sm);
+  }
+}
+.engineering-form {
+  container: engineering-form / inline-size;
+  margin-block: var(--gap);
+  min-inline-size: 0;
+}
+.engineering-form > fieldset,
+fieldset.engineering-form {
+  margin: 0;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+}
+.engineering-form > fieldset > legend,
+fieldset.engineering-form > legend {
+  font-weight: 600;
+  margin-bottom: var(--gap);
+  padding: 0;
+  color: var(--heading);
+}
+.engineering-field {
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 0.85fr) minmax(0, 1.35fr);
+  gap: var(--gap) var(--space-3);
+  align-items: start;
+  margin-bottom: var(--gap);
+}
+.engineering-field-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--gap-sm);
+}
+.engineering-label {
+  padding-block: 6px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.engineering-control {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.engineering-input-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(58px, 34%);
+  gap: var(--gap-sm);
+  align-items: start;
+}
+.engineering-input-group > * {
+  min-inline-size: 0;
+}
+.engineering-control :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-block-size: var(--control-height);
+}
+.engineering-control select {
+  text-overflow: ellipsis;
+}
+.engineering-control input[type='checkbox'] {
+  inline-size: auto;
+  justify-self: start;
+  accent-color: var(--teal);
+}
+.engineering-control small {
+  overflow-wrap: anywhere;
+}
+.engineering-control .formula input {
+  padding-inline-end: 32px;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+.engineering-control .formula .fx {
+  border: 0;
+  background: transparent;
+}
+.engineering-control .formula .fx:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.property-facts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.property-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 1fr) minmax(0, 1.6fr);
+  gap: 10px;
+  align-items: start;
+}
+.property-facts :is(dt, dd) {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.property-facts dt {
+  color: var(--muted);
+}
+@container engineering-form (max-width: 310px) {
+  .engineering-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .engineering-label {
+    padding-block: 0;
+  }
+}
+@container property-editor (max-width: 300px) {
+  .cadField {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cadField > label {
+    padding-block-start: 0;
+  }
+  .property-header small {
+    max-inline-size: 9ch;
+  }
+}
+
+/* Repeated optical inputs use the property pane width, independent of the window. */
+.property-series fieldset {
+  min-inline-size: 0;
+  border: 0;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+.property-series fieldset > legend {
+  box-sizing: border-box;
+  padding-inline: 0;
+  padding: var(--gap) 0 0;
+  border-block-start: 1px solid var(--line);
+  inline-size: 100%;
+  color: var(--heading);
+  font-weight: 600;
+}
+.property-series fieldset > label,
+.property-series > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  margin-block: var(--gap);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.property-series label:has(> input[type='checkbox']) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.property-series label > :is(textarea, select, input[type='number']) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.property-series textarea {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  resize: vertical;
+}
+.property-series .mlSpectrum {
+  margin-block-start: var(--gap);
+}
+.property-series :is(h4, p) {
+  margin-block: var(--gap);
+}
+@container engineering-form (min-width: 260px) {
+  .property-series .series-entry > label,
+  .property-series > label:has(> input[type='number']) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(6rem, 1fr);
+    gap: var(--gap);
+  }
+}
+.definition-plot {
+  margin-block: var(--gap);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.definition-plot output {
+  color: var(--heading);
+}
+.definition-plot details {
+  max-height: 220px;
+  overflow: auto;
+}
+.definition-plot table {
+  width: 100%;
+  text-align: end;
+}
+.definition-plot tr[aria-current=true] {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+/* Explanatory text belongs on its own row below a check box or select. */
+.engineering-form > small,
+.engineering-form > label:has(> input[type="checkbox"]) {
+  display: block;
+  margin-block: var(--gap-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.engineering-form > small {
+  color: var(--muted);
+}
+.domain-monitor {
+  margin-block: var(--gap);
+  padding-block: var(--gap-sm);
+  border-block: 1px solid var(--line);
+}
+.domain-monitor summary {
+  color: var(--heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.independent-physics {
+  margin-block: var(--gap);
+}
+.independent-physics button {
+  display: block;
+  margin-block: var(--gap-sm);
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

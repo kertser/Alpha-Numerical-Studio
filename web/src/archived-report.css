@@ -1,0 +1,145 @@
+.archived-report {
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  overflow: auto;
+  background: var(--paper);
+  padding: clamp(10px, 3cqi, 28px);
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--body);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+:is(.archived-report, .chemical-volume) > header, :is(.archived-report, .chemical-volume) .report-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+:is(.archived-report, .chemical-volume) header {
+  padding-block-end: var(--gap);
+  border-block-end: 1px solid var(--line);
+  margin-block-end: var(--space-3);
+}
+:is(.archived-report, .chemical-volume) :is(h2,h3,h4) {
+  color: var(--heading);
+  font-size: 15px;
+  margin: var(--gap) 0;
+}
+:is(.archived-report, .chemical-volume) h2 { font-size: 18px; }
+:is(.archived-report, .chemical-volume) :is(small, header span) { color: var(--muted); }
+:is(.archived-report, .chemical-volume) p { margin: 6px 0; }
+:is(.archived-report, .chemical-volume) summary { color: var(--heading); font-weight: 600; cursor: pointer; padding-block: 8px; }
+:is(.archived-report, .chemical-volume) details { border-top: 1px solid var(--line); margin-top: var(--gap); }
+:is(.archived-report, .chemical-volume) select { max-width: 100%; }
+:is(.archived-report, .chemical-volume) table { width: 100%; border-collapse: collapse; margin-block: var(--gap); }
+:is(.archived-report, .chemical-volume) :is(td,th) {
+  text-align: right;
+  padding: 8px;
+  border-block-end: 1px solid var(--line);
+}
+:is(.archived-report, .chemical-volume) :is(th,td):first-child { text-align: left; }
+:is(.archived-report, .chemical-volume) th { background: var(--light); font-weight: 600; }
+:is(.archived-report, .chemical-volume) .report-scroll { overflow: auto; }
+.detector-spectrum { min-width: 420px; }
+.power-line { display: block; height: 5px; margin-top: 4px; background: var(--color-info); }
+td:nth-child(3) .power-line { background: var(--teal); }
+.archived-report .outlet-bars { height: 145px; }
+.archived-report .outlet-bars button { border-radius: 0; }
+.grid-figure {
+  background: var(--light);
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  padding: var(--space-3);
+  margin-block: var(--gap);
+  min-height: 76px;
+}
+.grid-figure canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.voxel-marker {
+  position: absolute;
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #111;
+  transform: translate(-50%, -50%);
+}
+.volume-scale {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  margin-block: var(--gap);
+}
+.volume-scale span { flex: 1; height: 10px; }
+.report-tools input[type=range] { vertical-align: middle; width: min(22cqi, 180px); }
+.archived-report .voxel-table { max-height: 18rem; }
+.voxel-table thead th { position: sticky; top: 0; }
+.voxel-table tr[aria-current=true] { background: var(--light); }
+.path-ranking table { table-layout: fixed; min-width: 635px; }
+.path-ranking th:first-child { width: 7ch; }
+.path-ranking th:nth-child(n+3) { width: 14ch; }
+.archived-report .path-ranking :is(th,td) { white-space: normal; overflow: visible; }
+.archived-report .path-ranking :is(th,td):nth-child(2) { text-align: left; }
+.optical-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  margin-block: var(--space-3);
+}
+.optical-modes button[aria-pressed=true] {
+  color: white;
+  background: var(--teal);
+}
+.optical-scene {
+  block-size: clamp(365px, 52vh, 740px);
+  margin-block: var(--gap);
+  border: 1px solid var(--stroke);
+  container-type: inline-size;
+}
+.ray-inspection {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.ray-inspection > section { min-width: 0; padding-block: var(--gap); }
+.ray-inspection input[type=range] { max-width: 100%; vertical-align: middle; }
+@container (min-width: 880px) {
+  .ray-inspection { grid-template-columns: minmax(0, 3fr) minmax(350px, 2fr); }
+}
+.exposure-bars {
+  display: flex;
+  gap: 2px;
+  height: 96px;
+  background: var(--light);
+  border-block-end: 1px solid var(--stroke);
+}
+.archived-report .exposure-bars button {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  height: 100%;
+}
+.exposure-bars button span { width: 100%; background: var(--teal); }
+.exposure-bars button:is(:hover, [aria-pressed=true], :focus-visible) {
+  outline: 2px solid var(--color-info);
+  outline-offset: -1px;
+}
+.archived-report form.report-tools { justify-content: flex-start; margin-block: var(--gap); }
+.archived-report .report-tools input[type=number] { width: min(18ch, 100%); }

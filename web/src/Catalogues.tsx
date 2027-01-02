@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useState, useRef, useEffect } from 'react'
 import { X, Thermometer, Zap, Workflow, Waves, Boxes, Calculator, Atom, Sun, Compass } from 'lucide-react'
 import type { SymbolRow } from './Expressions'
@@ -107,7 +108,7 @@ export function SymbolCatalogue({
   const groups = [...new Set(items.map((s) => s.family))]
   const visible = items.filter((s) => !filter || s.family === filter)
   return (
-    <dialog
+    <EngineeringDialog
       ref={dialog}
       className="symbolExplorer"
       aria-label="Insert expression"
@@ -200,17 +201,31 @@ export function SymbolCatalogue({
           Cancel
         </button>
       </footer>
-    </dialog>
+    </EngineeringDialog>
   )
 }
 
 export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Action[] }) {
   const [term, search] = useState(''),
     [all, show] = useState(true)
+  const query = term.trim().toLowerCase()
   const rows = info.physics.filter(
     (p) =>
       (all || p.admitted) &&
-      [p.title, p.description, p.category, p.status].join(' ').toLowerCase().includes(term.toLowerCase()),
+      [
+        p.title,
+        p.description,
+        p.category,
+        p.status,
+        p.formulation,
+        ...(p.features || []).flatMap((f) => [f.title, ...f.options]),
+        p.backend,
+        ...p.dimensions,
+        ...(p.studies || []),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query),
   )
   return (
     <section className="physicsBrowser">
@@ -219,7 +234,7 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
         <input
           type="search"
           aria-label="Find physics"
-          placeholder="Find physics"
+          placeholder="Physics, condition or law"
           value={term}
           onChange={(e) => search(e.target.value)}
         />
@@ -247,6 +262,7 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
               'Particle Tracking': Atom,
               Acoustics: Waves,
               'Chemical Species Transport': Atom,
+              Electrochemistry: Zap,
             } as Record<string, typeof Zap>
           )[g] || Compass
         return (
@@ -259,17 +275,40 @@ export function PhysicsCatalogue({ info, actions }: { info: Info; actions: Actio
               .filter((p) => p.category === g)
               .map((p) => {
                 const action = p.admitted && actions.find((a) => a.id === 'add-' + p.kind)
+                const matches = query
+                  ? p.features?.filter((f) =>
+                      [f.title, ...f.options].some((label) => label.toLowerCase().includes(query)),
+                    )
+                  : []
                 return (
                   <article key={p.title}>
                     {action ? <ActionButton action={action} /> : <b>{p.title}</b>}
                     <small>
                       {p.status}
-                      {p.admitted ? ' · stationary 3D' : ''}
+                      {p.backend
+                        ? ' · ' + [p.dimensions.join(', '), p.studies?.join(', '), p.backend].join(' · ')
+                        : ''}
+                      {!p.backend && p.dimensions.length > 0 && ' · Legacy ' + p.dimensions.join(', ')}
                     </small>
                     <p>
-                      {p.kind === 'ec' ? 'Requires Joule coupling with Heat Transfer. ' : ''}
+                      {p.formulation && (
+                        <b>
+                          {p.formulation}
+                          <br />
+                        </b>
+                      )}
                       {p.description}
                     </p>
+                    {matches?.map((f) => {
+                      const input = actions.find((a) => a.id === 'input-' + f.kind)
+                      const options = f.options.filter((v) => v.toLowerCase().includes(query))
+                      return (
+                        <div key={f.kind}>
+                          {input ? <ActionButton action={input} /> : <strong>{f.title}</strong>}
+                          {options.length > 0 && <small>{options.join(' · ')}</small>}
+                        </div>
+                      )
+                    })}
                   </article>
                 )
               })}

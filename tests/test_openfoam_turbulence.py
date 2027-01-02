@@ -101,6 +101,11 @@ def _measure(turbulence: str) -> dict:
     m, st, nu = _channel(turbulence)
     wd = tempfile.mkdtemp(prefix=f"es_foam6_{turbulence}_")
     (folder,) = StudyRunner(m, st, wd, None).run()
+    _CACHE[turbulence] = measure_channel(inst, folder, turbulence, nu)
+    return _CACHE[turbulence]
+
+
+def measure_channel(inst, folder, turbulence, nu):
     sol = Solution(folder)
     case = os.path.join(folder, "foam")
     pm = PolyMesh(case)
@@ -140,7 +145,6 @@ def _measure(turbulence: str) -> dict:
     near = near[np.isclose(cc[near, 1], cc[near, 1].min())]
     yp1 = float(cc[near, 1].mean() * utau / nu)
     out["u_plus"] = (float(U[near, 0].mean() / utau), float(np.log(9.8 * yp1) / 0.41), yp1)
-    _CACHE[turbulence] = out
     print(f"\n[{turbulence}] Re_b = {out['re_b']:.0f}  Cf(dp) = {cf_dp:.5f}  Cf(wallShearStress) = {out['cf_wss']:.5f}  "
           f"Dean = {_dean(out['re_b']):.5f}  status = {sol.meta['status']}  "
           f"u+/log-law/y+ = {out["u_plus"]}  y+ = {out.get('yplus')}  cells = {pm.n_cells}")
@@ -153,14 +157,18 @@ def _dean(re_b: float) -> float:
 
 @pytest.mark.parametrize("model", ["k_epsilon", "k_omega_sst"])
 def test_ras_channel_friction_follows_dean(openfoam, model):
-    r = _measure(model)
-    name = "kEpsilon" if model == "k_epsilon" else "kOmegaSST"
+    assert_channel_friction(model, _measure(model))
+
+
+def assert_channel_friction(model, r, *, dean_band=DEAN_BAND):
+    name = {"k_epsilon": "kEpsilon", "k_omega_sst": "kOmegaSST", "rng_k_epsilon": "RNGkEpsilon",
+            "realizable_k_epsilon": "realizableKE"}[model]
     assert re.search(rf"(?:RASModel|Selecting RAS turbulence model)\s+{name}\b", r["log"])
     assert r["meta"]["status"] == "converged", r["meta"]["diagnostics"]
     assert r["re_b"] == pytest.approx(RE_B, rel=1e-3)                       # the flow has the intended Reynolds number
     dean = _dean(r["re_b"])
-    assert abs(r["cf_dp"] - dean) / dean < DEAN_BAND, (model, r["cf_dp"], dean)
-    assert abs(r["cf_wss"] - dean) / dean < DEAN_BAND, (model, r["cf_wss"], dean)
+    assert abs(r["cf_dp"] - dean) / dean < dean_band, (model, r["cf_dp"], dean)
+    assert abs(r["cf_wss"] - dean) / dean < dean_band, (model, r["cf_wss"], dean)
     assert abs(r["cf_wss"] - r["cf_dp"]) / r["cf_dp"] < 0.05, (model, r["cf_wss"], r["cf_dp"])
 
 
@@ -168,14 +176,22 @@ def test_ras_channel_friction_follows_dean(openfoam, model):
 def test_ras_channel_first_cell_follows_the_log_law(openfoam, model):
     """u+ = ln(E y+) / kappa (kappa 0.41, E 9.8) at the first cell centre, within 8 % (the log-law constants alone
     differ by that much between textbooks)."""
-    u_plus, law, yp1 = _measure(model)["u_plus"]
+    assert_first_cell(model, _measure(model))
+
+
+def assert_first_cell(model, result):
+    u_plus, law, yp1 = result["u_plus"]
     assert 30 <= yp1 <= 300
     assert abs(u_plus - law) / law < 0.08, (model, u_plus, law, yp1)
 
 
 @pytest.mark.parametrize("model", ["k_epsilon", "k_omega_sst"])
 def test_ras_channel_wall_yplus_is_in_the_wall_function_range(openfoam, model):
-    yp = _measure(model)["yplus"]
+    assert_wall_range(model, _measure(model))
+
+
+def assert_wall_range(model, result):
+    yp = result["yplus"]
     assert len(yp) == 2                                                     # both walls, read from OpenFOAM's yPlus
     for lo, hi, avg in yp:
         assert 30 <= lo and hi <= 300, (model, lo, hi, avg)

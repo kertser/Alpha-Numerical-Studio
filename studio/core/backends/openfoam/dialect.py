@@ -3,6 +3,14 @@ from dataclasses import dataclass
 
 from . import dicts
 
+RANS_MODELS = {
+    "k_epsilon": ("kEpsilon", ("k", "epsilon")),
+    "k_omega_sst": ("kOmegaSST", ("k", "omega")),
+    "rng_k_epsilon": ("RNGkEpsilon", ("k", "epsilon")),
+    "realizable_k_epsilon": ("realizableKE", ("k", "epsilon")),
+    "spalart_allmaras": ("SpalartAllmaras", ("nuTilda",)),
+}
+
 
 @dataclass(frozen=True)
 class FoamDialect:
@@ -18,18 +26,23 @@ class FoamDialect:
         return plan.app
 
     def steady_relaxation(self, plan):
-        # The Foundation SST channel oscillates at 0.9. Stronger equation
-        # relaxation preserves the numerical fixed point and residual targets.
-        return 0.7 if self.modular and plan.turbulence == "k_omega_sst" else 0.9
+        if plan.relaxation is not None:
+            return plan.relaxation
+        if self.modular and plan.turbulence == "k_omega_sst":
+            # The Re=40,000 channel with hydraulic inlet lengths oscillates
+            # at 0.7. A factor of 0.48 converged at the same residual target.
+            return 0.48 if plan.turb_length_rule == "hydraulic" else 0.7
+        return 0.9
 
     def control(self, plan):
         if self.modular and plan.physics == "spf":
-            return "application     foamRun;\nsolver          incompressibleFluid;\n"
+            module = "incompressibleVoF" if getattr(plan, "tank", None) else "incompressibleFluid"
+            return f"application     foamRun;\nsolver          {module};\n"
         return f"application     {plan.app};\n"
 
     def transport(self, plan):
         """Additional dictionaries for Foundation's incompressibleFluid module."""
-        model = {"k_epsilon": "kEpsilon", "k_omega_sst": "kOmegaSST"}.get(plan.turbulence)
+        model = RANS_MODELS[plan.turbulence][0] if plan.turbulence else None
         physical = dicts.header("dictionary", "physicalProperties", "constant")
         physical += f"viscosityModel  constant;\nnu              {plan.mu / plan.rho:.15g};\n"
         momentum = dicts.header("dictionary", "momentumTransport", "constant")

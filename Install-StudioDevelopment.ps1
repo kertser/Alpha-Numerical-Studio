@@ -23,7 +23,7 @@ $Shortcut = $Shell.CreateShortcut($Link)
 $Shortcut.TargetPath = $Python
 $Shortcut.Arguments = '"' + $Manager + '"'
 $Shortcut.WorkingDirectory = $PSScriptRoot
-$Shortcut.IconLocation = (Join-Path $PSScriptRoot 'web\public\identity\studio.ico') + ',0'
+$Shortcut.IconLocation = (Join-Path $PSScriptRoot 'studio\identity\studio.ico') + ',0'
 $Shortcut.Description = 'Manage Alpha-Numerical Studio review projects and SSH connections'
 $Shortcut.Save()
 Write-Host "Installed $Link using $Python"

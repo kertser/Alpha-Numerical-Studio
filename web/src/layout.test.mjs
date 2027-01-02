@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, restore, move, arrange, show, resize } from './layout.ts'
+import { compactPane, initial, restore, move, arrange, show, resize, analysisLayout } from './layout.ts'
 const frame = { width: 1400, height: 800, left: 0, top: 0 }
 test('split, tab, float, hide, clamp, restore', () => {
   const l = initial()
@@ -70,4 +70,35 @@ test('one undo per pointer gesture, reset recoverable, new edit drops redo', () 
   assert.equal(travel(travel(j), true).book, j.book)
   assert.equal(travel(editLayout(j, book)).book, j.book)
   assert.deepEqual(editLayout(travel(j), j.book).future, [])
+})
+
+test('analysis temporarily shares the centre space and respects explicit splits', () => {
+  const layout = initial()
+  const height = l => arrange(l, frame).slots.find(s => s.active === 'data').rect.height
+  assert.equal(analysisLayout(layout), layout)
+  show(layout, 'data')
+  const normal = height(layout)
+  assert.ok(height(analysisLayout(layout)) >= 310)
+  assert.equal(height(layout), normal)
+  resize(layout, 'ba', .61)
+  assert.equal(analysisLayout(layout), layout)
+  resize(layout, 'ba', .72)
+  move(layout, 'data', null)
+  assert.equal(analysisLayout(layout), layout)
+})
+
+test('compact workspace retains the exposed tab on reopen and follows a floating or maximized pane', () => {
+  const l = initial()
+  show(l, 'help')
+  const saved = structuredClone(l)
+  assert.equal(compactPane(l, 'inspect'), 'help')
+  assert.deepEqual(l, saved)
+  show(l, 'inspect')
+  assert.equal(compactPane(l, 'help'), 'inspect')
+  l.hidden.push('inspect')
+  assert.equal(compactPane(l, 'inspect'), 'history')
+  move(l, 'data', null)
+  assert.equal(compactPane(l, 'data'), 'data')
+  l.max = 'view'
+  assert.equal(compactPane(l, 'data'), 'view')
 })

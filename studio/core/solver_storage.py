@@ -73,10 +73,9 @@ class FileLock:
         try:
             if os.name == "nt":
                 import msvcrt
-                self.file.seek(0, os.SEEK_END)
-                if not self.file.tell():
-                    self.file.write(b"\0")
-                    self.file.flush()
+                # The CRT can lock a byte beyond EOF. Initializing the file
+                # before acquiring the lock races with another process that
+                # has already locked that byte.
                 def lock():
                     self.file.seek(0)
                     msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)

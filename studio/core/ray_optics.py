@@ -23,7 +23,7 @@ import numpy as np
 from . import units
 from .model import Model, NodeType, Prop, REGISTRY, Selection, register, space_dim
 from .optical_library import parse_spectral
-from .optical_spectrum import automatic_edges, band_weights, window_weights
+from .optical_spectrum import automatic_edges, band_weights, source_band_weights, window_weights
 from .resources import DEFAULT_RESERVE_MIB, memory_budget
 from .optics import (Case, EvaluationGrid, Material, OpticalMesh, OpticalResult, Settings, Source, Surface,
                      surface_emitters, solve, spectral)
@@ -413,6 +413,8 @@ def input_signature(model, study, *, legacy=False):
             props.pop("power_reference", None)
         if props.get("spectral_basis") == "unknown":
             props.pop("spectral_basis", None)
+        if source_spectrum := n.meta.get("source_spectrum"):
+            props["source_spectrum"] = source_spectrum
         if props.get("cone_deg") == "90" or props.get("angular") not in ("Lambertian", "isotropic"):
             props.pop("cone_deg", None)
         for prop in REGISTRY[n.kind].props:
@@ -510,10 +512,13 @@ def _source_powers(values, feature, wavelengths, bandwidths, area=None, edges=No
         raise ValueError(f"{label}: source power must be finite and positive.")
     line = str(feature.get("line_nm") or "").strip()
     mode = feature.get("spectrum_mode")
-    convention = feature.get("power_reference", "full") if clip else "legacy"
+    authored = feature.meta.get("source_spectrum")
+    convention = authored["reference"] if authored else feature.get("power_reference", "full") if clip else "legacy"
     full, support = None, None
     try:
-        if line or mode in ("lines", "density"):
+        if authored:
+            weights, full, support = source_band_weights(authored, wavelengths, edges)
+        elif line or mode in ("lines", "density"):
             if line:
                 wavelength = values.number(line, f"{label}: line wavelength")
                 table, mode = [[wavelength, 1.0]], "lines"
@@ -554,6 +559,7 @@ def _source_powers(values, feature, wavelengths, bandwidths, area=None, edges=No
                             "legacy": "Original study normalization"}[convention],
         "source_range_nm": support, "retained_fraction": fraction, "specified_power_W": total,
         "excluded_power_W": excluded, "launched_power_W": launched,
+        **({"representation": authored["interpretation"], "citation": authored["citation"]} if authored else {}),
     }
 
 
@@ -677,6 +683,8 @@ def case_from_physics(model, study, mesh, overrides=None):
     built, power_notes = [], []
     for f in sources:
         basis = f.get("spectral_basis", "unknown")
+        if f.meta.get("source_spectrum"):
+            basis = "physical"
         origin = (f.meta.get("optical_profile", {}).get("origin") or {}).get("original")
         if isinstance(origin, dict):
             from .tracepro_import import source_spectral_basis
@@ -710,7 +718,7 @@ def case_from_physics(model, study, mesh, overrides=None):
                          **{k: v.vector(f.get(k), f"{f.label}: {k}", 3)
                             for k in ("position", "direction", "edge_u", "edge_v", "edge_w")})
         built.append(src)
-        power_notes.append(dict(note, spectral_basis=basis))
+        power_notes.append(dict(note, spectral_basis=basis, tag=f.tag))
     mode = step.get("mode", "production")
     packets, batches, histories = int(step.get("packets")), int(step.get("batches")), int(step.get("histories"))
     if mode == "preview":
@@ -738,17 +746,24 @@ def case_from_physics(model, study, mesh, overrides=None):
             raise ValueError(f"{label}: select detector boundaries present in the optical mesh.")
         measurement = detector.get("measurement", "escaped")
         axis = v.vector(detector.get("axis"), f"{label}: axis", 3)
-        if measurement in ("forward", "backward", "net") and not np.linalg.norm(axis):
-            raise ValueError(f"{label}: directional detector needs a nonzero reference axis.")
+        detector_faces = np.isin(mesh.face_labels, boundaries)
+        if measurement in ("forward", "backward", "net"):
+            try:
+                mesh.crossing_sign(axis, detector_faces)
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from exc
+        exterior = np.isin(np.flatnonzero(detector_faces), mesh.face_ids[mesh.neighbours < 0]).all()
         response = spectral(v.spectral(detector.get("response"), f"{label}: response"), wavelengths,
                             f"{label}: response")
         if np.any(response < 0):
             raise ValueError(f"{label}: detector response must be nonnegative.")
         detector_notes.append(dict(label=label, tag=detector.tag, boundaries=boundaries,
-                                   measurement=measurement, axis=axis, response=response.tolist()))
+                                   measurement=measurement, axis=axis, response=response.tolist(),
+                                   exterior=bool(exterior)))
     case.metadata.update(memory_budget=dict(budget.metadata(), minimum_reserve_mib=reserve),
         spectral_edges_nm=edges.tolist() if edges is not None else None,
-        allow_dark_bands=clip, spectral_mode=step.get("spectral_mode", "legacy"),
+        allow_dark_bands=clip or any(f.meta.get("source_spectrum") for f in sources),
+        spectral_mode=step.get("spectral_mode", "legacy"),
         preview=mode == "preview", study=study.tag, physics=ph.tag, component=comp.tag,
         detectors=detector_notes,
         sources=[{**note, "label": s.name, "power_W": list(map(float, p)), "kind": s.kind,
@@ -756,14 +771,17 @@ def case_from_physics(model, study, mesh, overrides=None):
                  for s, p, note in zip(built, case.band_powers(), power_notes)],
         spectral_weighting="physical" if built and all(n["spectral_basis"] == "physical" for n in power_notes) else "unknown",
         parameters={k: float(x) for k, x in (overrides or {}).items()},
-        domain_media={str(d): m.name for d, m in materials.items()})
+        domain_media={str(d): m.name for d, m in materials.items()},
+        domain_loss={str(d): {k: loss[k] for k in ("quantity", "citation")} for d, f in media.items()
+                     if (loss := f.meta.get("medium_loss"))},
+        domain_scattering_sources={str(d): table["citation"] for d, f in media.items()
+                                   if (table := f.meta.get("medium_scattering"))})
     case.validate()
     return case
 
 
-def optical_mesh(model, study, progress=None, overrides=None):
-    """An independent linear tetrahedral mesh of the component's CAD (the model itself is never modified)."""
-    from .meshing import build_mesh
+def optical_mesh_model(model, study):
+    """Independent optical sizing and order on a private model snapshot."""
     snapshot = Model.from_dict(model.to_dict())
     step, _ph, comp = _component(snapshot, snapshot.by_tag(study.tag))
     snapshot.set_active(comp)
@@ -775,6 +793,13 @@ def optical_mesh(model, study, progress=None, overrides=None):
         mesh_node.props.update(size=str(preset), mesher="gmsh", sequence="physics")
         mesh_node.children.clear()
     mesh_node.props["order"] = "1"
+    return snapshot
+
+
+def optical_mesh(model, study, progress=None, overrides=None):
+    """An independent linear tetrahedral mesh of the component's CAD."""
+    from .meshing import build_mesh
+    snapshot = optical_mesh_model(model, study)
     prepared = build_mesh(snapshot, overrides or None, progress=progress)
     return OpticalMesh.from_studio(prepared), prepared
 
@@ -834,6 +859,8 @@ class OpticalStudy:
         opt = next((c for c in study.children if c.kind == "study.opticopt" and c.enabled), None)
         if sweep is not None and opt is not None:
             raise RuntimeError(f"{study.label}: disable either the Parametric Sweep or the Optical Optimization.")
+        if r.mesh_cache is not None and (sweep is not None or opt is not None):
+            raise RuntimeError("Use a single optical trace with a prepared CAD mesh.")
         root = Path(r.workdir) / study.tag / "optical"
         root.mkdir(parents=True, exist_ok=True)
         preview = raytrace_step(study).get("mode") == "preview"
@@ -880,8 +907,12 @@ class OpticalStudy:
         if opt is not None:
             return self._optimize(opt, folder, run_id)
         if sweep is None or not sweep.get("pname", "").strip():
-            r.emit("progress", (0.01, "Meshing optical geometry"))
-            result = self._trace(configuration(r.model, study), (0.05, 1.0), run_id)
+            mesh = None
+            if r.mesh_cache is not None:
+                mesh = (OpticalMesh.from_studio(r.mesh_cache), r.mesh_cache)
+            else:
+                r.emit("progress", (0.01, "Meshing optical geometry"))
+            result = self._trace(configuration(r.model, study, mesh=mesh), (0.05, 1.0), run_id)
             self._store(result, folder)
             return [str(folder)]
         combos = study_sweep_cases(r.model, study)
@@ -1229,7 +1260,8 @@ def ensure_results(model, study):
 def source_power_rows(source):
     """Same source accounting for setup, resource estimation and result reports."""
     yield "power per band (W)", " ".join(f"{p:.6g}" for p in source["power_W"])
-    for key, label in (("power_reference", "power convention"), ("spectral_basis", "spectral provenance"), ("source_range_nm", "full range (nm)"),
+    for key, label in (("power_reference", "power convention"), ("spectral_basis", "spectral provenance"),
+                       ("citation", "data source"), ("source_range_nm", "full range (nm)"),
                        ("retained_fraction", "retained fraction"), ("specified_power_W", "specified power (W)"),
                        ("excluded_power_W", "excluded power (W)"), ("launched_power_W", "launched power (W)")):
         if key in source:

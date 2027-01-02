@@ -31,7 +31,7 @@ from ..core.helpmap import documentation_root, help_url, offline_help_url
 from ..core.elmer import elmer_version, find_elmer, write_case
 from ..core.examples import EXAMPLES
 from ..core.geometry import (WP_KINDS, GeometryError, GeometryResult, apply_named_selections, build_geometry,
-                             object_names_before)
+                             object_names_before, selection_names_before)
 from ..core.materials import MATPROPS
 from ..core.meshing import SIZE_CHOICES, build_mesh
 from ..core.model import REGISTRY, Model, Node, is_axisymmetric, level_plural, space_dim, type_title
@@ -2216,6 +2216,8 @@ class MainWindow(QMainWindow):
         g = node.ancestor("geometry") if node.parent is not None else None
         if g is None:
             return []
+        if node.kind == "geom.setsel":
+            return selection_names_before(node)
         return object_names_before(g, node)
 
     def physics_nodes(self):

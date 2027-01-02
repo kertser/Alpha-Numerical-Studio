@@ -5,7 +5,7 @@ from threading import Event
 import numpy as np
 import pytest
 
-from studio.core.dose import DoseRequest, DoseResult, analyse, weighted_distribution
+from studio.core.dose import DoseRequest, DoseResult, analyse, analyse_optical_frames, weighted_distribution
 from studio.core.optics import OpticalMesh
 from studio.core.particles import TraceResult, Trajectory
 from test_optics import optical_backend  # noqa: F401
@@ -66,6 +66,37 @@ def test_lagrangian_multiband_stationary_narrow_and_partial(tmp_path):
     report = json.loads((tmp_path / "rows.json").read_text())
     assert report["statistics"]["mean"] == pytest.approx(8.75)
     assert "lower_bound" in (tmp_path / "rows.csv").read_text()
+
+
+def test_archived_fields_vary_in_space_and_keep_paired_batch_uncertainty(tmp_path):
+    first, second = KnownField(), KnownField()
+    left = first.mesh.centers[:, 0] < .5
+    fluctuation = np.array([-.6, -.2, .2, .6])[:, None]
+    for optical, fluence, noise in ((first, np.where(left, 1., 3.), fluctuation),
+                                    (second, np.where(left, 3., 1.), -fluctuation / 3)):
+        optical.scores[:, 0, :, 0] = (fluence + noise) * optical.mesh.volumes
+        optical.scores[:, 1, :, 0] = 2 * optical.scores[:, 0, :, 0]
+    tracks = TraceResult([particle(1, [.2, .2, .2], [0, 1, 2]),
+                          particle(2, [.8, .8, .8], [0, 1, 2]),
+                          particle(3, [.2, .2], [.5, 1.5])], {})
+    report = analyse_optical_frames(iter((first, second)), (0., 1.), trajectories=tracks)
+    # The first two tracks integrate one half of the first field and one and
+    # a half of the second. The shared batch fluctuation cancels exactly.
+    np.testing.assert_allclose(report.batches[:, 0, :2], np.tile([5., 3.], (4, 1)))
+    np.testing.assert_allclose(report.history["exposure_J_m2"][:6, 0], [0, 2, 5, 0, 2, 3])
+    np.testing.assert_allclose(report.values(0)[1][:2], 0., atol=1e-12)
+    np.testing.assert_allclose(report.batches[:, 0, 2], 2.75 - fluctuation[:, 0] / 6)
+    np.testing.assert_allclose(report.batches[:, 1, :], 2 * report.batches[:, 0, :])
+    path = tmp_path / "archived-optical-frames.npz"
+    report.save(path)
+    reopened = DoseResult.load(path)
+    assert reopened.metadata["optical_times_s"] == [0., 1.]
+    np.testing.assert_array_equal(reopened.batches, report.batches)
+    second.wavelengths_nm = np.array([260., 320.])
+    with pytest.raises(ValueError, match="exact mesh, bands and independent batch count"):
+        analyse_optical_frames((first, second), (0., 1.), trajectories=tracks)
+    with pytest.raises(ValueError, match="increasing times"):
+        analyse_optical_frames((first, second), (0., 0.), trajectories=tracks)
 
 
 def test_weighted_distribution_and_explicit_excluded_bins():

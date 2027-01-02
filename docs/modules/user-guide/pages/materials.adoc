@@ -20,6 +20,12 @@ Edit a value directly in the table. Values are SI unless you write a unit: `+785
 .Copper in the Quick Start: thermal conductivity, density and heat capacity are required by Heat Transfer
 image::ROOT:screenshots/qs_3_material.png[Material Contents table,role=screenshot]
 
+== Orthotropic thermal conductivity in Workbench
+
+In the material editor, set *Thermal conductivity* to *Orthotropic*. Enter positive values in W/(m·K) along the component X and Y axes. In a 3D component, also enter the Z value. Use measured or documented directional data for the orientation of the solid in the model.
+
+Workbench passes the diagonal tensor to Elmer for Cartesian solid heat transfer. Results shows the native heat-flux vector. Isotropic conductivity remains available for fluids and axisymmetric heat studies. Switching the material between Isotropic and Orthotropic retains both sets of values in the project.
+
 == Properties as expressions
 
 Any property can be an expression of parameters, coordinates, time and the dependent variables. For example:

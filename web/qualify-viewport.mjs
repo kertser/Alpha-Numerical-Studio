@@ -642,14 +642,17 @@ try {
     await edit('Undo')
     await page.getByText('Historical view · rebuild to pick current entities').waitFor()
     check(report.builds.length === 3, 'Manual undo is historical until rebuild')
-    await edit('Undo')
+    await tag('dif1').waitFor({ state: 'detached' })
+    await tag('cyl1').waitFor()
+    await edit('Redo')
+    await tag('dif1').waitFor()
     await page.keyboard.press('F8')
     await built()
     const hole = last
     check(
       hole.entities.boundary.length === 7 &&
         Math.abs(hole.entities.domain[0].measure - (1 - Math.PI * 0.04)) < 1e-10,
-      'Verified through-hole after compensation',
+      'Redo restores the verified through-hole',
     )
     assert.equal(await page.locator('.treeShell[data-mode]').getAttribute('data-mode'), 'Composition')
     await page.locator('.modelRow small').filter({ hasText: 'Tool' }).waitFor()
@@ -765,7 +768,12 @@ try {
     await page.locator('.caption').filter({ hasText: 'Component 2 · active' }).waitFor()
     await close()
     check(sent === report.transfers, 'Activate and hide independent component layers without new transfers')
-    await page.mouse.click(...(await screen([2.05, 0.5, 0])))
+    const target = await screen([2.05, 0.5, 0])
+    const beforeHover = await canvas.boundingBox()
+    await page.mouse.move(...target)
+    await page.locator('.cadHint').waitFor()
+    assert.deepEqual(await canvas.boundingBox(), beforeHover, 'Hover must not move the selectable face')
+    await page.mouse.click(...target)
     await count(1)
     await page.locator('.modelRow[data-linked=true] [data-tag=blk2]').waitFor()
     await shot('picked')

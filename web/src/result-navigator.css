@@ -1,0 +1,92 @@
+.result-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  padding: var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+.result-switch button {
+  flex: 1 0 auto;
+}
+.result-switch button[aria-pressed=true] {
+  color: var(--heading);
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.result-slot {
+  min-height: 0;
+  overflow: auto;
+  flex: 1;
+}
+.result-navigator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--gap);
+  gap: var(--gap-sm);
+  overflow-wrap: anywhere;
+}
+.result-navigator :is(select, input) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+}
+.result-navigator summary,
+.result-navigator h3 {
+  color: var(--heading);
+  margin: 0;
+  font-size: var(--body);
+  font-weight: 600;
+  padding: var(--gap-sm);
+  cursor: pointer;
+}
+.result-navigator h3,
+.result-navigator button {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  text-align: start;
+  white-space: normal;
+  cursor: default;
+}
+.result-navigator details {
+  border-top: 1px solid var(--line);
+  padding-top: var(--gap-sm);
+}
+.result-navigator button {
+  width: 100%;
+  cursor: pointer;
+  padding: var(--gap-sm) var(--gap) var(--gap-sm) var(--space-3);
+}
+.result-navigator svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  color: var(--teal);
+}
+.result-navigator details {
+  margin: 0;
+}
+.result-navigator details button {
+  justify-content: flex-start;
+  padding-inline-start: 1.5rem;
+}
+.saved-plot-list {
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+.saved-plot-entry > span {
+  display: grid;
+  gap: .15rem;
+}
+.saved-plot-entry small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.analysis-pending {
+  background: var(--tint);
+  padding: var(--gap);
+  margin-bottom: var(--gap);
+}
+.analysis-pending p {
+  margin: 0;
+}

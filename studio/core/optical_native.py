@@ -32,6 +32,7 @@ class Config(ct.Structure):
 
 SURFACE_RECORD = 8  # specular, Lambertian, absorbed, coating front/back table, front cell, BRDF/BTDF table
 SURFACE_CHANNELS = 6  # incident, absorbed, left the model, transmitted low->high cell, high->low, entered
+HISTORY_COLUMNS = 7  # position, retained packet power, optical length, interaction, entity
 
 
 def library_path():
@@ -179,6 +180,10 @@ def _load(path):
             lib = ct.CDLL(str(path))
         for symbol in ("optical_run", "optical_phase_samples", "optical_abg_samples"):
             getattr(lib, symbol)
+        lib.optical_history_columns.argtypes = []
+        lib.optical_history_columns.restype = ct.c_int
+        if lib.optical_history_columns() != HISTORY_COLUMNS:
+            raise RuntimeError(f"Incompatible ray history format in {path}.")
         return lib
     except (OSError, AttributeError) as exc:
         raise RuntimeError(f"Cannot load or verify {path}: {exc}") from exc
@@ -255,7 +260,7 @@ def run(mesh, properties, surfaces, launch, cells, seeds, settings, histories=0,
     surface = np.zeros((b, len(mesh.faces), SURFACE_CHANNELS))
     balance = np.zeros((b, 6))
     events = np.zeros((b, 3), np.int64)
-    history = np.full((histories, settings.max_events + 1, 4), np.nan)
+    history = np.full((histories, settings.max_events + 1, HISTORY_COLUMNS), np.nan)
     grid_score = np.zeros((b, int(np.prod(grid_shape)), 5))
     n = len(launch) if path_depth else 1
     paths = np.zeros((n, max(1, int(path_depth))), np.int32)

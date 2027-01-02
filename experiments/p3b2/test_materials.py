@@ -51,8 +51,7 @@ def test_unverified_snapshot(model):
     properties = dict(rho="2684.5", k="2.8803", Cp="826")
     change = dict(kind="material", build=model.shape["build"], numbers=[1], custom=origin, fields=properties)
     with pytest.raises(Error, match="invalid-material-origin"):
-        model.edit("assign", **change)
-    origin["acknowledged"] = True
+        model.edit("assign", **dict(change, custom=dict(origin, citation=" ")))
     with pytest.raises(Error, match="invalid-material-origin"):
         model.edit("assign", **change, library="Copper")
     model.edit("assign", **change)

@@ -109,7 +109,7 @@ def bounded(text):
             and "__" not in text and text.count("^") <= 2 and not re.search(r"\b(?:and|or|not|if|else|True|False)\b", text), "unsupported-expression")
     outside = re.sub(r"\[[A-Za-zµ°0-9*/() ^-]+\]", "", text)
     require("^" not in outside and "[" not in outside and "]" not in outside
-            and not re.search(r"\^(?![123][)*/ \]])", text)
+            and not re.search(r"\^(?![1234][)*/ \]])", text)
             and not re.search(r"\b\w+\s*\(", outside), "unsupported-expression")
 
 

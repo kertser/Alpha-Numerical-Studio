@@ -18,7 +18,7 @@ def test_menu_entry(tmp_path, terminal):
     text = shortcut.read_text()
     assert 'review-studio.sh" "' in text and r'Busbar 10%% \\$literal' in text
     expected = 'true' if terminal or not shutil.which("zenity") else 'false'
-    assert "Terminal="+expected in text and "identity/studio.svg" in text
+    assert "Terminal="+expected in text and "studio/identity/studio.png" in text
     assert not project.exists()
     if shutil.which("desktop-file-validate"):
         subprocess.run(["desktop-file-validate", shortcut], check=True)

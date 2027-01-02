@@ -15,6 +15,7 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import Callable
 
+from .geometry import SHELL_PLANAR_SURFACES, shell_surface_kind
 from .model import NodeType, Prop, register
 
 SDIM3 = lambda p: p.get("__sdim", 3) == 3  # noqa: E731
@@ -90,7 +91,9 @@ def physics_choice(pid: str) -> PhysicsDef:
 
 
 def flow_title(node):
-    return "Laminar Flow" if node.get("turbulence_model", "laminar") == "laminar" else "Turbulent Flow"
+    if node.meta.get("foam_turbulence") or node.get("turbulence_model", "laminar") != "laminar":
+        return "Turbulent Flow"
+    return "Stokes Flow" if node.get("stokes") else "Laminar Flow"
 
 
 def matprop_props(keys, section="Model Inputs"):
@@ -106,8 +109,8 @@ def matprop_props(keys, section="Model Inputs"):
 
 
 def feature(kind, title, prefix, icon, level, section, fn=None, props=(), equation=None, default=False,
-            dims=(1, 2, 3), description=""):
-    register(NodeType(kind, title, prefix, icon, list(props), selection=level, selection_all=default,
+            dims=(1, 2, 3), description="", children=None):
+    register(NodeType(kind, title, prefix, icon, list(props), children=children, selection=level, selection_all=default,
                       selection_locked=default, deletable=not default, can_disable=not default,
                       equation=equation, dims=dims, description=description))
     FEATURES[kind] = Feature(kind, section, fn, level)
@@ -165,8 +168,28 @@ def vec_props(prefix, label, unit, section, defaults=("0", "0", "0"), names=("x"
 
 # =========================================================================== Heat Transfer
 def _ht_solid(n, ctx, d):
-    return {"Heat Conductivity": ctx.matval(n, "k", d), "Density": ctx.matval(n, "rho", d),
-            "Heat Capacity": ctx.matval(n, "Cp", d)}
+    from .materials import DIRECTIONAL_CONDUCTIVITY, conductivity_tensor, directional_conductivity
+    from .sif import SifError, SifValue, fmt_num
+
+    material = ctx.material_for(d) if n.get("k_src", "mat") == "mat" else None
+    if not directional_conductivity(material):
+        conductivity = {"Heat Conductivity": ctx.matval(n, "k", d)}
+    else:
+        if ctx.axi or n.kind != "ht.solid":
+            raise SifError("Directional heat conductivity requires a Cartesian solid heat-transfer domain.")
+        values = [ctx.matval(n, key, d) for key in DIRECTIONAL_CONDUCTIVITY[:ctx.sdim]]
+        if any(value.depends or not value.text.startswith("Real ") for value in values):
+            raise SifError("Directional heat conductivity must use constant values.")
+        diagonal = [float(value.text.removeprefix("Real ")) for value in values]
+        if not all(math.isfinite(k) and k > 0 for k in diagonal):
+            raise SifError("Directional heat conductivity must be positive along each axis.")
+        try:
+            tensor = conductivity_tensor(diagonal, material.meta.get("conductivity_orientation", {}))
+        except ValueError as exc:
+            raise SifError(str(exc)) from exc
+        matrix = " ".join(fmt_num(k) for k in tensor.ravel())
+        conductivity = {f"Heat Conductivity({ctx.sdim},{ctx.sdim})": SifValue("Real " + matrix)}
+    return {**conductivity, "Density": ctx.matval(n, "rho", d), "Heat Capacity": ctx.matval(n, "Cp", d)}
 
 
 def _ht_fluid(n, ctx, d):
@@ -231,6 +254,11 @@ feature("ht.radiation", "Surface-to-Ambient Radiation", "rad", "feature_boundary
         props=[Prop("eps", "Surface emissivity:", default="0.8", unit="1", section="Surface Emissivity", symbol="ε"),
                Prop("Tamb", "Ambient temperature:", default="293.15[K]", unit="K", section="Ambient", symbol="T_amb")],
         equation=r"$-\mathbf{n}\cdot\mathbf{q} = \varepsilon\sigma(T_{amb}^4 - T^4)$")
+feature("ht.enclosure", "Surface-to-Surface Radiation", "encrad", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"Radiation": "Diffuse Gray", "Emissivity": ctx.value(n.get("eps"))},
+        props=[Prop("eps", "Surface emissivity:", default="0.8", unit="1", section="Surface Emissivity", symbol="ε")],
+        description="Opaque diffuse-gray exchange on the complete boundary of one closed 3D enclosure. "
+                    "Adding this condition selects linear tetrahedra for Elmer view-factor calculation.")
 feature("ht.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc", None,
         equation=r"$-\mathbf{n}\cdot\mathbf{q} = 0$")
 
@@ -238,6 +266,19 @@ feature("ht.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc", 
 def _ht_solvers(ph, ctx):
     s = {"Equation": "Heat Equation", "Procedure": ("HeatSolve", "HeatSolver"), "Variable": "Temperature",
          "Stabilize": True, "Optimize Bandwidth": True}
+    mp = ctx.comp.child("multiphysics")
+    coupling = mp.child("mp.nitf") if mp and mp.enabled else None
+    joule = mp.child("mp.jh") if mp and mp.enabled else None
+    induction = mp.child("mp.ih") if mp and mp.enabled else None
+    electrochemical = mp.child("mp.ech") if mp and mp.enabled else None
+    if (coupling and coupling.enabled and coupling.meta.get("conjugate")
+            or joule and joule.enabled and ctx.sdim == 3 and len(ctx.geo.numbers["domain"]) > 1
+            or induction and induction.enabled
+            or electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")):
+        s["Calculate Loads"] = True
+    if any(node.enabled and node.kind == "ht.enclosure" for node in ph.children):
+        s.update({"Procedure": ("HeatSolveVec", "HeatSolver"), "Calculate Loads": True,
+                  "Radiosity Model": True, "Viewfactor Number Of Rays": 8})
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20), tol=1e-7)))
     flux = {"Equation": "Heat Flux Solver", "Procedure": ("FluxSolver", "FluxSolver"),
             "Calculate Flux": True, "Flux Variable": "Temperature", "Flux Coefficient": "Heat Conductivity",
@@ -257,7 +298,7 @@ define_physics(PhysicsDef(
     depvars={"T": ("Temperature", "Temperature", "K")},
     defaults=[("ht.solid", "domain"), ("ht.init", "domain"), ("ht.insulation", "boundary")],
     domain=["ht.solid", "ht.fluid", "ht.source", "ht.init"],
-    boundary=["ht.temperature", "ht.heatflux", "ht.radiation", "ht.insulation", "ht.symmetry"],
+    boundary=["ht.temperature", "ht.heatflux", "ht.radiation", "ht.enclosure", "ht.insulation", "ht.symmetry"],
     mat_props=["k", "rho", "Cp"], solvers=_ht_solvers, plots=_ht_plots,
     description="Heat transfer by conduction (and convection by a prescribed velocity). Elmer HeatSolver.",
     equation=r"$\rho C_p \frac{\partial T}{\partial t} + \rho C_p\mathbf{u}\cdot\nabla T + \nabla\cdot\mathbf{q} = Q,\quad \mathbf{q}=-k\nabla T$"))
@@ -286,7 +327,7 @@ def _solid_disp(n, ctx, d=None):
     out = {}
     for i, c in enumerate("xyz"[:ctx.sdim]):
         if n.get(f"on{c}", False):
-            out[f"Displacement {i + 1}"] = ctx.value(n.get(f"u{c}", "0"))
+            out[f"Displacement {i + 1}"] = ctx.structural_load(n.get(f"u{c}", "0"))
     return out
 
 
@@ -303,18 +344,26 @@ feature("solid.roller", "Roller", "rol", "feature_boundary", "boundary", "bc",
 feature("solid.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {"Normal-Tangential Displacement": True, "Displacement 1": 0.0},
         equation=r"$\mathbf{u}\cdot\mathbf{n} = 0$")
+feature("solid.stop", "Rigid Stop", "stop", "feature_boundary", "boundary", "bc", None,
+        props=[Prop("gap", "Initial clearance:", default="0", unit="m", section="Rigid Stop", symbol="g")],
+        description="A rigid plane limits outward travel of the selected exterior face. Tangential motion remains free.",
+        equation=r"$\mathbf{u}\cdot\mathbf{n}\le g$")
 
 
 def _solid_bload(n, ctx, d=None):
     t = n.get("type", "force")
     if t == "pressure":
-        return {"Normal Force": ctx.value(f"-({n.get('p', '0')})")}
+        return {"Normal Force": ctx.structural_load(f"-({n.get('p', '0')})")}
     if t == "total":   # total force spread uniformly over the selected boundaries
         area = ctx.selection_measure(n, "boundary")
         if not area > 0:
             raise ValueError(f"{n.label}: total force needs a boundary selection with nonzero area")
-        return {f"Force {i + 1}": ctx.value(f"({n.get('Ft' + c, '0')})/({area!r})") for i, c in enumerate("xyz"[:ctx.sdim])}
-    return {f"Force {i + 1}": ctx.value(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])}
+        load = {f"Force {i + 1}": ctx.structural_load(f"({n.get('Ft' + c, '0')})/({area!r})")
+                for i, c in enumerate("xyz"[:ctx.sdim])}
+        if n.parent.get("nlgeom") and ctx.step.kind == "study.stationary":
+            load["Pseudo-Traction"] = True
+        return load
+    return {f"Force {i + 1}": ctx.structural_load(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])}
 
 
 feature("solid.bload", "Boundary Load", "bndl", "feature_boundary", "boundary", "bc", _solid_bload,
@@ -335,13 +384,13 @@ feature("solid.spring", "Spring Foundation", "spf", "feature_boundary", "boundar
         props=[Prop("k", "Spring constant per unit area:", default="1e9", unit="N/m^3", section="Spring", symbol="k_A")],
         equation=r"$\mathbf{S}\cdot\mathbf{n} = -k_A\mathbf{u}$")
 feature("solid.bodyload", "Body Load", "bl", "feature_domain", "domain", "bodyforce",
-        lambda n, ctx, d: {f"Stress Bodyforce {i + 1}": ctx.value(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])},
+        lambda n, ctx, d: {f"Stress Bodyforce {i + 1}": ctx.structural_load(n.get(f"F{c}", "0")) for i, c in enumerate("xyz"[:ctx.sdim])},
         props=vec_props("F", "F_V", "N/m^3", "Force"), equation=r"$\mathbf{F}_V$")
 
 
 def _solid_gravity(n, ctx, d):
     rho = ctx.matnum(n, "rho", d, src_key="rho_src")
-    return {f"Stress Bodyforce {i + 1}": ctx.value(f"({rho})*({n.get('g' + c, '0')})") for i, c in enumerate("xyz"[:ctx.sdim])}
+    return {f"Stress Bodyforce {i + 1}": ctx.structural_load(f"({rho})*({n.get('g' + c, '0')})") for i, c in enumerate("xyz"[:ctx.sdim])}
 
 
 feature("solid.gravity", "Gravity", "grav", "feature_domain", "domain", "bodyforce", _solid_gravity,
@@ -354,8 +403,8 @@ def _solid_rotframe(n, ctx, d):
     rho = ctx.matnum(n, "rho", d, src_key="rho_src")
     om = n.get("omega", "0")
     x0, y0 = n.get("x0", "0"), n.get("y0", "0")
-    out = {"Stress Bodyforce 1": ctx.value(f"({rho})*({om})^2*(x-({x0}))"),
-           "Stress Bodyforce 2": ctx.value(f"({rho})*({om})^2*(y-({y0}))")}
+    out = {"Stress Bodyforce 1": ctx.structural_load(f"({rho})*({om})^2*(x-({x0}))"),
+           "Stress Bodyforce 2": ctx.structural_load(f"({rho})*({om})^2*(y-({y0}))")}
     if ctx.sdim == 3:
         out["Stress Bodyforce 3"] = 0.0
     return out
@@ -392,6 +441,50 @@ feature("solid.damp", "Damping", "dmp", "feature_domain", "domain", "material", 
                     "frequency ω has the damping ratio ζ = α_dM/(2ω) + β_dK ω/2.")
 
 
+def maxwell_materials(solid):
+    return tuple(node for node in solid.children if node.kind == "solid.maxwell" and node.enabled
+                 and node.meta.get("assignment"))
+
+
+feature("solid.maxwell", "Maxwell Viscoelasticity", "maxwell", "feature_domain", "domain", "material",
+        lambda n, ctx, d: {"Maxwell Material": True, "Viscosity": ctx.value(n.get("eta"))},
+        props=[Prop("eta", "Viscosity:", default="200[kPa*s]", unit="Pa*s", section="Viscoelasticity", symbol="η")],
+        description="Small-strain Maxwell relaxation in a time-dependent study. The relaxation time is η/G.")
+
+
+def plastic_materials(solid):
+    return tuple(node for node in solid.children if node.kind == "solid.plastic" and node.enabled
+                 and node.meta.get("assignment"))
+
+
+def _plastic_law(node, ctx, domain):
+    from .sif import SifValue, fmt_num
+
+    elastic = node.parent.child("solid.lemm")
+    young = _real_const(ctx, ctx._mat_expr(elastic, "E", domain), "Young's modulus")
+    poisson = _real_const(ctx, ctx._mat_expr(elastic, "nu", domain), "Poisson ratio")
+    yield_stress = _real_const(ctx, node.get("yield_stress"), "Initial yield stress")
+    modulus = _real_const(ctx, node.get("hardening"), "Plastic hardening modulus")
+    limit = _real_const(ctx, node.get("end_plastic_strain"), "End of hardening curve")
+    constants = [poisson, yield_stress/young, yield_stress]
+    if modulus > 0:
+        final_stress = yield_stress + modulus*limit
+        constants.extend([limit + final_stress/young, final_stress])
+    return {"UMAT Subroutine": SifValue('File "UMATLib" "plastic"'),
+            "Number of Material Constants": len(constants), "Number of State Variables": 8,
+            f"Material Constants({len(constants)})": SifValue("Real " + " ".join(map(fmt_num, constants)))}
+
+
+feature("solid.plastic", "J2 Plasticity", "plastic", "feature_domain", "domain", "material",
+        _plastic_law, props=[
+            Prop("yield_stress", "Initial yield stress:", default="250[MPa]", unit="Pa", section="Plasticity", symbol="σᵧ"),
+            Prop("hardening", "Plastic hardening modulus:", default="0[Pa]", unit="Pa", section="Plasticity", symbol="H"),
+            Prop("end_plastic_strain", "Plastic strain at end of hardening:", default="0.02", unit="1", section="Plasticity"),
+        ],
+        description="Small-strain von Mises plasticity with isotropic hardening. Above the last hardening "
+                    "point the yield stress is constant.")
+
+
 def _solid_solvers(ph, ctx):
     s = {"Equation": "Linear Elasticity", "Procedure": ("StressSolve", "StressSolver"),
          "Variable": f"-dofs {ctx.sdim} Displacement", "Calculate Stresses": True, "Displace Mesh": False}
@@ -399,12 +492,11 @@ def _solid_solvers(ph, ctx):
         ctx.equation_extra["Plane Stress"] = True
     if ph.get("nlgeom", False):
         if ctx.step.kind == "study.stationary":
-            # finite deformation: Elmer's ElasticSolve with Large Deflection (Green-Lagrange strain, Saint
-            # Venant-Kirchhoff material), Newton iterations on the consistent tangent.  Only pressure loads
-            # follow the deforming surface (Elmer's Normal Force); force loads keep their direction. Ramp the loads
-            # with a Parametric Sweep (continuation).
+            # Pressure follows the deforming surface. Applied traction keeps its original direction.
             s["Procedure"] = ("ElasticSolve", "ElasticSolver")
             s["Large Deflection"] = True
+            if ph.get("finite_material") == "neo-hookean":
+                s["Neo-Hookean Material"] = True
             s.update(ctx.solver_settings(ph, nonlin(maxit=30, tol=1e-9, newton_after=0)))
         else:
             msg = (f"{ph.label}: geometric nonlinearity applies to Stationary steps only; "
@@ -414,7 +506,28 @@ def _solid_solvers(ph, ctx):
             s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     else:
         s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
-    if ctx.step.kind == "study.time":
+    if ctx.step.kind == "study.stationary" and not any(
+            n.enabled and n.kind in ("solid.roller", "solid.symmetry") for n in ph.children):
+        s["Calculate Loads"] = True
+    if ctx.step.kind == "study.stationary" and any(n.kind == "solid.stop" and n.enabled and n.meta.get("assignment")
+                                                 for n in ph.children):
+        s.update({"Apply Limiter": True, "Calculate Loads": True,
+                  **ctx.solver_settings(ph, nonlin(maxit=30, tol=1e-9))})
+    if ctx.step.kind == "study.time" and maxwell_materials(ph):
+        # The ordinary VTU stress projector reports the elastic trial stress.
+        # Keep the assembled mechanical reactions and omit that projection.
+        s.update({"Timestepping Method": "BDF", "BDF Order": 1, "Time Derivative Order": 1,
+                  "Calculate Loads": True, "Calculate Stresses": False})
+    elif ctx.step.kind == "study.time" and plastic_materials(ph):
+        s.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
+                  "Timestepping Method": "Bossak", "Calculate Loads": True, "Output State Variables": True,
+                  "Nonlinear System Linesearch": True,
+                  **ctx.solver_settings(ph, nonlin(maxit=20, tol=1e-8, newton_after=0))})
+        if ctx.axi:
+            # Use the invariants stored by the UMAT. The nodal tensor export
+            # has exchanged axial and hoop components in Elmer 26.2.
+            s["Calculate Stresses"] = False
+    elif ctx.step.kind == "study.time":
         # second order in time: Elmer's Bossak scheme (its default for such systems, alpha = -0.05)
         s["Timestepping Method"] = "Bossak"
     elif ctx.step.kind == "study.freq":
@@ -450,8 +563,8 @@ define_physics(PhysicsDef(
              "v": ("Displacement 2", "Displacement field, y component", "m"),
              "w": ("Displacement 3", "Displacement field, z component", "m")},
     defaults=[("solid.lemm", "domain"), ("solid.init", "domain"), ("solid.free", "boundary")],
-    domain=["solid.lemm", "solid.damp", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
-    boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.bload", "solid.spring", "solid.free"],
+    domain=["solid.lemm", "solid.damp", "solid.maxwell", "solid.plastic", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
+    boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.stop", "solid.bload", "solid.spring", "solid.free"],
     mat_props=["E", "nu", "rho"], solvers=_solid_solvers, plots=_solid_plots,
     description="Linear elastic stress analysis: stationary, transient (Bossak), eigenfrequencies and frequency "
                 "response with Rayleigh damping. Elmer StressSolver.",
@@ -460,9 +573,211 @@ define_physics(PhysicsDef(
                       choices=[("strain", "Plane strain"), ("stress", "Plane stress")], section="2D Approximation",
                       visible=lambda p: p.get("__sdim", 3) == 2 and not p.get("__axi", False)),
                  Prop("nlgeom", "Include geometric nonlinearity", "bool", False, section="Geometric Nonlinearity",
-                      tip="Finite deformation (Green-Lagrange strain, Saint Venant-Kirchhoff material) in Stationary "
-                          "steps, solved by Newton iteration. Pressure loads follow the deformed surface. Ramp the "
-                          "loads with a parameter and a Parametric Sweep for large deformations")])
+                      tip="Use finite deformation in Stationary steps. Pressure loads follow the deformed surface."),
+                 Prop("finite_material", "Finite elastic material:", "choice", "saint-venant-kirchhoff",
+                      choices=[("saint-venant-kirchhoff", "Saint Venant–Kirchhoff"),
+                               ("neo-hookean", "Compressible neo-Hookean")], section="Geometric Nonlinearity",
+                      visible=lambda p: p.get("nlgeom", False) and
+                          (p.get("__sdim", 3) != 2 or p.get("__axi", False) or p.get("plane") != "stress"))])
+
+
+# =========================================================================== Beam (Timoshenko)
+def _beam_section(n, ctx, d):
+    import numpy as np
+
+    from . import units
+    from .sif import SifValue, fmt_num
+
+    youngs = ctx.matnum(n, "E", d)
+    poisson = ctx.matnum(n, "nu", d)
+    orientation = n.parent.child("beam.section")
+    reference = np.array([float(units.evaluate(orientation.get("n"+axis), ctx.params)) for axis in "xyz"])
+    first, second = (ctx.geo.bbox_of["boundary"][end][:3] for end in ctx.geo.adj_down["domain"][d])
+    tangent = np.subtract(second, first)
+    tangent /= np.linalg.norm(tangent)
+    primary = reference - np.dot(reference, tangent)*tangent
+    primary = SifValue("Real " + " ".join(fmt_num(x) for x in primary/np.linalg.norm(primary)))
+    return {"Youngs Modulus": ctx.value(youngs), "Shear Modulus": ctx.value(f"({youngs})/(2*(1+({poisson})))"),
+            "Density": ctx.matval(n, "rho", d), "Principal Direction 2(3)": primary,
+            "Shear Correction Factor": ctx.value(n.get("kappa")),
+            "Cross Section Area": ctx.value(n.get("A")), "Second Moment of Area 2": ctx.value(n.get("I2")),
+            "Second Moment of Area 3": ctx.value(n.get("I3")), "Torsional Constant": ctx.value(n.get("J"))}
+
+
+def _beam_tip(n, ctx, d=None):
+    return {f"{variable} {i} Load": ctx.value(n.get(prefix+axis)) for variable, prefix in (("U", "F"), ("Theta", "M"))
+            for i, axis in enumerate("xyz", 1)}
+
+
+def _beam_line_load(n, ctx, d):
+    return {f"Body Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)}
+
+
+def _beam_solvers(ph, ctx):
+    s = {"Equation": "Beam equations", "Procedure": ("BeamSolver3D", "TimoshenkoSolver"),
+         "Displace Mesh": False, "Calculate Loads": ctx.step.kind == "study.stationary"}
+    s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
+    if ctx.step.kind == "study.freq":
+        for key in [key for key in s if key.startswith(("Linear System", "BiCGstabl"))]:
+            del s[key]
+        s.update({"Harmonic Analysis": True, "Optimize Bandwidth": False, **linsys("direct", "UMFPack")})
+    elif ctx.step.kind == "study.time":
+        s["Timestepping Method"] = "Bossak"
+    return [s]
+
+
+BEAM_SECTION_SHAPE = [
+    Prop("A", "Cross section area:", default="100[mm^2]", unit="m^2", section="Section"),
+    Prop("I2", "Second moment about axis 2:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+    Prop("I3", "Second moment about axis 3:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+    Prop("J", "Torsional constant:", default="1406[mm^4]", unit="m^4", section="Section"),
+    Prop("kappa", "Shear correction factor:", default="1", unit="1", section="Section"),
+]
+feature("beam.section", "Elastic Beam Section", "section", "feature_domain", "domain", "material", _beam_section, default=True,
+        props=[*BEAM_SECTION_SHAPE,
+               *(Prop("n"+axis, "Axis 2 reference · "+axis.upper()+":", default="1" if axis == "y" else "0",
+                       unit="1", section="Section orientation") for axis in "xyz")],
+        description="Use the projection of the axis 2 reference onto the cross-section plane.")
+feature("beam.segment_section", "Beam Segment Section", "segsec", "feature_domain", "domain", "material", _beam_section,
+        props=BEAM_SECTION_SHAPE,
+        description="Set section properties on selected beam segments using the axes from Elastic Beam Section.")
+feature("beam.line_load", "Distributed Line Load", "bll", "feature_domain", "domain", "bodyforce", _beam_line_load,
+        props=[Prop("q"+axis, "Load per length · "+axis.upper()+":", default="0", unit="N/m", section="Line load")
+               for axis in "xyz"],
+        description="Apply a force per unit length in global coordinates to the selected beam segments.")
+feature("beam.fixed", "Fixed End", "fix", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "Theta") for i in (1, 2, 3)})
+feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "boundary", "bc", _beam_tip,
+        props=[Prop(prefix+axis, title+" "+axis.upper()+":", default="0", unit=unit, section=title)
+               for prefix, title, unit in (("F", "Force", "N"), ("M", "Moment", "N*m")) for axis in "xyz"],
+        description="Forces and moments are entered in global coordinates at a beam endpoint.")
+
+define_physics(PhysicsDef(
+    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary", "time", "freq", "eigen"),
+    order="1", orders=("1",), depvars={},
+    defaults=[("beam.section", "domain")], domain=["beam.section", "beam.segment_section", "beam.line_load"],
+    boundary=["beam.fixed", "beam.tip"],
+    mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],
+    description="Timoshenko model of a straight beam with segment sections and global point or line loads."))
+
+
+# =========================================================================== Shells (Reissner–Naghdi)
+def _shell_section(n, ctx, d):
+    return {"Youngs Modulus": ctx.matval(n, "E", d), "Poisson Ratio": ctx.matval(n, "nu", d),
+            "Density": ctx.matval(n, "rho", d), "Shell Thickness": ctx.value(n.get("h"))}
+
+
+def _shell_symmetry(n, ctx, d=None):
+    axis = "xyz".index(n.get("axis")) + 1
+    if shell_buckling(ctx.step):
+        return {f"U {axis}": 0., **{f"Theta {i}": 0. for i in (1, 2, 3) if i != axis}}
+    return {f"U {axis}": 0., f"DNU {axis}": 0.}
+
+
+def shell_buckling(step):
+    return step.kind == "study.eigen" and step.get("analysis") == "buckling"
+
+
+def _shell_clamped(n, ctx, d=None):
+    rotation = "Theta" if shell_buckling(ctx.step) else "DNU"
+    return {f"{variable} {i}": 0. for variable in ("U", rotation) for i in (1, 2, 3)}
+
+
+def _shell_diaphragm(n, ctx, d=None):
+    return {f"U {i}": 0. for i in range(1, 4 if n.get("type") == "fixed" else 3)}
+
+
+def cylinder_buckling_issues(shell, edge_axes, selection, value):
+    explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
+    unsupported = set(n.kind for n in explicit) - {"shell.symmetry", "shell.diaphragm", "shell.edge_load"}
+    if unsupported:
+        yield "Use side symmetry, end diaphragms and an axial edge load.", "shell-buckling-scope", shell, None
+    sides = [n for n in explicit if n.kind == "shell.symmetry"]
+    if sorted(n.get("axis") for n in sides) != ["x", "y"] or any(
+        [edge_axes.get(b) for b in selection(n)] != ["xyz".index(n.get("axis"))] for n in sides
+    ):
+        yield "Set X and Y symmetry on the two straight sides.", "shell-cylinder-sides", shell, None
+    ends = {b for b, axis in edge_axes.items() if axis == 2}
+    supports = [n for n in explicit if n.kind == "shell.diaphragm"]
+    supported = [b for n in supports for b in selection(n)]
+    fixed = {b for n in supports if n.get("type") == "fixed" for b in selection(n)}
+    if len(ends) != 2 or len(supported) != 2 or set(supported) != ends or len(fixed) != 1:
+        yield ("Add diaphragms to both ends and fix axial displacement at one end.",
+               "shell-cylinder-diaphragms", shell, None)
+    loads = [n for n in explicit if n.kind == "shell.edge_load"]
+    if len(loads) != 1 or not value(loads[0], "qz"):
+        yield "Apply one nonzero axial Shell Edge Load.", "shell-buckling-load", shell, None
+    for node in loads:
+        if set(selection(node)) != ends - fixed or len(selection(node)) != 1:
+            yield ("Apply the load to the diaphragm that is free axially.",
+                   "shell-cylinder-load-end", node, "selection")
+        for key in ("qx", "qy"):
+            if value(node, key):
+                yield "Set the transverse force to zero.", "shell-buckling-plane", node, key
+
+
+def _shell_edge_load(n, ctx, d=None):
+    keyword = "Force" if shell_buckling(ctx.step) else "Resultant Force"
+    return {f"{keyword} {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)}
+
+
+def _shell_solvers(ph, ctx):
+    configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
+    surface = shell_surface_kind(ctx.comp.child("geometry"))
+    if ctx.step.kind != "study.stationary" or surface in SHELL_PLANAR_SURFACES:
+        configuration["Large Deflection"] = False
+    configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
+    if shell_buckling(ctx.step):
+        configuration.update({"Procedure": ("FacetShellSolve", "ShellSolver"),
+                              "Variable": "Shell State[U:3 Theta:3]", "Variable DOFs": 6,
+                              "Stability Analysis": True})
+    if ctx.step.kind in ("study.freq", "study.time"):
+        for key in [key for key in configuration if key.startswith(("Linear System", "BiCGstabl"))]:
+            del configuration[key]
+        configuration.update({**linsys("direct", "UMFPack"), "Skip Compute Nonlinear Change": False,
+                              "Nonlinear System Convergence Measure": "linear system residual"})
+        if ctx.step.kind == "study.freq":
+            configuration.update({"Harmonic Analysis": True, "Optimize Bandwidth": False})
+        else:
+            configuration["Timestepping Method"] = "Bossak"
+    return [configuration]
+
+
+SHELL_THICKNESS = Prop("h", "Shell thickness:", default="2.5[mm]", unit="m", section="Section")
+feature("shell.section", "Elastic Shell Section", "shsec", "feature_domain", "domain", "material", _shell_section,
+        default=True, props=[SHELL_THICKNESS])
+feature("shell.local_section", "Local Shell Section", "shlocsec", "feature_domain", "domain", "material", _shell_section,
+        props=[SHELL_THICKNESS], description="Set thickness on selected flat shell domains.")
+feature("shell.clamped", "Clamped Shell Edge", "shfix", "feature_boundary", "boundary", "bc",
+        _shell_clamped)
+feature("shell.simple", "Simply Supported Shell Edge", "shpin", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"U 3": 0.},
+        props=[Prop("type", "In-plane displacement:", "choice", "slip",
+                    choices=[("slip", "Free in-plane"), ("normal", "Restrain in-plane normal")], section="Support")],
+        description="Hard simple support on a Cartesian edge of a flat shell. Transverse displacement and tangential director change are fixed.")
+feature("shell.symmetry", "Shell Symmetry", "shsym", "feature_boundary", "boundary", "bc", _shell_symmetry,
+        props=[Prop("axis", "Normal axis:", "choice", "x", choices=[(a, a.upper()) for a in "xyz"], section="Symmetry")])
+feature("shell.diaphragm", "Shell End Diaphragm", "shdia", "feature_boundary", "boundary", "bc",
+        _shell_diaphragm, props=[Prop("type", "Axial displacement:", "choice", "free",
+                                    choices=[("free", "Free axially"), ("fixed", "Fixed axially")], section="Support")],
+        description="Restrain transverse displacement at a cylindrical end arc. Shell rotations are free.")
+feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", "bodyforce",
+        lambda n, ctx, d: {"Normal Pressure": ctx.value(n.get("p"))},
+        props=[Prop("p", "Normal pressure:", default="30[kPa]", unit="Pa", section="Load")],
+        description="Positive pressure follows the mid-surface normal. The XY rectangle uses global +Z.")
+feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "boundary", "bc",
+        _shell_edge_load,
+        props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
+               for axis in "xyz"],
+        description="Force per unit edge length in global XYZ. For cylindrical buckling use axial force on the free end diaphragm.")
+
+define_physics(PhysicsDef(
+    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
+    order="1", orders=("1",), depvars={},
+    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.local_section", "shell.pressure"],
+    boundary=["shell.symmetry", "shell.clamped", "shell.simple", "shell.diaphragm", "shell.edge_load"],
+    mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
+    description="Isotropic shell under normal pressure or unloaded eigenfrequency on a flat surface or quarter-cylinder."))
 
 
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)
@@ -661,6 +976,9 @@ feature("ec.ncd", "Normal Current Density", "ncd", "feature_boundary", "boundary
 def _ec_solvers(ph, ctx):
     s = {"Equation": "Static Current", "Procedure": ("StatCurrentSolve", "StatCurrentSolver"), "Variable": "Potential",
          "Variable DOFs": 1, "Calculate Volume Current": True, "Calculate Joule Heating": True}
+    if ctx.axi:
+        # Elmer's scalar assembly uses full-revolution weights in the bulk and at Neumann boundaries.
+        s["Vector Assembly"] = False
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     return [s]
 
@@ -688,7 +1006,7 @@ F_CONST, R_CONST = 96485.33212, 8.314462618
 CD_KINETICS = [("primary", "Primary condition (thermodynamic equilibrium)"), ("bv", "Butler-Volmer"),
                ("linear", "Linearized Butler-Volmer"), ("tafel_a", "Anodic Tafel equation"),
                ("tafel_c", "Cathodic Tafel equation"), ("lim", "Butler-Volmer with limiting current"),
-               ("expr", "User defined i(eta)")]
+               ("bv_conc", "Concentration-dependent Butler–Volmer"), ("expr", "User defined i(eta)")]
 
 
 def cd_kinetics(n):
@@ -699,6 +1017,9 @@ def cd_kinetics(n):
     ea, ec = f"exp({aa}*{f}*eta)", f"exp(-{ac}*{f}*eta)"
     if k == "bv":
         return f"{i0}*({ea}-{ec})", f"{i0}*({aa}*{f}*{ea}+{ac}*{f}*{ec})"
+    if k == "bv_conc":
+        co, cr = f"({n.get('CO', '1')})", f"({n.get('CR', '1')})"
+        return f"{i0}*({co}*{ea}-{cr}*{ec})", f"{i0}*({co}*{aa}*{f}*{ea}+{cr}*{ac}*{f}*{ec})"
     if k == "linear":
         return f"{i0}*({aa}+{ac})*{f}*eta", f"{i0}*({aa}+{ac})*{f}"
     if k == "tafel_a":
@@ -730,20 +1051,97 @@ def sub_eta(expr: str, by: str) -> str:
 def cd_phis(n):
     """The electrode's potential: the given one, or under current control the parameter phis_<tag> that the study
     adjusts until the electrode's total current is the requested one."""
-    return f"phis_{n.tag}" if n.get("control", "potential") == "current" else n.get("phis", "0[V]")
+    return f"phis_{n.tag}" if n.get("control", "potential") in ("current", "avg_current") else n.get("phis", "0[V]")
 
 
 def cd_eta(n):
     return f"(({cd_phis(n)})-({n.get('Eeq', '0[V]')})-phil)"
 
 
+def cd_er_children(es_node):
+    """Enabled competing Electrode Reaction (cd.er) subnodes of an Electrode Surface."""
+    return [c for c in es_node.children if c.kind == "cd.er" and c.enabled]
+
+
+def cd_es_total_kinetics(n):
+    """Total (i_tot(eta0), di_tot/deta0) of an Electrode Surface and its enabled cd.er subnodes, expressed in
+    the primary reaction's overpotential `eta` = phis - Eeq_0 - phil."""
+    i0_expr, di0_expr = cd_kinetics(n)
+    subs = cd_er_children(n)
+    if not subs:
+        return i0_expr, di0_expr
+    eeq0 = f"({n.get('Eeq', '0[V]')})"
+    is_list, dis_list = [f"({i0_expr})"], [f"({di0_expr})"]
+    for r in subs:
+        ir, dir_ = cd_kinetics(r)
+        shift = f"(eta-({r.get('Eeq', '0[V]')})+({eeq0}))"
+        is_list.append(f"({sub_eta(ir, shift)})")
+        dis_list.append(f"({sub_eta(dir_, shift)})")
+    return "(" + "+".join(is_list) + ")", "(" + "+".join(dis_list) + ")"
+
+
+def cd_ech_active(model) -> bool:
+    """True when an Electrochemical Heating multiphysics coupling (mp.ech) is enabled alongside cd and ht."""
+    comp = model.component
+    if comp is None:
+        return False
+    mp = comp.child("multiphysics")
+    if mp is None or not mp.enabled:
+        return False
+    has_cd = any(c.kind == "physics.cd" and c.enabled for c in comp.children)
+    has_ht = any(c.kind == "physics.ht" and c.enabled for c in comp.children)
+    return has_cd and has_ht and any(c.kind == "mp.ech" and c.enabled for c in mp.children)
+
+
+def cd_es_heat(n) -> str | None:
+    """Irreversible activation overpotential boundary heat flux q_s = sum_k i_k(eta_k) * eta_k (W/m^2) on an
+    external or internal electrode surface, or None for a primary electrode at equilibrium."""
+    ph = n.parent
+    if ph is None or ph.get("dist", "secondary") == "primary" or n.get("kin", "bv") == "primary":
+        return None
+    i0, _di0 = cd_kinetics(n)
+    eta0 = f"(phis-({n.get('Eeq', '0[V]')})-phil)" if n.kind == "cd.ies" else cd_eta(n)
+    terms = [f"(({sub_eta(i0, eta0)})*({eta0}))"]
+    for r in cd_er_children(n):
+        ir, _dir = cd_kinetics(r)
+        etar = f"(({cd_phis(n)})-({r.get('Eeq', '0[V]')})-phil)"
+        terms.append(f"(({sub_eta(ir, etar)})*({etar}))")
+    return "(" + "+".join(terms) + ")"
+
+
+def _cd_has_electrode(ph) -> bool:
+    """True when the Current Distribution interface has an enabled solid-phase Electrode domain."""
+    return ph is not None and any(f.enabled and f.kind == "cd.electrode" for f in ph.children)
+
+
+def _cd_elec_backend(ph) -> str:
+    """Elmer solver backend for the solid-phase Electrode potential `phis`: ModelPDE (Newton-Robin on internal
+    interfaces) when `phil` uses HeatSolve, else StatCurrentSolve (Neumann flux) when `phil` uses ModelPDE."""
+    return "statcurrent" if _cd_backend(ph) == "modelpde" else "modelpde"
+
+
+def _cd_electrode_domains(ph, ctx) -> set[int]:
+    """Domain numbers claimed by enabled solid-phase Electrode features of *ph*."""
+    from .sif import _entities
+    pdoms = set(_entities(ctx, ph, "domain"))
+    out: set[int] = set()
+    for f in ph.children:
+        if f.enabled and f.kind == "cd.electrode":
+            out.update(_entities(ctx, f, "domain", pdoms))
+    return out
+
+
 def _cd_backend(ph, ctx=None):
     b = ph.get("backend", "auto")
     if b != "auto":
         return b
-    robin = any(f.enabled and f.kind == "cd.es" and f.get("kin", "bv") != "primary" for f in ph.children)
+    robin = any(f.enabled and f.kind in ("cd.es", "cd.ies") and (
+        f.get("kin", "bv") != "primary" or bool(f.get("film_on")) or bool(cd_er_children(f))
+    ) for f in ph.children)
     if ph.get("dist", "secondary") == "primary":
-        robin = False
+        robin = any(f.enabled and f.kind in ("cd.es", "cd.ies") and bool(f.get("film_on")) for f in ph.children)
+    if _cd_has_electrode(ph):
+        robin = True
     if not robin:
         return "statcurrent"
     comp = ph.ancestor("component")
@@ -758,10 +1156,35 @@ def _cd_cond_key(ph):
 
 def _cd_elyte(n, ctx, d):
     ph = n.parent
+    if d in _cd_electrode_domains(ph, ctx):
+        return {}
     out = {_cd_cond_key(ph): ctx.matval(n, "sigma", d)}
+    if _cd_backend(ph) == "modelpde" and ctx.axi:
+        # ModelPDE integrates the section without a radial weight. Keep a
+        # separate physical conductivity for projection of current density.
+        out["Electric Conductivity"] = out["Diffusion Coefficient"]
+        out["Diffusion Coefficient"] = _pde_weighted(ctx, ctx.matnum(n, "sigma", d))
     if _cd_backend(ph) == "heat":
         out.update({"Density": 1.0, "Heat Capacity": 1.0})
     return out
+
+
+def _cd_electrode(n, ctx, d):
+    ph = n.parent
+    value = ctx.matval(n, "sigma", d)
+    if _cd_elec_backend(ph) == "statcurrent":
+        return {"Electric Conductivity": value}
+    if ctx.axi:
+        return {"Electric Conductivity": value,
+                "Diffusion Coefficient": _pde_weighted(ctx, ctx.matnum(n, "sigma", d))}
+    return {"Diffusion Coefficient": value}
+
+
+def _cd_init(n, ctx, d):
+    ph = n.parent
+    if d in _cd_electrode_domains(ph, ctx):
+        return {"phis": ctx.value(n.get("phis0", "0"))}
+    return {"phil": ctx.value(n.get("phil0", "0"))}
 
 
 def _cd_eq(n, ctx, d):
@@ -776,14 +1199,22 @@ feature("cd.elyte", "Electrolyte", "ice", "feature_domain", "domain", "material"
         props=matprop_props(["sigma"], "Electrolyte Charge Conservation"),
         equation=r"$\nabla\cdot\mathbf{i}_l = Q_l,\quad \mathbf{i}_l = -\sigma_l\nabla\phi_l$")
 FEATURES["cd.elyte.eq"] = Feature("cd.elyte", "equation", _cd_eq)
+feature("cd.electrode", "Electrode", "el", "feature_domain", "domain", "material", _cd_electrode,
+        props=matprop_props(["sigma"], "Electrode Charge Conservation"),
+        description="Solid-phase conducting electrode domain (workpiece or counter electrode): solves for the "
+                    "electrode potential phi_s with ohmic drop inside the metal.",
+        equation=r"$\nabla\cdot\mathbf{i}_s = 0,\quad \mathbf{i}_s = -\sigma_s\nabla\phi_s$")
 feature("cd.init", "Initial Values", "init", "initial_values", "domain", "ic",
-        lambda n, ctx, d: {"phil": ctx.value(n.get("phil0", "0"))}, default=True,
-        props=[Prop("phil0", "Electrolyte potential:", default="0", unit="V", section="Initial Values", symbol="φ_l")])
+        _cd_init, default=True,
+        props=[Prop("phil0", "Electrolyte potential:", default="0", unit="V", section="Initial Values", symbol="φ_l"),
+               Prop("phis0", "Electric potential (electrode domain):", default="0", unit="V", section="Initial Values",
+                    symbol="φ_s")])
 
 
 def _cd_source(n, ctx, d):
     key = {"statcurrent": "Current Source", "heat": "Heat Source", "modelpde": "Field Source"}[_cd_backend(n.parent)]
-    return {key: ctx.value(n.get("Ql", "0"))}      # HeatSolve scales the source by Density = 1
+    value = n.get("Ql", "0")
+    return {key: _pde_weighted(ctx, value) if key == "Field Source" else ctx.value(value)}      # HeatSolve scales the source by Density = 1
 
 
 feature("cd.source", "Current Source", "src", "feature_domain", "domain", "bodyforce", _cd_source,
@@ -801,7 +1232,8 @@ feature("cd.pot", "Electrolyte Potential", "pot", "feature_boundary", "boundary"
 
 def _cd_ncd(n, ctx, d=None):
     key = {"statcurrent": "Current Density", "heat": "Heat Flux", "modelpde": "Field Flux"}[_cd_backend(n.parent)]
-    out = {key: ctx.value(n.get("in", "0"))}
+    value = n.get("in", "0")
+    out = {key: _pde_weighted(ctx, value) if key == "Field Flux" else ctx.value(value)}
     if key == "Current Density":
         out["Current Density BC"] = True
     return out
@@ -814,27 +1246,77 @@ feature("cd.ncd", "Electrolyte Current Density", "ecd", "feature_boundary", "bou
 
 
 def _cd_es(n, ctx, d=None):
+    from . import units
     ph = n.parent
     back = _cd_backend(ph)
     kin = "primary" if ph.get("dist", "secondary") == "primary" else n.get("kin", "bv")
-    if kin == "primary":
+    film_on = bool(n.get("film_on"))
+    rfilm = str(n.get("Rfilm", "0[ohm*m^2]") or "0").strip()
+    if kin == "primary" and not film_on:
         return {"phil": ctx.value(f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")}
     if back == "statcurrent":
         from .sif import SifError
-        raise SifError(f"{n.label}: electrode kinetics need the HeatSolve or ModelPDE back end")
-    i, di = cd_kinetics(n)
+        raise SifError(f"{n.label}: electrode kinetics or film resistance need the HeatSolve or ModelPDE back end")
+    keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
+
+    def robin(h, ext):
+        coefficient = _pde_weighted(ctx, h) if back == "modelpde" else ctx.value(h)
+        return {keys[0]: coefficient, keys[1]: ctx.value(ext)}
+
+    if kin == "primary" and film_on:
+        return robin(f"1/({rfilm})", f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})")
+    i, di = cd_es_total_kinetics(n)
     eta = cd_eta(n)
+    if kin == "linear" and not cd_er_children(n):
+        h0 = sub_eta(di, eta)
+        h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
+        ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
+        return robin(h, ext)
+    if film_on:
+        fn_name = f"_rfilm_{n.tag}"
+        g_expr = ctx._inline_funcs(ctx._expand(i))
+        extra_syms = [s for s in sorted(units.free_symbols(sub_eta(g_expr, "__u__")))
+                      if s not in ctx.params and s not in units.CONSTANTS and s != "__u__" and s in ctx.fields]
+        fmap = {"__u__": "__u__"}
+        arg_names = ["_eta", "_Rf"]
+        for idx, sym in enumerate(extra_syms):
+            aname = f"_a{idx}"
+            fmap[sym] = aname
+            arg_names.append(aname)
+        _vars_g, matc_g = units.to_matc(sub_eta(g_expr, "__u__"), ctx.params, fmap)
+        if len(_vars_g) == 1:
+            matc_g_sub = re.sub(r"\btx\b", _vars_g[0], matc_g)
+        else:
+            matc_g_sub = re.sub(r"\btx\((\d+)\)", lambda m: _vars_g[int(m.group(1))], matc_g)
+        matc_g_sub = matc_g_sub.replace("__u__", "_u")
+        args_sig = ", ".join(arg_names)
+        matc_fn = (
+            f"$ function {fn_name}({args_sig}) {{ "
+            f"_lo = _eta - 0.1; _hi = _eta + 0.1; _st = 0.2; _j = 0; "
+            f"_u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_flo > 0) * (_j < 12)) {{ _lo = _lo - _st; _st = _st * 2; _u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_st = 0.2; _j = 0; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_fhi < 0) * (_j < 12)) {{ _hi = _hi + _st; _st = _st * 2; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_k = 0; while (_k < 50) {{ _u = 0.5*(_lo + _hi); _fm = _u + _Rf*({matc_g_sub}) - _eta; "
+            f"if (_fm > 0) {{ _hi = _u; }} else {{ _lo = _u; }}; _k = _k + 1; }}; "
+            f"_{fn_name} = 0.5*(_lo + _hi); }}"
+        )
+        ctx.matc_defs[fn_name] = matc_fn
+        call_args = ", ".join([eta, f"({rfilm})"] + extra_syms)
+        u_eff = f"{fn_name}({call_args})"
+        gp = sub_eta(di, u_eff)
+        h = f"(({gp})/(1+({rfilm})*({gp})))"
+        i_tot = f"((({eta})-({u_eff}))/({rfilm}))"
+        ext = f"phil+({i_tot})/({h})"
+        return robin(h, ext)
     h = sub_eta(di, eta)
     ext = f"phil+({sub_eta(i, eta)})/({h})"
-    if kin == "linear":                       # constant Robin: h = 1/R_ct, external potential phis - Eeq
-        ext = f"({cd_phis(n)})-({n.get('Eeq', '0[V]')})"
-    keys = ("Heat Transfer Coefficient", "External Temperature") if back == "heat" else ("Robin Coefficient", "External Field")
-    return {keys[0]: ctx.value(h), keys[1]: ctx.value(ext)}
+    return robin(h, ext)
 
 
-feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es,
+feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc", _cd_es, children=["cd.er"],
         props=[Prop("control", "Electrode phase potential condition:", "choice", "potential",
-                    choices=[("potential", "Electric potential"), ("current", "Total current")],
+                    choices=[("potential", "Electric potential"), ("current", "Total current"), ("avg_current", "Average current density")],
                     section="Electrode Phase Potential Condition",
                     tip="Total current: the study adjusts the electrode's potential until the current entering the "
                         "electrolyte through it is the given one (stationary studies)"),
@@ -845,14 +1327,27 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                     symbol="I_s", visible=lambda p: p.get("control") == "current",
                     tip="Into the electrolyte (anodic positive); per metre of depth in 2D, the full revolution in "
                         "2D axisymmetry, like the result cd.<tag>.Itot"),
+               Prop("pulse_end", "Switch time:", default="100[s]", unit="s", section="Current pulse"),
+               Prop("i_after", "Current density after switch:", default="200[A/m^2]", unit="A/m^2", section="Current pulse"),
+               Prop("iavg", "Average current density:", default="100[A/m^2]", unit="A/m^2",
+                    section="Electrode Phase Potential Condition", symbol="i_l,avg",
+                    visible=lambda p: p.get("control") == "avg_current",
+                    tip="Average inward normal current density over the electrode (anodic positive); total current "
+                        "equals i_l,avg times the current electrode area"),
                Prop("kin", "Kinetics expression type:", "choice", "bv", choices=CD_KINETICS, section="Electrode Kinetics"),
                Prop("Eeq", "Equilibrium potential:", default="0[V]", unit="V", section="Equilibrium Potential", symbol="E_eq"),
                Prop("i0", "Exchange current density:", default="1[A/m^2]", unit="A/m^2", section="Electrode Kinetics", symbol="i₀",
                     visible=lambda p: p.get("kin", "bv") not in ("primary", "expr")),
                Prop("aa", "Anodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics", symbol="α_a",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
                Prop("ac", "Cathodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics", symbol="α_c",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("CO", "Dimensionless anodic concentration (C_O):", default="1", unit="1", section="Electrode Kinetics",
+                    symbol="C_O", visible=lambda p: p.get("kin") == "bv_conc",
+                    tip="Dimensionless oxidizable species concentration multiplying the anodic term, e.g. c/c_ref"),
+               Prop("CR", "Dimensionless cathodic concentration (C_R):", default="1", unit="1", section="Electrode Kinetics",
+                    symbol="C_R", visible=lambda p: p.get("kin") == "bv_conc",
+                    tip="Dimensionless reducible species concentration multiplying the cathodic term, e.g. c/c_ref"),
                Prop("Aa", "Anodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics", symbol="A_a",
                     visible=lambda p: p.get("kin") == "tafel_a"),
                Prop("Ac", "Cathodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics", symbol="A_c",
@@ -864,7 +1359,13 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
                     tip="Any expression of the overpotential eta (V), parameters and functions, e.g. an Interpolation "
                         "function of tabulated polarization data: pol(eta)"),
                Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics", symbol="T",
-                    visible=lambda p: p.get("kin", "bv") in ("bv", "linear", "lim")),
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("film_on", "Include film resistance", "bool", False, section="Film Resistance",
+                    tip="Adds an ohmic potential drop R_film * i_tot across a passive, salt or viscous surface film: "
+                        "eta_eff = phis_ext - Eeq - phil - R_film * i_tot"),
+               Prop("Rfilm", "Film resistance:", default="1e-4[ohm*m^2]", unit="ohm*m^2", section="Film Resistance",
+                    symbol="R_film", visible=lambda p: bool(p.get("film_on")),
+                    tip="Specific resistance of the surface film (ohm*m^2, i.e. thickness / film conductivity)"),
                Prop("M", "Molar mass (dissolving metal):", default="55.845[g/mol]", unit="kg/mol", section="Dissolution",
                     symbol="M", tip="Used by the dissolution-rate result variable cd.es<n>.vdis = M i / (n F rho)"),
                Prop("nel", "Number of participating electrons:", default="2", unit="1", section="Dissolution", symbol="n"),
@@ -884,19 +1385,215 @@ feature("cd.es", "Electrode Surface", "es", "feature_boundary", "boundary", "bc"
 
 
 
+CD_ER_KINETICS = [item for item in CD_KINETICS if item[0] != "primary"]
+register(NodeType("cd.er", "Electrode Reaction", "er", "feature_boundary",
+                  props=[Prop("kin", "Kinetics expression type:", "choice", "tafel_a", choices=CD_ER_KINETICS,
+                              section="Electrode Kinetics"),
+                         Prop("Eeq", "Equilibrium potential:", default="1.23[V]", unit="V", section="Equilibrium Potential",
+                              symbol="E_eq"),
+                         Prop("i0", "Exchange current density:", default="1e-3[A/m^2]", unit="A/m^2",
+                              section="Electrode Kinetics", symbol="i₀",
+                              visible=lambda p: p.get("kin", "tafel_a") != "expr"),
+                         Prop("aa", "Anodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                              symbol="α_a", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("ac", "Cathodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                              symbol="α_c", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("CO", "Dimensionless anodic concentration (C_O):", default="1", unit="1",
+                              section="Electrode Kinetics", symbol="C_O", visible=lambda p: p.get("kin") == "bv_conc"),
+                         Prop("CR", "Dimensionless cathodic concentration (C_R):", default="1", unit="1",
+                              section="Electrode Kinetics", symbol="C_R", visible=lambda p: p.get("kin") == "bv_conc"),
+                         Prop("Aa", "Anodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                              symbol="A_a", visible=lambda p: p.get("kin", "tafel_a") == "tafel_a"),
+                         Prop("Ac", "Cathodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                              symbol="A_c", visible=lambda p: p.get("kin") == "tafel_c"),
+                         Prop("ilim", "Limiting current density:", default="100[A/m^2]", unit="A/m^2",
+                              section="Electrode Kinetics", symbol="i_lim", visible=lambda p: p.get("kin") == "lim"),
+                         Prop("iexpr", "Local current density i(eta):", "string", "1[A/m^2]*sinh(eta/0.05[V])",
+                              section="Electrode Kinetics", visible=lambda p: p.get("kin") == "expr"),
+                         Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics",
+                              symbol="T", visible=lambda p: p.get("kin", "tafel_a") in ("bv", "bv_conc", "linear", "lim")),
+                         Prop("dissolving", "Contributes to metal dissolution / deposition", "bool", False,
+                              section="Dissolution",
+                              tip="Leave unchecked for side reactions such as oxygen or hydrogen evolution; checked "
+                                  "reactions add M i_k / (n F rho) to the electrode dissolution rate"),
+                         Prop("M", "Molar mass:", default="55.845[g/mol]", unit="kg/mol", section="Dissolution",
+                              symbol="M", visible=lambda p: bool(p.get("dissolving"))),
+                         Prop("nel", "Number of participating electrons:", default="2", unit="1", section="Dissolution",
+                              symbol="n", visible=lambda p: bool(p.get("dissolving"))),
+                         Prop("rhom", "Metal density:", default="7870[kg/m^3]", unit="kg/m^3", section="Dissolution",
+                              symbol="ρ_m", visible=lambda p: bool(p.get("dissolving")))],
+                  description="Additional competing electrode reaction on the parent Electrode Surface (e.g., oxygen "
+                              "evolution alongside metal dissolution). Its current adds to the total boundary current.",
+                  equation=r"$i_{tot} = i_0(\eta_0) + \sum_k i_k(\eta_k),\quad \eta_k = \phi_{s,ext} - E_{eq,k} - \phi_l$"))
+
+
+def _cd_encd(n, ctx, d=None):
+    back = _cd_elec_backend(n.parent)
+    if back == "statcurrent":
+        return {"Current Density": ctx.value(n.get("in_s", "0")), "Current Density BC": True}
+    return {"Field Flux": _pde_weighted(ctx, n.get("in_s", "0"))}
+
+
+feature("cd.epot", "Electric Potential", "epot", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"phis": ctx.value(n.get("phis0", "0"))},
+        props=[Prop("phis0", "Electric potential:", default="0[V]", unit="V", section="Electric Potential",
+                    symbol="φ_s,bnd")],
+        description="Prescribes the electric potential phi_s on an external boundary of a solid Electrode domain.",
+        equation=r"$\phi_s = \phi_{s,bnd}$")
+feature("cd.egnd", "Electric Ground", "egnd", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {"phis": 0.0},
+        description="Grounds an external boundary of a solid Electrode domain (phi_s = 0).",
+        equation=r"$\phi_s = 0$")
+feature("cd.encd", "Electrode Current Density", "encd", "feature_boundary", "boundary", "bc", _cd_encd,
+        props=[Prop("in_s", "Inward electrode current density:", default="0[A/m^2]", unit="A/m^2",
+                    section="Electrode Current Density", symbol="i_s,n")],
+        description="Prescribes the inward normal current density on an external boundary of a solid Electrode domain.",
+        equation=r"$-\mathbf{n}\cdot\mathbf{i}_s = i_{s,n}$")
+
+
+def _cd_ies(n, ctx, d=None):
+    """Internal Electrode Surface between a solid Electrode domain (phis) and Electrolyte domain (phil)."""
+    from . import units
+    from .sif import SifError
+    ph = n.parent
+    if not _cd_has_electrode(ph):
+        raise SifError(f"{n.label}: Internal Electrode Surface requires an Electrode domain feature")
+    back_l = _cd_backend(ph)
+    back_s = _cd_elec_backend(ph)
+    kin = n.get("kin", "bv")
+    subs = cd_er_children(n)
+    film_on = bool(n.get("film_on"))
+    rfilm = str(n.get("Rfilm", "0[ohm*m^2]") or "0").strip()
+    if film_on:
+        try:
+            if float(complex(units.evaluate(rfilm, ctx.params)).real) <= 0:
+                film_on = False
+        except Exception:
+            pass
+    keys_l = ("Heat Transfer Coefficient", "External Temperature") if back_l == "heat" else ("Robin Coefficient", "External Field")
+    eta = f"(phis-({n.get('Eeq', '0[V]')})-phil)"
+    i, di = cd_es_total_kinetics(n)
+    if kin == "linear" and not subs:
+        h0 = sub_eta(di, eta)
+        h = f"(({h0})/(1+({rfilm})*({h0})))" if film_on else h0
+        ext_l = f"(phis-({n.get('Eeq', '0[V]')}))"
+        ext_s = f"(phil+({n.get('Eeq', '0[V]')}))"
+        coefficient_l = _pde_weighted(ctx, h) if back_l == "modelpde" else ctx.value(h)
+        out = {keys_l[0]: coefficient_l, keys_l[1]: ctx.value(ext_l)}
+        if back_s == "modelpde":
+            out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(ext_s)})
+        else:
+            out.update({"Current Density": ctx.value(f"-({h})*({eta})"), "Current Density BC": True})
+        return out
+    if film_on:
+        fn_name = f"_rfilm_{n.tag}"
+        g_expr = ctx._inline_funcs(ctx._expand(i))
+        extra_syms = [s for s in sorted(units.free_symbols(sub_eta(g_expr, "__u__")))
+                      if s not in ctx.params and s not in units.CONSTANTS and s != "__u__" and s in ctx.fields]
+        fmap = {"__u__": "__u__"}
+        arg_names = ["_eta", "_Rf"]
+        for idx, sym in enumerate(extra_syms):
+            aname = f"_a{idx}"
+            fmap[sym] = aname
+            arg_names.append(aname)
+        _vars_g, matc_g = units.to_matc(sub_eta(g_expr, "__u__"), ctx.params, fmap)
+        if len(_vars_g) == 1:
+            matc_g_sub = re.sub(r"\btx\b", _vars_g[0], matc_g)
+        else:
+            matc_g_sub = re.sub(r"\btx\((\d+)\)", lambda m: _vars_g[int(m.group(1))], matc_g)
+        matc_g_sub = matc_g_sub.replace("__u__", "_u")
+        args_sig = ", ".join(arg_names)
+        matc_fn = (
+            f"$ function {fn_name}({args_sig}) {{ "
+            f"_lo = _eta - 0.1; _hi = _eta + 0.1; _st = 0.2; _j = 0; "
+            f"_u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_flo > 0) * (_j < 12)) {{ _lo = _lo - _st; _st = _st * 2; _u = _lo; _flo = _lo + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_st = 0.2; _j = 0; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; "
+            f"while ((_fhi < 0) * (_j < 12)) {{ _hi = _hi + _st; _st = _st * 2; _u = _hi; _fhi = _hi + _Rf*({matc_g_sub}) - _eta; _j = _j + 1; }}; "
+            f"_k = 0; while (_k < 50) {{ _u = 0.5*(_lo + _hi); _fm = _u + _Rf*({matc_g_sub}) - _eta; "
+            f"if (_fm > 0) {{ _hi = _u; }} else {{ _lo = _u; }}; _k = _k + 1; }}; "
+            f"_{fn_name} = 0.5*(_lo + _hi); }}"
+        )
+        ctx.matc_defs[fn_name] = matc_fn
+        call_args = ", ".join([eta, f"({rfilm})"] + extra_syms)
+        u_eff = f"{fn_name}({call_args})"
+        gp = sub_eta(di, u_eff)
+        h = f"(({gp})/(1+({rfilm})*({gp})))"
+        i_tot = f"((({eta})-({u_eff}))/({rfilm}))"
+    else:
+        h = sub_eta(di, eta)
+        i_tot = sub_eta(i, eta)
+    coefficient_l = _pde_weighted(ctx, h) if back_l == "modelpde" else ctx.value(h)
+    out = {keys_l[0]: coefficient_l, keys_l[1]: ctx.value(f"phil+({i_tot})/({h})")}
+    if back_s == "modelpde":
+        out.update({"Robin Coefficient": _pde_weighted(ctx, h), "External Field": ctx.value(f"phis-({i_tot})/({h})")})
+    else:
+        out.update({"Current Density": ctx.value(f"-({i_tot})"), "Current Density BC": True})
+    return out
+
+
+feature("cd.ies", "Internal Electrode Surface", "ies", "feature_boundary", "boundary", "bc", _cd_ies,
+        props=[Prop("kin", "Kinetics expression type:", "choice", "bv", choices=CD_ER_KINETICS,
+                    section="Electrode Kinetics"),
+               Prop("Eeq", "Equilibrium potential:", default="0[V]", unit="V", section="Equilibrium Potential",
+                    symbol="E_eq"),
+               Prop("i0", "Exchange current density:", default="1[A/m^2]", unit="A/m^2", section="Electrode Kinetics",
+                    symbol="i₀", visible=lambda p: p.get("kin", "bv") != "expr"),
+               Prop("aa", "Anodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                    symbol="α_a", visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("ac", "Cathodic transfer coefficient:", default="0.5", unit="1", section="Electrode Kinetics",
+                    symbol="α_c", visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("CO", "Dimensionless anodic concentration (C_O):", default="1", unit="1",
+                    section="Electrode Kinetics", symbol="C_O", visible=lambda p: p.get("kin") == "bv_conc"),
+               Prop("CR", "Dimensionless cathodic concentration (C_R):", default="1", unit="1",
+                    section="Electrode Kinetics", symbol="C_R", visible=lambda p: p.get("kin") == "bv_conc"),
+               Prop("Aa", "Anodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                    symbol="A_a", visible=lambda p: p.get("kin") == "tafel_a"),
+               Prop("Ac", "Cathodic Tafel slope:", default="0.118[V]", unit="V", section="Electrode Kinetics",
+                    symbol="A_c", visible=lambda p: p.get("kin") == "tafel_c"),
+               Prop("ilim", "Limiting current density:", default="100[A/m^2]", unit="A/m^2",
+                    section="Electrode Kinetics", symbol="i_lim", visible=lambda p: p.get("kin") == "lim"),
+               Prop("iexpr", "Local current density i(eta):", "string", "1[A/m^2]*sinh(eta/0.05[V])",
+                    section="Electrode Kinetics", visible=lambda p: p.get("kin") == "expr"),
+               Prop("T", "Temperature:", default="298.15[K]", unit="K", section="Electrode Kinetics", symbol="T",
+                    visible=lambda p: p.get("kin", "bv") in ("bv", "bv_conc", "linear", "lim")),
+               Prop("film_on", "Include film resistance", "bool", False, section="Film Resistance"),
+               Prop("Rfilm", "Film resistance:", default="1e-4[ohm*m^2]", unit="ohm*m^2", section="Film Resistance",
+                    symbol="R_film", visible=lambda p: bool(p.get("film_on"))),
+               Prop("M", "Molar mass (dissolving metal):", default="55.845[g/mol]", unit="kg/mol", section="Dissolution",
+                    symbol="M"),
+               Prop("nel", "Number of participating electrons:", default="2", unit="1", section="Dissolution",
+                    symbol="n"),
+               Prop("rhom", "Metal density:", default="7870[kg/m^3]", unit="kg/m^3", section="Dissolution",
+                    symbol="ρ_m")],
+        description="Internal interface between a solid Electrode domain (phi_s) and an Electrolyte domain (phi_l): "
+                    "couples both potentials through electrode kinetics eta = phi_s - E_eq - phi_l.",
+        equation=r"$-\mathbf{n}_l\cdot\mathbf{i}_l = i_{loc}(\phi_s - E_{eq} - \phi_l) = \mathbf{n}_s\cdot\mathbf{i}_s$",
+        children=["cd.er"])
+
+
 def _cd_solvers(ph, ctx):
     back = _cd_backend(ph)
+    has_el = _cd_has_electrode(ph)
+    elec_doms = _cd_electrode_domains(ph, ctx) if has_el else set()
+    from .sif import _entities
+    elyte_doms = (set(_entities(ctx, ph, "domain")) - elec_doms) if has_el else None
     maxit = 1
-    if back != "statcurrent" and any(f.enabled and f.kind == "cd.es" and f.get("kin", "bv") not in ("primary", "linear")
-                                     for f in ph.children):
+    if back != "statcurrent" and any(
+        f.enabled and f.kind in ("cd.es", "cd.ies") and (
+            f.get("kin", "bv") not in ("primary", "linear")
+            or any(r.get("kin", "tafel_a") != "linear" for r in cd_er_children(f))
+        )
+        for f in ph.children
+    ):
         maxit = int(ph.get("nl_maxit", 200) or 200)
     nl = nonlin(maxit=maxit, tol=1e-10, relax=float(ph.get("nl_relax", "1") or 1) if maxit > 1 else 1.0)
-    if maxit > 1 and ph.get("nl_ls", True) and back == "heat":     # HeatSolve's residual-based line search
+    if maxit > 1 and ph.get("nl_ls", True) and back == "heat" and not has_el:  # HeatSolve's residual-based line search
         nl["Nonlinear System Linesearch"] = True
-        # CheckStepSize accepts a step smaller than (Linear System Convergence Tolerance) x |x| without searching;
-        # a direct solver leaves that tolerance at 0, and a converged step (residual at round-off) then exhausts
-        # the backtracking and stops the run.  An iterative solver overrides this with its own tolerance.
         nl["Linear System Convergence Tolerance"] = 1e-10
+    if has_el and maxit > 1:
+        nl["Nonlinear System Newton After Iterations"] = 1
+        nl["Nonlinear System Relaxation Factor"] = min(float(nl.get("Nonlinear System Relaxation Factor", 1.0)), 0.7)
     if back == "statcurrent":
         s = {"Equation": "Current Distribution", "Procedure": ("StatCurrentSolve", "StatCurrentSolver"), "Variable": "phil",
              "Variable DOFs": 1, "Calculate Volume Current": True, "Calculate Joule Heating": True, "Calculate Loads": True}
@@ -908,23 +1605,66 @@ def _cd_solvers(ph, ctx):
     else:
         s = {"Equation": "Current Distribution", "Procedure": ("ModelPDE", "AdvDiffSolver"), "Variable": "phil",
              "Calculate Loads": True}
-        cond = "Diffusion Coefficient"
+        cond = "Electric Conductivity" if ctx.axi else "Diffusion Coefficient"
     s.update(ctx.solver_settings(ph, nl))
+    if elyte_doms is not None:
+        s["__domains__"] = elyte_doms
+        s["__coupling_min__"] = 60
     flux = {"Equation": "Electrolyte Current", "Procedure": ("FluxSolver", "FluxSolver"), "Calculate Flux": True,
             "Flux Variable": "phil", "Flux Coefficient": cond,
             **projection_linsys(ctx),
             "Exec Solver": "After Timestep",        # once, on the converged (coupled) solution
             "__post__": True}
-    if tds_migration(ctx.model):                    # migrating species read grad(phil) in every coupling iteration
+    if elyte_doms is not None:
+        flux["__domains__"] = elyte_doms
+    if tds_migration(ctx.model) or cd_ech_active(ctx.model):  # migrating species / electrochemical heating need grad(phil)
         flux.update({"Calculate Grad": True, "Exec Solver": "Always"})
-    return [s, flux]
+    out = [s, flux]
+    if has_el and elec_doms:
+        back_s = _cd_elec_backend(ph)
+        if back_s == "statcurrent":
+            # Neumann flux on the solid electrode: run 1 linear solve per outer steady-state coupling pass so it
+            # never iterates nonlinearly against a stale phil = 0 before Current Distribution has run.
+            nl_s = nonlin(maxit=1, tol=1e-10, relax=1.0)
+            es_s = {"Equation": "Electrode Potential", "Procedure": ("StatCurrentSolve", "StatCurrentSolver"),
+                    "Variable": "phis", "Variable DOFs": 1, "Calculate Loads": True}
+            if ctx.axi:
+                # Use the scalar assembly so volume and Neumann terms use the same full-turn weight.
+                es_s["Vector Assembly"] = False
+            cond_s = "Electric Conductivity"
+        else:
+            nl_s = nonlin(maxit=maxit, tol=1e-10, newton_after=1,
+                          relax=min(float(ph.get("nl_relax", "1") or 1), 0.7) if maxit > 1 else 1.0)
+            es_s = {"Equation": "Electrode Potential", "Procedure": ("ModelPDE", "AdvDiffSolver"),
+                    "Variable": "phis", "Calculate Loads": True}
+            cond_s = "Electric Conductivity" if ctx.axi else "Diffusion Coefficient"
+        es_s.update(ctx.solver_settings(ph, nl_s))
+        es_s["__domains__"] = elec_doms
+        flux_s = {"Equation": "Electrode Current", "Procedure": ("FluxSolver", "FluxSolver"), "Calculate Flux": True,
+                  "Flux Variable": "phis", "Flux Coefficient": cond_s,
+                  **projection_linsys(ctx), "Exec Solver": "After Timestep", "__post__": True,
+                  "__domains__": elec_doms}
+        coupling = ctx.model.component.child("multiphysics")
+        heating = coupling and coupling.child("mp.ech")
+        if cd_ech_active(ctx.model) and heating.get("solid_heat"):
+            flux_s.update({"Calculate Grad": True, "Exec Solver": "Always"})
+        # Solve phis first so Current Distribution sees the applied electrode potential on SS iteration 1
+        out = [es_s, flux_s, s, flux]
+    return out
 
 
 def _cd_plots(ph, sd, st):
-    return [{"label": "Electrolyte Potential (cd)", "type": "surface" if sd == 2 else "multislice", "expr": "cd.phil",
-             "cmap": "RainbowLight", "dims": sd},
-            {"label": "Electrolyte Current Density (cd)", "type": "surface" if sd == 2 else "multislice",
-             "expr": "cd.IlMag", "cmap": "RainbowLight", "dims": sd}]
+    plots = [{"label": "Electrolyte Potential (cd)", "type": "surface" if sd == 2 else "multislice", "expr": "cd.phil",
+              "cmap": "RainbowLight", "dims": sd},
+             {"label": "Electrolyte Current Density (cd)", "type": "surface" if sd == 2 else "multislice",
+              "expr": "cd.IlMag", "cmap": "RainbowLight", "dims": sd}]
+    if _cd_has_electrode(ph):
+        plots.append({"label": "Electrode Potential (cd)", "type": "surface" if sd == 2 else "multislice",
+                      "expr": "cd.phis", "cmap": "RainbowLight", "dims": sd})
+    if st == "time" and any(f.enabled and f.kind == "cd.es" and f.get("moving") for f in ph.children):
+        plots.append({"label": "Removed Depth (cd)", "type": "surface" if sd == 2 else "multislice",
+                      "expr": "cd.dispMag", "cmap": "RainbowLight", "dims": sd})
+    return plots
 
 
 define_physics(PhysicsDef(
@@ -932,8 +1672,8 @@ define_physics(PhysicsDef(
     studies=("stationary", "time"),
     depvars={"phil": ("phil", "Electrolyte potential", "V")},
     defaults=[("cd.elyte", "domain"), ("cd.init", "domain"), ("cd.ins", "boundary")],
-    domain=["cd.elyte", "cd.source", "cd.init"],
-    boundary=["cd.es", "cd.pot", "cd.ncd", "cd.ins", "cd.sym"],
+    domain=["cd.elyte", "cd.electrode", "cd.source", "cd.init"],
+    boundary=["cd.es", "cd.ies", "cd.pot", "cd.ncd", "cd.epot", "cd.egnd", "cd.encd", "cd.ins", "cd.sym"],
     mat_props=["sigma"], solvers=_cd_solvers, plots=_cd_plots,
     description="Current distribution in an electrolyte with electrode kinetics (primary: equilibrium electrodes; "
                 "secondary: Butler-Volmer, Tafel, linearized or user-defined kinetics).",
@@ -1264,6 +2004,9 @@ def _spf_init(n, ctx, d):
 
 
 def _spf_wall(n, ctx, d=None):
+    if n.get("cond") == "rough":
+        from .sif import SifError
+        raise SifError(f"{n.label}: select an OpenFOAM Foundation RANS study for sand-grain roughness.")
     if n.get("cond", "noslip") != "noslip":
         return {"Normal-Tangential Velocity": True, "Velocity 1": 0.0}
     if not _spf_turbulent(n):
@@ -1299,14 +2042,19 @@ feature("spf.init", "Initial Values", "init", "initial_values", "domain", "ic", 
                                   tip="Must be positive. 0.09·k²/ε is the initial turbulent kinematic viscosity.")])
 feature("spf.wall", "Wall", "wall", "default_feature", "boundary", "bc", _spf_wall,
         default=True, props=[Prop("cond", "Wall condition:", "choice", "noslip",
-                                  choices=[("noslip", "No slip"), ("slip", "Slip")], section="Boundary Condition",
+                                  choices=[("noslip", "No slip"), ("slip", "Slip"), ("rough", "Rough wall")],
+                                  section="Boundary Condition",
                                   tip="With the k-epsilon model a No slip wall uses wall functions."),
                              Prop("delta_w", "Wall distance:", default="", unit="m", section="Wall Functions",
                                   symbol="δ_w",
                                   visible=lambda p: SPF_TURBULENT(p) and p.get("cond", "noslip") == "noslip",
                                   tip="Wall functions (k-epsilon): the boundary of the model lies this far off the "
                                       "physical wall, in the logarithmic layer. Choose it so that "
-                                      "δ_w·u_τ/ν is between about 30 and 300.")],
+                                  "δ_w·u_τ/ν is between about 30 and 300."),
+                             Prop("Ks", "Sand-grain roughness height:", default="50[um]", unit="m", section="Wall Functions",
+                                  visible=lambda p: p.get("cond") == "rough"),
+                             Prop("Cs", "Roughness constant:", default="0.5", unit="1", section="Wall Functions",
+                                  visible=lambda p: p.get("cond") == "rough")],
         equation=r"$\mathbf{u} = \mathbf{0}$")
 
 
@@ -1397,12 +2145,18 @@ def _spf_inlet_turbulence(n, ctx, normal_speed=None):
             "Kinetic Dissipation": ctx.value(f"{KE_CONSTANTS['KE Cmu'] ** 0.75!r}*({k})^1.5/({length})")}
 
 
+def _spf_pressure(n, ctx):
+    # FlowSolve's External Pressure is the outward normal traction. The
+    # engineering pressure p0 is compressive, so traction = -p0 n.
+    return ctx.value(f"-({n.get('p0', '0')})")
+
+
 def _spf_inlet(n, ctx, d=None):
     normal_speed = (_spf_rate_speed(n, ctx) if n.get("type") in INLET_RATE_UNITS else
                     n.get("U0", "0") if n.get("spec", "normal") == "normal" else None)
     turb = _spf_inlet_turbulence(n, ctx, normal_speed) if _spf_turbulent(n) else {}
     if n.get("type", "velocity") == "pressure":
-        return {"External Pressure": ctx.value(n.get("p0")), **turb}
+        return {"External Pressure": _spf_pressure(n, ctx), **turb}
     if normal_speed is not None:
         out = {"Normal-Tangential Velocity": True, "Velocity 1": ctx.value(f"-({normal_speed})")}
         for i in range(1, ctx.sdim):
@@ -1443,7 +2197,7 @@ feature("spf.inlet", "Inlet", "inl", "flow_inlet", "boundary", "bc", _spf_inlet,
                     tip="k-epsilon model: the speed U that the turbulence intensity refers to at a pressure inlet")],
         equation=r"$\mathbf{u} = -U_0\mathbf{n}$")
 def _spf_outlet(n, ctx, d=None):
-    out = {"External Pressure": ctx.value(n.get("p0"))} if str(n.get("p0", "0")).strip() not in ("0", "0[Pa]") else {}
+    out = {"External Pressure": _spf_pressure(n, ctx)} if str(n.get("p0", "0")).strip() not in ("0", "0[Pa]") else {}
     if n.get("normal", False):
         # the flow leaves along the normal: the tangential velocity components vanish
         out["Normal-Tangential Velocity"] = True
@@ -1589,30 +2343,185 @@ define_physics(PhysicsDef(
                           "well-posed turbulent case needs a few thousand iterations to reach Elmer's own 1e-4..1e-5 "
                           "coupling tolerance. The study's Max coupling iterations applies instead when larger.")])
 
-# =========================================================================== Pressure Acoustics, Frequency Domain
+# =========================================================================== Pressure Acoustics
+ACOUSTIC_FREQUENCY_ONLY = frozenset(("acpr.src", "acpr.swr", "acpr.efc"))
+ACOUSTIC_INVISCID_BOUNDARIES = frozenset(("acpr.nacc", "acpr.pwr", "acpr.imp"))
+
+
+def _acpr_material(node, ctx, domain):
+    from .sif import SifError
+
+    values = {"Sound Speed": ctx.matval(node, "c", domain), "Density": ctx.matval(node, "rho", domain)}
+    material = ctx.material_for(domain)
+    entries = material.get("values") if material else {}
+    timed = ctx.step.kind == "study.time"
+    if ctx.axi and (timed or ctx.step.kind == "study.eigen"):
+        if ctx.geo.bbox_of["domain"][domain][0] <= 0.:
+            raise SifError("Meridional pressure waves require a fluid with positive inner radius in this study.")
+        # WaveSolver assembles the Cartesian weak form. Its inverse-density
+        # weight must include radius for both the volume and boundary terms.
+        density = ctx.matnum(node, "rho", domain)
+        values["Density"] = ctx.value(f"({density})/x")
+    if ctx.step.kind == "study.eigen":
+        for key in ("sound_damping", "sound_diffusivity"):
+            if entries.get(key):
+                value = ctx.matval(node, key, domain)
+                if value.depends or float(value.text.removeprefix("Real ")) != 0.:
+                    raise SifError("Acoustic eigenfrequencies require a lossless fluid.")
+        return values
+    applicable, incompatible = (("sound_diffusivity", "sound_damping") if timed
+                                else ("sound_damping", "sound_diffusivity"))
+    if entries.get(incompatible):
+        value = ctx.matval(node, incompatible, domain)
+        if value.depends or float(value.text.removeprefix("Real ")) != 0.:
+            setting = "sound damping" if timed else "viscous acoustic diffusivity"
+            raise SifError(f"{material.label}: clear {setting} for this study type.")
+    if entries.get(applicable):
+        value = ctx.matval(node, applicable, domain)
+        if timed:
+            diffusivity = float(value.text.removeprefix("Real ")) if not value.depends else -1.
+            if diffusivity < 0:
+                raise SifError("Viscous acoustic diffusivity must be a nonnegative constant.")
+            if diffusivity > 0 and any(
+                    boundary.enabled and boundary.kind in ACOUSTIC_INVISCID_BOUNDARIES
+                    for boundary in node.parent.children):
+                raise SifError("Use pressure, hard or soft boundaries with viscous acoustic diffusivity.")
+        values["Sound Damping"] = value
+    return values
+
+
 feature("acpr.pam", "Pressure Acoustics", "pam", "feature_domain", "domain", "material",
-        lambda n, ctx, d: {"Sound Speed": ctx.matval(n, "c", d), "Density": ctx.matval(n, "rho", d)}, default=True,
-        props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
-        equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{\omega^2 p}{\rho c^2} = 0$")
+        _acpr_material, default=True, props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
+        equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) + \frac{-k^2+i k\beta}{\rho}p=0,\quad k=\frac{\omega}{c}$")
 feature("acpr.init", "Initial Values", "init", "initial_values", "domain", "ic", lambda n, ctx, d: {}, default=True)
+
+
+def _acpr_initial_state(node, ctx, domain):
+    if ctx.step.kind != "study.time":
+        from .sif import SifError
+
+        raise SifError("An acoustic initial state requires a Time Dependent study.")
+    return {"Acoustic Pressure": ctx.value(node.get("initial_pressure")),
+            "Acoustic Pressure Velocity": ctx.value(node.get("initial_pressure_rate"))}
+
+
+feature("acpr.start", "Initial Pressure and Rate", "start", "initial_values", "domain", "ic", _acpr_initial_state,
+        props=[Prop("initial_pressure", "Initial pressure", default="0[Pa]", unit="Pa", section="Initial State", symbol="p₀"),
+               Prop("initial_pressure_rate", "Initial pressure rate", default="0[Pa/s]", unit="Pa/s",
+                    section="Initial State", symbol="∂ₜp₀")],
+        description="Set initial pressure and its time derivative throughout the fluid. Expressions may use component coordinates.")
+
+
+def _acpr_source(node, ctx, domain):
+    # Elmer divides its pressure source by density. The continuity source
+    # enters the pressure equation as i*omega*s with exp(+i*omega*t).
+    density = ctx.matnum(node.parent.child("acpr.pam"), "rho", domain)
+    factor = f"2*pi*freq*({density})"
+    return {"Pressure Source 1": ctx.value(f"-({factor})*({node.get('source_imag')})"),
+            "Pressure Source 2": ctx.value(f"({factor})*({node.get('source_real')})")}
+
+
+feature("acpr.src", "Monopole Domain Source", "src", "feature_domain", "domain", "bodyforce", _acpr_source,
+        props=[Prop("source_real", "Volume injection, real part", default="0.01[1/s]", unit="1/s",
+                    section="Volume Injection", symbol="sᵣ"),
+               Prop("source_imag", "Volume injection, imaginary part", default="0[1/s]", unit="1/s",
+                    section="Volume Injection", symbol="sᵢ")],
+        description="Complex peak volume injection per unit fluid volume, using exp(+iωt).")
+
+
+def _acpr_transient_source(node, ctx, domain):
+    from .sif import SifError
+
+    if ctx.step.kind != "study.time":
+        raise SifError("A transient monopole source requires a Time Dependent study.")
+    density = ctx.matnum(node.parent.child("acpr.pam"), "rho", domain)
+    # WaveSolver subtracts Sound Source before applying the inverse-density weight.
+    return {"Sound Source": ctx.value(f"-({density})*({node.get('injection_derivative')})")}
+
+
+feature("acpr.pulse", "Transient Monopole Source", "pulse", "feature_domain", "domain", "bodyforce",
+        _acpr_transient_source,
+        props=[Prop("injection_derivative", "Volume injection rate derivative", default="1[1/s^2]", unit="1/s^2",
+                    section="Volume Injection")],
+        description="Apply the time derivative of volume injection per unit fluid volume. Use a signed constant or a time table.")
+
+
 feature("acpr.hard", "Sound Hard Boundary (Wall)", "shb", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = 0$")
+def _acpr_pressure(ctx, pressure):
+    if ctx.step.kind in ("study.time", "study.eigen"):
+        return {"Acoustic Pressure": pressure}
+    return {"Pressure Wave 1": pressure, "Pressure Wave 2": 0.0}
+
+
 feature("acpr.soft", "Sound Soft Boundary", "ssb", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Pressure Wave 1": 0.0, "Pressure Wave 2": 0.0}, equation=r"$p = 0$")
+        lambda n, ctx, d=None: _acpr_pressure(ctx, 0.0), equation=r"$p = 0$")
 feature("acpr.pressure", "Pressure", "pr", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Pressure Wave 1": ctx.value(n.get("p0")), "Pressure Wave 2": 0.0},
+        lambda n, ctx, d=None: _acpr_pressure(ctx, ctx.value(n.get("p0"))),
         props=[Prop("p0", "Pressure:", default="1[Pa]", unit="Pa", section="Pressure", symbol="p₀")],
         equation=r"$p = p_0$")
+
+
+def _acpr_acceleration(n, ctx, domain):
+    density = ctx.matnum(n, "rho", domain, src_key="rho_src", boundary=True)
+    forcing = f"({density})*({n.get('an', '0')})"
+    if ctx.step.kind == "study.time":
+        # WaveSolver subtracts this boundary source in the weak form.
+        return {"Source Acceleration": ctx.value(f"-({forcing})")}
+    return {"Wave Flux 1": ctx.value(forcing), "Wave Flux 2": 0.0}
+
+
 feature("acpr.nacc", "Normal Acceleration", "nacc", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Wave Flux 1": ctx.value(f"({ctx.matnum(n, 'rho', None, src_key='rho_src', boundary=True)})*({n.get('an', '0')})"),
-                                "Wave Flux 2": 0.0},
+        _acpr_acceleration,
         props=[Prop("an", "Inward normal acceleration:", default="1", unit="m/s^2", section="Normal Acceleration", symbol="aₙ"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n$")
-feature("acpr.imp", "Impedance", "imp", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Wave Impedance 1": ctx.value(f"({n.get('Z', '1')})/({ctx.matnum(n, 'rho', None, src_key='rho_src', boundary=True)})"),
-                                "Wave Impedance 2": 0.0},
-        props=[Prop("Z", "Acoustic impedance:", default="415[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="Zᵢ"),
+def _acpr_imp(n, ctx, d=None):
+    from .sif import SifError, SifValue
+
+    real, imag = n.get("Z", "1"), n.get("Zimag", "0")
+    if ctx.step.kind == "study.time":
+        from .acoustics import transient_impedance_ratio
+
+        if n.meta.get("acoustic_impedance"):
+            raise SifError(f"{n.label}: use constant resistance for a Time Dependent study.")
+        material = n.parent.child("acpr.pam")
+        values = [ctx.value(real), ctx.value(imag), ctx.matval(material, "rho", d), ctx.matval(material, "c", d)]
+        if any(value.depends for value in values):
+            raise SifError(f"{n.label}: use constant resistance and fluid properties.")
+        resistance, reactance, density, speed = (float(value.text.removeprefix("Real ")) for value in values)
+        if reactance != 0:
+            raise SifError(f"{n.label}: set the specific reactance to zero for a Time Dependent study.")
+        try:
+            ratio = transient_impedance_ratio(resistance, density, speed)
+        except ValueError as exc:
+            raise SifError(f"{n.label}: {exc}") from exc
+        ctx.acoustic_resistances[n.tag, d] = dict(resistance_Pa_s_m=resistance, fluid_impedance_Pa_s_m=density*speed,
+                                                  normal_reflection=(ratio-1)/(ratio+1))
+        # The implicit plane-wave damping supplies 1/c. Its iterated correction
+        # gives the local characteristic coefficient rho/R on the pressure rate.
+        coefficient = (1/ratio-1)/speed
+        result = {"Plane Wave BC": True}
+        if coefficient:
+            rate = "Acoustic Pressure Velocity"
+            result["Source Acceleration"] = SifValue(f'Variable {rate}\n    Real MATC "{coefficient:.17g}*tx"', (rate,))
+        return result
+    density = ctx.matnum(n, "rho", d, src_key="rho_src", boundary=True)
+    if table := n.meta.get("acoustic_impedance"):
+        from .acoustics import impedance_samples
+
+        try:
+            resistance, reactance = impedance_samples(table["samples_hz"], ctx.frequencies_hz)
+        except ValueError as exc:
+            raise SifError(f"{n.label}: {exc}") from exc
+        real, imag = ctx.scan_expression(resistance), ctx.scan_expression(reactance)
+    return {"Wave Impedance 1": ctx.value(f"({real})/({density})"),
+            "Wave Impedance 2": ctx.value(f"({imag})/({density})")}
+
+
+feature("acpr.imp", "Impedance", "imp", "feature_boundary", "boundary", "bc", _acpr_imp,
+        props=[Prop("Z", "Specific resistance", default="415[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="R"),
+               Prop("Zimag", "Specific reactance", default="0[Pa*s/m]", unit="Pa*s/m", section="Impedance", symbol="X"),
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = -\frac{i\omega p}{Z_i}$")
 feature("acpr.pwr", "Plane Wave Radiation", "pwr", "feature_boundary", "boundary", "bc",
@@ -1682,6 +2591,8 @@ feature("acpr.swr", "Spherical Wave Radiation", "swr", "feature_boundary", "boun
 
 
 feature("acpr.efc", "Exterior Field Calculation", "efc", "far_field", "boundary", "post", None,
+        props=[Prop("p"+axis, f"Observation point, {axis}:", default="0", unit="m", section="Exterior Point")
+               for axis in "xyz"],
         description="Kirchhoff-Helmholtz integral over the selected closed surface: the pressure anywhere outside it "
                     "(acpr.efc1.pext, acpr.efc1.Lp_pext) for grids, radiation patterns and directivity plots.",
         equation=r"$p_{ext}(\mathbf{x}) = \oint_S \left(p\,\frac{\partial G}{\partial n} - G\,\frac{\partial p}{\partial n}\right) dS,"
@@ -1689,6 +2600,30 @@ feature("acpr.efc", "Exterior Field Calculation", "efc", "far_field", "boundary"
 
 
 def _acpr_solvers(ph, ctx):
+    if ctx.step.kind in ("study.time", "study.eigen"):
+        from .sif import SifError
+
+        eigen = ctx.step.kind == "study.eigen"
+        dimension = ctx.comp.get("sdim")
+        if dimension not in ("2D", "2Daxi", "3D"):
+            raise SifError("Use a Cartesian fluid or an annular meridional section for pressure acoustics.")
+        for node in ph.children:
+            if not node.enabled:
+                continue
+            if eigen and node.kind not in ("acpr.pam", "acpr.init", "acpr.hard", "acpr.soft"):
+                raise SifError(f"{node.label}: acoustic modes require an unloaded cavity with hard or soft boundaries.")
+            if not eigen and node.kind in ACOUSTIC_FREQUENCY_ONLY:
+                raise SifError(f"{node.label} requires a Frequency Domain study.")
+        s = {"Equation": "Pressure Wave Equation", "Procedure": ("WaveSolver", "WaveSolver"),
+             "Variable": "Acoustic Pressure"}
+        initial = ph.child("acpr.start")
+        impedance = not eigen and any(n.enabled and n.kind == "acpr.imp" for n in ph.children)
+        if impedance or initial and initial.enabled:
+            s["Calculate Velocity"] = True
+        s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
+        if impedance:
+            s.update({"Nonlinear System Max Iterations": 60, "Nonlinear System Convergence Tolerance": 1e-10})
+        return [s]
     s = {"Equation": "Helmholtz Equation", "Procedure": ("HelmholtzSolve", "HelmholtzSolver"),
          "Variable": "-dofs 2 Pressure Wave"}
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
@@ -1697,15 +2632,19 @@ def _acpr_solvers(ph, ctx):
 
 define_physics(PhysicsDef(
     "acpr", "Pressure Acoustics, Frequency Domain", "physics_acpr", "Acoustics", "Pressure Acoustics",
-    studies=("freq",),
+    studies=("freq", "time", "eigen"),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
-    domain=["acpr.pam", "acpr.init"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
+    domain=["acpr.pam", "acpr.init", "acpr.start", "acpr.src", "acpr.pulse"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
     mat_props=["c", "rho"], solvers=_acpr_solvers,
     plots=lambda ph, sd, st: [
+        {"label": "Instantaneous acoustic pressure", "type": "surface", "expr": "acpr.p",
+         "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "time" else [
+        {"label": "Acoustic pressure mode", "type": "surface", "expr": "acpr.mode",
+         "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "eigen" else [
         {"label": "Acoustic Pressure (acpr)", "type": "surface", "expr": "p_re", "cmap": "Wave", "dims": sd, "symmetric": True},
         {"label": "Sound Pressure Level (acpr)", "type": "surface", "expr": "Lp", "cmap": "RainbowLight", "dims": sd}],
-    description="Time-harmonic acoustic pressure waves (Helmholtz equation). Elmer HelmholtzSolver.",
+    description="Harmonic Helmholtz pressure waves, time-dependent propagation and unloaded cavity modes.",
     equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{k^2}{\rho}p = 0,\quad k=\frac{\omega}{c}$"))
 
 
@@ -1733,12 +2672,25 @@ def instance_variable(ph) -> tuple[str, str] | None:
     return sym, (tds_var(ph) if pd.id == "tds" else sym)
 
 
+def tds_conversions(ph):
+    """Enabled conversion features authored on the receiving species."""
+    return [node for node in ph.children if node.enabled and node.kind == "tds.reac"
+            and node.get("type", "general") == "conversion"]
+
+
+def tds_consumed_by_conversion(ph):
+    return ph.get("species", "c") == "c" and any(
+        tds_conversions(other) for other in ph.parent.children
+        if other is not ph and other.enabled and other.kind == "physics.tds")
+
+
 def tds_stabilized(ph) -> bool:
     """True when a Transport of Diluted Species interface runs Elmer's AdvectionDiffusion with SUPG (streamline
     diffusion) rather than the Galerkin ModelPDE.  AdvectionDiffusion has no linear reaction term: an interface with
     a first-order rate constant stays Galerkin."""
-    return bool(ph is not None and ph.get("stab", False)) and not any(
-        f.kind == "tds.reac" and f.enabled and str(f.get("k", "0")).strip() not in ("", "0") for f in ph.children)
+    return bool(ph is not None and ph.get("stab", False)) and not tds_consumed_by_conversion(ph) and not any(
+        f.kind == "tds.reac" and f.enabled and f.get("type", "general") == "general"
+        and str(f.get("k", "0")).strip() not in ("", "0") for f in ph.children)
 
 
 def _tds_velocity(n, ctx):
@@ -1773,14 +2725,18 @@ def _tds_tp(n, ctx, d):
             # (the first has the name of the variable in it), so the keyword check does not report this one.
             out["Convection Field Variable"] = "Flow Solution"
         return out
-    out = {"Diffusion Coefficient": ctx.value(n.get("D")), "Time Derivative Coefficient": 1.0}
+    out = {"Diffusion Coefficient": _pde_weighted(ctx, n.get("D")),
+           "Time Derivative Coefficient": _pde_weighted(ctx, 1.0) if ctx.axi else 1.0}
+    if ctx.axi:
+        # The flux projection needs physical D, not the coefficient rD.
+        out[f"{tds_var(n.parent)} Diffusivity"] = ctx.value(n.get("D"))
     vel = _tds_velocity(n, ctx)
     if vel is None:
-        out["Convection Coefficient"] = 1.0
+        out["Convection Coefficient"] = _pde_weighted(ctx, 1.0) if ctx.axi else 1.0
         for i in range(ctx.sdim):
             out[f"Convection Velocity {i + 1}"] = f"Equals Velocity {i + 1}"
     elif vel:
-        out["Convection Coefficient"] = 1.0
+        out["Convection Coefficient"] = _pde_weighted(ctx, 1.0) if ctx.axi else 1.0
         for i, v in enumerate(vel):
             out[f"Convection Velocity {i + 1}"] = ctx.value(v)
     return out
@@ -1812,6 +2768,11 @@ def _tds_key(n, galerkin, stabilized):
     return tds_var(n.parent) + stabilized[1:] if stabilized.startswith("*") else stabilized
 
 
+def _species_coefficient(n, ctx, value):
+    # AdvectionDiffusion supplies its own radial Jacobian. ModelPDE needs it explicitly.
+    return ctx.value(value) if tds_stabilized(n.parent) else _pde_weighted(ctx, value)
+
+
 feature("tds.tp", "Transport Properties", "tp", "feature_domain", "domain", "material", _tds_tp, default=True,
         props=[Prop("usrc", "Velocity field:", "choice", "user",
                     choices=[("user", "User defined"), ("spf", "Velocity field (spf)")], section="Convection"),
@@ -1832,13 +2793,42 @@ FEATURES["tds.tp.eq"] = Feature("tds.tp", "equation", _tds_tp_eq)
 feature("tds.init", "Initial Values", "init", "initial_values", "domain", "ic",
         lambda n, ctx, d: {tds_var(n.parent): ctx.value(n.get("c0"))}, default=True,
         props=[Prop("c0", "Concentration:", default="0", unit="mol/m^3", section="Initial Values", symbol="c")])
-feature("tds.reac", "Reactions", "reac", "feature_domain", "domain", "bodyforce",
-        lambda n, ctx, d: {_tds_key(n, "Field Source", "* Diffusion Source"): ctx.value(n.get("R0"))},
-        props=[Prop("k", "First-order rate constant:", default="0", unit="1/s", section="Reaction Rates", symbol="k"),
+def _tds_reaction_source(node, ctx, domain):
+    if node.get("type", "general") != "conversion":
+        return {_tds_key(node, "Field Source", "* Diffusion Source"): _species_coefficient(node, ctx, node.get("R0"))}
+
+    from .sif import SifError, SifValue
+
+    precursor = next((ph for ph in ctx.active if ph.kind == "physics.tds" and ph.get("species", "c") == "c"), None)
+    if precursor is None or tds_stabilized(precursor) or not tds_stabilized(node.parent):
+        raise SifError("First-order conversion requires a Galerkin precursor and a SUPG receiving species in the same step.")
+    rate = ctx.value(node.get("k"))
+    if rate.depends or not rate.text.startswith("Real "):
+        raise SifError("First-order conversion needs a constant rate.")
+    name = tds_var(precursor)
+    source = SifValue(f'Variable {name}\n    Real MATC "{rate.text.removeprefix("Real ")}*tx"', (name,))
+    ctx._mark_dep(source.depends)
+    return {f"{tds_var(node.parent)} Diffusion Source": source}
+
+
+feature("tds.reac", "Reactions", "reac", "feature_domain", "domain", "bodyforce", _tds_reaction_source,
+        props=[Prop("type", "Reaction:", "choice", "general",
+                    choices=[("general", "Local reaction and source"), ("conversion", "First-order conversion · c to c2")]),
+               Prop("k", "First-order rate constant:", default="0", unit="1/s", section="Reaction Rates", symbol="k"),
                Prop("R0", "Reaction rate (source):", default="0", unit="mol/(m^3*s)", section="Reaction Rates", symbol="R₀")],
         equation=r"$R = -k\,c + R_0$")
-FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", lambda n, ctx, d: {"Reaction Coefficient": ctx.value(n.get("k", "0"))}
-                                   if str(n.get("k", "0")).strip() not in ("", "0") else {})
+def _tds_reaction_material(node, ctx, domain):
+    rate = node.get("k", "0")
+    if str(rate).strip() in ("", "0"):
+        return {}
+    # The two species share the material card. Only the Galerkin precursor
+    # reads this reaction coefficient. Its meridional weak form needs r.
+    coefficient = (_pde_weighted(ctx, rate) if node.get("type", "general") == "conversion"
+                   else _species_coefficient(node, ctx, rate))
+    return {"Reaction Coefficient": coefficient}
+
+
+FEATURES["tds.reac.mat"] = Feature("tds.reac", "material", _tds_reaction_material)
 feature("tds.nf", "No Flux", "nflx", "default_feature", "boundary", "bc", None, default=True,
         equation=r"$-\mathbf{n}\cdot\mathbf{J} = 0$")
 feature("tds.conc", "Concentration", "conc", "feature_boundary", "boundary", "bc",
@@ -1846,9 +2836,9 @@ feature("tds.conc", "Concentration", "conc", "feature_boundary", "boundary", "bc
         props=[Prop("c0", "Concentration:", default="1[mol/m^3]", unit="mol/m^3", section="Concentration", symbol="c₀")],
         equation=r"$c = c_0$")
 feature("tds.flux", "Flux", "fl", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: ({_tds_key(n, "Field Flux", "* Flux"): ctx.value(n.get("N0"))}
+        lambda n, ctx, d=None: ({_tds_key(n, "Field Flux", "* Flux"): _species_coefficient(n, ctx, n.get("N0"))}
                                 if n.get("type", "general") == "general"
-                                else {_tds_key(n, "Robin Coefficient", "Mass Transfer Coefficient"): ctx.value(n.get("kc")),
+                                else {_tds_key(n, "Robin Coefficient", "Mass Transfer Coefficient"): _species_coefficient(n, ctx, n.get("kc")),
                                       _tds_key(n, "External Field", "External Concentration"): ctx.value(n.get("cb"))}),
         props=[Prop("type", "Flux type:", "choice", "general",
                     choices=[("general", "General inward flux"), ("mt", "External convection (mass transfer)")], section="Inward Flux"),
@@ -1900,13 +2890,13 @@ def _tds_solvers(ph, ctx):
     else:
         s = {"Equation": f"Diluted Species{sp}", "Procedure": ("ModelPDE", "AdvDiffSolver"), "Variable": var,
              "Calculate Loads": True}        # reaction loads: the exactly conservative flux through fixed-c boundaries
-        if ph.get("stab", False):
+        if ph.get("stab", False) and not tds_consumed_by_conversion(ph):
             ctx.warnings.append(f"{ph.label}: a first-order reaction rate constant; the species transport is solved "
                                 "without streamline diffusion")
     s.update(ctx.solver_settings(ph, nonlin(maxit=ctx.nl_iters(ph, 20))))
     flux = {"Equation": f"Species Flux{sp}", "Procedure": ("FluxSolver", "FluxSolver"), "Calculate Flux": True,
             "Flux Variable": var,
-            "Flux Coefficient": f"{var} Diffusivity" if tds_stabilized(ph) else "Diffusion Coefficient",
+            "Flux Coefficient": f"{var} Diffusivity" if tds_stabilized(ph) or ctx.axi else "Diffusion Coefficient",
             **projection_linsys(ctx),
             "Exec Solver": "After Timestep", "__post__": True}
     return [s, flux]
@@ -1938,26 +2928,37 @@ define_physics(PhysicsDef(
 
 
 # =========================================================================== Coefficient Form PDE
+def _pde_weighted(ctx, value):
+    """ModelPDE assembles a Cartesian weak form even on a meridional mesh.
+
+    Multiply the domain terms and the natural boundary terms by radius.
+    The common full-turn factor cancels. Essential data and u stay unscaled.
+    """
+    return ctx.value(f"x*({value})" if ctx.axi else value)
+
+
 def _pde_eq(n, ctx, d):
-    out = {"Diffusion Coefficient": ctx.value(n.get("c")), "Reaction Coefficient": ctx.value(n.get("a")),
-           "Time Derivative Coefficient": ctx.value(n.get("da"))}
+    out = {"Diffusion Coefficient": _pde_weighted(ctx, n.get("c")), "Reaction Coefficient": _pde_weighted(ctx, n.get("a")),
+           "Time Derivative Coefficient": _pde_weighted(ctx, n.get("da"))}
     beta = [str(n.get(f"b{c}", "0")).strip() for c in "xyz"[:ctx.sdim]]
-    if any(b not in ("0", "") for b in beta):
-        out["Convection Coefficient"] = 1.0
+    out["Convection Coefficient"] = float(any(b not in ("0", "") for b in beta))
+    if out["Convection Coefficient"]:
         for i, b in enumerate(beta):
-            out[f"Convection Velocity {i + 1}"] = ctx.value(b or "0")
+            out[f"Convection Velocity {i + 1}"] = _pde_weighted(ctx, b or "0")
     return out
 
 
 feature("pde.cfeq", "Coefficient Form PDE", "cfeq", "feature_domain", "domain", "material", _pde_eq, default=True,
-        props=[Prop("c", "Diffusion coefficient c:", default="1", section="Diffusion Coefficient"),
+        props=[Prop("scope", "Coefficients:", "choice", "background",
+                    choices=[("background", "Default coefficients"), ("domain_override", "Domain coefficients")]),
+               Prop("c", "Diffusion coefficient c:", default="1", section="Diffusion Coefficient"),
                Prop("a", "Absorption coefficient a:", default="0", section="Absorption Coefficient"),
                Prop("f", "Source term f:", default="1", section="Source Term"),
                Prop("da", "Damping or mass coefficient dₐ:", default="1", section="Damping or Mass Coefficient"),
                *[Prop(f"b{c}", f"β {c}:", default="0", section="Convection Coefficient",
                       visible=SDIM3 if c == "z" else None) for c in "xyz"]],
         equation=r"$d_a\frac{\partial u}{\partial t} + \nabla\cdot(-c\nabla u) + \boldsymbol{\beta}\cdot\nabla u + a u = f$")
-FEATURES["pde.cfeq.src"] = Feature("pde.cfeq", "bodyforce", lambda n, ctx, d: {"Field Source": ctx.value(n.get("f"))})
+FEATURES["pde.cfeq.src"] = Feature("pde.cfeq", "bodyforce", lambda n, ctx, d: {"Field Source": _pde_weighted(ctx, n.get("f"))})
 feature("pde.init", "Initial Values", "init", "initial_values", "domain", "ic",
         lambda n, ctx, d: {ctx.pde_var(n): ctx.value(n.get("u0"))}, default=True,
         props=[Prop("u0", "Initial value for u:", default="0", section="Initial Values")])
@@ -1968,7 +2969,7 @@ feature("pde.dir", "Dirichlet Boundary Condition", "dir", "feature_boundary", "b
         props=[Prop("r", "Prescribed value of u:", default="0", section="Dirichlet Boundary Condition", symbol="r")],
         equation=r"$u = r$")
 feature("pde.flux", "Flux/Source", "flux", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {"Field Flux": ctx.value(n.get("g")), "Robin Coefficient": ctx.value(n.get("q")),
+        lambda n, ctx, d=None: {"Field Flux": _pde_weighted(ctx, n.get("g")), "Robin Coefficient": _pde_weighted(ctx, n.get("q")),
                                 "External Field": 0.0},
         props=[Prop("g", "Boundary flux/source g:", default="0", section="Boundary Flux/Source"),
                Prop("q", "Boundary absorption/impedance q:", default="0", section="Boundary Absorption/Impedance Term")],
@@ -2001,7 +3002,7 @@ define_physics(PhysicsDef(
 
 # =========================================================================== Multiphysics couplings
 register(NodeType("multiphysics", "Multiphysics", "mp", "multiphysics", label="Multiphysics", numbered=False,
-                  deletable=True, children=["mp.jh", "mp.te", "mp.nitf"]))
+                  deletable=True, children=["mp.ech", "mp.jh", "mp.ih", "mp.te", "mp.nitf"]))
 
 
 def coupling(kind, title, prefix, requires, fn_by_section, description, equation, props=()):
@@ -2010,13 +3011,71 @@ def coupling(kind, title, prefix, requires, fn_by_section, description, equation
     COUPLINGS[kind] = {"requires": requires, "sections": fn_by_section, "title": title}
 
 
+def _mp_ech_bf(n, ctx, d):
+    # Use the gradient and current of the phase owning this element.
+    ph = ctx.model.component.child("physics.cd")
+    solid = _cd_has_electrode(ph) and d in _cd_electrode_domains(ph, ctx)
+    if solid and not n.get("solid_heat"):
+        return {}
+    variable = "phis" if solid else "phil"
+    terms = "+".join(f"{variable}_flux_{c}*d{variable}d{c}" for c in "xyz"[:ctx.sdim])
+    return {"Volumetric Heat Source": ctx.value(f"-({terms})")}
+
+
+coupling("mp.ech", "Electrochemical Heating", "ech", ("cd", "ht"),
+         {"bodyforce": _mp_ech_bf},
+         "Electrolyte Joule heating, optional solid electrode Joule heating and irreversible activation heat "
+         "supply the temperature solve.",
+         r"$Q_l = -\mathbf{i}_l\cdot\nabla\phi_l = \sigma_l|\nabla\phi_l|^2,\quad q_s = i_{loc}\,\eta$",
+         props=[Prop("bnd_heat", "Include electrode boundary heat source (i_loc · η)", "bool", True,
+                     section="Heat Source",
+                     tip="Adds irreversible activation overpotential heat flux q_s = i_loc * eta on active Electrode "
+                         "Surface boundaries (zero for primary electrodes)"),
+                Prop("solid_heat", "Include solid electrode Joule heat", "bool", False, section="Heat Source")])
+
 coupling("mp.jh", "Electromagnetic Heating", "emh", ("ec", "ht"),
          {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},
          "Joule heating: resistive losses from Electric Currents act as a heat source in Heat Transfer.",
          r"$Q_e = \mathbf{J}\cdot\mathbf{E}$")
+
+
+coupling("mp.ih", "Induction Heating", "indh", ("mf", "ht"),
+         {"bodyforce": lambda n, ctx, d: {"Joule Heat": True}},
+         "Magnetic Fields supplies cycle-averaged eddy-current loss to stationary conduction at each frequency.",
+         r"$\overline{Q}=\tfrac12\operatorname{Re}(\mathbf{J}\cdot\mathbf{E}^{*})$")
+
+
+def _thermal_expansion(n, ctx, d):
+    from . import units
+    from .sif import SifError
+
+    solid = ctx.model.component.child("physics.solid")
+    alpha = ctx.matval(n, "alpha", d)
+    if ctx.sdim == 2 and not ctx.axi and solid.get("plane", "strain") == "strain":
+        # StressSolve applies eigenstrain in the two modelled directions.
+        # Eliminating epsilon_zz=0 from the isotropic 3D law gives an
+        # equivalent in-plane eigenstrain (1+nu) alpha delta_T.
+        lemm = solid.child("solid.lemm")
+        def constant(expr):
+            try:
+                value = float(units.evaluate(expr, ctx.params))
+                if math.isfinite(value):
+                    return value
+            except (units.ExprError, ValueError, TypeError, ArithmeticError):
+                pass
+            raise SifError("Plane strain thermal expansion requires constant material properties and reference temperature.")
+
+        data = dict(E=constant(ctx.matnum(lemm, "E", d)), nu=constant(ctx.matnum(lemm, "nu", d)),
+                    alpha=constant(ctx.matnum(n, "alpha", d)), Tref=constant(n.get("Tref")))
+        if ctx.plane_thermal is not None and ctx.plane_thermal != data:
+            raise SifError("Use a single isotropic material for plane strain thermal expansion.")
+        ctx.plane_thermal = data
+        alpha = ctx.value((1 + data["nu"]) * data["alpha"])
+    return {"Heat Expansion Coefficient": alpha, "Reference Temperature": ctx.value(n.get("Tref"))}
+
+
 coupling("mp.te", "Thermal Expansion", "te", ("solid", "ht"),
-         {"material": lambda n, ctx, d: {"Heat Expansion Coefficient": ctx.matval(n, "alpha", d),
-                                         "Reference Temperature": ctx.value(n.get("Tref"))}},
+         {"material": _thermal_expansion},
          "Thermal strain from the Heat Transfer temperature field enters Solid Mechanics.",
          r"$\boldsymbol{\epsilon}_{th} = \alpha(T-T_{ref})\mathbf{I}$",
          props=[*matprop_props(["alpha"], "Model Input"),

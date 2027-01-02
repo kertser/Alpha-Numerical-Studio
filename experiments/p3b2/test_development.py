@@ -1,12 +1,15 @@
 import argparse
 from contextlib import ExitStack
 import json
+import os
 
 import pytest
 
 from studio.core.solver_storage import SolverError
 from studio.engineering.contracts import Error
 from studio.engineering.service import Service
+from studio.engineering.storage import WINDOW, event
+from experiments.p3b1.test_model import Editor
 from tools import dev_host as host, development as dev
 
 
@@ -58,11 +61,24 @@ def test_projects_and_locked_writer(repository):
         with pytest.raises(Error):
             request(command, source, copy=target)
     assert not (path.parent/"Third").exists()
+    # Checkpoint and lock bookkeeping must not make the project appear edited.
+    stamp = created["modified"] + 60
+    os.utime(path/"project.sqlite", (stamp, stamp))
     assert request("open", "Example") == created
     with Service(path), ExitStack() as stack, pytest.raises(SolverError):
         host.clear(path, stack)
     with ExitStack() as stack:
         host.clear(path, stack)
+    with Service(path) as service:
+        editor = Editor(service)
+        editor.edit("component", dimension="3D")
+        edited = request("open", "Example")
+        assert edited["revision"] == created["revision"] + 1
+        assert edited["modified"] > created["modified"]
+        with service.tx() as db:
+            for _ in range(WINDOW):
+                event(db, "progress")
+    assert request("open", "Example") == edited
 
 
 def test_profile_validation_and_rollback(monkeypatch, tmp_path):
@@ -119,6 +135,7 @@ def test_automatic_blanks_labels_fork_and_reversible_trash(repository, monkeypat
     renamed = op("rename", saved, title="Thermal block")
     assert saved["project"] == renamed["project"] == first["project"]
     assert saved["path"] == first["path"] and not saved["draft"]
+    assert first["modified"] < saved["modified"] < renamed["modified"]
     with pytest.raises(Error, match="project-title-exists"):
         op("save", second, title="THERMAL BLOCK")
     child = op("copy", renamed, title="Independent study")
@@ -140,6 +157,7 @@ def test_automatic_blanks_labels_fork_and_reversible_trash(repository, monkeypat
         op("trash", child, confirm=child["project"])
     monkeypatch.setattr(host, "TRASH_LIMIT", 1)
     trashed = op("trash", saved, confirm=saved["project"])
+    assert trashed["modified"] == renamed["modified"]
     with pytest.raises(Error, match="trash-full"):
         op("trash", second, confirm=second["project"])
     with pytest.raises(Error, match="project-in-trash"):

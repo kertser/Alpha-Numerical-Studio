@@ -3,20 +3,23 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 from studio.core import builder, deps, editing, geometry, units
 from studio.core.model import Node, node_type, space_dim
+from studio.core.physics import flow_title
 
 from . import domain
-from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, digest, encode, require
+from .contracts import CadEvaluation, CadLibrary, CadSnapshot, Error, decode, digest, encode, require
 from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
 FEATURES = {"geom."+k for k in (
-    "block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
-    "workplane extrude revolve union difference intersection move copy rotate mirror scale array "
-    "fillet2d chamfer2d fillet3d chamfer3d import boxsel").split()}
+    "line shellCylinder block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
+    "workplane extrude revolve union difference intersection partition move copy rotate mirror scale array "
+    "fillet2d chamfer2d fillet3d chamfer3d import boxsel ballsel cylsel setsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
+CONFIGURABLE = FEATURES | {"geometry", "geom.finalize", "pair.identity"}
 CORNERS = ("geom.fillet2d", "geom.chamfer2d")
 BOOLEANS = ("geom.union", "geom.difference", "geom.intersection")
 
@@ -30,7 +33,25 @@ def children(parent):
 
 
 def visible(model, n):
-    if n.kind not in FEATURES | {"geometry"}:
+    if n.kind == "geom.finalize":
+        props = {"action": n.type.prop("action")}
+        if n.get("action") == "none" and model.component_of(n).get("sdim") == "3D":
+            props["max_contact_gap"] = n.type.prop("max_contact_gap")
+        return props
+    if n.kind == "pair.identity":
+        component = model.component_of(n)
+        heat = component and component.child("physics.ht")
+        currents = component and component.child("physics.ec")
+        if component and component.child("physics.solid") and not heat and not currents:
+            axes = "xy" if component.get("sdim") == "2D" else "xyz"
+            keys = ("tangential_contact", "sliding_friction", *("slide_"+axis for axis in axes))
+            return {key: n.type.prop(key) for key in keys}
+        keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
+        coupling = component and component.child("multiphysics")
+        if heat and currents and coupling and coupling.child("mp.jh"):
+            keys.append("source_heat_fraction")
+        return {key: n.type.prop(key) for key in keys}
+    if n.kind not in CONFIGURABLE:
         return {}
     sd = 2 if n.parent.kind == "geom.workplane" else space_dim(model.component_of(n))
     ctx = editing.property_context(model, n, sd, False)
@@ -56,8 +77,9 @@ def settings(model, n, fields, ids, choices=False):
 
 
 def available(n):
-    return [t for t in geometry.object_names_before(n.parent, n)
-            if not t.startswith("boxsel")]
+    if n.kind == "geom.setsel":
+        return geometry.selection_names_before(n)
+    return geometry.object_names_before(n.parent, n)
 
 
 def context(model, ids, cmd):
@@ -78,6 +100,9 @@ def library(model, ids, cmd):
     for k, p in visible(model, n).items():
         value = n.get(k)
         options = p.choices
+        if k == "level" and n.kind in geometry.GEOMETRIC_SELECTIONS:
+            allowed = geometry.levels_for(space_dim(model.component_of(n)))
+            options = [(id, label) for id, label in options if id in allowed]
         if p.kind == "objects":
             value = [ids[t] for t in value]
             options = [(ids[t], model.by_tag(t).label+" · "+t) for t in available(n)]
@@ -168,12 +193,23 @@ def evaluate_draft(model, ids, cmd):
             prop = props.get(key)
             require(prop and prop.kind == "expr", "unknown-field", field=key)
             try:
-                expression(text, values, dims, key, prop.unit)
+                if n.kind == "pair.identity" and key == "electrical_resistance":
+                    from . import science
+
+                    if science.contact_resistance_table(model, text):
+                        continue
+                evaluated = expression(text, values, dims, key, prop.unit)
                 n.props[key] = text
                 if prop.unit == "LEN":
                     value, unit = builder.L(n, key), builder.unit
+                    if key == "max_contact_gap":
+                        require(value >= 0, "nonnegative-clearance", field=key)
                 elif prop.unit == "deg":
                     value, unit = builder.A(n, key), "rad"
+                elif n.kind == "pair.identity":
+                    check_pair_property(key, evaluated)
+                    value = evaluated
+                    unit = {"electrical_resistance": "Ω·m²", "rth": "m²·K/W"}.get(key, prop.unit)
                 else:
                     value, unit = builder.N(n, key), units.fmt_dim(units.unit_dims(prop.unit))
                 quantities[key] = dict(value=value, unit=unit)
@@ -184,10 +220,32 @@ def evaluate_draft(model, ids, cmd):
     return CadEvaluation(revision=cmd.base, quantities=quantities, issues=issues).model_dump()
 
 
+PAIR_PROPERTIES = {"rth": "invalid-thermal-resistance", "electrical_resistance": "invalid-electrical-resistance",
+                   "source_heat_fraction": "invalid-contact-heat-fraction",
+                   "sliding_friction": "nonnegative-friction"}
+
+
+def check_pair_property(key, value):
+    if key in PAIR_PROPERTIES:
+        require(value >= 0 and (key != "source_heat_fraction" or value <= 1), PAIR_PROPERTIES[key], field=key)
+
+
 def validate(model, db):
     values, dims = parameters(model)
     require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
     for n in model.root.walk():
+        if n.kind == "geom.finalize" and n.get("action") == "none" and n.get("max_contact_gap", "0") != "0":
+            gap = expression(n.get("max_contact_gap"), values, dims, "max_contact_gap", "LEN")
+            require(gap >= 0, "nonnegative-clearance", field="max_contact_gap")
+        if n.kind == "pair.identity":
+            from . import science
+
+            for key in (*PAIR_PROPERTIES, *("slide_"+axis for axis in "xyz")):
+                prop = n.type.prop(key)
+                if key == "electrical_resistance" and science.contact_resistance_table(model, n.get(key, prop.default)):
+                    continue
+                value = expression(n.get(key, prop.default), values, dims, n.tag+"."+key, prop.unit)
+                check_pair_property(key, value)
         if n.kind not in FEATURES:
             continue
         require(n.kind in children(n.parent), "unsupported-kind")
@@ -223,18 +281,72 @@ def validate(model, db):
         if n.kind == "geom.array":
             counts = [n.get(k) for k in ("nx", "ny", "nz")]
             require(min(counts) > 0 and math.prod(counts) <= 128, "array-limit")
-        if n.kind == "geom.difference":
+        if n.kind in ("geom.difference", "geom.partition"):
             require(not set(n.get("input")) & set(n.get("tools")), "overlap")
-        if n.kind == "geom.boxsel":
+        if n.kind in geometry.GEOMETRIC_SELECTIONS:
             require(n.get("level") in geometry.levels_for(space_dim(model.component_of(n))), "level")
 
 
-def prefix(model, ids, parent, stop):
+def construction_rows(model, nodes):
+    """Keep legacy build identities when only non-construction values change.
+
+    The original ordered rows are an identity input only. Every evaluation
+    still uses the live model. Recompute the closure from both row sets on
+    every check, including after a geometry or mesh edit introduces a name.
+    """
+    rows = model.parameter_rows()
+    param = model.by_tag("param")
+    baseline = param.meta.get("construction_rows") if param else None
+    if baseline is None:
+        return rows
+    previous = dict(baseline)
+    current = dict(rows)
+    if len(previous) != len(baseline) or len(current) != len(rows):
+        return rows
+    # CAD includes lists, nested sketches and expressions with units.
+    # Conservatively include identifiers in all properties, enabled or not.
+    def names(value):
+        return set(re.findall(r"[A-Za-z][A-Za-z0-9_]*", unicodedata.normalize("NFKC", str(value))))
+
+    pending = set()
+    for node in nodes:
+        pending.update(names(node.props))
+        pending.update(names(node.meta))
+    used = set()
+    while pending:
+        name = pending.pop()
+        if name in used:
+            continue
+        used.add(name)
+        if name in current:
+            pending.update(names(current[name]) - used)
+    # Project the live dependency values onto the original row order.
+    # Thus changing element size and later changing just a load still
+    # reuses the mesh made at that new size.
+    active = [(name, current[name] if name in used else expr)
+              for name, expr in baseline if name not in used or name in current]
+    active.extend((name, expr) for name, expr in rows if name in used and name not in previous)
+    return active
+
+
+def prefix(model, ids, parent, stop, *, mesh_geometry=False):
     """Identity of the ordered live inputs in one local or global coordinate frame."""
     seq = parent.children[:stop]
+    if mesh_geometry:
+        # These selections only read the final topology. Mesh assignments
+        # store reviewed entity memberships separately.
+        seq = [n for n in seq if n.kind not in geometry.MESH_NEUTRAL_SELECTIONS]
     geom = model.component_of(parent).child("geometry")
-    return digest([ids[parent.tag], geom.props, model.parameter_rows(),
-                   [[ids[f.tag], f.kind, f.enabled, f.props] for n in seq for f in n.walk()]])
+    rows = construction_rows(model, [geom, *(f for n in seq for f in n.walk())])
+    inputs = []
+    for node in seq:
+        for feature in node.walk():
+            props = feature.props
+            if feature.kind == "geom.finalize" and props.get("max_contact_gap", "0") == "0":
+                # Preserve the prepared geometry and mesh keys of existing assemblies.
+                props = {key: value for key, value in props.items() if key != "max_contact_gap"}
+            inputs.append([ids[feature.tag], feature.kind, feature.enabled, props])
+    return digest([ids[parent.tag], geom.props, rows, inputs])
 
 
 def bind(state, model, node, change, lookup):
@@ -282,7 +394,7 @@ def copy_feature(model, node):
 
 def transferable(n):
     return n.parent is not None and n.parent.kind == "geometry" and n.kind in {
-        "geom."+k for k in ("block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon import").split()}
+        "geom."+k for k in ("line shellCylinder block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon import").split()}
 
 
 def transfer(model, state, n, change):
@@ -336,7 +448,7 @@ def delete_features(state, model, requested):
 
 def apply(state, model, change, lookup):
     op, ids = change.op, state["ids"]
-    if op in ("wizard", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-trace"):
+    if op in ("wizard", "guided-model", "add-ray-analysis", "prepare", "interface", "assign", "define", "remove-input", "configure-solver", "configure-coupling", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "change-study", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics", "configure-sweep"):
         from . import science
         return science.apply(state, model, change, lookup)
     if op == "component":
@@ -344,7 +456,16 @@ def apply(state, model, change, lookup):
         return builder.add_component(model, change.dimension).child("geometry")
     if op == "parameters":
         n = model.by_tag("param")
+        # Keep one stable basis for both construction and sizing. A CAD-only
+        # projection here would drop independent mesh parameters on edit.
+        baseline = n.meta.get("construction_rows")
+        if baseline is None and model.components():
+            baseline = [list(row) for row in model.parameter_rows()]
         n.props["table"] = [r.model_dump() for r in change.rows]
+        if baseline is not None and baseline != [list(row) for row in model.parameter_rows()]:
+            n.meta["construction_rows"] = baseline
+        else:
+            n.meta.pop("construction_rows", None)
         return n
     if op in ("selection", "forget"):
         sets = state["selections"]
@@ -354,10 +475,14 @@ def apply(state, model, change, lookup):
         else:
             scene = lookup(change.build)
             require(scene["final"] and change.level in scene["entities"], "final-build-required")
+            groups = (state.get("science") or {}).get("named", {})
+            require(not groups.get(change.name, {}).get("feature"), "named-reference")
             items = [e for e in scene["entities"][change.level] if e["number"] in change.numbers]
             require(len(items) == len(change.numbers) and (change.name in sets or len(sets) < 24), "selection-limit")
             sets[change.name] = dict(source=source(scene), level=change.level, entities=items)
             require(len(encode(sets).encode()) <= 512 << 10, "selection-limit")
+        from . import science
+        science.selection_changed(state, model, change.name, scene if op == "selection" else None)
         return None
     if op == "insert":
         parent = domain.resolve(model, ids, change.parent)
@@ -368,6 +493,12 @@ def apply(state, model, change, lookup):
     if op == "delete-features":
         return delete_features(state, model, change.nodes)
     n = domain.resolve(model, ids, change.node)
+    if n.kind.startswith(("physics.", "mp.")) and op in ("enable", "disable"):
+        from . import science
+
+        require(science.physics_lifecycle(model, n) is not None, "resolve-physics-dependencies")
+        n.enabled = op == "enable"
+        return n
     if op == "clear-mesh" or (n.kind == "mesh.size" and op in ("enable", "disable")):
         from . import science
         science.current(state, model)
@@ -404,8 +535,11 @@ def apply(state, model, change, lookup):
         require(change.label.strip(), "empty-label")
         n.label = change.label
     elif op == "configure":
-        require(n.kind in FEATURES | {"geometry"}, "unsupported-kind")
+        require(n.kind in CONFIGURABLE, "unsupported-kind")
         settings(model, n, change.fields, ids)
+        if n.kind == "pair.identity":
+            from . import science
+            science.current(state, model)
     else:
         require(n.kind in FEATURES, "protected-node")
         if op == "duplicate":
@@ -453,6 +587,46 @@ def apply(state, model, change, lookup):
     return n
 
 
+def displayed_label(node):
+    if node.kind == "mesh.ftet" and node.label.startswith("Free Tetrahedral"):
+        comp = node.ancestor("component")
+        if comp.get("sdim") == "1D":
+            return "Linear beam mesh"
+        if comp.get("sdim") == "2Dsurf":
+            surface = geometry.shell_surface_kind(comp.child("geometry"))
+            if surface in geometry.SHELL_TRIANGULAR_SURFACES:
+                return "Free triangular shell mesh"
+            if surface in geometry.SHELL_SURFACES:
+                return "Mapped quadrilateral shell mesh"
+            return "Shell mesh"
+    if node.kind == "solid.lemm" and node.meta.get("default") and node.parent.get("nlgeom"):
+        return "Finite Elastic Material"
+    if node.kind == "geom.finalize" and node.get("action") == "none":
+        return "Form Assembly"
+    if node.kind in ("physics.ht", "ht.solid"):
+        component = node.ancestor("component")
+        flow = component.child("physics.spf") if component else None
+        heat = node if node.kind == "physics.ht" else node.parent
+        mp = component.child("multiphysics") if component else None
+        coupling = mp.child("mp.nitf") if mp else None
+        if flow or heat.child("ht.fluid"):
+            if node.kind == "physics.ht" and node.label == "Heat Transfer in Solids":
+                if coupling and coupling.meta.get("conjugate"):
+                    return "Heat Transfer in Solids and Fluids"
+                return "Heat Transfer in Fluids" if flow else "Heat Transfer"
+            if node.kind == "ht.solid" and node.label == "Solid 1" and flow:
+                if coupling and coupling.meta.get("conjugate"):
+                    return "Heat transport in solids and fluid"
+                return "Fluid heat transport"
+
+    # Earlier unspecified materials were titled "Custom solid" even for
+    # electrolytes or gases. Preserve names supplied by the material catalogue.
+    if (node.kind == "material" and node.label == "Custom solid" and node.meta.get("assignment")
+            and not node.meta.get("source", {}).get("library")):
+        return "Custom material"
+    return node.label
+
+
 def snapshot(state, model):
     ids = state["ids"]
     values, dims = parameters(model)
@@ -468,26 +642,62 @@ def snapshot(state, model):
         operands = {key: [ids[t] for t in n.props[key]] for key in ("input", "tools")
                     if n.kind in FEATURES and n.props.get(key)}
         construction = prefix(model, ids, n, len(n.children)) if n.kind == "geometry" else None
+        label = displayed_label(n)
+        if n.kind == "physics.spf" and label in ("Single-Phase Flow", "Laminar Flow", "Stokes Flow", "Turbulent Flow"):
+            label = flow_title(n)
+            if not n.meta.get("foam_turbulence") and len(model.studies()) == 1:
+                if model.studies()[0].meta.get("foam_options", {}).get("turbulence"):
+                    label = "Turbulent Flow"
         nodes.append(dict(operands=operands, construction=construction, transferable=transferable(n),
-                          node=ids[n.tag], tag=n.tag, label=n.label, kind=n.kind, enabled=n.enabled,
+                          node=ids[n.tag], tag=n.tag, label=label, kind=n.kind, enabled=n.enabled,
                           parent=ids[n.parent.tag] if n.parent else None, uses=sorted(set(uses)),
                           component=ids[comp.tag] if comp else None, dimension=comp.get("sdim") if comp else None,
-                          editable=n.kind in FEATURES, unit=n.get("unit"), support=support))
+                          editable=n.kind in FEATURES, unit=n.get("unit"), support=support,
+                          **({"pair_key": n.meta["pair_key"]} if n.kind == "pair.identity" and "pair_key" in n.meta else {})))
     return dict(capability="cad-v1", nodes=nodes, selections=state["selections"],
                 parameters=[dict(name=k, expr=e, descr=row.get("descr", ""), si=values[k], unit=units.fmt_dim(dims[k][0]),
                                  symbols=sorted(units.free_symbols(e))) for (k, e), row in zip(model.parameter_rows(), model.by_tag("param").get("table", []))])
 
 
+def history_position(db, rev):
+    """Return the original edit and next redo position, including after reopening.
+
+    Each undo links to its prior head. A redo follows that link, recovering
+    both the edit and the rest of the redo chain. A new edit starts its own
+    branch. Earlier revisions, including legacy compensations, stay readable.
+    """
+    row = db.execute("SELECT decision FROM revisions WHERE rev=?", (rev,)).fetchone()
+    require(row, "missing-revision")
+    decision = decode(row["decision"])
+    if decision.get("op") == "model-history":
+        return decision["restored"], decision["forward"]
+    return rev, None
+
+
 def execute(service, db, cmd, head, state):
     model = domain.model_at(state)
     scope = dict(project=service.project, revision=head)
+    if cmd.op == "model-history":
+        cursor, forward = history_position(db, head)
+        if cmd.direction == "undo":
+            require(cursor > 1, "nothing-to-undo")
+            target, _ = history_position(db, cursor-1)
+            forward = head
+        else:
+            require(forward is not None, "nothing-to-redo")
+            target, forward = history_position(db, forward)
+        _, restored = load(db, target)
+        require(restored.get("capability") == "cad-v1", "incompatible-revision")
+        decision = dict(op=cmd.op, direction=cmd.direction, parent=head, restored=target, forward=forward)
+        return dict(revision=save(db, restored, decision), restored=target)
     if cmd.op in ("snapshot", "revision"):
         if cmd.op == "revision":
             _, state = load(db, cmd.revision)
             model = domain.model_at(state)
             scope.update(revision=cmd.revision, historical=cmd.revision != head)
         else:
-            scope.update(lineage=service.lineage)
+            cursor, forward = history_position(db, head)
+            scope.update(lineage=service.lineage, can_undo=cursor > 1, can_redo=forward is not None)
         reply = dict(**scope, model_hash=digest(state), **snapshot(state, model))
         CadSnapshot.model_validate(reply)
         return reply
@@ -496,7 +706,14 @@ def execute(service, db, cmd, head, state):
         return display_value(cmd)
     if cmd.op == "science":
         from . import science
-        return science.inspect(state, model, db)
+        if cmd.final_build:
+            # This projection owns a decoded copy. Persist only with a validated edit.
+            prior = science.inspect(state, model, db, head)
+            if prior["ready"] or prior["diagnostics"] not in (["prepare-required"], ["stale-geometry"]):
+                return prior
+            science.prepare(state, model, service.cad.lookup(cmd.final_build, head))
+            return dict(science.inspect(state, model, db, head), pending_build=cmd.final_build)
+        return science.inspect(state, model, db, head)
     if cmd.op == "sample":
         from . import definitions
         require(state.get("science"), "prepare-required")
@@ -516,11 +733,28 @@ def execute(service, db, cmd, head, state):
     plan = digest([scope, before, change.model_dump()])
     lookup = lambda stamp: service.cad.lookup(stamp, head)
     try:
+        if cmd.final_build:
+            from . import science
+            require(change.op in ("assign", "interface", "define", "remove-input",
+                                  "configure-solver", "configure-coupling", "configure-trace", "configure-solid", "configure-flow", "flow-backend", "change-study", "configure-time", "configure-motion", "configure-dynamics", "configure-eigen", "configure-frequency", "configure-optics"), "unsupported-change")
+            science.prepare(state, model, lookup(cmd.final_build))
         node = apply(state, model, change, lookup)
+        if model.studies() and model.studies()[0].child("study.time"):
+            from .science import sync_times
+            sync_times(model)
+        if model.studies() and model.studies()[0].child("study.eigen"):
+            from .science import sync_modes
+            sync_modes(model)
+        if model.studies() and model.studies()[0].child("study.freq"):
+            from .science import sync_frequencies
+            sync_frequencies(model)
         validate(model, db)
         if state.get("science"):
             from . import science
-            science.evaluate(model)
+            facts = science.evaluate(model)
+            for distribution in model.component.child("mesh").children:
+                if distribution.kind == "mesh.distribution":
+                    distribution.props["n"] = int(facts[distribution.tag]["n"]["si"])
         ids = state["ids"] = {n.tag: state["ids"].get(n.tag, digest([plan, n.tag])[:32]) for n in model.root.walk()}
         state["supports"] = {k: v for k, v in state["supports"].items() if k in ids.values()}
         if change.op in ("insert", "configure"):

@@ -16,9 +16,13 @@ import numpy as np
 
 from . import units
 from .builder import ensure_solver_configs, physics_nodes
+from .geometry import SHELL_PLANAR_SURFACES, cylindrical_shell_boundary_axis, shell_surface_kind
 from .materials import MATPROPS
 from .model import Model, Node, is_axisymmetric, space_dim
-from .physics import COUPLINGS, FEATURES, instance_variable, physics_def
+from .physics import (
+    COUPLINGS, FEATURES, cylinder_buckling_issues, instance_variable, maxwell_materials, physics_def,
+    plastic_materials, shell_buckling,
+)
 
 SIGMA_SB = 5.670374419e-08
 
@@ -157,13 +161,16 @@ class SolverEntry:
     keywords: dict
     post: bool = False
     sid: int = 0
+    domains: set | None = None
 
 
 class SifContext:
-    def __init__(self, model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None):
+    def __init__(self, model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
+                 only_physics=None):
         self.model = model
         self.study = study
         self.step = step
+        self.structural_load_factor = 1.
         self.geo = geo                     # GeometryResult (numbering/adjacency)
         self.comp = model.component
         self.sdim = space_dim(self.comp)
@@ -176,47 +183,58 @@ class SifContext:
             self.params[f"xref{i}_"] = float(v)
         self.n_nodes = n_nodes
         self.equation_extra: dict = {}
+        self.acoustic_resistances: dict = {}
         self.nonlinear: set[str] = set()
         self.phys_nonlinear: dict[str, set[str]] = {}  # physics tag -> set of nonlinear variables
         self.warnings: list[str] = []
         # asked for by the physics: elemental fields to write per body (they jump at material interfaces), and
         # Elmer's global results ("res: ...") to write with SaveScalars
+        self.plane_thermal = None
         self.side_fields: list[str] = []
         self.save_scalars = False
         self.components: list[dict] = []          # Elmer Circuit components (cir)
         self._seen_components: set[tuple] = set()
         self._current_physics: Node | None = None
-        self.active = self._active_physics()
+        self.active = self._active_physics(only_physics)
+        self.matc_defs: dict[str, str] = {}
         self.fields = self._fields()
         self.funcs, self.interp = self._functions()
         self.variables = self._variables()
-        self.freq_expr = self._freq_expr()
+        self.frequencies_hz = self._frequencies()
+        self.freq_expr = self.scan_expression(self.frequencies_hz) if self.frequencies_hz else None
 
-    def _freq_expr(self) -> str | None:
-        """COMSOL's `freq` in physics expressions: the study frequency; in a frequency sweep (Elmer Scanning,
-        Time = 1, 2, ...) a piecewise function of Time."""
+    def _frequencies(self) -> list[float]:
         if self.step.kind != "study.freq":
-            return None
+            return []
         try:
             ffac = units.unit_info(self.step.get("funit", "Hz"))[0]
-            freqs = [f * ffac for f in parse_list(self.step.get("freqs", "500"), self.params)]
+            return [f * ffac for f in parse_list(self.step.get("freqs", "500"), self.params)]
         except Exception:
-            return None
-        if not freqs:
-            return None
-        if len(freqs) == 1:
-            return fmt_num(freqs[0])
-        return "(" + "+".join(f"{fmt_num(f)}*(t>{i + 0.5})*(t<{i + 1.5})" for i, f in enumerate(freqs)) + ")"
+            return []
+
+    @staticmethod
+    def scan_expression(values) -> str:
+        """A scalar or a piecewise constant value on Elmer's scan indices (Time = 1, 2, …)."""
+        if len(values) == 1:
+            return fmt_num(values[0])
+        return "(" + "+".join(f"({fmt_num(v)})*(t>{i + 0.5})*(t<{i + 1.5})" for i, v in enumerate(values)) + ")"
 
     # -- active physics
-    def _active_physics(self) -> list[Node]:
+    def _active_physics(self, only_physics=None) -> list[Node]:
         sel = self.step.props.get("physics", {})
+        mp = self.comp.child("multiphysics")
+        induction = mp.child("mp.ih") if mp and mp.enabled and self.step.kind == "study.freq" else None
+        magnetic = self.comp.child("physics.mf")
+        heat_from_eddy_currents = (induction and induction.enabled and magnetic and magnetic.enabled
+                                  and sel.get(magnetic.tag, True))
         out = []
         for ph in physics_nodes(self.model):
+            if only_physics and ph.kind not in only_physics:
+                continue
             if ph.enabled and sel.get(ph.tag, True) and physics_def(ph.kind).elmer:
                 pd = physics_def(ph.kind)
                 skind = self.step.kind.split(".", 1)[1]
-                if skind not in pd.studies and not (skind == "time" and "time" in pd.studies):
+                if skind not in pd.studies and not (ph.kind == "physics.ht" and heat_from_eddy_currents):
                     raise SifError(f"{ph.label} does not support the {self.step.type.title} study step")
                 out.append(ph)
         if not out:
@@ -231,7 +249,10 @@ class SifContext:
     def _fields(self):
         f = {"x": "Coordinate 1", "y": "Coordinate 2", "z": "Coordinate 3", "t": "Time",
              # derived fields other solvers provide (only written into the .sif where an expression uses them)
+             "phil_flux_x": "phil Flux 1", "phil_flux_y": "phil Flux 2", "phil_flux_z": "phil Flux 3",
              "dphildx": "phil Grad 1", "dphildy": "phil Grad 2", "dphildz": "phil Grad 3",
+             "phis_flux_x": "phis Flux 1", "phis_flux_y": "phis Flux 2", "phis_flux_z": "phis Flux 3",
+             "dphisdx": "phis Grad 1", "dphisdy": "phis Grad 2", "dphisdz": "phis Grad 3",
              "u_spf_x": "Velocity 1", "u_spf_y": "Velocity 2", "u_spf_z": "Velocity 3"}
         if self.axi:
             f.update({"r": "Coordinate 1", "z": "Coordinate 2"})
@@ -242,6 +263,8 @@ class SifContext:
                 continue
             for sym, (var, _lbl, _u) in physics_def(ph.kind).depvars.items():
                 f.setdefault(sym, var)
+            if physics_def(ph.kind).id == "cd" and any(c.enabled and c.kind == "cd.electrode" for c in ph.children):
+                f.setdefault("phis", "phis")
         return f
 
     def _functions(self):
@@ -299,6 +322,10 @@ class SifContext:
         return s
 
     # -- values
+    def structural_load(self, expr) -> SifValue:
+        factor = self.structural_load_factor
+        return self.value(expr if factor == 1. else f"({factor!r})*({expr})")
+
     def value(self, expr) -> SifValue:
         if isinstance(expr, (int, float)):
             return SifValue(f"Real {fmt_num(float(expr))}")
@@ -314,7 +341,7 @@ class SifContext:
         # inline analytic functions
         s = self._inline_funcs(s)
         try:
-            r = units.to_matc(s, self.params, self.fields)
+            r = units.to_matc(s, self.params, self.fields, self.matc_defs)
         except units.ExprError as exc:
             raise SifError(f"{exc}") from exc
         if isinstance(r, float):
@@ -347,7 +374,7 @@ class SifContext:
                 break
         return self._inline_interp(s)
 
-    def _inline_interp(self, s: str) -> str:
+    def _inline_interp(self, s: str, *, force_compact=False) -> str:
         """Interpolation functions used inside a larger expression become piecewise-linear expressions
         (constant extrapolation), built from comparisons so that MATC can evaluate them."""
         for name, pts in self.interp.items():
@@ -360,18 +387,44 @@ class SifContext:
                     depth += s[i] == "("
                     depth -= s[i] == ")"
                     i += 1
-                a = f"({s[start:i - 1]})"
+                argument = s[start:i - 1]
+                a = f"({argument})"
                 xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                if argument.strip() == "t" and "t" in self.params:
+                    s = s[:m.start()] + f"({fmt_num(float(np.interp(self.params['t'], xs, ys)))})" + s[i:]
+                    m = pat.search(s)
+                    continue
                 N = lambda v: f"({fmt_num(v)})"  # noqa: E731
+                # Keep repeated kinetic laws and time tables multiplied by a
+                # geometric weight out of Elmer's length-limited input lines.
+                compact = force_compact or argument.strip() == "t" or (
+                    self._current_physics is not None and self._current_physics.kind == "physics.cd")
                 terms = [N(ys[0])]
                 for k in range(len(xs) - 1):
                     x0, x1 = xs[k], xs[k + 1]
                     if x1 <= x0:
                         continue
                     slope = (ys[k + 1] - ys[k]) / (x1 - x0)
+                    if compact:
+                        terms.append(f"{N(slope)}*(stmin(stmax(u,{N(x0)}),{N(x1)})-{N(x0)})")
+                        continue
                     lo = f"({a}*({a}>{N(x0)})+{N(x0)}*({a}<={N(x0)}))"          # max(a, x0)
                     cl = f"({lo}*({lo}<{N(x1)})+{N(x1)}*({lo}>={N(x1)}))"       # min(., x1)
                     terms.append(f"{N(slope)}*({cl}-{N(x0)})")
+                if compact:
+                    calls = []
+                    for j in range(0, len(terms), 8):
+                        fn = f"_pol{list(self.interp).index(name)}_{j}"
+                        code = "+".join(terms[j:j+8])
+                        self.matc_defs[fn] = f"$ function {fn}(u) {{ _{fn} = {code} }}"
+                        calls.append(fn)
+                    if force_compact:
+                        combined = f"_pol{list(self.interp).index(name)}_all"
+                        code = "+".join(f"{fn}(u)" for fn in calls)
+                        self.matc_defs[combined] = f"$ function {combined}(u) {{ _{combined} = {code} }}"
+                        terms = [f"{combined}({a})"]
+                    else:
+                        terms = [f"{fn}({a})" for fn in calls]
                 s = s[:m.start()] + "(" + "+".join(terms) + ")" + s[i:]
                 m = pat.search(s)
         return s
@@ -413,7 +466,10 @@ class SifContext:
         return self._xsub(str(expr))
 
     def matval(self, node: Node, key: str, domain: int) -> SifValue:
-        return self.value(self._mat_expr(node, key, domain))
+        value = self.value(self._mat_expr(node, key, domain))
+        if key == "E" and "Temperature" in value.depends and not any(ph.kind == "physics.ht" for ph in self.active):
+            raise SifError("Tabulated Young’s modulus requires Heat Transfer in the same study step.")
+        return value
 
     def matnum(self, node: Node, key: str, domain, src_key=None, boundary=False) -> str:
         if boundary and domain is None and node.selection is not None:
@@ -442,14 +498,7 @@ class SifContext:
         return str(ph.get("depvar", "u")) if ph else "u"
 
     def nl_iters(self, ph: Node, default: int) -> int:
-        pd = physics_def(ph.kind)
-        inst = instance_variable(ph)
-        own = {inst[1]} if inst else {v for (v, _l, _u) in pd.depvars.values()}
-        if self.nonlinear & own:
-            return default
-        if pd.id == "spf":
-            return default
-        return 1
+        return default if self.is_nonlinear_physics(ph) else 1
 
     def is_nonlinear_physics(self, ph: Node) -> bool:
         """Return True if the physics is inherently nonlinear (own variables in nonlinear set,
@@ -458,6 +507,9 @@ class SifContext:
         inst = instance_variable(ph)
         own = {inst[1]} if inst else {v for (v, _l, _u) in pd.depvars.values()}
         if self.nonlinear & own:
+            return True
+        # Thermal radiation is nonlinear even with constant surface inputs.
+        if pd.id == "ht" and any(n.enabled and n.kind in ("ht.radiation", "ht.enclosure") for n in ph.children):
             return True
         if pd.id == "spf":
             return True
@@ -553,6 +605,90 @@ def _cartesian_roller(ctx: SifContext, b: int, kws: dict) -> dict:
     return out
 
 
+def contact_sliding(pair, parameters, dimension, normal_axis):
+    """Return the steady sliding law in the original global frame."""
+    coefficient = float(units.evaluate(pair.get("sliding_friction", "0"), parameters)) if pair else 0.
+    if coefficient == 0:
+        return None
+    if not np.isfinite(coefficient) or coefficient < 0:
+        raise SifError("The sliding friction coefficient must be finite and nonnegative.")
+    if normal_axis is None:
+        raise SifError("Set sliding friction on one complete Cartesian contact boundary.")
+    direction = np.array([float(units.evaluate(pair.get("slide_"+axis, "0"), parameters)) for axis in "xyz"])
+    length = float(np.hypot.reduce(direction))
+    if not np.isfinite(length) or length == 0:
+        raise SifError("Set a nonzero source sliding direction along the contact boundary.")
+    direction /= length
+    if abs(direction[normal_axis]) > 1e-9 or np.any(np.abs(direction[dimension:]) > 1e-9):
+        raise SifError("Set the source sliding direction in the contact tangent plane.")
+    direction[normal_axis] = 0.
+    direction[dimension:] = 0.
+    direction /= np.linalg.norm(direction)
+    return dict(coefficient=coefficient, direction=direction.tolist())
+
+
+def cartesian_face(bounds, dimension=3):
+    """Axis normal to an axis-aligned plane, excluding collapsed edges."""
+    extent = [abs(bounds[i+3] - bounds[i]) for i in range(dimension)]
+    flat = [i for i, size in enumerate(extent) if size <= 1e-10*max(extent)]
+    return flat[0] if len(flat) == 1 else None
+
+
+def flow_axis(face, domain=None, dimension=3):
+    """Return component index and outward sign for a normal inlet."""
+    axis = cartesian_face(face, dimension)
+    if axis is None:
+        return None
+    if domain is None:
+        return axis, None
+    tol = 1e-10*(domain[axis+3]-domain[axis])
+    if abs(face[axis]-domain[axis]) <= tol:
+        return axis, -1
+    if abs(face[axis]-domain[axis+3]) <= tol:
+        return axis, 1
+    return None
+
+
+def _cartesian_flow(ctx, b, kws):
+    # Elmer rotates a shared node once. Independent normal constraints on
+    # intersecting faces therefore need Cartesian components in this route.
+    face = ctx.geo.bbox_of["boundary"][b]
+    speed = isinstance(kws.get("Velocity 1"), SifValue)
+    domains = ctx.geo.adj_up["boundary"][b]
+    if speed and len(domains) != 1:
+        raise SifError(f"Boundary {b}: an exterior inlet is required")
+    frame = flow_axis(face, ctx.geo.bbox_of["domain"][domains[0]] if speed else None, ctx.sdim)
+    if frame is None:
+        raise SifError(f"Boundary {b}: cannot verify the normal for intersecting flow conditions")
+    axis, sign = frame
+    out = {k: v for k, v in kws.items() if k != "Normal-Tangential Velocity" and not k.startswith("Velocity ")}
+    if "Velocity 2" in kws:
+        # Outlet normal flow or prescribed normal speed, both with zero tangential velocity.
+        for i in range(ctx.sdim):
+            if i != axis:
+                out[f"Velocity {i+1}"] = 0.
+    if "Velocity 1" in kws:
+        value = kws["Velocity 1"]
+        if isinstance(value, SifValue):
+            # Constant inward speed in the stationary engineering contract.
+            if value.depends or not value.text.startswith("Real "):
+                raise SifError(f"Boundary {b}: a constant exterior inlet speed is required")
+            value = sign*float(value.text[5:])
+        out[f"Velocity {axis+1}"] = value
+    return out
+
+
+def _rigid_stop(ctx, face, feature):
+    adjacent = ctx.geo.adj_up["boundary"].get(face, ())
+    frame = (flow_axis(ctx.geo.bbox_of["boundary"][face], ctx.geo.bbox_of["domain"][adjacent[0]], ctx.sdim)
+             if len(adjacent) == 1 else None)
+    if frame is None:
+        raise SifError(f"{feature.label}: use an exterior face on a Cartesian extreme of the solid.")
+    axis, sign = frame
+    limit = "Upper" if sign > 0 else "Lower"
+    return {f"Displacement {axis+1} {limit} Limit": ctx.value(f"{sign}*({feature.get('gap')})")}
+
+
 def _bc_kind(key: str) -> str | None:
     if key.startswith(("Displacement", "Normal-Tangential Displacement")):
         return "constraint"
@@ -581,6 +717,15 @@ def _entities(ctx: SifContext, node: Node, level: str, within=None) -> list[int]
     if within is not None:
         ents = [e for e in ents if e in within]
     return ents
+
+
+def heat_monitor_faces(model, step):
+    """Resolve the authored temperature features before writing native masks."""
+    interface = model.component.child("physics.ht")
+    nodes = {n.tag: n for n in interface.children if n.enabled and n.kind == "ht.temperature"
+             and n.meta.get("assignment") and n.selection.entities} if interface and interface.enabled else {}
+    return [dict(tag=n.tag, label=n.label, boundaries=list(n.selection.entities))
+            for tag in step.meta.get("heat_monitors", []) if (n := nodes.get(tag))]
 
 
 @dataclass
@@ -711,7 +856,8 @@ def lanczos_vectors(neig: int, ndof: int) -> int | None:
 def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, overrides=None,
               output_name="case", continuation: str | None = None, quasi_static_time: float | None = None,
               skip_post: bool = False, save_restart: bool = False, initial_restart: bool = False,
-              nproc: int = 1) -> SifResult:
+              nproc: int = 1, structural_load_factor: float = 1., only_physics=None, contact_heat=(),
+              axial_current_factor: float | None = None, coulomb_case="stick", coulomb_direction=None) -> SifResult:
     """*continuation*: for a stationary step, "save" writes the solution as an Elmer restart file
     (mesh/restart.result); "reuse" also starts from mesh/previous.result (the previous sweep step's).
 
@@ -719,7 +865,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     *quasi_static_time*: one time step of a Time Dependent study whose geometry moves (deforming electrodes): the
     physics are solved as stationary on the present shape, with the time `t` in expressions fixed to this value (s)."""
-    ctx = SifContext(model, study, step, geo, n_nodes, overrides)
+    ctx = SifContext(model, study, step, geo, n_nodes, overrides, only_physics)
+    ctx.structural_load_factor = structural_load_factor
     if quasi_static_time is not None:
         ctx.fields.pop("t", None)
         ctx.params["t"] = float(quasi_static_time)
@@ -729,7 +876,18 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     # physics domain sets
     phys_domains = {ph.tag: _entities(ctx, ph, "domain") for ph in ctx.active}
+    mp = ctx.comp.child("multiphysics")
+    nitf = mp.child("mp.nitf") if mp and mp.enabled else None
+    if nitf and nitf.enabled and nitf.meta.get("conjugate"):
+        by_kind = {ph.kind: ph.tag for ph in ctx.active}
+        region = _entities(ctx, nitf, "domain")
+        if (len(region) != 1 or len(domains) < 2 or nitf.selection.all
+                or "physics.spf" not in by_kind or "physics.ht" not in by_kind):
+            raise SifError("Select one fluid domain and retain heat transfer in the full body.")
+        phys_domains[by_kind["physics.spf"]] = region
     phys_bnds = {ph.tag: set(geo.boundaries_of_domains(phys_domains[ph.tag])) for ph in ctx.active}
+    enclosure_radiation = any(ph.kind == "physics.ht" and any(
+        node.kind == "ht.enclosure" and node.enabled for node in ph.children) for ph in ctx.active)
 
     # ---- per-domain sections
     mat = {d: {} for d in domains}
@@ -745,22 +903,31 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 for sec, target in (("material", mat), ("bodyforce", bf), ("ic", ic), ("equation", eqx)):
                     for fn in _feature_fns(f.kind, sec):
                         _merge(target[d], fn(f, ctx, d), owners.setdefault((sec, d), {}), ph, f"domain {d}")
+        if ph.kind == "physics.acpr" and any("Sound Source" in bf[d] for d in doms):
+            # A missing body force can leave WaveSolver's last source value in use.
+            for d in doms:
+                bf[d].setdefault("Sound Source", 0.)
     # multiphysics couplings
-    mp = ctx.comp.child("multiphysics")
-    active_ids = {physics_def(p.kind).id for p in ctx.active}
+    electrode_heat = False
+    internal_electrode_heat = False
+    active_kinds = {physics_def(p.kind).id for p in ctx.active}
     for c in (mp.children if mp and mp.enabled else []):
         if not c.enabled or c.kind not in COUPLINGS:
             continue
         cp = COUPLINGS[c.kind]
-        if not set(cp["requires"]) <= active_ids:
+        if not set(cp["requires"]) <= active_kinds:
             ctx.warnings.append(f"{c.label} skipped: requires {', '.join(cp['requires'])} in this study step")
             continue
+        if c.kind == "mp.ech":
+            electrode_heat = c.get("bnd_heat", True)
+            internal_electrode_heat = electrode_heat and c.get("solid_heat", False)
         for d in _entities(ctx, c, "domain"):
             for sec, fn in cp["sections"].items():
                 target = {"material": mat, "bodyforce": bf, "ic": ic, "equation": eqx}[sec]
                 target[d].update(fn(c, ctx, d))
 
     # ---- boundaries (merged across physics)
+    acoustic_resistances = []
     bc = {b: {} for b in boundaries}
     for ph in ctx.active:
         ctx._current_physics = ph
@@ -772,33 +939,175 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if f.kind in FEATURES and FEATURES[f.kind].section == "post":
                 continue                      # results-only features (e.g. Exterior Field Calculation)
             fns = _feature_fns(f.kind, "bc")
-            kws = {}
-            for fn in fns:
-                kws.update(fn(f, ctx, None))
-            # default features (insulation, wall, ...) act on the exterior boundaries only, as in COMSOL
-            for b in _entities(ctx, f, "boundary", exterior if f.meta.get("default") else pb):
-                if b in per and physics_def(ph.kind).id == "solid":
-                    per[b] = _stack_solid_bc(per[b], kws)       # a constraint and a load act together
-                else:
-                    per[b] = dict(kws)    # later feature overrides earlier (COMSOL semantics)
+            # Default insulation and walls act on exterior boundaries only.
+            selected = _entities(ctx, f, "boundary", exterior if f.meta.get("default") else pb)
+            if f.kind == "shell.diaphragm" and (
+                not shell_buckling(ctx.step) or shell_surface_kind(ctx.comp.child("geometry")) != "geom.shellCylinder"
+            ):
+                raise SifError("Use Shell End Diaphragm in a quarter-cylinder buckling study.")
+            by_domain = {None: selected}
+            if f.kind in ("acpr.nacc", "acpr.imp"):
+                by_domain = {}
+                for b in selected:
+                    adjacent = pdom.intersection(geo.adj_up["boundary"].get(b, ()))
+                    if len(adjacent) != 1:
+                        raise SifError(f"{f.label}: boundary {b} needs one adjacent acoustic domain.")
+                    domain, = adjacent
+                    by_domain.setdefault(domain, []).append(b)
+            for domain, faces in by_domain.items():
+                kws = {}
+                for fn in fns:
+                    kws.update(fn(f, ctx, domain))
+                if impedance := ctx.acoustic_resistances.get((f.tag, domain)):
+                    acoustic_resistances.append(dict(node=f.tag, boundaries=faces, domain=domain, **impedance))
+                for b in faces:
+                    values = _rigid_stop(ctx, b, f) if f.kind == "solid.stop" else kws
+                    if (f.kind == "acpr.pwr" and step.kind == "study.time" and axi
+                            and cartesian_face(geo.bbox_of["boundary"][b], 2) != 1):
+                        raise SifError("Use Plane Wave Radiation on an axial end of the annular meridian.")
+                    if f.kind == "shell.simple":
+                        axis = cartesian_face(geo.bbox_of["boundary"][b], 2)
+                        if axis is None or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
+                            raise SifError(f"{f.label}: use a Cartesian edge of a flat shell.")
+                        rotation = f"Theta {axis+1}" if shell_buckling(ctx.step) else f"DNU {2-axis}"
+                        values = {**kws, rotation: 0.}
+                        if f.get("type") == "normal":
+                            values[f"U {axis+1}"] = 0.
+                    if b in per and physics_def(ph.kind).id == "solid":
+                        per[b] = _stack_solid_bc(per[b], values)
+                    elif b in per and ph.kind == "physics.shell":
+                        per[b].update(values)
+                    else:
+                        per[b] = dict(values)
+        align_flow = ph.kind == "physics.spf" and any(
+            f.meta.get("configured") and (f.kind == "spf.symmetry" or
+            (f.kind == "spf.wall" and f.get("cond") == "slip")) for f in _features(ph, "boundary"))
         for b, kws in per.items():
             if b in bc:
-                if kws.get("Normal-Tangential Displacement") and ctx.step.kind in NT_UNROTATED:
+                if align_flow and kws.get("Normal-Tangential Velocity"):
+                    kws = _cartesian_flow(ctx, b, kws)
+                if kws.get("Normal-Tangential Displacement") and (
+                        ctx.step.kind in NT_UNROTATED or
+                        ctx.axi and cartesian_face(ctx.geo.bbox_of["boundary"][b], ctx.sdim) is not None):
                     kws = _cartesian_roller(ctx, b, kws)
                 _merge(bc[b], kws, owners.setdefault(("bc", b), {}), ph, f"boundary {b}")
+    if electrode_heat:
+        from .physics import cd_es_heat
+        active = {physics_def(p.kind).id: p for p in ctx.active}
+        ctx._current_physics = active["ht"]
+        shared = phys_bnds[active["ht"].tag] & phys_bnds[active["cd"].tag]
+        for f in _features(active["cd"], "boundary"):
+            if (f.kind == "cd.es" or f.kind == "cd.ies" and internal_electrode_heat) and (expr := cd_es_heat(f)):
+                for b in _entities(ctx, f, "boundary", shared):
+                    if b in shared and "Temperature" not in bc[b]:
+                        if "Heat Flux" in bc[b]:
+                            raise ValueError(f"Heat flux already assigned on electrode {b}")
+                        bc[b]["Heat Flux"] = ctx.value(expr)
     ctx._current_physics = None
+
+    heat_active = any(phase.kind == "physics.ht" for phase in ctx.active)
+    heat_monitors = heat_monitor_faces(model, step) if heat_active else []
+    if heat_active and step.meta.get("heat_monitors"):
+        if (step.kind != "study.time" or quasi_static_time is not None or nproc != 1
+                or len(heat_monitors) != len(step.meta["heat_monitors"])):
+            raise SifError("Boundary heat monitoring requires a prepared serial transient study on a fixed mesh.")
+        for index, monitor in enumerate(heat_monitors, 1):
+            for face in monitor["boundaries"]:
+                if face not in bc or "Temperature" not in bc[face]:
+                    raise SifError("A boundary heat monitor requires a prescribed temperature condition.")
+                bc[face][f"Studio Heat Monitor {index}"] = True
 
     # ---- identity pairs of an assembly: the field is continuous across the two sides (Elmer: the source side's
     # boundary condition names the destination's as its mortar boundary; the solver applies the projection)
     from .geometry import active_pairs
     mortar = set()
     pair_names: list[tuple[str, list, list]] = []
+    thermal_contacts, electrical_contacts = [], []
+    mechanical_contacts = []
+    solid_contact = (ctx.active[0] if len(ctx.active) == 1 and ctx.active[0].kind == "physics.solid"
+                     and ctx.sdim in (2, 3) and not ctx.axi and step.kind == "study.stationary"
+                     and not ctx.active[0].get("nlgeom") else None)
     for tag, src, dst in active_pairs(model, geo):
+        pair = model.by_tag(tag)
+        clearance = geo.pair_clearance_m.get(pair.meta.get("pair_key") if pair is not None else tag)
+        if clearance and not solid_contact:
+            raise SifError("An assembly pair with initial clearance requires stationary linear Solid Mechanics")
+        mode = pair.get("tangential_contact", "sliding") if pair is not None else "sliding"
+        automatic = mode == "coulomb"
+        sticking = mode == "sticking" or automatic and coulomb_case == "stick"
+        friction = mode == "sliding" and pair is not None and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
+        if friction and (not solid_contact or nproc != 1):
+            raise SifError("Steady sliding contact requires a serial stationary linear Solid Mechanics study.")
+        if (sticking or automatic) and (not solid_contact or nproc != 1 or len(src) != 1 or len(dst) != 1):
+            raise SifError("Sticking contact requires matched Cartesian boundaries and serial stationary linear Solid Mechanics.")
+        coefficient = float(units.evaluate(pair.get("sliding_friction", "0"), ctx.params)) if automatic else None
+        if automatic and (not np.isfinite(coefficient) or coefficient <= 0.):
+            raise SifError("Set a positive friction coefficient for automatic Coulomb contact.")
+        if solid_contact:
+            axis = cartesian_face(geo.bbox_of["boundary"][src[0]], ctx.sdim) if len(src) == 1 else None
+            if (sticking or automatic) and axis is None:
+                raise SifError("Use a Cartesian boundary for sticking contact.")
+            sliding = contact_sliding(pair, ctx.params, ctx.sdim, axis) if friction else None
+            if automatic and coulomb_case == "slide":
+                sliding = dict(coefficient=coefficient, direction=list(coulomb_direction))
+            for side, faces in (("source", src), ("destination", dst)):
+                for b in faces:
+                    bc[b].update({"Name": f"{tag} {side}", "Normal-Tangential Displacement": True,
+                                  "Mass Consistent Normals": True})
+            for b in src:
+                bc[b].update({"Mortar BC": ("__pair__", tag), "Mortar BC Nonlinear": True,
+                              ("Plane Projector" if ctx.sdim == 3 else "Flat Projector"): True,
+                              "Galerkin Projector": True})
+                if sticking:
+                    bc[b].update({"Stick Contact": True, "Mortar BC Static": True})
+                elif automatic and coulomb_case == "free":
+                    bc[b]["Mortar BC Static"] = True
+                elif sliding:
+                    direction = " ".join(fmt_num(value) for value in sliding["direction"])
+                    bc[b].update({"Slide Contact": True, "Dynamic Friction Coefficient": sliding["coefficient"],
+                                  "Contact Velocity(3)": SifValue("Real "+direction)})
+            pair_names.append((tag, src, dst))
+            record = dict(pair=tag, source=src, destination=dst)
+            if clearance:
+                record["initial_clearance_m"] = clearance
+            if sticking:
+                record["sticking"] = True
+            if automatic:
+                record["coulomb"] = dict(coefficient=coefficient)
+            if sliding:
+                record["sliding"] = sliding
+            mechanical_contacts.append(record)
+            continue
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]
         if not users:
             continue
         mortar |= {ph.tag for ph in users}
+        resistance, electric_resistance = 0., 0.
+        resistance_law = None
+        if pair and any(ph.kind == "physics.ht" for ph in users):
+            resistance = float(units.evaluate(pair.get("rth", "0"), ctx.params))
+            if not math.isfinite(resistance) or resistance < 0:
+                raise SifError("Areal thermal resistance must be nonnegative and finite.")
+        if pair and any(ph.kind == "physics.ec" for ph in users):
+            from .contact_joule import resistance_table_name
+
+            expression = pair.get("electrical_resistance", "0")
+            name = resistance_table_name(expression)
+            if name:
+                if (step.kind not in ("study.stationary", "study.time") or nproc != 1 or active_kinds != {"ec", "ht"}
+                        or len(src) != 1 or len(dst) != 1
+                        or any(cartesian_face(geo.bbox_of["boundary"][face], ctx.sdim) is None for face in src + dst)):
+                    raise SifError("Temperature-dependent joint resistance requires Joule Heating "
+                                   "with one process and matching Cartesian boundaries.")
+                samples = ctx.interp.get(name)
+                if not samples or any(not np.isfinite([t, r]).all() or min(t, r) <= 0 for t, r in samples):
+                    raise SifError("Use a positive interpolation table for temperature-dependent joint resistance.")
+                resistance_law = dict(table=name, samples=[list(row) for row in samples])
+            else:
+                electric_resistance = float(units.evaluate(expression, ctx.params))
+                if not math.isfinite(electric_resistance) or electric_resistance < 0:
+                    raise SifError("Areal electrical resistance must be nonnegative and finite.")
         for b in dst:
             if b in bc:
                 bc[b]["Name"] = f"{tag} destination"
@@ -806,30 +1115,211 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if b in bc:
                 bc[b]["Name"] = f"{tag} source"
                 bc[b]["Mortar BC"] = ("__pair__", tag)
+                if resistance:
+                    bc[b]["Mortar BC Resistivity Temperature"] = ctx.value(resistance)
+                if resistance_law or electric_resistance:
+                    # The scalar current and mortar assemblies can use different angular measures.
+                    if ctx.axi and axial_current_factor is None:
+                        raise SifError("Check the selected Elmer's axial current normalization before solving this pair.")
+                    factor = axial_current_factor if ctx.axi else 1.
+                    if resistance_law:
+                        effective = expression if factor == 1. else f"({expression})/({factor!r})"
+                    else:
+                        effective = electric_resistance/factor
+                    bc[b]["Mortar BC Resistivity Potential"] = ctx.value(effective)
         pair_names.append((tag, src, dst))
+        if resistance:
+            thermal_contacts.append(dict(pair=tag, source=src, destination=dst, resistance_m2K_W=resistance))
+        if electric_resistance or resistance_law:
+            record = dict(pair=tag, source=src, destination=dst)
+            if resistance_law:
+                record["resistance_law"] = resistance_law
+            else:
+                record["resistance_ohm_m2"] = electric_resistance
+            if any(ph.kind == "physics.ht" for ph in users):
+                record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
+            electrical_contacts.append(record)
+    independent_tables = None
+    mixed_programs = None
+    contact_drive = None
+    contact_feedback = bool(electrical_contacts and active_kinds == {"ec", "ht"} and (
+        any("resistance_law" in row for row in electrical_contacts) or any(
+            isinstance(value := material.get("Electric Conductivity"), SifValue) and "Temperature" in value.depends
+            for material in mat.values())))
+    dynamic_contact = bool(contact_feedback and step.kind == "study.time")
+    if contact_feedback and nproc != 1:
+        raise SifError("Use one solver process for electrothermal contact feedback.")
+    if dynamic_contact:
+        if ctx.comp.get("sdim") != "2D":
+            raise SifError("Transient electrothermal contact feedback requires a planar component.")
+        temperature_jumps = {row["pair"] for row in thermal_contacts}
+        for contact in electrical_contacts:
+            if "resistance_law" in contact and contact["pair"] in temperature_jumps:
+                raise SifError("Use a continuous thermal contact with transient temperature-dependent joint resistance.")
+            faces = contact["source"] + contact["destination"]
+            axes = {cartesian_face(geo.bbox_of["boundary"][b], 2) for b in faces}
+            if len(contact["source"]) != 1 or len(contact["destination"]) != 1 or len(axes) != 1 or None in axes:
+                raise SifError("Use a matching pair of straight edges for transient electrothermal contact feedback.")
+            contact["normal_axis"], = axes
+            current_name = f'Volume Current {contact["normal_axis"]+1}'
+            fraction = contact["source_heat_fraction"]
+            local_resistance = (contact["resistance_law"]["table"]+"(T)" if "resistance_law" in contact
+                                else fmt_num(contact["resistance_ohm_m2"]))
+            variables = {"T": "Temperature", "joint_current": current_name}
+            for side, share in (("source", fraction), ("destination", 1-fraction)):
+                formula = ctx._inline_interp(f"({share})*({local_resistance})*joint_current^2", force_compact=True)
+                names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                boundary, = contact[side]
+                if "Heat Flux" in bc[boundary]:
+                    raise SifError("Use the paired contact heat source as the heat flux on these boundaries.")
+                bc[boundary]["Heat Flux"] = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+    elif electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
+        currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
+        if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
+            from .contact_joule import (
+                independent_voltage_samples, independent_voltage_tables, mixed_drive_programs,
+                scheduled_drive, voltage_pair, voltage_pair_samples,
+            )
+
+            def constant_input(node, key, expression):
+                value = ctx.value(expression)
+                return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
+
+            try:
+                if not ctx.axi:
+                    mixed_programs = mixed_drive_programs(currents, constant_input)
+                    independent_tables = ([row["table"] for row in mixed_programs] if mixed_programs
+                                          else independent_voltage_tables(currents, constant_input))
+                if independent_tables:
+                    if any(name not in ctx.interp for name in independent_tables):
+                        raise ValueError("Use interpolation tables for the independently scheduled electrical inputs.")
+                    end = step.meta.get("seconds", 0.)*step.meta.get("outputs", 0) or None
+                    samples, predictors = independent_voltage_samples(independent_tables, ctx.interp, end)
+                    contact_drive = dict(tables=independent_tables, samples=samples.tolist(), predictors=predictors.tolist())
+                    if mixed_programs:
+                        for program, maximum in zip(mixed_programs, abs(samples[:, 1:]).max(axis=0), strict=True):
+                            program["scale"] = float(maximum)
+                        contact_drive["mixed_programs"] = mixed_programs
+                terminals = None if ctx.axi or independent_tables else voltage_pair(currents, constant_input)
+                drive = None if independent_tables or terminals else scheduled_drive(currents, constant_input, spatial=not ctx.axi)
+            except ValueError as error:
+                raise SifError(str(error)) from error
+            if terminals:
+                if any(row.get("table") and row["table"] not in ctx.interp for row in terminals):
+                    raise SifError("Use interpolation tables for the scheduled terminal potentials.")
+                values = voltage_pair_samples(terminals, ctx.interp)
+                samples = values[:, [0, 1]].copy()
+                samples[:, 1] -= values[:, 2]
+                when, peak = map(float, max(samples, key=lambda point: abs(point[1])))
+                contact_drive = dict(terminals=terminals, terminal_samples=values.tolist(), samples=samples.tolist(),
+                                     reference_time_s=when, reference_voltage_V=peak)
+            elif drive:
+                table, quantity = drive
+                if table not in ctx.interp:
+                    raise SifError("Use an interpolation table for the scheduled contact drive.")
+                samples = ctx.interp[table]
+                when, peak = max(samples, key=lambda point: abs(point[1]))
+                contact_drive = dict(table=table, samples=samples, reference_time_s=when,
+                                     **{"reference_"+quantity: peak})
+    for heating in contact_heat:
+        for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
+                                               (heating.destination, 1-heating.source_fraction))):
+            if independent_tables:
+                coordinates = ("joint_x", "joint_y", "joint_z")[:ctx.sdim]
+                excitation = ([f'{row["table"]}(t)/({row["scale"]:.17g})' for row in mixed_programs]
+                              if mixed_programs else [f"{name}(t)" for name in independent_tables])
+                expression = heating.flux_expression(share, side, coordinates, excitation)
+                variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                variables["t"] = "Time"
+                names, code = units.to_matc(ctx._inline_funcs(expression), {}, variables, ctx.matc_defs)
+                flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+            elif contact_drive:
+                reference = contact_drive.get("reference_voltage_V", contact_drive.get("reference_current_density_A_m2"))
+                if terminals := contact_drive.get("terminals"):
+                    a, b = [f"{row['table']}(t)" if "table" in row else f"({row['constant_V']:.17g})"
+                            for row in terminals]
+                    excitation = f"({a}-{b})"
+                else:
+                    excitation = f"{contact_drive['table']}(t)"
+                factor = f"({excitation}/({reference:.17g}))^2" if reference else "0"
+                if ctx.sdim == 3 or heating.scheduled_shape is not None:
+                    coordinates = ("joint_x", "joint_y", "joint_z")[:ctx.sdim]
+                    variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                    variables["t"] = "Time"
+                    shape = heating.flux_expression(share, side, coordinates)
+                    formula = ctx._inline_funcs(f"({shape})*({factor})")
+                    names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                    flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+                else:
+                    mean_flux = heating.power/heating.measure
+                    if max(abs(heating.flux_density-mean_flux)) > 1e-9 + 1e-5*mean_flux:
+                        raise SifError("Scheduled contact heating requires a uniform native heat flux on each paired edge.")
+                    flux = ctx.value(f"{mean_flux*share:.17g}*({factor})")
+            elif ctx.sdim == 3 and heating.law:
+                coordinates = ("joint_x", "joint_y", "joint_z")
+                variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
+                shape = heating.flux_expression(share, side, coordinates)
+                formula = ctx._inline_interp(shape, force_compact=True)
+                names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                flux = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+            else:
+                flux = SifValue(heating.sif_flux(share, side))
+            for boundary in faces:
+                if "Heat Flux" in bc[boundary]:
+                    raise SifError("Use the paired contact heat source as the heat flux on these boundaries.")
+                bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
+    contact_ambient_radiation = (bool(contact_heat or dynamic_contact) and step.kind == "study.time"
+                                 and any(values.get("Radiation") == "Idealized" for values in bc.values()))
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
     solvers: list[SolverEntry] = []
     coupling_min = 0            # a solver may demand more coupling iterations than the study default
     coupling_tol_min = 0.0      # ... and a looser coupling tolerance (a tighter one is unreachable for it)
-    for ph in sorted(ctx.active, key=lambda p: physics_def(p.kind).id == "tds"):
+    expansion = mp.child("mp.te") if mp and mp.enabled and step.kind == "study.time" else None
+    thermal_first = bool(expansion and expansion.enabled and
+                         {p.kind for p in ctx.active} == {"physics.ht", "physics.solid"})
+    induction = mp.child("mp.ih") if mp and mp.enabled and step.kind == "study.freq" else None
+    magnetic = ctx.comp.child("physics.mf")
+    induction_feedback = bool(induction and induction.enabled and magnetic
+                              and "temperature" in ctx.phys_nonlinear.get(magnetic.tag, ()))
+    first = "physics.ht" if thermal_first else "physics.mf" if induction and induction.enabled else None
+    if dynamic_contact:
+        first = "physics.ec"
+    for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", p.kind != first)):
         ctx._current_physics = ph
         pd = physics_def(ph.kind)
         for s in pd.solvers(ph, ctx):
             post = bool(s.pop("__post__", False))
+            if contact_ambient_radiation and ph.kind == "physics.ht" and not post:
+                # Recovery uses the same linearized boundary mass and load at every archived time.
+                s["Nonlinear System Newton After Iterations"] = 0
             circ = s.pop("__circuit__", None)
+            sdoms = s.pop("__domains__", None)
             coupling_min = max(coupling_min, int(s.pop("__coupling_min__", 0)))
             coupling_tol_min = max(coupling_tol_min, float(s.pop("__coupling_tol_min__", 0.0)))
-            solvers.append(SolverEntry(ph, s, post))
+            solvers.append(SolverEntry(ph, s, post, domains=set(sdoms) if sdoms is not None else None))
             solvers[-1].circuit = circ
     ctx._current_physics = None
     # CircuitsAndDynamics adds the circuit unknowns to the field solver's matrix, so it must run before the field
     # solver (Elmer's circuits2D cases: Circuits solver first); its output solvers run after everything else.
     solvers.sort(key=lambda s: {"build": 0, "output": 2}.get(getattr(s, "circuit", None), 1))
     for s in solvers:
+        if heat_monitors and s.physics is not None and s.physics.kind == "physics.ht" and not s.post:
+            s.keywords["Calculate Loads"] = True
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
+            if ((thermal_contacts or contact_heat or dynamic_contact) and s.physics.kind == "physics.ht"
+                    or electrical_contacts and s.physics.kind == "physics.ec"):
+                s.keywords["Calculate Loads"] = True
+        if mechanical_contacts and s.physics is solid_contact and not s.post:
+            s.keywords.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
+                               "Elasticity Solver Linear": True,
+                               "Apply Contact BCs": True, "Apply Mortar BCs": True, "Save Contact": True,
+                               "Optimize Bandwidth": False, "Calculate Loads": True,
+                               "Nonlinear System Convergence Without Constraints": True,
+                               **ctx.solver_settings(solid_contact, {"Nonlinear System Max Iterations": 30,
+                                                                   "Nonlinear System Convergence Tolerance": 1e-9})})
     _check_solvers(solvers, phys_domains)
     if skip_post:                  # an intermediate solve (e.g. a deforming-electrode predictor): no derived fields
         for s in solvers:
@@ -840,6 +1330,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     eigen = skind == "study.eigen"
     freq = skind == "study.freq"
     meta = {"kind": skind, "times": [], "freqs": [], "neig": 0, "warnings": ctx.warnings, "physics": [p.tag for p in ctx.active],
+            "physics_kinds": [physics_def(p.kind).id for p in ctx.active],
             "axi": bool(ctx.axi)}
     # results of species other than c, under their own names (alias, Elmer array, component, label, unit, kind)
     catalog = []
@@ -858,29 +1349,85 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     # variables of a physics active on some domains only: results leave them undefined elsewhere (Elmer writes 0)
     var_domains = {}
     for s in solvers:
-        if s.physics is None or set(phys_domains.get(s.physics.tag, domains)) >= set(domains):
+        sdoms = s.domains if s.domains is not None else (phys_domains.get(s.physics.tag, domains) if s.physics else domains)
+        if s.physics is None or set(sdoms) >= set(domains):
             continue
         var = str(s.keywords.get("Variable", "") or s.keywords.get("Flux Variable", ""))
         names = [var.split("[")[0]] + re.findall(r"([A-Za-z][\w ]*?):\d+", var)
         for nm in (n.strip().lower() for n in names if n.strip()):
-            var_domains[nm] = sorted(int(d) for d in phys_domains[s.physics.tag])
+            var_domains[nm] = sorted(int(d) for d in sdoms)
     meta["var_domains"] = var_domains
     meta["pairs"] = meta_pairs
+    if thermal_contacts:
+        meta["thermal_contacts"] = thermal_contacts
+    if electrical_contacts:
+        meta["electrical_contacts"] = electrical_contacts
+    if axial_current_factor is not None:
+        meta["axial_current_factor"] = axial_current_factor
+    if contact_heat:
+        meta["contact_joule_heat"] = [heating.record(normalized=True) if mixed_programs else heating.record()
+                                     for heating in contact_heat]
+    if contact_drive:
+        meta["contact_joule_drive"] = contact_drive
+    if dynamic_contact:
+        meta["contact_transient_feedback"] = True
+    elif contact_feedback:
+        meta["contact_conductivity_feedback"] = True
+    if contact_ambient_radiation:
+        meta["contact_ambient_radiation"] = "newton"
+    if mechanical_contacts:
+        meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
+    if axi and step.kind in ("study.time", "study.eigen") and "acpr" in active_kinds:
+        meta["acoustic_annulus"] = True
+    if acoustic_resistances:
+        meta["acoustic_resistances"] = acoustic_resistances
+    facet_buckling = analysis == "buckling" and "shell" in active_kinds
+    if facet_buckling:
+        surface = shell_surface_kind(ctx.comp.child("geometry"))
+        if nproc != 1:
+            raise SifError("Use one Elmer process for shell buckling.")
+        shell = next(ph for ph in ctx.active if ph.kind == "physics.shell")
+        if surface == "geom.shellCylinder":
+            edge_axes = {b: cylindrical_shell_boundary_axis(bounds) for b, bounds in geo.bbox_of["boundary"].items()}
+            problem = next(cylinder_buckling_issues(
+                shell, edge_axes, lambda n: _entities(ctx, n, "boundary", phys_bnds[shell.tag]),
+                lambda n, key: units.evaluate(n.get(key, "0"), ctx.params)), None)
+            if problem:
+                raise SifError(problem[0])
+        elif surface in SHELL_PLANAR_SURFACES:
+            explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
+            if any(n.kind in ("shell.pressure", "shell.symmetry") for n in explicit):
+                raise SifError("Use clamped or simply supported edges and an in-plane reference load for shell buckling.")
+            loads = [n for n in explicit if n.kind == "shell.edge_load"]
+            if not loads or any(units.evaluate(n.get("qz", "0"), ctx.params) for n in loads):
+                raise SifError("Set an in-plane Shell Edge Load with zero transverse force for buckling.")
+        else:
+            raise SifError("Use a flat mid-surface or quarter-cylinder for shell buckling.")
+        meta["facet_shell_buckling"] = True
+        meta["facet_shell_surface"] = surface
     if eigen:
         neig = int(step.get("neig", 6))
         meta["neig"] = neig
+        closed_acoustic = False
+        if "acpr" in active_kinds:
+            if analysis != "modal" or nproc != 1:
+                raise SifError("Use a serial modal study for acoustic eigenfrequencies.")
+            acoustic = ctx.comp.child("physics.acpr")
+            closed_acoustic = not any(n.kind == "acpr.soft" and n.enabled for n in acoustic.children)
+            meta["acoustic_modes"] = "hard" if closed_acoustic else "pressure-release"
         for s in solvers:
             pid = None if s.post or s.physics is None else physics_def(s.physics.kind).id
-            if pid in ("solid", "plate"):
+            if pid in ("solid", "plate", "beam", "shell", "acpr"):
                 s.keywords["Eigen Analysis"] = True
                 s.keywords["Eigen System Values"] = neig
                 s.keywords["Eigen System Select"] = "Smallest Magnitude"
                 # Elmer 26.2's ARPACK default (a Krylov space of about 2*neig) skips modes when few are asked for:
                 # a fixed-free rod with neig = 2 returned 1 and 5 times the first frequency, missing the 3rd.
                 # A larger space makes the lowest neig modes the ones returned.
-                ncv = lanczos_vectors(neig, ctx.sdim * max(ctx.n_nodes, 1))
+                dofs = 6 if pid in ("beam", "shell") else 1 if pid == "acpr" else ctx.sdim
+                ncv = lanczos_vectors(neig, dofs * max(ctx.n_nodes, 1))
                 if ncv:
                     s.keywords["Eigen System Lanczos Vectors"] = ncv
                 s.keywords["Eigen System Convergence Tolerance"] = 1e-9
@@ -888,6 +1435,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 shift = 0.0 if analysis == "buckling" else float(np.real(units.evaluate(step.get("shift", "0") or "0", ctx.params)))
                 if shift:
                     s.keywords["Eigen System Shift"] = float((2 * math.pi * shift) ** 2)
+                elif pid == "acpr" and closed_acoustic:
+                    # An inviscid sound-hard cavity has a constant-pressure null mode.
+                    s.keywords["Eigen System Shift"] = -1.0
                 s.keywords["Linear System Solver"] = "Direct"
                 s.keywords["Linear System Direct Method"] = s.keywords.get("Linear System Direct Method", "UMFPack")
                 for k in [k for k in s.keywords if k.startswith("Linear System Iterative") or k.startswith("Linear System Precond")]:
@@ -896,18 +1446,23 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     s.keywords["Calculate Stresses"] = False
                     if analysis != "modal":
                         _prestress_keywords(s, analysis, ctx)
-                elif analysis != "modal":
+                elif not (analysis == "modal" or pid == "shell" and facet_buckling):
                     raise SifError(f"{s.physics.label}: prestressed and buckling analyses are available for Solid "
                                    "Mechanics only")
     if nproc > 1:
         _parallel_solvers(solvers, ctx, nproc)
 
+    result_prefix = "../results/" if enclosure_radiation else ""
+    scalar_prefix = "results/" if enclosure_radiation else ""
     out_solver = {"Equation": "Result Output", "Procedure": ("ResultOutputSolve", "ResultOutputSolver"),
-                  "Output File Name": output_name, "Output Format": "vtu", "Vtu Format": True,
+                  "Output File Name": result_prefix+output_name,
+                  "Output Format": "vtu", "Vtu Format": True,
                   "Binary Output": True, "Single Precision": False, "Save Geometry Ids": True,
                   "Exec Solver": "After Saving"}
     if eigen:
         out_solver["Number of EigenModes"] = int(step.get("neig", 6))
+        if facet_buckling:
+            out_solver["Eigen Vector Component"] = "complex"
     if freq and any(s.keywords.get("Harmonic Analysis") for s in solvers):
         # Elmer 9 keeps a harmonic solution as a complex mode ("<var> HarmonicMode1"): write both parts
         out_solver["Eigen Vector Component"] = "complex"
@@ -923,6 +1478,20 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             side[f"Vector Field {j}"] = name
         solvers.append(SolverEntry(None, side, True))
         meta["side_fields"] = fields
+    if transient and (field := step.meta.get("domain_monitor")):
+        if nproc != 1 or field not in ("temperature", "concentration", "pressure"):
+            raise SifError("Domain monitoring requires a supported serial transient field.")
+        monitor = {"Equation": "Domain Monitor", "Procedure": ("SaveData", "SaveScalars"),
+                   "Filename": scalar_prefix+"monitor.dat", "Scalars Prefix": "ans_monitor:", "Exec Solver": "After Timestep", "Variable 1": "Time"}
+        for i, op in enumerate(("min", "int mean", "max"), 2):
+            monitor[f"Variable {i}"] = field.title()
+            monitor[f"Operator {i}"] = op
+        solvers.append(SolverEntry(None, monitor, True))
+    for index, _ in enumerate(heat_monitors, 1):
+        monitor = {"Equation": f"Boundary Heat Monitor {index}", "Procedure": ("SaveData", "SaveScalars"),
+                   "Filename": scalar_prefix+f"heat-monitor-{index}.dat", "Exec Solver": "After Timestep", "Variable 1": "Time",
+                   "Variable 2": "Temperature Loads", "Operator 2": "boundary sum", "Mask Name 2": f"Studio Heat Monitor {index}"}
+        solvers.append(SolverEntry(None, monitor, True))
     if ctx.save_scalars:
         solvers.append(SolverEntry(None, {"Equation": "Save Scalars", "Procedure": ("SaveData", "SaveScalars"),
                                           "Filename": SCALARS_FILE, "Parallel Reduce": True,
@@ -936,7 +1505,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     eq_index: dict = {}
     body_eq = {}
     for d in domains:
-        active_ids = [s.sid for s in solvers if s.physics is not None and d in phys_domains.get(s.physics.tag, [])]
+        active_ids = [s.sid for s in solvers if s.physics is not None
+                      and d in (s.domains if s.domains is not None else phys_domains.get(s.physics.tag, []))]
         if not active_ids:
             body_eq[d] = None
             continue
@@ -966,8 +1536,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     # ---- simulation section
     sim: dict = {"Max Output Level": 5,
-                 "Coordinate System": "Axi Symmetric" if axi else f"Cartesian {sd}D",
+                 "Coordinate System": "Axi Symmetric" if axi else f"Cartesian {3 if sd == 1 or ctx.comp.get('sdim') == '2Dsurf' else sd}D",
                  "Coordinate Mapping": [1, 2, 3]}
+    if mechanical_contacts:
+        sim["Initialize Dirichlet Conditions"] = False
     n_primary = sum(1 for s in solvers if not s.post)
     coupling = max(int(step.get("coupling", 30) or 30), coupling_min)
     if transient:
@@ -989,9 +1561,18 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             sizes.append(fmt_num(dt / sub))
             counts.append((n - 1) * sub + 1)
             outs.append(sub)
-        sim.update({"Simulation Type": "Transient", "Timestepping Method": "BDF", "BDF Order": int(step.get("bdf", "2")),
+        maxwell = any(ph.kind == "physics.solid" and maxwell_materials(ph) for ph in ctx.active)
+        plastic = any(ph.kind == "physics.solid" and plastic_materials(ph) for ph in ctx.active)
+        sim.update({"Simulation Type": "Transient", "Timestepping Method": "BDF",
+                    "BDF Order": 1 if maxwell else int(step.get("bdf", "2")),
                     "Timestep Sizes": sizes, "Timestep Intervals": counts, "Output Intervals": outs,
-                    "Steady State Max Iterations": coupling if n_primary > 1 else 1})
+                    # One-way expansion uses the current heat solution for each mechanical step.
+                    "Steady State Max Iterations": coupling if n_primary > 1 and not thermal_first else 1})
+        if plastic or any(ph.kind in ("physics.beam", "physics.shell", "physics.acpr") for ph in ctx.active):
+            sim["Timestepping Method"] = "Bossak"
+            sim.pop("BDF Order")
+        if plastic:
+            meta["j2_plasticity"] = True
         meta["times"], t = [], times[0]
         for dt, n in groups:
             meta["times"] += [t + (i + 1) * dt for i in range(n)]
@@ -1013,6 +1594,17 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             sim.update({"Simulation Type": "Scanning", "Timestep Intervals": [len(freqs)], "Timestep Sizes": ["1"],
                         "Output Intervals": [1], "Steady State Max Iterations": 1,
                         "Frequency": SifValue(f"Variable Time\n    Real\n{rows}\n    End")})
+        if induction_feedback:
+            sim["Steady State Max Iterations"] = 40
+            meta["induction_feedback"] = True
+            if len(freqs) == 1:
+                sim["Output Intervals"] = [0]
+            for s in solvers:
+                if not s.post:
+                    s.keywords["Steady State Convergence Tolerance"] = 1e-8
+                if len(freqs) == 1 and s.keywords.get("Procedure") in (
+                        ("ResultOutputSolve", "ResultOutputSolver"), ("SaveData", "SaveScalars")):
+                    s.keywords["Exec Solver"] = "After Simulation"
     else:
         sim.update({"Simulation Type": "Steady State", "Steady State Max Iterations": coupling if n_primary > 1 else 1,
                     "Output Intervals": [1]})
@@ -1073,7 +1665,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if other_tag != tag and (own_nonlinear & other_depvars):
                 phys_deps[tag].add(other_tag)
     # Detect cyclic dependencies (two-way coupling): A depends on B and B depends on A
+    # (or a single physics with two coupled domains such as cd.elyte <-> cd.electrode)
     phys_cross = {tag: False for tag in phys_depvars}
+    for ph in ctx.active:
+        if physics_def(ph.kind).id == "cd" and any(c.enabled and c.kind == "cd.electrode" for c in ph.children):
+            phys_cross[ph.tag] = True
+        if induction_feedback and ph.kind in ("physics.ht", "physics.mf"):
+            phys_cross[ph.tag] = True
     for tag, deps in phys_deps.items():
         for other_tag in deps:
             if tag in phys_deps.get(other_tag, set()):
@@ -1116,7 +1714,12 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if hasattr(ctx, "circuit_matc_defs") and ctx.circuit_matc_defs:
         for line in ctx.circuit_matc_defs:
             w(line)
-    w("Header\n  Mesh DB \".\" \"mesh\"\n  Include Path \"\"\n  Results Directory \"results\"\nEnd\n")
+    for line in ctx.matc_defs.values():
+        w(line)
+    # ViewFactors resolves mesh.nodes below the results directory when it
+    # runs as a separate native process. Keep the mesh path reachable there.
+    result_directory = "." if enclosure_radiation else "results"
+    w(f'Header\n  Mesh DB "." "mesh"\n  Include Path ""\n  Results Directory "{result_directory}"\nEnd\n')
     w("Simulation")
     for k, v in sim.items():
         if k == "Coordinate Mapping":
@@ -1208,8 +1811,22 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         for k, v in kw.items():
             w(kw_line(k, v))
         w("End\n")
+    if len(domains) == 1 and nitf and nitf.enabled and nitf.get("buoy") and {"ht", "spf"} <= active_kinds:
+        flow = next(ph for ph in ctx.active if ph.kind == "physics.spf")
+        if not any(f.kind in ("spf.inlet", "spf.outlet", "spf.open") for f in _features(flow, "boundary")):
+            # A pressure gauge fixes the additive null space without opening a wall.
+            corner = min(geo.bbox_of.get("point", {}).values(), default=geo.bbox)
+            position = [0.5*(a+b)*geo.scale for a, b in zip(corner[:3], corner[3:], strict=True)]
+            w(f"Boundary Condition {len(order) + 1}")
+            w('  Name = "Cavity pressure reference"')
+            w("  Target Coordinates(1,3) = Real " + " ".join(f"{value:.16g}" for value in position))
+            w("  Pressure = Real 0.0")
+            w("End\n")
+            meta["pressure_reference_m"] = position
     meta["solvers"] = [{"sid": s.sid, "physics": s.physics.tag if s.physics else None,
                         "equation": s.keywords.get("Equation"), "post": s.post} for s in solvers]
+    if ctx.plane_thermal is not None:
+        meta["plane_thermal"] = ctx.plane_thermal
     meta["nonlinear"] = sorted(ctx.nonlinear)
     text = "\n".join(L) + "\n"
     prelude = [line for call, line in units.MATC_PRELUDE.items() if call in text]

@@ -41,9 +41,7 @@ export function fraction(
 ) {
   return [(x - b.left) / b.width, (y - b.top) / b.height]
 }
-// VTK camera defaults: vertical field angle, centred view, square pixels.
-// Both gesture and projection use the same normalized top-left coordinate space.
-export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
+function cameraBasis(c: Camera) {
   const unit = (v: number[]) => {
     const n = Math.hypot(...v)
     return v.map((x) => x / n)
@@ -53,6 +51,47 @@ export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
     forward = unit(offset),
     right = unit(cross(forward, c.up)),
     up = cross(right, forward)
+  return { forward, right, up }
+}
+
+// Cache the projected spans only for an explicit fit. No scan of a large
+// mesh is required when a sibling dock or the legend changes the aspect.
+export function fitScale(span: Camera['fitSpan'], aspect: number) {
+  if (!Array.isArray(span) || span.length !== 2 || !span.every(n => Number.isFinite(n) && n >= 0 && n < 1e12) ||
+      !Number.isFinite(aspect) || aspect <= 0) return
+  const scale = Math.max(span[0] / aspect, span[1]) / 1.64
+  return Number.isFinite(scale) && scale >= 1e-12 ? scale : undefined
+}
+
+// VTK's enclosing sphere reserves the same diameter in both directions.
+// Fit in projected coordinates so long parts also fill a wide graphics panel.
+export function fitParallel(xyz: Float64Array, c: Camera, aspect: number) {
+  if (!c.parallel || !Number.isFinite(aspect) || aspect <= 0 || !xyz.length) return
+  const { right, up } = cameraBasis(c)
+  let left = Infinity, bottom = Infinity, top = -Infinity, end = -Infinity
+  for (let i = 0; i < xyz.length; i += 3) {
+    const x = xyz[i] - c.target[0], y = xyz[i+1] - c.target[1], z = xyz[i+2] - c.target[2]
+    const u = x * right[0] + y * right[1] + z * right[2]
+    const v = x * up[0] + y * up[1] + z * up[2]
+    left = Math.min(left, u)
+    end = Math.max(end, u)
+    bottom = Math.min(bottom, v)
+    top = Math.max(top, v)
+  }
+  const fitSpan: [number, number] = [end - left, top - bottom]
+  const scale = fitScale(fitSpan, aspect)
+  if (!scale) return
+  const offset = right.map((v, i) => (v * (end + left) + up[i] * (bottom + top)) / 2)
+  return {
+    ...c, scale, fitSpan, target: c.target.map((v, i) => v + offset[i]),
+    position: c.position.map((v, i) => v + offset[i]),
+  }
+}
+
+// VTK camera defaults: vertical field angle, centred view, square pixels.
+// Both gesture and projection use the same normalized top-left coordinate space.
+export function projectPoints(xyz: Float64Array, c: Camera, aspect: number) {
+  const { forward, right, up } = cameraBasis(c)
   const points = new Float64Array((xyz.length / 3) * 2),
     slope = Math.tan((c.angle * Math.PI) / 360)
   for (let i = 0, j = 0; i < xyz.length; i += 3, j += 2) {
@@ -119,15 +158,15 @@ export function boxHits(uv: Float64Array, tri: Int32Array, faces: Int32Array, [x
 
 // Through-depth click on the same display triangles as VTK. Perspective depth
 // uses reciprocal interpolation. A shared diagonal must yield only one face.
-export function candidates(
+function triangleHits(
   uv: Float64Array,
   xyz: Float64Array,
   tri: Int32Array,
   faces: Int32Array,
   c: Camera,
   [x, y]: number[],
-  plane?: Plane,
-  hits = new Map<number, number>(),
+  plane: Plane | undefined,
+  visit: (id: number, depth: number, a: number, b: number, d: number, wa: number, wb: number, wd: number) => void,
 ) {
   const dir = c.target.map((v, i) => v - c.position[i])
   function depth(i: number) {
@@ -155,8 +194,38 @@ export function candidates(
       const distance = (i: number) => side(xyz, i, plane) * (c.parallel ? 1 : depth(i))
       if ((1 - u - v) * distance(a) + u * distance(b) + v * distance(d) < 0) continue
     }
-    hits.set(faces[n], Math.min(c.parallel ? z : 1 / z, hits.get(faces[n]) ?? Infinity))
+    const weight = (i: number, w: number) => c.parallel ? w : w * depth(i) / z
+    visit(faces[n], c.parallel ? z : 1 / z, a, b, d, weight(a, 1-u-v), weight(b, u), weight(d, v))
   }
+}
+
+export type SurfaceSample = { xyz_m: [number, number, number]; value: number }
+
+// Display triangles can be a linearization of higher-order elements.
+// Keep these estimates separate from samples evaluated on the archived field.
+export function sampleSurface(
+  xyz: Float64Array, tri: Int32Array, faces: Int32Array, values: Float64Array,
+  camera: Camera, aspect: number, point: number[],
+) {
+  let nearest = Infinity
+  let sample: SurfaceSample | undefined
+  triangleHits(projectPoints(xyz, camera, aspect), xyz, tri, faces, camera, point, undefined,
+    (_, depth, a, b, d, wa, wb, wd) => {
+      if (!(depth < nearest)) return
+      nearest = depth
+      const coord = (k: number) => wa * xyz[a*3+k] + wb * xyz[b*3+k] + wd * xyz[d*3+k]
+      sample = { xyz_m: [coord(0), coord(1), coord(2)], value: wa * values[a] + wb * values[b] + wd * values[d] }
+    })
+  return sample
+}
+
+export function candidates(
+  uv: Float64Array, xyz: Float64Array, tri: Int32Array, faces: Int32Array,
+  c: Camera, point: number[], plane?: Plane, hits = new Map<number, number>(),
+) {
+  triangleHits(uv, xyz, tri, faces, c, point, plane, (id, depth) => {
+    hits.set(id, Math.min(depth, hits.get(id) ?? Infinity))
+  })
   return [...hits.keys()].sort((a, b) => hits.get(a)! - hits.get(b)!)
 }
 

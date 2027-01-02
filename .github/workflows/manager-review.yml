@@ -1,0 +1,143 @@
+name: P3D Manager review packages
+
+on:
+  push:
+    branches: [phase3/p3d-full-workbench-parity]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Build Windows and Linux review packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '22.23.0'
+      - name: Prepare Workbench and offline Linux service dependencies
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          npm run build --prefix web
+          mkdir -p .cache
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/Kitware/vtk-wasm/90f34fdcd7edc4802a94403fb7c9bb82e2774dd8/latest/vtk-wasm32-emscripten.tar.gz \
+            -o .cache/vtk.tar.gz
+          echo '26bfda47ea109e9c61036e8f02626805be971ed462ea7ad22ff502438ba1d363  .cache/vtk.tar.gz' | sha256sum --check
+          python -m pip download --only-binary=:all: -r web/review-linux.txt \
+            --dest "$RUNNER_TEMP/manager-build/wheelhouse"
+      - name: Install NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+      - name: Build installers from the checked-out commit and record checksums
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          output="$RUNNER_TEMP/manager-build"
+          python3 packaging/build_manager.py "$output"
+          for platform in linux windows service; do
+            folder="$RUNNER_TEMP/manager-$platform"
+            mkdir "$folder"
+            if [[ "$platform" == linux ]]; then
+              package="Manager-${GITHUB_SHA:0:12}-linux.tar.gz"
+            elif [[ "$platform" == service ]]; then
+              package="Studio-Server-${GITHUB_SHA:0:12}-linux.tar.gz"
+            else
+              package="Manager-${GITHUB_SHA:0:12}.exe"
+            fi
+            install -m 0644 "$output/$package" "$folder/$package"
+            if [[ "$platform" == windows ]]; then
+              install -m 0644 "$output/Manager-${GITHUB_SHA:0:12}-windows-slot.zip" "$folder/"
+            fi
+            printf '%s\n' "$GITHUB_SHA" > "$folder/REVISION"
+            (cd "$folder" && sha256sum "$package" > SHA256SUMS && sha256sum --check SHA256SUMS)
+          done
+      - name: Record the matching review package set
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "manager-build"
+          release = Path(os.environ["RUNNER_TEMP"]) / "review-update-set"
+          release.mkdir()
+          revision = os.environ["GITHUB_SHA"]
+          build = revision[:12]
+          packages = {}
+          for platform, name in (
+              ("linux-manager-x64", f"Manager-{build}-linux.tar.gz"),
+              ("windows-manager-x64", f"Manager-{build}.exe"),
+              ("windows-manager-slot-x64", f"Manager-{build}-windows-slot.zip"),
+              ("linux-service-x64", f"Studio-Server-{build}-linux.tar.gz"),
+          ):
+              path = output / name
+              with path.open("rb") as stream:
+                  sha = hashlib.file_digest(stream, "sha256").hexdigest()
+              packages[platform] = dict(name=name, sha256=sha, bytes=path.stat().st_size)
+          notes = Path("packaging/preview-notes.txt").read_text(encoding="utf-8").strip()
+          (release / "review-set.json").write_text(json.dumps({
+              "schema": 1, "channel": "preview", "revision": revision,
+              "service_protocol": "p3b2-owner-v1", "workstation_python": "3.12",
+              "release_notes": notes, "packages": packages,
+          }, indent=2) + "\n", encoding="utf-8")
+          (release / "SHA256SUMS").write_text("".join(
+              f'{p["sha256"]}  {p["name"]}\n' for p in packages.values()), encoding="ascii")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Review-update-set-${{ github.sha }}
+          path: ${{ runner.temp }}/review-update-set/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Manager-Linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/manager-linux/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Manager-Windows-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/manager-windows/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.0
+        with:
+          name: Studio-Server-Linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/manager-service/
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-maintenance:
+    name: Windows Manager install, repair, reinstall and removal
+    needs: packages
+    runs-on: windows-2025
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Fetch only this run's Windows package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$env:GITHUB_RUN_ID" --repo "$env:GITHUB_REPOSITORY" --name "Manager-Windows-x64-$env:GITHUB_SHA" --dir "$env:RUNNER_TEMP\windows-acceptance"
+      - name: Exercise packaged Manager on a clean desktop
+        shell: pwsh
+        run: python -I -B tools/verification/windows_manager.py "$env:RUNNER_TEMP\windows-acceptance"

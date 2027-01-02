@@ -109,6 +109,18 @@ function remove(n: Node, p: Panel): Node | null {
     second = remove(n.second, p)
   return first && second ? { ...n, first, second } : first || second
 }
+// The last focused pane can be behind a sibling tab, e.g. after loading
+// a workspace. Resizing must keep the currently exposed tab of that group.
+export function compactPane(l: Layout, last: Panel): Panel {
+  if (l.max) return l.max
+  const floating = (p: Panel) => l.floats.some(f => f.panel === p)
+  if (floating(last) && !l.hidden.includes(last)) return last
+  const tabs = group(l.root, last)
+  const open = (p: Panel) => !l.hidden.includes(p) && !floating(p)
+  if (tabs && open(tabs.active)) return tabs.active
+  return tabs?.tabs.find(open) ?? panels.find(p => !l.hidden.includes(p)) ?? 'view'
+}
+
 export function show(l: Layout, p: Panel) {
   l.hidden = l.hidden.filter((x) => x !== p)
   delete l.max
@@ -178,7 +190,7 @@ export function arrange(l: Layout, r: Rect, compact?: Panel) {
     place(n.first, { ...rect, [axis]: size }, path + 'a')
     place(n.second, { ...rect, [pos]: rect[pos] + size + 6, [axis]: length - size }, path + 'b')
   }
-  const full = l.max || compact
+  const full = compact || l.max
   if (full) {
     slots.push({ rect: r, active: full, tabs: compact ? panels : [full], floating: false })
   } else {
@@ -217,4 +229,20 @@ export function travel(state: Journal, redo = false): Journal {
   return redo
     ? { book: next, past: [...past, book], future: future.slice(0, -1) }
     : { book: next, past: past.slice(0, -1), future: [...future, book] }
+}
+
+// A chart needs more height than the job log in the default lower tab group.
+// Derive a display layout so leaving analysis restores the original split.
+export function analysisLayout(layout: Layout): Layout {
+  if (layout.hidden.includes('data') || layout.floats.some(f => f.panel === 'data')) return layout
+  function expand(node: Node): Node {
+    if ('tabs' in node) return node
+    if (node.axis === 'height' && node.ratio === 0.72 &&
+        'tabs' in node.first && node.first.active === 'view' &&
+        'tabs' in node.second && node.second.active === 'data') return { ...node, ratio: .60 }
+    const first = expand(node.first), second = expand(node.second)
+    return first === node.first && second === node.second ? node : { ...node, first, second }
+  }
+  const root = expand(layout.root)
+  return root === layout.root ? layout : { ...layout, root }
 }

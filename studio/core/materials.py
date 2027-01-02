@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from .model import NodeType, Prop, register
 
+DIRECTIONAL_CONDUCTIVITY = ("kxx", "kyy", "kzz")
+
 # key: (label, symbol, unit, Elmer keyword, property group)
 MATPROPS = {
     "rho": ("Density", "ρ", "kg/m^3", "Density", "Basic"),
     "k": ("Thermal conductivity", "k", "W/(m*K)", "Heat Conductivity", "Basic"),
+    "kxx": ("Thermal conductivity along material X", "kₓₓ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kyy": ("Thermal conductivity along material Y", "kᵧᵧ", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
+    "kzz": ("Thermal conductivity along material Z", "kzz", "W/(m*K)", "Heat Conductivity", "Directional conductivity"),
     "Cp": ("Heat capacity at constant pressure", "Cₚ", "J/(kg*K)", "Heat Capacity", "Basic"),
     "E": ("Young's modulus", "E", "Pa", "Youngs Modulus", "Young's modulus and Poisson's ratio"),
     "nu": ("Poisson's ratio", "ν", "1", "Poisson Ratio", "Young's modulus and Poisson's ratio"),
@@ -21,8 +26,49 @@ MATPROPS = {
     "mur": ("Relative permeability", "μᵣ", "1", "Relative Permeability", "Basic"),
     "mu": ("Dynamic viscosity", "μ", "Pa*s", "Viscosity", "Basic"),
     "c": ("Speed of sound", "c", "m/s", "Sound Speed", "Basic"),
+    "sound_damping": ("Sound damping", "β", "1/m", "Sound Damping", "Acoustics"),
+    "sound_diffusivity": ("Viscous acoustic diffusivity", "δ", "m^2/s", "Sound Damping", "Acoustics"),
     "eps": ("Surface emissivity", "ε", "1", "Emissivity", "Basic"),
 }
+
+
+def directional_conductivity(node):
+    if not node or node.meta.get("conductivity_mode") == "isotropic":
+        return False
+    values = node.get("values") or {}
+    return node.meta.get("conductivity_mode") == "directional" or any(
+        values.get(key) for key in DIRECTIONAL_CONDUCTIVITY)
+
+
+def conductivity_tensor(diagonal, orientation):
+    """Rotate principal conductivities about the fixed component X, Y and Z axes in that order."""
+    from math import cos, isfinite, radians, sin
+
+    import numpy as np
+
+    angles = [orientation.get(f"{axis}_deg", 0.) for axis in "xyz"]
+    if not all(isinstance(angle, (float, int)) and isfinite(angle) and abs(angle) <= 360 for angle in angles):
+        raise ValueError("Use material rotation angles between −360° and 360°.")
+    dimension = len(diagonal)
+    if dimension == 2 and any(angles[:2]):
+        raise ValueError("Planar material conductivity can rotate only about the component Z axis.")
+    if not any(angles):
+        return np.diag(diagonal)
+    def cosine_sine(angle):
+        if angle % 90 == 0:
+            return ((1., 0.), (0., 1.), (-1., 0.), (0., -1.))[int(angle // 90) % 4]
+        return cos(radians(angle)), sin(radians(angle))
+
+    (cx, sx), (cy, sy), (cz, sz) = map(cosine_sine, angles)
+    rx = np.array(((1, 0, 0), (0, cx, -sx), (0, sx, cx)))
+    ry = np.array(((cy, 0, sy), (0, 1, 0), (-sy, 0, cy)))
+    rz = np.array(((cz, -sz, 0), (sz, cz, 0), (0, 0, 1)))
+    rotation = (rz @ ry @ rx)[:dimension, :dimension]
+    tensor = (rotation * diagonal) @ rotation.T
+    if not np.isfinite(tensor).all():
+        raise ValueError("The rotated conductivity tensor must contain finite values.")
+    return tensor
+
 
 # name: (category, values, rgb color, note)
 LIBRARY = {
@@ -87,6 +133,31 @@ LIBRARY = {
     "Engine oil": ("Fluids and Gases", {"rho": "888", "k": "0.145", "Cp": "1880", "mu": "0.799", "c": "1450",
                                         "epsr": "2.2", "mur": "1", "sigma": "1e-12", "alpha": "7e-4"},
                    (190, 150, 40), "Unused SAE 30 engine oil at 20 degC."),
+    "Phosphoric-sulfuric acid (EP, typical)": ("Electrolytes", {
+        "rho": "1650", "k": "0.45", "Cp": "2000", "mu": "0.025", "sigma": "12.0", "epsr": "60", "mur": "1",
+        "alpha": "5e-4"},
+        (180, 215, 225), "Typical phosphoric-sulfuric acid electropolishing bath (~50% H3PO4 / 25% H2SO4 / 25% H2O) "
+                         "at 25 degC; constant baseline values (use an expression in T for heated baths)."),
+    "Sodium nitrate (NaNO3, 15 wt%)": ("Electrolytes", {
+        "rho": "1105", "k": "0.58", "Cp": "3600", "mu": "1.25e-3", "sigma": "11.0", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (135, 195, 235), "Aqueous 15 wt% NaNO3 neutral salt electrolyte at 20 degC (electrochemical machining/polishing)."),
+    "Sodium chloride (NaCl, 10 wt%)": ("Electrolytes", {
+        "rho": "1071", "k": "0.59", "Cp": "3700", "mu": "1.19e-3", "sigma": "12.6", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (125, 190, 235), "Aqueous 10 wt% NaCl brine electrolyte at 20 degC."),
+    "Copper sulfate bath (acidic CuSO4)": ("Electrolytes", {
+        "rho": "1140", "k": "0.56", "Cp": "3500", "mu": "1.4e-3", "sigma": "22.0", "epsr": "75", "mur": "1",
+        "alpha": "3e-4"},
+        (70, 145, 225), "Acidic copper sulfate plating bath (0.5 M CuSO4 + 1 M H2SO4) at 25 degC."),
+    "Sulfuric acid (1 M H2SO4)": ("Electrolytes", {
+        "rho": "1060", "k": "0.58", "Cp": "3800", "mu": "1.2e-3", "sigma": "36.0", "epsr": "78", "mur": "1",
+        "alpha": "3e-4"},
+        (150, 200, 230), "Aqueous 1 M H2SO4 supporting electrolyte at 20 degC."),
+    "Potassium chloride (1 M KCl)": ("Electrolytes", {
+        "rho": "1045", "k": "0.59", "Cp": "3850", "mu": "1.0e-3", "sigma": "10.2", "epsr": "78", "mur": "1",
+        "alpha": "2.5e-4"},
+        (140, 200, 240), "Aqueous 1 M KCl standard conductivity electrolyte at 20 degC."),
     "Glycerol": ("Fluids and Gases", {"rho": "1261", "k": "0.286", "Cp": "2427", "mu": "1.412", "c": "1904",
                                       "epsr": "42.5", "mur": "1", "sigma": "6.4e-6", "alpha": "5e-4"},
                  (230, 230, 200), "Glycerol at 20 degC."),

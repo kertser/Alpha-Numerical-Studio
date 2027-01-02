@@ -9,7 +9,10 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   const action = (name) => panel.getByRole('button', { name, exact: true })
   async function command(group, id, tag) {
     if (tag) await page.locator('[data-tag="' + tag + '"]').click({ button: 'right' })
-    else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
+    else if (group === 'Physics' && id.startsWith('input-')) {
+      await page.keyboard.press('Control+k')
+      await page.locator('.commandMenu input').fill(id)
+    } else await page.locator('.mainCommands').getByText(group, { exact: true }).click()
     const option = page.locator('.commandMenu [data-command="' + id + '"]')
     await option.waitFor()
     return option
@@ -21,14 +24,18 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     const graphical = workflow && kind === 'ht.temperature'
     if (!graphical) await (await command(group, 'input-' + kind, context)).click()
     else await page.getByLabel('Pick level').selectOption('boundary')
+    if (kind === 'material' && !library)
+      await page
+        .getByRole('dialog', { name: 'Material Library' })
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click()
     if (library) {
-      await panel.getByText(/Browse material library/).click()
       await panel.getByLabel('Search materials').fill(library)
       await action(library).click()
       if (library === 'Copper') await shot('copper')
       await action('Use ' + library).click()
     }
-    if (targets && heat) {
+    if (targets && heat && kind !== 'material') {
       const canvas = page.locator('canvas')
       if (kind === 'ht.temperature') {
         await click('Camera views')
@@ -79,7 +86,6 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     console.log('input', kind, targets)
   }
   await (await command('Physics', 'physics')).click()
-  await edit('Use final geometry')
   if (workflow) {
     await (await command('Definitions', 'input-define')).click()
     await panel.getByLabel('Definition type').selectOption('func.analytic')
@@ -93,8 +99,8 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await panel.getByLabel('Expression', { exact: true }).fill('300[K]+5[K]*x')
     await edit('Apply input')
     await action('Plot values').click()
-    await panel.locator('figure polyline').waitFor()
-    assert.match(await panel.locator('figure').innerText(), /305/)
+    await panel.locator('.definition-plot canvas').press('End')
+    assert.match(await panel.locator('.definition-plot output').innerText(), /305 K/)
     log.function = 'warm(1) = 305 K'
     await (await command('Physics', 'physics')).click()
     await panel.getByLabel('Availability').selectOption('all')
@@ -118,7 +124,23 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
       await page.locator('canvas').click({ button: 'right' })
       await page.locator('.commandMenu [data-command="input-local.size"]').click()
       assert.equal(await panel.getByLabel('Native targets').inputValue(), '6')
-      await panel.getByLabel('Value hmax', { exact: true }).fill('3[mm]')
+      const size = panel.getByLabel('Value hmax', { exact: true })
+      await size.fill('3[mm]')
+      const pick = action('Pick boundary')
+      const bar = panel.getByRole('region', { name: 'Pick assignment targets' })
+      await pick.click()
+      await bar.getByRole('button', { name: 'Clear' }).click()
+      assert(await bar.getByRole('button', { name: 'Done' }).isDisabled())
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => document.activeElement?.hasAttribute('data-pick-input'))
+      assert.equal(await panel.getByLabel('Native targets').inputValue(), '6')
+      assert.equal(await size.inputValue(), '3[mm]')
+      await pick.click()
+      await bar.getByRole('button', { name: 'Clear' }).click()
+      await page.locator('canvas').click()
+      await bar.getByRole('button', { name: 'Done' }).click()
+      assert.equal(await panel.getByLabel('Native targets').inputValue(), '6')
+      assert.equal(await size.inputValue(), '3[mm]')
       await action('Cancel').click()
       await panel.getByLabel('Native targets').waitFor({ state: 'hidden' })
       await (await command('Mesh', 'input-local.size')).click()
@@ -143,15 +165,25 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
   await shot('assignments')
   await page.locator('[data-tag=mesh1]').click()
   await action('Build mesh').click()
-  await action('Inspect mesh quality').waitFor({ timeout: 120000 })
-  await action('Inspect mesh quality').click()
+  await action('Show mesh').waitFor({ timeout: 120000 })
+  await action('Show mesh').click()
   await page.locator('.caption').filter({ hasText: 'Quadratic mesh' }).waitFor({ timeout: 90000 })
   if (workflow) {
     const select = page.getByLabel('Mesh display', { exact: true })
     for (const mode of ['size', 'quality']) {
       await select.selectOption(mode)
-      await page.getByLabel('Quality histogram').waitFor()
-      await page.locator('.legend').waitFor()
+      if (mode === 'quality') {
+        const bins = page.getByLabel('Quality histogram').locator('button')
+        await bins.last().waitFor()
+        const palette = await bins.evaluateAll(items => items.map(button => {
+          const key = getComputedStyle(button.querySelector('span'))
+          return parseFloat(key.borderTopWidth) > 0 &&
+            key.borderTopColor === getComputedStyle(button.querySelector('i')).backgroundColor
+        }))
+        assert.equal(palette.length, 13)
+        assert(palette.every(Boolean))
+        await page.locator('.viewport-source').filter({ hasText: 'minSICN' }).waitFor()
+      } else await page.locator('.legend').waitFor()
     }
     log.metrics = await page.locator('.plotControls').innerText()
   }
@@ -174,7 +206,13 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await shot('study-menu')
     await solve.click()
   } else await action('Solve').click()
-  await action('View temperature').waitFor({ timeout: 600000 })
+  const dataset = panel.getByRole('region', { name: 'Source', exact: true }).getByLabel('Dataset')
+  await dataset.waitFor({ timeout: 600000 })
+  assert.match(await dataset.locator('option:checked').innerText(), /Solution.*(?:Completed|converged)/i)
+  // The completed attempt and the mesh legend can precede the verified run
+  // response. Wait for both the values and the new field before inspecting them.
+  await panel.getByRole('region', { name: 'Derived values', exact: true }).waitFor({ timeout: 90000 })
+  await page.locator('.viewport-source').filter({ hasText: 'Temperature' }).waitFor({ timeout: 90000 })
   if (workflow) {
     if (
       !(await panel
@@ -186,7 +224,6 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await panel.locator('.solverMonitor').first().scrollIntoViewIfNeeded()
     await shot('monitor')
   }
-  await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })
   log.result = await panel.innerText()
   assert.match(log.result, /converged/)
@@ -223,17 +260,22 @@ export async function qualifyScience({ page, profile, edit, shot, click, log, ou
     await read(300)
     await cut('Save cut')
     await cut('Surface')
+    await cut('Plot options')
     await cut('Restore cut')
     await read(300)
+    await controls.getByRole('button', {name: 'Restore cut', exact: true}).waitFor({state: 'hidden'})
     await page.locator('.legend').waitFor()
     await shot('cut')
     const table = page.waitForEvent('download')
     await cut('Cut CSV')
     log.cutBytes = (await stat(await publishDownload(await table, out))).size
     await action('Pin for comparison').click()
-    await panel.getByLabel('Attempt').selectOption({ index: 1 })
-    await action('Inspect mesh quality').waitFor()
-    await panel.getByLabel('Attempt').selectOption({ index: 0 })
+    await page.locator('[data-tag=mesh1]').click()
+    const mesh = panel.getByLabel('Attempt', { exact: true })
+    const meshOption = mesh.locator('option').filter({ hasText: /^Mesh/ }).first()
+    await mesh.selectOption(await meshOption.getAttribute('value'))
+    await page.getByRole('button', { name: 'Show mesh', exact: true }).first().click()
+    await page.getByRole('tree').getByText('Results', { exact: true }).click()
     await panel.getByText(/Δ volume mean/).waitFor()
   }
 }
@@ -260,7 +302,6 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
   await build(true)
   await page.locator('.mainCommands').getByText('Physics', { exact: true }).click()
   await page.locator('.commandMenu [data-command="physics"]').click()
-  await edit('Use final geometry')
   await panel.getByText(/domains? · .* exterior faces/).waitFor()
   await shot('review')
   for (const [tag, ids] of [
@@ -278,17 +319,18 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
   }
   await page.locator('[data-tag=mesh1]').click()
   await action('Build mesh').click()
-  await action('Inspect mesh quality').waitFor({ timeout: 120000 })
+  await action('Show mesh').waitFor({ timeout: 120000 })
   await page.locator('.menu [data-command=solve]').click()
-  const select = panel.getByLabel('Attempt', { exact: true })
   await panel
     .getByText(/volume mean/)
     .filter({ hasText: /318\.514/ })
     .first()
     .waitFor({ timeout: 600000 })
+  await page.getByRole('tree').getByText('Results', { exact: true }).click()
+  const select = panel.getByLabel('Dataset', { exact: true })
   const next = await select.inputValue()
-  await select.selectOption({ index: 2 })
-  await panel.getByText(/Historical · completed/).waitFor()
+  const historical = select.locator('option').filter({ hasText: /Solution.*Historical/ }).first()
+  await select.selectOption(await historical.getAttribute('value'))
   await panel
     .getByText(/volume mean/)
     .filter({ hasText: /322\.750/ })
@@ -300,7 +342,6 @@ export async function qualifyHistory({ page, tree, params, build, edit, shot, cl
     .getByText(/Δ volume mean/)
     .filter({ hasText: /4\.235/ })
     .waitFor()
-  await action('View temperature').click()
   await page.locator('.legend').waitFor({ timeout: 90000 })
   log.result = await panel.innerText()
   assert.match(log.result, /converged/)

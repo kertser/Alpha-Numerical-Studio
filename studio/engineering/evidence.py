@@ -8,6 +8,7 @@ import numpy as np
 from studio.core import elmer, project
 from studio.core.results import Solution, topology_to_npz
 
+from .fields import require_native_order
 from .contracts import Evidence, digest, require
 from .domain import WIDTHS, geometry_at, inputs, topology
 
@@ -60,24 +61,39 @@ def series(rows):
 
 
 def mesh_metadata(mesh):
+    kinds = {t for blocks in mesh.bulk.values() for t, _ in blocks}
+    if mesh.sdim == 1:
+        family = "line"
+    elif mesh.sdim == 3:
+        family = "hexahedron" if kinds == {5} else "tetrahedron"
+    elif kinds in ({2, 3}, {9, 10}):
+        family = "triangle-quadrilateral"
+    else:
+        family = "quadrilateral" if kinds in ({3}, {10}) else "triangle"
     return dict(nodes=len(mesh.nodes), domains=len(mesh.bulk), elements=mesh.stats["elements"],
-                topology=topology(mesh.geometry), order=mesh.order, family="tetrahedron")
+                topology=topology(mesh.geometry), order=mesh.order, family=family)
 
 
-def convergence(meta, log):
-    """A missing coupling record cannot support a positive convergence statement."""
+def convergence(meta, log, *, one_pass=False):
+    """Require the iteration evidence for the solver's actual coupling mode."""
     history = elmer.RunState()
     for line in log.splitlines():
         history.feed(line)
     criteria = meta["convergence"]
-    observed = {eq.strip().lower(): {"iteration": it, "relative_change": rel}
-                for _, eq, kind, rel, it in history.conv if kind == "SS" and np.isfinite(rel)}
     required = {s["equation"] for s in criteria["solvers"] if not s["post"]}
+    coupled = criteria["ss_maxit"] > 1 or any(s.get("cross_depends") for s in criteria["solvers"] if not s["post"])
+    has_coupling_history = any(kind == "SS" and eq.strip().lower() in required
+                               for _, eq, kind, _, _ in history.conv)
+    # Transient steps and independent frequency points can each run as a
+    # one-pass solve. An iterated coupling still needs its SS history.
+    iteration_kind = "NS" if one_pass and not coupled and not has_coupling_history else "SS"
+    observed = {eq.strip().lower(): {"iteration": it, "relative_change": rel}
+                for _, eq, kind, rel, it in history.conv if kind == iteration_kind and np.isfinite(rel)}
     status = meta["status"]
     if status == "converged" and (not required or not required <= observed.keys()
                                   or elmer.convergence_problems(history.conv, criteria)):
         status = "unknown"
-    return status, dict(criteria, observed=observed)
+    return status, dict(criteria, observed=observed, iteration_kind=iteration_kind)
 
 
 def temperature(folder, model, mesh, physics):
@@ -92,12 +108,10 @@ def temperature(folder, model, mesh, physics):
             and len(sol.frames) == 1 and sol.describe("T")[1] == "K", "evidence-mismatch")
     grid = pv.read(sol.frames[0].file)
     values = sol.evaluate("T", 0)
-    # Same coordinate key as Solution.arrays, but no fallback to a different point.
-    key = lambda p: np.round(p / np.ptp(mesh.nodes) * 1e9).astype(np.int64)
+    require_native_order(grid.points, mesh.nodes, mesh.scale)
     require(values.shape == (len(mesh.nodes),) and values.dtype == np.float64 and np.isfinite(values).all()
             and np.array_equal(grid.point_data.get("temperature"), values)
-            and np.array_equal(sol.topo.nodes, mesh.nodes)
-            and np.array_equal(key(grid.points / mesh.scale), key(mesh.nodes)), "field-mismatch")
+            and np.array_equal(sol.topo.nodes, mesh.nodes), "field-mismatch")
     return sol, values
 
 

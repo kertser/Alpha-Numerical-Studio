@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
 import { publishDownload } from '../launch.mjs'
 
@@ -25,4 +25,19 @@ test('persist only run-addressed mesh exports with matching bytes in the private
   assert.notEqual(one, two)
   assert.deepEqual(await readFile(one), bytes)
   assert.equal((await readdir(join(folder, 'exports'))).length, 2)
+})
+
+test('the desktop retains Workbench HTML reports with international filenames', async (t) => {
+  const project = await mkdtemp(join(tmpdir(), 'studio-report-'))
+  t.after(() => rm(project, { recursive: true }))
+  const source = join(project, 'download')
+  const body = '<!doctype html><title>Mesh report</title>'
+  await writeFile(source, body)
+  const save = (name) => publishDownload({ suggestedFilename: () => name, path: async () => source }, project)
+  for (const name of ['report.html', '../studio-report-fit.html', 'studio-report-fit.html.exe']) {
+    await assert.rejects(save(name), /Unsupported filename/)
+  }
+  const output = await save('studio-report-Тепловой-баланс.html')
+  assert.equal(await readFile(output, 'utf8'), body)
+  assert.deepEqual(await readdir(join(project, 'exports')), [basename(output)])
 })

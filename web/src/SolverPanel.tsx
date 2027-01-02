@@ -1,12 +1,22 @@
+import { EngineeringField } from './EngineeringForm'
 import { useEffect, useState } from 'react'
-import type { ConfigureSolver } from '../../experiments/p2/contracts'
+import type { ConfigureCoupling, ConfigureSolver } from '../../experiments/p2/contracts'
 import type { Job } from './Science'
 
-export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study'> & { title: string; node?: string }
+export type Settings = Omit<Required<ConfigureSolver>, 'op' | 'study' | 'species_interface' | 'load_increments'> & {
+  title: string
+  node?: string
+  species_interface?: string
+  load_increments?: number
+}
 export type Progress = {
+  domain_history?: import('./DomainMonitor').History
+  heat_history?: Record<string, import('./BoundaryHeatMonitor').HeatSamples>
   started?: number
   seconds?: number
   phase?: string
+  fraction?: number
+  message?: string
   iteration?: number
   equation?: string
   changes?: [string, string, number, number][]
@@ -14,8 +24,94 @@ export type Progress = {
   warnings?: string[]
 }
 
+export type CouplingSettings = Omit<ConfigureCoupling, 'op' | 'study'> & { minimum: number }
+
+export function CouplingPanel({
+  settings,
+  study,
+  apply,
+  dirty,
+  locked,
+}: {
+  settings: CouplingSettings
+  study: string
+  apply: (change: ConfigureCoupling) => void
+  dirty: (value: boolean) => void
+  locked: boolean
+}) {
+  return (
+    <details>
+      <summary>Stationary coupling · up to {settings.iterations} iterations</summary>
+      <form
+        onChange={() => dirty(true)}
+        onReset={() => dirty(false)}
+        onSubmit={(e) => {
+          e.preventDefault()
+          const data = new FormData(e.currentTarget)
+          apply({
+            op: 'configure-coupling',
+            study,
+            iterations: Number(data.get('iterations')),
+            tolerance: Number(data.get('tolerance')),
+            relaxation: Number(data.get('relaxation')),
+          })
+        }}
+      >
+        <fieldset className="engineering-form" disabled={locked}>
+          <small>
+            These limits apply to the outer iteration across coupled equations. Each solver has its own
+            convergence settings.
+          </small>
+          <EngineeringField label="Maximum coupling iterations">
+            <input
+              type="number"
+              required
+              name="iterations"
+              min={settings.minimum}
+              max={1000}
+              defaultValue={settings.iterations}
+            />
+          </EngineeringField>
+          <EngineeringField label="Coupling tolerance">
+            <input
+              type="number"
+              required
+              name="tolerance"
+              step="any"
+              min={1e-14}
+              max={1e-6}
+              defaultValue={settings.tolerance}
+            />
+          </EngineeringField>
+          <EngineeringField label="Coupling relaxation">
+            <input
+              type="number"
+              required
+              name="relaxation"
+              step="any"
+              min={Number.MIN_VALUE}
+              max={1}
+              defaultValue={settings.relaxation}
+            />
+          </EngineeringField>
+          <small>
+            Relaxation 1 applies the full update. Lower values can change convergence. Check the residuals.
+          </small>
+          <div className="row">
+            <button type="submit" className="primary">
+              Apply coupling
+            </button>
+            <button type="reset">Discard edits</button>
+          </div>
+        </fieldset>
+      </form>
+    </details>
+  )
+}
+
 export function SolverPanel({
   settings,
+  transient,
   study,
   apply,
   cancel,
@@ -23,6 +119,7 @@ export function SolverPanel({
   locked,
 }: {
   settings: Settings
+  transient: boolean
   study: string
   apply: (c: ConfigureSolver) => void
   cancel: () => void
@@ -35,23 +132,22 @@ export function SolverPanel({
     set({ ...draft, ...next })
   }
   const number = (
-    key: 'iterations' | 'limit' | 'nonlinear' | 'tolerance',
+    key: 'iterations' | 'limit' | 'nonlinear' | 'tolerance' | 'load_increments',
     label: string,
     min: number,
     max: number,
   ) => (
-    <label className="cadField">
-      {label}
+    <EngineeringField label={label}>
       <input
         type="number"
         required
         min={min}
         max={max}
         step={min < 1 && min !== 0 ? 'any' : 1}
-        value={Number.isFinite(draft[key]) ? draft[key] : ''}
+        value={draft[key] !== undefined && Number.isFinite(draft[key]) ? draft[key] : ''}
         onChange={(e) => change({ [key]: e.target.valueAsNumber })}
       />
-    </label>
+    </EngineeringField>
   )
   return (
     <form
@@ -67,10 +163,11 @@ export function SolverPanel({
         apply({ ...options, study, op: 'configure-solver' })
       }}
     >
-      <fieldset className="scienceFields" disabled={locked}>
-        <legend>{draft.title} · stationary</legend>
-        <label className="cadField">
-          Linear system
+      <fieldset className="engineering-form" disabled={locked}>
+        <legend>
+          {draft.title} · {transient ? 'time dependent' : 'stationary'}
+        </legend>
+        <EngineeringField label="Linear system">
           <select
             value={draft.linear}
             onChange={(e) => change({ linear: e.target.value as Settings['linear'] })}
@@ -79,7 +176,7 @@ export function SolverPanel({
             <option value="direct">Direct · UMFPACK</option>
             <option value="iterative">Iterative · ILU(1)</option>
           </select>
-        </label>
+        </EngineeringField>
         {draft.linear === 'auto' && (
           <small>
             Direct below 150,000 unknowns. Iterative controls apply above this threshold and at equality.
@@ -87,8 +184,7 @@ export function SolverPanel({
         )}
         {draft.linear !== 'direct' && (
           <>
-            <label className="cadField">
-              Krylov method
+            <EngineeringField label="Krylov method">
               <select
                 value={draft.method}
                 onChange={(e) => change({ method: e.target.value as Settings['method'] })}
@@ -96,7 +192,7 @@ export function SolverPanel({
                 <option>BiCGStabl</option>
                 <option>GMRES</option>
               </select>
-            </label>
+            </EngineeringField>
             {number('tolerance', 'Relative tolerance', 1e-14, 1e-10)}
             {number('iterations', 'Maximum iterations', 1, 10000)}
           </>
@@ -105,12 +201,14 @@ export function SolverPanel({
           <summary>Nonlinear convergence</summary>
           {number('nonlinear', 'Relative tolerance', 1e-14, 1e-7)}
           {number('limit', 'Iteration limit · 0 uses interface default', 0, 1000)}
+          {draft.load_increments !== undefined && <>
+            {number('load_increments', 'Load increments', 1, 24)}
+            <small>Advance mechanical loads and prescribed displacements in equal increments.
+              Each solve starts from the previous converged field. Results opens the full-load field.</small>
+          </>}
         </details>
-        <small>
-          Dimensionless limits. Participation follows the configured stationary interfaces. Coupled heat
-          requires currents and Joule heating together.
-        </small>
-        <div className="row">
+        <small>Tolerances are dimensionless. Settings apply to {draft.title} in this study.</small>
+        <div className="engineering-actions scienceApply">
           <button className="primary" type="submit">
             Apply solver
           </button>
@@ -143,7 +241,8 @@ export function Monitor({ job, live, expanded }: { job: Job; live: boolean; expa
         Solver monitor · {job.status}
         {elapsed != null ? ' · ' + elapsed.toFixed(1) + ' s' : ''}
       </summary>
-      {live && <progress aria-label="Execution in progress" />}
+      {live && <progress aria-label="Execution in progress" value={progress?.fraction} max={1} />}
+      {live && progress?.message && <div role="status">{progress.message}</div>}
       <div>
         {live ? progress?.phase : job.status} {progress?.equation} {progress?.iteration}
       </div>

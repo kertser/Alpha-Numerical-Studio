@@ -12,7 +12,8 @@ import { createHash, randomUUID } from 'node:crypto'
 export async function publishDownload(download, root) {
   const name = download.suggestedFilename()
   const mesh = /^[0-9a-f]{32}-([0-9a-f]{64})[.]npz$/.exec(name)
-  if (!mesh && !/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
+  const report = /^studio-report-[\p{L}\p{N}_-]{1,52}[.]html$/u.test(name)
+  if (!mesh && !report && !/^[a-zA-Z0-9_-]{1,100}[.](esm|csv|json|png|step|stp|iges|igs|brep)$/.test(name))
     throw Error('Unsupported filename')
   const folder = join(root, 'exports')
   await mkdir(folder, { recursive: true, mode: 0o700 })
@@ -113,6 +114,32 @@ export async function localPage(browser, host, options = {}) {
       }
     }
   })
+  const title = process.env.STUDIO_MANAGER_TITLE
+  if (title) {
+    await page.addInitScript(
+      ({ title, connection, tutorial, lesson }) => {
+        if (window.self !== window.top) return
+        const apply = () => {
+          document.documentElement.dataset.manager = 'true'
+          document.documentElement.dataset.projectTitle = title
+          if (tutorial) document.documentElement.dataset.tutorial = tutorial
+          if (tutorial && lesson) document.documentElement.dataset.lesson = lesson
+          document.documentElement.dataset.connection = connection
+        }
+        if (document.documentElement) apply()
+        else {
+          const observer = new MutationObserver(() => {
+            if (document.documentElement) {
+              apply()
+              observer.disconnect()
+            }
+          })
+          observer.observe(document, { childList: true })
+        }
+      },
+      { title, tutorial: process.env.STUDIO_TUTORIAL, lesson: process.env.STUDIO_LESSON, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
+    )
+  }
   return page
 }
 if (import.meta.main) {
@@ -144,29 +171,6 @@ export async function review(open, root, software, benchmark, options = {}) {
       }
     })
     const title = process.env.STUDIO_MANAGER_TITLE
-    if (title) {
-      await page.addInitScript(
-        ({ title, connection }) => {
-          if (window.self !== window.top) return
-          const apply = () => {
-            document.documentElement.dataset.manager = 'true'
-            document.documentElement.dataset.projectTitle = title
-            document.documentElement.dataset.connection = connection
-          }
-          if (document.documentElement) apply()
-          else {
-            const observer = new MutationObserver(() => {
-              if (document.documentElement) {
-                apply()
-                observer.disconnect()
-              }
-            })
-            observer.observe(document, { childList: true })
-          }
-        },
-        { title, connection: process.env.STUDIO_CONNECTION || 'Local workstation' },
-      )
-    }
     // A top-level Chromium app with navigation history can reject window.close().
     // Only the paired main frame may close its own window. No paths or host actions.
     await page.exposeBinding('studioCloseProject', async ({ frame }, action) => {

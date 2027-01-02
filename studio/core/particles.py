@@ -1,4 +1,4 @@
-"""Massless pathlines on a fixed finite-element mesh. All public coordinates and times are SI.
+"""Passive pathlines and one-way linear drag on a fixed finite-element mesh. All public coordinates and times are SI.
 
 No Qt dependency. A MeshField owns its VTK locators and must only be used by one thread.
 The solution adapter evaluates existing result expressions at nodes, then interpolates with
@@ -164,7 +164,7 @@ class MeshField:
             self._simplex[:] = False
 
     @classmethod
-    def from_solution(cls, solution, velocity="spf.u_vec", scalars=None):
+    def from_solution(cls, solution, velocity="spf.u_vec", scalars=None, *, frozen_frame=None):
         """Adapt a Studio Solution; scalar mapping is {export_name: result_expression}."""
         if getattr(solution, "moving", False):
             raise ValueError("Particle tracing does not yet support moving or remeshed solutions.")
@@ -174,6 +174,8 @@ class MeshField:
             raise ValueError("Axisymmetric tracing is not yet supported; use a Cartesian 2D/3D solution.")
         if not solution.frames:
             raise ValueError("The selected solution has no saved velocity frames.")
+        if frozen_frame is not None and not 0 <= frozen_frame < len(solution.frames):
+            raise ValueError("The selected velocity frame is unavailable.")
         exprs = dict(scalars or {})
         grid, bnd = solution.bulk_grid().copy(), solution.boundary_grid().copy()
         fluid_domains = (solution.meta.get("var_domains") or {}).get("velocity")
@@ -185,12 +187,14 @@ class MeshField:
         bnd.points = np.asarray(bnd.points, float) * solution.scale
 
         def load(i):
+            if frozen_frame is not None:
+                i = frozen_frame
             v = np.asarray(solution.evaluate_vector(velocity, i), float)
             cols = [v] + [np.asarray(solution.evaluate(e, i), float)[:, None] for e in exprs.values()]
             return np.column_stack(cols)
 
         times = None
-        if solution.kind == "study.time":
+        if solution.kind == "study.time" and frozen_frame is None:
             times = solution.meta.get("times")
             if times is None or len(times) != len(solution.frames):
                 raise ValueError("Every transient frame must have an explicit saved physical time in metadata.")
@@ -313,7 +317,7 @@ class MeshField:
         return {"volume": volume, "outflow": flux, "time": volume / flux,
                 "units": "m^2, m^2/s (per unit depth)" if self.dimension == 2 else "m^3, m^3/s"}
 
-    def hit(self, start, end):
+    def hit(self, start, end, *, resolve_wall=None):
         """First exterior FE face intersected by a segment, even if its endpoint is back inside."""
         start, end = np.asarray(start, float), np.asarray(end, float)
         d = end - start
@@ -329,8 +333,55 @@ class MeshField:
         ok = self.boundary_locator.IntersectWithLine(
             start, query_end, self.length * 1e-12, f, x, pc, sub, cid, self._hit_cell)
         if ok and float(f) * extension <= 1 + self.length * 1e-12 / length:
-            return min(1.0, float(f) * extension), np.array(x), int(self._boundary_labels[int(cid)])
+            point = np.array(x)
+            boundary = int(self._boundary_labels[int(cid)])
+            hit = min(1.0, float(f) * extension), point, boundary
+            if resolve_wall is None:
+                return hit
+            return (*hit, self.wall_normal(int(cid), point) if boundary in resolve_wall else None)
         return None
+
+    def wall_normal(self, face, point):
+        """Recover a unique outward normal at a flat exterior element impact."""
+        import vtk
+
+        tolerance = self.length * 1e-9
+
+        def outward(index):
+            cell = self.boundary.GetCell(index)
+            if not cell.IsLinear() and cell.GetCellType() not in (vtk.VTK_QUADRATIC_EDGE, vtk.VTK_QUADRATIC_TRIANGLE,
+                                                                   vtk.VTK_QUADRATIC_QUAD, vtk.VTK_BIQUADRATIC_QUAD):
+                return None
+            nodes = self.boundary.points[
+                [cell.GetPointId(j) for j in range(cell.GetNumberOfPoints())]]
+            first = nodes[1]-nodes[0]
+            second = nodes[2]-nodes[0] if self.dimension == 3 else np.array([0., 0., 1.])
+            normal = np.cross(first, second)
+            length = np.linalg.norm(normal)
+            if not np.isfinite(length) or length == 0:
+                return None
+            normal /= length
+            if np.max(np.abs((nodes-nodes[0]) @ normal)) > tolerance:
+                return None
+            return normal if (nodes[0]-self._inside_centers[index]) @ normal > 0 else -normal
+
+        normal = outward(face)
+        if normal is None:
+            return None
+        neighbors = vtk.vtkIdList()
+        self.boundary_locator.FindCellsWithinBounds((point[:, None] + [-tolerance, tolerance]).ravel(), neighbors)
+        for i in range(neighbors.GetNumberOfIds()):
+            candidate = neighbors.GetId(i)
+            if candidate == face:
+                continue
+            cell = self.boundary.GetCell(candidate)
+            closest, sub, coordinates, distance = [0.] * 3, vtk.reference(0), [0.] * 3, vtk.reference(0.)
+            found = cell.EvaluatePosition(point, closest, sub, coordinates, distance, [0.] * cell.GetNumberOfPoints())
+            if found >= 0 and float(distance) <= tolerance**2:
+                other = outward(candidate)
+                if other is None or normal @ other < 1-1e-8:
+                    return None
+        return normal
 
 
 @dataclass
@@ -524,6 +575,11 @@ def make_release(field, *, mode="point", count=100, point=(0, 0, 0), end=(1, 0, 
                     else "equal spatial samples (not flux weighted)"})
 
 
+def schiller_naumann_multiplier(reynolds):
+    """Ratio of spherical drag to linear Stokes drag at the same slip."""
+    return np.where(reynolds < 1000., 1. + .15 * reynolds**.687, (.44 / 24) * reynolds)
+
+
 @dataclass
 class TrackingSettings:
     max_time: float = 100.0
@@ -535,6 +591,11 @@ class TrackingSettings:
     max_steps: int = 100000
     outlets: tuple[int, ...] = ()
     walls: tuple[int, ...] = ()
+    relaxation_s: float | None = None
+    initial_slip_m_s: tuple[float, float, float] = (0., 0., 0.)
+    acceleration_m_s2: tuple[float, float, float] = (0., 0., 0.)
+    wall_restitution: float | None = None
+    schiller_naumann_re_per_m_s: float | None = None
 
     def validate(self):
         for k in ("max_time", "max_step", "min_step", "rtol", "atol"):
@@ -544,6 +605,25 @@ class TrackingSettings:
             raise ValueError("min_step must not exceed max_step; max_steps must be positive.")
         if not np.isfinite(self.stagnation_speed) or self.stagnation_speed < 0:
             raise ValueError("stagnation_speed must be finite and nonnegative.")
+        slip = np.asarray(self.initial_slip_m_s, dtype=float)
+        if slip.shape != (3,) or not np.isfinite(slip).all():
+            raise ValueError("Initial velocity relative to the fluid must be three finite components.")
+        acceleration = np.asarray(self.acceleration_m_s2, dtype=float)
+        if acceleration.shape != (3,) or not np.isfinite(acceleration).all():
+            raise ValueError("Effective acceleration requires three finite components.")
+        if self.relaxation_s is None:
+            if acceleration.any():
+                raise ValueError("Particle acceleration requires inertial tracking.")
+            if slip.any():
+                raise ValueError("Initial slip requires inertial tracking.")
+        elif not np.isfinite(self.relaxation_s) or self.relaxation_s < 2 * self.min_step:
+            raise ValueError("Relaxation time must be finite and at least twice the minimum step.")
+        factor = self.schiller_naumann_re_per_m_s
+        if factor is not None and (self.relaxation_s is None or not np.isfinite(factor) or factor <= 0):
+            raise ValueError("Schiller–Naumann drag requires inertia and a positive Reynolds number per unit slip.")
+        if self.wall_restitution is not None and (self.relaxation_s is None or not self.walls or
+                not np.isfinite(self.wall_restitution) or not 0 < self.wall_restitution <= 1):
+            raise ValueError("Specular rebound requires inertial tracking, exterior walls and restitution above zero through one.")
         if set(self.outlets) & set(self.walls):
             raise ValueError("A boundary cannot be both an outlet and a wall.")
 
@@ -561,6 +641,7 @@ class Trajectory:
     status: str
     boundary: int | None = None
     diagnostic: str = ""
+    wall_rebounds: list[dict] = field(default_factory=list)
 
     @property
     def residence_time(self):
@@ -740,7 +821,7 @@ class TraceResult:
                            prefix + "velocity": p.velocity, prefix + "length": p.path_length})
             for i, v in enumerate(p.integrals.values()):
                 arrays[prefix + f"a{i}"] = v
-            summaries.append({**p.summary(), "integral_names": list(p.integrals)})
+            summaries.append({**p.summary(), "integral_names": list(p.integrals), "wall_rebounds": p.wall_rebounds})
         arrays["metadata"] = np.array(json.dumps({"tracking": self.metadata, "particles": summaries}))
         with open(filename, "wb") as f:
             np.savez_compressed(f, **arrays)
@@ -756,12 +837,14 @@ class TraceResult:
                                             z[prefix + "time"], z[prefix + "position"], z[prefix + "velocity"],
                                             z[prefix + "length"],
                                             {k: z[prefix + f"a{i}"] for i, k in enumerate(s["integral_names"])},
-                                            s["termination_status"], s["termination_boundary"], s["diagnostic"]))
+                                            s["termination_status"], s["termination_boundary"], s["diagnostic"],
+                                            s.get("wall_rebounds", [])))
         return cls(particles, meta["tracking"])
 
 
 def trace(field: MeshField, release: Release, settings=None, *,
-          cancel: Callable[[], bool] = lambda: False, progress: Callable[[int, int], None] = lambda n, total: None):
+          cancel: Callable[[], bool] = lambda: False, progress: Callable[[int, int], None] = lambda n, total: None,
+          arc_direction=None):
     """Batched adaptive Bogacki-Shampine RK3(2), integrating length and scalar exposure as ODE states.
 
     Every RK stage chord and accepted step is checked against the exterior FE boundary.
@@ -771,6 +854,9 @@ def trace(field: MeshField, release: Release, settings=None, *,
     """
     settings = settings or TrackingSettings()
     settings.validate()
+    if arc_direction is not None and (arc_direction not in (-1, 1) or field.times is not None
+                                      or field.scalars or settings.relaxation_s is not None):
+        raise ValueError("Arc length integration requires a frozen passive velocity field.")
     if field.times is not None and (np.any(release.times < field.times[0]) or np.any(release.times > field.times[-1])):
         raise ValueError("Release times must lie within the saved transient data range.")
     known = set(map(int, field.boundary.cell_data["bnd"]))
@@ -779,13 +865,29 @@ def trace(field: MeshField, release: Release, settings=None, *,
     started = clock.perf_counter()
     n = len(release.positions)
     t = release.times.copy()
-    y = np.zeros((n, 4 + len(field.scalars)))
+    tau = settings.relaxation_s
+    reynolds_factor = settings.schiller_naumann_re_per_m_s
+    acceleration = np.asarray(settings.acceleration_m_s2, dtype=float)
+    if field.dimension == 2 and acceleration[2]:
+        raise ValueError("Planar tracking requires zero out-of-plane acceleration.")
+    if field.dimension == 2 and settings.initial_slip_m_s[2]:
+        raise ValueError("Planar tracking requires zero out-of-plane slip.")
+    # Position, arclength, scalar integrals, then optional particle velocity.
+    # Resolve relaxation even when slip happens to vanish at the start of a step.
+    ceiling = settings.max_step if tau is None else min(settings.max_step, .5 * tau)
+    y = np.zeros((n, 4 + len(field.scalars) + (0 if tau is None else 3)))
     y[:, :3] = release.positions
     values, cells = field.sample(y[:, :3], t, return_cells=True)
     status = np.full(n, "", dtype=object)
     diagnostic = np.full(n, "", dtype=object)
     boundaries = [None] * n
-    history = [[(t[i], y[i].copy(), values[i, :3].copy())] for i in range(n)]
+    restitution = settings.wall_restitution
+    reflecting = set(settings.walls) if restitution is not None else None
+    wall_rebounds = [[] for _ in range(n)]
+    if tau is not None:
+        y[:, -3:] = values[:, :3] + settings.initial_slip_m_s
+    velocity = values[:, :3] if tau is None else y[:, -3:]
+    history = [[(t[i], y[i].copy(), velocity[i].copy())] for i in range(n)]
     invalid = ~np.isfinite(values).all(axis=1)
     status[invalid], diagnostic[invalid] = "numerical_failure", "Invalid release location or undefined nodal field."
     limit = t + settings.max_time
@@ -795,14 +897,28 @@ def trace(field: MeshField, release: Release, settings=None, *,
         limit = np.minimum(limit, field.times[-1])
     status[unresolved] = "numerical_failure"
     diagnostic[unresolved] = "Tracking time limit is below physical-time floating-point resolution."
-    h = np.full(n, settings.max_step, dtype=float)
+    h = np.full(n, ceiling, dtype=float)
     steps = np.zeros(n, int)
     rejected = 0
     last_progress = -1
     progress_stamp = started
 
-    def rhs(v):
-        return np.column_stack((v[:, :3], np.linalg.norm(v[:, :3], axis=1), v[:, 3:]))
+    def rhs(state, fluid):
+        if arc_direction is not None:
+            # The independent variable is distance in metres, after spatial interpolation.
+            speed = np.linalg.norm(fluid, axis=1)
+            unit = np.divide(fluid, speed[:, None], out=np.zeros_like(fluid),
+                             where=(speed > settings.stagnation_speed)[:, None])
+            return np.column_stack((arc_direction * unit, np.linalg.norm(unit, axis=1)))
+        if tau is None:
+            return np.column_stack((fluid[:, :3], np.linalg.norm(fluid[:, :3], axis=1), fluid[:, 3:]))
+        vp = state[:, -3:]
+        slip = fluid[:, :3] - vp
+        drag = slip / tau
+        if reynolds_factor is not None:
+            re = reynolds_factor * np.linalg.norm(slip, axis=1)
+            drag *= schiller_naumann_multiplier(re)[:, None]
+        return np.column_stack((vp, np.linalg.norm(vp, axis=1), fluid[:, 3:], drag + acceleration))
 
     while np.any(status == ""):
         active = np.flatnonzero(status == "")
@@ -816,8 +932,10 @@ def trace(field: MeshField, release: Release, settings=None, *,
         active = active[~done]
         if not len(active):
             break
-        if field.times is None:
+        if field.times is None and not acceleration.any():
             slow = np.linalg.norm(values[active, :3], axis=1) <= settings.stagnation_speed
+            if tau is not None:
+                slow &= np.linalg.norm(velocity[active], axis=1) <= settings.stagnation_speed
             status[active[slow]] = "stagnated"
             active = active[~slow]
         if not len(active):
@@ -840,7 +958,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         if not len(active):
             continue
         old, now = y[active], t[active]
-        k1 = rhs(values[active])
+        k1 = rhs(old, values[active])
         bad = np.zeros(len(active), bool)
 
         def stage(candidate, fraction):
@@ -861,7 +979,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
             for j in np.flatnonzero(~bad & ~same):
                 if field.hit(old[j, :3], candidate[j, :3]) is not None:
                     bad[j] = True
-            return rhs(v), v, cid
+            return rhs(candidate, v), v, cid
 
         k2, _, _ = stage(old + dt[:, None] * 0.5 * k1, 0.5)
         k3, _, _ = stage(old + dt[:, None] * 0.75 * k2, 0.75)
@@ -884,18 +1002,22 @@ def trace(field: MeshField, release: Release, settings=None, *,
         ia = active[accept]
         y[ia], t[ia], values[ia], cells[ia] = new[accept], now[accept] + dt[accept], vnew[accept], cnew[accept]
         for i in ia:
-            history[i].append((t[i], y[i].copy(), values[i, :3].copy()))
+            history[i].append((t[i], y[i].copy(), velocity[i].copy()))
         with np.errstate(divide="ignore", over="ignore"):
             factor = np.where(error[good] == 0, 4.0, np.clip(0.9 * error[good] ** (-1 / 3), 0.2, 4.0))
-        h[active[good]] = np.maximum(settings.min_step, np.minimum(settings.max_step, dt[good] * factor))
+        h[active[good]] = np.maximum(settings.min_step, np.minimum(ceiling, dt[good] * factor))
         for j in np.flatnonzero(bad):
             i = active[j]
             rejected += 1
-            speed = np.linalg.norm(values[i, :3])
+            tangent = k1[j, :3] if arc_direction is not None else velocity[i]
+            speed = np.linalg.norm(tangent)
             event_step = max(settings.min_step, settings.atol / max(speed, 1e-300))
-            hit = field.hit(y[i, :3], y[i, :3] + dt[j] * values[i, :3])
-            if hit is not None and dt[j] <= event_step * 2:
-                frac, point, boundary = hit
+            approach = y[i, :3] + dt[j] * tangent
+            localize = dt[j] <= event_step * 2
+            hit = field.hit(y[i, :3], approach, resolve_wall=reflecting if localize else None)
+            if hit is not None and localize:
+                frac, point, boundary = hit[:3]
+                normal = hit[3] if reflecting else None
                 elapsed = dt[j] * frac
                 y[i] += elapsed * k1[j]
                 y[i, :3] = point
@@ -903,7 +1025,29 @@ def trace(field: MeshField, release: Release, settings=None, *,
                 boundaries[i] = boundary
                 status[i] = ("outlet" if boundary in settings.outlets else
                              "wall" if boundary in settings.walls else "open_boundary")
-                row = (t[i], y[i].copy(), values[i, :3].copy())
+                if reflecting and boundary in reflecting:
+                    incident = velocity[i].copy()
+                    speed = float(incident @ normal) if normal is not None else 0.
+                    if speed > settings.stagnation_speed:
+                        # The event is archived at the exact hit; a small inward shift only restarts integration.
+                        inward = point-normal*max(field.length*1e-10, settings.atol*1e-3)
+                        fluid, cell = field.sample(inward[None, :], t[i], return_cells=True, hint=cells[i:i+1])
+                        if np.isfinite(fluid).all() and cell[0] >= 0:
+                            velocity[i] = incident - (1+restitution)*speed*normal
+                            sample = len(history[i]) - int(t[i] <= history[i][-1][0])
+                            wall_rebounds[i].append(dict(sample=sample, boundary=boundary, time_s=float(t[i]),
+                                position_m=point.tolist(), normal=normal.tolist(), incident_m_s=incident.tolist(),
+                                reflected_m_s=velocity[i].tolist(), restitution=restitution))
+                            boundaries[i], status[i] = None, ""
+                            values[i], cells[i] = fluid[0], cell[0]
+                            h[i] = min(ceiling, max(dt[j], settings.min_step)*2.)
+                        else:
+                            status[i], diagnostic[i] = "numerical_failure", "Cannot restart inside the wall after impact."
+                    else:
+                        status[i], diagnostic[i] = "numerical_failure", "Rebound requires a resolved flat wall impact."
+                row = (t[i], y[i].copy(), velocity[i].copy())
+                if not status[i]:
+                    y[i, :3] = inward
                 if t[i] > history[i][-1][0]:
                     history[i].append(row)
                 else:
@@ -918,10 +1062,12 @@ def trace(field: MeshField, release: Release, settings=None, *,
         if finished != last_progress or stamp - progress_stamp >= 0.2:
             progress(finished, n)
             last_progress, progress_stamp = finished, stamp
-    try:
-        hydraulic = field.hydraulic_residence_time(settings.outlets)
-    except Exception as exc:  # A diagnostic must never discard computed trajectories.
-        hydraulic = {"error": str(exc)}
+    hydraulic = None
+    if arc_direction is None:
+        try:
+            hydraulic = field.hydraulic_residence_time(settings.outlets)
+        except Exception as exc:  # A diagnostic must never discard computed trajectories.
+            hydraulic = {"error": str(exc)}
     particles = []
     for i, rows in enumerate(history):
         ts = np.array([r[0] for r in rows])
@@ -929,7 +1075,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         particles.append(Trajectory(i, float(release.times[i]), float(release.weights[i]), ts, states[:, :3],
                                     np.array([r[2] for r in rows]), states[:, 3],
                                     {k: states[:, 4 + j] for j, k in enumerate(field.scalars)},
-                                    str(status[i]), boundaries[i], str(diagnostic[i])))
+                                    str(status[i]), boundaries[i], str(diagnostic[i]), wall_rebounds[i]))
     progress(n, n)
     return TraceResult(particles, {**field.metadata, "settings": asdict(settings), "release": release.metadata,
                                   "release_coordinates_m": release.positions.tolist(),

@@ -41,7 +41,13 @@ def recheck(root):
                                          artifact=source["artifact"]))
             _, archived = solution(blob, source)
             assert (archived == samples).all()
-            assert float(sol.integrate("T", 0, "domain", None, average=True)) == recorded["values"]["volume_mean"]
+            if "volume_method" in result:
+                values, method = native.heat_values(sol, samples, native.revolved_volume_weights(sol))
+                assert method == result["volume_method"]
+                assert values == recorded["values"]
+            else:
+                # Older receipts used the VTK-derived volume mean.
+                assert float(sol.integrate("T", 0, "domain", None, average=True)) == recorded["values"]["volume_mean"]
             checked.append(dict(revision=receipt["revision"], historical=receipt["historical"],
                                 run=source["run"], mesh=source["mesh_hash"], fields=result["fields"],
                                 convergence=result["criteria"], returncode=result["returncode"]))

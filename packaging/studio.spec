@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)
 binaries = [(gmsh.libpath, ".")]
 datas = collect_data_files("pyvista")
 datas += [(os.path.join(ROOT, "studio", "brand.webp"), "studio"),
+          (os.path.join(ROOT, "studio", "identity"), os.path.join("studio", "identity")),
           (os.path.join(ROOT, "NOTICE.md"), ".")]
 # Build on the target runner. Include the exact source for kernel_sha256 in saved results.
 # PyInstaller examines the shared library for dependencies, including the OpenMP runtime.

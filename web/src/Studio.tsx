@@ -1,4 +1,5 @@
-import { Workbench } from './Workbench'
+import { EngineeringDialog } from './EngineeringForm'
+import { CommandGroup, Workbench } from './Workbench'
 import { symbol, projectCommands, identityAction, CommandMenu, type Action, type Popup } from './CadCommands'
 import { DisplayControls, DisplayContext } from './Display'
 import { settings, presentation } from './numbers'
@@ -369,7 +370,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         download(await client.export(base), 'busbar-r' + base + '.esm'),
       )
   }
-  function launch(op: Row['op']) {
+  function launch(op: Exclude<Row['op'], 'dose'>) {
     if (reason) return
     activate('jobs')
     work('Reserving ' + op + '…', async () => {
@@ -696,8 +697,11 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       status={'r' + base + ' saved' + (drafts.length ? ' · draft' : '')}
       find={() => popup('commands')}
       workspace={
-        <>
-          {' '}
+        <CommandGroup name="Workspace tools">
+          <button onClick={() => popup('workspace')}>
+            <PanelsTopLeft />
+            Panels
+          </button>
           <button onClick={() => popup('workspace')}>
             <PanelsTopLeft />
             <span>{book.current}</span>
@@ -706,69 +710,68 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           <button title="Offline help (F1)" onClick={reference}>
             <BookOpen />
           </button>
-        </>
+        </CommandGroup>
       }
       tools={
         <>
-          <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
-            <Save />
-            Save copy
-          </button>
-          <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
-            <Undo2 />
-            Undo
-          </button>
-          <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
-            <RefreshCcw />
-          </button>
-          <i />
-          <button onClick={() => choose(find('params'))}>
-            <SlidersHorizontal />
-            Parameters
-          </button>
-          <button
-            onClick={() => {
-              cad()
-              choose(find('ec.pot'))
-            }}
-          >
-            <Target />
-            Contacts
-          </button>
-          <button
-            onClick={() => {
-              cad()
-              activate('view')
-            }}
-          >
-            <Box />
-            Geometry
-          </button>
-          <i />
-          <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
-            <Hexagon />
-            Build mesh
-          </button>
-          {running ? (
+          <CommandGroup name="Project revisions">
+            <button onClick={save} title="Save a model-only .esm copy (Ctrl S)" disabled={!!lock}>
+              <Save />
+              Save copy
+            </button>
+            <button title="Undo last committed revision" disabled={!!lock || base === 1} onClick={undo}>
+              <Undo2 />
+              Undo
+            </button>
+            <button title="Refresh project" disabled={!!busy} onClick={() => sync(true)}>
+              <RefreshCcw />
+            </button>
+          </CommandGroup>
+          <CommandGroup name="Model definition">
+            <button onClick={() => choose(find('params'))}>
+              <SlidersHorizontal />
+              Parameters
+            </button>
             <button
-              className="stop"
-              disabled={!!busy || !!offline || active?.stop_requested}
-              onClick={stop}
+              onClick={() => {
+                cad()
+                choose(find('ec.pot'))
+              }}
             >
-              <Square />
-              {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+              <Target />
+              Contacts
             </button>
-          ) : (
-            <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
-              <Play />
-              Solve
+            <button
+              onClick={() => {
+                cad()
+                activate('view')
+              }}
+            >
+              <Box />
+              Geometry
             </button>
-          )}
-          <span className="spacer" />
-          <button onClick={() => popup('workspace')}>
-            <PanelsTopLeft />
-            Panels
-          </button>
+          </CommandGroup>
+          <CommandGroup name="Calculation">
+            <button title={reason} disabled={!!reason} onClick={() => launch('mesh')}>
+              <Hexagon />
+              Build mesh
+            </button>
+            {running ? (
+              <button
+                className="stop"
+                disabled={!!busy || !!offline || active?.stop_requested}
+                onClick={stop}
+              >
+                <Square />
+                {active?.stop_requested ? 'Stop requested' : 'Stop job'}
+              </button>
+            ) : (
+              <button className="primary" disabled={!!reason} title={reason} onClick={() => launch('solve')}>
+                <Play />
+                Solve
+              </button>
+            )}
+          </CommandGroup>
         </>
       }
       state=""
@@ -822,6 +825,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
       )}
       <Dock
         active={panel}
+        remember={setPanel}
         activate={activate}
         layout={layout}
         change={change}
@@ -918,6 +922,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
           history: <History snap={snap} client={client} undo={undo} disabled={!!lock} />,
           jobs: (
             <Studies
+              client={client}
               {...{
                 snap: snapForJobs,
                 pre,
@@ -1012,7 +1017,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
         }}
       />
 
-      <dialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
+      <EngineeringDialog ref={dialog} onCancel={() => open('')} onClose={() => open('')}>
         <div className="dialog-title">
           <b>
             {modal === 'workspace'
@@ -1128,7 +1133,7 @@ export function Studio({ client, snap: initialSnap }: { client: Client; snap: Sn
             </details>
           </>
         )}
-      </dialog>
+      </EngineeringDialog>
     </Workbench>
   )
   return <DisplayContext value={format}>{workbench}</DisplayContext>

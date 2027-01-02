@@ -99,3 +99,47 @@ export function rgba(stops: ReturnType<typeof transfer>['stops']) {
   }
   return colors
 }
+
+export type Limits = 'symmetric' | [number, number]
+
+// Pad nearly constant fields at the six-significant-digit display precision.
+// This changes the lookup table only. Native extrema remain available.
+export function colorLimits(low: number, high: number, limits?: Limits) {
+  const scale = Math.max(Math.abs(low), Math.abs(high))
+  if (limits === 'symmetric' && scale > 0) return { minimum: -scale, maximum: scale }
+  if (
+    Array.isArray(limits) &&
+    limits.length === 2 &&
+    limits.every(Number.isFinite) &&
+    limits[1] > limits[0] &&
+    Number.isFinite(limits[1] - limits[0])
+  )
+    return { minimum: limits[0], maximum: limits[1] }
+  if (high - low <= scale * 1e-5) {
+    const mid = low + (high - low) / 2
+    const pad = scale === 0 ? 1 : scale * 1e-4
+    return { minimum: mid - pad, maximum: mid + pad, padded: true }
+  }
+  return { minimum: low, maximum: high }
+}
+
+// minSICN is signed. The final classes denote invalid and missing observations.
+export const qualityColors = [
+  '#a62d25',
+  '#e5653d',
+  '#f29a4c',
+  '#eeb56b',
+  '#dbc38b',
+  '#c2cda4',
+  '#a5cdbb',
+  '#83bfb2',
+  '#62b1a5',
+  '#459b92',
+  '#17796f',
+  '#883f8a',
+  '#89929e',
+]
+export const qualityStops = qualityColors.map((color, index) => ({
+  color,
+  t: index / (qualityColors.length - 1),
+}))

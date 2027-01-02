@@ -1,0 +1,499 @@
+.analysis-workbench {
+  display: grid;
+  grid-template-columns: clamp(9rem, 18%, 14rem) minmax(0, 1fr);
+  min-inline-size: 0;
+  height: 100%;
+  background: var(--paper);
+  container: analysis / size;
+}
+.analysis-index,
+.analysis-detail {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.analysis-index {
+  border-inline-end: 1px solid var(--line);
+  background: var(--light);
+}
+.analysis-index h3,
+.analysis-detail h3 {
+  color: var(--heading);
+  font-size: var(--body);
+  margin: 0 0 var(--gap);
+}
+.analysis-index > button {
+  display: grid;
+  width: 100%;
+  min-block-size: var(--control-height);
+  justify-items: start;
+  gap: var(--gap-sm);
+  margin-block-end: var(--gap-sm);
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.analysis-index > button[aria-current='true'] {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.analysis-report {
+  min-inline-size: 0;
+  /* Let the report align to the top of the stacked dock even for a single
+     sample. Otherwise the submit row can remain half visible above it. */
+  min-block-size: calc(100cqh - 2 * var(--space-3));
+  border-block-start: 1px solid var(--line);
+  margin-block: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+.analysis-report-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.analysis-report-header h3 {
+  margin: 0;
+}
+.report-figure-capture.analysis-report {
+  position: fixed;
+  left: -1200px;
+  top: 0;
+  width: 920px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-figure-capture .profile-chart canvas {
+  height: 280px;
+}
+.analysis-report-header .engineering-actions {
+  margin: 0;
+}
+.analysis-submit {
+  margin: 0;
+  border: 0;
+  padding: var(--gap) 0 0;
+  min-inline-size: 0;
+}
+.analysis-map-slot {
+  display: none;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+@container analysis (min-width: 65rem) and (min-height: 25rem) {
+  .analysis-map-slot {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .analysis-map-slot:empty {
+    position: absolute;
+    width: 1px;
+    height: 0;
+    visibility: hidden;
+  }
+  .analysis-map-slot .integration-map {
+    margin: 0;
+  }
+  .analysis-map-slot canvas {
+    max-inline-size: min(70cqh, 44rem);
+    margin-inline: auto;
+  }
+  .analysis-workbench .analysis-detail > .analysis-body:has(.analysis-map-slot:not(:empty)) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .analysis-body:has(.analysis-map-slot:not(:empty)) > form {
+    grid-row: 1 / 3;
+  }
+  .analysis-map-slot:not(:empty) + .analysis-report {
+    grid-area: 2 / 2;
+  }
+  .analysis-jump {
+    display: none;
+  }
+  .analysis-detail:is([data-report='true'], :has(.analysis-map-slot:not(:empty))) {
+    display: flex;
+    flex-direction: column;
+  }
+  .analysis-detail:is([data-report='true'], :has(.analysis-map-slot:not(:empty))) > .analysis-body {
+    flex: 1 0 16rem;
+    min-block-size: 16rem;
+    display: grid;
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.5fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .analysis-detail:is([data-report='true'], :has(.analysis-map-slot:not(:empty))) form {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    min-width: 0;
+  }
+  .analysis-detail:is([data-report='true'], :has(.analysis-map-slot:not(:empty))) .engineering-form {
+    overflow: auto;
+    min-height: 0;
+    padding-inline-end: var(--gap);
+  }
+  .analysis-submit {
+    border-block-start: 1px solid var(--line);
+  }
+  .analysis-report {
+    min-block-size: 0;
+    overflow: auto;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+    margin-block: 0;
+    padding-block-start: 0;
+    padding-inline-start: var(--space-3);
+  }
+}
+.analysis-detail .profile-coordinates {
+  border: 0;
+  padding: 0;
+  margin: var(--gap) 0;
+}
+
+.project-report-dialog {
+  inline-size: min(40rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+}
+.project-report-sections {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.project-report-sections li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: var(--space-2);
+  align-items: center;
+  border-block-end: 1px solid var(--line);
+  padding-block: var(--space-2);
+}
+.project-report-sections li small {
+  display: block;
+  color: var(--muted);
+}
+.analysis-chart-tools,
+.analysis-cursor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  margin-block: var(--gap);
+}
+.analysis-chart-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.analysis-cursor input {
+  min-inline-size: 7rem;
+  flex: 1;
+  accent-color: var(--teal);
+}
+.analysis-table {
+  overflow: auto;
+  max-block-size: 16rem;
+  margin-block: var(--gap);
+  border: 1px solid var(--line);
+}
+.analysis-table table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-table th,
+.analysis-table td {
+  padding: 4px 8px;
+  text-align: end;
+  white-space: nowrap;
+}
+.analysis-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--light);
+  color: var(--heading);
+}
+.analysis-table tbody tr[aria-current='true'] {
+  background: var(--tint);
+}
+.analysis-table tbody th button {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+}
+.analysis-report .engineering-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.analysis-workbench [role='alert'] {
+  color: var(--danger-ink);
+}
+.analysis-panel {
+  container: analysis-dock / size;
+  height: 100%;
+}
+.analysis-workbench .engineering-form > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap);
+  margin-block: var(--gap);
+}
+.analysis-workbench textarea {
+  padding: var(--gap);
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  border-radius: 3px;
+}
+.integration-region {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  max-height: 10rem;
+  overflow: auto;
+  padding: var(--gap);
+  border: 1px solid var(--line);
+  margin-block: var(--gap);
+}
+.integration-region label {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  gap: var(--gap);
+  cursor: pointer;
+}
+.polar-response {
+  display: block;
+  width: 100%;
+  height: clamp(17rem, min(43cqi, 72cqb), 26rem);
+  outline: 1px solid var(--line);
+  cursor: crosshair;
+}
+.integration-region[data-bounds='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.integration-region[data-bounds='true'] label {
+  display: grid;
+  grid-template-columns: auto max-content 1fr;
+  padding: var(--gap-sm) var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+.integration-region label[data-focus='true'],
+.integration-region label:has(:checked) {
+  background: var(--tint);
+}
+.integration-map {
+  flex: none;
+  margin-block: var(--gap);
+  border: 1px solid var(--line);
+  padding: var(--gap-sm);
+}
+.analysis-workbench .integration-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 4rem;
+  max-height: 10rem;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.integration-map path {
+  vector-effect: non-scaling-stroke;
+}
+.integration-map .edge-hit {
+  cursor: pointer;
+  stroke: transparent;
+  stroke-width: 12;
+}
+.integration-map .mesh-edge {
+  pointer-events: none;
+  stroke: var(--slate, #506b84);
+  stroke-width: 1.6;
+}
+.integration-map [data-selected='true'] .mesh-edge {
+  stroke: var(--teal);
+  stroke-width: 5;
+}
+.integration-map [data-focus='true'] .mesh-edge {
+  stroke: var(--accent, #bb5900);
+  stroke-width: 4;
+}
+.analysis-workbench fieldset:disabled .integration-map {
+  pointer-events: none;
+}
+.directivity-map {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+.analysis-report .analysis-single {
+  display: block;
+  margin-top: var(--gap);
+  color: var(--heading);
+  font-size: var(--title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.integration-map canvas {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 44rem;
+  margin-inline: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.integration-map canvas:active {
+  cursor: grabbing;
+}
+.integration-map .engineering-actions small {
+  flex: 1 1 9rem;
+}
+
+@container analysis-dock (max-width: 42rem) {
+  .analysis-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .analysis-index {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+    padding: var(--gap-sm);
+  }
+  .analysis-index > * {
+    flex: none;
+    margin: 0;
+  }
+  .analysis-index > button {
+    display: flex;
+    width: auto;
+    align-items: center;
+    margin: 0;
+  }
+  .analysis-index p {
+    display: none;
+  }
+}
+.analysis-location {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  margin-block: var(--gap);
+}
+.history-location > label:not(.analysis-cursor) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.analysis-location .analysis-cursor {
+  flex: 1 1 13rem;
+  margin: 0;
+}
+.analysis-chart-tools label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.analysis-chart-tools select {
+  max-width: 100%;
+}
+@container analysis (max-height: 26rem) {
+  .analysis-report .profile-chart {
+    margin: 0;
+  }
+  .analysis-workbench .analysis-report .profile-plot canvas {
+    height: clamp(120px, 100cqh - 176px, 250px);
+  }
+  .analysis-report .analysis-chart-tools {
+    margin-block: var(--gap-sm);
+  }
+  .analysis-report {
+    padding-block-start: 0;
+  }
+}
+.profile-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+.analysis-workbench:not(:has(.analysis-index)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.history-probe {
+  display: flex;
+  gap: var(--gap);
+  align-items: end;
+  flex-wrap: wrap;
+}
+.history-probe .profile-coordinates {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.history-probe > button {
+  margin-block-end: var(--gap);
+}
+
+.cartesian-grid-axis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 8px;
+}
+.cartesian-grid-axis input {
+  width: 100%;
+}
+.cartesian-grid-view {
+  min-width: 0;
+  max-width: 700px;
+}
+.cartesian-grid-view canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line, #b8c5d2);
+}
+.cartesian-grid-view figure {
+  margin: 8px 0;
+}
+.cartesian-grid-view figcaption {
+  margin-bottom: 6px;
+}
+.grid-view-controls,
+.grid-axis-range,
+.grid-colour-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.grid-axis-range,
+.grid-colour-legend {
+  justify-content: space-between;
+  margin: 7px 0;
+}
+.grid-colour-legend span:nth-child(2) {
+  flex: 1;
+  min-width: 48px;
+  height: 10px;
+}
+.cartesian-grid-view output {
+  display: block;
+  margin: 8px 0;
+}

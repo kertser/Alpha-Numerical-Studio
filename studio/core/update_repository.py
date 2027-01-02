@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
@@ -22,6 +23,18 @@ COMPONENTS = ("application", "solver", "documentation", "libraries")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 MANIFEST_LIMIT = 256 * 1024
 TARGET_LIMIT = 4 * 2**30
+PREVIEW_CHANNEL = "preview"
+PREVIEW_PREFIX = "channels/preview/review-set/"
+
+
+def preview_package_names(revision):
+    build = revision[:12]
+    return {
+        "linux-manager-x64": f"Manager-{build}-linux.tar.gz",
+        "windows-manager-slot-x64": f"Manager-{build}-windows-slot.zip",
+        "windows-manager-x64": f"Manager-{build}.exe",
+        "linux-service-x64": f"Studio-Server-{build}-linux.tar.gz",
+    }
 
 
 class UpdateError(RuntimeError):
@@ -48,15 +61,96 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+GITHUB_SOURCE = "github:kertser/Alpha-Numerical-Studio"
+_GITHUB_REPO = re.compile(r"github:([a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+)")
+
+
+def github_asset_name(path):
+    """Flatten a repository path into a distinct GitHub release asset name."""
+    parts = relative_parts(path)
+    if not all(re.fullmatch(r"[A-Za-z0-9._-]+", part) for part in parts):
+        raise UpdateError("The update repository uses an invalid asset path.")
+    name = "tuf-" + "_s".join(part.replace("_", "_u") for part in parts)
+    if len(name) > 240:
+        raise UpdateError("The update asset name is too long.")
+    return name
+
+
+class GitHubAssets:
+    """Transport for versioned TUF metadata and payloads. Trust remains in Repository."""
+
+    def __init__(self, source, channel, *, build=None):
+        match = _GITHUB_REPO.fullmatch(source)
+        if not match or match[1].split("/")[-1] in (".", ".."):
+            raise UpdateError("Use github:owner/repository for a GitHub update source.")
+        self.repo = "https://api.github.com/repos/" + match[1]
+        if build is not None and not re.fullmatch(r"[0-9a-f]{40}", build):
+            raise UpdateError("A Preview bootstrap requires an exact build revision.")
+        self.tag = "studio-preview-" + build if build is not None else "studio-updates-" + channel
+        self.opener = urllib.request.build_opener(_NoRedirect())
+        self.assets = None
+        # Read a token only for the configured product repository. Never forward
+        # it to redirects or to a user-supplied repository.
+        self.token = os.environ.get("STUDIO_GITHUB_UPDATE_TOKEN") if source == GITHUB_SOURCE else None
+
+    def request(self, path, accept):
+        headers = {"User-Agent": "AlphaNumericalStudio-Updates", "Accept": accept}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        return self.opener.open(urllib.request.Request(self.repo + path, headers=headers), timeout=15)
+
+    def open(self, path):
+        return self.open_asset(github_asset_name(path))
+
+    def open_asset(self, name):
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+            raise UpdateError("Invalid GitHub release asset name.")
+        if self.assets is None:
+            with self.request("/releases/tags/" + self.tag, "application/vnd.github+json") as stream:
+                raw = stream.read(2 * 1024**2 + 1)
+            if len(raw) > 2 * 1024**2:
+                raise UpdateError("The GitHub release index exceeds the supported size.")
+            try:
+                release = json.loads(raw)
+                if release["tag_name"] != self.tag or release["draft"]:
+                    raise ValueError("The selected release is not a published update channel.")
+                self.assets = {a["name"]: a["id"] for a in release["assets"]
+                               if type(a["id"]) is int and a["id"] > 0 and a["state"] == "uploaded"}
+            except (KeyError, TypeError, ValueError) as exc:
+                raise UpdateError("Invalid GitHub release index.") from exc
+        asset = self.assets.get(name)
+        if asset is None:
+            raise FileNotFoundError(name)
+        try:
+            return self.request(f"/releases/assets/{asset}", "application/octet-stream")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 302:
+                raise
+            destination = exc.headers.get("Location", "")
+            exc.close()
+            parsed = urllib.parse.urlsplit(destination)
+            if (parsed.scheme != "https" or parsed.netloc not in
+                    ("release-assets.githubusercontent.com", "objects.githubusercontent.com")):
+                raise UpdateError("GitHub redirected the update asset outside its download service.") from None
+            # A signed object URL is sufficient here. In particular, do not copy
+            # credentials from the API request to the object storage host.
+            return self.opener.open(urllib.request.Request(destination), timeout=15)
+
+
 class Mirror(FetcherInterface):
-    """TUF transport for an offline mirror or an operator-selected development HTTPS source."""
+    """TUF transport for an offline mirror, GitHub releases or a development HTTPS source."""
 
     def __init__(self, source, channel, cancel):
         source = str(source)
         self.cancel = cancel
         self.progress = None
         self.total = 0
-        if source.startswith(("https://", "http://")):
+        self.github = None
+        if source.startswith("github:"):
+            self.github = GitHubAssets(source, channel)
+            self.local = None
+            self.base = "https://github-updates.invalid/"
+        elif source.startswith(("https://", "http://")):
             parsed = urllib.parse.urlsplit(source)
             if (channel != "development" or parsed.scheme != "https" or not parsed.hostname
                     or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment):
@@ -75,7 +169,10 @@ class Mirror(FetcherInterface):
         if not url.startswith(self.base):
             raise UpdateError("TUF request leaves the selected mirror.")
         try:
-            if self.local is not None:
+            if self.github is not None:
+                requested = urllib.parse.unquote(url[len(self.base):])
+                stream = self.github.open(requested)
+            elif self.local is not None:
                 requested = urllib.parse.unquote(url[len(self.base):])
                 path = self.local.joinpath(*relative_parts(requested)).resolve()
                 if not path.is_relative_to(self.local):

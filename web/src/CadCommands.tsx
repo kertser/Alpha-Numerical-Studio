@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  FlaskConical,
   FilePlus,
   Save,
   SaveAll,
@@ -62,16 +63,125 @@ import {
   Search,
   type LucideIcon,
 } from 'lucide-react'
+import { physicsIcons } from './PhysicsIcons'
 import { cadIcons } from './CadIcons'
 import { composition } from './composition'
 import type { CadNode, CadKind } from '../../experiments/p2/contracts'
 
 const art: Record<string, LucideIcon> = {
   ...cadIcons,
-  'physics.spf': Waves,
+  ...physicsIcons,
+  'acpr.efc': Scan,
+  'acpr.imp': Shield,
+  'acpr.pwr': Zap,
+  'acpr.soft': Waves,
+  'acpr.src': Zap,
+  'acpr.pulse': Zap,
+  'acpr.swr': Orbit,
+  'cd.init': Clock3,
+  'cd.source': Zap,
+  'cd.sym': FlipHorizontal,
+  'dg.pnmv': MoveRight,
+  'es.infinity': Orbit,
+  'mf.pmc': Shield,
+  'mf.pot': Gauge,
+  'mp.nitf': Thermometer,
+  'mp.te': Thermometer,
+  'optics.detector': ScanLine,
+  'optics.finish': Shield,
+  'optics.medium': Cuboid,
+  'optics.raysrc': FileInput,
+  'optics.regsrc': Box,
+  'pde.init': Clock3,
+  'plate.simple': Anchor,
+  'solid.damp': SlidersHorizontal,
+  'solid.maxwell': SlidersHorizontal,
+  'solid.plastic': SlidersHorizontal,
+  'solid.stop': SlidersHorizontal,
+  'tds.esc': Zap,
+  'tds.init': Clock3,
+  'tds.sym': FlipHorizontal,
+  'mesh.distribution': Grid3X3,
+  'mesh.bl': Layers,
+  'mesh.mapped': Grid3X3,
+  'optics.surfsrc': ArrowRightToLine,
+  'physics.cir': Zap,
+  'cir.vsource': Zap,
+  'cir.isource': ArrowRightToLine,
+  'cir.resistor': Waves,
+  'mf.al': Waves,
+  'mf.mi': Shield,
+  'mf.coil': Waves,
+  'mf.ecd': ArrowRightToLine,
+  'physics.plate': Layers,
+  'plate.lemm': Layers,
+  'plate.clamped': Shield,
+  'plate.load': ArrowRightToLine,
+  'plate.disp': SlidersHorizontal,
+  'beam.section': Layers,
+  'beam.fixed': Shield,
+  'beam.tip': MoveRight,
+  'beam.line_load': ArrowRightToLine,
+  'shell.section': Layers,
+  'shell.symmetry': Shield,
+  'shell.diaphragm': Shield,
+  'shell.clamped': Shield,
+  'shell.pressure': ArrowRightToLine,
+  'shell.edge_load': ArrowRightToLine,
+  'acpr.pam': Waves,
+  'acpr.init': Clock3,
+  'mf.init': Clock3,
+  'plate.free': Move3d,
+  'acpr.pressure': Gauge,
+  'acpr.hard': Shield,
+  'acpr.nacc': ArrowRightToLine,
+  'physics.cd': FlaskConical,
+  'cd.elyte': FlaskConical,
+  'cd.electrode': Plug,
+  'cd.ies': Layers,
+  'cd.egnd': Earth,
+  'cd.encd': ArrowRightToLine,
+  'cd.epot': Gauge,
+  'cd.es': Gauge,
+  'cd.er': FlaskConical,
+  'cd.pot': Gauge,
+  'cd.ncd': ArrowRightToLine,
+  'cd.ins': Shield,
+  'physics.pde': SlidersHorizontal,
+  'pde.cfeq': SlidersHorizontal,
+  'pde.dir': Gauge,
+  'pde.flux': ArrowRightToLine,
+  'pde.zf': Shield,
+  'tds.tp': SlidersHorizontal,
+  'tds.reac': FlaskConical,
+  'tds.conc': Gauge,
+  'tds.flux': ArrowRightToLine,
+  'tds.nf': Shield,
+  'tds.outflow': ArrowLeftFromLine,
   'physics.solid': Cuboid,
+  'solid.lemm': Layers,
+  'solid.free': Shield,
+  'solid.init': Clock3,
+  'spf.fp': Waves,
+  'spf.wall': Shield,
+  'spf.init': Clock3,
+  'spf.gravity': Earth,
+  'spf.vf': MoveRight,
+  'spf.symmetry': FlipHorizontal,
+  'spf.open': ArrowLeftFromLine,
   'spf.inlet': ArrowRightToLine,
   'spf.outlet': ArrowLeftFromLine,
+  'solid.disp': Move3d,
+  'solid.roller': ArrowRightToLine,
+  'solid.symmetry': FlipHorizontal,
+  'solid.spring': Scaling,
+  'solid.bodyload': MoveRight,
+  'solid.gravity': Earth,
+  'solid.rotframe': RotateCw,
+  'ht.fluid': MoveRight,
+  'ht.source': Flame,
+  'ht.symmetry': FlipHorizontal,
+  'ht.radiation': Orbit,
   'solid.fixed': Anchor,
   'solid.bload': MoveRight,
   'ht.temperature': ThermometerSnowflake,
@@ -79,6 +189,15 @@ const art: Record<string, LucideIcon> = {
   'ht.insulation': Shield,
   'ht.init': Clock3,
   'ht.solid': Cuboid,
+  'es.ccm': Layers,
+  'es.zc': Shield,
+  'es.init': Gauge,
+  'es.pot': Plug,
+  'es.ground': Earth,
+  'es.terminal': Plug,
+  'es.scd': Cable,
+  'es.scharge': Cuboid,
+  'ec.ncd': ArrowRightToLine,
   'ec.init': Gauge,
   'ec.pot': Plug,
   'ec.ground': Earth,
@@ -86,14 +205,16 @@ const art: Record<string, LucideIcon> = {
   'ec.cc': Cable,
   'local.size': ScanLine,
   'mesh.ftet': Network,
+  'study.time': Clock3,
   'study.stationary': Clock3,
   solver: Settings,
   results: ChartLine,
   chamfer2d: cadIcons.chamfer3d,
   geometry: Boxes,
   'physics.ht': Thermometer,
-  'physics.ec': Zap,
+  'mp.ech': FlaskConical,
   'mp.jh': Cable,
+  'mp.ih': Cable,
   global: SquareFunction,
   definitions: SquareFunction,
   multiphysics: Network,
@@ -125,8 +246,12 @@ const art: Record<string, LucideIcon> = {
   mirror: FlipHorizontal,
   scale: Scaling,
   array: Grid3X3,
+  partition: ScanLine,
   import: FileInput,
   boxsel: Scan,
+  ballsel: Circle,
+  cylsel: Cylinder,
+  setsel: Layers,
 }
 export function symbol(kind: string) {
   const key = kind.replace(/^geom\./, '')
@@ -134,11 +259,11 @@ export function symbol(kind: string) {
 }
 function family(kind: string) {
   const k = kind.split('.')[1]
-  if (/^(difference|intersection|union)$/.test(k)) return 'Boolean operations'
+  if (/^(difference|intersection|partition|union)$/.test(k)) return 'Boolean operations'
   if (/^(move|copy|mirror|rotate|scale|array)$/.test(k)) return 'Transform'
   if (/^(extrude|revolve|workplane|tosolid)$/.test(k)) return 'Planes & profiles'
   if (/fillet|chamfer/.test(k)) return 'Finish'
-  if (/import|boxsel/.test(k)) return 'Import & selection'
+  if (/^(import|boxsel|ballsel|cylsel|setsel)$/.test(k)) return 'Import & selection'
   return 'Primitives & curves'
 }
 export type Action = {
@@ -159,7 +284,7 @@ export function features(kinds: CadKind[], start: (k: string) => void): Action[]
     run: () => start(kind),
   }))
 }
-export function ActionButton({ action: a }: { action: Action }) {
+export function ActionButton({ action: a, iconOnly = false }: { action: Action; iconOnly?: boolean }) {
   return (
     <button
       type="button"
@@ -169,8 +294,8 @@ export function ActionButton({ action: a }: { action: Action }) {
       disabled={a.off}
       onClick={a.run}
     >
-      <a.Icon />
-      {a.title}
+      <a.Icon aria-hidden="true" />
+      {!iconOnly && <span className="command-label">{a.title}</span>}
     </button>
   )
 }
@@ -288,7 +413,7 @@ export function MainMenus({
   return (
     <>
       <button className="file" title="Project actions" {...trigger('Identity')}>
-        {title} <span>{status}</span>
+        <b title={title}>{title}</b> <span>{status}</span>
       </button>
       <nav className="mainCommands" aria-label="Main menu">
         {[
@@ -467,6 +592,35 @@ export function CommandMenu({
   )
 }
 
+// Group the presentation only. Native feature order and the CAD sequence
+// remain unchanged. A filtered tree shows the original paths.
+const physicsSections = new Map<string, string>()
+for (const [title, kinds] of Object.entries({
+  'Constitutive law · domains': 'solid.lemm plate.lemm beam.section shell.section ec.cc es.ccm mf.al',
+  'Fluid properties · domains': 'spf.fp',
+  'Heat transport · domains': 'ht.solid',
+  'Domain equations': 'ht.fluid pde.cfeq acpr.pam tds.tp cd.elyte cd.electrode',
+  'Initial conditions': 'solid.init spf.init es.init ec.init ht.init mf.init cd.init pde.init tds.init',
+  'Frequency domain': 'acpr.init',
+  'Domain sources': 'acpr.src acpr.pulse ht.source es.scharge spf.gravity spf.vf solid.bodyload solid.gravity solid.rotframe plate.load beam.tip beam.line_load shell.pressure cd.source tds.reac mf.ecd mf.coil',
+  'Damping': 'solid.damp',
+  'Boundary conditions': [
+    'solid.free solid.fixed solid.disp solid.roller solid.symmetry solid.spring solid.bload',
+    'plate.free plate.clamped plate.simple plate.disp beam.fixed shell.symmetry shell.clamped shell.diaphragm shell.edge_load ht.temperature ht.heatflux ht.insulation ht.symmetry ht.radiation',
+    'ec.ins ec.ground ec.pot ec.ncd es.zc es.pot es.ground es.terminal es.scd es.infinity mf.mi mf.pot mf.pmc',
+    'spf.wall spf.symmetry spf.open spf.inlet spf.outlet acpr.hard acpr.pressure acpr.soft acpr.nacc acpr.imp acpr.pwr acpr.swr',
+    'cd.ins cd.pot cd.ncd cd.sym cd.es cd.epot cd.egnd cd.encd pde.dir pde.flux pde.zf tds.nf tds.conc tds.flux tds.outflow tds.sym tds.esc',
+  ].join(' '),
+  'Internal interfaces': 'cd.ies',
+  'Exterior evaluation': 'acpr.efc',
+  'Circuit elements': 'cir.vsource cir.isource cir.resistor',
+  'Optical medium': 'optics.medium',
+  'Light sources': 'optics.regsrc optics.raysrc optics.surfsrc',
+  'Surface properties': 'optics.finish',
+  'Detectors': 'optics.detector',
+})) for (const kind of kinds.split(' ')) physicsSections.set(kind, title)
+const section = (kind: string) => physicsSections.get(kind)
+
 export function ModelTree({
   logical,
   chosen,
@@ -480,6 +634,7 @@ export function ModelTree({
   menu,
   marks,
   command,
+  removable,
   locked,
   moveNode,
   states,
@@ -497,6 +652,7 @@ export function ModelTree({
   choose: (id: string, toggle: boolean, range: boolean, visible: string[]) => void
   menu: (id: string, x: number, y: number) => void
   command: (id: string, action: string) => void
+  removable: (id: string) => boolean
   moveNode: (node: string, anchor: string, side: 'before' | 'after') => void
   states: Map<string, string>
   visibility: Map<string, boolean>
@@ -559,25 +715,6 @@ export function ModelTree({
     choose(id, e.ctrlKey || e.metaKey, e.shiftKey, visible)
   }
   function branch(parent: string | null, level: number): React.ReactNode {
-    const section = (kind: string) =>
-      (
-        ({
-          'ht.solid': 'Conduction · domains',
-          'ec.cc': 'Constitutive law · domains',
-          'ec.init': 'Initial conditions',
-          'ht.init': 'Initial conditions',
-          'ec.ins': 'Boundary conditions',
-          'ec.ground': 'Boundary conditions',
-          'ec.pot': 'Boundary conditions',
-          'ht.insulation': 'Boundary conditions',
-          'spf.inlet': 'Boundary conditions',
-          'spf.outlet': 'Boundary conditions',
-          'solid.fixed': 'Boundary conditions',
-          'solid.bload': 'Boundary conditions',
-          'ht.temperature': 'Boundary conditions',
-          'ht.heatflux': 'Boundary conditions',
-        }) as Record<string, string>
-      )[kind]
     const list = children(parent)
     if (!filter && list.some((n) => section(n.kind))) {
       const order = [...new Set(list.map((n) => section(n.kind)))]
@@ -679,7 +816,7 @@ export function ModelTree({
                   return
                 }
                 if (
-                  (n.kind === 'component' ||
+                  (removable(id) || n.kind === 'component' ||
                     (n.kind === 'mesh.size' && states.has(id)) ||
                     n.kind === 'local.size') &&
                   e.key === 'Delete'

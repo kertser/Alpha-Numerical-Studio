@@ -41,7 +41,7 @@ $Shortcut.TargetPath = $Target
 $Shortcut.WindowStyle = 7
 $Shortcut.Arguments = '-NoProfile -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'Start-StudioRemote.ps1') + '"'
 $Shortcut.WorkingDirectory = $PSScriptRoot
-$Shortcut.IconLocation = (Join-Path $PSScriptRoot 'web\public\identity\studio.ico') + ',0'
+$Shortcut.IconLocation = (Join-Path $PSScriptRoot 'studio\identity\studio.ico') + ',0'
 $Shortcut.Description = 'Connect to Alpha-Numerical Studio over verified SSH'
 $Shortcut.Save()
 Write-Host "Installed $Link using $Target"

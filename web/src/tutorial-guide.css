@@ -1,0 +1,93 @@
+.tutorial-guide {
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  margin-block-end: var(--space-3);
+}
+.tutorial-guide h2 {
+  font-size: var(--title);
+  color: var(--heading);
+  margin-block: var(--gap);
+}
+.tutorial-guide small { color: var(--muted); }
+.tutorial-guide nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+.tutorial-guide nav button { flex: 1 1 auto; }
+.tutorial-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--heading);
+  margin-block-start: var(--space-3);
+}
+.tutorial-progress h3 { margin-block: var(--gap); }
+.tutorial-progress span { font-size: var(--small); }
+.tutorial-guide ol { list-style: none; padding: 0; margin-block-start: 0; }
+.tutorial-guide li {
+  border-block-start: 1px solid var(--line);
+  border-inline-start: 3px solid transparent;
+}
+.tutorial-guide li[aria-current] { border-inline-start-color: var(--teal); background: var(--tint); }
+.tutorial-guide li label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--gap);
+  padding: var(--gap);
+  cursor: pointer;
+}
+.tutorial-guide li label:hover { background: var(--hover); }
+.tutorial-guide li input { margin: 3px 0 0; accent-color: var(--teal); }
+.tutorial-guide li b { color: var(--teal); }
+.lesson-trigger {
+  font-variant-numeric: tabular-nums;
+  gap: var(--gap-sm);
+}
+.lesson-step {
+  inline-size: min(27rem, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  white-space: normal;
+}
+.lesson-step nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lesson-step p {
+  margin: var(--gap) 0 var(--space-3);
+}
+.lesson-step label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  cursor: pointer;
+  min-block-size: var(--control-height);
+}
+.lesson-step input {
+  accent-color: var(--teal);
+}
+.lesson-step details {
+  border-block-start: 1px solid var(--line);
+  margin-top: var(--gap);
+  padding-block: var(--gap-sm);
+}
+.lesson-step summary { cursor: pointer; color: var(--blue); }
+@media (max-width: 1200px) {
+  .workbench-commands [data-command='lesson'] .command-label { display: none; }
+}
+.lesson-step .lesson-plots {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: var(--gap);
+  padding-block-start: var(--gap);
+}
+.lesson-step .lesson-plots button {
+  border: 1px solid var(--stroke);
+  white-space: normal;
+  text-align: start;
+}

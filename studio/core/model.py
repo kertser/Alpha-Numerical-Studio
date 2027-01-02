@@ -222,7 +222,15 @@ class Node:
 
     # -- serialization
     def to_dict(self) -> dict:
-        d = {"kind": self.kind, "tag": self.tag, "label": self.label, "props": self.props}
+        props = self.props
+        if self.kind == "geom.finalize" and props.get("max_contact_gap") == "0":
+            # Preserve the serialized geometry of older, zero-clearance models.
+            props = {key: value for key, value in props.items() if key != "max_contact_gap"}
+        elif self.kind == "spf.wall" and props.get("cond") != "rough":
+            # Preserve smooth-wall archives and retain any customized roughness settings.
+            defaults = {key: self.type.prop(key).default for key in ("Ks", "Cs")}
+            props = {key: value for key, value in props.items() if key not in defaults or value != defaults[key]}
+        d = {"kind": self.kind, "tag": self.tag, "label": self.label, "props": props}
         if not self.enabled:
             d["enabled"] = False
         if self.selection is not None:
@@ -429,7 +437,7 @@ def type_title(kind: str, sdim: int = 3) -> str:
 def space_dim(comp: Node | None) -> int:
     if comp is None:
         return 3
-    return {"3D": 3, "2D": 2, "2Daxi": 2, "1D": 1}.get(comp.get("sdim", "3D"), 3)
+    return {"3D": 3, "2D": 2, "2Daxi": 2, "2Dsurf": 2, "1D": 1}.get(comp.get("sdim", "3D"), 3)
 
 
 def is_axisymmetric(comp: Node | None) -> bool:

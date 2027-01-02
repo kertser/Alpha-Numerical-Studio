@@ -24,7 +24,7 @@ let host, browser, page
 const button = (name) => page.getByRole('button', { name, exact: true })
 const shot = (name) => page.screenshot({ path: out(name + '.png'), timeout: 60000 })
 const canvas = () => page.locator('canvas')
-const stage = () => page.locator('.stage .caption')
+const stage = () => page.locator('.viewport-source')
 const input = () => page.getByRole('textbox', { name: 'Vtot', exact: true })
 const text = (s) => page.getByText(s, { exact: false }).first()
 const wait = async (n) => page.waitForTimeout(n)

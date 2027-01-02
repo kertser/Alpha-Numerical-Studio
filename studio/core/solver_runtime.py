@@ -106,7 +106,7 @@ def elmer_mpi_problem(inst):
     return None
 
 
-def foam_health(inst):
+def foam_health(inst, *, solver_module=None):
     if inst is None:
         return {"status": "unavailable", "error": "No OpenFOAM installation was located."}
     # Source only the chosen installation and inspect the tools it exposes.
@@ -117,6 +117,25 @@ done
 printf 'ANS_MPI=%s\\n' "$WM_MPLIB"
 if command -v mpirun >/dev/null; then
     printf 'ANS_MPI_VERSION=%s\\n' "$(mpirun --version 2>/dev/null | head -n 1)"
+fi
+"""
+    if module := solver_module or inst.workbench_module:
+        script += f"""
+printf 'ANS_ROOT=%s\\n' "$WM_PROJECT_DIR"
+printf 'ANS_MESH=%s\\n' "$(command -v blockMesh)"
+printf 'ANS_SOLVER=%s\\n' "$(command -v foamRun)"
+printf 'ANS_MODULE=%s\\n' "$FOAM_LIBBIN/{module}"
+printf 'ANS_DECOMPOSE=%s\\n' "$(command -v decomposePar)"
+printf 'ANS_RECONSTRUCT=%s\\n' "$(command -v reconstructPar)"
+printf 'ANS_MPI_LAUNCHER=%s\\n' "$(command -v mpirun)"
+printf 'ANS_CHECK_MESH=%s\\n' "$(command -v checkMesh)"
+printf 'ANS_POST_PROCESS=%s\\n' "$(command -v foamPostProcess)"
+blockMesh -help >/dev/null && foamRun -help >/dev/null &&
+    test -f "$FOAM_LIBBIN/{module}" || exit 95
+dependencies=$(ldd "$FOAM_LIBBIN/{module}") || exit 95
+if [[ "$dependencies" == *'not found'* ]]; then
+    printf '%s\\n' "$dependencies"
+    exit 95
 fi
 """
     code, output = _run(inst.shell_argv(script), inst.env())
@@ -132,6 +151,29 @@ fi
     if code != 0 or "blockMesh" not in tools or not set(tools).intersection({"foamRun", "simpleFoam", "icoFoam", "laplacianFoam"}):
         health.update(status="failed", error="OpenFOAM's environment did not expose blockMesh and a supported solver. "
                       "Check that the selected project's etc/bashrc can be sourced and the binaries are installed.")
+    if module:
+        paths = {k: Path((values.get("ANS_" + k.upper()) or [""])[0]).resolve()
+                 for k in ("root", "mesh", "solver", "module")}
+        root = Path(inst.root).resolve()
+        if (health["status"] != "ok" or version != inst.version or paths["root"] != root
+                or any(not path.is_file() or not path.is_relative_to(root)
+                       for k, path in paths.items() if k != "root")):
+            missing = [line.strip() for line in output.splitlines() if "not found" in line][:5]
+            health.update(status="failed", error=f"Foundation {inst.version} requires blockMesh, foamRun and "
+                          f"{module} with working shared libraries in the selected installation."
+                          + (" " + "; ".join(missing) if missing else ""))
+        else:
+            health["executables"] = {k: str(paths[k]) for k in ("mesh", "solver", "module")}
+            for key in ("check_mesh", "post_process"):
+                tool = Path((values.get("ANS_" + key.upper()) or [""])[0]).resolve()
+                if tool.is_file() and tool.is_relative_to(root):
+                    health[key] = str(tool)
+            if health["mpi_version"]:
+                mpi_bin = Path((values.get("ANS_MPI_LAUNCHER") or [""])[0]).resolve()
+                utilities = {key: Path((values.get("ANS_" + key.upper()) or [""])[0]).resolve()
+                             for key in ("decompose", "reconstruct")}
+                if mpi_bin.is_file() and all(p.is_file() and p.is_relative_to(root) for p in utilities.values()):
+                    health["parallel"] = {"mpi": str(mpi_bin), **{k: str(p) for k, p in utilities.items()}}
     return health
 
 

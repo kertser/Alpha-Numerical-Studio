@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from contextlib import ExitStack
 
-from . import cad, modeling, contracts, domain, evidence, jobs
+from . import cad, modeling, contracts, domain, evidence, jobs, sweeps
 from .contracts import Error, decode, digest, encode, require, uid
 from .storage import Workspace, event, load, save
 
@@ -23,10 +23,25 @@ class Service(Workspace):
         super().__init__(path, state, lineage, blobs)
         try:
             with self.tx() as db:
+                from .analyses import prepare as prepare_analyses
+                from .reports import prepare as prepare_reports
+
                 # Additive v1 upgrade. Preserve pending stops from pre-hardening workspaces.
                 db.execute("CREATE TABLE IF NOT EXISTS cancellations(run TEXT PRIMARY KEY)")
+                prepare_analyses(db)
+                prepare_reports(db)
+                db.execute("CREATE TABLE IF NOT EXISTS sweep_repairs("
+                           "revision INTEGER,study TEXT,case_index INTEGER,version INTEGER,body TEXT,"
+                           "PRIMARY KEY(revision,study,case_index))")
                 db.execute("INSERT OR IGNORE INTO cancellations SELECT run FROM jobs WHERE status='stopping'")
+                db.execute("CREATE TABLE IF NOT EXISTS sweep_queue("
+                           "study TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL, "
+                           "profile TEXT NOT NULL, run TEXT, reason TEXT)")
                 jobs.reconcile(self.root, db, verify=True)
+                db.execute("INSERT OR IGNORE INTO job_supervision(run,stop_at) "
+                           "SELECT run,? FROM jobs WHERE status IN ('stopping','unknown') "
+                           "AND run IN (SELECT run FROM cancellations)", (time.time(),))
+            sweeps.advance(self.root)
         except BaseException:
             self.close()
             raise
@@ -170,18 +185,157 @@ class Service(Workspace):
         if isinstance(cmd, (contracts.Construct, contracts.CancelBuild, contracts.BuildActivity)):
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return self.cad.run(self, cmd)
-        if isinstance(cmd, contracts.NativeSamples):
+        if isinstance(cmd, (contracts.NativeSamples, contracts.NodalStatistics, contracts.SpatialSamples,
+                            contracts.CellEvaluation, contracts.MeshFaceRange)):
             from .fields import samples
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             with self.tx(False) as db:
                 row = jobs.get(db, cmd.run)
-                require(row["status"] == "completed" and row["op"] == "solve" and jobs.valid(row), "unavailable")
+                intent = decode(row["intent"])
+                mesh_only = isinstance(cmd, (contracts.CellEvaluation, contracts.MeshFaceRange)) and intent.get("foam_mesh_only")
+                require(row["status"] == "completed" and (row["op"] == "solve" or mesh_only)
+                        and jobs.valid(row), "unavailable")
                 require(row["rev"] == cmd.revision and digest(row["artifact"]) == cmd.artifact, "artifact-mismatch")
-            return samples(cmd, decode(row["result"]), row["artifact"])
+                diffusion_state = None
+                named_selections = []
+                face_reference = None
+                face_reference_issue = None
+                if isinstance(cmd, contracts.MeshFaceRange) and cmd.reference:
+                    try:
+                        reference = jobs.get(db, cmd.reference.run)
+                        other = decode(reference["intent"])
+                        blob = reference["artifact"]
+                        require(other.get("project") == cmd.project and reference["status"] == "completed"
+                                and (reference["op"] == "solve" or other.get("foam_mesh_only"))
+                                and jobs.valid(reference), "unavailable")
+                        require(reference["rev"] == cmd.reference.revision and digest(blob) == cmd.reference.artifact,
+                                "artifact-mismatch")
+                        result = decode(reference["result"])
+                        source = result.get("source") or result.get("foam_mesh", {}).get("source", {})
+                        require(source.get("project") == cmd.project and source.get("artifact") == cmd.reference.artifact,
+                                "artifact-mismatch")
+                        require(intent.get("topology") and intent.get("component") and
+                                intent["topology"] == other.get("topology") and intent["component"] == other.get("component"),
+                                "face-reference-geometry")
+                        face_reference = result, blob
+                    except contracts.Error as exc:
+                        face_reference_issue = exc.payload()
+                if isinstance(cmd, contracts.NodalStatistics) and not intent.get("sweep") and (
+                    cmd.field == "concentration" or intent.get("topology")
+                ):
+                    from .analyses import archived_selections
+                    _, state = load(db, cmd.revision)
+                    if cmd.field == "concentration" and intent.get("input_hash") == digest(state):
+                        diffusion_state = state
+                    try:
+                        named_selections = archived_selections(state, intent)
+                    except contracts.Error:
+                        # An older archive can still support explicit native numbers.
+                        pass
+            result = jobs.display_result(row)
+            if isinstance(cmd, contracts.CellEvaluation):
+                from .cell_results import evaluate
+                return evaluate(result, row["artifact"], cmd.expressions, frame=cmd.frame)
+            if isinstance(cmd, contracts.MeshFaceRange):
+                from .cell_results import face_range
+                measured = face_range(result, row["artifact"], cmd)
+                if face_reference:
+                    try:
+                        compared = face_range(*face_reference, cmd, summary=True)
+                        require(compared["planar"] == measured.get("planar", compared["planar"]), "face-reference-geometry")
+                        measured["reference"] = compared
+                    except contracts.Error as exc:
+                        face_reference_issue = exc.payload()
+                if face_reference_issue:
+                    measured["reference_issue"] = face_reference_issue
+                return measured
+            if isinstance(cmd, contracts.SpatialSamples):
+                from .fields import spatial_samples
+                return spatial_samples(cmd, result, row["artifact"])
+            reply = samples(cmd, result, row["artifact"], diffusion_state=diffusion_state)
+            if named_selections and (integration := reply.get("integration")):
+                integration["named"] = [entry for entry in named_selections
+                                        if set(entry["numbers"]).issubset(integration[entry["level"]])]
+            return reply
         if isinstance(cmd, (contracts.PersonalLibrary, contracts.SaveMaterials)):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return library(cmd)
+        if isinstance(cmd, (contracts.Analyses, contracts.AnalysisReferences, contracts.CellAnalysisSources, contracts.WallAnalysisSources,
+                            contracts.EvaluateAnalysis)):
+            from . import analyses
+
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                if isinstance(cmd, contracts.Analyses):
+                    return analyses.listing(db)
+                if isinstance(cmd, contracts.AnalysisReferences):
+                    return analyses.references(db, cmd)
+                if isinstance(cmd, contracts.CellAnalysisSources):
+                    return analyses.cell_analysis_sources(db, cmd)
+                if isinstance(cmd, contracts.WallAnalysisSources):
+                    return analyses.wall_analysis_sources(db, cmd)
+                primary, reference = analyses.inputs(db, cmd.spec, cmd.project)
+            return analyses.evaluate(cmd.spec, cmd.project, primary, reference)
+        if isinstance(cmd, contracts.ProjectReports):
+            from .reports import read
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return read(db, cmd.report)
+        if isinstance(cmd, contracts.ProjectPlots):
+            from .plots import project_plots
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return project_plots(db, cmd)
+        if isinstance(cmd, contracts.DoseInputs):
+            from .dose import candidates
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                return candidates(db)
+        if isinstance(cmd, (contracts.OpticalSpectrum, contracts.OpticalVolume, contracts.OpticalMedia, contracts.OpticalPaths)):
+            from .optical import detector_spectrum, medium_spectra, optical_volume, path_ranking
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            blob = self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact))
+            if isinstance(cmd, contracts.OpticalVolume):
+                return optical_volume(blob, cmd.quantity, cmd.band, cmd.duration_s)
+            if isinstance(cmd, contracts.OpticalMedia):
+                return medium_spectra(blob)
+            if isinstance(cmd, contracts.OpticalPaths):
+                return path_ranking(blob, cmd.band, cmd.page)
+            return detector_spectrum(blob, cmd.detector)
+        if isinstance(cmd, (contracts.PassiveReference, contracts.InertialReference)):
+            from . import analyses, fields
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                result, blob, intent = analyses.verified_run(db, cmd, self.project)
+                _, state = load(db, cmd.revision)
+                require(not intent.get("sweep") and intent["input_hash"] == digest(state)
+                        and result.get("trajectory", {}).get("release"),
+                        "particle-reference-unavailable")
+            return fields.particle_reference(result, blob, domain.model_at(state),
+                                             cmd.inertia if isinstance(cmd, contracts.InertialReference) else None)
+        if isinstance(cmd, contracts.ExposureHistory):
+            from .dose import history
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            return history(cmd, self.artifact(dict(version=1, project=self.project, run=cmd.run, artifact=cmd.artifact)))
+        if isinstance(cmd, contracts.MechanicalContactProfile):
+            from . import analyses, structural_contact
+
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                result, blob, _ = analyses.verified_run(db, cmd, self.project)
+            return structural_contact.edge_profile(result, blob, cmd.pair)
+        if isinstance(cmd, (contracts.SweepReview, contracts.SweepResponse)):
+            require(principal == "owner" and cmd.project == self.project, "forbidden")
+            with self.tx(False) as db:
+                if isinstance(cmd, contracts.SweepReview):
+                    return sweeps.review(db, cmd.run)[0]
+                response = sweeps.response(db, cmd)
+            if cmd.probe:
+                from . import sweep_probe
+
+                return sweep_probe.evaluate(self, cmd, response)
+            return response
         launch = None
         with ExitStack() as stack:
             with self.tx() as db:
@@ -197,21 +351,39 @@ class Service(Workspace):
                         return decode(prior["reply"])
                 if isinstance(cmd, contracts.Base):
                     require(cmd.base == head, "stale", head=head, base=cmd.base)
-                if state.get("capability"):
+                if isinstance(cmd, contracts.DisplayValue):
+                    from . import science
+                    require(principal == "owner", "forbidden")
+                    reply = science.display_value(cmd)
+                elif isinstance(cmd, contracts.RetryJob):
+                    require(principal == "owner", "forbidden")
+                    reply, launch = jobs.retry(self.root, db, cmd, state, stack)
+                elif state.get("capability"):
                     require(state["capability"] == "cad-v1" and principal == "owner", "forbidden")
-                    if isinstance(cmd, (contracts.MeshAsset, contracts.Compute)) and state.get("science"):
+                    if isinstance(cmd, (contracts.PlotHistory, contracts.SavePlot)) and state.get("science"):
+                        from .plots import execute
+                        reply = execute(db, cmd)
+                    elif isinstance(cmd, (contracts.SaveAnalysis, contracts.RemoveAnalysis)) and state.get("science"):
+                        from .analyses import save
+                        reply = save(db, cmd)
+                    elif isinstance(cmd, (contracts.SaveProjectReport, contracts.RemoveProjectReport)) and state.get("science"):
+                        from .reports import save
+                        reply = save(db, cmd)
+                    elif isinstance(cmd, (contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.ParticleDose)) and state.get("science"):
                         reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
-                    elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "evaluate", "evidence") and db.execute(
+                    elif isinstance(cmd, contracts.ControlSweep) and state.get("science"):
+                        reply, queued = sweeps.control(self.root, db, cmd, state, stack)
+                        if queued:
+                            receipt, launch = queued
+                    elif isinstance(cmd, contracts.SaveSweepRepair) and state.get("science"):
+                        reply = sweeps.save_repair(db, cmd)
+                    elif cmd.op in ("undo", "events") or cmd.op in ("run", "stop", "force-job", "evaluate", "evidence") and db.execute(
                             "SELECT 1 FROM jobs WHERE run=?", (cmd.run,)).fetchone():
                         reply = self._apply(db, cmd, head, state, principal)
                     else:
                         reply = modeling.execute(self, db, cmd, head, state)
-                elif isinstance(cmd, contracts.DisplayValue):
-                    from . import science
-                    require(principal == "owner", "forbidden")
-                    reply = science.display_value(cmd)
-                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.Library, contracts.CadEvaluate, contracts.Upload,
-                                        contracts.MeshAsset, contracts.Compute, contracts.Science, contracts.SampleFunction)):
+                elif isinstance(cmd, (contracts.ModelPreview, contracts.ModelCommit, contracts.ModelHistory, contracts.Library, contracts.CadEvaluate, contracts.Upload, contracts.ControlSweep,
+                                        contracts.MeshAsset, contracts.TraceRays, contracts.SolveFoam, contracts.Compute, contracts.SolveSweepCase, contracts.SaveSweepRepair, contracts.ParticleDose, contracts.Science, contracts.SampleFunction)):
                     raise Error("unsupported-capability")
                 elif isinstance(cmd, contracts.Submit):
                     reply, launch = jobs.reserve(self.root, db, cmd, state, stack)
@@ -221,7 +393,7 @@ class Service(Workspace):
                 if hasattr(cmd, "key"):
                     db.execute("INSERT INTO receipts VALUES(?,?,?,?)", (*key, signature, encode(reply)))
             if launch:
-                jobs.dispatch(self.root, reply, launch)
+                jobs.dispatch(self.root, receipt if isinstance(cmd, contracts.ControlSweep) else reply, launch)
         return decode(encode(reply))
 
     def _apply(self, db, cmd, head, state, principal):
@@ -278,6 +450,8 @@ class Service(Workspace):
             return result
         if op == "stop":
             return jobs.stop(db, cmd.run)
+        if op == "force-job":
+            return jobs.force(db, cmd.run, cmd.attempt)
         if op == "undo":
             require(head > 1, "nothing-to-undo")
             _, previous = load(db, head-1)

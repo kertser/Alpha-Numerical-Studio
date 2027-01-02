@@ -85,17 +85,27 @@ CATALOG = [
     ("spf.k", "kinetic energy", None, "Turbulent kinetic energy", "m^2/s^2", "scalar"),
     ("spf.ep", "kinetic dissipation", None, "Turbulent dissipation rate", "m^2/s^3", "scalar"),
     ("p", "pressure", None, "Pressure", "Pa", "scalar"),
+    ("acpr.p", "acoustic pressure", None, "Instantaneous acoustic pressure", "Pa", "scalar"),
+    ("acpr.dpdt", "acoustic pressure velocity", None, "Acoustic pressure rate", "Pa/s", "scalar"),
+    ("acpr.mode", "acoustic pressure", None, "Acoustic pressure mode", "a.u.", "scalar"),
     ("acpr.p_t", "pressure wave", 0, "Total acoustic pressure (real part)", "Pa", "scalar"),
     ("acpr.p_im", "pressure wave", 1, "Total acoustic pressure (imaginary part)", "Pa", "scalar"),
     ("acpr.absp", "pressure wave", "mag", "Absolute pressure amplitude", "Pa", "scalar"),
     ("acpr.Lp", "pressure wave", "spl", "Sound pressure level", "dB", "scalar"),
     ("c", "concentration", None, "Concentration", "mol/m^3", "scalar"),
     ("cd.phil", "phil", None, "Electrolyte potential", "V", "scalar"),
+    ("cd.phis", "phis", None, "Electrode potential (solid phase)", "V", "scalar"),
+    ("cd.Is", "phis flux", "vec", "Electrode current density vector", "A/m^2", "vector"),
+    ("cd.IsMag", "phis flux", "mag", "Electrode current density magnitude", "A/m^2", "scalar"),
+    ("cd.Isx", "phis flux", 0, "Electrode current density, x component", "A/m^2", "scalar"),
+    ("cd.Isy", "phis flux", 1, "Electrode current density, y component", "A/m^2", "scalar"),
+    ("cd.Isz", "phis flux", 2, "Electrode current density, z component", "A/m^2", "scalar"),
     ("cd.Il", "phil flux", "vec", "Electrolyte current density vector", "A/m^2", "vector"),
     ("cd.IlMag", "phil flux", "mag", "Electrolyte current density magnitude", "A/m^2", "scalar"),
     ("cd.Ilx", "phil flux", 0, "Electrolyte current density, x component", "A/m^2", "scalar"),
     ("cd.Ily", "phil flux", 1, "Electrolyte current density, y component", "A/m^2", "scalar"),
     ("cd.Ilz", "phil flux", 2, "Electrolyte current density, z component", "A/m^2", "scalar"),
+    ("cd.Qjh", "phil flux", "qjh", "Electrolyte Joule heating", "W/m^3", "scalar"),
     ("cd.iloc", "phil loads", "bflux", "Local current density into the electrolyte (from the reaction)", "A/m^2", "scalar"),
     ("cd.nIl", "phil loads", "-bflux", "Normal electrolyte current density (outward)", "A/m^2", "scalar"),
     ("tds.tflux", "concentration flux", "vec", "Diffusive flux", "mol/(m^2*s)", "vector"),
@@ -121,7 +131,7 @@ SCALARS = [
 # short aliases accepted in expressions (and used by default plots)
 SHORT = {"mises": "solid.mises", "disp": "solid.disp", "normE": "es.normE", "normJ": "ec.normJ",
          "normB": "mf.normB", "U": "spf.U", "p_re": "acpr.p_t", "Lp": "acpr.Lp", "abs_p": "acpr.absp",
-         "Qrh": "ec.Qrh", "tflux": "ht.tfluxMag", "phil": "cd.phil",
+         "Qrh": "ec.Qrh", "tflux": "ht.tfluxMag", "phil": "cd.phil", "phis": "cd.phis",
          "mf_wm": "mf.Wm", "magnetic_field_energy": "mf.W_mag", "mf_w_mag": "mf.W_mag"}
 UNIT_FAMILIES = [
     ["K", "degC", "degF"], ["Pa", "kPa", "MPa", "GPa", "bar", "psi"], ["m", "cm", "mm", "um", "nm"],
@@ -188,9 +198,12 @@ def colormap(name: str, reverse=False):
 
 
 # --------------------------------------------------------------------------- VTK cell types
-VTK_OF_GMSH = {1: 3, 8: 21, 2: 5, 9: 22, 3: 9, 16: 23, 10: 28, 4: 10, 11: 24, 7: 14, 6: 13, 5: 12, 17: 25}
+VTK_OF_GMSH = {15: 1, 1: 3, 8: 21, 2: 5, 9: 22, 3: 9, 16: 23, 10: 28, 4: 10, 11: 24, 7: 14, 6: 13, 5: 12, 17: 25}
 PERM_GMSH_TO_VTK = {11: [0, 1, 2, 3, 4, 5, 6, 7, 9, 8],
                     17: [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 9, 16, 18, 19, 17, 10, 12, 14, 15]}
+TRI6_SUBCELLS = np.array([[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]])
+TET10_SUBCELLS = np.array([[0, 4, 6, 7], [1, 4, 5, 8], [2, 5, 6, 9], [3, 7, 8, 9],
+                           [4, 9, 5, 6], [4, 9, 6, 7], [4, 9, 7, 8], [4, 9, 8, 5]])
 
 
 def topology_to_npz(mesh_result, path):
@@ -255,6 +268,34 @@ class Topology:
         g = pv.UnstructuredGrid(np.concatenate(cells), np.concatenate(types), self.nodes.copy())
         g.cell_data[idname] = np.concatenate(ids)
         return g
+
+    def affine_tet10_mean(self, values):
+        """Exact mean of a scalar P2 interpolant on a straight-sided tetrahedral mesh.
+
+        Return None for other geometry. In barycentric coordinates the mean of
+        L_i (2 L_i - 1) is -1/20 and the mean of 4 L_i L_j is 1/5.
+        """
+        values = np.asarray(values)
+        if values.shape != (len(self.nodes),) or self.sdim != 3:
+            return None
+        total = volume = 0.
+        for blocks in self.bulk.values():
+            for kind, conn in blocks:
+                if kind != 11:
+                    return None
+                for start in range(0, len(conn), 8192):
+                    cells = conn[start:start+8192, PERM_GMSH_TO_VTK[11]]
+                    p = self.nodes[cells]
+                    for i, (a, b) in enumerate(((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)), 4):
+                        edge = p[:, b] - p[:, a]
+                        error = (p[:, i] - p[:, a]) - .5 * edge
+                        if np.any(np.linalg.norm(error, axis=1) > 1e-10*np.linalg.norm(edge, axis=1)):
+                            return None
+                    six_v = np.abs(np.linalg.det(p[:, 1:4] - p[:, :1]))
+                    u = values[cells]
+                    total += np.dot(six_v, .2*u[:, 4:].sum(axis=1) - .05*u[:, :4].sum(axis=1))
+                    volume += six_v.sum()
+        return float(total/volume) if volume else None
 
     def bulk_grid(self):
         g = self._grid(self.bulk, "dom")
@@ -336,6 +377,11 @@ class Solution:
     def catalog(self) -> list[tuple]:
         """CATALOG plus this solution's own entries (species named per interface, from the SIF build)."""
         return CATALOG + [tuple(e) for e in (self.meta.get("catalog") or [])]
+
+    @property
+    def physics_kinds(self) -> tuple[str, ...]:
+        """Solved interface types in study order, with a fallback for older archives."""
+        return tuple(self.meta.get("physics_kinds", self.meta.get("physics", ())))
 
     @property
     def validity_label(self) -> str:
@@ -562,6 +608,15 @@ class Solution:
         self._set_geometry(i)
         return i
 
+    def cylindrical_shell_normals(self):
+        normals = self.topo.nodes.copy()
+        normals[:, 2] = 0.
+        return normals / np.linalg.norm(normals, axis=1)[:, None]
+
+    def facet_shell_director(self, rotation):
+        normals = self.cylindrical_shell_normals() if self.meta.get("facet_shell_surface") == "geom.shellCylinder" else [0., 0., 1.]
+        return np.cross(rotation, normals)
+
     # -- raw arrays mapped onto our topology
     def arrays(self, i: int, side: int | None = None) -> dict:
         """The arrays of frame *i* on the nodes.  *side*: a domain number; the fields that jump at material
@@ -597,10 +652,12 @@ class Solution:
         if fr.mode:
             # ResultOutputSolver writes mode N of a field as "<field> EigenMode<N>" (VtuOutputSolver.F90); a file
             # without these arrays holds no mode shapes, which mode_shape_problems reports after the run
-            suffix = f" eigenmode{fr.mode}"
+            suffix = mode_suffix(fr.mode, self.meta.get("native_eigen", ())).lower()
             for k in list(out.keys()):
                 if k.endswith(suffix):
                     out[k[: -len(suffix)]] = out[k]
+            if self.meta.get("facet_shell_buckling") and "theta" in out:
+                out["dnu"] = self.facet_shell_director(out["theta"])
         # a harmonic solution: Elmer 9 writes "<var> harmonicmode1" (+ " im"), later versions "<var>" and
         # "<var> im"; use the later names for both
         for k in [k for k in out if k.endswith(" harmonicmode1") or k.endswith(" harmonicmode1 im")]:
@@ -615,6 +672,17 @@ class Solution:
         comps = ("xx", "yy", "zz", "xy", "yz", "xz")
         if "stress" not in out and "stress_xx" in out:       # ResultOutputSolve writes tensor components apart
             out["stress"] = np.column_stack([out.get(f"stress_{c}", np.zeros(n)) for c in comps])
+        if self.meta.get("plane_thermal") and "stress" in out:
+            # Recover the constrained component from the full 3D law.
+            # Keep the native VTU unchanged and derive all measures from
+            # the same physical tensor, including legacy expressions.
+            law = self.meta["plane_thermal"]
+            tensor = out["stress"].copy()
+            xx, yy, _, xy = tensor[:, :4].T
+            zz = law["nu"]*(xx + yy) - law["E"]*law["alpha"]*(out["temperature"] - law["Tref"])
+            tensor[:, 2] = out["stress_zz"] = zz
+            out["stress"] = tensor
+            out["vonmises"] = np.sqrt(((xx-yy)**2 + (yy-zz)**2 + (zz-xx)**2)/2 + 3*xy**2)
         if "stress" not in out and self.meta.get("backend") == "nastran":
             t = stress_tensor(out, n)          # a NASTRAN solution saved before it wrote the "stress" array
             if t is not None:
@@ -661,6 +729,8 @@ class Solution:
                 if src == "stress" and comp in (4, 5) and self.sdim == 2:
                     continue
                 if comp == "cmag" and src + " im" not in arr:      # an amplitude needs the imaginary part
+                    continue
+                if comp == "qjh" and "phil grad" not in arr:
                     continue
                 out.append((alias, label, unit, kind))
         for name, _src, label, unit2d, unit_axi, _turn in SCALARS:       # Elmer's global results: one number
@@ -730,6 +800,12 @@ class Solution:
             elif comp == "spl":
                 pabs = np.linalg.norm(a, axis=1) if a.ndim == 2 else np.abs(a)
                 v = 20 * np.log10(np.maximum(pabs / math.sqrt(2), 1e-30) / 20e-6)
+            elif comp == "qjh":                        # electrolyte Joule heating -(phil flux . phil grad)
+                g = arr.get("phil grad")
+                if g is not None and np.shape(g) == np.shape(a):
+                    v = -np.sum(np.atleast_2d(a.T).T * np.atleast_2d(g.T).T, axis=1)
+                else:
+                    continue
             elif comp == "wm":                         # magnetic energy density 0.5 B.H
                 b = arr.get("magnetic flux density")
                 if b is None or np.shape(b) != np.shape(a):
@@ -760,7 +836,23 @@ class Solution:
             val = self.scalar(gname, i)
             if val is not None:
                 names[gname.replace(".", "_")] = val
-        for gname, (src, ents, factor) in self.globals.items():     # e.g. cd.es1.Itot = sum of reaction loads
+        kpi_cache: dict[tuple, dict] = {}
+        for gname, (src, ents, factor) in self.globals.items():     # e.g. cd.es1.Itot, cd.es1.Ra, cd.es1.iavg
+            if isinstance(src, str) and src.startswith("kpi:"):
+                metric = src.split(":", 1)[1]
+                key = tuple(ents)
+                if key not in kpi_cache:
+                    from .electrochem import electrode_kpis
+                    iloc_arr = names.get("cd_iloc")
+                    if iloc_arr is None:
+                        continue
+                    prefix = gname.rsplit(".", 1)[0].replace(".", "_")
+                    itot_arr = names.get(f"{prefix}_Itot")
+                    itot_v = float(itot_arr[0]) if itot_arr is not None else None
+                    kpi_cache[key] = electrode_kpis(self, ents, i, iloc=iloc_arr, itot=itot_v)
+                val = kpi_cache[key].get(metric, float("nan"))
+                names[gname.replace(".", "_")] = np.full(n, float(val))
+                continue
             a = arr.get(src)
             if a is None:
                 continue
@@ -1044,7 +1136,9 @@ class Solution:
         """*expr* on the nodes.  *side*: a domain number; fields that jump at material interfaces then hold that
         domain's values at its nodes (see sides()), which is what an integral over the domain needs."""
         i = self.frame_index(i)
-        names = {**self.params, **self.names(i, side)}
+        fp = self.meta.get("frame_params") or []
+        fparams = fp[i] if 0 <= i < len(fp) else {}
+        names = {**self.params, **fparams, **self.names(i, side)}
         e = _dotted(self._expand(self._own(expr)))
         if self.sides(i):
             e, vals = self._domain_operators(e, i)
@@ -1381,7 +1475,26 @@ def write_solution_meta(folder: str, meta: dict):
         json.dump(meta, f, indent=1)
 
 
-def mode_shape_problems(folder: str, modes: int) -> list[str]:
+def mode_suffix(mode: int, facet_eigen=()) -> str:
+    # Elmer rotates negative stability eigenvectors onto the imaginary axis.
+    return f"{' Im' if facet_eigen and facet_eigen[mode-1] < 0 else ''} EigenMode{mode}"
+
+
+def has_uniform_acoustic_mode(folder: str):
+    """Recognize the constant pressure mode directly in the native first eigenvector."""
+    import pyvista as pv
+
+    files = sorted(glob.glob(os.path.join(folder, "results", "case_t*.vtu")))
+    if not files:
+        return False
+    data = pv.read(files[-1]).point_data
+    values = next((np.asarray(data[key]) for key in data.keys()
+                   if key.lower() == "acoustic pressure eigenmode1"), None)
+    return bool(values is not None and values.ndim == 1 and np.isfinite(values).all() and np.any(values)
+                and np.ptp(values) <= 1e-8*np.max(np.abs(values)))
+
+
+def mode_shape_problems(folder: str, modes: int, *, facet_eigen=()) -> list[str]:
     """What is wrong with the mode shapes of an eigenfrequency run that found `modes` eigenvalues; empty when every
     mode has a shape.
 
@@ -1396,7 +1509,9 @@ def mode_shape_problems(folder: str, modes: int) -> list[str]:
     arrays = {k.lower(): np.asarray(data[k], dtype=float) for k in data.keys()}
     missing, empty = [], []
     for n in range(1, modes + 1):
-        shapes = [a for k, a in arrays.items() if k.endswith(f" eigenmode{n}")]
+        suffix = mode_suffix(n, facet_eigen).lower()
+        shapes = [a for k, a in arrays.items() if k.endswith(suffix) and
+                  (not facet_eigen or k.removesuffix(suffix) in ("u", "theta"))]
         if not shapes:
             missing.append(n)
         elif not any(np.any(np.isfinite(a) & (a != 0)) for a in shapes):

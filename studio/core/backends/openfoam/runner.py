@@ -9,15 +9,18 @@ from __future__ import annotations
 import math
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from types import SimpleNamespace
 
 import numpy as np
 
 from ...builder import step_components, study_steps, study_sweep
 from ...results import topology_to_npz, write_solution_meta
+from . import dicts, tetra, vof
 from .blocks import analyse
 from .case import FoamPlan, FoamRefusal, check_model, plan_case, time_name, write_case, write_fields
 from .convert import Converter
@@ -28,7 +31,7 @@ from .polymesh import PolyMesh, topology
 TIMEOUT = float(os.environ.get("ALPHA_NUMERICAL_FOAM_TIMEOUT", os.environ.get("ELMERSTUDIO_FOAM_TIMEOUT", "3600")))   # seconds per OpenFOAM command
 
 RE_TIME = re.compile(r"^Time = (\S+)")
-RE_SOLVE = re.compile(r"(\w+):\s+Solving for (\w+), Initial residual = (\S+), Final residual = (\S+), "
+RE_SOLVE = re.compile(r"(\w+):\s+Solving for ([\w.]+), Initial residual = (\S+), Final residual = (\S+), "
                       r"No Iterations (\d+)")
 RE_SIMPLE = re.compile(r"SIMPLE solution converged in (\S+) iterations")
 RE_CONT = re.compile(r"time step continuity errors : sum local = (\S+), global = (\S+), "
@@ -38,8 +41,10 @@ RE_FATAL = re.compile(r"FOAM FATAL|Floating point exception(?! trapping)|FOAM ab
 # the equations the solver of a case must report a solve for: the temperature for the heat solver, the pressure
 # and the velocity for the flow solvers
 EXPECTED_EQUATIONS = {"laplacianFoam": ("T",), "simpleFoam": ("p", "U"), "pimpleFoam": ("p", "U")}
+EXPECTED_EQUATIONS[vof.MODULE] = ("p_rgh", "U", vof.FRACTION)
 # the fields each solver writes, and the non-finite numbers a written field may hold
 WRITTEN_FIELDS = {"laplacianFoam": ("T",), "simpleFoam": ("U", "p"), "pimpleFoam": ("U", "p")}
+WRITTEN_FIELDS[vof.MODULE] = ("U", "p", "p_rgh", vof.FRACTION)
 RE_NONFINITE = re.compile(r"(?<![A-Za-z0-9_])[-+]?(?:nan|inf|infinity)(?![A-Za-z0-9_])", re.IGNORECASE)
 
 
@@ -121,7 +126,10 @@ def fatal_message(rs: FoamRunState) -> str:
 
 def expected_equations(P: FoamPlan) -> list[str]:
     """The equations the solver of this case must report a solve for."""
-    return list(EXPECTED_EQUATIONS.get(getattr(P, "app", ""), ()))
+    equations = list(EXPECTED_EQUATIONS.get(getattr(P, "app", ""), ()))
+    if getattr(P, "turbulence", None) == "spalart_allmaras":
+        equations.append("nuTilda")
+    return equations
 
 
 def missing_equations(rs: FoamRunState, P: FoamPlan) -> list[str]:
@@ -135,7 +143,7 @@ def missing_equations(rs: FoamRunState, P: FoamPlan) -> list[str]:
         elif name == "p":
             seen = any(f in ("p", "pFinal") for f in fields)
         else:
-            seen = name in fields
+            seen = name in fields or name+"Final" in fields
         if not seen:
             missing.append(name)
     return missing
@@ -374,6 +382,7 @@ class FoamStudy:
         if self.runtime.get("version"):
             self.inst.version = self.runtime["version"]
         r.emit("message", f"Solver backend: {self.inst.describe()}")
+        cad_mesh = r.mesh_cache if r.study.meta.get("foam_tetrahedral") else None
         for vi, combo in enumerate(combos):
             overrides = dict(combo) if combo else None
             if pname:
@@ -387,36 +396,55 @@ class FoamStudy:
                         raise StudyCancelled()
                     with r.model.scoped(comp):
                         if comp.tag not in layouts:
-                            r.emit("progress", (self.job / total, f"blockMesh {comp.label}" if len(order) > 1
-                                                else "blockMesh"))
-                            layouts[comp.tag] = analyse(r.model, overrides)
+                            mesher = "Checking CAD mesh" if cad_mesh is not None else "blockMesh"
+                            r.emit("progress", (self.job / total, mesher))
+                            layouts[comp.tag] = (SimpleNamespace(geo=cad_mesh.geometry, sdim=3)
+                                                 if cad_mesh is not None else analyse(r.model, overrides))
                         folder = os.path.join(component_dir(r.model, sdir, comp.tag), f"sol_{vi}_{si}")
                         self._solve(comp, step, si, vi, combo, pname, layouts[comp.tag], overrides, folder, total,
-                                    t_start)
+                                    t_start, cad_mesh)
         r.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return r.folders
 
-    def _solve(self, comp, step, si, vi, combo, pname, layout, overrides, folder, total, t_start):
+    def _solve(self, comp, step, si, vi, combo, pname, layout, overrides, folder, total, t_start, cad_mesh=None):
         """One component and study step: blockMesh, fields, solver, judge, solution folder."""
         from ...study_runner import StudyNotConverged, StudyRunError
         r, job = self.r, self.job
+        mesh_only = bool(r.study.meta.get("foam_mesh_only"))
         val = combo.get(pname) if pname else None
         case = os.path.join(folder, "foam")
         os.makedirs(case, exist_ok=True)
         P = plan_case(r.model, r.study, step, layout, overrides)
-        write_case(P, layout, case, self.inst.dialect)
+        write_case(P, layout, case, self.inst.dialect, block_mesh=cad_mesh is None)
         logs = []
-        rs_mesh = self._run("blockMesh", case, logs, job, total, step)
-        if rs_mesh.returncode != 0 or rs_mesh.fatal:
+        if cad_mesh is not None:
+            cells = tetra.write(cad_mesh, P.patch_types, case)
+            command = "checkMesh"
+        else:
+            command = "blockMesh"
+        rs_mesh = self._run(command, case, logs, job, total, step)
+        if (rs_mesh.returncode != 0 or rs_mesh.fatal
+                or cad_mesh is not None and not mesh_only and not any(line.strip() == "Mesh OK." for line in logs)):
             with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                 f.write("\n".join(logs))
-            msg = f"{step.label}: blockMesh: {fatal_message(rs_mesh) or 'failed'}"
+            msg = f"{step.label}: {command}: {fatal_message(rs_mesh) or 'mesh verification failed'}"
             raise StudyRunError(msg, "failed", folder, [msg])
-        pm = PolyMesh(case)
+        if cad_mesh is None and r.study.meta.get("foam_inspect_mesh") and self.runtime.get("check_mesh"):
+            r.emit("progress", (job / total, "Inspecting native mesh quality"))
+            verdict = self._run("checkMesh -noFunctionObjects", case, logs, job, total, step)
+            if verdict.returncode != 0 or verdict.fatal:
+                r.emit("warning", f"{step.label}: OpenFOAM could not complete the mesh-quality inspection.")
+        pm = PolyMesh(case, face_width=3, cells=cells) if cad_mesh is not None else PolyMesh(case)
         un = pm.patch("unassigned")
         if un is not None and un["nFaces"]:
             msg = f"{step.label}: blockMesh left {un['nFaces']} boundary faces without a patch"
             raise StudyRunError(msg, "failed", folder, [msg])
+        topo, pmap = (cad_mesh, np.arange(len(pm.points))) if cad_mesh is not None else topology(pm, layout)
+        topo.comp_tag = comp.tag
+        topology_to_npz(topo, os.path.join(folder, "mesh.npz"))
+        if mesh_only:
+            r.folders.append(folder)
+            return
         specs = write_fields(P, pm, case, time_name(P.t0) if P.transient else "0")
         if P.nproc > 1:
             rs_dp = self._run("decomposePar -force", case, logs, job, total, step)
@@ -424,12 +452,9 @@ class FoamStudy:
                 with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                     f.write("\n".join(logs))
                 raise RuntimeError(f"{step.label}: decomposePar: {fatal_message(rs_dp) or 'failed'}")
-        topo, pmap = topology(pm, layout)
-        topo.comp_tag = comp.tag
-        topology_to_npz(topo, os.path.join(folder, "mesh.npz"))
         executable = self.inst.dialect.command(P)
         solver_cmd = mpi_command(executable, P.nproc)
-        r.emit("message", f"blockMesh: {pm.n_cells} cells, {len(pm.points)} points; "
+        r.emit("message", f"{command}: {pm.n_cells} cells, {len(pm.points)} points; "
                           f"{step.label}: solving {solver_cmd} (case folder {case})")
         rs = self._run(solver_cmd, case, logs, job, total, step, P)
         if P.nproc > 1:
@@ -452,11 +477,19 @@ class FoamStudy:
                                   "iteration changed " + ", ".join(f"{k} by {v:.3g}" for k, v in rs.change.items()))
         outputs = output_dirs(case, P)
         status, diagnostics = judge_foam(rs, P, outputs, step.label, executable=executable)
+        wall_diagnostics = None
+        wall_history = None
+        if status == "converged" and P.physics == "spf" and not P.tank and r.study.meta.get("foam_wall_diagnostics"):
+            wall_diagnostics, wall_history = self._wall_diagnostics(case, P, pm, outputs, logs, job, total, step)
         if status != "failed":
             conv = Converter(P, pm, specs, topo, pmap)
             for i, (_t, tdir) in enumerate(outputs, 1):
                 conv.write_vtu(conv.convert_time(tdir), os.path.join(folder, "results", f"case_t{i:04d}.vtu"))
         meta = self._meta(P, step, layout, pm, rs, status, diagnostics, combo, val, pname, vi, si, t_start)
+        if wall_diagnostics is not None:
+            meta["foam"]["wall_diagnostics"] = wall_diagnostics
+        if wall_history is not None:
+            meta["foam"]["wall_history"] = wall_history
         meta.update({"mesh_stats": topo.stats, "comp": comp.tag, "xrefs": {}})
         write_solution_meta(folder, meta)
         with open(os.path.join(folder, "model.json"), "w") as f:
@@ -476,6 +509,37 @@ class FoamStudy:
         self.job += 1
         r.emit("progress", (self.job / total, "Done"))
 
+    def _wall_diagnostics(self, case, P, mesh, outputs, logs, job, total, step):
+        no_slip = {f"bnd{boundary}" for boundary, (kind, _) in P.bcs.items() if kind == "wall"}
+        count = sum(patch["nFaces"] for patch in mesh.patches if patch["name"] in no_slip)
+        if not count:
+            return "no-walls", None
+        post = self.runtime.get("post_process")
+        if not post:
+            return "tool-unavailable", None
+        functions = "(wallShearStress yPlus)" if P.turbulence else "(wallShearStress)"
+        times = [os.path.basename(directory) for _, directory in outputs]
+        last = times[-1:]
+        history = "limit" if len(times) > 1 and count * len(times) > 1_000_000 else None
+
+        def evaluate(selection):
+            command = (f"{shlex.quote(post)} -solver incompressibleFluid -time {shlex.quote(','.join(selection))} "
+                       f"-funcs {shlex.quote(functions)}")
+            verdict = self._run(command, case, logs, job, total, step)
+            return (verdict.returncode == 0 and verdict.ended and not verdict.fatal
+                    and verdict.steps == len(selection) and verdict.time == selection[-1])
+
+        self.r.emit("progress", (job / total, "Evaluating native wall quantities"))
+        if len(times) > 1 and history is None:
+            if evaluate(times):
+                return "computed", "computed"
+            history = "postprocess-failed"
+            self.r.emit("warning", f"{step.label}: OpenFOAM wall history did not complete. Trying the final output.")
+        if evaluate(last):
+            return "computed", history
+        self.r.emit("warning", f"{step.label}: OpenFOAM wall post-processing did not complete.")
+        return "postprocess-failed", history
+
     def _run(self, command, case, logs, job, total, step, P: FoamPlan | None = None) -> FoamRunState:
         from ...study_runner import StudyCancelled
         r = self.r
@@ -485,10 +549,13 @@ class FoamStudy:
         r.emit("log", f"===== {command} =====")
         self.proc = subprocess.Popen(self.inst.argv(command, case), cwd=case, env=self.inst.env(),
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-                                     bufsize=1, **self.inst.popen_kwargs())
+                                     bufsize=1, **self.inst.popen_kwargs(),
+                                     **({"pass_fds": r.lease_fds} if r.lease_fds else {}))
+        r._proc = self.proc
         r._killer = self.kill
         t0 = time.time()
-        with open(os.path.join(case, f"log.{command.split()[0]}"), "w", errors="replace") as logf:
+        tool_name = os.path.basename(shlex.split(command)[0])
+        with open(os.path.join(case, f"log.{tool_name}"), "w", errors="replace") as logf:
             for line in self.proc.stdout:
                 line = line.rstrip("\n")
                 logf.write(line + "\n")
@@ -518,6 +585,7 @@ class FoamStudy:
         self.proc.wait()
         rs.returncode = self.proc.returncode
         self.proc = None
+        r._proc = None
         r._killer = None
         if r._stop.is_set():
             raise StudyCancelled()
@@ -543,8 +611,10 @@ class FoamStudy:
         nxt = os.path.join(case, time_name(int(t) + 1))
         if rs2.returncode != 0 or rs2.fatal or not os.path.isdir(nxt):
             return None
-        from .polymesh import PolyMesh
-        n = PolyMesh(case).n_cells
+        mesh = os.path.join(case, "constant", "polyMesh")
+        up = (dicts.read_list(os.path.join(mesh, name), dtype=np.int64).max(initial=-1)
+              for name in ("owner", "neighbour"))
+        n = int(max(up)) + 1
         U0, U1 = _read_field(os.path.join(tdir, "U"), 3, n), _read_field(os.path.join(nxt, "U"), 3, n)
         p0, p1 = _read_field(os.path.join(tdir, "p"), 1, n), _read_field(os.path.join(nxt, "p"), 1, n)
         us = float(np.linalg.norm(U0, axis=1).max()) or 1e-300
@@ -561,10 +631,21 @@ class FoamStudy:
                 "foam": {"app": P.app, "executable": self.inst.dialect.command(P), "family": self.inst.dialect.family, "version": self.inst.version, "launcher": self.inst.kind, "cells": pm.n_cells,
                          "rho": P.rho, "nu": P.mu / P.rho if P.physics == "spf" else None,
                          "DT": P.DT if P.physics == "ht" else None, "iterations": rs.steps,
+                         "resolved_turbulence": P.resolved_turbulence,
+                         "boundaries": [dict(number=b, kind=kind, label=P.labels.get(b)) for b, (kind, _) in sorted(P.bcs.items())],
                          "simple_converged": rs.simple_converged,
                          "continuity": max((c for _s, c in rs.continuity), default=None)},
-                "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit}}
+                "convergence": {"tol": P.tol, "maxit": P.maxit, "lin_tol": P.lin_tol, "lin_maxit": P.lin_maxit,
+                                "nonorthogonal": P.nonorthogonal,
+                                **({"pressure_correctors": P.pressure_correctors, "outer_correctors": P.outer_correctors}
+                                   if P.transient else {"relaxation": self.inst.dialect.steady_relaxation(P)})}}
         runtime = getattr(self, "runtime", {})
+        rough_walls = [dict(boundary=b, label=P.labels.get(b), height_m=float(values["Ks"]), constant=float(values["Cs"]))
+                       for b, (_, values) in sorted(P.bcs.items()) if "Ks" in values]
+        if rough_walls:
+            meta["foam"]["rough_walls"] = rough_walls
+        if P.tank:
+            meta["foam"]["tank"] = asdict(P.tank)
         meta["computational_environment"] = environment(
             "openfoam", ownership="host-managed", version=runtime.get("version") or self.inst.version,
             executable=self.inst.dialect.command(P).split()[0], execution=self.inst.kind,

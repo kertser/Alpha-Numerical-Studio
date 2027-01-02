@@ -26,7 +26,8 @@ def main(argv=None):
         command = commands.add_parser(action)
         command.add_argument("channel", choices=CHANNELS)
         command.add_argument("component", choices=COMPONENTS)
-        command.add_argument("--source", required=True, help="offline mirror or explicit development HTTPS URL")
+        command.add_argument("--source", required=True,
+                             help="offline mirror, github:owner/repository, or development HTTPS URL")
         if action != "check":
             command.add_argument("--approve", required=True, help="exact approval token from check")
     rollback = commands.add_parser("rollback", help="restore the verified previous component")

@@ -13,7 +13,7 @@ The prepared project contains the previous verified revision 3 result. Open Stud
 
 ![Three selected contact faces and their native owners](evidence/amendment/selection-select1.png)
 
-The [owner JPEG](../../web/public/identity/alpha-numerical-studio.jpeg) is byte-identical to the supplied file. The pairing screen uses the full logo. Keep it on white with its wordmark for document title pages. The [scalable icon](../../web/public/identity/studio.svg) simplifies the alpha, surface and colour progression for small sizes. A white keyline/background preserves contrast on dark and light surfaces. This is the header, compact, application and favicon asset. OS-specific installer integration and report authoring remain separate.
+The [owner JPEG](../../web/public/identity/alpha-numerical-studio.jpeg) is byte-identical to the supplied file. The pairing screen uses the full logo. Keep it on white with its wordmark for document title pages. The [P3A vector icon](studio-icon.svg) simplified the alpha, surface and colour progression for small sizes. P3D uses the [approved application artwork](../../studio/identity/studio.png).
 
 ## Boundary inspection
 

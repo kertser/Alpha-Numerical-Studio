@@ -10,19 +10,20 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 
 import numpy as np
 
-from . import units
+from . import contact_coulomb, contact_joule, units
 from .backends import study_backend
 from .builder import explicit_step_refusal, physics_nodes, step_components, study_steps, study_sweep
 from .elmer import (ElmerInstall, RunState, parallel_problem, partition_command, result_files, solver_command,
                     write_case)
 from .meshing import build_mesh
 from .model import Model, Node
-from .results import mode_shape_problems, topology_to_npz, write_solution_meta
+from .results import Solution, has_uniform_acoustic_mode, mode_shape_problems, topology_to_npz, write_solution_meta
 from .sif import build_sif, parse_list
 from .solver_runtime import elmer_environment, elmer_mpi_problem
 from .update_activity import protect_simulation
@@ -320,24 +321,35 @@ class CurrentControl:
     (anodic positive).  One such electrode per component, in stationary studies."""
     MAXIT, STEP, MAXSTEP = 40, 0.05, 0.5
 
-    def __init__(self, model, comp, step, overrides):
+    def __init__(self, model, comp, step, overrides, *, allow_deforming=False):
         es = [f for ph in comp.children if ph.kind == "physics.cd" and ph.enabled for f in ph.children
-              if f.kind == "cd.es" and f.enabled and f.get("control", "potential") == "current"]
+              if f.kind == "cd.es" and f.enabled and f.get("control", "potential") in ("current", "avg_current")]
         self.node = es[0] if es else None
         if self.node is None:
             return
         if len(es) > 1:
-            raise RuntimeError(f"{es[1].label}: one electrode per component can have a total current; give the "
+            raise RuntimeError(f"{es[1].label}: one electrode per component can use current control. Give the "
                                "others an electric potential")
-        if step.kind != "study.stationary":
-            raise RuntimeError(f"{self.node.label}: a total-current electrode needs a Stationary study step")
+        if step.kind != "study.stationary" and not allow_deforming:
+            raise RuntimeError(f"{self.node.label}: a current-controlled electrode needs a Stationary study step")
         params = model.parameters({k: v for k, v in (overrides or {}).items() if not isinstance(v, dict)})
         ev = lambda e: float(np.real(units.evaluate(str(e), params)))  # noqa: E731
-        self.target = ev(self.node.get("Iset", "0[A]"))
+        self.average = self.node.get("control") == "avg_current"
+        self.unit_label = "A/m^2" if self.average else "A"
+        self._base_params = params
+        self._last_slope = None
         self.phi = ev(self.node.get("phis", "0[V]"))
         self.param = f"phis_{self.node.tag}"
         self.tried: list[tuple[float, float]] = []
         self.model = model
+        self.begin_step(0.)
+
+    def begin_step(self, t):
+        expr = self.node.get("iavg", "100[A/m^2]") if self.average else self.node.get("Iset", "0[A]")
+        self.target = float(np.real(units.evaluate(str(expr), {**self._base_params, "t": float(t)})))
+        if not np.isfinite(self.target):
+            raise RuntimeError("Invalid electrode current target")
+        self.tried = []
 
     def overrides(self, base):
         return {**(base or {}), self.param: self.phi}
@@ -346,7 +358,19 @@ class CurrentControl:
         from .nodes import bind_results
         from .results import Solution
         sol = bind_results(self.model, Solution(folder), mesh.geometry)
-        return float(np.nanmean(sol.evaluate(f"cd.{self.node.tag}.Itot", sol.frame_index("last"))))
+        fi = sol.frame_index("last")
+        total = float(np.nanmean(sol.evaluate(f"cd.{self.node.tag}.Itot", fi)))
+        return self.observable(sol, fi, total)
+
+    def observable(self, sol, fi, total):
+        if not self.average:
+            return total
+        from .model import selection_entities
+        boundaries = sorted(selection_entities(self.node, sol.meta))
+        area = sol.integrate("1", fi, "boundary", boundaries, revolved=bool(sol.meta.get("axi")))
+        if not np.isfinite(area) or area <= 0:
+            raise RuntimeError(f"{self.node.label}: zero electrode area for average current density control")
+        return total / area
 
     def update(self, current: float) -> bool:
         """Record the current at the present potential; True when it is the set one, else take the next step."""
@@ -355,14 +379,17 @@ class CurrentControl:
         if abs(f) <= max(1e-6 * abs(self.target), 1e-12 * max(abs(current), 1.0)):
             return True
         if len(self.tried) >= self.MAXIT:
-            raise RuntimeError(f"{self.node.label}: the total current {self.target:.6g} A was not reached in "
-                               f"{self.MAXIT} solves (last {current:.6g} A at {self.phi:.6g} V)")
+            raise RuntimeError(f"{self.node.label}: the target {self.target:.6g} {self.unit_label} was not reached in "
+                               f"{self.MAXIT} solves (last {current:.6g} {self.unit_label} at {self.phi:.6g} V)")
         step = -self.STEP if f > 0 else self.STEP
         if len(self.tried) > 1:
             (p0, i0), (p1, i1) = self.tried[-2], self.tried[-1]
             slope = (i1 - i0) / (p1 - p0) if p1 != p0 else 0.0
             if slope > 0 and np.isfinite(slope):
+                self._last_slope = slope
                 step = -f / slope
+        elif self._last_slope:
+            step = -f / self._last_slope
         self.phi += float(np.clip(step, -self.MAXSTEP, self.MAXSTEP))
         return False
 
@@ -404,13 +431,15 @@ def judge_run(rs, sif_meta, folder, label) -> tuple[str, list[str]]:
 
 class StudyRunner:
     def __init__(self, model: Model, study: Node, workdir: str, inst: ElmerInstall | None, on_event=None,
-                 mesh_cache=None, *, foam=None, lease_fds=()):
+                 mesh_cache=None, *, foam=None, lease_fds=(), initial_restart=None):
         self.model = model
         self.study = study
         self.workdir = workdir
         self.inst = inst.snapshot() if inst is not None else None
         self.foam = foam.snapshot() if foam is not None else None
+        self.initial_restart = initial_restart
         self._solver_environments = {}
+        self._axial_current_factor = None
         self.on_event = on_event or (lambda k, p: None)
         self._proc: subprocess.Popen | None = None
         self._stop = threading.Event()
@@ -437,6 +466,16 @@ class StudyRunner:
             try:
                 p.kill()
             except Exception:
+                pass
+
+    def request_stop(self):
+        """Cooperative cancellation for the externally supervised runner."""
+        self._stop.set()
+        process = self._proc
+        if process is not None and process.poll() is None:
+            try:
+                process.terminate()
+            except ProcessLookupError:
                 pass
 
     def study_dir(self) -> str:
@@ -497,7 +536,16 @@ class StudyRunner:
         # (comp1.aveop1(T)) is solved after it
         plan = [[c for c in component_order(self.model, step) if c in step_components(self.model, step)] for step in steps]
         order_max = max((len(component_order(self.model, step)) for step in steps), default=1)
-        total = max(1, len(values) * sum(len(p) for p in plan))
+        increments = 1
+        if len(steps) == 1 and steps[0].kind == "study.stationary" and len(plan[0]) == 1:
+            active = physics_nodes(self.model, plan[0][0])
+            if len(active) == 1 and active[0].kind == "physics.solid" and active[0].get("nlgeom"):
+                configs = self.study.child("study.solvers")
+                setting = next((cfg for cfg in configs.children if cfg.get("physics") == active[0].tag), None) if configs else None
+                if setting:
+                    increments = max(1, min(24, int(setting.meta.get("load_increments", 1))))
+        load_work = tempfile.mkdtemp(prefix="_structural-load-", dir=self.workdir) if increments > 1 else None
+        total = max(1, len(values) * sum(len(p) for p in plan) * increments)
         job = 0
         t_start = time.time()
         reuse = sweep is not None and len(values) > 1 and sweep.get("reuse", "auto") != "off"
@@ -505,13 +553,21 @@ class StudyRunner:
         cache = self.mesh_cache if isinstance(self.mesh_cache, dict) else (
             {self.model.components()[0].tag: self.mesh_cache} if self.mesh_cache is not None and self.model.components()
             else {})
-        for vi, val in enumerate(values):
+        stages = ((vi, increment) for vi in range(len(values)) for increment in range(1, increments+1))
+        for vi, increment in stages:
+            val = values[vi]
+            factor = increment/increments
+            final_increment = increment == increments
             overrides = dict(combos[vi]) if combos[vi] else None
-            if pname:
+            if pname and increment == 1:
                 desc = ", ".join(f"{k} = {v:g}" for k, v in combos[vi].items())
                 self.emit("message", f"Parametric sweep: {desc}  ({vi + 1}/{len(values)})")
                 self.emit("sweep", f"{desc} ({vi + 1}/{len(values)})")
-            meshes: dict = {}
+            if increment == 1:
+                meshes = {}
+                load_history = []
+            if increments > 1:
+                self.emit("load-step", (increment, increments))
             solved: dict = {}                      # component tag -> its latest solution folder in this run
             for si, step in enumerate(steps):
                 if self._stop.is_set():
@@ -540,6 +596,8 @@ class StudyRunner:
                             self.emit("message", f"{comp.label}: " + ", ".join(
                                 f"{k} = {v:.6g}" for k, v in xvals["__xrefs__"].items()))
                         folder = os.path.join(self.comp_dir(comp), f"sol_{vi}_{si}")
+                        if not final_increment:
+                            folder = os.path.join(load_work, f"{vi}_{increment}")
                         from .deforming import DeformingRun, deforming_setup
                         dsetup = deforming_setup(self.model, step)
                         if dsetup is not None:                     # deforming electrodes: one solve per time step
@@ -550,29 +608,57 @@ class StudyRunner:
                             self.emit("progress", (job / total, "Done"))
                             solved[comp.tag] = folder
                             continue
-                        cont, prev = None, previous.get((comp.tag, si))
-                        if reuse and step.kind == "study.stationary":
+                        cont = None
+                        prev = previous.get((comp.tag, si)) if increment > 1 or increments == 1 else None
+                        if (reuse or increments > 1) and step.kind == "study.stationary":
                             same = prev is not None and prev[1].shape == np.shape(mesh.nodes) and \
                                 np.allclose(prev[1], mesh.nodes, rtol=0, atol=1e-12 * (np.ptp(prev[1]) or 1))
                             cont = "reuse" if same and os.path.exists(prev[0]) else "save"
+                        if increment > 1 and cont != "reuse":
+                            raise StudyRunError(f"Load increment {increment}: the previous restart is unavailable",
+                                                "failed", folder)
                         ctrl = CurrentControl(self.model, comp, step, step_overrides)
                         while True:                    # once, or until a total-current electrode carries its current
                             if ctrl.node is not None:
                                 step_overrides = ctrl.overrides(step_overrides)
-                            init = initial_solution(self.model, self.workdir, step, comp, mesh)
-                            sif = build_sif(self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides,
-                                            continuation=cont, save_restart=True, initial_restart=init is not None,
-                                            nproc=self.nproc)
+                            init = self.initial_restart or initial_solution(self.model, self.workdir, step, comp, mesh)
+                            options = dict(continuation=cont, save_restart=True, initial_restart=init is not None,
+                                           nproc=self.nproc, structural_load_factor=factor)
+                            currents = comp.child("physics.ec")
+                            if (comp.get("sdim") == "2Daxi" and currents and currents.enabled
+                                    and step.props.get("physics", {}).get(currents.tag, True)):
+                                options["axial_current_factor"] = self._check_axial_current(step, job, total)
+                            sif_args = (self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides)
+                            sif = build_sif(*sif_args, **options)
+                            automatic = [pair for pair in sif.meta.get("mechanical_contacts", ()) if "coulomb" in pair]
+                            if automatic and (len(automatic) != 1 or increments > 1 or cont == "reuse" or init is not None):
+                                message = "Automatic Coulomb contact needs one pair and a fresh stationary load."
+                                raise StudyRunError(message, "failed", folder, [message])
+                            predictor_potential = None
+                            if (sif.meta.get("electrical_contacts")
+                                    and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
+                                    {"physics.ec", "physics.ht"} and not (
+                                        sif.meta.get("contact_conductivity_feedback") or sif.meta.get("contact_transient_feedback")
+                                    )):
+                                joint_heat, predictor_hash, predictor_potential = self._contact_heat(
+                                    sif_args, sif.meta["electrical_contacts"], mesh, step, job, total,
+                                    sif.meta.get("contact_joule_drive"))
+                                sif = build_sif(*sif_args, **options, contact_heat=joint_heat)
+                                sif.meta["contact_potential_sha256"] = predictor_hash
                             for w in sif.meta.get("warnings", []):
                                 self.emit("warning", w)
                             write_case(folder, mesh.to_elmer(), sif.text)
+                            if predictor_potential is not None:
+                                np.save(os.path.join(folder, "contact-potential.npy"), predictor_potential, allow_pickle=False)
                             if init is not None:
                                 shutil.copyfile(init, os.path.join(folder, "mesh", "initial.result"))
-                                self.emit("message", f"{step.label}: initial values from "
-                                                     f"{self.model.by_tag(step.get('initsol')).label}")
+                                label = ("archived temperature" if self.initial_restart else
+                                         self.model.by_tag(step.get("initsol")).label)
+                                self.emit("message", f"{step.label}: initial values from {label}")
                             if cont == "reuse":
                                 shutil.copyfile(prev[0], os.path.join(folder, "mesh", "previous.result"))
-                                self.emit("message", f"{step.label}: starting from the previous parameter's solution")
+                                previous_case = "load increment" if increments > 1 else "parameter"
+                                self.emit("message", f"{step.label}: starting from the previous {previous_case}'s solution")
                             topology_to_npz(mesh, os.path.join(folder, "mesh.npz"))
                             self.emit("message", f"{step.label}: solving {', '.join(sif.meta['physics'])} "
                                                  f"(case folder {folder})")
@@ -582,6 +668,11 @@ class StudyRunner:
                                 live["times"] = [t / tfac for t in live.get("times", [])]
                                 self.emit("live", (folder, live))
                             rs = self._run_elmer(folder, step, job, total, solver_variables(sif.text), circuit_sources(sif.text))
+                            if sif.meta.get("contact_conductivity_feedback"):
+                                sif, rs = self._contact_feedback(sif_args, options, mesh, step, folder, sif, rs, job, total)
+                            if automatic:
+                                sif, rs = self._automatic_contact(
+                                    sif_args, options, mesh, step, folder, sif, rs, automatic[0], job, total)
                             meta = dict(sif.meta)
                             meta["selections"] = {n.tag: list(n.selection.entities) for n in self.model.root.walk()
                                                   if n.selection is not None and n.selection.named}
@@ -594,6 +685,14 @@ class StudyRunner:
                                          "sweep_params": dict(combos[vi]) if combos[vi] else {},
                                          "step_index": si, "sweep_index": vi, "tunit": step.get("tunit", "s"),
                                          "returncode": getattr(rs, "returncode", None), "elapsed": time.time() - t_start})
+                            if facet_buckling := meta.get("facet_shell_buckling"):
+                                # FacetShellSolve assembles the membrane resultants with the opposite eigenvalue
+                                # convention to the load multiplier shown in Study.
+                                meta["native_eigen"] = list(rs.eigen)
+                                meta["eigen"] = [-value for value in rs.eigen]
+                            if meta.get("acoustic_modes") == "hard" and rs.eigen and has_uniform_acoustic_mode(folder):
+                                meta["native_acoustic_eigen"] = list(rs.eigen)
+                                meta["eigen"] = [0., *rs.eigen[1:]]
                             if step.kind == "study.time":
                                 tfac = units.unit_info(step.get("tunit", "s"))[0]
                                 meta["times"] = [t / tfac for t in meta.get("times", [])]
@@ -601,7 +700,8 @@ class StudyRunner:
                             shapes = []
                             if step.kind == "study.eigen" and status != "failed":
                                 # eigenvalues without mode shapes: say so, the plots would show zeros as a result
-                                shapes = [f"{step.label}: {p}" for p in mode_shape_problems(folder, len(rs.eigen))]
+                                shapes = [f"{step.label}: {p}" for p in mode_shape_problems(
+                                    folder, len(rs.eigen), facet_eigen=rs.eigen if facet_buckling else ())]
                                 diagnostics = diagnostics + shapes
                             meta.update({"status": status, "diagnostics": diagnostics,
                                          # provenance: the inputs this solution was computed from (results evaluate with these
@@ -613,11 +713,23 @@ class StudyRunner:
                             meta["computational_environment"] = self._solver_environments[processes]
                             if ctrl.node is not None:            # the potential this solution was computed with
                                 meta["params"][ctrl.param] = ctrl.phi
+                            if increments > 1 and status == "converged":
+                                trace = [row for row in rs.conv if row[2] == "NS"]
+                                entry = dict(factor=factor)
+                                if trace:
+                                    entry.update(iterations=trace[-1][-1], relative_change=trace[-1][3])
+                                load_history.append(entry)
+                                if final_increment:
+                                    meta["load_continuation"] = load_history
                             write_solution_meta(folder, meta)
                             with open(os.path.join(folder, "model.json"), "w") as f:
                                 f.write(self.model.to_json())
                             with open(os.path.join(folder, "solver.log"), "w", errors="replace") as f:
                                 f.write("\n".join(rs.lines))
+                            if increments > 1 and status != "converged":
+                                message = f"Load increment {increment}/{increments} at {factor:.1%}"
+                                notes = [message + ". " + line for line in diagnostics]
+                                raise StudyRunError(notes[0] if notes else message, status, folder, notes)
                             if status == "failed":
                                 raise StudyRunError(diagnostics[0] or f"{label}: solver run failed",
                                                     "failed", folder, diagnostics)
@@ -634,11 +746,12 @@ class StudyRunner:
                             if ctrl.node is None:
                                 break
                             current = ctrl.measure(folder, mesh)
-                            self.emit("message", f"{ctrl.node.label}: phis = {ctrl.phi:.6g} V gives I = {current:.6g} A "
-                                                  f"(set: {ctrl.target:.6g} A)")
+                            self.emit("message", f"{ctrl.node.label}: phis = {ctrl.phi:.6g} V gives {current:.6g} {ctrl.unit_label} "
+                                                  f"(set: {ctrl.target:.6g} {ctrl.unit_label})")
                             if ctrl.update(current):
                                 break
-                        self.folders.append(folder)
+                        if final_increment:
+                            self.folders.append(folder)
                         if cont:
                             previous[(comp.tag, si)] = (os.path.join(folder, "mesh", "restart.result"), np.array(mesh.nodes, float))
                         job += 1
@@ -648,8 +761,177 @@ class StudyRunner:
                             fs = ", ".join(f"{math.sqrt(abs(l)) / (2 * math.pi):.6g}" for l in rs.eigen)
                             self.emit("message", f"Eigenfrequencies (Hz): {fs}")
                         solved[comp.tag] = folder
+        if load_work:
+            shutil.rmtree(load_work, ignore_errors=True)
         self.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return self.folders
+
+    def _contact_feedback(self, sif_args, options, mesh, step, folder, sif, result, job, total):
+        contacts = sif.meta["electrical_contacts"]
+        revolved = sif.meta["axi"]
+        resistance_law = any("resistance_law" in row for row in contacts)
+        iteration_options = dict(options, initial_restart=True, continuation="save")
+        previous = previous_temperature = None
+        history = []
+        for iteration in range(25):
+            status, diagnostics = judge_run(result, sif.meta, folder, step.label)
+            if status != "converged":
+                message = "A stationary electrothermal contact iteration did not converge."
+                raise StudyRunError(message, status, folder, diagnostics or [message])
+            fields = Solution(folder, sif.meta).arrays(0)
+            potential = fields.get("potential")
+            temperature = fields.get("temperature") if resistance_law else None
+            if potential is None or potential.shape != (len(mesh.nodes),) or not np.isfinite(potential).all():
+                raise StudyRunError("The contact feedback solve did not return its native potential.", "failed", folder)
+            try:
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved, temperature=temperature)
+                        for row in contacts]
+            except ValueError as error:
+                raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+            checksum = contact_joule.potential_checksum(potential)
+            change = float(np.max(abs(potential-previous))) if previous is not None else None
+            entry = dict(iteration=iteration, power=sum(profile.power for profile in heat),
+                         potential_sha256=checksum, maximum_potential_change_V=change)
+            metadata = dict(history=history, potential_tolerance_V=1e-10 + 1e-10*float(np.ptp(potential)))
+            temperature_converged = True
+            if resistance_law:
+                delta = float(np.max(abs(temperature-previous_temperature))) if previous_temperature is not None else None
+                temperature_tolerance = 1e-8 + 1e-10*float(np.ptp(temperature))
+                entry.update(temperature_sha256=contact_joule.potential_checksum(temperature),
+                             maximum_temperature_change_K=delta)
+                metadata["temperature_tolerance_K"] = temperature_tolerance
+                temperature_converged = delta is not None and delta <= temperature_tolerance
+                previous_temperature = temperature.copy()
+            history.append(entry)
+            if change is not None and change <= metadata["potential_tolerance_V"] and temperature_converged:
+                sif.meta["contact_conductivity_feedback"] = metadata
+                return sif, result
+            if iteration == 24:
+                break
+            previous = potential.copy()
+            restart = os.path.join(folder, "mesh", "restart.result")
+            if not os.path.isfile(restart):
+                raise StudyRunError("The contact feedback iteration did not save its native restart.", "failed", folder)
+            # write_case replaces the solved VTU. Preserve the native state before staging the new deck.
+            with tempfile.TemporaryDirectory(prefix="contact-feedback-", dir=self.workdir) as staging:
+                saved = os.path.join(staging, "restart.result")
+                shutil.copyfile(restart, saved)
+                sif = build_sif(*sif_args, **iteration_options, contact_heat=heat)
+                sif.meta["contact_potential_sha256"] = checksum
+                write_case(folder, mesh.to_elmer(), sif.text)
+                shutil.copyfile(saved, os.path.join(folder, "mesh", "initial.result"))
+            self.emit("message", f"{step.label}: updating contact heat from the coupled potential ({iteration+1})")
+            result = self._run_elmer(folder, step, job, total, solver_variables(sif.text))
+        message = "Stationary contact heat and temperature-dependent electrical properties did not reach a fixed point."
+        raise StudyRunError(message, "not converged", folder, [message])
+
+    def _contact_heat(self, sif_args, contacts, mesh, step, job, total, drive=None):
+        dimension = self.model.component.get("sdim")
+        revolved = dimension == "2Daxi"
+        studied = (dimension in ("2D", "2Daxi", "3D") and mesh.sdim == (3 if dimension == "3D" else 2)
+                   and step.kind in ("study.stationary", "study.time"))
+        if not studied or self.nproc != 1:
+            raise StudyRunError("Use a serial stationary or transient study for paired contact heating.",
+                                "failed", self.workdir)
+        independent = bool(drive and "tables" in drive)
+        predictors = drive["predictors"] if independent else [(drive["reference_time_s"] if drive else 0.,)]
+        self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
+        samples = [self._contact_potential(sif_args, mesh, step, job, total, time, revolved)
+                   for time, *_ in predictors]
+        try:
+            if independent:
+                amplitudes = np.asarray(predictors)[:, 1:]
+                if programs := drive.get("mixed_programs"):
+                    amplitudes = amplitudes/np.array([row["scale"] for row in programs])
+                potential = np.linalg.solve(amplitudes, np.stack(samples))
+                profile = (contact_joule.independent_face_profile if dimension == "3D"
+                           else contact_joule.independent_edge_profile)
+                heat = [profile(mesh, potential, row) for row in contacts]
+            else:
+                potential, = samples
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,
+                                             scheduled_edge=bool(drive) and dimension == "2D") for row in contacts]
+        except (ValueError, np.linalg.LinAlgError) as error:
+            reason = str(error)
+            raise StudyRunError(reason, "failed", self.workdir, [reason]) from error
+        return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
+
+    def _contact_potential(self, sif_args, mesh, step, job, total, time, revolved):
+        import pyvista as pv
+
+        predictor = build_sif(*sif_args, only_physics={"physics.ec"},
+                              quasi_static_time=time if step.kind == "study.time" else None,
+                              axial_current_factor=self._axial_current_factor if revolved else None)
+        with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:
+            write_case(folder, mesh.to_elmer(), predictor.text)
+            rs = self._run_elmer(folder, step, job, total, solver_variables(predictor.text))
+            status, diagnostics = judge_run(rs, predictor.meta, folder, step.label)
+            outputs = result_files(folder)
+            if status != "converged" or len(outputs) != 1:
+                reason = "The electrical contact predictor did not return a converged potential."
+                raise StudyRunError(reason, "failed", folder, diagnostics or [reason])
+            grid = pv.read(outputs[0])
+            potential = grid.point_data.get("potential")
+            xyz = mesh.nodes*mesh.scale
+            if (potential is None or grid.points.shape != xyz.shape
+                    or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
+                reason = "The electrical contact predictor has an incompatible native mesh."
+                raise StudyRunError(reason, "failed", folder, [reason])
+            return np.array(potential, dtype=np.float64, copy=True)
+
+    def _automatic_contact(self, sif_args, options, mesh, step, folder, sif, rs, pair, job, total):
+        from pathlib import Path
+        from hashlib import sha256
+
+        status, _ = judge_run(rs, sif.meta, folder, step.label)
+        if status != "converged":
+            return sif, rs
+        sol = Solution(folder, sif.meta)
+        coefficient = pair["coulomb"]["coefficient"]
+        try:
+            trial = contact_coulomb.trial_regime(sol, pair, coefficient)
+        except ValueError as error:
+            raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+        pair["coulomb"].update(trial)
+        if trial["regime"] != "slide":
+            return sif, rs
+
+        output, = result_files(folder)
+        saved_trial = Path(folder)/"contact-stick-trial.vtu"
+        shutil.move(output, saved_trial)
+        trial["stick_trial_sha256"] = sha256(saved_trial.read_bytes()).hexdigest()
+        free = build_sif(*sif_args, **options, coulomb_case="free")
+        self.emit("message", f"{step.label}: resolving the free tangential motion of the contact")
+        with tempfile.TemporaryDirectory(prefix="coulomb-motion-", dir=self.workdir) as scratch:
+            write_case(scratch, mesh.to_elmer(), free.text)
+            topology_to_npz(mesh, os.path.join(scratch, "mesh.npz"))
+            predictor = self._run_elmer(scratch, step, job, total, solver_variables(free.text))
+            status, diagnostics = judge_run(predictor, free.meta, scratch, step.label)
+            if status != "converged":
+                raise StudyRunError("The frictionless motion predictor did not converge.", "failed", folder, diagnostics)
+            motion = Solution(scratch, free.meta)
+            try:
+                engaged, _, _ = contact_coulomb.traction(motion, pair)
+                jump = contact_coulomb.tangent_jump(motion, pair)[engaged]
+                combined = jump.sum(axis=0)
+                norm = np.linalg.norm(combined)
+                tolerance = contact_coulomb.contact_tolerance(motion)
+                if norm <= tolerance or not np.isfinite(norm):
+                    raise ValueError("The frictionless predictor has no single tangential motion direction.")
+                direction = combined/norm
+                contact_coulomb.verify_sliding(jump, direction, tolerance)
+            except ValueError as error:
+                raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+            free_output, = result_files(scratch)
+            saved_free = Path(folder)/"contact-free-trial.vtu"
+            shutil.copyfile(free_output, saved_free)
+            trial["free_trial_sha256"] = sha256(saved_free.read_bytes()).hexdigest()
+
+        final = build_sif(*sif_args, **options, coulomb_case="slide", coulomb_direction=direction.tolist())
+        final.meta["mechanical_contacts"][0]["coulomb"].update(trial)
+        write_case(folder, mesh.to_elmer(), final.text)
+        self.emit("message", f"{step.label}: solving the sliding contact state")
+        return final, self._run_elmer(folder, step, job, total, solver_variables(final.text))
 
     @property
     def nproc(self) -> int:
@@ -666,8 +948,26 @@ class StudyRunner:
             self._nproc = n
         return self._nproc
 
-    def _run_elmer(self, folder, step, job, total, variables=(), sources=()) -> RunState:
-        nproc = self.nproc
+    def _check_axial_current(self, step, job, total):
+        from .current_scaling import annular_probe, axial_factor
+
+        if self._axial_current_factor is not None:
+            return self._axial_current_factor
+        self.emit("message", f"{step.label}: checking the angular measure of the selected electric current solver")
+        mesh, sif, expected = annular_probe()
+        with tempfile.TemporaryDirectory(prefix="current-normalization-", dir=self.workdir) as folder:
+            write_case(folder, mesh, sif)
+            result = self._run_elmer(folder, step, job, total, solver_variables(sif), processes=1)
+            files = result_files(folder)
+            if result.returncode == 0 and len(files) == 1:
+                self._axial_current_factor = axial_factor(files[0], expected)
+        if self._axial_current_factor is None:
+            raise StudyRunError("The selected Elmer did not pass the axisymmetric current normalization check.",
+                                "failed", self.workdir)
+        return self._axial_current_factor
+
+    def _run_elmer(self, folder, step, job, total, variables=(), sources=(), *, processes=None) -> RunState:
+        nproc = self.nproc if processes is None else processes
         seen_keywords: set = set()
         pc = partition_command(self.inst, nproc)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)

@@ -114,13 +114,12 @@ dialog.materialLibrary[open] {
   color: var(--icon);
 }
 .mlGrid nav details {
-  border-block: 1px solid var(--line);
-  padding-block: 9px;
+  padding-block: 2px;
 }
 .mlGrid nav summary {
   padding: 4px 9px;
   color: var(--heading);
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 .mlGrid nav details small {
   flex-shrink: 0;
@@ -225,6 +224,14 @@ dialog.materialLibrary[open] {
   background: var(--light);
   font-weight: 600;
 }
+.mlBody .mlConstants th[scope='row'] {
+  background: transparent;
+  font-weight: 500;
+}
+.mlBody .mlConstants td:not(:last-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .mlBody tr :nth-child(2) {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -234,7 +241,7 @@ dialog.materialLibrary[open] {
   white-space: nowrap;
   width: 19%;
 }
-.mlBody dl {
+.mlBody dl:not(.property-facts) {
   display: grid;
   grid-template-columns: 90px 1fr;
   gap: 5px;
@@ -353,4 +360,199 @@ dialog.materialLibrary[open] {
   .mlFooter {
     padding: 5px 9px;
   }
+}
+.cad .mlSpectrum svg {
+  width: 100%;
+  height: auto;
+  color: var(--text);
+  display: block;
+  font-size: 13px;
+  fill: currentColor;
+  font-variant-numeric: tabular-nums;
+}
+.mlSpectrum :is(select, input, output) {
+  display: block;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.mlImport {
+  position: relative;
+}
+.mlImport summary {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.mlImport summary svg {
+  width: 15px;
+  height: 15px;
+}
+.mlImport > div {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  min-width: 190px;
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 5px 12px #14283d24;
+}
+.mlSpectrumTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mlSpectrumTools select {
+  width: auto;
+  flex: 1;
+}
+.mlSpectrumTools input[type='checkbox'] {
+  display: inline;
+  width: auto;
+}
+.mlSpectrumTable {
+  max-height: 290px;
+  overflow: auto;
+}
+.mlSpectrumTools button[aria-pressed='true'] {
+  color: var(--teal);
+  background: var(--selection, #d9f0eb);
+}
+
+.mlCompare {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+.mlSpectrumLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin-top: 5px;
+  font-size: var(--small);
+}
+.mlSpectrumLegend span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+  background: var(--teal);
+}
+.mlSpectrumLegend span + span::before {
+  background: repeating-linear-gradient(90deg, #a55719 0 4px, transparent 4px 6px);
+}
+
+
+.mlFooter .mlDomainActions {
+  display: inline-flex;
+  gap: 5px;
+  margin-inline-start: 8px;
+}
+.mlGraphicPick {
+  display: grid;
+  gap: 7px;
+  margin-block: 6px;
+  padding: 9px;
+  border: 1px solid var(--stroke);
+  background: var(--paper);
+}
+.mlGraphicPick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mlDomainList {
+  max-height: 105px;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.mlEvaluation {
+  margin-block: 8px 12px;
+  border: 1px solid var(--line);
+}
+.mlPropertyChoice {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin: 5px 10px 0 0;
+}
+
+.materialLibrary {
+  overscroll-behavior: contain;
+}
+
+.materialLibrary .mlFooter {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--paper);
+}
+
+.mlFooter > div:first-child {
+  min-width: min(100%, 16rem);
+  flex: 1 1 18rem;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.mlSourceChoice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  margin: 0 0 var(--gap);
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.mlGrid > * {
+  min-width: 0;
+}
+
+.mlResults,
+.mlBody,
+.mlGrid nav {
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--gap);
+}
+
+.mlDocumentTitle h2 {
+  margin-block: 4px 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.mlDocumentTitle p {
+  margin-top: var(--gap-sm);
+  color: var(--muted);
+}
+.mlEdit textarea {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  resize: vertical;
+  min-width: 0;
+  min-height: 4em;
+  tab-size: 12;
+}
+
+.mlSpectrum input[type='range'] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin-inline: 0;
 }

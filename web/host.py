@@ -13,9 +13,9 @@ import threading
 import time
 from pathlib import Path
 from socketserver import ThreadingMixIn
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from studio.core.quantity_units import CHOICES
 from studio.core.units import unit_info
@@ -31,7 +31,8 @@ CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'se
        "style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'none'; object-src 'none'")
 MIME = {"json": "application/json", "html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript",
-        "jpeg": "image/jpeg", "svg": "image/svg+xml", "css": "text/css", "wasm": "application/wasm"}
+        "jpeg": "image/jpeg", "png": "image/png", "ico": "image/x-icon", "svg": "image/svg+xml",
+        "css": "text/css", "wasm": "application/wasm"}
 
 
 class OwnerRead(Record):
@@ -63,6 +64,12 @@ class Preferences(OwnerRead):
     layout: str | None = None
     view: str | None = None
     sequence: int = 0
+
+
+class Thumbnail(OwnerRead):
+    op: Literal["thumbnail"]
+    base: Revision
+    png: Annotated[str, Field(min_length=16, max_length=60000)]
 
 
 def reference(service, request):
@@ -236,10 +243,15 @@ class Host(ThreadingMixIn, local.Loopback):
     def owner_command(self, data, session):
         require(isinstance(data, dict), "malformed")
         op = data.get("op")
-        if op not in ("scene", "export", "preferences", "help", "original-cad", "begin-cad", "publish-cad", "abort-cad"):
+        if op not in ("scene", "export", "preferences", "thumbnail", "help", "original-cad", "begin-cad", "publish-cad", "abort-cad"):
             return self.service.execute(data)
         require(data.get("project") == self.service.project, "forbidden")
         try:
+            if op == "thumbnail":
+                from studio.engineering.project_preview import write
+
+                request = Thumbnail.model_validate(data)
+                return write(self.service, request.base, request.png)
             if op == "begin-cad":
                 return self.transfers.begin(session, cad_transfer.Begin.model_validate(data))
             if op in ("publish-cad", "abort-cad"):
@@ -294,7 +306,9 @@ class Host(ThreadingMixIn, local.Loopback):
 def files():
     dist = runtime.HERE / "dist"
     assets = {"/index.html": (dist / "index.html").read_bytes()}
-    for name in ("studio.svg", "alpha-numerical-studio.jpeg"):
+    if (dist / "graphics.html").is_file():
+        assets["/graphics.html"] = (dist / "graphics.html").read_bytes()
+    for name in ("studio.png", "studio.ico", "alpha-numerical-studio.jpeg"):
         assets["/identity/" + name] = (dist / "identity" / name).read_bytes()
     for path in (dist / "assets").glob("*"):
         if re.fullmatch(r"[A-Za-z0-9_.-]+\.(css|js)", path.name) and not path.is_symlink():

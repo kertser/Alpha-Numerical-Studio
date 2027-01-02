@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes as ct
 import errno
+import io
 import os
 import resource
 import struct
@@ -179,7 +180,7 @@ class Builder(geometry.GeometryBuilder):
         finally:
             if self.state["supports"].get(self.ids[f.tag], {}).get("level") == "edge":
                 f.props["edges"] = original
-        if f.kind != "geom.boxsel":
+        if f.kind not in geometry.GEOMETRIC_SELECTIONS:
             require(self.objects.get(f.tag), "empty-result", feature=f.label)
         require(sum(map(len, self.objects.values())) <= 512, "object-limit")
         self.failed = None
@@ -200,12 +201,16 @@ class Builder(geometry.GeometryBuilder):
 
 
 def packet(geo, info):
-    face = "domain" if geo.sdim == 2 else "boundary"
-    edge = "boundary" if geo.sdim == 2 else "edge"
+    face = "boundary" if geo.sdim == 3 else "domain"
+    edge = {1: "domain", 2: "boundary", 3: "edge"}[geo.sdim]
     coords, tris, faces, lines, curves = [], [], [], [], []
     offset = 0
-    require(set(geo.display[face]) == set(geo.numbers[face]), "incomplete-tessellation")
-    for level, groups, numbers in [(face, tris, faces), (edge, lines, curves)]:
+    require(set(geo.display[edge if geo.sdim == 1 else face]) == set(geo.numbers[edge if geo.sdim == 1 else face]),
+            "incomplete-tessellation")
+    primitives = [(edge, lines, curves)]
+    if geo.sdim > 1:
+        primitives.insert(0, (face, tris, faces))
+    for level, groups, numbers in primitives:
         for number, (xyz, cells) in geo.display[level].items():
             coords.append(xyz)
             groups.append(cells+offset)
@@ -281,6 +286,10 @@ def evaluate(state, cmd):
                     named={k: dict(level=l, numbers=nums) for k, (l, nums) in geo.named.items()},
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},
                     imports=gb.imports, mappings={}, kernel=gmsh.__version__)
+        if geo.pairs:
+            info["pairs"] = [dict(key=key, source=src, destination=dst, **(
+                {"initial_clearance_m": geo.pair_clearance_m[key]} if key in geo.pair_clearance_m else {}))
+                for key, src, dst in geo.pairs]
         for name, group in state["selections"].items():
             level = group["level"]
             if not final or group["source"]["component"] != ids[comp.tag] or level not in entities:
@@ -314,6 +323,10 @@ def main():
         resource.setrlimit(key, (cap, cap))
     state, cmd = decode(sys.stdin.buffer.read())
     try:
+        if cmd.get("op") == "tetrahedral-mesh":
+            # Load Python and NumPy's archive writer while imports are still unrestricted.
+            from studio.core import acoustics, meshing, results
+            np.savez_compressed(io.BytesIO(), test=np.zeros(1))
         imports = [n.get("file") for n in domain.model_at(state).root.walk() if n.kind == "geom.import"]
         if any(name.endswith((".igs", ".iges")) for name in imports):
             # In a fresh 4.15.2 process, IGES can fail to set the target unit until
@@ -327,7 +340,29 @@ def main():
                 g.clear()
         if imports:
             restrict()
-        info, packet_bytes = evaluate(state, cmd)
+        if cmd.get("op") == "tetrahedral-mesh":
+            model = domain.model_at(state)
+            order = cmd.get("order", 1)
+            require(order in (1, 2), "invalid-cad-mesh")
+
+            def create_builder(model, geom, overrides):
+                gb = Builder(model, geom, overrides)
+                gb.state, gb.ids, gb.imports, gb.failed = state, state["ids"], [], None
+                return gb
+
+            mesh = meshing.Mesher(model).run(geometry_builder=create_builder, optimize_high_order=order == 2)
+            geo = mesh.geometry
+            groups = {level: [entity(geo, state["ids"], level, i) for i in geo.numbers[level]]
+                      for level in state["science"]["entities"]}
+            require(digest(groups) == state["science"]["inventory"], "stale-topology")
+            require(mesh.sdim == 3 and mesh.order == order and len(mesh.nodes) <= 100000
+                    and sum(len(c) for items in mesh.bulk.values() for _, c in items) <= 100000,
+                    "tetrahedral-mesh-limit")
+            buffer = io.BytesIO()
+            results.topology_to_npz(mesh, buffer)
+            info, packet_bytes = dict(inventory=digest(groups), kernel=gmsh.__version__), buffer.getvalue()
+        else:
+            info, packet_bytes = evaluate(state, cmd)
     except Error as exc:
         info, packet_bytes = exc.payload(), b""
     header = encode(info).encode()

@@ -1,0 +1,144 @@
+.physicsPicker {
+  width: min(920px, 95vw);
+  height: min(630px, 91dvh);
+  max-height: 94vh;
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.physicsPicker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.physicsPicker header,
+.physicsPickerFooter {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.physicsPicker h2 {
+  margin: 0 0 5px;
+  color: var(--heading);
+  font-size: 21px;
+}
+.physicsPickerContent {
+  display: grid;
+  grid-template-columns: minmax(200px, 36%) minmax(0, 1fr);
+  min-height: 0;
+}
+.physicsPickerContent > * {
+  min-width: 0;
+  overflow: auto;
+  padding: 16px;
+}
+.physicsPickerContent nav {
+  border-right: 1px solid var(--line);
+}
+.physicsPickerContent section {
+  padding: 20px 24px;
+}
+.physicsPicker summary {
+  cursor: pointer;
+  color: var(--heading);
+  padding: 6px 4px;
+  font-weight: 600;
+}
+.physicsSearch {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding-block: 10px;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.physicsSearch input {
+  flex: 1;
+  min-width: 0;
+}
+.physicsSearch svg,
+.physicsPickerRow svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  color: var(--teal);
+}
+.physicsPickerRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  padding-right: 9px;
+  margin-left: 12px;
+}
+.physicsPickerRow[data-current='true'] {
+  background: var(--tint);
+}
+.physicsPicker .physicsPickerRow button {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  white-space: normal;
+  border-color: transparent;
+}
+.physicsPicker input[type='checkbox'] {
+  accent-color: var(--teal);
+}
+.physicsPickerHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.physicsPickerHeading svg {
+  width: 28px;
+  height: 28px;
+  color: var(--teal);
+}
+.physicsPickerContent .engineering-form {
+  margin-block: 12px;
+}
+.physicsPickerContent section p {
+  line-height: 1.45;
+}
+.physicsPickerFooter {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.physicsPickerFooter > div {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.physicsPickerFooter button {
+  flex: 0 0 auto;
+}
+.physicsPickerFooter > div button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .physicsPickerContent {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(114px, 37%) minmax(0, 1fr);
+  }
+  .physicsPickerContent nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .physicsPickerContent section,
+  .physicsPicker header,
+  .physicsPickerFooter {
+    padding-inline: 12px;
+  }
+}

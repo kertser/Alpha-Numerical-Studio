@@ -62,6 +62,107 @@ def test_author(author):
     assert a.science()["diagnostics"] == ["stale-geometry"]
     a.prepare()
     assert "Reassign" in str(a.science()["diagnostics"])
+    view = a.science()
+    issue = next(
+        ref for index, ref in view["issue_refs"].items()
+        if view["diagnostics"][int(index)].startswith("Reassign") and ref["code"] == "assignment-review"
+    )
+    assert issue["node"] in {row["node"] for row in view["rows"] if row.get("review")}
+    assert issue["field"] == "selection"
+
+
+def test_geometry_selection_changes_require_assignment_review_without_remeshing(author):
+    a = author
+    a.edit("component", dimension="2D")
+    a.insert("rectangle", w="100[mm]", h="40[mm]")
+    left = a.insert("boxsel", level="boundary", xmax="20[mm]")
+    bottom = a.insert("boxsel", level="boundary", ymax="10[mm]")
+    combined = a.insert("setsel", level="boundary", operation="union", sets=[left, bottom])
+    a.edit("rename", node=combined, label="Heated edges")
+    a.prepare()
+    a.interface("ht")
+    a.interface("stationary")
+    a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
+    a.size()
+    name, = [key for key, value in a.science()["named"].items() if value["label"] == "Heated edges"]
+    heat = a.assign("ht.temperature", named=name, T0="310[K]")
+    before = a.science()
+    mesh = run_job(a, "generate-mesh", component=before["component"])
+    old = before["named"][name]["numbers"]
+    a.edit("configure", node=combined, fields=dict(sets=[left], operation="union", level="boundary"))
+    a.prepare()
+    view = a.science()
+    assert view["mesh"] == mesh["run"]
+    assert view["inventory"] == before["inventory"] and len(view["named"][name]["numbers"]) == 1
+    row, = [row for row in view["rows"] if row["node"] == heat]
+    assert row["review"]["named"] == name and row["review"]["entities"] == old and not row["selection"]["entities"]
+    a.assign("ht.temperature", named=name, node=heat, T0="310[K]")
+    assert a.science()["diagnostics"] == []
+    row, = [row for row in a.science()["rows"] if row["node"] == heat]
+    assert row["selection"]["entities"] == view["named"][name]["numbers"]
+
+
+def test_planar_ball_selection_keeps_compatible_mesh_and_reviewed_temperature(author):
+    a = author
+    a.edit("component", dimension="2D")
+    a.insert("rectangle", w="100[mm]", h="40[mm]")
+    disk = a.insert("ballsel", y="20[mm]", r="1[mm]")
+    a.prepare()
+    a.interface("ht")
+    a.interface("stationary")
+    a.assign("material", [1], k="10[W/(m*K)]", rho="1000[kg/m^3]", Cp="800[J/(kg*K)]")
+    a.size()
+    view = a.science()
+    selection, = [name for name, entry in view["named"].items() if entry["label"] == "Ball Selection 1"]
+    assert len(view["named"][selection]["numbers"]) == 1
+    condition = a.assign("ht.temperature", named=selection, T0="316[K]")
+    mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+    solve = run_job(a, "compute", study=view["study"], mesh=mesh)
+    a.edit("configure", node=disk, fields=dict(r="60[mm]"))
+    a.prepare()
+    view = a.science()
+    assert view["mesh"] == mesh and len(view["named"][selection]["numbers"]) == 3
+    row, = [row for row in view["rows"] if row["node"] == condition]
+    assert row["review"]["named"] == selection and row["fields"]["T0"] == "316[K]"
+    assert not row["selection"]["entities"]
+    result = solve["result"]
+    field, = [field for field in result["fields"] if field["name"] == "temperature"]
+    address = dict(run=solve["run"], revision=solve["revision"], artifact=result["source"]["artifact"],
+                   field=field["name"], mesh=field["mesh"], checksum=field["hash"])
+    archived, = a.call("nodal-statistics", **address)["integration"]["named"]
+    assert archived["label"] == "Ball Selection 1" and len(archived["numbers"]) == 1
+    selected = dict(label=archived["label"], checksum=archived["checksum"])
+    spec = dict(kind="integral", source=dict(address, name=field["name"], derived=False),
+                level="boundary", entities=archived["numbers"], revolved=False, selection=selected)
+    saved = a.call("save-analysis", key=uid(), analysis=uid(), previous=0, title="Original heated edge", spec=spec)
+    restored, = a.call("analyses")["analyses"]
+    assert saved["spec"] == restored["spec"]
+    value = a.call("evaluate-analysis", spec=restored["spec"])
+    assert value["named_selection"] == selected
+    assert value["measure"] == pytest.approx(.04) and value["mean"] == pytest.approx(316.)
+    with pytest.raises(Error, match="integration-named-selection"):
+        a.call("evaluate-analysis", spec=dict(spec, entities=view["named"][selection]["numbers"]))
+
+
+def test_guided_model_can_create_and_reopen_planar_physics_before_geometry(tmp_path):
+    path = tmp_path/"guided"
+    with Service.blank(path) as service:
+        a = Author(service)
+        catalogue = {record["dimension"]: record["options"] for record in a.science()["guided"]}
+        assert any(option["interfaces"] == ["optics"] for option in catalogue["3D"])
+        assert all(option["interfaces"] != ["optics"] for option in catalogue["2D"])
+        with pytest.raises(Error, match="incompatible-guided-model"):
+            a.edit("guided-model", dimension="2D", interfaces=["es"], study="time")
+        a.edit("guided-model", dimension="2D", interfaces=["es"], study="stationary")
+    with Service(path) as service:
+        a = Author(service)
+        assert not a.science()["ready"]
+        assert not a.science().get("guided")
+        assert {"physics.es", "study.stationary"} <= {node["kind"] for node in a.snap["nodes"]}
+        a.insert("rectangle", w="40[mm]", h="10[mm]")
+        a.prepare()
+        assert a.science()["ready"]
+        assert a.science()["formulations"]["es"]["dimension"] == 2
 
 
 def test_definitions(author):
@@ -106,8 +207,31 @@ def test_native(author):
     assert abs(result["values"]["volume_mean"]-300) < 1e-5
     assert result["convergence"] == "converged", result["criteria"]
     assert result["source"]["mesh_hash"] == mesh["result"]["artifact"]
+    assert solve["intent"]["output_schedule"] == view["output_schedule"] == dict(kind="stationary", count=1)
+    temperature = next(field for field in result["fields"] if field["name"] == "temperature")
+    address = dict(run=solve["run"], revision=solve["revision"], artifact=result["source"]["artifact"],
+                   mesh=temperature["mesh"], checksum=temperature["hash"],
+                   field="temperature", name="temperature", derived=False)
+    spec = dict(kind="profile", source=address, reference=address,
+                start_m=[-.03, .01, .005], end_m=[.13, .01, .005], count=5)
+    saved_args = dict(analysis=uid(), key=uid(), previous=0, title="Temperature profile", spec=spec)
+    saved = a.call("save-analysis", **saved_args)
+    assert a.call("save-analysis", **saved_args) == saved
+    with pytest.raises(Error, match="stale-analysis"):
+        a.call("save-analysis", **dict(saved_args, key=uid()))
+    assert a.call("snapshot")["revision"] == a.base
     a.size("5[mm]")
     assert a.call("run", run=solve["run"])["historical"]
+    assert a.call("analyses")["analyses"] == [saved]
+    profile = a.call("evaluate-analysis", spec=saved["spec"])
+    assert profile["coverage"] == 3
+    assert profile["comparison"][0]["difference"] is None
+    assert profile["comparison"][-1]["relative_percent"] is None
+    middle = profile["comparison"][2]
+    assert middle["a"] == pytest.approx(300)
+    assert middle["difference"] == middle["relative_percent"] == 0
+    a.call("remove-analysis", analysis=saved["analysis"], previous=saved["version"], key=uid())
+    assert a.call("analyses")["analyses"] == []
     with pytest.raises(Error, match="stale-mesh"):
         a.call("compute", base=a.base, key=uid(), study=view["study"], mesh=mesh["run"])
 
@@ -137,6 +261,8 @@ def test_named_scope_and_incomplete(author):
     with pytest.raises(Error, match="incomplete-model"):
         a.call("compute", base=a.base, key=uid(), study=uid(), mesh=uid())
     with pytest.raises(Error, match="malformed"):
+        a.edit("interface", kind="unknown-study")
+    with pytest.raises(Error, match="unsupported-combination"):
         a.edit("interface", kind="eigen")
     with a.s.tx(False) as db:
         _, state = load(db)
@@ -239,13 +365,16 @@ def test_disconnected_solids(author):
     a.insert("block")
     a.insert("block", x="2[m]")
     a.prepare()
+    air = a.assign("material", [1, 2], library="Air")
     a.interface("ht")
     a.interface("ec")
     a.interface("mp.jh")
     a.interface("stationary")
     with pytest.raises(Error, match="unsupported-library"):
         a.assign("material", [1, 2], library="Air")
-    a.assign("material", [1, 2], library="Copper")
+    assert any(issue["node"] == air and issue["field"] == "sigma"
+               for issue in a.science()["issue_refs"].values())
+    a.assign("material", [1, 2], node=air, library="Copper")
     faces = {i: [f["number"] for f in a.shape["entities"]["boundary"] if f["up"] == [i]] for i in (1, 2)}
     a.assign("ht.temperature", faces[1][:1], T0="310[K]")
     a.assign("ec.ground", faces[1][:1])
@@ -318,6 +447,7 @@ def test_owner_display_units(author):
     assert switch("0.005[m]", "m", "mm") == "0.005[m]"
     assert switch("0.005", "m", "mm") == "5"
     assert switch("20", "mV", "V") == "0.02"
+    assert switch("-1", "MPa", "N/m^2") == "-1000000"
     with pytest.raises(Error, match="dimension"):
         switch("1", "K", "m")
 

@@ -43,6 +43,18 @@
     "reason": "Attribution or migration instructions",
     "sha256": "7aca6d7718e1e3b9b0adcc793e187cb43266db33e8ba40cf551853c606735af0"
   },
+  "experiments/p3d/inventory.py": {
+    "reason": "Pinned legacy package name used to regenerate the P3D provenance ledger",
+    "sha256": "8ceec6796854a2135005528124d57ad3e496fc9d7ce472d648eac5457abb6231"
+  },
+  "experiments/p3d/ledger.json": {
+    "reason": "Historical source paths and provenance from pinned P3D baselines",
+    "sha256": "b36c21715aa03b63169b4e61e349e3bdec27c746251ffc0085ae671214cc089a"
+  },
+  "experiments/p3d/test_ech.py": {
+    "reason": "Attribution of the migrated electrochemical heating benchmark",
+    "sha256": "187d74fe8a709a6dcb1675822f4f02130d69462b6953259cf38c00cc3862ec97"
+  },
   "packaging/ci-reference/README.md": {
     "reason": "Inactive upstream workflow archive",
     "sha256": "fd60d0dbc126c207c2901aec8a9593aa37d446b8e016f4c1424dc3fcd30e7f10"

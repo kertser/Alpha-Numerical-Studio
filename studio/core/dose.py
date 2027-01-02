@@ -13,7 +13,7 @@ import uuid
 
 import numpy as np
 
-from .optical_fields import chord_weights
+from .optical_fields import chord_intervals
 
 UNITS = {"J/m^2": 1., "J/cm^2": 1e-4, "mJ/cm^2": .1, "J/m^3": 1.}
 QUANTITIES = {
@@ -172,6 +172,8 @@ class DoseRequest:
     duration_s: float = 1.
     representation: str = "cells"
     entities: tuple[int, ...] = ()
+    power_schedule: tuple[tuple[float, float], ...] = ()
+    band_power_schedules: tuple[tuple[int, tuple[tuple[float, float], ...]], ...] = ()
 
 
 @dataclass
@@ -179,6 +181,7 @@ class DoseResult:
     metadata: dict
     batches: np.ndarray  # [independent optical batch, spectral band, observation]
     observations: dict[str, np.ndarray]
+    history: dict[str, np.ndarray] | None = None
 
     @property
     def wavelengths_nm(self):
@@ -265,24 +268,40 @@ class DoseResult:
         try:
             with temporary.open("wb") as output:
                 np.savez_compressed(output, metadata=np.array(json.dumps(self.metadata, allow_nan=False)),
-                                    batches=self.batches, **self.observations)
+                                    batches=self.batches, **self.observations,
+                                    **{f"history_{key}": value for key, value in (self.history or {}).items()})
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
 
     @classmethod
-    def load(cls, filename, *, algorithm="stationary-optical-dose/1"):
+    def load(cls, filename, *, algorithm=None):
         with np.load(filename, allow_pickle=False) as archive:
             metadata = json.loads(archive["metadata"].item())
-            if metadata.get("schema") != 1 or metadata.get("algorithm") != algorithm:
+            algorithms = ((algorithm,) if algorithm is not None else
+                          ("stationary-optical-dose/1", "modulated-optical-dose/1", "spectrally-modulated-optical-dose/1",
+                           "archived-field-interpolation/1"))
+            if metadata.get("schema") != 1 or metadata.get("algorithm") not in algorithms:
                 raise ValueError("Unsupported dose or response data format.")
             batches = archive["batches"]
-            observations = {key: archive[key] for key in archive.files if key not in ("batches", "metadata")}
+            observations = {key: archive[key] for key in archive.files
+                            if key not in ("batches", "metadata") and not key.startswith("history_")}
+            history = {key.removeprefix("history_"): archive[key] for key in archive.files
+                       if key.startswith("history_")}
         if (batches.ndim != 3 or not all(batches.shape)
                 or batches.shape[1] != len(metadata["wavelengths_nm"]) or "weight" not in observations
                 or any(a.shape != (batches.shape[2],) for a in observations.values())):
             raise ValueError("Stored dose batches and observation metadata are inconsistent.")
-        return cls(metadata, batches, observations)
+        if history:
+            offsets, elapsed, covered, exposure = (history[key] for key in ("offsets", "elapsed_s", "covered_s", "exposure_J_m2"))
+            if "start_s" in history and (history["start_s"].shape != (batches.shape[2],)
+                                         or not np.isfinite(history["start_s"]).all()):
+                raise ValueError("Saved trajectory clocks are inconsistent.")
+            if (offsets.dtype.kind not in "iu" or offsets.shape != (batches.shape[2]+1,) or offsets[0] != 0
+                    or not np.all(np.diff(offsets) > 0) or elapsed.shape != (offsets[-1],)
+                    or covered.shape != elapsed.shape or exposure.shape != (len(elapsed), batches.shape[1])):
+                raise ValueError("Saved exposure histories have inconsistent axes.")
+        return cls(metadata, batches, observations, history or None)
 
     def export(self, filename, **statistics):
         """NPZ keeps all batches/bands in SI. JSON and CSV use the selected display unit."""
@@ -313,7 +332,7 @@ class DoseResult:
 
 
 def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, cancel=None, progress=None,
-            memory_limit_mib=None):
+            memory_limit_mib=None, record_history=False):
     """Derive direct SI optical dose; an Event can cancel without publishing a result."""
     from dataclasses import asdict
     from .resources import memory_budget
@@ -323,6 +342,13 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     if cancel.is_set():
         raise InterruptedError("Dose analysis cancelled.")
     mesh = optical.mesh
+    validate_power(request.power_schedule)
+    band_schedules = request.band_power_schedules
+    if request.power_schedule or band_schedules:
+        if request.mode != "lagrangian":
+            raise ValueError("Power schedules require particle trajectories.")
+    if request.power_schedule and band_schedules:
+        raise ValueError("Use either a common schedule or independent spectral band schedules.")
     if request.mode == "lagrangian":
         if request.quantity != "fluence" or trajectories is None:
             raise ValueError("Lagrangian dose requires saved trajectories and optical fluence.")
@@ -330,6 +356,7 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
         if not particles:
             raise ValueError("The particle result contains no trajectories.")
         raw = optical.scores[..., 0]
+        validate_band_power(band_schedules, raw.shape[1])
         count = len(particles)
         weighting = trajectories.metadata.get("release", {}).get("weight_interpretation", "stored statistical weights")
     elif request.mode in ("volume", "surface"):
@@ -347,10 +374,11 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
             if request.quantity not in columns or request.representation not in ("cells", "voxels"):
                 raise ValueError("Choose a volume quantity and cell or voxel scoring.")
             column = columns[request.quantity]
-            labels, measure = mesh.domains, mesh.volumes
-            raw = optical.scores[..., column]
-            weighting = "tetrahedral cell volume (m^3)"
-            if request.representation == "voxels":
+            if request.representation == "cells":
+                labels, measure = mesh.domains, mesh.volumes
+                raw = optical.scores[..., column]
+                weighting = "tetrahedral cell volume (m^3)"
+            else:
                 if request.entities:
                     raise ValueError("Use tetrahedral cells for domain selection. Voxels have no material occupancy data.")
                 grid = optical.metadata["case"].get("evaluation_grid")
@@ -371,10 +399,17 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
     budget = memory_budget(manual_mib=memory_limit_mib)
     # Include one working copy for the integrated report or archive operation.
     size = 2 * math.prod(raw.shape[:2]) * count * 8
+    history = None
+    if record_history and request.mode == "lagrangian":
+        samples = sum(len(p.time) for p in particles)
+        size += 8 * (raw.shape[1] * raw.shape[2] + 2 * samples * (raw.shape[1] + 2))
+    if band_schedules:
+        size += 8 * raw.shape[1] * raw.shape[2]
     if size > budget.limit_mib * 2**20:
         raise ValueError(f"Dose batches require about {size/2**20:.1f} MiB with {budget.limit_mib} MiB available.")
     if request.mode == "lagrangian":
-        batches, observations = _particle_dose(mesh, raw, particles, cancel, progress)
+        batches, observations, history = _particle_dose(
+            mesh, raw, particles, cancel, progress, record_history, request.power_schedule, band_schedules)
     else:
         batches = raw[..., ids] * (request.duration_s / measure[ids])
         observations = dict(index=ids, entity=labels[ids], weight=measure[ids])
@@ -392,7 +427,10 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
             request.mode != "lagrangian" and not np.isfinite(batches).all()):
         raise ValueError("Dose accumulation exceeded its numerical range or produced negative values.")
     case = optical.metadata["case"]
-    metadata = dict(schema=1, algorithm="stationary-optical-dose/1", result_id=uuid.uuid4().hex,
+    algorithm = "modulated-optical-dose/1" if request.power_schedule else "stationary-optical-dose/1"
+    if band_schedules:
+        algorithm = "spectrally-modulated-optical-dose/1"
+    metadata = dict(schema=1, algorithm=algorithm, result_id=uuid.uuid4().hex,
                     request=asdict(request), source=sources or {}, optical_identity=optical.identity(),
                     optical_run=optical.metadata.get("run_id"), optical_case=optical.metadata.get("case_index"),
                     case_sha256=optical.metadata.get("case_sha256"), kernel_sha256=optical.metadata.get("kernel_sha256"),
@@ -403,16 +441,123 @@ def analyse(optical, request: DoseRequest, *, trajectories=None, sources=None, c
                     evaluation_grid=case.get("evaluation_grid") if request.representation == "voxels" else None,
                     uncertainty="Optical batch standard error with joint spatial and spectral contributions. "
                                 "Excludes particle sampling, trajectory, CFD, and optical discretization errors.")
-    return DoseResult(metadata, batches, observations)
+    return DoseResult(metadata, batches, observations, history)
 
 
-def _particle_dose(mesh, raw, particles, cancel, progress):
+def optical_sampling_basis(optical):
+    """Identity of the cells and spectral bins used for time interpolation."""
+    mesh = optical.mesh
+    geometry = hashlib.sha256()
+    for array in (mesh.points, mesh.tetrahedra, mesh.domains, mesh.faces, mesh.face_labels):
+        geometry.update(str((array.shape, array.dtype.str)).encode())
+        geometry.update(memoryview(np.ascontiguousarray(array)).cast("B"))
+    case = optical.metadata["case"]
+    spectral = case.get("metadata", {})
+    return (geometry.hexdigest(), optical.wavelengths_nm.tolist(), case.get("bandwidths_nm"),
+            spectral.get("spectral_edges_nm"), spectral.get("spectral_weighting"), len(optical.scores))
+
+
+def analyse_optical_frames(frames, times, *, trajectories, sources=None, cancel=None, progress=None, memory_limit_mib=128):
+    """Integrate successive archived fields as a piecewise-linear function of the flow clock."""
+    if (not 2 <= len(times) <= 4 or times[0] != 0 or not all(math.isfinite(t) and 0 <= t <= 1e12 for t in times)
+            or any(a >= b for a, b in zip(times, times[1:]))):
+        raise ValueError("Choose two to four optical states with increasing times starting at zero.")
+    cancel = cancel if cancel is not None else Event()
+    aggregate = None
+    basis = None
+    count = len(trajectories.trajectories)
+    for index, optical in enumerate(frames):
+        if cancel.is_set():
+            raise InterruptedError("Dose analysis cancelled.")
+        if index >= len(times):
+            raise ValueError("Optical states and times must match.")
+        optical.require_resolved()
+        current = optical_sampling_basis(optical)
+        if basis is None:
+            basis = current
+        if current != basis or current[-1] < 4:
+            raise ValueError("Optical states must share the exact mesh, bands and independent batch count.")
+        # The nodal basis functions in time sum to one. Keeping batch index
+        # aligned preserves shared random draws as well as independent runs.
+        schedule = tuple((time, float(k == index)) for k, time in enumerate(times))
+        report = analyse(optical, DoseRequest(power_schedule=schedule), trajectories=trajectories,
+                         sources=sources, cancel=cancel, memory_limit_mib=memory_limit_mib / 2,
+                         record_history=True,
+                         progress=(lambda done, _: progress(index * count + done, len(times) * count)) if progress else None)
+        if aggregate is None:
+            aggregate = report
+            aggregate.metadata["optical_mesh"] = dict(nodes=len(optical.mesh.points), elements=len(optical.mesh.tetrahedra))
+        else:
+            aggregate.batches += report.batches
+            aggregate.history["exposure_J_m2"] += report.history["exposure_J_m2"]
+        del optical, report
+    if aggregate is None or index + 1 != len(times):
+        raise ValueError("Optical states and times must match.")
+    if np.isinf(aggregate.batches).any() or not np.isfinite(aggregate.history["exposure_J_m2"]).all():
+        raise ValueError("Interpolated exposure exceeded its numerical range.")
+    aggregate.metadata["request"]["power_schedule"] = ()
+    aggregate.metadata.update(algorithm="archived-field-interpolation/1", optical_times_s=list(times),
+                              uncertainty="Standard error across matched-index optical batch totals. "
+                                          "Retains covariance between optical states using common random draws. "
+                                          "Excludes time interpolation, trajectory, and spatial discretization errors.")
+    return aggregate
+
+
+def validate_power(schedule):
+    """Relative source power on the trajectory clock, held at the final value."""
+    if not schedule:
+        return
+    if not (2 <= len(schedule) <= 128 and schedule[0][0] == 0 and
+            all(0 <= t <= 1.e12 and 0 <= f <= 1 for t, f in schedule) and
+            all(a[0] < b[0] for a, b in zip(schedule, schedule[1:]))):
+        raise ValueError("Power must start at zero seconds, increase in time and stay between zero and one.")
+
+
+def validate_band_power(schedules, band_count):
+    bands = [band for band, _ in schedules]
+    if len(set(bands)) != len(bands) or any(not 0 <= band < band_count for band in bands):
+        raise ValueError("Select each archived spectral band at most once.")
+    for _, schedule in schedules:
+        if not schedule:
+            raise ValueError("Each scheduled band needs at least two points.")
+        validate_power(schedule)
+
+
+def effective_seconds(schedule, start, duration):
+    """Exact trapezoids for linear power on one cell interval, splitting at every interior knot."""
+    from bisect import bisect_right
+
+    if not schedule or not duration:
+        return duration
+    i = bisect_right(schedule, (start, math.inf)) - 1
+    if i < 0:
+        raise ValueError("The trajectory starts before the power schedule.")
+    total = 0.
+    while duration > 0 and i+1 < len(schedule):
+        a, fa = schedule[i]
+        b, fb = schedule[i+1]
+        width = min(b-start, duration)
+        # Linear average at the midpoint, relative to the local time interval.
+        u = ((start-a) + width/2)/(b-a)
+        total += width*((1-u)*fa + u*fb)
+        duration -= width
+        start = b
+        i += 1
+    return total + duration * schedule[i][1]
+
+
+def _particle_dose(mesh, raw, particles, cancel, progress, record_history, schedule=(), band_schedules=()):
     weights = np.array([p.statistical_weight for p in particles], dtype=float)
     if not np.isfinite(weights).all() or np.any(weights < 0) or not 0 < weights.sum() < np.inf:
         raise ValueError("Saved particle weights must be finite, nonnegative and have a positive total.")
     if len({p.particle_id for p in particles}) != len(particles):
         raise ValueError("Saved trajectories must have unique particle identifiers.")
     batches = np.full((*raw.shape[:2], len(particles)), np.nan)
+    mean_fluence = raw.mean(axis=0) / mesh.volumes if record_history else None
+    groups = {}
+    for band, table in band_schedules:
+        groups.setdefault(table, []).append(band)
+    offsets, elapsed_history, coverage_history, exposure_history = [0], [], [], []
     coverage, seconds = [], []
     for i, p in enumerate(particles):
         if cancel.is_set():
@@ -424,27 +569,53 @@ def _particle_dose(mesh, raw, particles, cancel, progress):
                 or not np.isfinite(points).all() or not np.isfinite(dt).all() or np.any(dt < 0)):
             raise ValueError(f"Particle {p.particle_id} has an invalid trajectory.")
         cell_seconds = {}
+        weighted_seconds = {} if schedule or groups else cell_seconds
         complete = True
+        if record_history:
+            exposure = np.zeros((len(times), raw.shape[1]))
+            covered = np.zeros(len(times))
         for j, duration in enumerate(dt):
             if j % 256 == 0 and cancel.is_set():
                 raise InterruptedError("Dose analysis cancelled.")
-            if not duration:
-                continue
             try:
-                cells = chord_weights(mesh, points[j], points[j+1], duration, partial=True)
+                intervals = chord_intervals(mesh, points[j], points[j+1], duration)
             except ValueError as exc:
                 raise ValueError(f"Particle {p.particle_id}, segment {j+1}: {exc}") from exc
-            complete &= math.isclose(sum(cells.values()), duration, rel_tol=1e-12)
-            for cell, value in cells.items():
-                cell_seconds[cell] = cell_seconds.get(cell, 0.) + value
+            observed = sum(dwell for _, _, dwell in intervals)
+            complete &= math.isclose(observed, duration, rel_tol=1e-12)
+            if record_history:
+                covered[j+1] = covered[j] + observed
+                exposure[j+1] = exposure[j]
+            for cell, offset, seconds_in_cell in intervals:
+                cell_seconds[cell] = cell_seconds.get(cell, 0.) + seconds_in_cell
+                weight = seconds_in_cell
+                if schedule:
+                    weight = effective_seconds(schedule, times[j]+offset, seconds_in_cell)
+                    weighted_seconds[cell] = weighted_seconds.get(cell, 0.) + weight
+                elif groups:
+                    weight = np.full(raw.shape[1], seconds_in_cell)
+                    for table, bands in groups.items():
+                        weight[bands] = effective_seconds(table, times[j]+offset, seconds_in_cell)
+                    if cell in weighted_seconds:
+                        weighted_seconds[cell] += weight
+                    else:
+                        weighted_seconds[cell] = weight
+                if record_history:
+                    exposure[j+1] += mean_fluence[:, cell] * weight
         known = sum(cell_seconds.values())
         seconds.append(known)
         if complete or known > 0:
             batches[..., i] = 0
             # Keep the same batch on every sampled cell and band.
-            for cell, time in cell_seconds.items():
+            for cell, time in weighted_seconds.items():
                 batches[..., i] += raw[..., cell] * (time / mesh.volumes[cell])
         coverage.append("complete" if complete else "lower_bound" if known > 0 else "undefined")
+        if record_history:
+            elapsed = times-times[0]
+            offsets.append(offsets[-1] + len(times))
+            elapsed_history.append(elapsed)
+            coverage_history.append(np.minimum(covered, elapsed))
+            exposure_history.append(exposure)
         if progress is not None:
             progress(i+1, len(particles))
     observations = dict(particle_id=[p.particle_id for p in particles], weight=weights,
@@ -452,7 +623,14 @@ def _particle_dose(mesh, raw, particles, cancel, progress):
                                                                           for p in particles],
                         residence_s=[p.residence_time for p in particles], path_length_m=[p.path_length[-1] for p in particles],
                         coverage=coverage, covered_s=seconds)
-    return batches, {k: np.asarray(v) for k, v in observations.items()}
+    history = None
+    if record_history:
+        history = dict(offsets=np.asarray(offsets), elapsed_s=np.concatenate(elapsed_history),
+                       covered_s=np.concatenate(coverage_history), exposure_J_m2=np.concatenate(exposure_history))
+        history["start_s"] = np.asarray([p.time[0] for p in particles], dtype=float)
+        if not np.isfinite(history["exposure_J_m2"]).all():
+            raise ValueError("Exposure histories exceeded their numerical range.")
+    return batches, {k: np.asarray(v) for k, v in observations.items()}, history
 
 
 def load_saved_trajectories(filename):

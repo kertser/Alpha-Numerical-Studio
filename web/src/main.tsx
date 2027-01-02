@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { connect, type Client, type Snapshot } from './api'
 import { Studio } from './Studio'
+import './studio-tokens.css'
 import './studio.css'
 
 // Cancel browser chrome independently of pointer gestures. Preserve native editing and text copy.
@@ -55,7 +56,7 @@ function App() {
   return (
     <div className="pair">
       <main className="launchSurface" role="status">
-        <img src="/identity/studio.svg" width="46" alt="" />
+        <img src="/identity/studio.png" width="46" height="46" alt="" />
         <h2>Alpha-Numerical Studio</h2>
         {error ? (
           <>

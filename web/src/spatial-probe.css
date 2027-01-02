@@ -1,0 +1,210 @@
+.spatial-probe fieldset {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.spatial-probe legend {
+  color: var(--heading);
+  font-size: var(--small);
+  padding: 0;
+  margin-bottom: var(--gap);
+}
+.profile-coordinates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.spatial-probe .profile-coordinates {
+  margin-block: var(--gap);
+}
+.profile-coordinates label {
+  display: grid;
+  min-inline-size: 0;
+}
+.profile-coordinates input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.profile-chart {
+  margin: 8px 0;
+}
+.profile-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+.profile-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+.profile-chart canvas {
+  display: block;
+  width: 100%;
+  height: 160px;
+  cursor: crosshair;
+}
+.profile-value,
+.profile-table {
+  font-variant-numeric: tabular-nums;
+}
+.profile-value {
+  display: block;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.profile-table {
+  max-height: 230px;
+  overflow: auto;
+}
+.profile-table tr[aria-current='true'] {
+  background: var(--tint);
+}
+.profile-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.profile-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  border-top: 2px solid var(--chart-ink);
+}
+.profile-legend li:nth-child(2)::before {
+  border-top: 2px dashed var(--color-info);
+}
+.profile-legend li:nth-child(3)::before {
+  border-top: 2px dotted var(--tool-ink);
+}
+.profile-legend li:nth-child(4)::before {
+  border-top: 2px dashed var(--chart-violet);
+}
+.profile-chart canvas:focus-visible {
+  outline: 2px solid var(--color-focus, #227fba);
+  outline-offset: 2px;
+}
+
+.particle-analysis > label,
+.particle-analysis > output {
+  display: block;
+  margin-block: var(--gap);
+}
+.particle-analysis > label > select {
+  margin-top: var(--gap-sm);
+}
+.particle-analysis > output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--heading);
+}
+.particle-comparison {
+  margin: var(--gap) 0;
+  padding: var(--gap);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.particle-comparison figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.scientificInputs .particle-comparison figcaption select {
+  flex: 0 0 6rem;
+  min-width: 0;
+  max-width: 6rem;
+}
+.particle-analysis .particle-comparison svg {
+  border: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.particle-comparison div::before {
+  content: '';
+  display: inline-block;
+  width: 1.7rem;
+  margin-right: var(--gap);
+  vertical-align: middle;
+  border-top: 2px solid var(--teal);
+}
+.particle-comparison div:last-child::before {
+  border-top: 2px dashed var(--color-info);
+}
+.recovery-chart > label {
+  display: grid;
+  gap: var(--gap-sm);
+  margin-block: var(--gap);
+}
+.recovery-chart > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-inline-size: 410px;
+  margin-inline: auto;
+  font-size: 13px;
+  fill: var(--ink);
+  cursor: crosshair;
+}
+.recovery-chart input[type='range'] {
+  width: 100%;
+  margin-inline: 0;
+  accent-color: var(--teal);
+}
+.recovery-chart output, .recovery-chart small {
+  display: block;
+  margin-block: var(--gap);
+}
+.recovery-trace {
+  padding: var(--gap-sm) var(--gap);
+  margin-block: var(--gap);
+  border-inline-start: 3px solid var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.recovery-trace + .recovery-trace {
+  border-inline-start: 3px dashed var(--color-info);
+}
+
+.profile-plot {
+  position: relative;
+}
+.profile-plot canvas {
+  touch-action: pan-y;
+}
+.analysis-report .profile-plot canvas {
+  height: clamp(170px, 26vh, 320px);
+}
+.profile-guide,
+.profile-reading {
+  position: absolute;
+  pointer-events: none;
+}
+.profile-guide {
+  border-inline: 1px dashed var(--chart-ink);
+  background: color-mix(in srgb, var(--chart-ink) 10%, transparent);
+}
+.profile-reading {
+  display: grid;
+  top: 8px;
+  max-width: calc(50% - 16px);
+  max-height: calc(100% - 36px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 2px 6px #1232;
+  padding: var(--gap-sm) var(--gap);
+}

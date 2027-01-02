@@ -3,10 +3,6 @@
   overflow: visible;
   flex-shrink: 0;
 }
-.cad .top {
-  flex-wrap: wrap;
-  padding-block: var(--gap-sm);
-}
 .cadTree {
   overflow: auto;
   padding: 10px 4px;
@@ -55,16 +51,6 @@
   width: 55px;
   height: 55px;
   color: var(--teal);
-}
-.cadTitle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--light);
-  border-bottom: 1px solid var(--line);
-  padding: 12px;
-  gap: 5px;
-  overflow-wrap: anywhere;
 }
 .cad .row {
   gap: 5px;
@@ -184,8 +170,15 @@
 }
 
 .cadHint {
-  display: inline-block;
-  margin-top: 6px;
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  overflow-wrap: anywhere;
   padding: 4px 8px;
   background: #16364b;
   color: white;
@@ -693,19 +686,25 @@
 .cad .body {
   scrollbar-gutter: auto;
 }
-.cadTitle {
+.graphics-window-content,
+.detached-graphics {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.detached-graphics {
+  height: 100dvh;
+  overflow: hidden;
   background: var(--paper);
-  padding: 14px 15px 12px;
-  border: 0;
-  align-items: baseline;
 }
-.cadTitle strong {
-  font-size: 16px;
-  letter-spacing: -0.25px;
-}
-.cadTitle small {
-  color: #52708c;
-  overflow-wrap: anywhere;
+.graphics-window-bar,
+.graphics-window-message {
+  flex: none;
+  padding: 6px 10px;
+  background: var(--light);
+  border-bottom: 1px solid var(--stroke);
 }
 .cadForm > .pad {
   padding: 0 14px 16px;
@@ -925,18 +924,25 @@
   gap: 6px;
   font-size: 12.5px;
 }
-.modelRow button[data-tag] span {
-  white-space: nowrap;
+.modelRow button[data-tag] > span:first-of-type {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-align: start;
+}
+.modelRow button[data-tag] small:empty {
+  display: none;
 }
 .modelRow .gripIcon {
   display: none;
 }
 .modelRow:hover .gripIcon {
   display: inline;
-  order: -1;
-  cursor: grab;
+  position: absolute;
+  inset-inline-start: 2px;
+  pointer-events: none;
   width: 12px;
-  margin-left: -13px;
   color: #7388a3;
 }
 .modelRow .failedIcon {
@@ -986,26 +992,32 @@
 }
 .engineeringDialog {
   color: var(--ink);
-  width: min(420px, 92vw);
-  padding: 22px;
+  background: var(--paper);
+  width: min(480px, calc(100vw - 24px));
+  max-block-size: min(640px, 92dvh);
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 16px 48px #0f283247;
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
-.engineeringDialog::backdrop {
-  background: #14294255;
+.engineeringDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .engineeringDialog header {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 18px;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--line);
 }
 .engineeringDialog header > svg {
   width: 21px;
   height: 21px;
   color: #ae5229;
+  flex: 0 0 21px;
 }
 .engineeringDialog header button {
   margin-left: auto;
@@ -1019,9 +1031,17 @@
   padding: 10px 0 16px;
   border-bottom: 1px solid var(--line);
 }
-.engineeringDialog .row {
+.engineeringDialog .review-content {
+  min-block-size: 0;
+  padding: var(--gap) var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.engineeringDialog footer {
   justify-content: flex-end;
-  gap: 10px;
+  background: var(--light);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--line);
 }
 .engineeringDialog .danger {
   background: #aa392d;
@@ -1090,10 +1110,6 @@
   .cadField > label {
     padding: 0;
   }
-  .cadTitle {
-    padding-inline: 10px;
-    flex-wrap: wrap;
-  }
   .cadForm > .pad {
     padding-inline: 10px;
   }
@@ -1103,6 +1119,24 @@
   }
   .modelRow {
     padding-left: min(var(--indent), 34px) !important;
+  }
+}
+@container (max-width: 245px) {
+  .modelRow {
+    padding-left: min(calc(var(--indent) * .65), 24px) !important;
+  }
+  .modelRow button[data-tag] {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 2px 4px;
+    padding-inline: 2px;
+  }
+  .modelRow button[data-tag] small[data-operand] {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+  .treeSection {
+    padding-left: 10px !important;
   }
 }
 @container (min-width:480px) {
@@ -1301,10 +1335,6 @@
   fill: #d6eeee;
   stroke: #006c66;
 }
-.cad .axes {
-  width: 90px;
-  height: 90px;
-}
 .alphaControl {
   display: inline-flex;
   align-items: center;
@@ -1394,9 +1424,6 @@
 .cad .cadApply {
   flex-wrap: wrap;
 }
-.cad .mainCommands {
-  flex-wrap: wrap;
-}
 .cad .file {
   overflow-wrap: anywhere;
 }
@@ -1419,21 +1446,12 @@
 .cad .lensPanel label {
   flex-wrap: wrap;
 }
-.cad .stage .caption {
-  max-width: calc(100% - 190px);
-  overflow-wrap: anywhere;
-}
 @container (max-width: 480px) {
-  .cad .stage .caption {
-    top: 54px;
-    max-width: calc(100% - 32px);
-  }
   .cad .viewfoot {
     flex-wrap: wrap;
   }
 }
 
-.scientificInputs .cadTitle,
 .scientificInputs .inputRow {
   display: flex;
   align-items: center;
@@ -1475,7 +1493,7 @@
   border-bottom: 1px solid;
 }
 .scientificInputs .cadField {
-  grid-template-columns: minmax(75px, 1fr) minmax(94px, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
 .scientificInputs .cadField span {
   overflow-wrap: anywhere;
@@ -1551,6 +1569,17 @@
   border: 0;
   min-width: 0;
 }
+.modelWizard fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.modelWizard select {
+  width: 100%;
+}
 .scientificInputs .scienceFields .cadField {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
@@ -1612,21 +1641,124 @@
   background: #21696e;
   color: white;
 }
-.studio .mainCommands {
-  flex-wrap: wrap;
-}
 .studio .top .mainCommands button {
   padding: 5px 7px;
   font-size: var(--body);
 }
-.studio .top:has(.mainCommands) {
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  padding-block: 6px;
+.cad .mainCommands > * {
+  flex: none;
 }
-@media (min-width: 1280px) {
-  .studio .top:has(.mainCommands) .discover {
-    width: auto;
-    min-width: 150px;
-  }
+
+.physics-symbol-options {
+  position: absolute;
+  top: 54px;
+  left: 10px;
+  z-index: 2;
+  padding: 6px 8px;
+  max-height: 58%;
+  max-width: min(230px, calc(100% - 20px));
+  overflow: auto;
+  background: #ffffffef;
+  border: 1px solid var(--stroke);
+  border-radius: 7px;
+  box-shadow: 0 2px 8px #26426514;
+}
+.physics-symbol-options summary {
+  cursor: pointer;
+}
+.physics-symbol-options label,
+.physics-symbol-options button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.physics-symbol-options input[type='range'] {
+  max-width: 76px;
+}
+
+.scienceFields .loadFrame {
+  margin-bottom: 4px;
+}
+.scienceFields .loadResultant {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--heading);
+}
+
+.scientificInputs .scienceApply {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  margin-block-end: 0;
+}
+
+.sweepPanel {
+  margin-block: var(--gap-md);
+}
+.sweepPanel fieldset {
+  padding: var(--gap-sm);
+  margin: var(--gap-sm) 0;
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+}
+.sweepPanel .sweepAxis {
+  display: flex;
+  gap: var(--gap-sm);
+  align-items: end;
+  margin-block: var(--gap-sm);
+}
+.sweepAxis label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.sweepAxis textarea {
+  width: 100%;
+  resize: vertical;
+}
+.sweepPanel ol {
+  padding-inline-start: 1.75rem;
+}
+.sweepPanel li {
+  padding-block: var(--gap-sm);
+  border-bottom: 1px solid var(--line);
+}
+.sweepPanel li span,
+.sweepPanel li small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sweepValues div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  padding-block: var(--gap-sm);
+  border-bottom: 1px solid var(--line);
+}
+.sweepValues dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.scientificInputs .cadField.targets-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scientificInputs .targets-field input {
+  width: 100%;
+  min-width: 0;
+}
+.scientificInputs .warning button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}
+.scientificInputs .measured-value {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

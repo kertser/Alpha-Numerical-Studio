@@ -1,3 +1,4 @@
+import { EngineeringDialog } from './EngineeringForm'
 import { useEffect, useRef, useState } from 'react'
 import { SymbolCatalogue } from './Catalogues'
 import { completion, simple } from './completion'
@@ -39,6 +40,9 @@ const reasons: Record<string, string> = {
   stale: 'The project changed. Refresh the model and review your edits.',
   'no-domains': 'No closed domains. Check profiles, inputs and enabled features.',
   overlap: 'A tool cannot also be a base object.',
+  'invalid-thermal-resistance': 'Enter a nonnegative thermal resistance in m²·K/W.',
+  'invalid-electrical-resistance': 'Enter a nonnegative electrical resistance in Ω·m².',
+  'invalid-contact-heat-fraction': 'Enter a heat fraction from 0 to 1.',
 }
 export function feedback(e: unknown) {
   const p = e as { error?: string; details?: Record<string, unknown> }
@@ -85,6 +89,7 @@ export type SymbolRow = { name: string; descr?: string } & { unit?: string; si?:
 type InputProps = {
   id: string
   label: string
+  'aria-describedby'?: string
   value: string
   change: (v: string) => void
   symbols: SymbolRow[]
@@ -97,6 +102,7 @@ type InputProps = {
 export function Expression({
   id,
   label,
+  'aria-describedby': describedBy,
   value,
   change,
   symbols,
@@ -161,6 +167,7 @@ export function Expression({
         autoComplete="off"
         spellCheck={false}
         aria-label={label}
+        aria-describedby={describedBy}
         id={id}
         ref={input}
         value={value}
@@ -421,7 +428,7 @@ export function Parameters({
   }
   const status = message || local || result?.error || problem
   return (
-    <dialog
+    <EngineeringDialog
       ref={dialog}
       className="parameterSheet"
       aria-label="Global parameters"
@@ -700,6 +707,6 @@ export function Parameters({
           </button>
         </div>
       </fieldset>
-    </dialog>
+    </EngineeringDialog>
   )
 }

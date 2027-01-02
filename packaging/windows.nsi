@@ -4,8 +4,8 @@ SetCompressor /SOLID lzma
 Name "Alpha-Numerical Studio"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Alpha-Numerical Studio"
-Icon "${ICON}"
-UninstallIcon "${ICON}"
+!define MUI_ICON "${ICON}"
+!define MUI_UNICON "${ICON}"
 VIProductVersion "${PRODUCT_VERSION}"
 VIAddVersionKey "ProductName" "Alpha-Numerical Studio"
 VIAddVersionKey "FileDescription" "Alpha-Numerical Studio Setup"
@@ -134,6 +134,7 @@ Section "Alpha-Numerical Studio" Main
   !insertmacro CreateOwnedShortcut "${MENU_SHORTCUT}" "${MENU_PROOF}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Alpha-Numerical Studio"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\app\AlphaNumericalStudio.exe,0"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1

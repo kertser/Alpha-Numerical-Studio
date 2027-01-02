@@ -290,29 +290,51 @@ def load_ray_file(filename, unit=1.0):
             position, direction, power = (np.asarray(z[k], float) for k in ("position", "direction", "power"))
             wavelength = np.asarray(z["wavelength_nm"], float) if "wavelength_nm" in z else None
     else:
-        rows = []
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            parts = line.replace(",", " ").replace(";", " ").split()
-            try:
-                values = [float(v) for v in parts]
-            except ValueError:
-                continue
-            if values:
-                rows.append(values)
-        widths = {len(r) for r in rows}
-        if not rows or len(widths) != 1 or widths.pop() not in (7, 8):
-            raise ValueError(f"{path.name}: ray rows need 7 or 8 numeric columns "
-                             "(x y z dx dy dz power [wavelength_nm]).")
-        a = np.array(rows)
-        position, direction, power = a[:, :3], a[:, 3:6], a[:, 6]
-        wavelength = a[:, 7] if a.shape[1] == 8 else None
+        return parse_ray_text(path.read_text(encoding="utf-8", errors="replace"), unit, name=path.name)
+    return _ray_arrays(position, direction, power, wavelength, unit, path.name)
+
+
+def nearest_ray_bands(wavelength, lines):
+    """Assign exact-line rays within the original half-nanometre window."""
+    w = np.asarray(lines, dtype=float)
+    wavelength = np.asarray(wavelength, dtype=float)
+    nearest = np.abs(wavelength[:, None] - w[None]).argmin(axis=1)
+    return np.where(np.abs(wavelength - w[nearest]) <= 0.5, nearest, -1)
+
+
+def parse_ray_text(text, unit=1.0, *, name="Ray table", strict=False):
+    """The interactive importer refuses malformed rows instead of dropping ray power."""
+    rows = []
+    for number, line in enumerate(text.splitlines(), 1):
+        parts = line.replace(",", " ").replace(";", " ").split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        try:
+            values = [float(v) for v in parts]
+        except ValueError:
+            if strict and (rows or [k.lower() for k in parts] not in (
+                "x y z dx dy dz power".split(), "x y z dx dy dz power wavelength_nm".split())):
+                raise ValueError(f"Invalid numeric ray data on line {number}.") from None
+            continue
+        rows.append(values)
+    widths = {len(r) for r in rows}
+    if not rows or len(widths) != 1 or widths.pop() not in (7, 8):
+        raise ValueError(f"{name}: ray rows need 7 or 8 numeric columns "
+                         "(x y z dx dy dz power [wavelength_nm]).")
+    a = np.array(rows)
+    if strict and (not np.isfinite(a).all() or np.max(abs(a)) > 1e12):
+        raise ValueError("Nonfinite or out-of-range ray data.")
+    return _ray_arrays(a[:, :3], a[:, 3:6], a[:, 6], a[:, 7] if a.shape[1] == 8 else None, unit, name)
+
+
+def _ray_arrays(position, direction, power, wavelength, unit, name):
     if position.ndim != 2 or position.shape[1] != 3 or direction.shape != position.shape or \
             power.shape != (len(position),) or (wavelength is not None and wavelength.shape != power.shape):
-        raise ValueError(f"{path.name}: inconsistent ray array shapes.")
+        raise ValueError(f"{name}: inconsistent ray array shapes.")
     _finite(position, "ray positions"), _finite(direction, "ray directions"), _finite(power, "ray powers", 0)
     norm = np.linalg.norm(direction, axis=1)
     if not len(power) or np.any(norm == 0) or power.sum() <= 0:
-        raise ValueError(f"{path.name}: rays need nonzero directions and positive total power.")
+        raise ValueError(f"{name}: rays need nonzero directions and positive total power.")
     if wavelength is not None:
         _finite(wavelength, "ray wavelengths", 0)
     return position * float(unit), direction / norm[:, None], power, wavelength
@@ -458,6 +480,23 @@ class OpticalMesh:
     Optical resolution is independent of the CFD mesh. Faceted normals are exact for this
     discrete geometry, not for its source CAD; curved optics require geometric convergence.
     """
+    def face_normals(self):
+        """Point from the lowest to highest adjacent cell, or out of the mesh."""
+        cells, sides = np.nonzero(self.face_ids >= 0)
+        faces = self.face_ids[cells, sides]
+        _, first = np.unique(faces, return_index=True)
+        return self.planes[cells[first], sides[first], :3]
+
+    def crossing_sign(self, axis, mask):
+        axis = _finite(axis, "detector axis")
+        if axis.shape != (3,) or not np.any(axis):
+            raise ValueError("Directional detectors need a nonzero reference axis.")
+        axis = axis / np.abs(axis).max()
+        component = self.face_normals() @ (axis / np.linalg.norm(axis))
+        if np.any(np.abs(component[mask]) < 1e-12):
+            raise ValueError("The reference axis must cross every selected detector face.")
+        return np.sign(component)
+
     def __init__(self, points, tetrahedra, domains=None, boundary_faces=None, boundary_labels=None):
         import pyvista as pv
         import vtk
@@ -638,6 +677,10 @@ def ambient_grid(mesh, faces_per_voxel=4, max_axis=128):
 
 PATH_TYPES = ("transmitted", "specular", "Lambertian", "ABg reflected", "ABg transmitted", "volume scatter",
               "escaped", "entered", "absorbed")
+RAY_EVENTS = ("Launch", "Mesh cell crossing", "Refraction", "Mirror reflection", "Fresnel reflection",
+              "Total internal reflection", "Diffuse reflection", "Coating reflection", "ABg reflection",
+              "ABg transmission", "Volume scattering", "Entry from exterior", "Exit into exterior",
+              "Surface absorption", "Volume extinction", "Escape", "Numerical loss", "Interface transmission")
 
 
 def describe_path(codes, labels=None, domains=None):
@@ -837,8 +880,7 @@ class Case:
                     for i in range(len(w)):
                         band[(wavelength >= w[i] - widths[i] / 2) & (wavelength < w[i] + widths[i] / 2)] = i
                 else:
-                    nearest = np.abs(wavelength[:, None] - w[None]).argmin(axis=1)
-                    band = np.where(np.abs(wavelength - w[nearest]) <= 0.5, nearest, -1)
+                    band = nearest_ray_bands(wavelength, w)
                 if np.any(band < 0):
                     raise ValueError(f"{source.name}: {np.count_nonzero(band < 0)} rays lie outside every spectral "
                                      "band; add the bands or remove the rays (none are silently dropped).")
@@ -883,7 +925,7 @@ class Case:
         active = (int(np.count_nonzero(self.active_bands())) if self.metadata.get("allow_dark_bands")
                   else len(self.wavelengths_nm))
         return {"working_memory_bytes": int(tally*2 + wave + properties + geometry*2
-                                             + s.histories*(s.max_events+1)*64),
+                                             + s.histories*(s.max_events+1)*optical_native.HISTORY_COLUMNS*16),
                 "illuminated_bands": active,
                 "launched_packets": s.packets * active,
                 "maximum_events": s.packets * active * s.max_events}
@@ -1001,6 +1043,10 @@ def _launch(case, band, batch):
 
 
 
+class NoCompleteBatch(ValueError):
+    """Cancellation before a statistically usable optical result exists."""
+
+
 @protect_simulation
 def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None,
           preparation=lambda message: None):
@@ -1015,6 +1061,7 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
     s, m = case.settings, case.mesh
     ambient = ambient_grid(m) if s.ambient else None
     records, surface_records, balances, event_records, histories, grid_records = [], [], [], [], [], []
+    history_info = []
     paths = _PathTally(s.batches, len(case.wavelengths_nm), s.path_depth) if s.path_depth else None
     complete = 0
     active = case.active_bands()
@@ -1051,7 +1098,8 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
             balance_w.append(eb)
             events_w.append(events)
             if count:
-                histories.extend(hist)
+                histories.extend(hist[..., :4])
+                history_info.extend(hist[..., 4:])
         records.extend(np.stack(scores_w, axis=1))
         grid_records.extend(np.stack(grids_w, axis=1))
         surface_records.extend(np.stack(faces_w, axis=1))
@@ -1060,7 +1108,7 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
         complete += len(batches)
         progress(complete, s.batches)
     if not complete:
-        raise ValueError("Optical calculation cancelled before any complete batch; no field was produced.")
+        raise NoCompleteBatch("Optical calculation cancelled before any complete batch; no field was produced.")
     metadata = {"schema": 1, "case": case.description(), "case_sha256": case.digest(),
                 "completed_batches": complete, "requested_batches": s.batches,
                 "display_ray_band": display_band, "active_bands": active.tolist(), "cancelled": complete != s.batches, "seconds": time.perf_counter() - started,
@@ -1071,10 +1119,13 @@ def solve(case: Case, *, cancel=lambda: False, progress=lambda done, total: None
                           "flux": "W/m^2", "wavelength": "nm", "coordinates": "m"},
                 "representation": "piecewise-constant volume averages; not pointwise radiance",
                 "uncertainty": "standard error of independent batches; excludes geometry/discretization error"}
+    if history_info:
+        metadata["ray_event_schema"] = 1
     from .solver_runtime import optical_environment
     metadata["computational_environment"] = optical_environment()
     result = OpticalResult(m, np.array(records), np.array(surface_records), np.array(balances),
-                           np.array(event_records), metadata, np.array(histories), np.array(grid_records))
+                           np.array(event_records), metadata, np.array(histories), np.array(grid_records),
+                           np.array(history_info) if history_info else None)
     if paths is not None:
         result.path_codes, result.path_power, result.path_rays = paths.arrays(complete)
     result.validate_physical()
@@ -1137,13 +1188,14 @@ def _load_mesh(z):
 
 
 class OpticalResult:
-    def __init__(self, mesh, scores, surfaces, balances, events, metadata, histories, grid_scores=None):
+    def __init__(self, mesh, scores, surfaces, balances, events, metadata, histories, grid_scores=None, history_info=None):
         self.mesh, self.scores, self.surfaces = mesh, scores, surfaces
         self.balances, self.events, self.metadata, self.histories = balances, events, metadata, histories
         self.grid_scores = grid_scores
+        self.history_info = history_info
         self.path_codes = self.path_power = self.path_rays = None
 
-    def paths(self, top=20, band=None, labels=None, domains=None):
+    def paths(self, top=20, band=None, labels=None, domains=None, *, offset=0, positive=False):
         """Path sorting: distinct event sequences ranked by the power they deliver at their END (escape from the
         model/ambient, or complete absorption at a surface). Partial surface absorption along a path and volume
         absorption are not attributed to paths; use detectors and the energy balance for those."""
@@ -1156,13 +1208,16 @@ class OpticalResult:
         emitted = self.energy_balance()["emitted_W"] if band is None else float(
             self.balances[:, band, 0].mean())
         rows = []
-        for i in np.argsort(-mean, kind="stable")[:top]:
+        order = np.argsort(-mean, kind="stable")
+        if positive:
+            order = order[mean[order] > 0]
+        for rank, i in enumerate(order[offset:offset+top], start=offset+1):
             count = int(self.path_codes[i, -1])
             codes = self.path_codes[i, :max(0, min(count, self.path_codes.shape[1] - 1))]
             description = ("(all remaining paths)" if count < 0 else describe_path(codes, labels, domains)
                            + (" -> ... (truncated)" if count > self.path_codes.shape[1] - 1 else ""))
             ending = "" if count <= 0 else PATH_TYPES[int(codes[-1]) % 16] if len(codes) else ""
-            rows.append({"rank": len(rows) + 1, "path": description, "power_W": float(mean[i]),
+            rows.append({"rank": rank, "path": description, "power_W": float(mean[i]),
                          "standard_error_W": float(se[i]), "fraction_of_emitted": float(mean[i] / emitted)
                          if emitted else float("nan"), "rays": int(rays[i]), "events": count, "ends": ending,
                          "codes": codes.tolist()})
@@ -1335,7 +1390,7 @@ class OpticalResult:
                 "transport_resolved": valid and unresolved <= 1e-8,
                 "unresolved_power_fraction": unresolved,
                 "uncertainty_available": len(self.scores) >= 4,
-                "zero_tally_cells": int(np.count_nonzero(self.values() == 0)),
+                "zero_tally_cells": int(np.count_nonzero(~np.any(self.scores[..., 0], axis=(0, 1)))),
                 "statistical_convergence": "Assess requested observables and their standard errors",
                 "spatial_convergence": "Not established by a single calculation",
                 "energy": energy, "events": self.events.sum(axis=(0, 1)).tolist()}
@@ -1355,15 +1410,8 @@ class OpticalResult:
             raise ValueError("Optical field requested outside its valid spatial domain.")
         return self.values(quantity, band)[cells]
 
-    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None):
-        """Non-perturbing surface tally, W.
-
-        measurement: "escaped" (power transmitted out of the model, default), "incident" (two-sided arrivals,
-        repeat visits included), "entered" (power transmitted into the model from the ambient), or with a reference ``axis``: "forward"/"backward" (power transmitted
-        across the faces along/against the axis) and "net" (forward - backward). Response is a
-        dimensionless per-band efficiency (or A/W for photocurrent, explicitly labelled by caller).
-        """
-        measurement = measurement or ("escaped" if escaped_only else "incident")
+    def detector_faces(self, labels, response, measurement, axis):
+        """Original detector face IDs and oriented power samples before response weighting."""
         mask = np.isin(self.mesh.face_labels, labels)
         if not mask.any() or not set(labels).issubset(set(self.mesh.face_labels)):
             raise ValueError("Detector refers to absent boundary labels.")
@@ -1373,29 +1421,43 @@ class OpticalResult:
         if measurement in ("escaped", "incident", "entered"):
             if measurement == "entered" and self.surfaces.shape[-1] < 6:
                 raise ValueError("This result has no ambient re-entry tallies; recompute it.")
-            per_face = self.surfaces[:, :, :, {"escaped": 2, "incident": 0, "entered": 5}[measurement]]
+            per_face = self.surfaces[..., {"escaped": 2, "incident": 0, "entered": 5}[measurement]][..., mask]
         elif measurement in ("forward", "backward", "net"):
             if self.surfaces.shape[-1] < 5:
                 raise ValueError("This result has no directional surface tallies; recompute it.")
-            a = _finite(axis, "detector axis")
-            if a.shape != (3,) or not np.linalg.norm(a):
-                raise ValueError("Directional detectors need a nonzero reference axis.")
-            sign = np.sign(self.face_normals() @ a)
-            exterior = np.zeros(len(self.mesh.faces), bool)
-            exterior[self.mesh.face_ids[self.mesh.neighbours < 0]] = True
-            low_high, high_low = self.surfaces[..., 3], self.surfaces[..., 4]
+            sign = self.mesh.crossing_sign(axis, mask)[mask]
+            exterior = np.isin(np.flatnonzero(mask), self.mesh.face_ids[self.mesh.neighbours < 0])
+            low_high, high_low = self.surfaces[..., 3][..., mask], self.surfaces[..., 4][..., mask]
             # Exterior faces: escape leaves along the owner's outward normal; ambient re-entry comes back.
-            low_high = np.where(exterior, self.surfaces[..., 2], low_high)
+            low_high = np.where(exterior, self.surfaces[..., 2][..., mask], low_high)
             if self.surfaces.shape[-1] > 5:
-                high_low = np.where(exterior, self.surfaces[..., 5], high_low)
+                high_low = np.where(exterior, self.surfaces[..., 5][..., mask], high_low)
             forward = np.where(sign > 0, low_high, high_low)
             backward = np.where(sign > 0, high_low, low_high)
             per_face = {"forward": forward, "backward": backward, "net": forward-backward}[measurement]
         else:
             raise ValueError(f"Unknown detector measurement: {measurement}")
-        batch = (per_face[:, :, mask].sum(axis=2) * r).sum(axis=1)
+        return np.flatnonzero(mask), per_face, r
+
+    def detector(self, labels, response=None, escaped_only=True, measurement=None, axis=None, *, spectrum=False):
+        """Surface tally of incident, escaped, entering or directional power.
+
+        Directional measurements use the reference axis for forward, backward
+        and net transmission. Response is dimensionless per band, or A/W for
+        photocurrent when the caller explicitly uses that unit.
+        """
+        measurement = measurement or ("escaped" if escaped_only else "incident")
+        faces, per_face, r = self.detector_faces(labels, response, measurement, axis)
+        resolved = per_face.sum(axis=2) * r
+        if spectrum:
+            # Keep the batch dimension until after the band reduction. A
+            # broadband error must include correlations between wavelengths.
+            return {"band_W": resolved.mean(axis=0).tolist(),
+                    "band_se_W": (resolved.std(axis=0, ddof=1) / np.sqrt(len(resolved))).tolist()
+                    if len(resolved) > 1 else [None] * len(r)}
+        batch = resolved.sum(axis=1)
         return {"power": float(batch.mean()), "standard_error": float(batch.std(ddof=1)/np.sqrt(len(batch)))
-                if len(batch) > 1 else None, "area_m2": float(self.mesh.face_areas[mask].sum()),
+                if len(batch) > 1 else None, "area_m2": float(self.mesh.face_areas[faces].sum()),
                 "measurement": {"escaped": "escaped power", "incident": "two-sided incident crossings",
                                 "entered": "power entering from the ambient",
                                 "forward": "transmitted along axis", "backward": "transmitted against axis",
@@ -1404,10 +1466,7 @@ class OpticalResult:
     def face_normals(self):
         """Unit normal of every face, pointing out of its lowest-index adjacent cell (the kernel's
         "lower->higher" transmission direction; outward for exterior faces)."""
-        cells, sides = np.nonzero(self.mesh.face_ids >= 0)
-        faces = self.mesh.face_ids[cells, sides]
-        _, first = np.unique(faces, return_index=True)
-        return self.mesh.planes[cells[first], sides[first], :3]
+        return self.mesh.face_normals()
 
     def surface_mesh(self, band=None):
         """Labelled and exterior face tallies; internal irradiance counts BOTH incident sides."""
@@ -1432,42 +1491,72 @@ class OpticalResult:
                                              "power transmitted from the lower- to the higher-numbered cell and back."]
         return poly
 
+    def ray_samples(self, index):
+        saved = self.histories[index]
+        present = np.isfinite(saved[:, 0])
+        points = saved[present]
+        if self.history_info is None:
+            return points, None
+        if (self.metadata.get("ray_event_schema") != 1 or self.history_info.shape != (*self.histories.shape[:2], 3)):
+            raise ValueError("Unsupported ray event data.")
+        info = self.history_info[index, present]
+        length, event, entity = info.T
+        if (not len(info) or not np.isfinite(info).all() or length[0] != 0 or np.any(np.diff(length) < 0)
+                or event[0] != 0 or np.any(event < 0) or np.any(event >= len(RAY_EVENTS))
+                or np.any(event != np.floor(event)) or np.any((entity < -1) | (entity > 2**53 - 1))
+                or np.any(entity != np.floor(entity))):
+            raise ValueError("Inconsistent ray event history.")
+        return points, info
+
     def ray_polydata(self):
         """Selected first-band histories only; statistical estimators never depend on stored histories."""
         import pyvista as pv
         points, lines, ids, power, offset = [], [], [], [], 0
-        for i, history in enumerate(self.histories):
-            h = history[np.isfinite(history[:, 0])]
+        events = []
+        for i in range(len(self.histories)):
+            h, info = self.ray_samples(i)
             if len(h) < 2:
                 continue
             points.extend(h[:, :3])
             lines.extend([len(h), *range(offset, offset+len(h))])
             ids.extend([i]*len(h))
             power.extend(h[:, 3])
+            if info is not None:
+                events.extend(info)
             offset += len(h)
         if not points:
             raise ValueError("No photon histories were stored; request histories and recompute.")
         poly = pv.PolyData(np.array(points), lines=np.array(lines))
         poly.point_data["photon_id"] = np.array(ids)
         poly.point_data["batch_packet_power_W"] = np.array(power)
+        if events:
+            length, kind, entity = np.array(events).T
+            poly.point_data["optical_path_m"] = length
+            poly.point_data["ray_event"] = kind.astype(np.int32)
+            poly.point_data["ray_event_entity"] = entity.astype(np.int64)
+            poly.field_data["ray_event_labels"] = list(RAY_EVENTS)
         poly.field_data["wavelength_nm"] = [self.wavelengths_nm[self.metadata.get("display_ray_band", 0)]]
         return poly
 
     def save(self, filename):
         paths = {} if self.path_codes is None else {"path_codes": self.path_codes, "path_power": self.path_power,
                                                      "path_rays": self.path_rays}
+        if self.history_info is not None:
+            paths["history_info"] = self.history_info
         _save_arrays(filename, self.mesh, self.metadata, scores=self.scores, surfaces=self.surfaces,
                      balances=self.balances, events=self.events, histories=self.histories,
                      grid_scores=self.grid_scores if self.grid_scores is not None else np.empty(0), **paths)
 
     @classmethod
-    def load(cls, filename):
+    def load(cls, filename, *, load_mesh=True):
+        """Omit tetrahedral reconstruction only for mesh-independent tally queries."""
         with np.load(filename, allow_pickle=False) as z:
             meta = json.loads(str(z["metadata"]))
             if meta["schema"] != 1:
                 raise ValueError("Unsupported optical result schema.")
-            result = cls(_load_mesh(z), z["scores"], z["surfaces"], z["balances"], z["events"], meta,
-                         z["histories"], z["grid_scores"] if "grid_scores" in z else None)
+            result = cls(_load_mesh(z) if load_mesh else None, z["scores"], z["surfaces"], z["balances"], z["events"], meta,
+                         z["histories"], z["grid_scores"] if "grid_scores" in z else None,
+                         z["history_info"] if "history_info" in z else None)
             if "path_codes" in z:
                 result.path_codes, result.path_power, result.path_rays = (z["path_codes"], z["path_power"],
                                                                           z["path_rays"])

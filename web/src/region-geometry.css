@@ -1,0 +1,31 @@
+.region-geometry {
+  display: grid;
+  gap: var(--gap-sm);
+  padding: var(--gap);
+  border: 1px solid var(--line);
+  margin-block: var(--gap);
+  overflow-wrap: anywhere;
+}
+.region-geometry .engineering-actions {
+  margin: 0;
+}
+.region-geometry strong {
+  margin-inline-end: auto;
+}
+.region-geometry svg {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  background: var(--light);
+}
+.region-geometry button[aria-pressed=true] {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.emitter-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

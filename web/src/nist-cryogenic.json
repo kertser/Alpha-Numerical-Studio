@@ -1,0 +1,584 @@
+[
+  {
+    "id": "al-5083-o",
+    "name": "Aluminium 5083-O",
+    "category": "Metals / Aluminium 5xxx",
+    "aliases": [
+      "UNS A95083",
+      "Aluminum 5083-O"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/5083%20Aluminum/5083Aluminum_rev.htm",
+    "sha256": "6d01dd84c9a83f373e73ee14cc48ef8c3e5e452f990f3c094264fee5232854b8",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -0.90933,
+          5.751,
+          -11.112,
+          13.612,
+          -9.3977,
+          3.6873,
+          -0.77295,
+          0.067336,
+          0.0
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          1.0,
+          300.0
+        ],
+        "error": 1.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          46.6467,
+          -314.292,
+          866.662,
+          -1298.3,
+          1162.27,
+          -637.795,
+          210.351,
+          -38.3094,
+          2.96344
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 5.0
+      }
+    ]
+  },
+  {
+    "id": "al-6061-t6",
+    "name": "Aluminium 6061-T6",
+    "category": "Metals / Aluminium 6xxx",
+    "aliases": [
+      "UNS A96061",
+      "Aluminum 6061-T6"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/6061%20Aluminum/6061_T6Aluminum_rev.htm",
+    "sha256": "7a064a64e414a35bef14b1ba754ab78ebdd991d4e4025d92450c85197e330e7c",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          0.07918,
+          1.0957,
+          -0.07277,
+          0.08084,
+          0.02803,
+          -0.09464,
+          0.04179,
+          -0.00571,
+          0.0
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          1.0,
+          300.0
+        ],
+        "error": 0.5
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          46.6467,
+          -314.292,
+          866.662,
+          -1298.3,
+          1162.27,
+          -637.795,
+          210.351,
+          -38.3094,
+          2.96344
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 5.0
+      }
+    ]
+  },
+  {
+    "id": "al-6063-t5",
+    "name": "Aluminium 6063-T5",
+    "category": "Metals / Aluminium 6xxx",
+    "aliases": [
+      "UNS A96063",
+      "Aluminum 6063-T5"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/6063_T5%20Alulminum/6063-T5Aluminum_rev.htm",
+    "sha256": "38da89c5bebb4fd9757ec2396ad1ba4b00da81cde8e45ed8358229e2eaf91834",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          22.401433,
+          -141.13433,
+          394.95461,
+          -601.15377,
+          547.83202,
+          -305.99691,
+          102.38656,
+          -18.810237,
+          1.4576882
+        ],
+        "measured": [
+          4.0,
+          296.0
+        ],
+        "equation": [
+          4.0,
+          295.0
+        ],
+        "error": 2.0
+      }
+    ]
+  },
+  {
+    "id": "ss-304",
+    "name": "Stainless steel 304",
+    "category": "Metals / Stainless steel",
+    "aliases": [
+      "UNS S30400",
+      "AISI 304"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/304Stainless/304Stainless_rev.htm",
+    "sha256": "b14478eb6cc27317575f4aada392dbab4287a59e6f9e578c25e8bbd96a1c0e5c",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -1.4087,
+          1.3982,
+          0.2543,
+          -0.626,
+          0.2334,
+          0.4256,
+          -0.4658,
+          0.165,
+          -0.0199
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          1.0,
+          300.0
+        ],
+        "error": 2.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          22.0061,
+          -127.5528,
+          303.647,
+          -381.0098,
+          274.0328,
+          -112.9212,
+          24.7593,
+          -2.239153,
+          0.0
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 5.0
+      }
+    ]
+  },
+  {
+    "id": "ss-304l",
+    "name": "Stainless steel 304L",
+    "category": "Metals / Stainless steel",
+    "aliases": [
+      "UNS S30403",
+      "AISI 304L"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/304LStainless/304LStainless_rev.htm",
+    "sha256": "699ae22d758dc0c4d2ae7afda4189b81d507cb1896a76b3bd984f648a5be10dd",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -1.4087,
+          1.3982,
+          0.2543,
+          -0.626,
+          0.2334,
+          0.4256,
+          -0.4658,
+          0.165,
+          -0.0199
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          1.0,
+          300.0
+        ],
+        "error": 2.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          -351.51,
+          3123.695,
+          -12017.28,
+          26143.99,
+          -35176.33,
+          29981.75,
+          -15812.78,
+          4719.64,
+          -610.515
+        ],
+        "measured": [
+          4.0,
+          20.0
+        ],
+        "equation": [
+          4.0,
+          23.0
+        ],
+        "error": 1.0
+      }
+    ]
+  },
+  {
+    "id": "ss-316",
+    "name": "Stainless steel 316",
+    "category": "Metals / Stainless steel",
+    "aliases": [
+      "UNS S31600",
+      "AISI 316"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/316Stainless/316Stainless_rev.htm",
+    "sha256": "c88fe472bcd1264ded631b5574c46e12bfdda1349e7ed1782eb79575d2485a5e",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -1.4087,
+          1.3982,
+          0.2543,
+          -0.626,
+          0.2334,
+          0.4256,
+          -0.4658,
+          0.165,
+          -0.0199
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          1.0,
+          300.0
+        ],
+        "error": 2.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat 1",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          12.2486,
+          -80.6422,
+          218.743,
+          -308.854,
+          239.5296,
+          -89.9982,
+          3.15315,
+          8.44996,
+          -1.91368
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          50.0
+        ],
+        "error": 2.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat 2",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          -1879.464,
+          3643.198,
+          76.70125,
+          -6176.028,
+          7437.6247,
+          -4305.7217,
+          1382.4627,
+          -237.22704,
+          17.05262
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          50.0,
+          300.0
+        ],
+        "error": 2.0
+      },
+      {
+        "key": "E",
+        "label": "Young’s modulus · low temperature",
+        "unit": "GPa",
+        "coefficients": [
+          208.4729,
+          -0.1358965,
+          0.008368629,
+          -0.00013817,
+          6.83193e-07
+        ],
+        "measured": [
+          5,
+          60
+        ],
+        "equation": [
+          8,
+          50
+        ],
+        "error": 1,
+        "law": "polynomial"
+      },
+      {
+        "key": "E",
+        "label": "Young’s modulus · high temperature",
+        "unit": "GPa",
+        "coefficients": [
+          207.9488,
+          0.07394241,
+          -0.00096272,
+          2.84556e-06,
+          -3.2408e-09
+        ],
+        "measured": [
+          48,
+          294
+        ],
+        "equation": [
+          50,
+          294
+        ],
+        "error": 1,
+        "law": "polynomial"
+      },
+      {
+        "key": "strain293",
+        "label": "Relative expansion from 293 K",
+        "unit": "m/m",
+        "coefficients": [
+          -295.54,
+          -0.39811,
+          0.0092683,
+          -2.0261e-05,
+          1.7127e-08
+        ],
+        "measured": [
+          4,
+          300
+        ],
+        "equation": [
+          4,
+          300
+        ],
+        "error": 5,
+        "law": "relative-expansion"
+      }
+    ]
+  },
+  {
+    "id": "inconel-718",
+    "name": "Inconel 718",
+    "category": "Metals / Nickel alloys",
+    "aliases": [
+      "UNS N07718",
+      "Alloy 718"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/Iconel%20718/Inconel718_rev.htm",
+    "sha256": "99f40a454edb6583da39265dfd0683553d74ace5b323e826f90afa770ae460e0",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -8.28921,
+          39.447,
+          -83.4353,
+          98.169,
+          -67.2088,
+          26.7082,
+          -5.7205,
+          0.51115,
+          0.0
+        ],
+        "measured": [
+          6.0,
+          275.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 2.0
+      }
+    ]
+  },
+  {
+    "id": "ti-6al-4v",
+    "name": "Ti-6Al-4V",
+    "category": "Metals / Titanium alloys",
+    "aliases": [
+      "UNS R56400"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/Ti6Al4V/Ti6Al4V_rev.htm",
+    "sha256": "4b772d99d8327f684d2d6b8d41ff4bf9aa1ee048053e2d732a846d9efec25651",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          -5107.8774,
+          19240.422,
+          -30789.064,
+          27134.756,
+          -14226.379,
+          4438.2154,
+          -763.07767,
+          55.796592,
+          0.0
+        ],
+        "measured": [
+          23.0,
+          300.0
+        ],
+        "equation": [
+          20.0,
+          300.0
+        ],
+        "error": 2.0
+      }
+    ]
+  },
+  {
+    "id": "ptfe",
+    "name": "PTFE",
+    "category": "Polymers / Fluoropolymers",
+    "aliases": [
+      "Teflon",
+      "Polytetrafluoroethylene"
+    ],
+    "url": "https://trc.nist.gov/cryogenics/materials/Teflon/Teflon_rev.htm",
+    "sha256": "76084be6c993465f311b72c8d4aff567627a7862b09f559f7a3217dad7cfef30",
+    "fits": [
+      {
+        "key": "k",
+        "label": "Thermal Conductivity",
+        "unit": "W/(m·K)",
+        "coefficients": [
+          2.738,
+          -30.677,
+          89.43,
+          -136.99,
+          124.69,
+          -69.556,
+          23.32,
+          -4.3135,
+          0.33829
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 5.0
+      },
+      {
+        "key": "Cp",
+        "label": "Specific Heat",
+        "unit": "J/(kg·K)",
+        "coefficients": [
+          31.88256,
+          -166.51949,
+          352.01879,
+          -393.44232,
+          259.98072,
+          -104.61429,
+          24.99276,
+          -3.20792,
+          0.16503
+        ],
+        "measured": [
+          4.0,
+          300.0
+        ],
+        "equation": [
+          4.0,
+          300.0
+        ],
+        "error": 1.5
+      }
+    ]
+  }
+]

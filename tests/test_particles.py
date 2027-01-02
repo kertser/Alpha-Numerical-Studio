@@ -206,6 +206,24 @@ def test_3d_uniform_and_motion_sampling():
     assert len(r.positions_at(2)[0]) == 0
 
 
+def test_signed_arc_length_separates_snapshot_speed_from_distance():
+    grid = pv.ImageData(dimensions=(6, 6, 6), spacing=(0.2, 0.2, 0.2)).cast_to_unstructured_grid()
+    velocity = np.column_stack((2 + 3 * grid.points[:, 0], np.zeros((grid.n_points, 2))))
+    field = MeshField(grid, lambda i: velocity)
+    seed = Release([[.35, .5, .5]])
+    settings = TrackingSettings(max_time=.4, max_step=.075)
+    forward = trace(field, seed, settings, arc_direction=1).trajectories[0]
+    backward = trace(field, seed, settings, arc_direction=-1).trajectories[0]
+    assert forward.status == "max_time" and backward.status == "open_boundary"
+    for arm, sign, length in ((forward, 1, .4), (backward, -1, .35)):
+        assert arm.path_length[-1] == pytest.approx(length, abs=1e-8)
+        np.testing.assert_allclose(arm.position[:, 0], .35 + sign * arm.path_length, atol=1e-8)
+        np.testing.assert_allclose(arm.velocity[:, 0], 2 + 3 * arm.position[:, 0], atol=1e-7)
+        np.testing.assert_allclose(arm.position[:, 1:], .5, atol=1e-9)
+    with pytest.raises(ValueError, match="frozen passive"):
+        trace(MeshField(grid, lambda i: velocity, times=(0., .1)), seed, settings, arc_direction=1)
+
+
 def test_3d_flux_release_and_quadratic_tetrahedron():
     grid = pv.ImageData(dimensions=(3, 3, 3), spacing=(0.5, 0.5, 0.5)).cast_to_unstructured_grid()
     load = lambda i: np.tile([1, 0, 0], (grid.n_points, 1))
@@ -408,3 +426,81 @@ def test_parquet_without_pyarrow_is_a_clear_error(tmp_path, monkeypatch):
     monkeypatch.setattr(builtins, "__import__", no_pyarrow)
     with pytest.raises(ValueError, match="pyarrow"):
         _small_result().export_parquet(tmp_path / "s.parquet")
+
+
+def test_inertial_relaxation_and_wall():
+    tau = .2
+    f = field2d(scalar=lambda x, t: np.full(len(x), 7.0))
+    settings = TrackingSettings(max_time=2, max_step=.2, relaxation_s=tau, initial_slip_m_s=(-1., 1., 0.),
+                                rtol=1e-7, atol=1e-10, outlets=(2,), walls=(3,))
+    outlet, wall = trace(f, Release([[.1, .25], [.1, .9]]), settings).trajectories
+    assert outlet.status == "outlet" and outlet.boundary == 2
+    assert wall.status == "wall" and wall.boundary == 3
+    assert wall.residence_time == pytest.approx(tau * np.log(2), abs=1e-7)
+    for p in (outlet, wall):
+        t = p.time
+        decay = np.exp(-t / tau)
+        np.testing.assert_allclose(p.velocity[:, 0], 1 - decay, atol=2e-7)
+        np.testing.assert_allclose(p.velocity[:, 1], decay, atol=2e-7)
+        np.testing.assert_allclose(p.position[:, 0], .1 + t - tau * (1 - decay), atol=2e-7)
+        np.testing.assert_allclose(p.position[:, 1], p.position[0, 1] + tau * (1 - decay), atol=2e-7)
+        np.testing.assert_allclose(p.integrals["exposure"], 7 * t, atol=1e-8)
+
+
+def test_inertial_unsteady_and_still_fluid():
+    for acceleration in (0., 1.):
+        field = field2d(velocity=lambda x, t: np.tile([acceleration * t, 0., 0.], (len(x), 1)),
+                        times=[0., .25, .5] if acceleration else None)
+        settings = TrackingSettings(max_time=.5, max_step=.25, relaxation_s=.1,
+                                    initial_slip_m_s=(.4, 0., 0.), rtol=1e-7, atol=1e-10)
+        p, = trace(field, Release([[.1, .2]]), settings).trajectories
+        assert p.status == ("end_of_data" if acceleration else "max_time")
+        t = p.time
+        expected = acceleration * (t - .1) + (.4 + .1 * acceleration) * np.exp(-t / .1)
+        np.testing.assert_allclose(p.velocity[:, 0], expected, atol=2e-7)
+        np.testing.assert_allclose(p.path_length, p.position[:, 0] - .1, atol=1e-9)
+
+
+def test_inertial_settling_from_rest():
+    field = field2d(velocity=lambda x, t: np.zeros((len(x), 3)))
+    settings = TrackingSettings(max_time=1., max_step=.05, relaxation_s=.1, acceleration_m_s2=(0., -2., 0.),
+                                rtol=1e-7, atol=1e-10)
+    p, = trace(field, Release([[.2, .6]]), settings).trajectories
+    assert p.status == "max_time"
+    transient = 1 - np.exp(-p.time/.1)
+    np.testing.assert_allclose(p.velocity[:,1], -.2*transient, atol=2e-7)
+    np.testing.assert_allclose(p.position[:,1], .6-.2*(p.time-.1*transient), atol=2e-7)
+    settings.acceleration_m_s2 = (0., 0., 1.)
+    with pytest.raises(ValueError, match="out-of-plane"):
+        trace(field, Release([[.2, .6]]), settings)
+    settings.relaxation_s = None
+    with pytest.raises(ValueError, match="requires inertial"):
+        settings.validate()
+
+
+def test_inertial_specular_wall_rebound(tmp_path):
+    tau, restitution = .2, .5
+    field = field2d(scalar=lambda x, t: np.full(len(x), 7.0))
+    settings = TrackingSettings(max_time=2., max_step=.05, relaxation_s=tau, initial_slip_m_s=(-1., 1., 0.),
+                                wall_restitution=restitution, rtol=1e-7, atol=1e-10, outlets=(2,), walls=(3,))
+    result = trace(field, Release([[.1, .9]]), settings)
+    particle, = result.trajectories
+    assert particle.status == "outlet" and particle.boundary == 2, particle.summary()
+    impact, = particle.wall_rebounds
+    time = tau*np.log(2)
+    assert impact["time_s"] == pytest.approx(time, abs=2e-7)
+    assert impact["boundary"] == 3
+    np.testing.assert_allclose(impact["normal"], [0., 1., 0.], atol=1e-12)
+    np.testing.assert_allclose(impact["incident_m_s"], [.5, .5, 0.], atol=2e-7)
+    np.testing.assert_allclose(impact["reflected_m_s"], [.5, -.25, 0.], atol=2e-7)
+    after = np.arange(len(particle.time)) >= impact["sample"]
+    np.testing.assert_allclose(particle.velocity[:, 0], 1-np.exp(-particle.time/tau), atol=2e-7)
+    np.testing.assert_allclose(particle.velocity[after, 1], -.25*np.exp(-(particle.time[after]-time)/tau), atol=2e-7)
+    np.testing.assert_allclose(particle.position[after, 1], 1-.05*(1-np.exp(-(particle.time[after]-time)/tau)), atol=2e-7)
+    np.testing.assert_allclose(particle.position[impact["sample"]], impact["position_m"], atol=1e-12)
+    np.testing.assert_allclose(particle.integrals["exposure"], 7*particle.time, atol=1e-8)
+    assert np.all(np.diff(particle.time) > 0)
+    assert result.statistics()["outlet_recovery_fraction"] == 1.
+    path = tmp_path/"reflected.npz"
+    result.save(path)
+    assert type(result).load(path).trajectories[0].wall_rebounds == particle.wall_rebounds

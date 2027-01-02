@@ -200,6 +200,92 @@ def test_ras_inlet_turbulence_follows_the_user_intensity_and_length_scale(tmp_pa
     P.turb_length = None                                         # default: 7 % of the channel height
     assert abs(turbulence_scales(P, _specs())["L"] - 0.07 * 0.01) < 1e-15
 
+
+def test_ras_distinguishes_wetted_edges_and_inlet_overrides():
+    from studio.core.backends.openfoam.case import FoamRefusal, inlet_hydraulic_diameter, turbulence_scales
+
+    points = np.array([[0, 0, 0], [0, .01, 0], [0, .01, .002], [0, 0, .002]])
+    faces = np.array([[0, 1, 2, 3]])
+    normal = np.array([[1., 0., 0.]])
+    wall = {(0, 3), (1, 2)}
+    diameter = inlet_hydraulic_diameter(points, faces, normal, 2, wall, set())
+    np.testing.assert_allclose(diameter, .02)
+    np.testing.assert_allclose(inlet_hydraulic_diameter(points, faces, normal, 2, {(0, 3)}, {(1, 2)}), .04)
+    assert inlet_hydraulic_diameter(points, faces, normal, 2, {(0, 3)}, set()) is None
+    walls_3d = wall | {(0, 1), (2, 3)}
+    np.testing.assert_allclose(inlet_hydraulic_diameter(points, faces, normal, 3, walls_3d, set()),
+                               4 * .01 * .002 / (2 * (.01 + .002)))
+    plan = FoamPlan("spf", "simpleFoam", False, {}, sdim=2, turbulence="k_omega_sst",
+                    turb_length_rule="hydraulic", inlet_turbulence={9: dict(method="k_omega", k=.03, dissipation=6.)})
+    first = dict(kind="inlet_normal", U=np.array([[.1, 0., 0.]]), hydraulic_diameter=diameter)
+    other = dict(kind="pressure", p=np.zeros(1))
+    specs = {1: first, 9: other}
+    scale = turbulence_scales(plan, specs)
+    np.testing.assert_allclose(scale[1]["k"], 1.5 * (.05 * .1)**2)
+    np.testing.assert_allclose(scale[9]["epsilon"], .09 * .03 * 6.)
+    np.testing.assert_allclose(scale[9]["nut"], .03 / 6.)
+    np.testing.assert_allclose(plan.resolved_turbulence[0]["length_m"], .07 * .02)
+    first["hydraulic_diameter"] *= 2
+    again = turbulence_scales(plan, specs)
+    assert len(plan.resolved_turbulence) == 2
+    np.testing.assert_allclose(again[1]["omega"], scale[1]["omega"] / 2)
+
+    plan.rho, plan.mu = 1000., 1e-3
+    plan.inlet_turbulence[1] = dict(method="viscosity_ratio", viscosity_ratio=20.)
+    first.pop("hydraulic_diameter")
+    scaled = turbulence_scales(plan, specs)
+    k = 1.5 * (.05 * .1)**2
+    nut = 20e-6
+    np.testing.assert_allclose(scaled[1]["k"], k)
+    np.testing.assert_allclose(scaled[1]["nut"], nut)
+    np.testing.assert_allclose(scaled[1]["omega"], k / nut)
+    np.testing.assert_allclose(scaled[1]["epsilon"], .09 * k**2 / nut)
+    np.testing.assert_allclose(scaled[9]["omega"], scale[9]["omega"])
+    assert plan.resolved_turbulence[0]["length_m"] is None
+    assert plan.resolved_turbulence[0]["viscosity_ratio"] == 20.
+    plan.inlet_turbulence[9] = dict(method="viscosity_ratio", viscosity_ratio=5.)
+    with pytest.raises(FoamRefusal, match="enter an operating speed"):
+        turbulence_scales(plan, specs)
+    plan.inlet_turbulence[9]["speed_m_s"] = .3
+    resolved = turbulence_scales(plan, specs)
+    np.testing.assert_allclose(resolved[9]["k"], 1.5 * (.05 * .3)**2)
+    np.testing.assert_allclose(resolved[9]["nut"], 5e-6)
+
+
+def test_ras_groups_coplanar_patches_from_one_inlet():
+    from types import SimpleNamespace
+    from studio.core.backends.openfoam.case import boundary_specs
+
+    points = np.array([[0, 0, 0], [0, .01, 0], [0, .01, .02], [0, 0, .02], [.1, 0, 0]])
+    faces = np.array([[0, 1, 2], [0, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
+    mesh = SimpleNamespace(points=points, faces=faces, owner=np.zeros(len(faces), dtype=int),
+                           face_centres=points[faces].mean(axis=1), cell_centres=np.array([[.01, .005, .01]]),
+                           patch_faces=lambda name: np.array([int(name[3:])-1]))
+    plan = FoamPlan("spf", "simpleFoam", False, {}, sdim=3, turbulence="k_omega_sst",
+                    inlet_groups={1: "same-inlet", 2: "same-inlet"})
+    plan.bcs = {b: ("inlet_normal" if b <= 2 else "wall", {}) for b in range(1, 7)}
+    connected = boundary_specs(plan, mesh)
+    np.testing.assert_allclose([connected[b]["hydraulic_diameter"] for b in (1, 2)], 4 * .01 * .02 / .06)
+    assert connected[1]["opening_patches"] == 2
+    plan.inlet_groups[2] = "other-inlet"
+    separate = boundary_specs(plan, mesh)
+    assert all(separate[b]["hydraulic_diameter"] is None for b in (1, 2))
+
+
+def test_internal_face_quality_uses_the_cell_centres():
+    from studio.engineering.cell_results import _face_quality
+
+    points = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [1, 1, 0]])
+    cells = np.array([[0, 1, 2, 3], [0, 2, 1, 4]])
+    measures, boundary = _face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    assert boundary["count"] == 6
+    assert measures["count"] == 1
+    assert measures["angle"]["cells"] == [0, 1] and measures["angle"]["undefined"] == 0
+    assert measures["angle"]["maximum"] == pytest.approx(np.degrees(np.arctan(.5)))
+    assert measures["skewness"]["maximum"] == pytest.approx(.125)
+    np.testing.assert_allclose(measures["angle"]["xyz_m"], [0, 1/3, 1/3])
+
+
 # --------------------------------------------------------------------- geometry / mesh
 def test_axisymmetric_component_is_refused():
     """The wedge mesh is not implemented: blockMesh emitted flat z-faces, which OpenFOAM v2606 rejects
@@ -394,3 +480,49 @@ def test_parallel_transient_returns_every_output_time(openfoam):
     ser, par = frames(1), frames(2)
     assert len(par.frames) == len(ser.frames) > 1
     assert np.allclose(par.names(len(par.frames) - 1)["u"], ser.names(len(ser.frames) - 1)["u"], atol=1e-6)
+
+
+def test_boundary_face_quality_and_planar_caps():
+    from studio.engineering.cell_results import _face_quality
+
+    points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+    cells = np.arange(4)[None, :]
+    internal, exterior = _face_quality(dict(points_m=points, tetrahedra=cells), points[cells].mean(axis=1))
+    assert "unavailable" in internal
+    assert exterior["count"] == 4
+    # On each coordinate plane offset=(1/12,1/12), largest absolute projection=2/(3 sqrt(2)).
+    assert exterior["skewness"]["maximum"] == pytest.approx(.25)
+    assert exterior["angle"]["maximum"] == pytest.approx(np.degrees(np.arctan(np.sqrt(2)/3)))
+    assert exterior["skewness"]["cells"] == [0]
+    square = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], dtype=float)
+    points = np.vstack([square, square+[0, 0, 1]])
+    _, exterior = _face_quality(dict(points_m=points, hexahedra=np.arange(8)[None, :]), points.mean(axis=0)[None, :])
+    assert exterior["count"] == 4
+    assert exterior["skewness"]["maximum"] == exterior["angle"]["maximum"] == 0
+
+
+def test_tetra_reconstruction_near_coplanar_boundary():
+    from types import SimpleNamespace
+    from studio.core.backends.openfoam.convert import Converter
+
+    # Four incident centres lie almost in the oblique plane x+y+z=1.
+    # The fifth centre shares an interior face with the first cell.
+    xyz = np.array([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.],
+                    [.5, .25, .25 + 2e-13], [1., 1., 1.]])
+    for scale in (1., .001):
+        pm = SimpleNamespace(n_cells=5, points=np.vstack([np.zeros(3), xyz]) * scale,
+                             cell_centres=xyz * scale, face_centres=np.array([[1., .5, .5]]) * scale,
+                             owner=np.array([0]), neighbour=np.array([4]), n_internal=1,
+                             cells=np.array([[0, 1, 2, 3], [0, 1, 2, 4], [0, 2, 3, 4],
+                                             [0, 1, 3, 4], [1, 2, 3, 5]]))
+        convert = Converter(SimpleNamespace(sdim=3), pm, {}, None, np.array([0]))
+        affine = xyz @ [1., -2., 3.] + 5.
+        np.testing.assert_allclose(convert.nodal("p", affine), 5.)
+        _, indices, weights = convert._operator("p")
+        assert 4 in indices and np.abs(weights).sum() <= 8
+        # Without a connected second layer, never borrow a disconnected value.
+        pm.n_internal = 0
+        pm.neighbour = np.array([], dtype=int)
+        convert = Converter(SimpleNamespace(sdim=3), pm, {}, None, np.array([0]))
+        assert 1 <= convert.nodal("p", np.array([1., 2., 3., 4., 1e8]))[0] <= 4
+        np.testing.assert_allclose(convert.nodal("p", np.ones(5)), 1.)

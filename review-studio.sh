@@ -20,7 +20,7 @@ if [ "$#" = 0 ] || [[ "$1" = --* ]]; then
 fi
 if [[ " $* " == *" --desktop "* ]]; then
   node web/launch.mjs "$@" || {
-    zenity --error --title='Alpha-Numerical Studio' --text='Unable to open Studio. Check the local installation and project lock. Run review-studio.sh in a terminal for diagnostics.'
+    zenity --error --title='Alpha-Numerical Studio' --window-icon="$PWD/studio/identity/studio.png" --text='Unable to open Studio. Check the local installation and project lock. Run review-studio.sh in a terminal for diagnostics.'
     exit 1
   }
 else

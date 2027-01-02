@@ -18,6 +18,107 @@ def near(x, y):
     np.testing.assert_allclose(x, y, rtol=1e-10, atol=1e-12)
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_partition_preserves_domains_and_trims_cutting_tools(tmp_path, dimension):
+    with Service.blank(tmp_path/"partition") as service:
+        e = Editor(service)
+        e.edit("component", dimension=dimension)
+        if dimension == "3D":
+            body = e.insert("block", w="100[mm]", d="20[mm]", h="10[mm]")
+            cutter = e.insert("workplane", plane="yz", offset="35[mm]")
+            e.insert("rectangle", cutter, x="-4[mm]", y="-5[mm]", w="28[mm]", h="20[mm]")
+            volumes = [.000007, .000013]
+            interface = .0002
+        else:
+            body = e.insert("rectangle", w="100[mm]", h="20[mm]")
+            cutter = e.insert("paramcurve", npts=2, ctype="polyline",
+                              xexpr="35[mm]", yexpr="-10[mm]+s*40[mm]")
+            volumes = [.0007, .0013]
+            interface = .02
+        partition = e.insert("partition", input=[body], tools=[cutter])
+        scene = e.build()
+        domains = scene["entities"]["domain"]
+        interior, = [edge for edge in scene["entities"]["boundary"] if len(edge["up"]) == 2]
+        assert all(edge["up"] for edge in scene["entities"]["boundary"])
+        assert all(domain["owners"] == [partition] for domain in domains)
+        assert scene["entities"]["object"][0]["down"] == [1, 2]
+        near([domain["measure"] for domain in domains], volumes)
+        near(interior["measure"], interface)
+        centre = scene["metrics"]["boundary"][interior["number"]-1]["centroid"]
+        near(centre[0], 0.035)
+        if dimension == "3D":
+            e.edit("configure", node=cutter, fields=dict(plane="yz",offset="110[mm]"))
+        else:
+            e.edit("configure", node=cutter, fields=dict(xexpr="110[mm]"))
+        with pytest.raises(Error, match="geometry-failed") as failure:
+            e.build()
+        assert "do not divide" in failure.value.details["reason"]
+
+
+def test_composed_geometry_selections_recompute_after_parameter_change(tmp_path):
+    with Service.blank(tmp_path/"sets") as service:
+        e = Editor(service)
+        e.edit("component", dimension="2D")
+        e.edit("parameters", rows=[dict(name="secondX", expr="140[mm]")])
+        e.insert("rectangle", w="100[mm]", h="40[mm]")
+        e.insert("rectangle", x="secondX", y="80[mm]", w="10[mm]", h="10[mm]")
+        left = e.insert("boxsel", level="boundary", xmax="20[mm]")
+        bottom = e.insert("boxsel", level="boundary", ymax="10[mm]")
+        crossing = e.insert("boxsel", level="boundary", xmax="10[mm]", cond="intersects")
+        union = e.insert("setsel", level="boundary", operation="union", sets=[left, bottom])
+        e.insert("setsel", level="boundary", operation="intersection", sets=[union, crossing])
+        e.insert("setsel", level="boundary", operation="difference", sets=[union], subtract_sets=[left])
+        e.insert("setsel", level="boundary", operation="complement", sets=[union])
+        first = e.build()
+        named = first["named"]
+        original = set(named["setsel1"]["numbers"])
+        assert len(original) == 2
+        assert set(named["setsel2"]["numbers"]) == original
+        assert named["setsel3"] == named["boxsel2"]
+        assert set(named["setsel4"]["numbers"]) == set(range(1, 9)) - original
+        with pytest.raises(Error, match="referenced-feature"):
+            e.edit("delete", node=left)
+        e.edit("selection", name="Reviewed ports", build=first["build"], level="boundary",
+               numbers=sorted(original))
+        e.edit("parameters", rows=[dict(name="secondX", expr="-40[mm]")])
+        second = e.build()
+        named = second["named"]
+        assert len(named["setsel1"]["numbers"]) == 6
+        assert named["setsel2"] == named["setsel1"]
+        assert named["setsel3"] == named["boxsel2"]
+        assert len(named["setsel4"]["numbers"]) == 2
+        assert len(second["mappings"]["Reviewed ports"]) == 2
+
+
+def test_radial_geometry_selections_use_native_centroids_and_box_extents(tmp_path):
+    with Service.blank(tmp_path/"radial") as service:
+        e = Editor(service)
+        e.edit("component", dimension="3D")
+        e.edit("parameters", rows=[dict(name="probeX", expr="0[mm]")])
+        e.insert("block", w="20[mm]", d="10[mm]", h="10[mm]", y="-5[mm]", z="-5[mm]")
+        e.insert("ballsel", r="1[mm]", x="probeX")
+        e.insert("ballsel", r="1[mm]", x="probeX", cond="inside")
+        e.insert("ballsel", r="1[mm]", x="probeX", cond="intersects")
+        ring = e.insert("cylsel", level="point", axis="x", r="8[mm]", rin="6[mm]", zbot="-1[mm]", ztop="1[mm]")
+        first = e.build()
+        named = first["named"]
+        left, = [face["number"] for face in first["entities"]["boundary"] if face["bounds"][3] < .001]
+        assert named["ballsel1"]["numbers"] == named["ballsel3"]["numbers"] == [left]
+        assert named["ballsel2"]["numbers"] == []
+        assert named["cylsel1"]["numbers"] == [point["number"] for point in first["entities"]["point"]
+                                               if point["bounds"][0] < .001]
+        assert len(named["cylsel1"]["numbers"]) == 4
+        e.edit("parameters", rows=[dict(name="probeX", expr="20[mm]")])
+        second = e.build()
+        right, = [face["number"] for face in second["entities"]["boundary"] if face["bounds"][0] > .019]
+        assert second["named"]["ballsel1"]["numbers"] == [right]
+        assert second["entities"] == first["entities"]
+        e.edit("configure", node=ring, fields=dict(zbot="2[mm]"))
+        with pytest.raises(Error, match="geometry-failed") as failure:
+            e.build()
+        assert "lower axial offset" in failure.value.details["reason"]
+
+
 def busbar(e):
     e.edit("component", dimension="3D")
     e.edit("parameters", rows=[dict(name=k, expr=v) for k, v, _ in tutorial_busbar.PARAMS])

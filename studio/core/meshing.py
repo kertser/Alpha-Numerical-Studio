@@ -8,7 +8,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .elmer_mesh import CORNERS, GMSH_TO_ELMER, ElmerMesh
-from .geometry import GeometryBuilder, GeometryError, GeometryResult, apply_named_selections, levels_for
+from .geometry import (
+    SHELL_TRIANGULAR_SURFACES, GeometryBuilder, GeometryError, GeometryResult, apply_named_selections,
+    levels_for, shell_surface_kind,
+)
 from .gmsh_session import session
 from .model import Model, Node, NodeType, Prop, register, space_dim
 
@@ -42,6 +45,7 @@ NORMAL = "5"
 
 register(NodeType("mesh", "Mesh", "mesh", "mesh", deletable=False, can_disable=False,
                   children=lambda n: (["mesh.size", "mesh.ftet", "mesh.distribution"] if space_dim(n.ancestor("component")) == 3
+                                      else ["mesh.size"] if n.ancestor("component").get("sdim") in ("1D", "2Dsurf")
                                       else ["mesh.size", "mesh.ftri", "mesh.fquad", "mesh.mapped", "mesh.distribution",
                                             "mesh.bl"])
                   if n.get("sequence") == "user" else [],
@@ -146,7 +150,7 @@ class MeshResult:
     def to_elmer(self) -> ElmerMesh:
         em = ElmerMesh()
         em.nodes = self.nodes * self.scale
-        if self.sdim == 2:
+        if self.sdim == 2 and not (self.geometry and self.geometry.embedded):
             em.nodes[:, 2] = 0.0
         for dom, blocks in sorted(self.bulk.items()):
             for gt, conn in blocks:
@@ -178,6 +182,12 @@ class MeshResult:
         if not tris:
             return np.zeros((0, 3), int), np.zeros(0, int)
         return np.vstack(tris), np.concatenate(ids)
+
+
+def structured_contact_mesh(component):
+    solid = component.child("physics.solid") if component else None
+    return bool(solid and solid.enabled and not solid.get("nlgeom") and component.get("sdim") == "3D"
+                and component.child("geometry").child("geom.finalize").get("action") == "none")
 
 
 def physics_order(model: Model) -> int:
@@ -219,19 +229,23 @@ class Mesher:
     def _has_flow(self) -> bool:
         return any(c.kind == "physics.spf" and c.enabled for c in self.comp.children)
 
-    def run(self, progress=None) -> MeshResult:
+    def run(self, progress=None, *, geometry_builder=GeometryBuilder, optimize_high_order=False) -> MeshResult:
         import gmsh
         t0 = time.time()
         with session("mesh"):
-            gb = GeometryBuilder(self.model, self.geom_node, self.overrides)
+            gb = geometry_builder(self.model, self.geom_node, self.overrides)
             geo = gb.build(display=False)
             apply_named_selections(self.model, geo)    # mesh features may use them below
             sd = geo.sdim
+            embedded = self.comp.get("sdim") == "2Dsurf"
             L = max(geo.bbox[3] - geo.bbox[0], geo.bbox[4] - geo.bbox[1],
-                    geo.bbox[5] - geo.bbox[2] if sd == 3 else 0.0) or 1.0
+                    geo.bbox[5] - geo.bbox[2] if sd != 2 or embedded else 0.0) or 1.0
             mn = self.mesh_node
             order = mn.get("order", "auto")
             order = physics_order(self.model) if order == "auto" else int(order)
+            structured_contact = structured_contact_mesh(self.comp)
+            if sd == 1 or embedded or structured_contact:
+                order = 1
             preset = _preset(mn.get("size", NORMAL))
             hmax, hmin, hcurve = preset[1] * L, preset[2] * L, preset[4]
             hnarrow, hgrad = preset[5], preset[3]
@@ -248,39 +262,56 @@ class Mesher:
                     if hw < hmax:
                         hmax, hmin = hw, min(hmin, hw / 4)
             local = []
+            if mn.get("sequence") != "user":
+                # Electrochemistry / species transport calibration: automatically refine near active electrode
+                # and fixed-concentration boundaries so current crowding and diffusion layers are resolved.
+                has_tds = any(c.kind == "physics.tds" and c.enabled for c in self.comp.children)
+                frac = 0.25 if has_tds else 0.35
+                h_elec = max(hmin, hmax * frac)
+                for ph in self.comp.children:
+                    if not ph.enabled or ph.kind not in ("physics.cd", "physics.tds"):
+                        continue
+                    for f in ph.children:
+                        if f.enabled and f.kind in ("cd.es", "cd.ies", "cd.pot", "tds.esc", "tds.conc") and f.selection is not None:
+                            local.append(("boundary", f.selection, h_elec))
             recombine = False
             dists = []
             mapped = []
             layers_bl = []
-            if mn.get("sequence") == "user":
-                for ch in mn.children:
-                    if not ch.enabled:
-                        continue
-                    if ch.kind == "mesh.size":
-                        if ch.get("mode") == "custom":
-                            h1 = gb.L(ch, "hmax")
-                            h0 = gb.L(ch, "hmin")
-                            hc = gb.N(ch, "hcurve")
-                            if ch.get("scope", "entire") == "entire":
-                                hnarrow = gb.N(ch, "hnarrow") if "hnarrow" in ch.props else hnarrow
-                                hgrad = gb.N(ch, "hgrad") if "hgrad" in ch.props else hgrad
-                        else:
-                            p = _preset(ch.get("preset", NORMAL))
-                            h1, h0, hc = p[1] * L, p[2] * L, p[4]
+            retain_boundary_extension = mn.get("sequence") != "user" and not local
+            # A Workbench local size is explicit even when the global sizing
+            # is physics-controlled. Keep the physics preset for the rest.
+            for ch in mn.children:
+                assigned_size = (ch.kind == "mesh.size" and ch.get("scope", "entire") != "entire"
+                                 and ch.meta.get("assignment"))
+                assigned_layers = ch.kind == "mesh.bl" and ch.meta.get("assignment")
+                if not ch.enabled or (mn.get("sequence") != "user" and not (assigned_size or assigned_layers)):
+                    continue
+                if ch.kind == "mesh.size":
+                    if ch.get("mode") == "custom":
+                        h1 = gb.L(ch, "hmax")
+                        h0 = gb.L(ch, "hmin")
+                        hc = gb.N(ch, "hcurve")
                         if ch.get("scope", "entire") == "entire":
-                            hmax, hmin, hcurve = h1, h0, hc
-                            if ch.get("mode") != "custom":
-                                hnarrow, hgrad = _preset(ch.get("preset", NORMAL))[5], _preset(ch.get("preset", NORMAL))[3]
-                        else:
-                            local.append((ch.get("scope"), ch.selection, h1))
-                    elif ch.kind == "mesh.fquad":
-                        recombine = True
-                    elif ch.kind == "mesh.mapped":
-                        mapped.append(ch.selection)
-                    elif ch.kind == "mesh.distribution":
-                        dists.append((ch.selection, int(ch.get("n", 10)), ch))
-                    elif ch.kind == "mesh.bl":
-                        layers_bl.append(ch)
+                            hnarrow = gb.N(ch, "hnarrow") if "hnarrow" in ch.props else hnarrow
+                            hgrad = gb.N(ch, "hgrad") if "hgrad" in ch.props else hgrad
+                    else:
+                        p = _preset(ch.get("preset", NORMAL))
+                        h1, h0, hc = p[1] * L, p[2] * L, p[4]
+                    if ch.get("scope", "entire") == "entire":
+                        hmax, hmin, hcurve = h1, h0, hc
+                        if ch.get("mode") != "custom":
+                            hnarrow, hgrad = _preset(ch.get("preset", NORMAL))[5], _preset(ch.get("preset", NORMAL))[3]
+                    else:
+                        local.append((ch.get("scope"), ch.selection, h1))
+                elif ch.kind == "mesh.fquad":
+                    recombine = True
+                elif ch.kind == "mesh.mapped":
+                    mapped.append(ch.selection)
+                elif ch.kind == "mesh.distribution":
+                    dists.append((ch.selection, int(ch.get("n", 10)), ch))
+                elif ch.kind == "mesh.bl":
+                    layers_bl.append(ch)
             if layers_bl and (sd != 2 or mn.get("mesher", "gmsh") == "elmergrid"):
                 raise GeometryError(f"{layers_bl[0].label}: boundary layers are available for Gmsh meshes of 2D and "
                                     "2D axisymmetric models")
@@ -298,7 +329,7 @@ class Mesher:
             gmsh.option.setNumber("Mesh.Optimize", 1 if mn.get("optimize", True) else 0)
             gmsh.option.setNumber("Mesh.ElementOrder", 1)
             gmsh.option.setNumber("Mesh.SecondOrderLinear", 0)
-            gmsh.option.setNumber("Mesh.HighOrderOptimize", 0)
+            gmsh.option.setNumber("Mesh.HighOrderOptimize", 2 if optimize_high_order else 0)
             lv = levels_for(sd)
             # resolution of narrow regions = approximate number of element layers across a domain's thinnest
             # side (COMSOL reference manual); below 1 it does not force refinement
@@ -361,7 +392,8 @@ class Mesher:
                 fmin = gmsh.model.mesh.field.add("Min")
                 gmsh.model.mesh.field.setNumbers(fmin, "FieldsList", fields)
                 gmsh.model.mesh.field.setAsBackgroundMesh(fmin)
-                gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
+                if not retain_boundary_extension or point_h:
+                    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
             for sel, n, dn in dists:
                 if sel is None:
                     continue
@@ -371,6 +403,57 @@ class Mesher:
                                            dn.get("method", "geometric"), dn.get("symmetric", False), dn.get("reverse", False))
                 for num in nums:
                     gmsh.model.mesh.setTransfiniteCurve(geo.tag_of[level][num], n + 1, kind, coef)
+            shell_kind = shell_surface_kind(self.geom_node) if embedded else None
+            if embedded and (shell_kind is None or shell_kind != "geom.union" and len(geo.numbers["domain"]) != 1):
+                raise GeometryError("Build a flat face, a union of connected flat faces or a quarter-cylinder for the shell mesh")
+            if embedded and shell_kind not in SHELL_TRIANGULAR_SURFACES:
+                curves = geo.tag_of["boundary"]
+                groups = {}
+                for num, tag in curves.items():
+                    curve_kind = gmsh.model.getType(1, tag)
+                    if curve_kind == "Line" and shell_kind == "geom.rectangle":
+                        bounds = geo.bbox_of["boundary"][num]
+                        curve_kind = "x" if bounds[3]-bounds[0] > bounds[4]-bounds[1] else "y"
+                    groups.setdefault(curve_kind, []).append(num)
+                if (set(groups) not in ({"Circle", "Line"}, {"x", "y"})
+                        or any(len(group) != 2 for group in groups.values())):
+                    raise GeometryError("Build one rectangle or quarter-cylinder with four boundary curves")
+                counts = {kind: max(2, math.ceil(max(geo.measure["boundary"][i] for i in group)/(hmax*geo.scale)))
+                          for kind, group in groups.items()}
+                if math.prod(counts.values()) > 200000:
+                    raise GeometryError("Use a larger shell mesh size to keep at most 200,000 cells")
+                for kind, group in groups.items():
+                    for num in group:
+                        gmsh.model.mesh.setTransfiniteCurve(curves[num], counts[kind] + 1)
+                tag, = geo.tag_of["domain"].values()
+                gmsh.model.mesh.setTransfiniteSurface(tag)
+                gmsh.model.mesh.setRecombine(2, tag)
+            if structured_contact:
+                domains = geo.tag_of["domain"]
+                shapes = [n for n in self.geom_node.children if n.enabled and n.kind != "geom.finalize"]
+                if (len(domains) != 2 or len(geo.pairs) != 1 or len(shapes) != 2
+                        or any(n.kind != "geom.block" for n in shapes)):
+                    raise GeometryError("Use two Cartesian blocks with one complete paired face for spatial contact")
+                consumed = 0
+                for number, volume in domains.items():
+                    bounds = geo.bbox_of["domain"][number]
+                    count = [max(2, math.ceil((bounds[axis+3]-bounds[axis])/hmax - 1e-10)) for axis in range(3)]
+                    consumed += math.prod(count)
+                    if consumed > 120000:
+                        raise GeometryError("Use a larger mesh size to keep the spatial contact mesh below 120,000 cells")
+                    faces = gmsh.model.getBoundary([(3, volume)], oriented=False)
+                    if len(faces) != 6:
+                        raise GeometryError("Use untrimmed Cartesian blocks for spatial contact")
+                    edges = set(gmsh.model.getBoundary(faces, combined=False, oriented=False))
+                    for _, curve in edges:
+                        box = gmsh.model.getBoundingBox(1, curve)
+                        spans = [box[i+3]-box[i] for i in range(3)]
+                        axis = int(np.argmax(spans))
+                        gmsh.model.mesh.setTransfiniteCurve(curve, count[axis]+1)
+                    for _, face in faces:
+                        gmsh.model.mesh.setTransfiniteSurface(face)
+                        gmsh.model.mesh.setRecombine(2, face)
+                    gmsh.model.mesh.setTransfiniteVolume(volume)
             for sel in mapped:
                 doms = sel.resolve(geo.numbers["domain"]) if sel is not None else geo.numbers["domain"]
                 for num in doms:
@@ -385,14 +468,22 @@ class Mesher:
                 nums = bn.selection.resolve(geo.numbers["boundary"]) if bn.selection is not None else []
                 if not nums:
                     continue
-                nl = int(bn.get("n", 8))
+                count = gb.N(bn, "n")
+                if not count.is_integer() or count < 1:
+                    raise GeometryError(f"{bn.label}: the number of layers must be a positive integer")
+                nl = int(count)
                 r = gb.N(bn, "stretch") if str(bn.get("stretch", "1.2")).strip() else 1.2
-                if nl < 1 or not r >= 1.0:
-                    raise GeometryError(f"{bn.label}: at least one layer and a stretching factor of 1 or more")
+                if not math.isfinite(r) or r < 1.0:
+                    raise GeometryError(f"{bn.label}: the growth factor must be at least 1")
                 h1 = gb.L(bn, "h1") if bn.get("first") == "manual" else hmax / 20 * gb.N(bn, "adjust")
-                if not h1 > 0:
+                if not math.isfinite(h1) or h1 <= 0:
                     raise GeometryError(f"{bn.label}: the first layer needs a positive thickness")
-                sizes = boundary_layer_sizes(nl, r, h1)
+                try:
+                    thickness = sum(boundary_layer_sizes(nl, r, h1))
+                except OverflowError as exc:
+                    raise GeometryError(f"{bn.label}: the layer thickness exceeds the geometry span") from exc
+                if not math.isfinite(thickness) or thickness >= math.sqrt(2)*L:
+                    raise GeometryError(f"{bn.label}: the layer thickness exceeds the geometry span")
                 if h1 < hmin:                              # the minimum element size must not clip the layers
                     hmin = h1
                     gmsh.option.setNumber("Mesh.MeshSizeMin", hmin)
@@ -406,11 +497,11 @@ class Mesher:
                 gmsh.model.mesh.field.setNumber(fb, "Size", h1)
                 gmsh.model.mesh.field.setNumber(fb, "Ratio", r)
                 gmsh.model.mesh.field.setNumber(fb, "NbLayers", nl)
-                gmsh.model.mesh.field.setNumber(fb, "Thickness", sum(sizes) * (1 + 1e-9))
+                gmsh.model.mesh.field.setNumber(fb, "Thickness", thickness * (1 + 1e-9))
                 gmsh.model.mesh.field.setNumber(fb, "Quads", 1)
                 gmsh.model.mesh.field.setAsBoundaryLayer(fb)
                 bl_info.append({"node": bn.tag, "boundaries": nums, "first": h1 * geo.scale, "layers": nl,
-                                "stretch": r, "thickness": sum(sizes) * geo.scale})
+                                "stretch": r, "thickness": thickness * geo.scale})
             if progress:
                 progress(0.2, "Generating mesh")
             try:
@@ -424,6 +515,17 @@ class Mesher:
             if progress:
                 progress(0.8, "Extracting mesh")
             res = self._extract(geo, order)
+            if embedded and res.stats["elements"] > 200000:
+                raise GeometryError("Use a larger shell mesh size to keep at most 200,000 cells")
+            for selection, count, distribution in dists:
+                if selection is None or not distribution.meta.get("configured"):
+                    continue
+                level = "edge" if sd == 3 else "boundary"
+                for number in selection.resolve(geo.numbers[level]):
+                    tag = geo.tag_of[level][number]
+                    actual = sum(len(ids) for ids in gmsh.model.mesh.getElements(1, tag)[1])
+                    if actual != count:
+                        raise GeometryError(f"Edge {number} has {actual} elements, expected {count}.")
             if bl_info:
                 res.stats["boundary_layers"] = bl_info
         res.stats["time"] = time.time() - t0
@@ -455,6 +557,8 @@ class Mesher:
                 n_bulk += len(conn)
                 name = gmsh.model.mesh.getElementProperties(t)[0]
                 type_counts[name] = type_counts.get(name, 0) + len(conn)
+                if sd == 1:
+                    continue  # Gmsh minSICN is not defined for point and line elements.
                 try:
                     q = np.asarray(gmsh.model.mesh.getElementQualities(et, "minSICN"))
                     qs.append(q)
@@ -490,10 +594,11 @@ class Mesher:
         q = np.concatenate(qual_all) if qual_all else np.zeros(0)
         res.stats.update({
             "nodes": len(xyz), "elements": n_bulk, "boundary_elements": n_bnd, "types": type_counts,
-            "min_quality": float(q.min()) if q.size else float("nan"),
-            "avg_quality": float(q.mean()) if q.size else float("nan"),
             "order": order,
         })
+        if sd != 1:
+            res.stats.update(min_quality=float(q.min()) if q.size else float("nan"),
+                             avg_quality=float(q.mean()) if q.size else float("nan"))
         if n_bulk == 0:
             raise GeometryError("The mesh has no domain elements (is the geometry empty?)")
         return res

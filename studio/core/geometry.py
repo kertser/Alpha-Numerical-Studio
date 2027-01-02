@@ -57,21 +57,55 @@ def _layers_note():
 
 GEOM3D = ["geom.block", "geom.sphere", "geom.cylinder", "geom.cone", "geom.torus", "geom.ellipsoid",
           "geom.workplane", "geom.extrude", "geom.revolve", "geom.union", "geom.difference",
-          "geom.intersection", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel"]
+          "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
+          "geom.copy", "geom.import", "geom.fillet3d", "geom.chamfer3d", "geom.boxsel", "geom.ballsel", "geom.cylsel", "geom.setsel"]
 GEOM2D = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
           "geom.union", "geom.difference",
-          "geom.intersection", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
-          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel"]
+          "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.scale", "geom.mirror", "geom.array",
+          "geom.copy", "geom.import", "geom.fillet2d", "geom.chamfer2d", "geom.boxsel", "geom.ballsel", "geom.setsel"]
 WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "geom.paramcurve", "geom.tosolid",
             "geom.union", "geom.difference",
-            "geom.intersection", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
+            "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
             "geom.chamfer2d"]
+SHELL_TRIANGULAR_SURFACES = ("geom.polygon", "geom.circle", "geom.difference", "geom.union")
+SHELL_PLANAR_SURFACES = ("geom.rectangle", *SHELL_TRIANGULAR_SURFACES)
+SHELL_SURFACES = (*SHELL_PLANAR_SURFACES, "geom.shellCylinder")
+
+
+def cylindrical_shell_boundary_axis(bounds):
+    """Normal of a symmetry plane or end diaphragm on the built-in quarter-cylinder."""
+    tolerance = 1e-9*max(map(abs, bounds))
+    if abs(bounds[5]-bounds[2]) <= tolerance:
+        return 2
+    return next((i for i in (0, 1) if max(abs(bounds[i]), abs(bounds[i+3])) <= tolerance), None)
+
+
+def shell_surface_kind(geometry: Node):
+    surfaces = {}
+    for node in geometry.children:
+        if not node.enabled or node.kind not in SHELL_SURFACES:
+            continue
+        if node.kind in ("geom.difference", "geom.union"):
+            base = node.get("input")
+            tools = node.get("tools") if node.kind == "geom.difference" else ()
+            operands = set(base) | set(tools)
+            if (not base or node.kind == "geom.difference" and not tools
+                    or any(surfaces.get(tag) not in SHELL_PLANAR_SURFACES for tag in operands)):
+                return None
+            if not node.get("keep"):
+                for tag in operands:
+                    surfaces.pop(tag)
+        surfaces[node.tag] = node.kind
+    return next(iter(surfaces.values())) if len(surfaces) == 1 else None
 
 
 def _geom_children(node: Node):
     comp = node.ancestor("component")
     sd = space_dim(comp)
+    if sd == 1:
+        return ["geom.line"]
+    if comp and comp.get("sdim") == "2Dsurf":
+        return list(SHELL_SURFACES)
     return GEOM3D if sd == 3 else GEOM2D
 
 
@@ -82,6 +116,17 @@ register(NodeType("geometry", "Geometry", "geom", "geometry", label="Geometry", 
                               section="Units"),
                          Prop("repair_tol", "Default repair tolerance:", "choice", "auto",
                               choices=[("auto", "Automatic"), ("relative", "Relative")], section="Advanced")]))
+
+register(NodeType("geom.line", "Line Segment", "seg", "geometry", dims=(1,), props=[
+    Prop(f"{axis}{end}", f"{axis.upper()}:", default="1" if end == 1 and axis == "x" else "0",
+         unit="LEN", section="Start point" if end == 0 else "End point")
+    for end in (0, 1) for axis in "xyz"
+]))
+
+register(NodeType("geom.shellCylinder", "Quarter Cylinder Surface", "cyls", "geometry", dims=(2,), props=[
+    Prop("r", "Mid-surface radius:", default="250[mm]", unit="LEN", section="Cylinder"),
+    Prop("h", "Axial length:", default="600[mm]", unit="LEN", section="Cylinder"),
+], description="An open quarter-cylinder around global Z, starting at the positive X axis."))
 
 # ---- 3D primitives
 register(NodeType("geom.block", "Block", "blk", "block", dims=(3,), props=[
@@ -156,6 +201,8 @@ register(NodeType("geom.tosolid", "Convert to Solid", "csol", "union", dims=(2, 
 
 # ---- selections: named entity sets that follow the geometry when parameters change
 SEL_LEVELS = [("domain", "Domain"), ("boundary", "Boundary"), ("edge", "Edge"), ("point", "Point")]
+MESH_NEUTRAL_SELECTIONS = ("geom.setsel", "geom.ballsel", "geom.cylsel")
+GEOMETRIC_SELECTIONS = ("geom.boxsel", *MESH_NEUTRAL_SELECTIONS)
 _box = lambda key, lab: Prop(key, lab, "expr", "", unit="LEN", section="Box Limits",  # noqa: E731
                              tip="Blank = unbounded; unitless numbers are in the geometry length unit",
                              visible=(lambda p: p.get("__sdim", 3) == 3) if key[0] == "z" else None)
@@ -167,6 +214,39 @@ register(NodeType("geom.boxsel", "Box Selection", "boxsel", "box_selection", pro
          choices=[("inside", "Entity inside box"), ("intersects", "Entity intersects box")], section="Output Entities")],
     description="Entities inside (or touching) a box. Physics, mesh and result features that use this selection "
                 "keep the right entities when a parameter change renumbers the geometry."))
+
+
+def _radial_selection():
+    return [Prop("level", "Geometric entity level:", "choice", "boundary", choices=SEL_LEVELS, section="Selection"),
+            Prop("cond", "Test:", "choice", "center", section="Selection",
+                 choices=[("center", "Centroid inside"), ("inside", "Entire box inside"),
+                          ("intersects", "Box overlaps")],
+                 tip="Centroid uses native curve, surface or volume geometry. Bounding-box tests use the range of the entire box."),
+            Prop("r", "Outer radius:", default="1", unit="LEN", section="Extent")]
+
+
+register(NodeType("geom.ballsel", "Ball Selection", "ballsel", "box_selection", props=[
+    *_radial_selection(), *_pos2("Centre"),
+    Prop("z", "z:", default="0", unit="LEN", section="Centre", visible=lambda p: p.get("__sdim", 3) == 3),
+], description="Select entities in a sphere in 3D or a disk in a planar component."))
+register(NodeType("geom.cylsel", "Cylinder Selection", "cylsel", "box_selection", dims=(3,), props=[
+    *_radial_selection(),
+    Prop("rin", "Inner radius:", default="0", unit="LEN", section="Extent"),
+    Prop("zbot", "Lower axial offset:", default="-1", unit="LEN", section="Extent"),
+    Prop("ztop", "Upper axial offset:", default="1", unit="LEN", section="Extent"),
+    Prop("axis", "Axis:", "choice", "z", choices=_axis_choices[:3], section="Extent"),
+    *_pos3("Origin"),
+], description="Select entities in a finite cylinder or annular band around a principal axis."))
+
+register(NodeType("geom.setsel", "Combine Selections", "setsel", "box_selection", props=[
+    Prop("level", "Geometric entity level:", "choice", "boundary", choices=SEL_LEVELS, section="Selection"),
+    Prop("operation", "Operation:", "choice", "union", section="Selection",
+         choices=[("union", "Union"), ("intersection", "Intersection"), ("difference", "Difference"),
+                  ("complement", "Complement")]),
+    Prop("sets", "Input selections:", "objects", [], section="Input Selections"),
+    Prop("subtract_sets", "Selections to subtract:", "objects", [], section="Input Selections",
+         visible=lambda p: p.get("operation") == "difference")],
+    description="Combine earlier selections on the finished geometry. The complement includes all entities of the selected level outside the input selections."))
 
 # ---- work plane, extrude, revolve
 WP_PLANES = {   # plane: (xw, yw, n) in global axes; offset is the coordinate along |n|
@@ -220,6 +300,10 @@ register(NodeType("geom.difference", "Difference", "dif", "difference", props=[
 register(NodeType("geom.intersection", "Intersection", "int", "intersection", props=[
     Prop("input", "Input objects:", "objects", [], section="Intersection"),
     Prop("keep", "Keep input objects", "bool", False, section="Intersection")]))
+register(NodeType("geom.partition", "Partition", "prt", "partition", props=[
+    Prop("input", "Objects to partition:", "objects", [], section="Partition"),
+    Prop("tools", "Cutting faces or curves:", "objects", [], section="Partition")],
+    description="Split solids with work-plane faces or planar regions with curves. The pieces share conforming interfaces."))
 
 # ---- transforms
 _vec3 = lambda sec, pre="", d=("0", "0", "0"), unit="LEN": [  # noqa: E731
@@ -278,6 +362,9 @@ register(NodeType("geom.finalize", "Form Union/Assembly", "fin", "form_union", l
                                "touching objects with identity pairs"),
                       Prop("pairs", "Create pairs", "bool", True, section="Finalize",
                            visible=lambda p: p.get("action") == "none"),
+                      Prop("max_contact_gap", "Search clearance:", default="0", unit="LEN", section="Mechanical contact",
+                           visible=lambda p: p.get("action") == "none",
+                           tip="Maximum initial gap between two facing Cartesian block faces. Use zero for touching faces."),
                       Prop("tol", "Repair tolerance (relative):", default="1e-6", section="Finalize")]))
 
 
@@ -288,6 +375,7 @@ class GeometryResult:
     unit: str
     scale: float                       # geometry unit -> meters
     bbox: tuple                        # (xmin,ymin,zmin,xmax,ymax,zmax) in geometry units
+    embedded: bool = field(default=False, kw_only=True)
     numbers: dict = field(default_factory=dict)       # level -> [1..N]
     tag_of: dict = field(default_factory=dict)        # level -> {number: gmsh tag}
     num_of: dict = field(default_factory=dict)        # level -> {gmsh tag: number}
@@ -300,6 +388,7 @@ class GeometryResult:
     named: dict = field(default_factory=dict)         # selection tag -> (level, [numbers])
     object_domains: dict = field(default_factory=dict)  # geometry object name -> its domains (after the union)
     pairs: list = field(default_factory=list)          # assembly contacts: (object a|object b, [a's], [b's] boundaries)
+    pair_clearance_m: dict[str, float] = field(default_factory=dict)
     messages: list = field(default_factory=list)
     built_upto: str = ""
     revolved_boundary_measure: dict = field(default_factory=dict)
@@ -336,6 +425,8 @@ class GeometryResult:
         return out
 
     def _domains_of(self, level, num) -> set:
+        if self.sdim == 1 and level == "point":
+            level = "boundary"
         if level == "domain":
             return {num}
         order = list(levels_for(self.sdim))
@@ -409,10 +500,11 @@ class GeometryResult:
 
 LEVEL_DIM3 = {"domain": 3, "boundary": 2, "edge": 1, "point": 0}
 LEVEL_DIM2 = {"domain": 2, "boundary": 1, "point": 0}
+LEVEL_DIM1 = {"domain": 1, "boundary": 0}
 
 
 def levels_for(sdim):
-    return LEVEL_DIM3 if sdim == 3 else LEVEL_DIM2
+    return {1: LEVEL_DIM1, 2: LEVEL_DIM2, 3: LEVEL_DIM3}[sdim]
 
 
 class GeometryError(RuntimeError):
@@ -455,6 +547,26 @@ def _floats(s: str) -> list[float]:
     return [float(x) for x in re.split(r"[\s,;]+", str(s).strip()) if x]
 
 
+def facing_cartesian_boundaries(a, b, first_body, second_body, dimension, tolerance):
+    """Normal axis and unsigned separation of two full facing Cartesian bounds."""
+    first_axes = [i for i in range(dimension) if a[i+3]-a[i] <= tolerance]
+    second_axes = [i for i in range(dimension) if b[i+3]-b[i] <= tolerance]
+    if len(first_axes) != 1 or first_axes != second_axes:
+        return None
+    axis, = first_axes
+    if any(abs(a[i+side]-b[i+side]) > tolerance for i in range(dimension) if i != axis for side in (0, 3)):
+        return None
+    first, second = (a[axis]+a[axis+3])/2, (b[axis]+b[axis+3])/2
+    left = abs(first_body[axis+3]-first) + abs(second_body[axis]-second)
+    right = abs(second_body[axis+3]-second) + abs(first_body[axis]-first)
+    if min(left, right) > 4*tolerance:
+        return None
+    separation = second-first if left < right else first-second
+    if separation < -tolerance:
+        return None
+    return axis, max(0., separation)
+
+
 class GeometryBuilder:
     """Builds a geometry node sequence into the active gmsh model."""
 
@@ -464,6 +576,7 @@ class GeometryBuilder:
         comp = geom.ancestor("component")
         self.sdim = space_dim(comp)
         self.axi = is_axisymmetric(comp)
+        self.embedded_surface = comp is not None and comp.get("sdim") == "2Dsurf"
         self.unit = geom.get("unit", "m")
         self.ufac = units.unit_info(self.unit)[0]
         self.params = model.parameters(overrides)
@@ -613,10 +726,21 @@ class GeometryBuilder:
                 res.named[f"{nm}:domain"] = ("domain", doms)
                 res.named[f"{nm}:boundary"] = ("boundary", res.boundaries_of_domains(doms))
         if getattr(self, "_assembly", False):
-            res.pairs = self._contacts(res)
+            clearance = self.L(fin_node, "max_contact_gap")
+            if clearance:
+                self._clearance_contact(res, clearance)
+            else:
+                res.pairs = self._contacts(res)
         res.built_upto = built_upto
         for s in self.selections:
-            res.named[s.tag] = (s.get("level", "boundary"), self._box_entities(res, s))
+            level = s.get("level", "boundary")
+            if s.kind == "geom.setsel":
+                numbers = self._selection_numbers(res, s, level)
+            elif s.kind == "geom.boxsel":
+                numbers = self._box_entities(res, s)
+            else:
+                numbers = self._radial_entities(res, s, level)
+            res.named[s.tag] = (level, numbers)
         if display:
             self._tessellate(res)
         res.messages = self.messages
@@ -625,7 +749,25 @@ class GeometryBuilder:
     def _build_feature(self, occ, f: Node):
         k = f.kind
         sd = self.sdim
-        if k == "geom.block":
+        if k == "geom.line":
+            start, end = (tuple(self.L(f, f"{axis}{index}") for axis in "xyz") for index in (0, 1))
+            if math.dist(start, end) <= 1e-12*max(1., *map(abs, start), *map(abs, end)):
+                raise GeometryError(f"{f.label}: choose two distinct endpoints")
+            self.objects[f.tag] = [(1, occ.addLine(occ.addPoint(*start), occ.addPoint(*end)))]
+        elif k == "geom.shellCylinder":
+            import gmsh
+
+            radius, height = self.L(f, "r"), self.L(f, "h")
+            if min(radius, height) <= 0:
+                raise GeometryError(f"{f.label}: set positive radius and length")
+            cylinder = occ.addCylinder(0, 0, 0, 0, 0, height, radius, angle=math.pi/2)
+            occ.synchronize()
+            faces = gmsh.model.getBoundary([(3, cylinder)], oriented=False)
+            panel, = (tag for _, tag in faces if gmsh.model.getType(2, tag) == "Cylinder")
+            occ.remove([(3, cylinder)], recursive=False)
+            occ.remove([(2, tag) for _, tag in faces if tag != panel], recursive=True)
+            self.objects[f.tag] = [(2, panel)]
+        elif k == "geom.block":
             w, d, h = self.L(f, "w"), self.L(f, "d"), self.L(f, "h")
             x, y, z = self.L(f, "x"), self.L(f, "y"), self.L(f, "z")
             if min(w, d, h) <= 0:
@@ -720,6 +862,8 @@ class GeometryBuilder:
             for o in dts[1:]:
                 cur, _ = occ.intersect(cur, [o])
             self.objects[f.tag] = cur
+        elif k == "geom.partition":
+            self._partition(occ, f)
         elif k in ("geom.move", "geom.copy"):
             keep = True if k == "geom.copy" else f.get("keep", False)
             names, dts = self._input(f, keep=keep)
@@ -809,10 +953,57 @@ class GeometryBuilder:
             if not os.path.isfile(path):
                 raise GeometryError(f"{f.label}: file not found: {path}")
             self.objects[f.tag] = self._import(occ, f, path)
-        elif k == "geom.boxsel":
+        elif k in GEOMETRIC_SELECTIONS:
             self.selections.append(f)
         else:
             raise GeometryError(f"Unsupported geometry feature {k}")
+
+    def _selection_numbers(self, result, feature, level):
+        def get(names):
+            for name in names:
+                if name not in result.named or result.named[name][0] != level:
+                    raise GeometryError(f"{feature.label}: select earlier sets at the same entity level")
+                yield set(result.named[name][1])
+
+        source = list(get(feature.get("sets")))
+        if not source:
+            raise GeometryError(f"{feature.label}: choose an input selection")
+        operation = feature.get("operation")
+        if operation == "intersection":
+            return sorted(set.intersection(*source))
+        union = set.union(*source)
+        if operation == "difference":
+            return sorted(union.difference(*get(feature.get("subtract_sets"))))
+        if operation == "complement":
+            return sorted(set(result.numbers[level]) - union)
+        return sorted(union)
+
+    def _partition(self, occ, feature):
+        import gmsh
+
+        _, bodies = self._input(feature)
+        _, cutters = self._input(feature, "tools")
+        dimension = self.sdim
+        if not all(d == dimension for d, _ in bodies) or not all(d == dimension - 1 for d, _ in cutters):
+            raise GeometryError(f"{feature.label}: choose solids with cutting faces, or planar regions with cutting curves")
+        measures = [occ.getMass(d, tag) for d, tag in bodies]
+        pieces, mapping = occ.fragment(bodies, cutters)
+        body_parts = [sorted({tuple(part) for part in group if part[0] == dimension})
+                      for group in mapping[:len(bodies)]]
+        if len(body_parts) != len(bodies) or not any(len(group) > 1 for group in body_parts):
+            raise GeometryError(f"{feature.label}: the tools do not divide any selected object into separate domains")
+        for measure, group in zip(measures, body_parts, strict=True):
+            if not group or not math.isclose(sum(occ.getMass(*part) for part in group), measure, rel_tol=1e-8):
+                raise GeometryError(f"{feature.label}: the resulting domains do not preserve the original object measure")
+        domains = sorted({part for group in body_parts for part in group})
+        occ.synchronize()
+        boundary = set(gmsh.model.getBoundary(domains, combined=False, oriented=False))
+        cutter_parts = {tuple(part) for group in mapping[len(bodies):] for part in group
+                        if part[0] == dimension - 1}
+        outside = (cutter_parts | {tuple(part) for part in pieces if part[0] == dimension - 1}) - boundary
+        if outside:
+            occ.remove(sorted(outside), recursive=True)
+        self.objects[feature.tag] = domains
 
     # what a repair may change of the imported measure (volume, or area for a surface model) and still be a repair
     HEAL_RTOL = 1e-3
@@ -1015,6 +1206,49 @@ class GeometryBuilder:
                 if all((lo[i] is None or bb[i + 3] >= lo[i] - tol) and (hi[i] is None or bb[i] <= hi[i] + tol)
                        for i in range(3))]
 
+    def _radial_entities(self, res: GeometryResult, feature: Node, level: str) -> list[int]:
+        import gmsh
+
+        dim = levels_for(res.sdim).get(level)
+        if dim is None:
+            raise GeometryError(f"{feature.label}: no {level} level in a {res.sdim}D geometry")
+        origin = [self.L(feature, key) for key in "xyz"[:res.sdim]]
+        outer = self.L(feature, "r")
+        inner, axial = 0., None
+        if feature.kind == "geom.cylsel":
+            axial = "xyz".index(feature.get("axis"))
+            inner, bottom, top = (self.L(feature, key) for key in ("rin", "zbot", "ztop"))
+            if not bottom < top:
+                raise GeometryError(f"{feature.label}: lower axial offset must be below the upper offset")
+        if not 0 <= inner < outer:
+            raise GeometryError(f"{feature.label}: use a positive outer radius larger than the nonnegative inner radius")
+
+        radial = [i for i in range(res.sdim) if i != axial]
+        condition = feature.get("cond")
+        tol = max(res.diag * 1e-9, 1e-12)
+        selected = []
+        for number, box in res.bbox_of[level].items():
+            if condition == "center":
+                tag = res.tag_of[level][number]
+                point = gmsh.model.occ.getCenterOfMass(dim, tag) if dim else gmsh.model.getValue(0, tag, [])
+                low = high = [point[i] - origin[i] for i in range(res.sdim)]
+            else:
+                low = [box[i] - origin[i] for i in range(res.sdim)]
+                high = [box[i + 3] - origin[i] for i in range(res.sdim)]
+            nearest = math.hypot(*(max(low[i], -high[i], 0.) for i in radial))
+            farthest = math.hypot(*(max(abs(low[i]), abs(high[i])) for i in radial))
+            if condition == "intersects":
+                inside = nearest <= outer + tol and farthest >= inner - tol
+                if axial is not None:
+                    inside = inside and high[axial] >= bottom - tol and low[axial] <= top + tol
+            else:
+                inside = nearest >= inner - tol and farthest <= outer + tol
+                if axial is not None:
+                    inside = inside and low[axial] >= bottom - tol and high[axial] <= top + tol
+            if inside:
+                selected.append(number)
+        return selected
+
     # ---- 2D primitives (built in the local xy-plane at height z)
     def _prim2d(self, occ, f: Node, z=0.0):
         k = f.kind
@@ -1134,7 +1368,10 @@ class GeometryBuilder:
         lo, hi = bb[:, :3].min(axis=0), bb[:, 3:].max(axis=0)
         span = float(np.max(hi - lo)) or 1.0
         pad = 0.1 * span
-        z = float(lo[2])
+        # OCC expands bounds by its modelling tolerance. The lower bound
+        # can put the splitting surface below the input curves, leaving
+        # nonzero z coordinates in planar elements exported to Elmer.
+        z = float((lo[2] + hi[2]) / 2)
         rect = occ.addRectangle(lo[0] - pad, lo[1] - pad, z, hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad)
         out, _m = occ.fragment([(2, rect)], [(1, c) for c in curves])
         occ.synchronize()
@@ -1443,16 +1680,21 @@ class GeometryBuilder:
             bb = (0, 0, 0, 1, 1, 1)
         if bb[0] > bb[3]:
             bb = (0, 0, 0, 1, 1, 1)
-        res = GeometryResult(sd, self.unit, self.ufac, tuple(bb))
+        embedded = sd == 2 and self.embedded_surface and not self.in_plane
+        res = GeometryResult(sd, self.unit, self.ufac, tuple(bb), embedded=embedded)
         tol = max(res.diag * 1e-9, 1e-14)
         for level, dim in lv.items():
             ents = [t for d, t in gmsh.model.getEntities(dim)]
             keys = []
             boxes = {}
             for t in ents:
-                b = gmsh.model.getBoundingBox(dim, t)
-                # OpenCASCADE pads boxes by Precision::Confusion (1e-7); remove it
-                b = tuple(b[i] + OCC_PAD for i in range(3)) + tuple(b[i] - OCC_PAD for i in range(3, 6))
+                if sd == 1 and dim == 0:
+                    # A beam endpoint is a vertex. OCC does not pad its zero-size box.
+                    b = tuple(gmsh.model.getValue(0, t, [])) * 2
+                else:
+                    b = gmsh.model.getBoundingBox(dim, t)
+                    # OpenCASCADE pads boxes by Precision::Confusion (1e-7); remove it.
+                    b = tuple(b[i] + OCC_PAD for i in range(3)) + tuple(b[i] - OCC_PAD for i in range(3, 6))
                 boxes[t] = b
                 keys.append((tuple(round(v / tol) for v in b), t))
             keys.sort()
@@ -1487,8 +1729,39 @@ class GeometryBuilder:
                 if down_level:
                     res.adj_down[level][num] = sorted(res.num_of[down_level][int(t)] for t in down
                                                       if int(t) in res.num_of[down_level])
+        if sd == 1:
+            for index in (res.numbers, res.tag_of, res.num_of, res.bbox_of, res.adj_up, res.adj_down):
+                index["point"] = index["boundary"]
         res.objects = object_names
         return res
+
+    def _clearance_contact(self, res: GeometryResult, clearance: float) -> None:
+        names = list(res.object_domains)
+        if clearance < 0 or self.sdim != 3 or len(names) != 2 or any(
+                self.model.by_tag(name).kind != "geom.block" for name in names):
+            raise GeometryError("Search clearance requires two Cartesian blocks in a 3D assembly")
+        first, second = names
+        bodies = [res.object_domains[name] for name in names]
+        if any(len(body) != 1 for body in bodies):
+            raise GeometryError("Each contact block must have one solid domain")
+        domain = res.bbox_of["domain"]
+        boundary = res.bbox_of["boundary"]
+        adjacent = [res.boundaries_of_domains(body) for body in bodies]
+        d1, d2 = (domain[body[0]] for body in bodies)
+        tolerance = max(box[i+3]-box[i] for box in (d1, d2) for i in range(3))*1e-6
+        matches = []
+        for a in adjacent[0]:
+            for b in adjacent[1]:
+                match = facing_cartesian_boundaries(boundary[a], boundary[b], d1, d2, 3, tolerance)
+                if match and match[1] <= clearance+tolerance:
+                    matches.append((a, b, match[1]))
+        if len(matches) != 1:
+            raise GeometryError("No unique pair of facing block surfaces lies within the search clearance")
+        a, b, gap = matches[0]
+        key = f"{first}|{second}"
+        res.pairs = [(key, [a], [b])]
+        if gap > tolerance:
+            res.pair_clearance_m[key] = gap*res.scale
 
     def _contacts(self, res: GeometryResult) -> list:
         """Where objects of an assembly touch: per pair of objects, the coinciding boundaries of each (a boundary
@@ -1590,7 +1863,7 @@ class GeometryBuilder:
                 T = np.vstack(tris)
                 used = np.unique(T)
                 disp[face_level][num] = (xyz[used].copy(), np.searchsorted(used, T))
-        curve_level = "edge" if sd == 3 else "boundary"
+        curve_level = {1: "domain", 2: "boundary", 3: "edge"}[sd]
         for num, tag in res.tag_of.get(curve_level, {}).items():
             segs = []
             try:
@@ -1738,14 +2011,14 @@ def named_selections(model: Model, level: str) -> list[tuple[str, str]]:
     geom = model.component.child("geometry") if model.component is not None else None
     if geom is None:
         return []
-    out = [(f.tag, f.label) for f in geom.children if f.kind == "geom.boxsel" and f.enabled
+    out = [(f.tag, f.label) for f in geom.children if f.kind in GEOMETRIC_SELECTIONS and f.enabled
            and f.get("level", "boundary") == level]
     if level in ("domain", "boundary"):
         fin = next((f for f in geom.children if f.kind == "geom.finalize"), None)
         names = object_names_before(geom, fin) if fin is not None else []
         for nm in names:
             node = next((f for f in geom.walk() if f.tag == nm), None)
-            if node is not None and node.kind not in ("geom.boxsel",):
+            if node is not None and node.kind not in GEOMETRIC_SELECTIONS:
                 out.append((f"{nm}:{level}", f"{node.label} ({nm})"))
     return out
 
@@ -1794,6 +2067,8 @@ def object_names_before(geom: Node, node: Node) -> list[str]:
             break
         if not f.enabled or f.kind == "geom.finalize":
             continue
+        if f.kind in GEOMETRIC_SELECTIONS:
+            continue
         if f.kind in ("geom.fillet2d", "geom.chamfer2d"):   # replaces the modified objects
             alive = [f.tag]
             continue
@@ -1806,3 +2081,13 @@ def object_names_before(geom: Node, node: Node) -> list[str]:
         alive = [a for a in alive if a not in consumed]
         alive.append(f.tag)
     return alive
+
+
+def selection_names_before(node: Node) -> list[str]:
+    names = []
+    for feature in node.parent.children:
+        if feature is node:
+            break
+        if feature.enabled and feature.kind in GEOMETRIC_SELECTIONS and feature.get("level") == node.get("level"):
+            names.append(feature.tag)
+    return names

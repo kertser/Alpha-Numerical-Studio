@@ -1,6 +1,6 @@
 """Owner-invoked Linux development helper. Never exposed as a browser command."""
 import base64
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -9,15 +9,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from studio.core import update_activity
-from studio.core.solver_storage import FileLock
+from studio.core.solver_storage import FileLock, SolverError
 from studio.engineering import jobs
-from studio.engineering.contracts import require
+from studio.engineering.contracts import Error, decode, require
 from studio.engineering.service import Service
 from studio.engineering.ingest import LIMIT
 from studio.engineering.storage import location, transaction
+from tools.install_review_service import slot_identity
 from tools.node_runtime import find_node
+from tools.tutorial_models import TUTORIALS, author as author_tutorial
 from web import runtime
 
 PROTOCOL = "p3b2-owner-v1"
@@ -49,6 +52,8 @@ def git(root, *args):
 
 def identity(root, expected):
     require(SHA.fullmatch(expected), "full-commit-required")
+    if slot_identity(root, expected):
+        return
     require(git(root, "rev-parse", "HEAD") == expected, "candidate-mismatch")
     require(not git(root, "status", "--porcelain", "--untracked-files=normal"), "dirty-checkout")
 
@@ -86,13 +91,19 @@ def catalog(path, project):
     if not file.exists():
         return dict(title=path.name, draft=False, trash=False)
     require(file.is_file() and file.stat().st_size < 2048, "invalid-project-label")
-    fields = json.loads(file.read_text(encoding="utf-8"))
+    with file.open(encoding="utf-8") as source:
+        fields = json.load(source)
+        fields.setdefault("modified", os.fstat(source.fileno()).st_mtime)
     require(fields["project"] == project, "stale-project-label")
     return fields
 
 
 def set_label(path, row, **changes):
-    fields = dict(catalog(path, row["project"]), project=row["project"], **changes)
+    previous = catalog(path, row["project"])
+    fields = dict(previous, project=row["project"], **changes)
+    if "modified" not in previous or ("title" in changes and
+            (changes["title"] != previous["title"] or fields["draft"] != previous["draft"])):
+        fields["modified"] = time.time()
     with tempfile.NamedTemporaryFile("w", dir=path, delete=False, encoding="utf-8") as file:
         json.dump(fields, file)
         file.flush()
@@ -105,17 +116,95 @@ def set_label(path, row, **changes):
         os.close(directory)
 
 
-def summary(path):
+def summary(path, *, thumbnail=False):
     view = Service.inspect(path)
     fields = catalog(path, view["project"])
-    with transaction(path, write=False) as db:
+    with transaction(path) as db:
         require(db.execute("SELECT location FROM project").fetchone()[0] == location(path), "unverified-copy")
-        last = db.execute("SELECT status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+        jobs.reconcile(path, db)
+        last = db.execute("SELECT run,status FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+        status = jobs.view_supervision(db, last)["state"] if last else ""
         active = any(r[0] in jobs.ACTIVE for r in db.execute("SELECT status FROM jobs"))
-    return dict(name=path.name, project=view["project"], revision=view["revision"],
+        revision = db.execute("SELECT decision FROM revisions WHERE rev=?", (view["revision"],)).fetchone()
+        revised = json.loads(revision["decision"]).get("modified")
+        if revised is None:
+            # Revisions written by older workbenches only recorded a time in the activity log.
+            event = db.execute("SELECT time FROM events WHERE kind='revision' "
+                               "AND json_extract(data, '$.revision')=? ORDER BY seq DESC LIMIT 1",
+                               (view["revision"],)).fetchone()
+            revised = event["time"] if event else None
+        if thumbnail:
+            from studio.engineering.project_preview import read
+            preview = read(db)
+            if preview and preview["revision"] > view["revision"]:
+                preview = None
+        else:
+            preview = None
+    timestamps = (fields.get("modified"), revised)
+    modified = max((stamp for stamp in timestamps if stamp is not None), default=None)
+    return dict(name=path.name, project=view["project"], revision=view["revision"], modified=modified,
                 model=view["snapshot"].get("capability", "Busbar tutorial"),
                 title=fields["title"], draft=fields["draft"], trash=fields["trash"],
-                active=active, status=last[0] if last else "")
+                tutorial=fields.get("tutorial"),
+                active=active, status=status, **({"thumbnail": preview} if preview else {}))
+
+
+def manage_jobs(request):
+    action = request["action"]
+    if action == "jobs":
+        records = []
+        for path in inventory():
+            private(path)
+            with transaction(path) as db:
+                identity = db.execute("SELECT id,location FROM project").fetchone()
+                require(identity["location"] == location(path), "unverified-copy")
+                labels = catalog(path, identity["id"])
+                jobs.reconcile(path, db)
+                head = db.execute("SELECT max(rev) FROM revisions").fetchone()[0]
+                for row in db.execute("SELECT run,attempt,rev,op,status,intent,progress,heartbeat FROM jobs "
+                                      "WHERE status IN ('queued','running','unknown','stopping') OR rowid IN "
+                                      "(SELECT rowid FROM jobs ORDER BY rowid DESC LIMIT 12) ORDER BY rowid DESC"):
+                    intent = decode(row["intent"])
+                    progress = decode(row["progress"] or "{}")
+                    scope = dict(project=identity["id"], name=path.name, title=labels["title"], run=row["run"],
+                                 attempt=row["attempt"], revision=row["rev"], op=row["op"], status=row["status"],
+                                 heartbeat=row["heartbeat"], requested=intent["requested"], owner="Project owner",
+                                 retry_of=intent.get("retry_of"))
+                    supervision = jobs.view_supervision(db, row)
+                    supervision["can_retry"] &= not labels["trash"] and row["rev"] == head and "input_hash" in intent
+                    records.append(dict(scope, supervision=supervision,
+                                        progress={key: progress[key] for key in
+                                                  ("phase", "message", "fraction", "iteration", "log") if key in progress}))
+        return records
+
+    name = request.get("project", "")
+    require(isinstance(name, str) and NAME.fullmatch(name), "invalid-project-name")
+    path = folder("projects")/name
+    require(path in inventory(), "unknown-project")
+    private(path)
+    if action == "retry-job":
+        with Service(path) as service:
+            require(service.project == request.get("expected") and not catalog(path, service.project)["trash"],
+                    "project-changed")
+            return service.execute(dict(version=1, project=service.project, op=action, base=request.get("base"),
+                                        key=request.get("key"), run=request.get("run"), attempt=request.get("attempt")))
+    with transaction(path) as db:
+        identity = db.execute("SELECT id,location FROM project").fetchone()
+        require(identity["id"] == request.get("expected") and identity["location"] == location(path), "project-changed")
+        jobs.reconcile(path, db)
+        if action == "force-project":
+            active = [[row["run"], row["attempt"]] for row in db.execute(
+                "SELECT run,attempt FROM jobs WHERE status IN ('queued','running','stopping','unknown') ORDER BY run")]
+            confirmed = request.get("jobs")
+            require(active and isinstance(confirmed, list) and confirmed == active, "jobs-changed")
+            replies = [jobs.force(db, run, attempt) for run, attempt in active]
+            db.execute("UPDATE sweep_queue SET status='cancelled', reason='project-termination' "
+                       "WHERE status IN ('running','paused')")
+            return replies
+        run, attempt = request.get("run"), request.get("attempt")
+        row = jobs.get(db, run)
+        require(row["attempt"] == attempt, "attempt-mismatch")
+        return jobs.force(db, run, attempt) if action == "force-job" else jobs.stop(db, run)
 
 
 def clear(path, stack):
@@ -126,8 +215,34 @@ def clear(path, stack):
     return row
 
 
-def projects():
-    return sorted((summary(p) for p in inventory()), key=lambda v: v["title"].casefold())
+def projects(*, thumbnails=False):
+    return sorted((summary(p, thumbnail=thumbnails) for p in inventory()), key=lambda v: v["title"].casefold())
+
+
+@contextmanager
+def deployment_idle():
+    with ExitStack() as stack:
+        stack.enter_context(update_activity.idle_for_activation(update_activity.default_update_root()))
+        stack.enter_context(FileLock(folder("projects")/".manager.lock", wait=5))
+        for path in inventory():
+            clear(path, stack)
+        yield
+
+
+def hold_activation():
+    import select
+
+    request = json.loads(sys.stdin.buffer.readline(4096))
+    require(request["protocol"] == PROTOCOL, "protocol-mismatch")
+    identity(ROOT, request["pin"])
+    require(slot_identity(ROOT, request["pin"]), "managed-service-required")
+    require((ROOT/"web/dist/index.html").is_file(), "build-web-first")
+    runtime.assets()
+    with deployment_idle():
+        print(json.dumps(dict(pin=request["pin"], ready=True)), flush=True)
+        # Release even if an interrupted client cannot close the SSH input.
+        if select.select([sys.stdin], [], [], 40)[0]:
+            sys.stdin.read(1)
 
 
 def title(value, excluding=None):
@@ -204,15 +319,26 @@ def purge(request):
                        "project.sqlite-shm", "project.sqlite-wal"}
             for job in db.execute("SELECT * FROM jobs"):
                 attempt = job["attempt"]
-                require(job["status"] in ("completed", "cancelled", "failed", "launch-failed")
+                require(job["status"] in jobs.PURGEABLE_STATES
+                        and isinstance(attempt, str)
                         and re.fullmatch("[a-f0-9]{32}", attempt), "inspect-recovery")
                 require(job["status"] != "completed" or jobs.valid(job), "inspect-evidence")
                 allowed.add(attempt)
                 live = path/attempt/"live"
-                stamp = json.loads(job["intent"])["lease"]
-                require(location(live) == stamp, "lease-lost")
-                stack.enter_context(FileLock(live, wait=0))
-                require(location(live) == stamp, "lease-lost")
+                try:
+                    intent = decode(job["intent"])
+                except (Error, TypeError) as exc:
+                    raise Error("inspect-recovery") from exc
+                require(isinstance(intent, dict) and isinstance(intent.get("lease"), str), "inspect-recovery")
+                stamp = intent["lease"]
+                require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
+                        and location(live) == stamp, "lease-lost")
+                try:
+                    stack.enter_context(FileLock(live, wait=0))
+                except SolverError as exc:
+                    raise Error("attempt-lock-held") from exc
+                require(not live.parent.is_symlink() and not live.is_symlink() and live.is_file()
+                        and location(live) == stamp, "lease-lost")
             require(all(entry.name in allowed and
                         (entry.is_dir() == bool(re.fullmatch("[a-f0-9]{32}", entry.name)))
                         for entry in path.iterdir()), "inspect-unrecognized-files")
@@ -239,15 +365,23 @@ def manage(request):
     if op == "purge":
         return purge(request)
     if op == "projects":
-        rows = projects()
+        rows = projects(thumbnails=True)
         for row in rows:
             row["bytes"] = measure(folder("projects")/row["name"])
         return rows
     name = request.get("project", "")
-    if name or op not in ("new", "example", "import"):
+    if name or op not in ("new", "example", "import", "tutorial"):
         require(NAME.fullmatch(name), "invalid-project-name")
     path = folder("projects")/name
-    if op in ("new", "example", "import"):
+    if op == "tutorial":
+        key = request.get("tutorial")
+        require(isinstance(key, str) and key in TUTORIALS, "unknown-tutorial")
+        path = fresh("Tutorial")
+        with (Service.create(path) if key == "busbar" else Service.blank(path)) as service:
+            if key != "busbar":
+                author_tutorial(service, key)
+            set_label(path, dict(project=service.project), title=TUTORIALS[key].title, draft=False, tutorial=key)
+    elif op in ("new", "example", "import"):
         if not name:
             path = fresh({"new": "Untitled", "example": "Busbar", "import": "Imported"}[op])
         require(not path.is_symlink() and not path.exists(), "project-exists")
@@ -310,49 +444,40 @@ def execute(request):
     identity(ROOT, request["pin"])
     op = request["action"]
     if op == "stage":
+        require(not slot_identity(ROOT, request["pin"]), "use-a-reviewed-service-package")
         return stage(request["candidate"], request["remote"])
     if op == "solvers":
         from studio.core.solver_manager import SolverManager
-        manager = SolverManager()
-        action = request.get("operation")
-        if action == "Install":
-            manager.install(online=True)
-        elif action:
-            with update_activity.idle_for_activation(update_activity.default_update_root()):
-                if action == "Activate":
-                    selected = request["selection"]
-                    manager.activate("elmer", None if selected == "auto" else selected)
-                elif action == "Roll back":
-                    manager.rollback("elmer")
-                else:
-                    raise ValueError("Unknown solver action")
-        state = manager.configuration()
-        return dict(active=state["active"].get("elmer") or "auto",
-                    profiles=[k for k,v in state["profiles"].items() if v["solver"] == "elmer"],
-                    inventory=[f"{i.solver} · {i.ownership} · {i.version or 'system'}" for i in manager.inventory()])
+        from tools.manager_solvers import execute as manage_solvers
+        return manage_solvers(SolverManager(), request)
+    if op in ("jobs", "stop-job", "force-job", "force-project", "retry-job"):
+        # Project catalogue mutations share this lock. Running Workbenches
+        # continue using normal project transactions independently.
+        with FileLock(folder("projects")/".manager.lock", wait=5):
+            return manage_jobs(request)
     if op in ("check", "activate"):
         require((ROOT/"web/dist/index.html").is_file(), "build-web-first")
         runtime.assets()
         with ExitStack() as stack:
             if op == "activate":
-                stack.enter_context(update_activity.idle_for_activation(update_activity.default_update_root()))
-                stack.enter_context(FileLock(folder("projects")/".manager.lock", wait=5))
-                for path in inventory():
-                    clear(path, stack)
+                stack.enter_context(deployment_idle())
             try:
                 solver = jobs.binding()[1]["profile"]
             except Exception as exc:
                 solver = "Unavailable · "+str(exc)
+            managed_service = slot_identity(ROOT, request["pin"])
             try:
+                if managed_service:
+                    raise RuntimeError("Offline service package")
                 binary, node = find_node()
                 search = str(Path(binary).parent)+os.pathsep+os.environ.get("PATH", "")
                 needs = [name for name in ("npm", "python3.12", "curl") if not shutil.which(name, path=search)]
             except (RuntimeError, ValueError) as exc:
                 node, needs = str(exc), ["Node"]
-            candidates = folder("candidates")
+            candidates = ROOT.parent if managed_service else folder("candidates")
             installed = [p.name for p in candidates.iterdir() if SHA.fullmatch(p.name)
                          and not p.is_symlink() and (p/"web/dist/index.html").is_file()]
-            return dict(node_server=node, features=["project-manager-1"], pin=request["pin"],
+            return dict(node_server=node, features=["project-manager-1", "job-supervision-1", *(["review-service-1", "update-lease-1"] if managed_service else [])], pin=request["pin"],
                         protocol=PROTOCOL, schema=1, python=sys.version.split()[0],
                         checkout=str(ROOT), candidate_root=str(candidates), elmer=solver,
                         pending=len(list(folder("projects").glob(".purging-*"))), installed=installed, can_stage=not needs,
@@ -364,8 +489,11 @@ def execute(request):
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        payload = sys.stdin.buffer.read(360001)
-        require(len(payload) <= 360000, "request-too-large")
-        print(json.dumps(execute(json.loads(payload))))
+        if sys.argv[1:] == ["--hold-activation"]:
+            hold_activation()
+        else:
+            payload = sys.stdin.buffer.read(360001)
+            require(len(payload) <= 360000, "request-too-large")
+            print(json.dumps(execute(json.loads(payload))))
     except Exception as exc:
         sys.exit(f"Studio development check failed · {exc}")
