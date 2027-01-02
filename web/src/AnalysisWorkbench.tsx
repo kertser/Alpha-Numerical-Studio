@@ -1865,10 +1865,23 @@ function OverlayResult({ report, exports, showFrame, view, update }: {
   </>
 }
 
-function HistoryReport({ report: primary, exports, showFrame, responseView }: {
+function HistoryReport({ report: response, exports, showFrame, responseView }: {
   responseView: ResponseView
   report: SeriesReport; exports: ReactNode; showFrame: (source: FieldSource) => void
 }) {
+  const [formula, chooseFormula] = useState(0)
+  const formulas = response.expression_group
+  const formulaIndex = Math.min(formula, (formulas?.length ?? 1)-1)
+  const chosenFormula = formulas?.[formulaIndex]
+  const integration = response.integration
+  const primary = chosenFormula && integration && integration.reduction !== 'outward' ? {
+    ...response,
+    integration: { ...integration, unit: chosenFormula.unit },
+    samples: response.samples.map(sample => {
+      const reading = sample.expression_results?.[formulaIndex]
+      return { ...sample, value: reading?.[integration.reduction === 'mean' ? 'mean' : 'integral'] ?? null }
+    }),
+  } : response
   const location = responseView.probe
   const probes = [primary, ...(primary.probes ?? [])]
   const chosen = probes[location] ?? primary
@@ -1910,7 +1923,7 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
   const samples = curves[delta ? 0 : location].samples
   const outward = report.source.evaluation?.field === 'reactive_intensity' ? 'Reactive' : 'Active'
   const responseName = section?.label ?? diffusion?.label ?? power?.label ?? wall?.label ?? thermal?.label ?? support?.label ?? native?.label ?? (scope ? statName + ' · ' +
-    (scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
+    (formulas ? 'Expression ' + (formulaIndex+1) : scope.reduction === 'outward' ? outward : report.expression ? 'Nodal expression' : fieldTitle(report.source)) : delta ? curves[0].label + ' · ' + fieldTitle(report.source) : report.phasor ? [report.phasor_axis?.toUpperCase(), {
     phase: 'Phase', rms: 'RMS', amplitude: 'Peak amplitude', real: 'Real part', imaginary: 'Imaginary part',
   }[report.phasor]].filter(Boolean).join(' ') : fieldTitle(report.source))
   const index = Math.min(active, report.samples.length - 1)
@@ -1938,13 +1951,18 @@ function HistoryReport({ report: primary, exports, showFrame, responseView }: {
         <h3>Response</h3>
         {exports}
       </div>
-      {report.expression && <p><code>{report.expression.text}</code></p>}
+      {report.expression && !formulas && <p><code>{report.expression.text}</code></p>}
       {report.named_selection && <p>Archived named set · {report.named_selection.label}</p>}
       {native && <p>{native.domains ? `Domain A ${native.domains[0]} · Domain B ${native.domains[1]}` :
         native.labels.map((label, i) => [label, 'Boundary ' + native.boundaries[i]].filter(Boolean).join(' · ')).join(', ')}</p>}
       {section && <p>{[section.boundary_label, 'Boundary ' + section.boundary].filter(Boolean).join(' · ')}</p>}
       {wall && <p>{[wall.boundary_label, 'Boundary ' + wall.boundary].filter(Boolean).join(' · ')}</p>}
       <div className="analysis-chart-tools">
+        {formulas && <EngineeringField label="Expression">
+          <select value={formulaIndex} onChange={event => chooseFormula(Number(event.target.value))}>
+            {formulas.map(({ text, unit }, index) => <option key={text} value={index}>{text} · {unit}</option>)}
+          </select>
+        </EngineeringField>}
         {primary.probes && <label>Inspect
           <select value={location} disabled={responseView.disabled}
             onChange={e => responseView.inspect(Number(e.target.value), !!delta)}>

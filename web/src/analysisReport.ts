@@ -108,6 +108,7 @@ export function cellWindowProvenance(window?: CellReport['window']) {
   } : { headers: [], values: [] }
 }
 type NodalExpression = { text: string; unit: string; inputs: Record<string, string>; value_hash: string }
+type NodalExpressionReading = { expression: NodalExpression; integral: number; integral_unit: string; mean: number }
 type NamedIntegralResult = { named_selection?: NonNullable<IntegralAnalysis['selection']> }
 
 export type ParticleAnalysisReport = {
@@ -143,6 +144,7 @@ export type SeriesReport = NamedIntegralResult & {
   axis_unit: 's' | 'Hz'
   xyz_m?: number[]
   expression?: NodalExpression
+  expression_group?: { text: string; unit: string }[]
   native_flow?: { label: string; unit: string; domains?: [number, number]; boundaries: number[]; labels: (string | null)[]; checksum: string }
   native_wall?: { label: string; unit: string; boundary: number; boundary_label: string | null;
     measure: number; measure_unit: string; utility_hash: string; reference_speed_m_s?: number }
@@ -167,6 +169,7 @@ export type SeriesReport = NamedIntegralResult & {
     section_properties?: { density_kg_m3: number; heat_capacity_J_kg_K: number }
     outward_rate?: number
     expression?: NodalExpression
+    expression_results?: NodalExpressionReading[]
     native_time?: string
     native_inputs?: { p: string; phi: string }
     native_wall?: { face_hash: string; stress_hash: string; y_plus_hash?: string }
@@ -237,7 +240,7 @@ export type AnalysisReport =
       axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string })
   | (NamedIntegralResult & { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number; expression?: NodalExpression
-      expression_results?: { expression: NodalExpression; integral: number; integral_unit: string; mean: number }[]
+      expression_results?: NodalExpressionReading[]
       resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } })
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
@@ -422,6 +425,22 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
   if (report.kind === 'photochemistry') return {
     headings: ['Wavelength (nm)', 'Yield (mol/mol photons)', 'Share', 'Amount (mol)'],
     rows: report.wavelengths_nm.map((w,i) => [w, report.yields[i], report.shares[i], report.band_mol[i]]),
+  }
+  if (report.kind === 'series' && report.expression_group && report.integration) {
+    const scope = report.integration
+    const group = report.expression_group
+    return {
+      headings: [report.axis === 'time' ? 'Time (s)' : 'Frequency (Hz)', 'Frame', 'Selection', 'Entity IDs', 'Measure',
+        'Measure unit', 'Integral', 'Integral unit', 'Weighted mean', 'Mean unit', ...formulaHeadings,
+        'Native field checksum', 'Mesh SHA-256', 'Status'],
+      rows: report.samples.flatMap(sample => group.map(({ text }, index) => {
+        const row = sample.expression_results?.[index]
+        return [sample.coordinate, sample.frame, scope.level, scope.entities.join(' '), scope.measure, scope.measure_unit,
+          row?.integral, row?.integral_unit, row?.mean, row?.expression.unit,
+          ...(row ? formulaCells(row.expression) : [text, null, null]),
+          sample.source?.evaluation?.checksum, sample.source?.mesh_hash, sample.issue]
+      })),
+    }
   }
   if (report.kind === 'series') {
     const axis = report.axis === 'time' ? 'Time' : 'Frequency'
@@ -784,7 +803,7 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
       values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
     }
-    if (report.kind === 'integral' && report.expression_results) {
+    if (report.kind === 'integral' && report.expression_results || report.kind === 'series' && report.expression_group) {
       origin.push('Mesh SHA-256', 'Query JSON')
       values.push(report.source.mesh_hash, JSON.stringify(spec))
     }

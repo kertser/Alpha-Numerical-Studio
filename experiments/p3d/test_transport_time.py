@@ -128,6 +128,21 @@ def run_transport(tmp_path, kind, dimension):
             assert reused["expression_results"][0]["expression"]["inputs"] == {"concentration": last["hash"]}
             assert reused["expression_results"][0]["mean"] == pytest.approx(2*math.exp(-.5), rel=.003)
             assert reused["expression_results"][1]["integral"] == pytest.approx(rows[1]["integral"], rel=1e-12)
+            history = a.call("evaluate-analysis", spec=dict(group, history_axis="time", reduction="mean"))
+            assert history["expression_group"] == [{"text": text, "unit": row["expression"]["unit"]}
+                                                   for text, row in zip(group["expressions"], rows, strict=True)]
+            assert history["samples"][0]["expression_results"] == rows
+            for j, sample in enumerate(history["samples"], 1):
+                checksums = result["series"][j-1]["fields"][0]["hash"]
+                readings = sample["expression_results"]
+                assert sample["source"]["evaluation"]["checksum"] == checksums
+                assert sample["source"]["artifact"] == source["artifact"]
+                assert [row["expression"]["inputs"] for row in readings] == [
+                    {"concentration": checksums}, {}, {"value": checksums}]
+                assert [row["mean"] for row in readings] == pytest.approx(
+                    [2*math.exp(-j/10), .02, .02*math.exp(-j/10)], rel=.003)
+                assert all(row["integral"] == pytest.approx(row["mean"]*4e-6) for row in readings)
+                assert sample["value"] == readings[0]["mean"]
             with pytest.raises(Error, match="integration-expression"):
                 a.call("evaluate-analysis", spec=dict(group, expressions=["x", "value + 1[Pa]"]))
             reading = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time", start_m=[.02, .005, .005],

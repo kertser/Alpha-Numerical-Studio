@@ -220,10 +220,10 @@ export function IntegralForm({
             </div>
           </EngineeringField>
         )}
-        {!spec.history_axis && <button type="button" disabled={expressions.length >= 8}
+        <button type="button" disabled={expressions.length >= 8}
           onClick={() => setExpressions([...(expressions.length ? expressions : [spec.expression || 'value']), ''])}>
           Add expression
-        </button>}
+        </button>
         <details>
           <summary>Archived quantities</summary>
           <div className="scientificTable" role="region" aria-label="Expression quantities" tabIndex={0}>
@@ -269,7 +269,7 @@ export function IntegralForm({
           </option>)}
         </select>
       </EngineeringField>}
-      {scope.history_axis && !expressions.length && <EngineeringField label="Evaluate over">
+      {scope.history_axis && <EngineeringField label="Evaluate over">
         <select value={spec.history_axis ? spec.reduction ?? '' : ''} onChange={event => {
           const reduction = (event.target.value || undefined) as IntegralAnalysis['reduction']
           change({ ...spec, reduction, history_axis: reduction ? scope.history_axis : undefined,

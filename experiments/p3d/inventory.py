@@ -368,6 +368,19 @@ def record_grouped_nodal_integrals(rows):
                               "a comparable solution at the same coordinate on the study axis. Explicit entity "
                               "lists require the same mesh. Grouped reductions across a frame history remain open.")
 
+
+def record_grouped_nodal_histories(rows):
+    for key in ("node:eval.avg", "node:eval.volint", "node:eval.surfint", "node:results.derived", "register:L9"):
+        row = rows[key]
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-expression-history-time.png and "
+                               "experiments/p3d/design-review/p3d-expression-history-freq.png")
+        row["limitation"] = row["limitation"].replace(
+            "Grouped reductions across a frame history remain open.",
+            "Grouped histories use the same selection and mesh over saved time or frequency frames. "
+            "The chart selects one expression and its units. Export retains both reductions and every formula's input "
+            "and evaluated-array checksums for each frame. Moving meshes and outward vector flux are outside this route.")
+
+
 def record_nodal_distribution(rows):
     for key in ("node:eval.avg", "register:L9"):
         row = rows[key]
@@ -4293,6 +4306,7 @@ def inventory(main, extended, baseline):
     record_linear_drag(ledger["rows"])
     record_bend(ledger["rows"])
     record_grouped_nodal_integrals(ledger["rows"])
+    record_grouped_nodal_histories(ledger["rows"])
     record_nodal_distribution(ledger["rows"])
     record_extrema(ledger["rows"])
     record_surface_probe(ledger["rows"])

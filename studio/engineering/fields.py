@@ -2530,6 +2530,7 @@ def integrate(spec, project, result, blob):
         groups = [group for entity in ids for group in mesh[entity]]
         xyz = sol.topo.nodes*sol.scale
         if spec.expressions:
+            require(not spec.history_axis or not sol.moving, "integration-series-source")
             scope_dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
             measure_unit = {1: "m", 2: "m²", 3: "m³"}.get(scope_dimension)
             require(measure_unit is not None, "integration-unavailable")
@@ -2539,23 +2540,32 @@ def integrate(spec, project, result, blob):
             weights = quadrature.nodal_weights(xyz, groups, spec.revolved)
             integrate_group = integrated_projection(sol, spec, ids, weights, int(used[0]))
             entry = frame_result(result, spec.source.frame)
-            arrays = {record["name"]: array[used]}
-            readings = []
-            for text in spec.expressions:
-                data, expression = expression_column(text, sol, entry, frame, spec, ids, used, xyz, record, original, arrays)
-                total, measure = integrate_group(data)
-                require(np.isfinite(total) and np.isfinite(measure) and measure > 0 and np.isfinite(total/measure),
-                        "integration-unavailable")
-                unit = expression["unit"]
-                readings.append(dict(expression=expression, integral=total, mean=total/measure,
-                                     integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}"))
+
+            def evaluate_group(entry, frame, record, array, column):
+                arrays = {record["name"]: array[used]}
+                readings = []
+                for text in spec.expressions:
+                    data, expression = expression_column(text, sol, entry, frame, spec, ids, used, xyz, record, column, arrays)
+                    total, measure = integrate_group(data)
+                    require(np.isfinite(total) and np.isfinite(measure) and measure > 0 and np.isfinite(total/measure),
+                            "integration-unavailable")
+                    unit = expression["unit"]
+                    readings.append(dict(expression=expression, integral=total, mean=total/measure,
+                                         integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}"))
+                return readings, measure
+
+            readings, measure = evaluate_group(entry, frame, record, array, original)
+            origin = evaluated_source(source, record, spec.source.name, original, spec.source.derived)
             method = ("Each expression is evaluated at the same selected nodes. "
                       + ("The group uses one set of Gauss quadrature weights in SI geometry." if weights is not None
                          else "VTK integrates the nodal fields in SI geometry."))
             if spec.revolved:
                 method += " Includes the full 2πr measure."
+            if spec.history_axis:
+                return expression_group_history(spec, result, sol, record, original, array, origin,
+                                                evaluate_group, readings, method, ids, measure, measure_unit)
             return dict(kind="integral", method=method, level=spec.level, entities=ids,
-                        source=evaluated_source(source, record, spec.source.name, original, spec.source.derived),
+                        source=origin,
                         measure=measure, measure_unit=measure_unit, **readings[0], expression_results=readings)
         expression = None
         transformed = None
@@ -2708,19 +2718,16 @@ def integrated_projection(sol, spec, ids, weights, anchor):
     return evaluate
 
 
-def integration_history(spec, result, sol, anchor, anchor_values, origin, integrate_frame,
-                        method, ids, measure, measure_unit, unit, *, transform=None, anchor_expression=None, anchor_column=None,
-                        outward=None, anchor_array=None):
-    axes, axis_unit = series_axis(result, spec.history_axis)
+def integration_frames(spec, result, sol, anchor, anchor_values, anchor_array, origin, axes):
     identity = ("project", "revision", "run", "artifact", "mesh_hash")
     basis = ("alias", "unit", "association", "components", "layout", "coordinates", "regions", "component")
-    samples = []
     for frame, (coordinate, entry) in enumerate(zip(axes, result["series"], strict=True)):
         source = entry["source"]
         require(all(source[k] == origin[k] for k in identity)
                 and source["quantity"]["configuration"] == "undeformed", "field-mismatch")
         row = dict(frame=frame, coordinate=coordinate, value=None, issue="Field not archived")
         record = next((f for f in entry["fields"] if f["name"] == anchor["name"]), None)
+        array = column = None
         if record is not None:
             require(all(record.get(k) == anchor.get(k) for k in basis), "field-mismatch")
             if frame == spec.source.frame:
@@ -2730,7 +2737,44 @@ def integration_history(spec, result, sol, anchor, anchor_values, origin, integr
                 actual, array = field_record(sol, record["name"], record["component"], frame=frame, with_array=True)
                 require(actual == record, "field-mismatch")
                 column = selected_column(record, array, sol.topo.nodes, spec.source)
-            source_value = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
+            row["source"] = evaluated_source(source, record, spec.source.name, column, spec.source.derived)
+        yield row, entry, record, array, column
+
+
+def expression_group_history(spec, result, sol, anchor, anchor_values, anchor_array, origin,
+                             evaluate_group, anchor_readings, method, ids, measure, measure_unit):
+    axes, axis_unit = series_axis(result, spec.history_axis)
+    units = [reading["expression"]["unit"] for reading in anchor_readings]
+    reduction = spec.reduction
+    samples = []
+    for row, entry, record, array, column in integration_frames(
+            spec, result, sol, anchor, anchor_values, anchor_array, origin, axes):
+        if record is not None:
+            readings, size = ((anchor_readings, measure) if row["frame"] == spec.source.frame
+                              else evaluate_group(entry, row["frame"], record, array, column))
+            require([reading["expression"]["unit"] for reading in readings] == units
+                    and np.isclose(size, measure, rtol=1e-10, atol=0), "field-mismatch")
+            row.update(value=readings[0][reduction], issue=None, expression=readings[0]["expression"],
+                       expression_results=readings)
+        samples.append(row)
+    summaries = [dict(text=reading["expression"]["text"], unit=reading["expression"]["unit"] if reduction == "mean"
+                     else reading["integral_unit"]) for reading in anchor_readings]
+    return dict(kind="series", source=origin, axis=spec.history_axis, axis_unit=axis_unit,
+                integration=dict(level=spec.level, entities=ids, measure=measure, measure_unit=measure_unit,
+                                 revolved=spec.revolved, reduction=reduction, unit=summaries[0]["unit"]),
+                expression=anchor_readings[0]["expression"], expression_group=summaries,
+                method=method + " The selection and its measure remain fixed over the archived outputs.", samples=samples)
+
+
+def integration_history(spec, result, sol, anchor, anchor_values, origin, integrate_frame,
+                        method, ids, measure, measure_unit, unit, *, transform=None, anchor_expression=None, anchor_column=None,
+                        outward=None, anchor_array=None):
+    axes, axis_unit = series_axis(result, spec.history_axis)
+    samples = []
+    for row, entry, record, array, column in integration_frames(
+            spec, result, sol, anchor, anchor_values, anchor_array, origin, axes):
+        if record is not None:
+            frame = row["frame"]
             if transform:
                 if frame == spec.source.frame:
                     column, expression = anchor_column, anchor_expression
@@ -2746,7 +2790,7 @@ def integration_history(spec, result, sol, anchor, anchor_values, origin, integr
                         "integration-unavailable")
                 value = total/size if spec.reduction == "mean" else total
             require(value is not None and np.isfinite(value), "integration-unavailable")
-            row.update(value=value, issue=None, source=source_value)
+            row.update(value=value, issue=None)
         samples.append(row)
     selected = samples[spec.source.frame]["source"]
     report = dict(kind="series", source=selected, axis=spec.history_axis, axis_unit=axis_unit,
