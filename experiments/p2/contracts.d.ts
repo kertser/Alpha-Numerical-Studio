@@ -479,6 +479,7 @@ export type Kind2 =
   | "solid.bload"
   | "solid.damp"
   | "solid.maxwell"
+  | "solid.plastic"
   | "solid.roller"
   | "solid.symmetry"
   | "solid.spring"

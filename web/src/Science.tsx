@@ -352,6 +352,7 @@ type ResolvedInlet = {
   values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
+type PlasticState = { cells: number; checksum: string; minimum: number; maximum: number }
 type BulkJouleHeatReport = {
   domains: { domain: number; power: number }[]
   generated: number
@@ -421,6 +422,7 @@ export type Job = {
       thermal_contacts?: ThermalContactReport[]
       bulk_joule_heat?: BulkJouleHeatReport
       support_reactions?: SupportReactionsReport
+      plastic_state?: PlasticState
       foam_balance?: FlowBalanceReport
       elmer_balance?: FlowBalanceReport
       electrode_motion?: {
@@ -503,6 +505,7 @@ export type Job = {
     circuit?: Branch[]
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     bulk_joule_heat?: BulkJouleHeatReport
+    plastic_state?: PlasticState
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
       electrode: number
@@ -3776,6 +3779,8 @@ export function Science({
                       run={job.run} revision={job.revision} source={result.source!}
                       openHistory={inResults && series && series.length > 1 && series.every(output => output.support_reactions)
                         ? onAnalyze : undefined} />}
+                    {result.plastic_state && result.source?.quantity.study === 'time' &&
+                      <PlasticStateSummary report={result.plastic_state} source={result.source} />}
                     {result.foam?.tank && result.source && (
                       <>
                         <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
@@ -4446,6 +4451,28 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
 }
 
 const volumeRates = new Map([['m³/s', 1], ['L/s', 1000], ['L/min', 60000], ['mL/min', 60e6], ['m³/h', 3600]])
+
+function PlasticStateSummary({ report, source }: { report: PlasticState; source: FieldSource }) {
+  if (source.quantity.study !== 'time') return null
+  const { time_s, frame } = source.quantity
+  function exportState() {
+    const header = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'umat_state_sha256',
+      'frame', 'time_s', 'elements', 'minimum_equivalent_plastic_strain', 'maximum_equivalent_plastic_strain']
+    const row = [source.run, source.revision, source.artifact, source.mesh_hash, report.checksum,
+      frame, time_s, report.cells, report.minimum, report.maximum]
+    const csv = [header, row].map(values => values.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-plastic-strain-' + (frame+1) + '.csv')
+  }
+  return <PropertySection title="Native plastic strain">
+    <PropertyFacts rows={[
+      ['Elements', describe(report.cells)],
+      ['Minimum equivalent plastic strain', describe(report.minimum)],
+      ['Maximum equivalent plastic strain', describe(report.maximum)],
+    ]} />
+    <small>Elmer archived one equivalent plastic strain value per element at this time.</small>
+    <div className="engineering-actions"><button type="button" onClick={exportState}>Export element summary (CSV)</button></div>
+  </PropertySection>
+}
 
 function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source: FieldSource }) {
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined

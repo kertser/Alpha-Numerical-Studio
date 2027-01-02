@@ -15,7 +15,7 @@ from studio.core import acoustics, optical_library, physics, quantity_units
 from studio.core import builder, materials, units
 from studio.core.geometry import MESH_NEUTRAL_SELECTIONS
 from studio.core.model import node_type
-from studio.core.physics import maxwell_materials, tds_consumed_by_conversion, tds_conversions
+from studio.core.physics import maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions
 
 from . import definitions, domain, modeling, formulations
 from .contracts import Error, decode, digest, encode, require
@@ -64,7 +64,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -87,6 +87,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
               "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
               "solid.damp": ("alpha", "beta"), "solid.maxwell": ("eta",),
+              "solid.plastic": ("yield_stress", "hardening", "end_plastic_strain"),
               "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
               "solid.gravity": ("gx", "gy", "gz"), "solid.rotframe": ("omega", "x0", "y0"),
               "ht.fluid": ("ux", "uy", "uz"), "ht.source": ("Q0",), "ht.radiation": ("eps", "Tamb"), "ht.enclosure": ("eps",), "ht.symmetry": ()})
@@ -462,7 +463,7 @@ def descriptor(kind, variant=None, *, planar=False, circuit=False, ke=False):
         title[kind] = "Linear Elastic Material · thickness"
     if kind == "solid.damp":
         title[kind] = "Rayleigh damping"
-    if kind in ("solid.damp", "solid.maxwell"):
+    if kind in ("solid.damp", "solid.maxwell", "solid.plastic"):
         group = "Solid Mechanics · material laws"
     result = dict(kind=kind, title=title.get(kind, nt.title), level=level, fields=fields, group=group)
     if options and variant is None and (kind != "mf.coil" or circuit):
@@ -543,7 +544,7 @@ SOLID_ELECTRODE = ("cd.electrode", "cd.ies", "cd.egnd", "cd.encd", "cd.epot")
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.bodyload",
-                "solid.symmetry", "solid.roller", "solid.damp", "solid.maxwell")
+                "solid.symmetry", "solid.roller", "solid.damp", "solid.maxwell", "solid.plastic")
 SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
@@ -1158,7 +1159,7 @@ def section_migration(comp):
             and comp.child("physics.tds") is not None)
 
 
-AXIAL_EXCLUDED = ("solid.rotframe", "mf.coil")
+AXIAL_EXCLUDED = ("solid.rotframe", "solid.plastic", "mf.coil")
 
 
 # Interface pairs for planar and meridional sections.
@@ -2553,6 +2554,8 @@ def evaluate(model):
                     require(val >= 0, "range", field=k)
             elif kind == "solid.maxwell":
                 require(val > 0, "nonpositive", field=k)
+            elif kind == "solid.plastic":
+                require(val >= 0 if k == "hardening" else val > 0, "range", field=k)
             elif kind == "acpr.src":
                 pass  # signed peak phasor components
             elif kind == "acpr.swr" and k == "p0":
@@ -2810,7 +2813,7 @@ def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
         return None
-    return kind if kind in ("solid.damp", "solid.maxwell", "ht.fluid") else kind.split(".")[0]
+    return kind if kind in ("solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
 
 
 def sufficient_3d_constraints(solid, entities):
@@ -3160,6 +3163,16 @@ def issues(state, model, refs=None):
             if kinds.intersection(("solid.damp", "solid.roller", "solid.symmetry")) or time and time.meta.get("sine_frequency"):
                 issue("Use fixed or component displacement restraints and mechanical loads for Maxwell viscoelasticity.",
                       "maxwell-constraints", node=maxwell[0])
+        if plastic := plastic_materials(solid):
+            if (not time or expansion or solid.get("nlgeom") or len(scope["entities"]["domain"]) != 1
+                    or comp.get("sdim") == "2Daxi" or (comp.get("sdim") == "2D" and solid.get("plane") == "stress")
+                    or has_import(model) or comp.child("mesh").child("mesh.mapped")
+                    or any(n.kind == "mesh.bl" and n.enabled for n in comp.child("mesh").children)):
+                issue("Use one small-strain solid in 3D or plane strain with a Time Dependent study.",
+                      "plastic-study", node=plastic[0])
+            if kinds.intersection(("solid.maxwell", "solid.damp", "solid.roller", "solid.symmetry", "solid.spring")):
+                issue("Use fixed or component displacement restraints and mechanical loads with J2 Plasticity.",
+                      "plastic-constraints", node=plastic[0])
         axis_symmetry = False
         if comp.get("sdim") == "2Daxi" and (harmonic or transient or modal):
             edges = symmetry_axis_edges(scope)
@@ -3170,6 +3183,8 @@ def issues(state, model, refs=None):
             allowed = {"solid.damp", "solid.fixed"} | excitation
             if transient and maxwell:
                 allowed.add("solid.maxwell")
+            if transient and plastic:
+                allowed.add("solid.plastic")
             if axis_symmetry:
                 allowed.add("solid.symmetry")
             if expansion:

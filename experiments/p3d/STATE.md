@@ -2328,6 +2328,14 @@ Heat conduction supplies the temperature at each step of the native Maxwell mate
 
 In the restrained controls, volumetric heating raises the temperature from 300 to 301.6 K in 0.8 s. The two axial faces give opposite reactions. At 0.8 s the absolute values are 10.431612 N/m in plane stress, 15.647417 N/m in plane strain and 0.156474173 N in 3D. All four outputs agree with the analytical backward-Euler recurrence for thermal strain and Maxwell relaxation. Chromium reopened early and late temperatures and exported the [3D reactions](design-review/p3d-thermal-maxwell-results.png) with the original mesh, solution and reaction digests at 825 pixels. The coupling transfers heat to the stress response. Dissipation and deformation feedback into heat conduction remain open.
 
+### Small-strain J2 plasticity
+
+[Solid Mechanics](design-review/p3d-j2-plastic-input.png) assigns native Elmer von Mises plasticity in plane strain and 3D. The editable law uses initial yield stress, isotropic hardening modulus and the equivalent plastic strain at the last point of the hardening curve. A zero modulus gives perfect plasticity. Bossak advances displacement and the constitutive state. Each submitted step must report completed native nonlinear convergence. [Elmer J2 material](https://github.com/ElmerCSC/elmerfem/blob/devel/fem/src/modules/UMATLib.F90)
+
+The 40 mm specimens use 1 MPa Young's modulus, 4 kPa initial yield stress and 50 kPa hardening. Extension reaches 0.4 mm at 0.5 s and returns to zero at 1 s. The reference equivalent plastic strain is 0.0032 after loading and unloading. Both meshes retain a maximum of 0.00320157. At peak load the 3D restraint gives −0.94416873 N, versus −0.944 N analytically. At the end the signed force rises to +0.25622353 N, versus +0.256 N analytically. The corresponding plane-strain values are −94.416873 and +25.622353 N/m.
+
+Chromium at 825 px checked the [native element extrema and checksum](design-review/p3d-j2-plastic-cells.png) before yield, at peak load and after unloading. The [nodal field](design-review/p3d-j2-plastic-field.png) averages the incident native element values for plotting and point histories. Axisymmetric, plane-stress and finite-strain plasticity remain open.
+
 ### Principal stress axes at extrema
 
 At each reported extremum of a Cartesian 3D nodal principal stress, the inspector evaluates the symmetric archived tensor and projects its unsigned principal axis into Graphics. Separation must exceed 10⁻⁸ of the largest absolute principal stress at the node. Values within that tolerance show an unresolved axis. CSV preserves coordinates, the raw signed representative of the axis and the source field checksum. The glyph indicates orientation on the reference mesh.

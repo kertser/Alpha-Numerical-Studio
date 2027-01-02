@@ -445,7 +445,8 @@ def conversion_sample(sol, arrays, rate, weights, frame=None):
 
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
-    from studio.core.physics import maxwell_materials
+    from studio.core.physics import maxwell_materials, plastic_materials
+    from . import plasticity
     route = formulations.route(model)
     path = Path(folder)
     interfaces = builder.physics_nodes(model)
@@ -457,6 +458,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     timed = model.studies()[0].child("study.time")
     solid = model.component.child("physics.solid")
     maxwell = maxwell_materials(solid) if solid and timed else ()
+    plastic = plastic_materials(solid) if solid and timed else ()
     modal = model.studies()[0].child("study.eigen")
     harmonic = model.studies()[0].child("study.freq")
     step = harmonic or modal or timed
@@ -524,6 +526,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 names = ("displacement",)
             extra["maxwell"] = [dict(domain=domain, viscosity_Pa_s=intent["inputs"][node.tag]["eta"]["si"])
                                 for node in maxwell for domain in node.selection.entities]
+        if plastic:
+            require(meta.get("j2_plasticity"), "plastic-state-unavailable")
+            names = (*names, plasticity.FIELD)
         if route == "tds":
             names = tuple(fields.SPECIES_FIELDS[ph.get("species", "c")] for ph in science.dissolved_species(model))
         if timed and "ht" in physics:
@@ -809,12 +814,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         report["feedback"] = True
                     entry["values"], entry["volume_method"] = heat_values(sol, arrays["temperature"][1],
                                                                          volume_weights)
-            if maxwell:
+            if maxwell or plastic:
                 from .traction import support_reactions
 
                 reactions = support_reactions(sol, solid, i)
                 require(reactions is not None, "support-reactions-unavailable")
                 entry["support_reactions"] = reactions
+            if plastic:
+                entry["plastic_state"] = plasticity.report(sol, i)
             if section_basis and (ports := meridian.port_inputs(entry["fields"])):
                 values = {name: arrays[name][1] for name in ports}
                 flow = meridian.frame_balance(sol, section_basis, ports, values, section_density, section_labels,
@@ -889,7 +896,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
                 for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
-                            "support_reactions"):
+                            "support_reactions", "plastic_state"):
                     if key in entry:
                         extra[key] = entry[key]
                 if "boundary_impedance" in entry:
@@ -1008,8 +1015,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry["source"] = dict(source, field_hash=entry.pop("field_hash"),
                                    quantity=dict(quantity, study=step.kind.split(".")[1], frame=i, **entry["fields"][0]["axes"]))
         source = extra["series"][selected]["source"]
-    status, criteria = evidence.convergence(meta, (path/"solver.log").read_text(errors="replace"),
+    log = (path/"solver.log").read_text(errors="replace")
+    status, criteria = evidence.convergence(meta, log,
                                             one_pass=bool(timed or harmonic and (induction or route == "mf")))
+    if plastic:
+        criteria.update(plasticity.nonlinear_history(log, timed.meta["outputs"]*timed.get("substeps", 1)))
+        status = "converged"
     if induction and meta.get("induction_feedback"):
         require(status == "converged" and criteria["iteration_kind"] == "SS", "induction-feedback-convergence")
     return dict(**extra, source=source, values=data, mesh=evidence.mesh_metadata(mesh), fields=descriptors,

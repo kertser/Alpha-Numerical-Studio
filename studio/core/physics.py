@@ -447,6 +447,39 @@ feature("solid.maxwell", "Maxwell Viscoelasticity", "maxwell", "feature_domain",
         description="Small-strain Maxwell relaxation in a time-dependent study. The relaxation time is η/G.")
 
 
+def plastic_materials(solid):
+    return tuple(node for node in solid.children if node.kind == "solid.plastic" and node.enabled
+                 and node.meta.get("assignment"))
+
+
+def _plastic_law(node, ctx, domain):
+    from .sif import SifValue, fmt_num
+
+    elastic = node.parent.child("solid.lemm")
+    young = _real_const(ctx, ctx._mat_expr(elastic, "E", domain), "Young's modulus")
+    poisson = _real_const(ctx, ctx._mat_expr(elastic, "nu", domain), "Poisson ratio")
+    yield_stress = _real_const(ctx, node.get("yield_stress"), "Initial yield stress")
+    modulus = _real_const(ctx, node.get("hardening"), "Plastic hardening modulus")
+    limit = _real_const(ctx, node.get("end_plastic_strain"), "End of hardening curve")
+    constants = [poisson, yield_stress/young, yield_stress]
+    if modulus > 0:
+        final_stress = yield_stress + modulus*limit
+        constants.extend([limit + final_stress/young, final_stress])
+    return {"UMAT Subroutine": SifValue('File "UMATLib" "plastic"'),
+            "Number of Material Constants": len(constants), "Number of State Variables": 8,
+            f"Material Constants({len(constants)})": SifValue("Real " + " ".join(map(fmt_num, constants)))}
+
+
+feature("solid.plastic", "J2 Plasticity", "plastic", "feature_domain", "domain", "material",
+        _plastic_law, props=[
+            Prop("yield_stress", "Initial yield stress:", default="250[MPa]", unit="Pa", section="Plasticity", symbol="σᵧ"),
+            Prop("hardening", "Plastic hardening modulus:", default="0[Pa]", unit="Pa", section="Plasticity", symbol="H"),
+            Prop("end_plastic_strain", "Plastic strain at end of hardening:", default="0.02", unit="1", section="Plasticity"),
+        ],
+        description="Small-strain von Mises plasticity with isotropic hardening. Above the last hardening "
+                    "point the yield stress is constant.")
+
+
 def _solid_solvers(ph, ctx):
     s = {"Equation": "Linear Elasticity", "Procedure": ("StressSolve", "StressSolver"),
          "Variable": f"-dofs {ctx.sdim} Displacement", "Calculate Stresses": True, "Displace Mesh": False}
@@ -476,6 +509,10 @@ def _solid_solvers(ph, ctx):
         # Keep the assembled mechanical reactions and omit that projection.
         s.update({"Timestepping Method": "BDF", "BDF Order": 1, "Time Derivative Order": 1,
                   "Calculate Loads": True, "Calculate Stresses": False})
+    elif ctx.step.kind == "study.time" and plastic_materials(ph):
+        s.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
+                  "Timestepping Method": "Bossak", "Calculate Loads": True, "Output State Variables": True,
+                  **ctx.solver_settings(ph, nonlin(maxit=20, tol=1e-8, newton_after=0))})
     elif ctx.step.kind == "study.time":
         # second order in time: Elmer's Bossak scheme (its default for such systems, alpha = -0.05)
         s["Timestepping Method"] = "Bossak"
@@ -512,7 +549,7 @@ define_physics(PhysicsDef(
              "v": ("Displacement 2", "Displacement field, y component", "m"),
              "w": ("Displacement 3", "Displacement field, z component", "m")},
     defaults=[("solid.lemm", "domain"), ("solid.init", "domain"), ("solid.free", "boundary")],
-    domain=["solid.lemm", "solid.damp", "solid.maxwell", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
+    domain=["solid.lemm", "solid.damp", "solid.maxwell", "solid.plastic", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
     boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.bload", "solid.spring", "solid.free"],
     mat_props=["E", "nu", "rho"], solvers=_solid_solvers, plots=_solid_plots,
     description="Linear elastic stress analysis: stationary, transient (Bossak), eigenfrequencies and frequency "

@@ -1003,6 +1003,29 @@ def record_induction_temperature_feedback(rows):
                               "and thermal runaway limits are not independently qualified.")
 
 
+def record_j2_plasticity(rows):
+    scientific = "experiments/p3d/test_dynamics.py::test_j2_plastic_load_and_unload"
+    interaction = ("experiments/p3d/design-review/p3d-j2-plastic-input.png and "
+                   "experiments/p3d/design-review/p3d-j2-plastic-cells.png and "
+                   "experiments/p3d/design-review/p3d-j2-plastic-field.png")
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                      "studio/engineering/plasticity.py", "studio/engineering/fields.py", "web/src/Science.tsx"]
+    limitation = ("Native small-strain J2 with isotropic hardening or perfect plasticity on one solid in 3D "
+                  "or plane strain. Bossak retains the plastic state during unloading. The element summary "
+                  "exports the original cell extrema and checksum. Nodal plots average incident elements. "
+                  "Axisymmetry, plane stress, finite-strain plasticity and hardening coupled to temperature remain open.")
+    for key in ("node:solid.plastic", "feature:solid.plastic"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > J2 Plasticity",
+                                        implementation=implementation, scientific=scientific,
+                                        interaction=interaction, limitation=limitation)
+    for key in ("node:physics.solid", "node:study.time", "node:results.datasets", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and " + scientific
+        row["interaction"] = " and ".join(filter(None, (row["interaction"], interaction)))
+        row["limitation"] += " " + limitation
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3818,6 +3841,7 @@ def inventory(main, extended, baseline):
     record_induction_heating(ledger["rows"])
     record_induction_sleeve_lesson(ledger["rows"])
     record_induction_temperature_feedback(ledger["rows"])
+    record_j2_plasticity(ledger["rows"])
     return ledger
 
 

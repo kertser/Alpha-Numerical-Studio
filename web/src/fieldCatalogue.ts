@@ -92,6 +92,7 @@ const catalogue = new Map<string, Description>([
   ['magnetic_field_phasor', ['Magnetic field strength phasor', 'mf.H', 'complex harmonic Hx Hy Hz']],
   ['current_density_phasor', ['Current density phasor', 'mf.J', 'complex harmonic Jx Jy Jz']],
   ['az_phasor', ['Magnetic vector potential phasor', 'mf.Az', 'complex harmonic magnitude']],
+  ['equivalent_plastic_strain', ['Equivalent plastic strain', 'solid.ep_eq', 'J2 accumulated UMAT state']],
   ['electrode_current', ['Solid electrode current density', 'cd.Is', 'electronic current vector phis flux']],
   ['electrolyte_current', ['Electrolyte current density', 'cd.Il', 'ionic current vector phil flux']],
   ['temperature_gradient', ['Temperature gradient', '∇T', 'thermal spatial derivative gradT']],

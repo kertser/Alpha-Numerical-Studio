@@ -1127,6 +1127,10 @@ export function DatasetView({
           {field.layout === 'Elmer axisymmetric stress components' && <p>
             X is radial, Y is axial. Hoop stress acts around the axis. Positive normal stress means tension.
           </p>}
+          {field.name === 'equivalent_plastic_strain' && <p>
+            The plot averages incident element values at each node. Results also reports the original
+            Elmer cell extrema.
+          </p>}
           {field.layout?.startsWith('Recovered from potential') && <p>
             {field.name === 'electric_field' ? 'Electric field E = −∇V.'
               : field.name === 'electric_displacement' ? 'Displacement D = εE.'
