@@ -28,6 +28,7 @@ const nativeField = new Map<string, [field: string, quantity: string]>([
   ['az_amplitude', ['az_phasor', 'Magnitude']],
   ['mode_norm', ['mode_shape', 'Magnitude']],
   ['beam_mode_norm', ['beam_mode', 'Magnitude']],
+  ['shell_mode_norm', ['shell_mode', 'Magnitude']],
 ])
 
 // A native plot may have no postprocessing evaluation. Resolve its catalogue
@@ -81,7 +82,9 @@ const catalogue = new Map<string, Description>([
   ['volume_ratio', ['Local volume ratio', 'det(F)', 'jacobian volumetric compression expansion dilatation finite deformation']],
   ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],
   ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
-  ['shell_displacement', ['Shell displacement', 'u', 'curved shell translation magnitude']],
+  ['shell_displacement', ['Shell displacement', 'u', 'shell translation magnitude']],
+  ['shell_mode', ['Shell mode displacement', 'u', 'eigenmode flexural translation']],
+  ['shell_director_mode', ['Shell mode director', 'dnu', 'eigenmode normal rotation']],
   ['shell_radial_displacement', ['Shell radial displacement', 'uᵣ', 'cylindrical shell radial expansion']],
   ['shell_normal_displacement', ['Shell normal displacement', 'u_z', 'transverse planar shell bending']],
   ['shell_director_change', ['Change in shell director', 'Δn', 'shell normal change']],

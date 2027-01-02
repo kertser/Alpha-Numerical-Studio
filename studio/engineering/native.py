@@ -835,7 +835,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     quantity = evidence.FIELD
     if step:
         if modal:
-            names = {"plate": ("plate_mode",), "beam": tuple(fields.BEAM_MODES)}.get(route, ("mode_shape",))
+            names = {"plate": ("plate_mode",), "beam": tuple(fields.BEAM_MODES),
+                     "shell": tuple(fields.SHELL_MODES)}.get(route, ("mode_shape",))
         elif harmonic and route == "solid":
             names = ("displacement_phasor",)
         elif harmonic and route == "beam":
@@ -845,7 +846,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if route == "spf":
             names = ("pressure", "velocity")
         primary = names[0]
-        field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "displacement": "displacement_norm",
+        field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "shell_mode": "shell_mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude", "beam_displacement": "beam_displacement_norm",
                       "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
@@ -885,7 +886,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(len(meta["frame_params"]) == count, "frame-mismatch")
             from studio.core.nodes import bind_results
             bind_results(model, sol, mesh.geometry)
-        beam_span = np.linalg.norm(np.ptp(sol.topo.nodes, axis=0))*sol.scale if route == "beam" and modal else None
+        mode_extent = np.linalg.norm(np.ptp(sol.topo.nodes, axis=0))*sol.scale if route in ("beam", "shell") and modal else None
         for i in range(len(sol.frames)):
             arrays = {k: fields.field_record(sol, k, intent["component"], i, with_array=True) for k in names}
             if conversion:
@@ -896,11 +897,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
-            if beam_span is not None:
-                rotation = np.hypot.reduce(arrays["beam_rotation_mode"][1], axis=1).max()
-                require(max(scalar.max(), beam_span*rotation) > 0, "empty-mode")
-                if scalar.max() < 1e-8*beam_span*rotation:
-                    entry["beam_translation_negligible"] = True
+            if mode_extent is not None:
+                rotation = np.hypot.reduce(arrays[names[1]][1], axis=1).max()
+                require(max(scalar.max(), mode_extent*rotation) > 0, "empty-mode")
+                if scalar.max() < 1e-8*mode_extent*rotation:
+                    entry[route+"_translation_negligible"] = True
             if pde_diffusion and (balance := pde_results.frame_balance(sol, record, array, pde_diffusion)):
                 entry["pde_diffusion"] = balance
             if intent.get("sweep") and primary == "displacement_phasor":

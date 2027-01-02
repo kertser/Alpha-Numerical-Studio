@@ -993,8 +993,8 @@ def sync_frequencies(model):
 def sync_modes(model):
     step = model.studies()[0].child("study.eigen")
     route = formulations.route(model)
-    require(route in ("solid", "plate", "beam"), "unsupported-combination")
-    if route in ("plate", "beam"):
+    require(route in ("solid", "plate", "beam", "shell"), "unsupported-combination")
+    if route in ("plate", "beam", "shell"):
         require(step.get("analysis") == "modal", f"unloaded-{route}-required")
     else:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
@@ -2077,8 +2077,11 @@ def study_alternatives(model, scope):
     active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     options = study_options(active, dimension, finite)
-    if active == ["beam"] or active == ["solid"] and "freq" in options:
+    if active in (["beam"], ["shell"]) or active == ["solid"] and "freq" in options:
         if active == ["solid"] and scope and not conforming_domains(scope):
+            options = ["stationary"]
+        if active == ["shell"] and scope and not any(
+                node.enabled and node.kind == "geom.rectangle" for node in comp.child("geometry").children):
             options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
                                     if study.meta.get("sweep", {}).get("axes") else {}))
@@ -3551,6 +3554,9 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             if quarter:
+                if modal:
+                    issue("Use a rectangular mid-surface for unloaded shell modes.",
+                          "shell-modes-rectangle", node=shell)
                 if section.meta.get("configured"):
                     thickness = evaluate(model)[section.tag]["h"]["si"]
                     arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)
@@ -3565,7 +3571,9 @@ def issues(state, model, refs=None):
             elif "shell.clamped" not in kinds:
                 issue("Clamp at least one shell edge to restrain the rectangular mid-surface.",
                       "shell-clamp-required", node=shell, command="input-shell.clamped")
-        if "shell.pressure" not in kinds:
+        if modal and "shell.pressure" in kinds:
+            issue("Disable Normal Pressure to solve unloaded shell modes.", "shell-modes-unloaded", node=shell)
+        elif not modal and "shell.pressure" not in kinds:
             problems.append("Apply Normal Pressure to the shell mid-surface.")
     elif route == "beam":
         beam = comp.child("physics.beam")
@@ -4059,7 +4067,7 @@ def study_options(interfaces, dimension, finite=False):
     if dimension == "1D":
         return ["stationary", "time", "freq", "eigen"] if interfaces == ("beam",) else []
     if dimension == "2Dsurf":
-        return ["stationary"] if interfaces == ("shell",) else []
+        return ["stationary", "eigen"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
         return []
     active = frozenset(interfaces)

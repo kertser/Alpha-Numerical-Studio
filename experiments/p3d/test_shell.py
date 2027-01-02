@@ -41,6 +41,73 @@ def test_pressurized_quarter_cylinder(tmp_path):
         assert errors[1] < errors[0]
 
 
+def test_unloaded_rectangular_shell_modes(tmp_path):
+    length, height, young, density = .6, .005, 70e9, 2700.
+    project = tmp_path/"shell-modes"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        a.insert("rectangle", w="600[mm]", h="240[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="5[mm]")
+        left, = (edge["number"] for edge in a.shape["entities"]["boundary"]
+                 if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-8)
+        a.assign("shell.clamped", [left])
+        load = a.assign("shell.pressure", [1], p="100[Pa]")
+        a.size("15[mm]")
+        science = a.science()
+        mesh = run_job(a, "generate-mesh", component=science["component"])
+        a.edit("change-study", study=science["study"], kind="eigen")
+        assert any(item["code"] == "shell-modes-unloaded" for item in a.science()["issue_refs"].values())
+        a.edit("remove-input", node=load)
+        a.edit("configure-eigen", study=science["study"], modes=5, analysis="modal", shift="0[Hz]")
+        science = a.science()
+        assert not science["diagnostics"], science["diagnostics"]
+        assert science["mesh"] == mesh["run"]
+        job = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        frames = result["series"]
+        frequencies = [item["source"]["quantity"]["frequency_Hz"] for item in frames]
+        assert frequencies == sorted(set(frequencies)) and len(frequencies) == 5
+        beta = 1.875104068711961
+        expected = beta**2*np.sqrt(young*height**2/(12*density))/(2*np.pi*length**2)
+        np.testing.assert_allclose(frequencies[0], expected, rtol=.001)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            tip = np.argmax(x)
+            factor = (np.cosh(beta)+np.cos(beta))/(np.sinh(beta)+np.sin(beta))
+            b = beta*x/length
+            shape = np.cosh(b)-np.cos(b)-factor*(np.sinh(b)-np.sin(b))
+            slope = np.sinh(b)+np.sin(b)-factor*(np.cosh(b)-np.cos(b))
+            for i, frame in enumerate(frames):
+                keys = ("shell_mode", "shell_director_mode")
+                records, (translations, directors) = zip(*(field_record(sol, key, job["intent"]["component"], i,
+                                                                        with_array=True) for key in keys), strict=True)
+                assert list(records) == frame["fields"]
+                for record in records:
+                    assert record["unit"] == "a.u." and record["axes"]["mode"] == i+1
+                assert not np.any(translations[x == 0]) and not np.any(directors[x == 0])
+                if i == 0:
+                    actual_shape = translations[:, 2]/translations[tip, 2]
+                    actual_slope = directors[:, 0]/directors[tip, 0]
+                    shape_error = float(np.max(np.abs(actual_shape-shape/shape[tip])))
+                    slope_error = float(np.max(np.abs(actual_slope-slope/slope[tip])))
+                    assert shape_error < .0003 and slope_error < .0005
+        packet = render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=0,
+                             deformation=dict(scale="auto", phase_deg=0, outline=True)))
+        size, = struct.unpack_from("<I", packet)
+        manifest = json.loads(packet[4:4+size])
+        assert manifest["flatShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
+        assert manifest["deformationField"] == "shell_mode"
+        assert manifest["source"]["field_hash"] == frames[0]["source"]["field_hash"]
+        print("Rectangular shell modes", job["run"], frequencies, expected, shape_error, slope_error, flush=True)
+
+
 def check_archive(service, job):
     a = Author(service)
     result = a.call("run", run=job["run"])["result"]

@@ -683,11 +683,11 @@ feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", 
         description="Positive pressure follows the mid-surface normal. The XY rectangle uses global +Z.")
 
 define_physics(PhysicsDef(
-    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary",),
+    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"], boundary=["shell.symmetry", "shell.clamped"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
-    description="Stationary isotropic shell on a rectangular or quarter-cylinder mid-surface."))
+    description="Isotropic shell under normal pressure, with unloaded eigenfrequency on a rectangular mid-surface."))
 
 
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)

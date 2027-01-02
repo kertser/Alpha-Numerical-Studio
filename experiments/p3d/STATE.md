@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-376 partially qualified and 420 migration-pending entries include discovery leads. Sixteen entries are verified within their stated beam and shell scopes. Function-level
+377 partially qualified and 419 migration-pending entries include discovery leads. Twenty entries are verified within their stated beam and shell scopes. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -2535,3 +2535,9 @@ A native automatic-friction prototype was also checked. A lateral displacement o
 A Shell component can use the shared Rectangle geometry and a Clamped Shell Edge. Gmsh maps the XY mid-surface to linear quadrilaterals. Elmer constrains both displacement and director change on the selected edge and solves small-deflection bending under uniform normal pressure. Results displays the native displacement and director change plus signed displacement along the plane normal. Graphics uses the original quadrilateral edges and the independently scaled deformation field. Qualification covers a homogeneous isotropic rectangular shell. [Elmer ShellSolver](https://github.com/ElmerCSC/elmerfem/blob/release-26.2.1/fem/src/modules/ShellSolver.F90)
 
 The 600 × 240 × 5 mm cantilever under 100 Pa gives a peak displacement of 2.221910 mm on the refined mesh. The analytical strip prediction with zero Poisson ratio, including shear, gives 2.221838 mm. The maximum nodal deviation decreases from 0.673 µm to 0.179 µm when the target element size halves from 30 to 15 mm. Both clamped vectors are identically zero at the restrained nodes. Chromium at 825 px reopened the signed field, displaced shell and reference outline and checked the original field checksum. Replay retains runs `d06373a2e8b14ebda7590f219e272c03` and `da0e029350814f7eb68fd42e8b497cf7`. [Numerical controls](test_shell.py) · [Normal displacement](design-review/p3d-flat-shell-bending.png)
+
+### Unloaded eigenfrequencies on a clamped rectangular shell
+
+Study can retain the mesh while switching the rectangular Shell component to Eigenfrequency. Preflight requires a clamp and disables the solve while Normal Pressure is enabled. Elmer assembles native mass and stiffness and exports a displacement and director vector for each requested eigenmode. Results keeps both fields in arbitrary units and uses displacement to draw the deformed mid-surface and reference outline. This covers unloaded homogeneous isotropic rectangles. Shell buckling, prestressed eigenfrequencies and curved modal geometry remain open. [Elmer ShellSolver](https://github.com/ElmerCSC/elmerfem/blob/release-26.2.1/fem/src/modules/ShellSolver.F90#L2323)
+
+The first mode of the 600 × 240 × 5 mm cantilever is 11.424047 Hz against 11.423913 Hz from the thin-strip reference. The maximum deviations in the tip-normalized displacement and director profiles are 0.0055% and 0.013% of their corresponding tip values. The archive retains all five requested modes and zero translation and director change on the clamp. Chromium at 825 px reopened the first displacement mode and the third director mode, verified their native checksums and displayed the deformed outline. Replay retains run `9e2b5eacff774f61b22b362a0b303101`. [Numerical control](test_shell.py) · [First flexural mode](design-review/p3d-shell-flexural-mode.png) · [Third director mode](design-review/p3d-shell-mode-director.png)

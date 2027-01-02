@@ -783,6 +783,7 @@ const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].i
 function ModeSettings({
   plate,
   beam,
+  shell,
   section,
   axial,
   study,
@@ -793,13 +794,14 @@ function ModeSettings({
 }: Pick<Props, 'dirty' | 'commit' | 'locked'> & {
   plate: boolean
   beam: boolean
+  shell: boolean
   section: boolean
   axial: boolean
   study: string
   settings: NonNullable<Info['eigen']>
 }) {
   const [draftAnalysis, setAnalysis] = useState(settings.analysis)
-  const unloaded = plate || beam || axial
+  const unloaded = plate || beam || shell || axial
   const analysis = unloaded ? 'modal' : draftAnalysis
   return (
     <form
@@ -818,7 +820,7 @@ function ModeSettings({
       }}
     >
       <fieldset className="engineering-form" disabled={locked}>
-        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : axial ? 'Section modes · unloaded' :
+        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : shell ? 'Shell modes · unloaded' : axial ? 'Section modes · unloaded' :
           section ? 'Planar modes and stability' : 'Structural modes · fixed supports'}</legend>
         {axial && <p>Axisymmetric modes are uniform around the axis.</p>}
         {!unloaded && (
@@ -3289,6 +3291,7 @@ export function Science({
                   <ModeSettings
                     plate={info.route === 'plate'}
                     beam={info.route === 'beam'}
+                    shell={info.route === 'shell'}
                     section={planar && info.route === 'solid'}
                     axial={axial}
                     key={JSON.stringify(info.eigen)}

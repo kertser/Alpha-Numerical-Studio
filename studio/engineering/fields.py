@@ -25,7 +25,9 @@ FLUID_LAYOUT = "Elmer fluid domain"
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
 BEAM_FIELDS = {"beam_displacement": ("u", "m", XYZ), "beam_rotation": ("theta", "rad", XYZ)}
 BEAM_MODES = {"beam_mode": ("u", "a.u.", XYZ), "beam_rotation_mode": ("theta", "a.u.", XYZ)}
-MODES = frozenset(("mode_shape", "plate_mode", *BEAM_MODES))
+SHELL_MODES = {"shell_mode": ("u", "a.u.", XYZ), "shell_director_mode": ("dnu", "a.u.", XYZ)}
+EMBEDDED_MODES = BEAM_MODES | SHELL_MODES
+MODES = frozenset(("mode_shape", "plate_mode", *EMBEDDED_MODES))
 SHELL_FIELDS = {"shell_displacement": ("u", "m", XYZ), "shell_director_change": ("dnu", "1", XYZ),
                 "shell_radial_displacement": ("shell.ur", "m", []), "shell_normal_displacement": ("shell.uz", "m", [])}
 ARRAY_NAMES.update({name: alias for name, (alias, _, _) in (BEAM_FIELDS | SHELL_FIELDS).items()})
@@ -73,7 +75,7 @@ SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
 
 POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **BEAM_FIELDS, **BEAM_MODES, **BEAM_PHASORS, **beam.SECTION_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **BEAM_FIELDS, **EMBEDDED_MODES, **BEAM_PHASORS, **beam.SECTION_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
@@ -183,8 +185,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
-    elif name in BEAM_MODES:
-        require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.eigen", "field-mismatch")
+    elif name in EMBEDDED_MODES:
+        dimension, physics = (2, "shell") if name in SHELL_MODES else (1, "beam")
+        require(sol.sdim == dimension and sol.physics_kinds == (physics,) and sol.kind == "study.eigen", "field-mismatch")
         observed = unit
     elif name in BEAM_PHASORS:
         require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.freq", "field-mismatch")
@@ -234,7 +237,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = "1"
     else:
         observed = sol.describe(alias)[1]
-    require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal and name not in BEAM_MODES else unit),
+    require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal and name not in EMBEDDED_MODES else unit),
             "field-mismatch")
     layout = "native"
     if name in beam.SECTION_FIELDS:
@@ -310,7 +313,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(sol.sdim == 2 and sol.kind in ("study.stationary", "study.time") and sol.meta["physics"] in (["mf"], ["mf", "cir"]), "field-mismatch")
         array = sol.evaluate(alias, frame)
         layout = "Nodal vector magnitude" if name != "magnetic_potential" else ("A_phi" if sol.meta.get("axi") else "az")
-    elif name in BEAM_MODES:
+    elif name in EMBEDDED_MODES:
         layout = f"{alias} EigenMode{sol.frames[frame].mode}"
         require(layout in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[layout])
@@ -454,7 +457,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                   component=component, regions=regions, coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
     if modal:
-        require(np.any(array), "empty-mode")
+        if name not in SHELL_MODES:
+            require(np.any(array), "empty-mode")
         key = "load_factor" if sol.meta["analysis"] == "buckling" else "frequency_Hz"
         record["axes"] = {"mode": sol.frames[frame].mode, key: sol.frames[frame].value}
     if sol.kind == "study.freq":
@@ -2073,11 +2077,11 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
 
 def shape_field(frame):
     """The displacement source is independent of the scalar used for coloring."""
-    if frame.get("beam_translation_negligible"):
+    if frame.get("beam_translation_negligible") or frame.get("shell_translation_negligible"):
         return None
     for item in frame.get("fields", ()):
         if ((item["dimension"] in (2, 3) and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
-                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "shell_displacement"))
+                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "shell_displacement", "shell_mode"))
                 or (item["dimension"] == 1 and item["name"] in ("beam_displacement", "beam_mode", "beam_displacement_phasor"))):
             return item
 
@@ -2086,7 +2090,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
     """Project only display coordinates, using the sealed vector on the same mesh."""
     with verified_array(cmd, result, blob) as (sol, record, values, _):
         plate = record["name"] in ("deflection", "plate_mode")
-        shell = record["name"] == "shell_displacement"
+        shell = record["name"] in ("shell_displacement", "shell_mode")
         section = sol.sdim == 2 and not plate and not shell
         beam = record["name"] in ("beam_displacement", "beam_mode", "beam_displacement_phasor")
         require(not sol.moving and sol.sdim == (1 if beam else 2 if plate or section or shell else 3) and len(xyz) == len(values),
@@ -2099,7 +2103,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)
         else:
-            require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape", "beam_displacement", "beam_mode", "shell_displacement"),
+            require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape", "beam_displacement", "beam_mode", "shell_displacement", "shell_mode"),
                     "deformation-unavailable")
         require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
         if section:

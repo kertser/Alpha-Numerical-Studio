@@ -2142,6 +2142,22 @@ def record_rectangular_shell(rows):
         row["limitation"] = ((row.get("limitation") or "") + " " + limitation).strip()
 
 
+def record_rectangular_shell_modes(rows):
+    scientific = "experiments/p3d/test_shell.py::test_unloaded_rectangular_shell_modes"
+    interaction = "experiments/p3d/design-review/p3d-shell-flexural-mode.png"
+    limitation = ("Unloaded modes of a homogeneous isotropic XY rectangular shell with a clamped edge. "
+                  "Native displacement and director arrays are retained in arbitrary units. "
+                  "Prestressed modes, buckling and curves in the modal route remain open.")
+    for key in ("node:physics.shell", "node:study.eigen", "node:results.datasets", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row.get("implementation", []) + [
+            "studio/core/sif.py", "studio/engineering/fields.py", "studio/engineering/native.py",
+            "web/scene.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] += " " + limitation
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4443,6 +4459,7 @@ def inventory(main, extended, baseline):
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     record_rectangular_shell(ledger["rows"])
+    record_rectangular_shell_modes(ledger["rows"])
     return ledger
 
 
