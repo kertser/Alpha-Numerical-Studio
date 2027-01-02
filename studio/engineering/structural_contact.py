@@ -11,6 +11,8 @@ def contact_arrays(sol, pair):
             "structural-contact-evidence")
     arrays = sol.arrays(0)
     names = {"gap": "distance", "pressure": "normalload", "weight": "weight", "active": "active"}
+    if pair.get("sliding"):
+        names["shear"] = "slipload"
     native = {name: arrays.get("displacement contact "+field) for name, field in names.items()}
     count = len(sol.topo.nodes)
     require(all(value is not None and value.shape == (count,) and np.isfinite(value).all()
@@ -71,7 +73,16 @@ def report(sol, model, pair):
     feature = model.by_tag(pair["pair"])
     totals = (dict(area_m2=float(weights.sum()), compressive_force_N=max(0., force)) if sol.sdim == 3
               else dict(length_m=float(weights.sum()), compressive_force_N_per_m=max(0., force)))
-    return dict(**pair, **totals, label=feature.label if feature else pair["pair"],
+    if sliding := pair.get("sliding"):
+        shear = native["shear"][source]
+        resistance = float(weights[source] @ shear)
+        coulomb_limit = max(0., sliding["coefficient"]*force)
+        require(np.all(shear >= -1e-8) and resistance <= coulomb_limit + max(1e-8, 1e-6*coulomb_limit),
+                "structural-contact-sliding")
+        observed = [float(np.linalg.norm(residual[mask, 1:].sum(axis=0))) for mask in (source, destination)]
+        require(np.allclose(observed, resistance, rtol=.005, atol=1e-8), "structural-contact-balance")
+        totals["sliding"] = dict(sliding, resistance=max(0., resistance))
+    return dict(pair, **totals, label=feature.label if feature else pair["pair"],
                 status="engaged" if force > 1e-8 else "touching" if gap.min() <= tolerance else "open",
                 minimum_gap_m=float(gap.min()), maximum_gap_m=float(gap.max()),
                 mean_pressure_Pa=max(0., force)/weights.sum(), active_nodes=int(np.count_nonzero(active == 1)),
@@ -89,6 +100,10 @@ def edge_profile(result, blob, tag):
         native_pair = next((row for row in pairs if row["pair"] == tag), None)
         require(native_pair is not None and all(native_pair.get(side) == contact.get(side)
                                                 for side in ("source", "destination", "initial_clearance_m")),
+                "structural-contact-evidence")
+        sliding = native_pair.get("sliding", {})
+        signed_record = contact.get("sliding", {})
+        require(all(sliding.get(key) == signed_record.get(key) for key in ("coefficient", "direction")),
                 "structural-contact-evidence")
         arrays, native, mask, _ = contact_arrays(sol, native_pair)
         residual = arrays.get("displacement contact load")
@@ -110,7 +125,8 @@ def edge_profile(result, blob, tag):
                     mesh_hash=field["mesh_hash"], samples=[
                         dict(index=int(node), coordinate_m=float(distance), xyz_m=point.tolist(),
                              pressure_Pa=float(native["pressure"][node]), gap_m=float(native["gap"][node]),
-                             weight_m=float(native["weight"][node]), active=int(native["active"][node]))
+                             weight_m=float(native["weight"][node]), active=int(native["active"][node]),
+                             **({"shear_Pa": float(native["shear"][node])} if "shear" in native else {}))
                         for node, point, distance in zip(indices, xyz, distances, strict=True)])
 
 
@@ -129,5 +145,6 @@ def face_profile(sol, field, contact, native, indices, xyz):
                 mesh_hash=field["mesh_hash"], cells=local.tolist(), gap_tolerance_m=gap_tolerance(sol), samples=[
                     dict(index=int(node), uv_m=contact_point.tolist(), xyz_m=point.tolist(),
                          pressure_Pa=float(native["pressure"][node]), gap_m=float(native["gap"][node]),
-                         weight_m2=float(native["weight"][node]), active=int(native["active"][node]))
+                         weight_m2=float(native["weight"][node]), active=int(native["active"][node]),
+                         **({"shear_Pa": float(native["shear"][node])} if "shear" in native else {}))
                     for node, point, contact_point in zip(indices, xyz, coords, strict=True)])

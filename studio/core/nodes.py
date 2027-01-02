@@ -55,7 +55,13 @@ register(NodeType("pair.identity", "Identity Boundary Pair", "ap", "selection_no
                               section="Electrical contact", tip="Zero enforces continuous electric potential."),
                          Prop("source_heat_fraction", "Contact heat to source side", default="0.5", unit="1",
                               section="Contact Joule heat",
-                              tip="Fraction from 0 to 1 of the resistive heat deposited on the source side.")]))
+                              tip="Fraction from 0 to 1 of the resistive heat deposited on the source side."),
+                         Prop("sliding_friction", "Sliding friction coefficient", default="0", unit="1",
+                              section="Steady sliding",
+                              tip="Prescribes friction during steady sliding. Zero gives frictionless contact."),
+                         *(Prop("slide_"+axis, "Source sliding direction · "+axis.upper(), default="0", unit="1",
+                                section="Steady sliding", tip="Component in global coordinates, tangential to the pair.")
+                           for axis in "xyz")]))
 # Deformed geometry (COMSOL: Definitions > Deforming Domain, Prescribed Normal Mesh Velocity): in a Time Dependent
 # study the physics are solved on the present shape at every step and moving boundaries carry the mesh along
 register(NodeType("dg.ddom", "Deforming Domain", "dd", "feature_domain", selection="domain", selection_all=True,

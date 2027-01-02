@@ -43,7 +43,8 @@ def visible(model, n):
         heat = component and component.child("physics.ht")
         currents = component and component.child("physics.ec")
         if component and component.child("physics.solid") and not heat and not currents:
-            return {}
+            axes = "xy" if component.get("sdim") == "2D" else "xyz"
+            return {key: n.type.prop(key) for key in ("sliding_friction", *("slide_"+axis for axis in axes))}
         keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
         coupling = component and component.child("multiphysics")
         if heat and currents and coupling and coupling.child("mp.jh"):
@@ -214,11 +215,13 @@ def evaluate_draft(model, ids, cmd):
 
 
 PAIR_PROPERTIES = {"rth": "invalid-thermal-resistance", "electrical_resistance": "invalid-electrical-resistance",
-                   "source_heat_fraction": "invalid-contact-heat-fraction"}
+                   "source_heat_fraction": "invalid-contact-heat-fraction",
+                   "sliding_friction": "nonnegative-friction"}
 
 
 def check_pair_property(key, value):
-    require(value >= 0 and (key != "source_heat_fraction" or value <= 1), PAIR_PROPERTIES[key], field=key)
+    if key in PAIR_PROPERTIES:
+        require(value >= 0 and (key != "source_heat_fraction" or value <= 1), PAIR_PROPERTIES[key], field=key)
 
 
 def validate(model, db):
@@ -229,7 +232,7 @@ def validate(model, db):
             gap = expression(n.get("max_contact_gap"), values, dims, "max_contact_gap", "LEN")
             require(gap >= 0, "nonnegative-clearance", field="max_contact_gap")
         if n.kind == "pair.identity":
-            for key in PAIR_PROPERTIES:
+            for key in (*PAIR_PROPERTIES, *("slide_"+axis for axis in "xyz")):
                 prop = n.type.prop(key)
                 value = expression(n.get(key, prop.default), values, dims, n.tag+"."+key, prop.unit)
                 check_pair_property(key, value)

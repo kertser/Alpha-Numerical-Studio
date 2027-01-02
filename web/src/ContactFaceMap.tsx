@@ -21,12 +21,13 @@ type ContactFace = {
     uv_m: [number, number]
     xyz_m: [number, number, number]
     pressure_Pa: number
+    shear_Pa?: number
     gap_m: number
     weight_m2: number
     active: number
   }[]
 }
-type Quantity = 'pressure_Pa' | 'gap_m'
+type Quantity = 'pressure_Pa' | 'gap_m' | 'shear_Pa'
 
 function draw(canvas: HTMLCanvasElement, data: ContactFace, quantity: Quantity,
               low: number, high: number, uniform: boolean, active: number | undefined) {
@@ -51,7 +52,7 @@ function draw(canvas: HTMLCanvasElement, data: ContactFace, quantity: Quantity,
     for (const point of nodes) {
       const column = Number(point.uv_m[0] > u + width/2)
       const row = Number(point.uv_m[1] > v + height/2)
-      corners[2*row + column] = point[quantity]
+      corners[2*row + column] = point[quantity]!
     }
     const [a, b, c, d] = corners
     const tileWidth = scale*width/subdivisions, tileHeight = scale*height/subdivisions
@@ -115,7 +116,8 @@ export function ContactFaceMap({ report, source, client }: {
     client.query<ContactFace>({ op: 'mechanical-contact-profile', run, revision, artifact, pair }, abort.signal)
       .then(data => {
         if (data.mesh_hash !== meshHash || data.pair !== pair || data.face !== report.source[0] ||
-          Object.entries(report.inputs).some(([key, hash]) => data.inputs[key as keyof ContactFace['inputs']] !== hash)) {
+          Object.entries(report.inputs).some(([key, hash]) => data.inputs[key as keyof ContactFace['inputs']] !== hash) ||
+          (report.sliding && data.samples.some(sample => !Number.isFinite(sample.shear_Pa)))) {
           throw new Error('The contact face does not match the selected archive.')
         }
         load(data)
@@ -123,15 +125,15 @@ export function ContactFaceMap({ report, source, client }: {
         if (!abort.signal.aborted) fail(explain(issue))
       })
     return () => abort.abort()
-  }, [artifact, client, face, meshHash, pair, report.inputs, report.source, requested, revision, run])
+  }, [artifact, client, face, meshHash, pair, report.inputs, report.sliding, report.source, requested, revision, run])
 
-  const values = face?.samples.map(row => row[quantity]) ?? []
+  const values = face?.samples.map(row => row[quantity]!) ?? []
   const low = values.length ? Math.min(...values) : 0
   const high = values.length ? Math.max(...values) : 0
-  const pressure = quantity === 'pressure_Pa'
-  const label = pressure ? 'Normal pressure' : 'Normal gap'
-  const [unit, scale] = chartScale(pressure ? 'Pa' : 'm', Math.max(Math.abs(low), Math.abs(high)))
-  const nearlyUniform = high - low <= (pressure ? Math.max(Math.abs(low), Math.abs(high))*1e-5 : face?.gap_tolerance_m ?? 0)
+  const stress = quantity !== 'gap_m'
+  const label = quantity === 'shear_Pa' ? 'Sliding shear' : stress ? 'Normal pressure' : 'Normal gap'
+  const [unit, scale] = chartScale(stress ? 'Pa' : 'm', Math.max(Math.abs(low), Math.abs(high)))
+  const nearlyUniform = high - low <= (stress ? Math.max(Math.abs(low), Math.abs(high))*1e-5 : face?.gap_tolerance_m ?? 0)
   useEffect(() => {
     if (canvas.current && face) draw(canvas.current, face, quantity, low, high, nearlyUniform, active)
   }, [active, face, high, low, nearlyUniform, quantity])
@@ -147,10 +149,12 @@ export function ContactFaceMap({ report, source, client }: {
   function exportFace(data: ContactFace) {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'pair', 'source_face',
       'node_index', 'u_m', 'v_m', 'x_m', 'y_m', 'z_m', 'pressure_Pa', 'gap_m', 'weight_m2', 'active',
-      'pressure_sha256', 'gap_sha256', 'weight_sha256', 'active_sha256']
+      'pressure_sha256', 'gap_sha256', 'weight_sha256', 'active_sha256',
+      ...(report.sliding ? ['sliding_shear_Pa', 'shear_sha256'] : [])]
     const rows = data.samples.map(point => [run, revision, artifact, meshHash, pair, data.face, point.index,
       ...point.uv_m, ...point.xyz_m, point.pressure_Pa, point.gap_m, point.weight_m2, point.active,
-      data.inputs.pressure, data.inputs.gap, data.inputs.weight, data.inputs.active])
+      data.inputs.pressure, data.inputs.gap, data.inputs.weight, data.inputs.active,
+      ...(report.sliding ? [point.shear_Pa, data.inputs.shear] : [])])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), run + '-' + pair + '-contact-face.csv')
   }
@@ -161,6 +165,7 @@ export function ContactFaceMap({ report, source, client }: {
       <select aria-label="Contact face quantity" value={quantity} onChange={event => choose(event.target.value as Quantity)}>
         <option value="pressure_Pa">Normal pressure</option>
         <option value="gap_m">Normal gap</option>
+        {report.sliding && <option value="shear_Pa">Sliding shear</option>}
       </select>
     </EngineeringField>
     <canvas ref={canvas} width={612} height={360} role="img" aria-label={label + ' on source face ' + face.face}
@@ -175,7 +180,7 @@ export function ContactFaceMap({ report, source, client }: {
           select(Number.isInteger(i) && i >= 0 && i < face.samples.length ? i : undefined)
         }} />
     </EngineeringField>
-    {sample && <output>Node {sample.index} · {label} {describe(sample[quantity]*scale)} {unit}</output>}
+    {sample && <output>Node {sample.index} · {label} {describe(sample[quantity]!*scale)} {unit}</output>}
     <div className="engineering-actions">
       <button type="button" onClick={() => exportFace(face)}>Export contact face (CSV)</button>
     </div>

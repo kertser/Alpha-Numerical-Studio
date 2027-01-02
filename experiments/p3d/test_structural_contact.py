@@ -205,3 +205,73 @@ def test_spatial_initial_clearance(tmp_path):
                 assert forces == pytest.approx([force, -force], abs=1e-8)
             print(job["run"], report["initial_clearance_m"], gap, force, flush=True)
         assert opened["result"]["source"]["mesh_hash"] == closed["result"]["source"]["mesh_hash"]
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_steady_sliding_contact(tmp_path, dimension):
+    path = tmp_path/"sliding-contact"
+    spatial = dimension == "3D"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        cross = dict(d="10[mm]", h="10[mm]") if spatial else dict(h="10[mm]")
+        kind = "block" if spatial else "rectangle"
+        a.insert(kind, w="10[mm]", **cross)
+        a.insert(kind, x="10[mm]", w="20[mm]", **cross)
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields={"action": "none"})
+        a.prepare()
+        a.interface("solid")
+        a.interface("stationary")
+        for region, modulus in zip(sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0]), (2, 1), strict=True):
+            a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu="0", rho="1000[kg/m^3]")
+        a.size("1.25[mm]" if spatial else "1[mm]")
+        left, right = ([face["number"] for face in a.shape["entities"]["boundary"]
+                        if np.allclose(face["bounds"][::3], x, atol=1e-10, rtol=0)] for x in (0., .03))
+        a.assign("solid.fixed", left)
+        imposed = dict(ux="-100[um]", uy="0", **({"uz": "0"} if spatial else {}))
+        variant = "xyz" if spatial else "xy"
+        drive = a.edit("assign", kind="solid.disp", variant=variant, build=a.shape["build"], numbers=right, fields=imposed)
+        pair, = (n["node"] for n in a.snap["nodes"] if n["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(sliding_friction=".08", slide_x="1", slide_y="0"))
+        assert any(item["code"] == "sliding-contact-direction" for item in a.science()["issue_refs"].values())
+        a.edit("configure", node=pair, fields=dict(slide_x="0", slide_y="1"))
+        science = a.science()
+        assert not science["diagnostics"], science["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=science["component"])
+        forward = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+        a.edit("configure", node=pair, fields=dict(slide_y="-1"))
+        reverse = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+        a.edit("assign", kind="solid.disp", variant=variant, node=drive, build=a.shape["build"], numbers=right,
+               fields=dict(imposed, ux="100[um]"))
+        opened = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+
+    with Service(path) as service:
+        a = Author(service)
+        force_key = "compressive_force_N" if spatial else "compressive_force_N_per_m"
+        weight_key = "weight_m2" if spatial else "weight_m"
+        loaded = []
+        for job, sign in ((forward, 1), (reverse, -1), (opened, 0)):
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            report, = result["mechanical_contacts"]
+            assert report["sliding"]["coefficient"] == .08
+            assert report["sliding"]["direction"] == [0., 1. if sign > 0 else -1., 0.]
+            force = report[force_key]
+            shear = report["sliding"]["resistance"]
+            assert force == pytest.approx((.4 if spatial else 40.) if sign else 0., rel=.005, abs=1e-8)
+            assert shear == pytest.approx(.08*force, rel=.001, abs=1e-8)
+            source = result["source"]
+            profile = a.call("mechanical-contact-profile", run=job["run"], revision=job["revision"],
+                             artifact=source["artifact"], pair=report["pair"])
+            assert profile["inputs"]["shear"] == report["inputs"]["shear"]
+            assert sum(sample["shear_Pa"]*sample[weight_key] for sample in profile["samples"]) == pytest.approx(shear)
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                loads = sol.arrays(0)["displacement loads"]
+                reactions = [loads[sol._node_mask("boundary", face), 1].sum() for face in (left,right)]
+                assert reactions[0] == pytest.approx(-reactions[1], rel=.002, abs=1e-8)
+                assert reactions[0] == pytest.approx(sign*shear, rel=.04, abs=1e-8)
+                loaded.append(reactions[0])
+            print(dimension, job["run"], force, shear, reactions, flush=True)
+        assert loaded[0] == pytest.approx(-loaded[1], rel=.002)

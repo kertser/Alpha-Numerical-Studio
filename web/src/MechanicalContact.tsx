@@ -19,7 +19,8 @@ export type MechanicalContactReport = {
   mean_pressure_Pa: number
   active_nodes: number
   nodes: number
-  inputs: Record<'gap' | 'pressure' | 'weight' | 'active' | 'contact_load', string>
+  inputs: Record<'gap' | 'pressure' | 'weight' | 'active' | 'contact_load', string> & { shear?: string }
+  sliding?: { coefficient: number; direction: [number, number, number]; resistance: number }
 } & ({ length_m: number; compressive_force_N_per_m: number } |
   { area_m2: number; compressive_force_N: number })
 
@@ -28,29 +29,39 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
   const kind = spatial ? 'face' : 'edge'
   const measure = spatial ? report.area_m2 : report.length_m
   const force = spatial ? report.compressive_force_N : report.compressive_force_N_per_m
+  const { sliding } = report
+  const forceUnit = spatial ? 'N' : 'N/m'
   function exportContact() {
     const fields = ['gap', 'pressure', 'weight', 'active', 'contact_load'] as const
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'pair', 'source_' + kind + 's',
       'destination_' + kind + 's', 'state', 'minimum_gap_m', 'maximum_gap_m', spatial ? 'area_m2' : 'length_m',
       spatial ? 'compressive_force_N' : 'compressive_force_N_per_m',
       'mean_pressure_Pa', 'active_nodes', 'nodes', ...fields.map(name => name + '_sha256'),
-      ...(report.initial_clearance_m === undefined ? [] : ['initial_clearance_m'])]
+      ...(report.initial_clearance_m === undefined ? [] : ['initial_clearance_m']),
+      ...(sliding ? ['sliding_friction', 'slide_x', 'slide_y', 'slide_z', 'sliding_force_' + (spatial ? 'N' : 'N_per_m'),
+        'shear_sha256'] : [])]
     const row = [source.run, source.revision, source.artifact, source.mesh_hash, report.pair,
       report.source.join(' '), report.destination.join(' '), report.status, report.minimum_gap_m,
       report.maximum_gap_m, measure, force, report.mean_pressure_Pa,
       report.active_nodes, report.nodes, ...fields.map(name => report.inputs[name]),
-      ...(report.initial_clearance_m === undefined ? [] : [report.initial_clearance_m])]
+      ...(report.initial_clearance_m === undefined ? [] : [report.initial_clearance_m]),
+      ...(sliding ? [sliding.coefficient, ...sliding.direction, sliding.resistance, report.inputs.shear] : [])]
     const csv = [columns, row].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-' + report.pair + '-mechanical-contact.csv')
   }
-  return <PropertySection title="Frictionless contact results">
+  return <PropertySection title={sliding ? 'Steady sliding contact results' : 'Frictionless contact results'}>
     <PropertyFacts rows={[
       ['Pair', report.label + ' · ' + kind + 's ' + report.source.join(', ') + ' ↔ ' + report.destination.join(', ')],
       ['State', report.status.charAt(0).toUpperCase() + report.status.slice(1)],
       ...(report.initial_clearance_m === undefined ? [] :
         [['Initial clearance', describe(report.initial_clearance_m) + ' m'] as [string, string]]),
       ['Gap range', describe(report.minimum_gap_m) + ' … ' + describe(report.maximum_gap_m) + ' m'],
-      ['Compressive force', describe(force) + (spatial ? ' N' : ' N/m')],
+      ['Compressive force', describe(force) + ' ' + forceUnit],
+      ...(sliding ? [
+        ['Friction coefficient', describe(sliding.coefficient)],
+        ['Prescribed source sliding direction', sliding.direction.map(describe).join(', ')],
+        ['Integrated shear magnitude', describe(sliding.resistance) + ' ' + forceUnit],
+      ] as [string, string][] : []),
       ['Mean pressure over the source ' + kind, describe(report.mean_pressure_Pa) + ' Pa'],
       ['Active source nodes', report.active_nodes + ' / ' + report.nodes],
     ]} />
@@ -72,6 +83,7 @@ type EdgeProfile = {
     coordinate_m: number
     xyz_m: [number, number, number]
     pressure_Pa: number
+    shear_Pa?: number
     gap_m: number
     weight_m: number
     active: number
@@ -84,7 +96,7 @@ function ContactProfile({ report, source, client }: {
   const [requested, request] = useState(0)
   const [profile, load] = useState<EdgeProfile>()
   const [error, fail] = useState('')
-  const [quantity, choose] = useState<'pressure_Pa' | 'gap_m'>('pressure_Pa')
+  const [quantity, choose] = useState<'pressure_Pa' | 'gap_m' | 'shear_Pa'>('pressure_Pa')
   const [active, select] = useState(0)
   const { run, revision, artifact, mesh_hash: meshHash } = source
   const pair = report.pair
@@ -93,7 +105,9 @@ function ContactProfile({ report, source, client }: {
     const abort = new AbortController()
     client.query<EdgeProfile>({ op: 'mechanical-contact-profile', run, revision, artifact, pair }, abort.signal)
       .then(data => {
-        if (data.mesh_hash !== meshHash || data.pair !== pair) {
+        if (data.mesh_hash !== meshHash || data.pair !== pair ||
+          Object.entries(report.inputs).some(([key, hash]) => data.inputs[key as keyof EdgeProfile['inputs']] !== hash) ||
+          (report.sliding && data.samples.some(sample => !Number.isFinite(sample.shear_Pa)))) {
           throw new Error('The contact profile does not match the selected archive.')
         }
         load(data)
@@ -102,7 +116,7 @@ function ContactProfile({ report, source, client }: {
         if (!abort.signal.aborted) fail(explain(issue))
       })
     return () => abort.abort()
-  }, [artifact, client, meshHash, pair, profile, requested, revision, run])
+  }, [artifact, client, meshHash, pair, profile, report.inputs, report.sliding, requested, revision, run])
   if (!profile) return <div className="engineering-actions">
     <button type="button" disabled={requested > 0 && !error} onClick={() => {
       fail('')
@@ -112,37 +126,39 @@ function ContactProfile({ report, source, client }: {
   </div>
 
   const sample = profile.samples[active]
-  const pressure = quantity === 'pressure_Pa'
-  const label = pressure ? 'Normal pressure' : 'Normal gap'
+  const stress = quantity !== 'gap_m'
+  const label = quantity === 'shear_Pa' ? 'Sliding shear' : stress ? 'Normal pressure' : 'Normal gap'
   const [distanceUnit, distanceScale] = chartScale('m', profile.samples.at(-1)!.coordinate_m)
-  const peak = profile.samples.reduce((maximum, point) => Math.max(maximum, Math.abs(point[quantity])), 0)
-  const [unit, scale] = pressure ? chartScale('Pa', peak) : chartScale('m', Math.max(peak, 1e-6))
-  const resolution = scale * (pressure ? 1e-11 * peak : profile.gap_tolerance_m)
+  const peak = profile.samples.reduce((maximum, point) => Math.max(maximum, Math.abs(point[quantity]!)), 0)
+  const [unit, scale] = stress ? chartScale('Pa', peak) : chartScale('m', Math.max(peak, 1e-6))
+  const resolution = scale * (stress ? 1e-11 * peak : profile.gap_tolerance_m)
   function exportProfile(data: EdgeProfile) {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'pair', 'source_edge',
       'node_index', 'distance_m', 'x_m', 'y_m', 'z_m', 'pressure_Pa', 'gap_m', 'weight_m', 'active',
-      'pressure_sha256', 'gap_sha256', 'weight_sha256', 'active_sha256']
+      'pressure_sha256', 'gap_sha256', 'weight_sha256', 'active_sha256',
+      ...(report.sliding ? ['sliding_shear_Pa', 'shear_sha256'] : [])]
     const rows = data.samples.map(point => [source.run, source.revision, source.artifact, data.mesh_hash,
       data.pair, data.edge, point.index, point.coordinate_m, ...point.xyz_m, point.pressure_Pa,
       point.gap_m, point.weight_m, point.active, data.inputs.pressure, data.inputs.gap,
-      data.inputs.weight, data.inputs.active])
+      data.inputs.weight, data.inputs.active, ...(report.sliding ? [point.shear_Pa, data.inputs.shear] : [])])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-' + data.pair + '-contact-profile.csv')
   }
   return <div className="definition-plot">
     <EngineeringField label="Edge profile">
       <select aria-label="Edge profile" value={quantity} onChange={event =>
-        choose(event.target.value === 'gap_m' ? 'gap_m' : 'pressure_Pa')}>
+        choose(event.target.value as typeof quantity)}>
         <option value="pressure_Pa">Normal pressure</option>
         <option value="gap_m">Normal gap</option>
+        {report.sliding && <option value="shear_Pa">Sliding shear</option>}
       </select>
     </EngineeringField>
     <XYChart label={label + ' on source edge ' + profile.edge} ordinate={label} unit={unit}
       argument={'Distance along +' + profile.axis.toUpperCase()} argumentUnit={distanceUnit}
       series={[{ label, samples: profile.samples.map(point => ({
-        coordinate: point.coordinate_m * distanceScale, value: point[quantity] * scale,
+        coordinate: point.coordinate_m * distanceScale, value: point[quantity]! * scale,
       })) }]} active={active} select={select} markSamples logarithmic={false} ordinateResolution={resolution} />
-    <output>Distance {describe(sample.coordinate_m * distanceScale)} {distanceUnit} · {label} {describe(sample[quantity] * scale)} {unit}</output>
+    <output>Distance {describe(sample.coordinate_m * distanceScale)} {distanceUnit} · {label} {describe(sample[quantity]! * scale)} {unit}</output>
     <div className="engineering-actions">
       <button type="button" onClick={() => exportProfile(profile)}>Export edge profile (CSV)</button>
     </div>

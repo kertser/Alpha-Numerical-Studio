@@ -3044,8 +3044,15 @@ def issues(state, model, refs=None):
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
+        parameters = model.parameters()
+        if not mechanical_assembly:
+            for tag, _, _ in contacts:
+                pair = model.by_tag(tag)
+                if pair and units.evaluate(pair.get("sliding_friction", "0"), parameters) > 0:
+                    issue("Use stationary linear Solid Mechanics for steady sliding contact.",
+                          "sliding-contact-study", node=pair, field="sliding_friction")
         if mechanical_assembly:
-            from studio.core.sif import cartesian_face
+            from studio.core.sif import SifError, cartesian_face, contact_sliding
 
             if len(contacts) != 1 or any(len(source) != 1 or len(destination) != 1 for _, source, destination in contacts):
                 issue("Enable one complete matching contact pair between the two solids.",
@@ -3071,10 +3078,19 @@ def issues(state, model, refs=None):
                                if sdim == "3D" else
                                "Use Cartesian contact edges and keep their normal displacement free at the end points."),
                               "structural-contact-normal", node=model.by_tag(tag))
+                pair = model.by_tag(tag)
+                if pair and units.evaluate(pair.get("sliding_friction", "0"), parameters) > 0:
+                    if int(study.get("np", 1) or 1) != 1 and sdim == "2D":
+                        issue("Use one Elmer process for steady sliding contact.", "sliding-contact-serial", node=study)
+                    dimension = 3 if sdim == "3D" else 2
+                    face = scope["entities"]["boundary"][source[0]-1] if len(source) == 1 else None
+                    axis = cartesian_face(face["bounds"], dimension) if face else None
+                    try:
+                        contact_sliding(pair, parameters, dimension, axis)
+                    except SifError as error:
+                        issue(str(error), "sliding-contact-direction", node=pair, field="slide_y")
         if joule_assembly:
             from studio.core.sif import cartesian_face
-
-            parameters = model.parameters()
             for tag, source, destination in contacts:
                 pair = model.by_tag(tag)
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:

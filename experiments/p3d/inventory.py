@@ -1313,6 +1313,23 @@ def record_spatial_initial_contact_clearance(rows):
                               "limited to this mechanical formulation.")
 
 
+
+def record_steady_sliding_contact(rows):
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/sif.py", "studio/engineering/modeling.py", "studio/engineering/structural_contact.py",
+            "web/src/MechanicalContact.tsx", "web/src/ContactFaceMap.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_structural_contact.py::test_steady_sliding_contact")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-sliding-contact-edge.png and "
+            "experiments/p3d/design-review/p3d-sliding-contact-face.png")))
+        row["limitation"] += (" Serial stationary mortar contact on matching Cartesian edges or complete rectangular "
+                              "faces accepts a kinetic friction coefficient and a prescribed tangent direction. "
+                              "The native shear magnitudes reverse the supported tangential reaction with the drive "
+                              "and vanish at separation. Automatic stick–slip transitions and general sliding geometry remain open.")
+
 def record_contact_edge_profile(rows):
     for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
         row = rows[key]
@@ -4395,6 +4412,7 @@ def inventory(main, extended, baseline):
     record_structural_contact(ledger["rows"])
     record_spatial_structural_contact(ledger["rows"])
     record_spatial_initial_contact_clearance(ledger["rows"])
+    record_steady_sliding_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

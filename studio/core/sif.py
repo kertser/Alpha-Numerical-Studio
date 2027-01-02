@@ -591,6 +591,28 @@ def _cartesian_roller(ctx: SifContext, b: int, kws: dict) -> dict:
     return out
 
 
+def contact_sliding(pair, parameters, dimension, normal_axis):
+    """Return the steady sliding law in the original global frame."""
+    coefficient = float(units.evaluate(pair.get("sliding_friction", "0"), parameters)) if pair else 0.
+    if coefficient == 0:
+        return None
+    if not np.isfinite(coefficient) or coefficient < 0:
+        raise SifError("The sliding friction coefficient must be finite and nonnegative.")
+    if normal_axis is None:
+        raise SifError("Set sliding friction on one complete Cartesian contact boundary.")
+    direction = np.array([float(units.evaluate(pair.get("slide_"+axis, "0"), parameters)) for axis in "xyz"])
+    length = float(np.hypot.reduce(direction))
+    if not np.isfinite(length) or length == 0:
+        raise SifError("Set a nonzero source sliding direction along the contact boundary.")
+    direction /= length
+    if abs(direction[normal_axis]) > 1e-9 or np.any(np.abs(direction[dimension:]) > 1e-9):
+        raise SifError("Set the source sliding direction in the contact tangent plane.")
+    direction[normal_axis] = 0.
+    direction[dimension:] = 0.
+    direction /= np.linalg.norm(direction)
+    return dict(coefficient=coefficient, direction=direction.tolist())
+
+
 def cartesian_face(bounds, dimension=3):
     """Axis normal to an axis-aligned plane, excluding collapsed edges."""
     extent = [abs(bounds[i+3] - bounds[i]) for i in range(dimension)]
@@ -972,7 +994,12 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         clearance = geo.pair_clearance_m.get(pair.meta.get("pair_key") if pair is not None else tag)
         if clearance and not solid_contact:
             raise SifError("An assembly pair with initial clearance requires stationary linear Solid Mechanics")
+        friction = pair is not None and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
+        if friction and (not solid_contact or nproc != 1):
+            raise SifError("Steady sliding contact requires a serial stationary linear Solid Mechanics study.")
         if solid_contact:
+            axis = cartesian_face(geo.bbox_of["boundary"][src[0]], ctx.sdim) if len(src) == 1 else None
+            sliding = contact_sliding(pair, ctx.params, ctx.sdim, axis) if friction else None
             for side, faces in (("source", src), ("destination", dst)):
                 for b in faces:
                     bc[b].update({"Name": f"{tag} {side}", "Normal-Tangential Displacement": True,
@@ -981,9 +1008,17 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[b].update({"Mortar BC": ("__pair__", tag), "Mortar BC Nonlinear": True,
                               ("Plane Projector" if ctx.sdim == 3 else "Flat Projector"): True,
                               "Galerkin Projector": True})
+                if sliding:
+                    direction = " ".join(fmt_num(value) for value in sliding["direction"])
+                    bc[b].update({"Slide Contact": True, "Dynamic Friction Coefficient": sliding["coefficient"],
+                                  "Contact Velocity(3)": SifValue("Real "+direction)})
             pair_names.append((tag, src, dst))
-            mechanical_contacts.append(dict(pair=tag, source=src, destination=dst, **(
-                {"initial_clearance_m": clearance} if clearance else {})))
+            record = dict(pair=tag, source=src, destination=dst)
+            if clearance:
+                record["initial_clearance_m"] = clearance
+            if sliding:
+                record["sliding"] = sliding
+            mechanical_contacts.append(record)
             continue
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]

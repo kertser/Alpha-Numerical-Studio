@@ -3527,6 +3527,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <p>{lib?.fields.some(property => ['rth', 'electrical_resistance'].includes(property.key))
             ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
             : 'For stationary elasticity, paired boundaries can separate or transmit compression. Restrain each body and leave normal motion free at the joint.'}</p>
+          {lib?.fields.some(property => property.key === 'sliding_friction') && <p>
+            For continuous sliding, enter the kinetic friction coefficient and the tangential direction of the source
+            relative to the destination in global coordinates.
+          </p>}
           {!!boundaryPair && boundaryPair.initial_clearance_m != null && <p>
             Initial clearance {Number(boundaryPair.initial_clearance_m.toPrecision(7))} m
           </p>}
