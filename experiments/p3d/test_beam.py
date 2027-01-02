@@ -39,7 +39,14 @@ def test_cantilever(tmp_path):
     with Service(project) as service:
         result = Author(service).call("run", run=job["run"])["result"]
         beam = result["beam"]
-        assert [f["unit"] for f in result["fields"]] == ["m", "rad"]
+        assert [f["unit"] for f in result["fields"][:2]] == ["m", "rad"]
+        bending, = [field for field in result["fields"] if field["name"] == "beam_bending_3"]
+        assert bending["unit"] == "N*m"
+        source = result["source"]
+        profile = Author(service).call("spatial-samples", run=job["run"], revision=job["revision"],
+            artifact=source["artifact"], mesh=source["mesh_hash"], checksum=bending["hash"],
+            field=bending["name"], name=bending["name"], derived=False, start_m=[0., 0., 0.], end_m=[.6, 0., 0.], count=3)
+        np.testing.assert_allclose([sample["value"] for sample in profile["samples"]], [-.9, -.45, 0.], atol=1e-10)
         np.testing.assert_allclose(beam["force_N"], [0., 1.5, 0.], atol=1e-8)
         np.testing.assert_allclose(beam["moment_N_m"], [0., 0., .9], atol=1e-8)
         np.testing.assert_allclose(beam["tip_rotation_rad"], [0., 0., -1.5*.6**2/(2*70e9*5832e-12)], atol=1e-8)

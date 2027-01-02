@@ -1945,6 +1945,23 @@ def record_beam_modes(rows):
                               "Prestress, buckling and more general restraints remain open for the beam route.")
 
 
+def record_beam_section_resultants(rows):
+    for key in ("node:physics.beam", "node:beam.section", "feature:beam.section", "node:results.derived",
+                "node:results.datasets", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/beam.py", "studio/engineering/fields.py", "web/src/fieldCatalogue.ts", "web/src/scene.ts"]))
+        row["scientific"] += (" and experiments/p3d/test_beam.py::test_cantilever and archived controls "
+                              "for the loaded line and oblique axial and torsional beam")
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-beam-resultant-shape.png and "
+                               "experiments/p3d/design-review/p3d-beam-resultant-profile.png")
+        row["limitation"] += (" Six statically determinate section resultants are recovered at archived nodes "
+                              "from the stationary beam's distal loads. Their root values balance the original "
+                              "native clamp reactions. Profiles interpolate the original line samples and can "
+                              "color the independently deformed centerline. Distributed couples, multiple "
+                              "members, sectional stresses and dynamic section loads remain open.")
+
+
 def record_offset_sensor_arm(rows):
     for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
         row = rows[key]
@@ -4258,6 +4275,7 @@ def inventory(main, extended, baseline):
     record_stationary_beam(ledger["rows"])
     record_beam_line_load(ledger["rows"])
     record_beam_modes(ledger["rows"])
+    record_beam_section_resultants(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     return ledger

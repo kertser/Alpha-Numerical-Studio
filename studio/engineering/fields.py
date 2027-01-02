@@ -14,7 +14,7 @@ import zipfile
 import numpy as np
 from studio.core import units
 
-from . import electric, flow_gradients, harmonic, ion_flux, magnetic_force, meridian, plate, plasticity, quadrature, solid_motion, strain, thermal, traction
+from . import beam, electric, flow_gradients, harmonic, ion_flux, magnetic_force, meridian, plate, plasticity, quadrature, solid_motion, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
 
 XYZ = ["x", "y", "z"]
@@ -71,7 +71,7 @@ SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
 
 POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **BEAM_FIELDS, **BEAM_MODES, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **BEAM_FIELDS, **BEAM_MODES, **beam.SECTION_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
@@ -105,6 +105,9 @@ def validate(record, array, count):
         require(native_layout == thermal.VISCOSITY_LAYOUT and record["dimension"] in (2, 3), "field-mismatch")
     elif record["name"] in thermal.QUANTITIES:
         require(layout.startswith("Temperature gradient · "), "field-mismatch")
+    if record["name"] in beam.SECTION_FIELDS:
+        require(native_layout == beam.SECTION_LAYOUT and record["dimension"] == 1 and record["study"] == "study.stationary",
+                "field-mismatch")
     if record["name"] in plate.QUANTITIES:
         require(native_layout == plate.LAYOUT and record["dimension"] == 2, "field-mismatch")
     if record["name"] in strain.QUANTITIES:
@@ -177,8 +180,8 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     elif name in BEAM_MODES:
         require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.eigen", "field-mismatch")
         observed = unit
-    elif name in BEAM_FIELDS or name in SHELL_FIELDS:
-        dimension, physics = (1, "beam") if name in BEAM_FIELDS else (2, "shell")
+    elif name in BEAM_FIELDS or name in beam.SECTION_FIELDS or name in SHELL_FIELDS:
+        dimension, physics = (2, "shell") if name in SHELL_FIELDS else (1, "beam")
         require(sol.sdim == dimension and sol.physics_kinds == (physics,) and sol.kind == "study.stationary", "field-mismatch")
         observed = unit
     elif name in thermal.QUANTITIES:
@@ -224,7 +227,11 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal and name not in BEAM_MODES else unit),
             "field-mismatch")
     layout = "native"
-    if name == "shell_radial_displacement":
+    if name in beam.SECTION_FIELDS:
+        require(name in getattr(sol, "beam_section_actions", {}), "beam-evidence")
+        array = sol.beam_section_actions[name]
+        layout = beam.SECTION_LAYOUT
+    elif name == "shell_radial_displacement":
         require("u" in grid.point_data, "field-mismatch")
         coordinates = sol.topo.nodes[:, :2]
         radius = np.hypot(*coordinates.T)
@@ -582,7 +589,7 @@ def particle_reference(result, blob, model, inertia=None):
 
 
 @contextmanager
-def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False, thermal_domains=False):
+def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False, thermal_domains=False, beam_report=None):
     """Read bounded native output from an already sealed job."""
     from studio.core.results import Solution
     prefix = "work/std1/sol_0_0/"
@@ -623,6 +630,10 @@ def solution_archive(blob, source, *, heat_monitor=None, electric_domains=False,
         require(digest((folder / "mesh.npz").read_bytes()) == source["mesh_hash"], "mesh-mismatch")
         sol = Solution(tmp)
         snapshot = prefix + "model.json"
+        if beam_report:
+            require(archive.namelist().count(snapshot) == 1 and archive.getinfo(snapshot).file_size <= 8 << 20,
+                    "beam-evidence")
+            sol.beam_section_actions = beam.section_actions(sol, archive.read(snapshot), beam_report)
         if (set(sol.physics_kinds) == {"cd", "tds"} and snapshot in archive.namelist()
                 and archive.getinfo(snapshot).file_size <= 8 << 20):
             sol.ion_drift = ion_flux.coefficients(archive.read(snapshot), sol)
@@ -952,8 +963,13 @@ def transport_catalogue(result, blob, seal):
             _vector_catalogues.move_to_end(key)
             return decode(_vector_catalogues[key]), None
     records = []
-    with solution_archive(blob, result["source"]) as sol:
+    with solution_archive(blob, result["source"], beam_report=result.get("beam")) as sol:
         records.extend(transport_records(sol, result))
+        if result.get("beam"):
+            base = next(f for f in result["fields"] if f["name"] == "beam_displacement")
+            for name in beam.SECTION_FIELDS:
+                record, values = field_record(sol, name, base["component"], with_array=True)
+                records.append((record, summary(values, record)))
         deflection = next((f for f in result["fields"] if f["name"] == "deflection"), None)
         if deflection:
             for name, values in plate.recover(sol).items():
@@ -1065,7 +1081,7 @@ def flow_catalogue(result, blob, seal):
     base = next((f for f in result.get("fields", ()) if f["name"] == "velocity"
                  and f["layout"] in ("native", FLUID_LAYOUT) and f["components"] == XYZ and len(f["regions"]) == 1), None)
     if not base:
-        if result.get("bulk_joule_heat") or {"phil", "phis"} <= {f["name"] for f in result.get("fields", ())} or any(len(f["regions"]) == 1 and (
+        if result.get("beam") or result.get("bulk_joule_heat") or {"phil", "phis"} <= {f["name"] for f in result.get("fields", ())} or any(len(f["regions"]) == 1 and (
                 (f["name"] in ("temperature", "phil", "potential", "terminal_potential", "displacement")
                  and f.get("layout") in ("native", "potential ConstraintMode1"))
                 or (f["name"] == "deflection" and f.get("layout") == "Deflection 1"))
@@ -1387,7 +1403,7 @@ def verified_array(cmd, result, blob):
     require(record and record["hash"] == cmd.checksum and record["mesh"] == cmd.mesh == source["mesh_hash"]
             and source["run"] == cmd.run and source["project"] == cmd.project
             and source["artifact"] == cmd.artifact and source["revision"] == cmd.revision, "field-mismatch")
-    with solution_archive(blob, source) as sol:
+    with solution_archive(blob, source, beam_report=result.get("beam") if cmd.field in beam.SECTION_FIELDS else None) as sol:
         actual, array = field_record(sol, cmd.field, record["component"], frame=cmd.frame or 0, with_array=True)
         require(actual == record, "field-mismatch")
         yield sol, record, array, source
@@ -1570,6 +1586,9 @@ def interpolate(sol, record, column, points):
 
 
 def nodal_method(derived, field):
+    if field in beam.SECTION_FIELDS:
+        return (beam.SECTION_LAYOUT + ". Positive axial force is tension. The force and moment act on the clamp side. "
+                "Section values between archived nodes use linear interpolation.")
     if field == "dynamic_viscosity":
         return "Dynamic viscosity evaluated at the archived nodal temperatures using the Elmer material table."
     if field in thermal.TEMPORAL:
@@ -2209,7 +2228,7 @@ def boundary_map(sol, scope, xyz):
 def integration_scope(sol, record, xyz=None):
     # Restrict this operator to the displayed, dimensional finite-element
     # nodal field. Native CFD cell measures use the cell evaluation route.
-    if (record["name"] in {"sound_level", "scattered_level", *MODES}
+    if (record["name"] in {"sound_level", "scattered_level", *MODES, *beam.SECTION_FIELDS}
             or record.get("layout", "").startswith("OpenFOAM")):
         return None
     restricted = selection(record) != "all domains"

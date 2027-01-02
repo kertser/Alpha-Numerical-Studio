@@ -1,7 +1,35 @@
-"""Global endpoint quantities from the native stationary beam solution."""
+"""Endpoint reactions and equilibrated section actions of a stationary beam."""
+import json
+
 import numpy as np
 
 from .contracts import digest, require
+
+
+SECTION_LAYOUT = "Distal segment equilibrium in the local beam axes"
+SECTION_FIELDS = {
+    "beam_axial_force": ("beam.N", "N", []),
+    "beam_shear_2": ("beam.V2", "N", []),
+    "beam_shear_3": ("beam.V3", "N", []),
+    "beam_torque": ("beam.M1", "N*m", []),
+    "beam_bending_2": ("beam.M2", "N*m", []),
+    "beam_bending_3": ("beam.M3", "N*m", []),
+}
+
+
+def reactions(sol):
+    data = sol.arrays(0)
+    names = [f"deflection loads {i}" for i in range(1, 7)]
+    require(all(name in data and data[name].shape == (len(sol.topo.nodes),)
+                and np.isfinite(data[name]).all() for name in names), "beam-evidence")
+    return np.column_stack([data[name] for name in names])
+
+
+def endpoint_nodes(sol, end, tip):
+    require({end, tip} == set(sol.topo.bnd) and end != tip, "beam-evidence")
+    clamp, free = (np.flatnonzero(sol._node_mask("boundary", [i])) for i in (end, tip))
+    require(len(clamp) == len(free) == 1, "beam-evidence")
+    return clamp.item(), free.item()
 
 
 def terminal_report(sol, model, intent, fields):
@@ -10,16 +38,10 @@ def terminal_report(sol, model, intent, fields):
               and node.meta.get("assignment"))
     end, = fixed.selection.entities
     tip, = set(sol.topo.bnd) - {end}
-    clamp, free = (np.flatnonzero(sol._node_mask("boundary", [i])) for i in (end, tip))
-    require(len(clamp) == len(free) == 1, "beam-evidence")
-    root, terminal = clamp.item(), free.item()
+    root, terminal = endpoint_nodes(sol, end, tip)
     direction = (sol.topo.nodes[terminal] - sol.topo.nodes[root]) * sol.scale
-    data = sol.arrays(0)
-    names = [f"deflection loads {i}" for i in range(1, 7)]
-    require(all(name in data and data[name].shape == (len(sol.topo.nodes),)
-                and np.isfinite(data[name]).all() for name in names), "beam-evidence")
-    reactions = np.column_stack([data[name] for name in names])
-    force, moment = reactions[root, :3], reactions[root, 3:]
+    native = reactions(sol)
+    force, moment = native[root, :3], native[root, 3:]
     tip_load = next((n for n in beam.children if n.kind == "beam.tip" and n.enabled and n.meta.get("assignment")), None)
     entered = intent["inputs"][tip_load.tag] if tip_load else {}
     applied_force, applied_moment = (np.array([entered.get(prefix+axis, {}).get("si", 0.) for axis in "xyz"])
@@ -50,4 +72,47 @@ def terminal_report(sol, model, intent, fields):
                 force_residual_N=force_residual.tolist(),
                 moment_residual_N_m=moment_residual.tolist(),
                 tip_displacement_m=displacement[terminal].tolist(), tip_rotation_rad=rotation[terminal].tolist(),
-                reaction_sha256=digest(reactions.astype("<f8").tobytes()), **distributed)
+                reaction_sha256=digest(native.astype("<f8").tobytes()), **distributed)
+
+
+def section_actions(sol, snapshot, report):
+    """Distal exterior loads give the force and moment exerted on the root side of each cut."""
+    from studio.core import units
+    from studio.core.model import Model
+
+    require(sol.sdim == 1 and sol.kind == "study.stationary" and sol.physics_kinds == ("beam",), "beam-evidence")
+    model = Model.from_dict(json.loads(snapshot))
+    interface = model.component.child("physics.beam")
+    require(interface is not None and interface.child("beam.section") is not None, "beam-evidence")
+    section = interface.child("beam.section")
+    root, terminal = endpoint_nodes(sol, report["clamp"], report["tip"])
+    native = reactions(sol)
+    require(digest(native.astype("<f8").tobytes()) == report["reaction_sha256"], "beam-evidence")
+    xyz = (sol.topo.nodes-sol.topo.nodes[root])*sol.scale
+    length = np.linalg.norm(xyz[terminal])
+    require(length > 0 and np.isclose(length, report["length_m"], rtol=1e-12, atol=0), "beam-evidence")
+    axis = xyz[terminal]/length
+    distance = xyz @ axis
+    tolerance = 1e-10*length
+    require(np.max(np.hypot.reduce(np.cross(xyz, axis), axis=1)) <= tolerance and
+            distance.min() >= -tolerance and distance.max() <= length+tolerance, "beam-evidence")
+    params = model.parameters()
+    reference = np.array([float(units.evaluate(section.get("n"+key), params)) for key in "xyz"])
+    second = reference - axis*(reference @ axis)
+    transverse = np.linalg.norm(second)
+    require(transverse > 1e-8*np.linalg.norm(reference), "beam-evidence")
+    second /= transverse
+    basis = np.vstack((axis, second, np.cross(axis, second)))
+    force = np.array(report["applied_force_N"])
+    moment = np.array(report["applied_moment_N_m"])
+    line = np.array(report.get("line_load_N_m", [0., 0., 0.]))
+    tail = np.clip(length-distance, 0., length)[:, None]
+    forces = force+tail*line
+    moments = moment+np.cross(axis, tail*force+.5*tail**2*line)
+    force_scale = np.linalg.norm(force) + length*np.linalg.norm(line)
+    moment_scale = np.linalg.norm(moment) + length*np.linalg.norm(np.cross(axis, force)) + .5*length**2*np.linalg.norm(np.cross(axis, line))
+    require(np.linalg.norm(forces[root]+native[root, :3]) <= 1e-10 + 1e-5*force_scale
+            and np.linalg.norm(moments[root]+native[root, 3:]) <= 1e-10 + 1e-5*moment_scale, "beam-equilibrium")
+    values = np.column_stack((forces @ basis.T, moments @ basis.T)).T
+    require(np.isfinite(values).all(), "beam-evidence")
+    return dict(zip(SECTION_FIELDS, values, strict=True))
