@@ -1060,6 +1060,27 @@
           "le": 100,
           "title": "Expansion Y"
         },
+        "expansion_z": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "ge": 1,
+              "le": 100
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expansion Z"
+        },
         "nx": {
           "maximum": 10000,
           "minimum": 2,
@@ -1071,6 +1092,20 @@
           "minimum": 2,
           "title": "Ny",
           "type": "integer"
+        },
+        "nz": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nz"
         }
       },
       "required": [

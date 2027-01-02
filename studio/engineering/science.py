@@ -2323,19 +2323,22 @@ def apply(state, model, change, lookup):
                 "turbulence" in change.model_fields_set) else foam.turbulence_settings(ph, study)
             require(not ras or ras["closure"] == "spalart_allmaras" or ras.get("modified_viscosity_ratio") is None,
                     "invalid-flow-formulation")
-            if dimension == "2D":
+            if dimension == "2D" or change.distribution:
                 require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
                 require(not model.component.child("mesh").child("mesh.bl"), "remove-boundary-layers")
-            else:
-                require(change.distribution is None, "block-sizing-requires-planar-flow")
+            if dimension == "3D":
                 require(ras is None or ras["closure"] == "spalart_allmaras"
                         or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
                         "spatial-turbulence-length-required")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
                 grid = change.distribution
-                require(grid.nx * grid.ny <= 100000, "block-mesh-limit")
+                require((dimension == "3D") == (grid.nz is not None)
+                        and (grid.nz is not None or grid.expansion_z is None), "block-distribution-dimension")
+                require(grid.nx*grid.ny*(grid.nz or 1) <= 100000, "block-mesh-limit")
                 require(grid.expansion_y == 1 or (grid.ny >= 4 and grid.ny % 2 == 0), "even-y-distribution-required")
+                require(grid.expansion_z in (None, 1) or (grid.nz >= 4 and grid.nz % 2 == 0),
+                        "even-z-distribution-required")
             require(not ph.get("stokes") and (not turbulent(model.component) or ras),
                     "incompatible-flow-formulation")
             if change.version:
@@ -2359,6 +2362,8 @@ def apply(state, model, change, lookup):
                 require(not any(value is not None for value in unused), "incompatible-flow-numerics")
             study.meta["block_size_m"] = change.cell_size_m
             options = change.model_dump(exclude={"op", "study", "backend", "turbulence"})
+            if change.distribution:
+                options["distribution"] = change.distribution.model_dump(exclude_none=True)
             if tank:
                 options["free_surface"] = tank
             else:

@@ -1212,3 +1212,79 @@ def test_foundation_spherical_capillary_drop(tmp_path):
             assert native_jump == pytest.approx(drops[-1], abs=1e-10)
             assert np.linalg.norm(cell['velocity_m_s'], axis=1).max() == pytest.approx(speeds[-1])
         assert max(speeds) < .25
+
+
+def test_foundation_spatial_graded_block_duct(tmp_path):
+    from studio.engineering import foam
+
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    path = tmp_path/"graded-square-duct"
+    length = .20
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="3D", interfaces=["spf"], study="stationary")
+        a.insert("block", w="200[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.assign("material", [1], rho="1000[kg/m^3]", mu="0.001[Pa*s]")
+        inlet, outlet = ([row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, rtol=0, atol=1e-8)] for x in (0., length))
+        assert len(inlet) == len(outlet) == 1
+        a.edit("assign", build=a.shape["build"], kind="spf.inlet", numbers=inlet,
+               variant="pressure", fields=dict(p0="0.1[Pa]"))
+        a.assign("spf.outlet", outlet, p0="0[Pa]")
+        view = a.science()
+        grid = dict(nx=64, ny=20, nz=24, expansion_y=3., expansion_z=4.)
+        config = dict(study=view["study"], backend="openfoam", version="14", processes=2,
+                      numerics=dict(iterations=1200, residual_tolerance=1e-8, relaxation=.7))
+        with pytest.raises(Error, match="even-z-distribution-required"):
+            a.edit("flow-backend", **config, distribution=dict(grid, nz=23))
+        a.edit("flow-backend", **config, distribution=grid)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["foam"]["distribution"] == grid
+        job = run_job(a, "solve-foam", study=view["study"])
+        qualify_spatial_graded_duct(service, job, grid)
+
+
+def qualify_spatial_graded_duct(service, job, grid):
+    from studio.core.backends.openfoam.convert import _read_field
+    from studio.core.backends.openfoam.polymesh import PolyMesh
+
+    length, width, density, viscosity = .20, .01, 1000., .001
+    result = job["result"]
+    assert result["convergence"] == "converged"
+    assert result["mesh"]["family"] == "hexahedron"
+    report = result["foam"]
+    assert report["mesh_check"]["status"] == "passed"
+    source = result["source"]
+    assert service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+    case = service.root/job["attempt"]/"std1"/"sol_0_0"/"foam"
+    mesh = PolyMesh(case)
+    assert mesh.n_cells == grid["nx"]*grid["ny"]*grid["nz"]
+    for axis, count, ratio in ((1, grid["ny"], grid["expansion_y"]), (2, grid["nz"], grid["expansion_z"])):
+        vertices = np.sort(mesh.points[:, axis])
+        exact_planes = vertices[np.r_[True, np.diff(vertices) > 1e-9*width]]
+        sizes = np.diff(exact_planes)
+        assert len(sizes) == count
+        np.testing.assert_allclose(sizes, sizes[::-1], rtol=1e-10)
+        assert sizes.max()/sizes.min() == pytest.approx(ratio, rel=1e-10)
+    output = case/report["time_directory"]
+    pressure = density*_read_field(str(output/"p"), 1, mesh.n_cells)
+    velocity = _read_field(str(output/"U"), 3, mesh.n_cells)
+    centres = mesh.cell_centres
+    interior = (centres[:, 0] > length*.35) & (centres[:, 0] < length*.65)
+    volume = np.prod(np.ptp(mesh.points[mesh.hexes], axis=1), axis=1)[interior]
+    x = centres[interior, 0]
+    gradient = -np.polyfit(x, pressure[interior], 1, w=np.sqrt(volume))[0]
+    # Separation of variables for laminar, fully developed flow in a square no-slip duct.
+    odd = np.arange(1, 80, 2)
+    factor = (1-192/np.pi**5*np.sum(np.tanh(odd*np.pi/2)/odd**5))/12
+    expected = factor*gradient*width**2/viscosity
+    mean = np.average(velocity[interior, 0], weights=volume)
+    assert mean == pytest.approx(expected, rel=.012)
+    assert np.max(abs(velocity[interior, 1:])) < .01*mean
+    balance = report["flow_balance"]
+    ports = [row["outward"] for row in balance["boundaries"]]
+    assert abs(sum(ports)) < 1e-10
+    print("Graded square duct", job["run"], mesh.n_cells, gradient, mean, expected, ports, flush=True)

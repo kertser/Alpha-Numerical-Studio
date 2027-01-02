@@ -78,7 +78,8 @@ def free_surface(study):
 
 
 def uses_tetrahedral_mesh(model, study):
-    return model.component.get("sdim") == "3D" and not free_surface(study)
+    return (model.component.get("sdim") == "3D" and not free_surface(study)
+            and not (study and study.meta.get("foam_options", {}).get("distribution")))
 
 
 def binding(version, processes=1, *, tetrahedral=False, tank=False):
@@ -180,9 +181,19 @@ def issues(model, scope):
     if (dimension == "3D" and ras and ras["closure"] != "spalart_allmaras"
             and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic"):
         yield "Enter the turbulence length in Single-Phase Flow."
-    if (dimension == "2D" or tank) and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
-           for n in model.component.child("mesh").children):
-        yield "Remove local Gmsh sizing or distributions before using the OpenFOAM block mesh."
+    grid = study.meta.get("foam_options", {}).get("distribution")
+    if dimension == "3D" and grid:
+        from studio.core.sif import cartesian_face
+
+        domains, faces, edges = (scope["entities"][level] for level in ("domain", "boundary", "edge"))
+        if (len(domains) != 1 or len(faces) != 6 or len(edges) != 12
+                or any(cartesian_face(face["bounds"]) is None for face in faces)
+                or any(node.kind == "geom.import" and node.enabled for node in model.component.child("geometry").walk())):
+            yield "Use a single axis-aligned CAD block for prescribed 3D cell counts and grading."
+    if (dimension == "2D" or tank or grid) and any(
+            n.enabled and (n.kind in ("mesh.distribution", "mesh.bl") or n.get("scope") in ("domain", "boundary"))
+            for n in model.component.child("mesh").children):
+        yield "Remove local Gmsh sizing, boundary layers or distributions before using the OpenFOAM block mesh."
     reason = case.check_model(model, study)
     if reason:
         yield reason
@@ -217,11 +228,15 @@ def prepare(root, model, state, fds):
     if size and not is_tetrahedral:
         size.enabled = False
     if grid:
-        edges = scope["entities"]["boundary"]
-        require(len(edges) == 4, "rectangular-distribution-required")
-        for axis, n, ratio in ((0, grid["nx"], 1), (1, grid["ny"], grid["expansion_y"])):
-            aligned = [edge for edge in edges if edge["bounds"][axis+3] > edge["bounds"][axis]]
-            require(len(aligned) == 2, "rectangular-distribution-required")
+        spatial = model.component.get("sdim") == "3D"
+        curves = scope["entities"]["edge" if spatial else "boundary"]
+        require(len(curves) == (12 if spatial else 4), "rectangular-distribution-required")
+        counts = [(grid["nx"], 1.), (grid["ny"], grid["expansion_y"])]
+        if spatial:
+            counts.append((grid["nz"], grid.get("expansion_z") or 1.))
+        for axis, (n, ratio) in enumerate(counts):
+            aligned = [curve for curve in curves if curve["bounds"][axis+3] > curve["bounds"][axis]]
+            require(len(aligned) == (4 if spatial else 2), "rectangular-distribution-required")
             node = model.create("mesh.distribution", mesh, n=n, ratio=str(ratio), symmetric=ratio != 1)
             node.selection.entities = [aligned[0]["number"]]
     elif spacing:

@@ -246,7 +246,7 @@ export function FlowSettings({
   versions,
   defaultVersion,
   transient,
-  tetrahedral,
+  spatial,
   study,
   locked,
   draft,
@@ -258,7 +258,7 @@ export function FlowSettings({
   versions: FoamVersion[]
   defaultVersion?: FoamVersion
   transient: boolean
-  tetrahedral: boolean
+  spatial: boolean
   study: string
   locked: boolean
   draft?: FlowDraft
@@ -272,11 +272,11 @@ export function FlowSettings({
   const tank = settings?.free_surface
   const tankAvailable = transient && !turbulence && (versions.includes('14') || !!tank)
   const freeSurface = tankAvailable && (draft?.freeSurface === undefined ? !!tank : draft.freeSurface === 'true')
-  const spherical = tetrahedral && (draft?.fillShape === undefined ? !!tank?.initial_drop : draft.fillShape === 'drop')
+  const spherical = spatial && (draft?.fillShape === undefined ? !!tank?.initial_drop : draft.fillShape === 'drop')
   const initial = (key: string, value: string | number) => draft?.[key] ?? value
   const fixed = draft?.fixed === undefined ? !!grid : draft.fixed === 'true'
   const version = (freeSurface ? '14' : initial('version', settings?.version ?? defaultVersion ?? '')) as FoamVersion | ''
-  const needs14 = !!turbulence && (tetrahedral || !originalClosures.includes(turbulence.closure))
+  const needs14 = !!turbulence && (spatial || !originalClosures.includes(turbulence.closure))
   const modelAvailable = !needs14 || version === '14'
   const [issue, fail] = useState('')
   return (
@@ -300,12 +300,17 @@ export function FlowSettings({
           gas_density: read('gas_density'), gas_viscosity: read('gas_viscosity'),
           surface_tension: read('surface_tension'), gravity: read('gravity'),
         } : null
-        const distribution = fixed ? { nx: read('nx'), ny: read('ny'), expansion_y: read('ratio') } : null
+        const distribution: FlowBackend['distribution'] = fixed ? {
+          nx: read('nx'), ny: read('ny'), expansion_y: read('ratio'),
+          ...(spatial ? { nz: read('nz'), expansion_z: read('ratioZ') } : {}),
+        } : null
         if (distribution) {
-          if (distribution.nx * distribution.ny > 100000)
+          if (distribution.nx * distribution.ny * (distribution.nz ?? 1) > 100000)
             return fail('Reduce the mesh to at most 100,000 cells.')
           if (distribution.expansion_y !== 1 && (distribution.ny < 4 || distribution.ny % 2))
             return fail('Symmetric grading requires an even Y count of at least four.')
+          if (distribution.nz && distribution.expansion_z !== 1 && (distribution.nz < 4 || distribution.nz % 2))
+            return fail('Symmetric grading requires an even Z count of at least four.')
         }
         fail('')
         void commit({
@@ -345,8 +350,8 @@ export function FlowSettings({
         <legend>Finite volume · OpenFOAM Foundation</legend>
         <p>
           {transient ? 'Time-dependent' : 'Stationary'}{' '}
-          {freeSurface && tetrahedral ? '3D flow with a rectangular block mesh.' : tetrahedral
-            ? '3D flow with a Gmsh tetrahedral mesh checked by OpenFOAM.'
+          {(freeSurface || fixed) && spatial ? '3D flow with a rectangular block mesh.' : spatial
+            ? '3D flow with a Gmsh spatial mesh checked by OpenFOAM.'
             : 'planar flow with a block mesh.'}
         </p>
         {tankAvailable && <EngineeringField label="Flow model">
@@ -357,8 +362,8 @@ export function FlowSettings({
         </EngineeringField>}
         {freeSurface && <>
           <small>Foundation 14. The material assignment supplies the liquid. Use no-slip walls.
-            {' '}To vent the tank, add an Outlet with Pressure to the top {tetrahedral ? 'face' : 'edge'}.</small>
-          {tetrahedral && <EngineeringField label="Initial liquid region">
+            {' '}To vent the tank, add an Outlet with Pressure to the top {spatial ? 'face' : 'edge'}.</small>
+          {spatial && <EngineeringField label="Initial liquid region">
             <select value={spherical ? 'drop' : 'rectangle'}
               onChange={event => edit({ ...draft, fillShape: event.target.value })}>
               <option value="rectangle">Rectangular fill</option>
@@ -375,7 +380,7 @@ export function FlowSettings({
                 defaultValue={initial('dropRadius', tank?.initial_drop?.radius_m ?? '')} />
             </EngineeringField>
           </> : <>
-            <small>The initial fill starts at the lower-left corner.{tetrahedral && ' It spans the tank depth in Z.'}</small>
+            <small>The initial fill starts at the lower-left corner.{spatial && ' It spans the tank depth in Z.'}</small>
             {rectangularFillFields.map(([key, label]) => <EngineeringField key={key} label={label}>
               <input name={key} required type="number" step="any" min={1e-12}
                 defaultValue={initial(key, tank?.[key] ?? '')} />
@@ -422,20 +427,19 @@ export function FlowSettings({
           {turbulence ? foamClosureLabels[turbulence.closure] : 'Laminar flow'} · Set the formulation in
           Single-Phase Flow.
         </p>}
-        {!tetrahedral && (
-          <label>
-            <input
-              type="checkbox"
-              name="fixed"
-              checked={fixed}
-              onChange={(e) => edit({ ...draft, fixed: String(e.target.checked) })}
-            />
-            Specify cell counts
-          </label>
-        )}
+        <label>
+          <input
+            type="checkbox"
+            name="fixed"
+            checked={fixed}
+            onChange={(e) => edit({ ...draft, fixed: String(e.target.checked) })}
+          />
+          Specify cell counts
+        </label>
         {fixed ? (
           <>
-            <p>Use one axis-aligned rectangle. Y grading is symmetric about the centreline.</p>
+            <p>{spatial ? 'Use one axis-aligned block. Y and Z grading are symmetric.' :
+              'Use one axis-aligned rectangle. Y grading is symmetric about the centreline.'}</p>
             <EngineeringField label="X cells">
               <input
                 type="number"
@@ -468,9 +472,20 @@ export function FlowSettings({
                 defaultValue={initial('ratio', grid?.expansion_y ?? 1)}
               />
             </EngineeringField>
+            {spatial && <>
+              <EngineeringField label="Z cells">
+                <input type="number" name="nz" required min="2" max="10000"
+                  defaultValue={initial('nz', grid?.nz ?? '')} />
+              </EngineeringField>
+              <EngineeringField label="Z expansion ratio"
+                hint="Size of the centreline cell divided by the size of the wall-adjacent cell.">
+                <input type="number" name="ratioZ" required min="1" max="100" step="any"
+                  defaultValue={initial('ratioZ', grid?.expansion_z ?? 1)} />
+              </EngineeringField>
+            </>}
           </>
         ) : (
-          <EngineeringField label={tetrahedral ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}>
+          <EngineeringField label={spatial && !freeSurface ? 'Maximum mesh size (m)' : 'Maximum cell size (m)'}>
             <input
               name="spacing"
               defaultValue={initial('spacing', settings?.cell_size_m ?? '')}
@@ -596,7 +611,7 @@ export function FlowSettings({
         </details>
         {issue && <p role="alert">{issue}</p>}
         <button type="submit">Save OpenFOAM configuration</button>
-        {settings && !turbulence && (!transient || tetrahedral) && (
+        {settings && !turbulence && (!transient || spatial) && (
           <button type="button" onClick={() => commit({ op: 'flow-backend', study, backend: 'elmer' })}>
             Use Elmer laminar flow
           </button>

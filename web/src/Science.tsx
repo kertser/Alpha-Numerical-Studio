@@ -3289,7 +3289,7 @@ export function Science({
                         versions={info.foam_versions ?? []}
                         defaultVersion={info.foam_default}
                         transient={!!info.time}
-                        tetrahedral={!planar}
+                        spatial={!planar}
                         study={info.study}
                         locked={locked || !!running}
                         draft={flowDraft}

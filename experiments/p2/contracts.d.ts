@@ -806,8 +806,10 @@ export type Op41 = "configure-solid";
 export type Backend = "elmer" | "openfoam";
 export type CellSizeM = number | null;
 export type ExpansionY = number;
+export type ExpansionZ = number | null;
 export type Nx = number;
 export type Ny = number;
+export type Nz = number | null;
 export type GasDensity = number;
 export type GasViscosity = number;
 export type Gravity = number;
@@ -2355,8 +2357,10 @@ export interface FlowBackend {
 }
 export interface BlockDistribution {
   expansion_y: ExpansionY;
+  expansion_z?: ExpansionZ;
   nx: Nx;
   ny: Ny;
+  nz?: Nz;
 }
 export interface FreeSurfaceTank {
   gas_density: GasDensity;

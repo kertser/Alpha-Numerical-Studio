@@ -468,6 +468,8 @@ class BlockDistribution(Record):
     nx: Annotated[int, Field(ge=2, le=10000)]
     ny: Annotated[int, Field(ge=2, le=10000)]
     expansion_y: Annotated[int | float, Field(ge=1, le=100)]
+    nz: Annotated[int, Field(ge=2, le=10000)] | None = None
+    expansion_z: Annotated[int | float, Field(ge=1, le=100)] | None = None
 
 
 class FoamTurbulence(Record):

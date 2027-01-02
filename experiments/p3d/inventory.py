@@ -2230,6 +2230,25 @@ def record_saved_plot_views(rows):
                    "Native cell and moving-mesh volumes remain open.")
 
 
+def record_spatial_block_grading(rows):
+    scientific = "experiments/p3d/test_foam.py::test_foundation_spatial_graded_block_duct"
+    implementation = ["studio/engineering/contracts.py", "studio/engineering/foam.py",
+                      "studio/core/backends/openfoam/blocks.py", "studio/engineering/science.py", "web/src/FlowBackend.tsx"]
+    for key in ("node:mesh.distribution", "node:study.stationary", "node:physics.spf", "register:M2",
+                "register:M3", "register:P6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-graded-square-duct-study.png",
+            "experiments/p3d/design-review/p3d-graded-square-duct-cells.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " A single axis-aligned 3D block accepts native cell counts and independent symmetric Y and Z grading. "
+            "The two-rank Foundation 14 square duct checks the physical cell distribution, native mesh quality "
+            "and laminar pressure-flow relation. Multiblock grading and three-dimensional turbulent qualification remain open.")
+
+
+
 def record_mesh_rebuild_reference(rows):
     row = rows["register:M3"]
     row["implementation"].extend(["web/src/meshQuality.ts", "web/src/CadStudio.tsx"])
@@ -4988,6 +5007,7 @@ def inventory(main, extended, baseline):
     record_native_wall_refinement(ledger["rows"])
     record_native_face_comparison(ledger["rows"])
     record_mesh_rebuild_reference(ledger["rows"])
+    record_spatial_block_grading(ledger["rows"])
     record_outlet_curves(ledger["rows"])
     record_lesson_filters(ledger["rows"])
     record_heat_advection(ledger["rows"])
