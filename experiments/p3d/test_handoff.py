@@ -1641,6 +1641,7 @@ def test_mixed_current_and_voltage_contact_programs(tmp_path, dimension):
         assert result["convergence"] == "converged"
         assert {row["table"]: row["unit"] for row in result["electrical_schedules"]} == {
             "electrodeBias": "V", "inwardDrive": "A/m^2"}
+        assert result["electrical_contacts"] == result["series"][-1]["electrical_contacts"]
         source = result["source"]
         blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
         measure, unit = (height*depth, "W") if spatial else (height, "W_per_m")
@@ -1663,6 +1664,11 @@ def test_mixed_current_and_voltage_contact_programs(tmp_path, dimension):
                 heat = frame["contact_joule_heat"]
                 assert heat["drive_programs"] == [dict(table="electrodeBias", quantity="voltage_V", value=bias),
                                                    dict(table="inwardDrive", quantity="current_density_A_m2", value=inward)]
+                contact, = frame["electrical_contacts"]
+                assert contact["current_density_A_m2"] == pytest.approx(-inward, abs=.05)
+                assert contact["current"] == pytest.approx(-inward*measure, abs=.05*measure)
+                assert contact["source_V"] == pytest.approx(bias+inward*length/sigma, abs=.0001)
+                assert contact["destination_V"] == pytest.approx(bias+inward*(length/sigma+resistance), abs=.0001)
                 region, = heat["pairs"]
                 assert region["source_fraction"] == .65
                 assert region["maximum_relative_trace_error"] < (.02 if spatial else .001)

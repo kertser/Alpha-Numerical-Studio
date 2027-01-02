@@ -1233,6 +1233,23 @@ def record_mixed_contact_drive(rows):
             "reuses its mesh after replacing the return potential. Other multi-terminal drives remain open.")
 
 
+def record_contact_power_history(rows):
+    for key in ("node:pair.identity", "node:mp.jh", "node:results.derived", "node:results.export",
+                "node:study.time", "register:P2", "register:L4", "register:L9"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/native.py", "web/src/Science.tsx", "web/src/ScientificChart.tsx"]))
+        scientific = "experiments/p3d/test_handoff.py::test_mixed_current_and_voltage_contact_programs"
+        if scientific not in (row.get("scientific") or ""):
+            row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-contact-power-history.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Transient resistive-contact results plot original frame powers, select their linked output, "
+            "and export all measured pairs with sampled inputs and original field hashes. Native electrical contact "
+            "means are frame-specific. Older archives with first-output means retain those summaries at that output.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -5273,6 +5290,7 @@ def inventory(main, extended, baseline):
     record_graded_planar_contact_drive(ledger["rows"])
     record_independent_contact_drive(ledger["rows"])
     record_mixed_contact_drive(ledger["rows"])
+    record_contact_power_history(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

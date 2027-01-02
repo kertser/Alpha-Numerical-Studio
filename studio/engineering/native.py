@@ -365,8 +365,7 @@ def thermal_contact_report(sol, values, contacts, model):
     return reports
 
 
-def electrical_contact_report(sol, contacts, model):
-    potential = sol.arrays(0).get("potential")
+def electrical_contact_report(sol, contacts, model, potential):
     require(potential is not None and potential.shape == (len(sol.topo.nodes),) and np.isfinite(potential).all(),
             "invalid-values")
     revolved = bool(sol.meta.get("axi"))
@@ -669,13 +668,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         volume_weights = revolved_volume_weights(sol)
         data, extra["volume_method"] = heat_values(sol, values, volume_weights)
     contacts = meta.get("thermal_contacts")
+    electrical_contacts = meta.get("electrical_contacts")
     bulk_heat = None
     if mesh.geometry.pairs:
         verify_assembly_cells(sol)
         if contacts and not timed:
             extra["thermal_contacts"] = thermal_contact_report(sol, values, contacts, model)
-        if electrical_contacts := meta.get("electrical_contacts"):
-            extra["electrical_contacts"] = electrical_contact_report(sol, electrical_contacts, model)
+        if electrical_contacts and not timed:
+            extra["electrical_contacts"] = electrical_contact_report(
+                sol, electrical_contacts, model, sol.arrays(0).get("potential"))
         if mechanical_contacts := meta.get("mechanical_contacts"):
             from . import structural_contact
 
@@ -1047,6 +1048,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"], i)
             if contacts:
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
+            if electrical_contacts and timed:
+                entry["electrical_contacts"] = electrical_contact_report(
+                    sol, electrical_contacts, model, arrays["potential"][1])
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
                 if contact_heat:
@@ -1223,7 +1227,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 if "volume_method" in entry:
                     extra["volume_method"] = entry["volume_method"]
                 for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
-                            "contact_joule_heat", "contact_thermal_energy",
+                            "electrical_contacts", "contact_joule_heat", "contact_thermal_energy",
                             "support_reactions", "plastic_state", "shell_sections"):
                     if key in entry:
                         extra[key] = entry[key]

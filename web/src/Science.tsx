@@ -487,8 +487,10 @@ export type Job = {
       thermal_reaction?: HeatReaction
       radiation_enclosure?: RadiationSurface[]
       thermal_contacts?: ThermalContactReport[]
+      electrical_contacts?: ElectricalContact[]
       bulk_joule_heat?: BulkJouleHeatReport
       contact_thermal_energy?: ContactThermalEnergyReport
+      contact_joule_heat?: ContactJouleHeatReport
       shell_sections?: ShellSection[]
       support_reactions?: SupportReactionsReport
       plastic_state?: PlasticState
@@ -1729,6 +1731,8 @@ export function Science({
   const heatMonitoring = job?.intent.output_schedule?.kind === 'time' ? job.intent.output_schedule.heat_monitors : undefined
   const historyRows = job?.result?.domain_history ?? (job && active(job.status) ? job.progress?.domain_history : undefined)
   const result = series ? { ...raw!, ...series[frame] } : raw
+  const electricalContactRows = series?.[frame]?.electrical_contacts ??
+    (!series || frame === 0 ? raw?.electrical_contacts : undefined)
   const foamBalance = result?.foam_balance ?? result?.foam?.flow_balance
   const elmerBalance = series ? series[frame].elmer_balance : result?.elmer_balance
   const frameTime = result?.source?.quantity.study === 'time' ? result.source.quantity.time_s : undefined
@@ -3860,15 +3864,22 @@ export function Science({
                       run={job.run} revision={job.revision} artifact={result.source!.artifact}
                       onSectionHistory={series && series.length > 1 && series.every(entry => !!entry.elmer_balance)
                         ? onAnalyze : undefined} />}
-                    {!!result.electrical_contacts?.length && result.source && (
-                      <ElectricalContacts key={job.run} contacts={result.electrical_contacts} source={result.source}
+                    {result.source && !!electricalContactRows?.length && (
+                      <ElectricalContacts key={job.run} contacts={electricalContactRows} source={result.source}
+                        potentialHash={result.fields?.find(field => field.name === 'potential')?.hash}
                         losses={result.electrical_balance?.contact_power} />
+                    )}
+                    {!electricalContactRows?.length && !!raw?.electrical_contacts?.length && (
+                      <PropertySection title="Electrical contact">
+                        <p>Select the first saved output to inspect the contact averages in this archive.</p>
+                      </PropertySection>
                     )}
                     {result.bulk_joule_heat && result.source && (
                       <BulkJouleHeat report={result.bulk_joule_heat} source={result.source} />
                     )}
                     {result.contact_joule_heat && result.source &&
-                      <ContactJouleHeat report={result.contact_joule_heat} source={result.source} />}
+                      <ContactJouleHeat report={result.contact_joule_heat} source={result.source} series={series}
+                        format={format} showFrame={showSample} />}
                     {result.contact_thermal_energy && result.source && series &&
                       <ContactThermalEnergy report={result.contact_thermal_energy} source={result.source} series={series} format={format} />}
                     {result.electrical_balance && <ElectricalBalance key={`electrical-balance-${job.run}`} report={result.electrical_balance}
@@ -4538,10 +4549,13 @@ function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
   </PropertySection>
 }
 
-function Graph({ plot, name, argument, knots, format }: {
+function Graph({ plot, name, argument, knots, format, selection }: {
   plot: Plot; name: string; argument: string; knots?: boolean; format: Props['format']
+  selection?: { index: number; select: (index: number) => void }
 }) {
-  const [active, select] = useState(0)
+  const [cursor, setCursor] = useState(0)
+  const active = selection?.index ?? cursor
+  const select = selection?.select ?? setCursor
   const samples = plot.x.map((coordinate, i) => ({ coordinate, value: plot.y[i] }))
   const title = name + (knots ? ' · table' : ' · sampled')
   return (
@@ -4839,49 +4853,78 @@ function RigidStopSummary({ report, source }: { report: RigidStopReport; source:
   </PropertySection>
 }
 
-function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; source: FieldSource }) {
+function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
   const whole = report.revolved || report.spatial
-  const unit = whole ? 'W' : 'W/m'
   const entities = report.spatial ? 'faces' : 'edges'
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   const suffix = whole ? '_W' : '_W_per_m'
   const outward = whole ? report.outward_W : report.outward_W_per_m
   const residual = whole ? report.residual_W : report.residual_W_per_m
-  const total = (whole ? report.total_W : report.total_W_per_m)!
-  const power = (pair: ContactJouleHeatReport['pairs'][number]) =>
-    (whole ? pair.power_W : pair.power_W_per_m)!
+  const total = whole ? report.total_W : report.total_W_per_m
+  const power = (pair: ContactJouleHeatReport['pairs'][number]) => (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
-  const terminals = report.voltage_terminals
-  const programs = report.voltage_programs
-  const mixed = report.drive_programs
+  const { voltage_terminals: terminals, voltage_programs: programs, drive_programs: mixed } = report
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
-  function exportPower() {
-    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
-      'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
-      ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
-        'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
-      ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
-      ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
-      ...(programs || mixed ? ['maximum_relative_trace_error'] : []),
-      ...(programs ? programs.flatMap((_, i) => [`program_${i+1}_table`, `program_${i+1}_voltage_V`]) : []),
-      ...(mixed ? mixed.flatMap(({ quantity }, i) => [`program_${i+1}_table`, `program_${i+1}_${quantity}`]) : []),
-      ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
-        ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
-      ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
-    const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
-      report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
-      pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
-      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
-      ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
-      ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
-      ...(programs || mixed ? [pair.maximum_relative_trace_error] : []),
-      ...(programs ? programs.flatMap(program => [program.table, program.voltage_V]) : []),
-      ...(mixed ? mixed.flatMap(({ table, value }) => [table, value]) : []),
-      ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
-        [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
-      ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
+  const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
+    'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
+    ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
+      'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
+    ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
+    ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
+    ...(programs || mixed ? ['maximum_relative_trace_error'] : []),
+    ...(programs ? programs.flatMap((_, i) => [`program_${i+1}_table`, `program_${i+1}_voltage_V`]) : []),
+    ...(mixed ? mixed.flatMap(({ quantity }, i) => [`program_${i+1}_table`, `program_${i+1}_${quantity}`]) : []),
+    ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
+      ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
+    ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
+  const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
+    report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
+    pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
+    outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
+    ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
+    ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
+    ...(programs || mixed ? [pair.maximum_relative_trace_error] : []),
+    ...(programs ? programs.flatMap(program => [program.table, program.voltage_V]) : []),
+    ...(mixed ? mixed.flatMap(({ table, value }) => [table, value]) : []),
+    ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
+      [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
+    ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
+  return {columns, rows}
+}
+
+function ContactJouleHeat({ report, source, series, format, showFrame }: {
+  report: ContactJouleHeatReport; source: FieldSource
+  series?: NonNullable<NonNullable<Job['result']>['series']>; format: Props['format']; showFrame: (frame: number) => void
+}) {
+  const whole = report.revolved || report.spatial
+  const unit = whole ? 'W' : 'W/m'
+  const outward = whole ? report.outward_W : report.outward_W_per_m
+  const residual = whole ? report.residual_W : report.residual_W_per_m
+  const total = (whole ? report.total_W : report.total_W_per_m)!
+  const power = (pair: ContactJouleHeatReport['pairs'][number]) => (whole ? pair.power_W : pair.power_W_per_m)!
+  const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
+  const { voltage_terminals: terminals, voltage_programs: programs, drive_programs: mixed } = report
+  const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
+  const history = (series ?? []).flatMap((frame, index) => {
+    const sample = frame.contact_joule_heat
+    const time = frame.source.quantity.study === 'time' ? frame.source.quantity.time_s : undefined
+    const power = whole ? sample?.total_W : sample?.total_W_per_m
+    return time === undefined || power === undefined || !sample || frame.source.artifact !== source.artifact
+      || frame.source.mesh_hash !== source.mesh_hash
+      ? [] : [{time, power, sample, source: frame.source, index}]
+  })
+  const active = Math.max(0, history.findIndex(frame => frame.source.quantity.frame === source.quantity.frame))
+  function exportPower(allFrames = false) {
+    const tables = allFrames ? history.map(frame => contactHeatRows(frame.sample, frame.source))
+      : [contactHeatRows(report, source)]
+    const columns = [...new Set(tables.flatMap(table => table.columns))]
+    const rows = tables.flatMap(table => {
+      const indexed = new Map(table.columns.map((label, index) => [label, index]))
+      return table.rows.map(row => columns.map(label => row[indexed.get(label) ?? -1]))
+    })
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
-    download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
+    const suffix = allFrames ? '-contact-joule-history.csv' : '-contact-joule-heat.csv'
+    download(new Blob([csv], { type: 'text/csv' }), source.run + suffix)
   }
   const balance: [string, string][] = outward === undefined || residual === undefined ? [] : [
     ['Outward heat from bulk and contacts', describe(outward) + ' ' + unit],
@@ -4925,7 +4968,16 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
     ]} />
     {report.partition === 'equal' && <small>The contact flux is split equally between the two solids.</small>}
     {report.revolved && <small>Power includes the full revolution.</small>}
-    <div className="engineering-actions"><button type="button" onClick={exportPower}>Export contact heat (CSV)</button></div>
+    {history.length > 1 && <details>
+      <summary>Contact power over time</summary>
+      <Graph name="Total contact power" argument="Time" format={format}
+        selection={{ index: active, select: index => showFrame(history[index].index) }}
+        plot={{ x: history.map(frame => frame.time), y: history.map(frame => frame.power), x_unit: 's', y_unit: unit }} />
+    </details>}
+    <div className="engineering-actions">
+      <button type="button" onClick={() => exportPower()}>Export contact heat (CSV)</button>
+      {history.length > 1 && <button type="button" onClick={() => exportPower(true)}>Export contact power history (CSV)</button>}
+    </div>
   </PropertySection>
 }
 
@@ -5036,28 +5088,30 @@ function BulkJouleHeat({ report, source }: { report: BulkJouleHeatReport; source
   </PropertySection>
 }
 
-function ElectricalContacts({ contacts, source, losses }: {
-  contacts: ElectricalContact[]; source: FieldSource; losses?: Record<string, number>
+function ElectricalContacts({ contacts, source, potentialHash, losses }: {
+  contacts: ElectricalContact[]; source: FieldSource; potentialHash?: string; losses?: Record<string, number>
 }) {
   const [selected, select] = useState(contacts[0].pair)
   const contact = contacts.find(row => row.pair === selected) ?? contacts[0]
   const measureUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'm²' : 'm'
   const powerUnit = (row: ElectricalContact) => row.current_unit === 'A' ? 'W' : 'W/m'
   const loss = losses?.[contact.pair]
+  const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
   function exportContacts() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256', 'pair', 'label',
       'source_boundaries', 'destination_boundaries', 'contact_measure', 'measure_unit', 'resistance_ohm_m2',
       'source_V', 'destination_V', 'voltage_jump_V', 'current_density_A_m2', 'current', 'current_unit',
-      'ohmic_power', 'power_unit']
-    const rows = contacts.map(row => [source.run, source.revision, source.artifact, source.mesh_hash, source.field_hash,
+      'ohmic_power', 'power_unit', ...(time === undefined ? [] : ['time_s'])]
+    const rows = contacts.map(row => [source.run, source.revision, source.artifact, source.mesh_hash, potentialHash,
       row.pair, row.label, row.source.join(' '), row.destination.join(' '), row.measure, measureUnit(row),
       row.resistance_ohm_m2, row.source_V, row.destination_V, row.source_V - row.destination_V,
       row.current_density_A_m2, row.current, row.current_unit, losses?.[row.pair],
-      losses?.[row.pair] === undefined ? '' : powerUnit(row)])
+      losses?.[row.pair] === undefined ? '' : powerUnit(row), ...(time === undefined ? [] : [time])])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-electrical-contacts.csv')
   }
   return <PropertySection title="Electrical contact">
+    {time !== undefined && <p>Time {describe(time)} s</p>}
     {contacts.length > 1 && <EngineeringField label="Contact pair">
       <select value={contact.pair} onChange={event => select(event.target.value)}>
         {contacts.map(row => <option key={row.pair} value={row.pair}>{row.label}</option>)}
