@@ -488,6 +488,7 @@ export type Job = {
       thermal_contacts?: ThermalContactReport[]
       bulk_joule_heat?: BulkJouleHeatReport
       contact_thermal_energy?: ContactThermalEnergyReport
+      shell_sections?: ShellSection[]
       support_reactions?: SupportReactionsReport
       plastic_state?: PlasticState
       foam_balance?: FlowBalanceReport
@@ -3895,7 +3896,8 @@ export function Science({
                       <PlasticStateSummary report={result.plastic_state} source={result.source} />}
                     {result.beam && result.source && <BeamResults report={result.beam} source={result.source} />}
                     {result.shell_sections && result.source &&
-                      <ShellSections sections={result.shell_sections} source={result.source} />}
+                      <ShellSections key={job.run} sections={result.shell_sections} source={result.source}
+                        fields={result.fields} series={series} />}
                     {result.rigid_stop && result.source &&
                       <RigidStopSummary report={result.rigid_stop} source={result.source} />}
                     {result.source && result.mechanical_contacts?.map(report =>
@@ -4646,9 +4648,12 @@ type BeamTerminals = {
     area_m2: number; moment2_m4: number; moment3_m4: number; torsion_m4: number; shear_factor: number }[]
 }
 
+type ShellResultants = Record<'shell_membrane_force' | 'shell_bending_moment' | 'shell_top' | 'shell_bottom', number[]>
+
 type ShellSection = {
   domain: number; thickness_m: number; area_m2?: number
-  resultants?: Record<'shell_membrane_force' | 'shell_bending_moment' | 'shell_top' | 'shell_bottom', number[]>
+  resultants?: ShellResultants
+  imag_resultants?: ShellResultants
 }
 
 const shellRegionQuantities = [
@@ -4658,32 +4663,67 @@ const shellRegionQuantities = [
   ['shell_bottom', 'Bottom-face stress', 'Pa', 'bottom_Pa'],
 ] as const
 
-function ShellSections({ sections, source }: { sections: ShellSection[]; source: FieldSource }) {
+function ShellSections({ sections, source, fields, series }: {
+  sections: ShellSection[]; source: FieldSource; fields?: Dataset['fields']
+  series?: { shell_sections?: ShellSection[]; source: FieldSource; fields?: Dataset['fields'] }[]
+}) {
   const regional = sections.some(section => section.resultants)
-  function exportSections() {
+  const phasor = sections.some(section => section.imag_resultants)
+  const [part, setPart] = useState<'resultants' | 'imag_resultants'>('resultants')
+  const timed = source.quantity.study === 'time'
+  const frequency = source.quantity.study === 'freq'
+  const history = series && series.length > 1 && series.every(frame => frame.shell_sections?.every(row => row.resultants))
+    ? series : undefined
+  const parts = phasor ? ['resultants', 'imag_resultants'] as const : ['resultants'] as const
+  function exportSections(allFrames = false) {
+    const labels = parts.flatMap(part => {
+      const suffix = phasor ? (part === 'resultants' ? '_re' : '_im') : ''
+      return shellRegionQuantities.flatMap(([, , , name]) => ['xx', 'yy', 'xy'].map(axis => name + '_' + axis + suffix))
+    })
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'domain', 'thickness_m',
-      ...(regional ? ['area_m2', ...shellRegionQuantities.flatMap(([, , , key]) =>
-        ['xx', 'yy', 'xy'].map(axis => key+'_'+axis))] : [])]
-    const rows = sections.map(row => [source.run, source.revision, source.artifact, source.mesh_hash,
-      row.domain, row.thickness_m, ...(regional ? [row.area_m2, ...shellRegionQuantities.flatMap<string | number>(([key]) =>
-        row.resultants?.[key] ?? ['', '', ''])] : [])])
+      ...(regional ? ['area_m2', ...labels, 'frame', 'displacement_sha256', 'director_sha256'] : []),
+      ...(timed ? ['time_s'] : []), ...(frequency ? ['frequency_Hz'] : [])]
+    const originals = allFrames && history ? history : [{ shell_sections: sections, source, fields }]
+    const rows = originals.flatMap(({ shell_sections, source, fields }) => {
+      const displacement = fields?.find(field => field.name === (frequency ? 'shell_displacement_phasor' : 'shell_displacement'))
+      const director = fields?.find(field => field.name === (frequency ? 'shell_director_phasor' : 'shell_director_change'))
+      return (shell_sections ?? []).map(row => [source.run, source.revision, source.artifact, source.mesh_hash,
+        row.domain, row.thickness_m, ...(regional ? [row.area_m2, ...parts.flatMap(part =>
+          shellRegionQuantities.flatMap<string | number>(([key]) => row[part]?.[key] ?? ['', '', ''])),
+          displacement?.frame ?? '', displacement?.hash ?? '', director?.hash ?? ''] : []),
+        ...(source.quantity.study === 'time' ? [source.quantity.time_s] : []),
+        ...(source.quantity.study === 'freq' ? [source.quantity.frequency_Hz] : [])])
+    })
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
-    download(new Blob([csv], { type: 'text/csv' }), source.run + '-shell-sections.csv')
+    const suffix = allFrames ? '-shell-section-history.csv' : '-shell-sections.csv'
+    download(new Blob([csv], { type: 'text/csv' }), source.run + suffix)
   }
   return <PropertySection title="Shell sections">
     <PropertyFacts rows={sections.map(row => ['Domain ' + row.domain, describe(row.thickness_m*1000) + ' mm'])} />
     {regional && <details>
       <summary>Area-weighted resultants and face stresses</summary>
+      {phasor && <label>Phasor component
+        <select value={part} onChange={event => setPart(event.target.value === 'imag_resultants' ? 'imag_resultants' : 'resultants')}>
+          <option value="resultants">Real</option>
+          <option value="imag_resultants">Imaginary</option>
+        </select>
+      </label>}
       <table>
         <thead><tr><th>Domain</th><th>Quantity</th><th>xx</th><th>yy</th><th>xy</th></tr></thead>
-        <tbody>{sections.flatMap(row => row.resultants ? shellRegionQuantities.map(([key, label, unit]) => (
-          <tr key={row.domain+'/'+key}><td>{row.domain}</td><th scope="row">{label} ({unit})</th>
-            {row.resultants![key].map((value, index) => <td key={index}>{describe(value)}</td>)}
-          </tr>
-        )) : [])}</tbody>
+        <tbody>{sections.flatMap(row => {
+          const values = row[phasor ? part : 'resultants']
+          return values ? shellRegionQuantities.map(([key, label, unit]) => (
+            <tr key={row.domain+'/'+key}><td>{row.domain}</td><th scope="row">{label} ({unit})</th>
+              {values[key].map((value, index) => <td key={index}>{describe(value)}</td>)}
+            </tr>
+          )) : []
+        })}</tbody>
       </table>
     </details>}
-    <button type="button" onClick={exportSections}>Export shell sections (CSV)</button>
+    <div className="engineering-actions">
+      <button type="button" onClick={() => exportSections()}>Export shell sections (CSV)</button>
+      {history && <button type="button" onClick={() => exportSections(true)}>Export section history (CSV)</button>}
+    </div>
   </PropertySection>
 }
 

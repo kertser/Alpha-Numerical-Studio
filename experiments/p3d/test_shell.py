@@ -235,6 +235,21 @@ def test_clamped_rectangular_shell(tmp_path):
         assert moment_errors[1] < .55*moment_errors[0]
 
 
+def check_shell_section(region, thickness, area, membrane, moment, *, harmonic=False, moment_atol=1.e-5):
+    assert region["area_m2"] == pytest.approx(area)
+    assert region["thickness_m"] == thickness
+    assert region["resultants"]["shell_membrane_force"] == pytest.approx([membrane, 0., 0.], rel=.003, abs=.04)
+    assert region["resultants"]["shell_bending_moment"] == pytest.approx([moment, 0., 0.], rel=.006, abs=moment_atol)
+    expected = np.array([membrane/thickness, 0., 0.])
+    bending = np.array([6*moment/thickness**2, 0., 0.])
+    stress_atol = max(40., 6*moment_atol/thickness**2)
+    assert region["resultants"]["shell_top"] == pytest.approx(expected-bending, rel=.006, abs=stress_atol)
+    assert region["resultants"]["shell_bottom"] == pytest.approx(expected+bending, rel=.006, abs=stress_atol)
+    if harmonic:
+        for values in region["imag_resultants"].values():
+            assert not any(values)
+
+
 def test_harmonic_rectangular_shell_pressure(tmp_path):
     length, thickness, young, density, pressure = .6, .005, 70e9, 2700., 100.
     frequencies = (5., 9., 18.)
@@ -288,6 +303,10 @@ def test_harmonic_rectangular_shell_pressure(tmp_path):
                     [ch, sh, -c, -s], [sh, ch, s, -c]], [-particular, 0, 0, 0])
                 z = wave*x
                 expected = particular+coefficients @ np.array([np.cosh(z), np.sinh(z), np.cos(z), np.sin(z)])
+                slope = wave*(coefficients @ np.array([sh, ch, -s, c]))
+                moment = young*thickness**3/12 * slope/length
+                region, = frame["shell_sections"]
+                check_shell_section(region, thickness, .6*.24, 0., moment, harmonic=True)
                 error = float(np.max(np.abs(translations[:, 2]-expected)))
                 assert error < 8e-7
                 assert np.sign(translations[tip, 2]) == (1 if frequency < 11.42 else -1)
@@ -561,6 +580,13 @@ def test_transient_rectangular_shell_ramp(tmp_path):
                 z = beta*fraction
                 return (delta*np.exp(z)+(1+sigma)*np.exp(-z))/2-np.cos(z)+sigma*np.sin(z)
 
+            def tip_slope(beta):
+                scale = np.sinh(beta)+np.sin(beta)
+                sigma = (np.cosh(beta)+np.cos(beta))/scale
+                delta = (-np.exp(-beta)+np.sin(beta)-np.cos(beta))/scale
+                return beta/length*((delta*np.exp(beta)-(1+sigma)*np.exp(-beta))/2
+                                    +np.sin(beta)+sigma*np.cos(beta))
+
             modes = []
             for mode in range(16):
                 beta = (mode+.5)*np.pi
@@ -569,7 +595,7 @@ def test_transient_rectangular_shell_ramp(tmp_path):
                 omega = (beta/length)**2*np.sqrt(young*thickness**2/(12*density))
                 basis = eigenfunction(beta, abscissas)
                 acceleration = pressure/(density*thickness)*(weights @ basis)/(weights @ (basis**2))
-                modes.append((omega, acceleration*eigenfunction(beta, x/length)))
+                modes.append((omega, acceleration*eigenfunction(beta, x/length), acceleration*tip_slope(beta)))
             assert len(result["series"]) == 8
             errors = []
             for i, frame in enumerate(result["series"]):
@@ -579,8 +605,13 @@ def test_transient_rectangular_shell_ramp(tmp_path):
                                                     i, with_array=True)
                 assert record == frame["fields"][1]
                 delay = max(t-ramp, 0.)
-                expected = sum(acceleration*((t-delay)-(np.sin(omega*t)-np.sin(omega*delay))/omega)/(ramp*omega**2)
-                               for omega, acceleration in modes)
+                factors = [(t-delay-(np.sin(omega*t)-np.sin(omega*delay))/omega)/(ramp*omega**2)
+                           for omega, _, _ in modes]
+                expected = sum(factor*acceleration for factor, (_, acceleration, _) in zip(factors, modes, strict=True))
+                slope = sum(factor*tip for factor, (_, _, tip) in zip(factors, modes, strict=True))
+                region, = frame["shell_sections"]
+                check_shell_section(region, thickness, .6*.24, 0., young*thickness**3/12*slope/length,
+                                    moment_atol=.005)
                 errors.append(float(np.max(np.abs(displacement-expected))))
                 assert not displacement[x == 0].any()
                 print("Transient shell", job["run"], t, displacement[np.argmax(x)], errors[-1], flush=True)
@@ -843,6 +874,7 @@ def test_forced_dynamic_response_of_segmented_shell(tmp_path):
                             [end*np.sin(q), -second_thickness*end*np.cos(q)])
                         expected = np.where(x <= join, left*np.sin(k*x),
                                             rightward*np.cos(k*(length-x))+end*np.sin(k*(length-x)))
+                        edge_values = [0., left*np.sin(p), rightward]
                         atol = 3e-10
                     else:
                         time = quantity["time_s"]
@@ -851,9 +883,17 @@ def test_forced_dynamic_response_of_segmented_shell(tmp_path):
                         reflected = np.maximum(time-(length+x-2*join)/speed, 0.)**2
                         wave = np.where(x <= join, 4*incoming/3, incoming+reflected/3)
                         expected = force*wave/(2*ramp*density*second_thickness*speed)
+                        wave_scale = force/(2*ramp*density*second_thickness*speed)
+                        edge_values = [0., wave_scale*4/3*max(time-(length-join)/speed, 0.)**2,
+                                       wave_scale*(time**2+max(time-2*(length-join)/speed, 0.)**2/3)]
                         atol = 6e-11
                     np.testing.assert_allclose(displacement[:, 0], expected, atol=atol, rtol=0)
                     np.testing.assert_allclose(displacement[:, 1:], 0., atol=atol, rtol=0)
+                    widths = (join, length-join)
+                    for region, thickness, width, delta in zip(frame["shell_sections"],
+                            (first_thickness, second_thickness), widths, np.diff(edge_values), strict=True):
+                        membrane = young*thickness*delta/width
+                        check_shell_section(region, thickness, width*.01, membrane, 0., harmonic=job is harmonic)
                     tips.append(float(displacement[x.argmax(), 0]))
                     errors.append(float(max(abs(displacement[:, 0]-expected))))
                 if job is harmonic:

@@ -2826,6 +2826,28 @@ def record_forced_spatial_shell_sections(rows):
 
 
 
+def record_dynamic_shell_resultants(rows):
+    controls = tuple("experiments/p3d/test_shell.py::" + name for name in (
+        "test_harmonic_rectangular_shell_pressure", "test_transient_rectangular_shell_ramp",
+        "test_forced_dynamic_response_of_segmented_shell"))
+    screenshots = ("experiments/p3d/design-review/p3d-dynamic-shell-sections-frequency.png",
+                   "experiments/p3d/design-review/p3d-dynamic-shell-sections-time.png")
+    implementation = ("studio/engineering/shell.py", "studio/engineering/native.py", "web/src/Science.tsx")
+    for key in ("node:physics.shell", "node:shell.local_section", "feature:shell.local_section",
+                "node:study.freq", "node:study.time", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*(row.get("implementation") or []), *implementation]))
+        for channel, files in (("scientific", controls), ("interaction", screenshots)):
+            previous = (row.get(channel) or "").split(" and ")
+            row[channel] = " and ".join(dict.fromkeys(filter(None, (*previous, *files))))
+        row["limitation"] = (row.get("limitation") or "").replace(
+            "Dynamic section resultants and prestress remain open.", "Prestress remains open.") + (
+            " Flat linear shells expose area-averaged membrane forces, bending moments and face stresses at "
+            "each archived time or frequency. Independent strip solutions verify bending and stepped axial response. "
+            "The CSV retains selected frames or the complete history with both harmonic components and source digests. "
+            "Local interface stress, curved sections, layers and prestress remain outside this recovery.")
+
+
 def record_shell_cutout(rows):
     scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
     interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
@@ -5263,6 +5285,7 @@ def inventory(main, extended, baseline):
     record_shell_region_resultants(ledger["rows"])
     record_local_shell_modes(ledger["rows"])
     record_forced_spatial_shell_sections(ledger["rows"])
+    record_dynamic_shell_resultants(ledger["rows"])
     record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])

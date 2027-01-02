@@ -571,19 +571,22 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
-        if route == "shell":
-            if shell_surface_kind(model.component.child("geometry")) in SHELL_PLANAR_SURFACES:
-                names = ("shell_displacement", "shell_normal_displacement", "shell_director_change")
-                if len(mesh.bulk) > 1 or any(n.enabled and n.kind == "shell.local_section" for n in interfaces[0].children):
-                    deck = (path/"case.sif").read_text()
-                    sections = [dict(domain=domain, thickness_m=fields.material_constant(deck, "Shell Thickness", domain=domain))
-                                for domain in sorted(mesh.bulk)]
-                    require(all(section["thickness_m"] is not None for section in sections), "shell-section-evidence")
-                    if len(mesh.bulk) > 1:
-                        regional = shell.region_resultants(sol, deck, fields.material_constant)
-                        for section in sections:
-                            section.update(regional.get(section["domain"], {}))
-                    extra["shell_sections"] = sections
+        shell_regions = {}
+        if route == "shell" and shell_surface_kind(model.component.child("geometry")) in SHELL_PLANAR_SURFACES:
+            names = ("shell_displacement", "shell_normal_displacement", "shell_director_change")
+            if harmonic or timed or len(mesh.bulk) > 1 or any(
+                    n.enabled and n.kind == "shell.local_section" for n in interfaces[0].children):
+                deck = (path/"case.sif").read_text()
+                sections = [dict(domain=domain, thickness_m=fields.material_constant(deck, "Shell Thickness", domain=domain))
+                            for domain in sorted(mesh.bulk)]
+                require(all(section["thickness_m"] is not None for section in sections), "shell-section-evidence")
+                if not modal and (harmonic or timed or len(mesh.bulk) > 1):
+                    shell_regions = shell.prepare_regions(sol, deck, fields.material_constant)
+                if shell_regions and not (harmonic or timed):
+                    regional = shell.region_resultants(sol, shell_regions)
+                    for section in sections:
+                        section.update(regional.get(section["domain"], {}))
+                extra["shell_sections"] = sections
         if maxwell:
             if route == "solid":
                 names = ("displacement",)
@@ -997,6 +1000,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             entry = dict(fields=[r for r, _ in arrays.values()], values=None,
                          field_hash=digest(scalar.astype("<f8").tobytes()),
                          statistics={k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()})
+            if shell_regions:
+                regional = shell.region_resultants(sol, shell_regions, i)
+                require(regional.keys() == shell_regions.keys(), "shell-resultant-evidence")
+                entry["shell_sections"] = [dict(section, **regional[section["domain"]]) for section in sections]
             if mode_extent is not None:
                 rotation = np.hypot.reduce(arrays[names[1]][1], axis=1).max()
                 require(max(scalar.max(), mode_extent*rotation) > 0, "empty-mode")
@@ -1200,7 +1207,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     extra["volume_method"] = entry["volume_method"]
                 for key in ("thermal_reaction", "thermal_contacts", "radiation_enclosure", "bulk_joule_heat",
                             "contact_joule_heat", "contact_thermal_energy",
-                            "support_reactions", "plastic_state"):
+                            "support_reactions", "plastic_state", "shell_sections"):
                     if key in entry:
                         extra[key] = entry[key]
                 if "boundary_impedance" in entry:
