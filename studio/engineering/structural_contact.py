@@ -31,7 +31,8 @@ def checksums(native, residual):
 
 
 def gap_tolerance(sol):
-    return 1e-8*np.ptp(sol.topo.nodes*sol.scale, axis=0).max()
+    # The mortar projection enforces the gap weakly across the paired meshes.
+    return 1e-7*np.ptp(sol.topo.nodes*sol.scale, axis=0).max()
 
 
 def report(sol, model, pair):

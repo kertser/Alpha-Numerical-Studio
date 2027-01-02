@@ -1119,6 +1119,18 @@ def record_contact_edge_profile(rows):
                               "An existing qualified archive supplies both profiles without another solve.")
 
 
+def record_seating_shoe(rows):
+    for key in ("file:tools/dev_manager.py", "node:pair.identity", "node:physics.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + ["tools/tutorial_models.py"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_seating_shoe"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-seating-shoe-gallery.png and "
+                               "experiments/p3d/design-review/p3d-seating-shoe-pressure.png")
+        row["limitation"] += (" The editable shoe lesson compares a nonuniform pressure profile with both "
+                              "restraint reactions. Reversing the prescribed travel opens the edge on the same mesh. "
+                              "The section has uniform depth. Contact-edge pressure extrema depend on the mesh.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3941,6 +3953,7 @@ def inventory(main, extended, baseline):
     record_rigid_stop(ledger["rows"])
     record_structural_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
+    record_seating_shoe(ledger["rows"])
     return ledger
 
 

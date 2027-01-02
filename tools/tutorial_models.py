@@ -18,6 +18,22 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "seating-shoe": Tutorial(
+        "Frictionless seating of a tapered shoe", "Solid Mechanics · Frictionless Contact", "Stationary · Planar", 16,
+        "Check the force transmitted through a replaceable tapered shoe in a guided fixture. "
+        "The two bodies are independently held at their outside ends. Use the pressure profile to inspect "
+        "how the taper and offset drive distribute load across the common edge.",
+        "The closed interface carries about 2.39 kN per metre of section depth with a mean pressure of 239 kPa. "
+        "Reversing the drive opens an 85 µm gap and removes the contact force.",
+        ("Inspect the fixed seat and replaceable shoe. Form Assembly keeps their meshes independent.",
+         "Open the derived Seat and shoe pair in Definitions. Pick each side and confirm the common 10 mm edge.",
+         "Check the fixed seat, guided shoe and applied clampTravel. Build the mesh and solve for 85 µm closure.",
+         "Open Frictionless contact results. Export the normal pressure profile and compare its weighted integral "
+         "with the compressive force and restraint reactions. The sharp ends concentrate pressure.",
+         "Set clampTravel to −85 µm and solve on the same mesh. Select Normal gap in the profile and check "
+         "that the edge is open and carries zero load."),
+        "seating-shoe", "Intermediate", "Engineering tutorials",
+    ),
     "plastic-tensile-coupon": Tutorial(
         "Plastic extension of a shouldered tensile coupon", "Solid Mechanics · J2 Plasticity",
         "Time Dependent · Axisymmetric", 18,
@@ -1233,7 +1249,7 @@ BENCHMARK = {
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
     "pulsed-annular-heater": "busbar",
     "induction-sleeve": "pot-magnet",
-    "plastic-tensile-coupon": "elastomer-bushing",
+    "plastic-tensile-coupon": "elastomer-bushing", "seating-shoe": "axial",
 }
 
 TOPICS = {
@@ -1241,7 +1257,7 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
                       "pulsed-annular-heater", "induction-sleeve"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1299,6 +1315,7 @@ def author(service, key):
         "pulsed-annular-heater": ("ht", .036, .015, None),
         "induction-sleeve": ("mf", .032, .014, None),
         "plastic-tensile-coupon": ("solid", .040, .0045, None),
+        "seating-shoe": ("solid", .042, .016, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
         "vented-source-cavity": ("acpr", .235, .097, None),
@@ -1398,6 +1415,14 @@ def author(service, key):
                                  dict(name="wallPotential", expr="50e-6[Wb/m]")])
         outline([("boreRadius", 0), (14, 0), (14, 5), (10, 8), (10, "sleeveLength"),
                  ("boreRadius", "sleeveLength")], title="Flanged sleeve meridian")
+    elif key == "seating-shoe":
+        edit("parameters", rows=[dict(name="jointHalf", expr="5[mm]"), dict(name="clampTravel", expr="85[um]")])
+        outline([(0,-8), (9,-8), (16,-6), (20,"-jointHalf"), (20,"jointHalf"), (16,6), (9,8), (0,8)],
+                title="Fixed seat profile")
+        outline([(20,"-jointHalf"), (26,-6), (32,-4), (42,-4), (42,6), (32,6), (26,7), (20,"jointHalf")],
+                title="Tapered shoe profile")
+        finalizer = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "geom.finalize")
+        edit("configure", node=finalizer, fields=dict(action="none"))
     elif key == "plastic-tensile-coupon":
         edit("parameters", rows=[dict(name="gaugeRadius", expr="2.5[mm]"), dict(name="gripRadius", expr="4.5[mm]"),
                                  dict(name="peakTravel", expr="90[um]")])
@@ -2175,6 +2200,14 @@ def author(service, key):
         named(assign("mf.pmc", left + right), "Magnetically natural end edges")
         named(assign("ht.temperature", left + right, T0="300[K]"), "Isothermal clamps")
         edit("configure-frequency", study=study, frequencies=[".5[kHz]", "2[kHz]", "8[kHz]"])
+    elif key == "seating-shoe":
+        pair, = [node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity"]
+        named(pair, "Seat and shoe pair")
+        seat, shoe = sorted(build["entities"]["domain"], key=lambda row: row["bounds"][0])
+        named(assign("material", [seat["number"]], E="180[MPa]", nu=".25", rho="1250[kg/m^3]"), "Seat polymer")
+        named(assign("material", [shoe["number"]], E="70[MPa]", nu=".27", rho="1050[kg/m^3]"), "Replaceable shoe polymer")
+        named(assign("solid.fixed", left), "Fixed seat")
+        named(assign("solid.disp", right, "xy", ux="-clampTravel", uy="0[m]"), "Guided shoe travel")
     elif key == "plastic-tensile-coupon":
         named(assign("material", [1], E="190[GPa]", nu=".3", rho="7900[kg/m^3]"), "Illustrative ductile steel")
         assign("solid.plastic", [1], yield_stress="210[MPa]", hardening="1.5[GPa]", end_plastic_strain=".02")
@@ -2635,6 +2668,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "induction-sleeve":
         assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
+    elif key == "seating-shoe":
+        assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "plastic-tensile-coupon":
         assign("mesh.size", [], hmax=".85[mm]", hmin=".425[mm]", hcurve="0.2")
     elif key == "elastomer-bushing":

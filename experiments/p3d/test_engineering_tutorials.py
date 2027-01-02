@@ -2486,3 +2486,52 @@ def test_plastic_tensile_coupon(tmp_path):
         assert reduced == baseline
         assert max(elastic_peak, elastic_residual) < 1e-8
         assert abs(elastic[-1]) < 1
+
+
+@pytest.mark.parametrize("size,travels", [("1[mm]", (85, -85)), (".7[mm]", (85,))])
+def test_seating_shoe(tmp_path, size, travels):
+    with Service.blank(tmp_path/"seating-shoe") as service:
+        author(service, "seating-shoe")
+        a = Author(service)
+        view = a.science()
+        if len(travels) == 1:
+            sizing = next(row["node"] for row in view["rows"] if row["kind"] == "mesh.size")
+            a.edit("assign", kind="mesh.size", node=sizing, build=view["build"], numbers=[],
+                   fields=dict(hmax=size, hmin=size+"/2", hcurve="0.2"))
+            view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        baseline = None
+        for travel in travels:
+            if baseline:
+                a.edit("parameters", rows=[
+                    dict(name="jointHalf", expr="5[mm]"), dict(name="clampTravel", expr=f"{travel}[um]")])
+            job = run_job(a, "compute", study=view["study"], mesh=mesh)
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            contact, = result["mechanical_contacts"]
+            assert contact["label"] == "Seat and shoe pair"
+            assert contact["length_m"] == pytest.approx(.01)
+            force = contact["compressive_force_N_per_m"]
+            source = result["source"]
+            profile = a.call("mechanical-contact-profile", run=job["run"], revision=job["revision"],
+                             artifact=source["artifact"], pair=contact["pair"])
+            assert sum(row["pressure_Pa"]*row["weight_m"] for row in profile["samples"]) == pytest.approx(force)
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as solution:
+                x = solution.topo.nodes[:, 0]*solution.scale
+                loads = solution.arrays(0)["displacement loads"][:, 0]
+                seat, shoe = (float(loads[np.isclose(x, end, atol=1e-10, rtol=0)].sum()) for end in (0., .042))
+                assert [seat, shoe] == pytest.approx([force, -force], abs=1e-5, rel=1e-6)
+            pressure = np.array([row["pressure_Pa"] for row in profile["samples"]])
+            if baseline is None:
+                assert contact["status"] == "engaged"
+                assert force == pytest.approx(2393.22, rel=.01)
+                assert np.ptp(pressure) > .01*pressure.mean()
+                baseline = source["mesh_hash"]
+            else:
+                assert source["mesh_hash"] == baseline
+                assert contact["status"] == "open" and force == pytest.approx(0., abs=1e-6)
+                assert [contact["minimum_gap_m"], contact["maximum_gap_m"]] == pytest.approx([85e-6]*2, abs=1e-9)
+            print(job["run"], result["mesh"]["elements"], force, pressure.min(), pressure.max(),
+                  contact["minimum_gap_m"], contact["maximum_gap_m"], flush=True)
