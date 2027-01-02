@@ -1427,6 +1427,7 @@ export type ReferenceSpeedMS = number | null;
  */
 export type Entities = number[];
 export type Expression3 = string | null;
+export type Expressions3 = [string, string, ...string[]] | null;
 export type HistoryAxis1 = ("time" | "frequency") | null;
 export type Kind11 = "integral";
 export type Level3 = "domain" | "boundary";
@@ -3041,6 +3042,7 @@ export interface WallAnalysis {
 export interface IntegralAnalysis {
   entities: Entities;
   expression?: Expression3;
+  expressions?: Expressions3;
   history_axis?: HistoryAxis1;
   kind: Kind11;
   level: Level3;

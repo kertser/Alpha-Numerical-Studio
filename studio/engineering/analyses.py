@@ -366,6 +366,11 @@ def inputs(db, spec, project):
                     "magnetic-force-source")
         require(spec.expression is None or (spec.expression.strip() and spec.moment_origin_m is None),
                 "integration-expression")
+        if spec.expressions:
+            texts = {text.strip() for text in spec.expressions}
+            require(len(texts) == len(spec.expressions) and "" not in texts and spec.expression is None
+                    and not any((spec.magnetic_force, spec.history_axis, spec.reduction, spec.moment_origin_m, spec.stress_domain)),
+                    "integration-expression", reason="Use distinct expressions on one saved frame.")
         require((spec.history_axis is None) == (spec.reduction is None), "analysis-series-axis")
         require(not spec.plot_scale or (spec.history_axis and
                 (not spec.plot_scale.frequency or spec.history_axis == "frequency")), "analysis-series-axis")

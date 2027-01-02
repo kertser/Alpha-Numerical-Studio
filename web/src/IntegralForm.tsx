@@ -175,6 +175,14 @@ export function IntegralForm({
   const map = level !== 'boundary' ? null : scope.surface ?
     <FacePicker mesh={scope.surface} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> :
     scope.edges_m ? <EdgeMap scope={scope} selected={entities} focus={focus} highlight={highlight} toggle={fromMap} /> : null
+  const expressions = spec.expressions ?? []
+  const hasFormula = Boolean(spec.expression || expressions.length)
+  function setExpressions(values: string[]) {
+    change({ ...spec, expression: values.length === 1 ? values[0] || undefined : undefined,
+      expressions: values.length > 1 ? [values[0], values[1], ...values.slice(2)] : undefined, moment_origin_m: undefined, stress_domain: undefined,
+      reduction: spec.reduction === 'outward' ? 'mean' : spec.reduction })
+  }
+
   const allDomains = level === 'domain' && !magnetic && !entities.length
   const acousticPower = (field === 'active_intensity' || field === 'reactive_intensity') && level === 'boundary'
   const powerAvailable = acousticPower && (!scope.axisymmetric || spec.revolved)
@@ -190,23 +198,32 @@ export function IntegralForm({
           const selected = event.target.value === 'magnetic'
           change({...spec, magnetic_force: selected ? true : undefined, revolved: selected || spec.revolved,
             selection: undefined, entities: selected ? entities.filter(id => scope.magnetic_domains!.includes(id)) : entities,
-            expression: selected ? undefined : spec.expression, moment_origin_m: undefined})
+            expression: selected ? undefined : spec.expression, expressions: selected ? undefined : spec.expressions,
+            moment_origin_m: undefined})
         }}>
           <option value="integral">Integral and mean</option>
           <option value="magnetic">Axial magnetic force</option>
         </select>
       </EngineeringField> : null}
-      {!magnetic && scope.expression_symbols && <details open={spec.expression ? true : undefined}>
+      {!magnetic && scope.expression_symbols && <details open={hasFormula ? true : undefined}>
         <summary>Nodal expression</summary>
-        <EngineeringField label="Expression" stacked
-          hint={scope.axisymmetric ? 'Use value for the selected quantity, x for radius and y for the axial coordinate in metres.'
-            : 'Use value for the selected quantity. Coordinates x, y and z are in metres.'}>
-          <input maxLength={160} value={spec.expression ?? ''} placeholder="value"
-            onChange={event => change({ ...spec, expression: event.target.value || undefined,
-              moment_origin_m: event.target.value ? undefined : spec.moment_origin_m,
-              stress_domain: event.target.value ? undefined : spec.stress_domain,
-              reduction: event.target.value && spec.reduction === 'outward' ? 'mean' : spec.reduction })} />
-        </EngineeringField>
+        <small>{scope.axisymmetric ? 'Use value for the selected quantity, x for radius and y for the axial coordinate in metres.'
+          : 'Use value for the selected quantity. Coordinates x, y and z are in metres.'}</small>
+        {(expressions.length ? expressions : [spec.expression ?? '']).map((text, index, list) =>
+          <EngineeringField key={index} label={list.length === 1 ? 'Expression' : 'Expression ' + (index + 1)} stacked>
+            <div className="row wrap">
+              <input aria-label={list.length === 1 ? 'Expression' : 'Expression ' + (index + 1)}
+                maxLength={160} value={text} placeholder="value"
+                onChange={event => setExpressions(list.map((value, i) => i === index ? event.target.value : value))} />
+              {list.length > 1 && <button type="button" aria-label={'Remove expression ' + (index + 1)}
+                onClick={() => setExpressions(list.filter((_, i) => i !== index))}>Remove</button>}
+            </div>
+          </EngineeringField>
+        )}
+        {!spec.history_axis && <button type="button" disabled={expressions.length >= 8}
+          onClick={() => setExpressions([...(expressions.length ? expressions : [spec.expression || 'value']), ''])}>
+          Add expression
+        </button>}
         <details>
           <summary>Archived quantities</summary>
           <div className="scientificTable" role="region" aria-label="Expression quantities" tabIndex={0}>
@@ -252,7 +269,7 @@ export function IntegralForm({
           </option>)}
         </select>
       </EngineeringField>}
-      {scope.history_axis && <EngineeringField label="Evaluate over">
+      {scope.history_axis && !expressions.length && <EngineeringField label="Evaluate over">
         <select value={spec.history_axis ? spec.reduction ?? '' : ''} onChange={event => {
           const reduction = (event.target.value || undefined) as IntegralAnalysis['reduction']
           change({ ...spec, reduction, history_axis: reduction ? scope.history_axis : undefined,
@@ -262,16 +279,16 @@ export function IntegralForm({
           <option value="">Selected frame</option>
           <option value="mean">Spatial mean over {scope.history_axis}</option>
           <option value="integral">Spatial integral over {scope.history_axis}</option>
-          {powerAvailable && !spec.expression && scope.history_axis === 'frequency' &&
+          {powerAvailable && !hasFormula && scope.history_axis === 'frequency' &&
             <option value="outward">Outward acoustic power over frequency</option>}
         </select>
       </EngineeringField>}
-      {acousticPower && !spec.expression && !spec.history_axis &&
+      {acousticPower && !hasFormula && !spec.history_axis &&
         <small>{powerAvailable ? <>
           Outward power integrates the full intensity vector over the selected exterior.
           {field === 'active_intensity' ? ' Positive values leave the domain.' : ' Reactive power is the quadrature component.'}
         </> : 'Enable revolution to calculate outward acoustic power in watts.'}</small>}
-      {!spec.expression && !spec.history_axis && level === 'boundary' && field === 'stress' && (
+      {!hasFormula && !spec.history_axis && level === 'boundary' && field === 'stress' && (
         scope.axisymmetric && !spec.revolved ? <small>Enable revolution to estimate the axial force.</small> : <>
           {scope.stress_domains ? <EngineeringField label="Domain side"
             hint="Choose the domain whose outward normal defines the force on the selected boundary.">
@@ -299,10 +316,10 @@ export function IntegralForm({
           </>}
         </>
       )}
-      {!spec.expression && !spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
+      {!hasFormula && !spec.history_axis && level === 'boundary' && scope.dimension === 3 && field === 'concentration' && !source.derived &&
         <small>For advective molar flow, select faces on one outer plane with matching archived velocity.
           Diffusion and migration are excluded.</small>}
-      {!spec.expression && !spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'electrode_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
+      {!hasFormula && !spec.history_axis && level === 'boundary' && ['electric_displacement', 'conduction_current', 'heat_flux', 'electrolyte_current', 'electrode_current', 'ion_flux', 'migration_flux', 'diffusive_flux', 'convective_flux', 'species_flux', 'velocity'].includes(field) &&
         <small>{scope.axisymmetric && !spec.revolved ? 'Enable revolution for a net outward rate.' :
           (field === 'electrode_current' || field === 'electrolyte_current' && scope.dimension === 3
             ? 'The outward rate uses the full vector on the selected phase side. Positive leaves that domain.'

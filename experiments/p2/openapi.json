@@ -6127,6 +6127,24 @@
             "default": null,
             "title": "Expression"
           },
+          "expressions": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expressions"
+          },
           "history_axis": {
             "anyOf": [
               {

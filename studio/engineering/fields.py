@@ -2285,14 +2285,15 @@ def integration_symbols(records):
     return symbols
 
 
-def expression_column(expression, sol, entry, frame, spec, ids, used, xyz, record, primary):
+def expression_column(expression, sol, entry, frame, spec, ids, used, xyz, record, primary, arrays=None):
     """Transform the selected nodes, keeping each verified input and its native hash."""
     values = {"value": primary[used], **{key: xyz[used, i] for i, key in enumerate("xyz")}}
     value_units = dict.fromkeys("xyz", "m")
     value_units["value"] = record["unit"]
     symbols = integration_symbols(entry["fields"])
     sources = {}
-    arrays = {}
+    if arrays is None:
+        arrays = {}
     try:
         mentioned = units.free_symbols(expression)
         dependencies = sorted(mentioned - values.keys())
@@ -2309,9 +2310,9 @@ def expression_column(expression, sol, entry, frame, spec, ids, used, xyz, recor
             if field_name not in arrays:
                 found, array = field_record(sol, field_name, field["component"], frame=frame, with_array=True)
                 require(found == field, "field-mismatch")
-                arrays[field_name] = array
+                arrays[field_name] = array[used]
             array = arrays[field_name]
-            values[name] = array[used] if index is None else array[used, index]
+            values[name] = array if index is None else array[:, index]
             value_units[name] = field["unit"]
             sources[name] = field["hash"]
         dims = {key: units.unit_dims(value_units[key]) for key in mentioned}
@@ -2512,6 +2513,34 @@ def integrate(spec, project, result, blob):
         mesh = sol.topo.bnd if spec.level == "boundary" else sol.topo.bulk
         groups = [group for entity in ids for group in mesh[entity]]
         xyz = sol.topo.nodes*sol.scale
+        if spec.expressions:
+            scope_dimension = sol.sdim - int(spec.level == "boundary") + int(spec.revolved)
+            measure_unit = {1: "m", 2: "m²", 3: "m³"}.get(scope_dimension)
+            require(measure_unit is not None, "integration-unavailable")
+            frame = spec.source.frame or 0
+            used = np.unique(np.concatenate([cells.ravel() for _, cells in groups]))
+            require(used.size, "integration-unavailable")
+            weights = quadrature.nodal_weights(xyz, groups, spec.revolved)
+            integrate_group = integrated_projection(sol, spec, ids, weights, int(used[0]))
+            entry = frame_result(result, spec.source.frame)
+            arrays = {record["name"]: array[used]}
+            readings = []
+            for text in spec.expressions:
+                data, expression = expression_column(text, sol, entry, frame, spec, ids, used, xyz, record, original, arrays)
+                total, measure = integrate_group(data)
+                require(np.isfinite(total) and np.isfinite(measure) and measure > 0 and np.isfinite(total/measure),
+                        "integration-unavailable")
+                unit = expression["unit"]
+                readings.append(dict(expression=expression, integral=total, mean=total/measure,
+                                     integral_unit=measure_unit if unit == "1" else f"({unit})·{measure_unit}"))
+            method = ("Each expression is evaluated at the same selected nodes. "
+                      + ("The group uses one set of Gauss quadrature weights in SI geometry." if weights is not None
+                         else "VTK integrates the nodal fields in SI geometry."))
+            if spec.revolved:
+                method += " Includes the full 2πr measure."
+            return dict(kind="integral", method=method, level=spec.level, entities=ids,
+                        source=evaluated_source(source, record, spec.source.name, original, spec.source.derived),
+                        measure=measure, measure_unit=measure_unit, **readings[0], expression_results=readings)
         expression = None
         transformed = None
         if spec.expression:

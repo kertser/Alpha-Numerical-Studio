@@ -965,6 +965,7 @@ class IntegralAnalysis(Record):
     reduction: Literal["mean", "integral", "outward"] | None = None
     plot_scale: ProfilePlotScale | None = None
     expression: Expression | None = None
+    expressions: Annotated[list[Expression], Field(min_length=2, max_length=8)] | None = None
 
 
 class DistributionAnalysis(Record):

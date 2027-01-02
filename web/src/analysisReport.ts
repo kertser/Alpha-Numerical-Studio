@@ -237,6 +237,7 @@ export type AnalysisReport =
       axial_force_N: number; surface_m2: number; side_archive_hash: string; sample_hash: string })
   | (NamedIntegralResult & { kind: 'integral'; source: FieldSource; method: string; level: string; entities: number[]; integral: number;
       integral_unit: string; measure: number; measure_unit: string; mean: number; expression?: NodalExpression
+      expression_results?: { expression: NodalExpression; integral: number; integral_unit: string; mean: number }[]
       resultant?: StressResultant; port?: BoundaryTransport; outward?: { value: number; unit: string; mass?: number; mass_unit?: string; density_kg_m3?: number } })
   | { kind: 'detector'; source: AnalysisRun; detector: number; label: string; measurement: string; method: string;
       wavelengths_nm: number[]; edges_nm: number[] | null; raw_W: number[]; factors: number[]; contributions: number[];
@@ -384,6 +385,12 @@ export function resultTable(report: AnalysisReport): { headings: string[]; rows:
     headings: ['Domains', 'Air domains', 'Axial force along +Y (N)', 'Revolved surface (m²)', 'Native side field SHA-256', 'Sample SHA-256'],
     rows: [[report.domains.join(' '), report.air_domains.join(' '), report.axial_force_N, report.surface_m2,
       report.side_archive_hash, report.sample_hash]],
+  }
+  if (report.kind === 'integral' && report.expression_results) return {
+    headings: ['Selection', 'Entity IDs', 'Measure', 'Measure unit', 'Integral', 'Integral unit', 'Weighted mean',
+      ...formulaHeadings],
+    rows: report.expression_results.map(row => [report.level, report.entities.join(' '), report.measure, report.measure_unit,
+      row.integral, row.integral_unit, row.mean, ...formulaCells(row.expression)]),
   }
   if (report.kind === 'integral') return {
     headings: ['Field', 'Quantity', 'Selection', 'Entity IDs', `Measure (${report.measure_unit})`,
@@ -776,6 +783,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
     if (report.kind === 'wall' && report.density_kg_m3 != null) {
       origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
       values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
+    }
+    if (report.kind === 'integral' && report.expression_results) {
+      origin.push('Mesh SHA-256', 'Query JSON')
+      values.push(report.source.mesh_hash, JSON.stringify(spec))
     }
     if (report.kind === 'distribution') {
       origin.push('Field', 'Quantity', 'Mesh SHA-256', 'Query JSON', ...distributionRows(report).map(([k]) => k))

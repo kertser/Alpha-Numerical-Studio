@@ -22,7 +22,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AcousticPowerAnalysis, AnalysisField, AnalysisRun, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisField, AnalysisRun, CellAnalysis, DifferenceAnalysis, IntegralAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -98,7 +98,13 @@ function validated(spec: DraftSpec): AnalysisSpec | undefined {
     const [first, ...rest] = spec.boundaries
     return first && rest.length < 64 ? { ...spec, boundaries: [first, ...rest] } : undefined
   }
-  if (spec.kind === 'integral' && spec.moment_origin_m?.some(x => !Number.isFinite(x))) return
+  if (spec.kind === 'integral') {
+    if (spec.moment_origin_m?.some(x => !Number.isFinite(x))) return
+    if (spec.expressions) {
+      const formulas = new Set(spec.expressions.map(expression => expression.trim()))
+      if (formulas.has('') || formulas.size !== spec.expressions.length) return
+    }
+  }
   if (spec.kind === 'cartesian-grid') {
     const valid = spec.counts.every((count, i) => Number.isInteger(count) && count >= 1 && count <= 65 &&
       Number.isFinite(spec.minimum_m[i]) && Number.isFinite(spec.maximum_m[i]) &&
@@ -113,6 +119,7 @@ function validated(spec: DraftSpec): AnalysisSpec | undefined {
 function invalidInputs(spec: DraftSpec) {
   if (spec.kind === 'field-difference') return 'Select Solution B.'
   if (spec.kind === 'cartesian-grid') return 'Enter increasing bounds and use at most 16,384 grid points.'
+  if (spec.kind === 'integral' && spec.expressions) return 'Enter a distinct formula for each expression.'
   return 'Enter one to eight expressions.'
 }
 
@@ -201,6 +208,79 @@ function failureText(reason: unknown) {
     'streamline-seed-line': 'Choose different endpoints for the seed line.',
     'streamline-length': 'Choose a length between one millionth and ten times the mesh diagonal.',
   } as Record<string, string>)[code || ''] || explain(reason)
+}
+
+type IntegralFrame = {source: FieldSource; fields: {name: string; hash: string}[]}
+type IntegralTarget = {source: AnalysisField; label: string}
+
+function ReuseNodalExpressions({ client, spec, copy }: {
+  client: Client; spec: IntegralAnalysis; copy: (source: AnalysisField) => void
+}) {
+  const [visible, show] = useState(false)
+  const [targets, setTargets] = useState<IntegralTarget[]>([])
+  const [before, setBefore] = useState<string | undefined>()
+  const [choice, choose] = useState('')
+  const [busy, wait] = useState(false)
+  const [issue, warn] = useState('')
+  const request = useRef<AbortController>(null)
+  useEffect(() => () => request.current?.abort(), [])
+  const origin = spec.source
+  const id = (source: AnalysisField) => source.run + '/' + (source.frame ?? 0)
+
+  async function list(older?: string) {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    wait(true)
+    warn('')
+    try {
+      const [frames, references] = await Promise.allSettled([
+        older ? Promise.resolve(undefined) : client.query<{result: {series?: IntegralFrame[]}}>({op: 'run', run: origin.run}, controller.signal),
+        client.query<{references: Reference[]; before_run?: string}>({op: 'analysis-references', source: origin,
+          ...(older && {before_run: older})}, controller.signal),
+      ])
+      if (controller.signal.aborted) return
+      const archives = frames.status === 'fulfilled' ? frames.value?.result.series ?? [] : []
+      const current = archives[origin.frame ?? 0]?.source
+      const timeLabel = (quantity?: FieldSource['quantity']) => quantity?.study === 'time' ? describe(quantity.time_s) + ' s' :
+        quantity?.study === 'freq' ? describe(quantity.frequency_Hz) + ' Hz' : ''
+      const samples = archives.flatMap(({source, fields}) => {
+        const field = fields.find(field => field.name === origin.field)
+        return !field || source.quantity.frame === (origin.frame ?? 0) || source.mesh_hash !== origin.mesh ||
+          source.quantity.configuration !== current?.quantity.configuration ? [] :
+          [{source: {...origin, frame: source.quantity.frame, checksum: field.hash},
+            label: 'Current dataset · ' + timeLabel(source.quantity)}]
+      })
+      const other = references.status === 'fulfilled' ? references.value.references : []
+      const following = other.filter(entry => !spec.entities.length || entry.source.mesh === origin.mesh)
+        .map(entry => ({source: entry.source,
+          label: [sourceName(entry.source, entry), timeLabel(current?.quantity), entry.source.run.slice(0,8)].filter(Boolean).join(' · ')}))
+      setTargets(previous => older ? [...previous, ...following] : [...samples, ...following])
+      setBefore(references.status === 'fulfilled' ? references.value.before_run : undefined)
+      if (frames.status === 'rejected' && references.status === 'rejected') warn(failureText(references.reason))
+    } finally {
+      if (!controller.signal.aborted) wait(false)
+    }
+  }
+
+  if (!visible) return <button type="button" onClick={() => {show(true); void list()}}>Reuse expressions…</button>
+  const selected = targets.find(entry => id(entry.source) === choice)
+  return <div className="engineering-form">
+    <EngineeringField label="Target nodal dataset" hint={spec.entities.length
+      ? 'The new dataset must retain the selected entities on the same mesh.'
+      : 'The group will use each dataset’s available domains.'}>
+      <select value={choice} onChange={event => choose(event.target.value)} disabled={busy || !targets.length}>
+        <option value="">{busy ? 'Finding archived datasets…' : targets.length ? 'Select a dataset…' : 'No other compatible datasets found'}</option>
+        {targets.map(({source,label}) => <option key={id(source)} value={id(source)}>{label}</option>)}
+      </select>
+    </EngineeringField>
+    <div className="engineering-actions">
+      <button type="button" disabled={busy || !selected} onClick={() => selected && copy(selected.source)}>Evaluate copy</button>
+      {before && <button type="button" disabled={busy} onClick={() => void list(before)}>Find older datasets</button>}
+      <button type="button" onClick={() => {request.current?.abort(); show(false); wait(false); choose('')}}>Cancel</button>
+    </div>
+    {issue && <p role="alert">{issue}</p>}
+  </div>
 }
 
 type Vertex = ProfileAnalysis['start_m']
@@ -944,6 +1024,14 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                     open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
                       spec: { ...input.spec, source, frame: frame ?? undefined, view }, evaluateOnOpen: true })
                   }} />}
+                {input.spec.kind === 'integral' && input.spec.expressions && input.saved &&
+                  <ReuseNodalExpressions key={input.spec.source.run + '/' + input.spec.source.frame}
+                    client={client} spec={input.spec} copy={source => {
+                      if (input.spec.kind !== 'integral' || !validated(input.spec))
+                        return setIssue('Enter a distinct formula for each expression.')
+                      open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
+                        spec: { ...input.spec, source }, evaluateOnOpen: true })
+                    }} />}
                 <div className="engineering-actions">
                   <button className="primary" type="submit" disabled={emptySelection}>{busy ? 'Working…' : 'Evaluate'}</button>
                   <button type="button" disabled={emptySelection || !input.title.trim() || !changed && !!input.saved}
@@ -1492,6 +1580,28 @@ function ReportView({ report, cells, exports, showFrame, responseView, changePlo
       ['Selected bodies', report.domains.join(', ')],
       ['Adjacent air domains', report.air_domains.join(', ')],
     ]} />
+    <p>{report.method}</p>
+  </>
+  if (report.kind === 'integral' && report.expression_results) return <>
+    <div className="analysis-report-header"><h3>Nodal integrals and means</h3>
+      <ShowField source={report.source} show={showFrame} />{exports}</div>
+    <PropertyFacts rows={[
+      ['Frequency', report.source.quantity.study === 'freq' ? reading(report.source.quantity.frequency_Hz, 'Hz') : ''],
+      ['Time', report.source.quantity.study === 'time' ? reading(report.source.quantity.time_s, 's') : ''],
+      ['Measure', describe(report.measure) + ' ' + report.measure_unit],
+      ['Archived named set', report.named_selection?.label ?? ''],
+      [report.level === 'domain' ? 'Domains' : 'Boundaries', report.entities.join(', ')],
+    ]} />
+    <div className="scientificTable" role="region" aria-label="Nodal expression results" tabIndex={0}>
+      <table>
+        <thead><tr><th scope="col">Expression</th><th scope="col">Integral</th><th scope="col">Weighted mean</th></tr></thead>
+        <tbody>{report.expression_results.map(row => <tr key={row.expression.text}>
+          <th scope="row"><code>{row.expression.text}</code></th>
+          <td>{integralReading(row.integral, row.integral_unit)}</td>
+          <td>{integralReading(row.mean, row.expression.unit)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
     <p>{report.method}</p>
   </>
   if (report.kind === 'integral') return <>

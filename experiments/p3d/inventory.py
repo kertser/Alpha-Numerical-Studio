@@ -350,6 +350,24 @@ def record_extrema(rows):
                          limitation="First extremal node of a native or derived nodal quantity. Projected on the original frame. Arbitrary expression lists and subdomain selections remain open.")
 
 
+
+def record_grouped_nodal_integrals(rows):
+    for key in ("node:eval.avg", "node:eval.volint", "node:eval.surfint", "node:results.derived", "register:L9"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/analyses.py", "studio/engineering/fields.py",
+            "web/src/AnalysisWorkbench.tsx", "web/src/IntegralForm.tsx", "web/src/analysisReport.ts"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_transport_time.py::test_transport[tds]")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-nodal-expressions-group.png")))
+        row["limitation"] = row["limitation"].replace("Arbitrary expression lists and side-specific interface integration remain open.",
+                                                      "Side-specific interface integration remains open.")
+        row["limitation"] += (" Two to eight dimensional expressions share one nodal selection and one saved frame. "
+                              "Each row retains input and evaluated-array checksums. A copy can use another frame or "
+                              "a comparable solution at the same coordinate on the study axis. Explicit entity "
+                              "lists require the same mesh. Grouped reductions across a frame history remain open.")
+
 def record_nodal_distribution(rows):
     for key in ("node:eval.avg", "register:L9"):
         row = rows[key]
@@ -4165,6 +4183,7 @@ def inventory(main, extended, baseline):
     record_entity_map(ledger["rows"])
     record_linear_drag(ledger["rows"])
     record_bend(ledger["rows"])
+    record_grouped_nodal_integrals(ledger["rows"])
     record_nodal_distribution(ledger["rows"])
     record_extrema(ledger["rows"])
     record_surface_probe(ledger["rows"])

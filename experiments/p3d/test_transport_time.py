@@ -110,6 +110,26 @@ def run_transport(tmp_path, kind, dimension):
                 assert row["expression"]["inputs"] == {"concentration": field_hash, "value": field_hash}
             with pytest.raises(Error, match="integration-expression"):
                 a.call("evaluate-analysis", spec=dict(formula, expression="value + 1[Pa]"))
+            group = dict(kind="integral", level="domain", entities=[], revolved=False, source=source,
+                         expressions=["2*concentration", "x", "value*x"])
+            integrated = a.call("evaluate-analysis", spec=group)
+            assert integrated["measure"] == pytest.approx(4e-6)
+            assert integrated["source"]["artifact"] == source["artifact"]
+            rows = integrated["expression_results"]
+            assert [row["expression"]["unit"] for row in rows] == ["mol/m^3", "m", "mol/(m^2)"]
+            assert [row["expression"]["inputs"] for row in rows] == [
+                {"concentration": first["hash"]}, {}, {"value": first["hash"]},
+            ]
+            assert [row["mean"] for row in rows] == pytest.approx(
+                [2*math.exp(-.1), .02, .02*math.exp(-.1)], rel=.003)
+            assert [row["integral"] for row in rows] == pytest.approx([row["mean"]*4e-6 for row in rows], rel=1e-12)
+            last = result["series"][-1]["fields"][0]
+            reused = a.call("evaluate-analysis", spec=dict(group, source=dict(source, frame=4, checksum=last["hash"])))
+            assert reused["expression_results"][0]["expression"]["inputs"] == {"concentration": last["hash"]}
+            assert reused["expression_results"][0]["mean"] == pytest.approx(2*math.exp(-.5), rel=.003)
+            assert reused["expression_results"][1]["integral"] == pytest.approx(rows[1]["integral"], rel=1e-12)
+            with pytest.raises(Error, match="integration-expression"):
+                a.call("evaluate-analysis", spec=dict(group, expressions=["x", "value + 1[Pa]"]))
             reading = a.call("evaluate-analysis", spec=dict(kind="profile", history_axis="time", start_m=[.02, .005, .005],
                 source=dict(run=job["run"], revision=job["revision"], artifact=result["source"]["artifact"],
                             mesh=first["mesh"], checksum=first["hash"], frame=0, field="concentration",
