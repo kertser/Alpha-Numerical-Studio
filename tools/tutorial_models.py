@@ -133,6 +133,23 @@ TUTORIALS = {
          "Change peakVoltage from 1.8 to 0.9 V and solve on the same mesh. In Results compare the final temperature and the power at 0.6 s."),
         "pulsed-annular-heater", "Intermediate", "Engineering tutorials",
     ),
+    "ring-contact-feedback": Tutorial(
+        "Self-heating of a concentric electrical joint", "Electric Currents · Heat Transfer", "Stationary · Axisymmetric", 16,
+        "Compare the current and the heat generated at a concentric joint under fixed terminal voltage. "
+        "The resistance of the illustrative interface rises with the source-side temperature.",
+        "At 1.15 V the joint reaches about 310.76 K, carries 4.05 A and dissipates 2.01 W. "
+        "Using the 300 K resistance increases current to 4.77 A and reduces joint loss to 1.81 W.",
+        ("Inspect the two meridians and Cylindrical contact in Definitions. The joint at radius 30 mm separates "
+         "the solid from 20 to 30 mm and the solid from 30 to 45 mm. Both are 10 mm tall.",
+         "Open Ring resistance. At 300 K the areal resistance is 0.00015 Ω·m². Both radial terminals are cooled to 300 K.",
+         "Build the mesh and compute. In Results open Electrical contact and compare the source temperature, "
+         "mean areal resistance and current. All power values cover the full revolution.",
+         "Open Contact Joule heat and export the thermal balance. Compare the outward heat with electrical input power, "
+         "1.15 V multiplied by the current magnitude, and identify the share generated at the joint.",
+         "In Cylindrical contact set Electrical resistance to 0.00015[ohm*m^2]. Recompute on the same mesh. "
+         "Compare the two datasets and explain why the larger current can coexist with a smaller joint loss."),
+        "pulsed-annular-heater", "Intermediate", "Engineering tutorials",
+    ),
     "graded-contact-pad": Tutorial(
         "Contact heating with a graded electrode", "Electric Currents · Heat Transfer", "Time Dependent · Planar", 17,
         "Estimate contact heating in a conductive pad with independent drive programs on its two ends. "
@@ -1381,6 +1398,7 @@ BENCHMARK = {
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
     "pulsed-annular-heater": "busbar", "pulsed-resistive-joint": "busbar", "graded-contact-pad": "busbar",
+    "ring-contact-feedback": "busbar",
     "induction-sleeve": "coil",
     "plastic-tensile-coupon": "axial", "seating-shoe": "axial",
 }
@@ -1389,7 +1407,8 @@ TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
-                      "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve"),
+                      "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve",
+                      "ring-contact-feedback"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch",
                   "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm",
                   "loaded-sensor-rail", "vibrating-cover"),
@@ -1398,7 +1417,8 @@ TOPICS = {
     "Particles": ("offset-bend", "flow-cell", "cyclone", "settling-duct"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "duct-pulse", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater",
+                        "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "ring-contact-feedback"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core", "induction-sleeve"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
@@ -1407,7 +1427,8 @@ TOPICS = {
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
                         "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity",
-                        "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve"),
+                        "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad", "induction-sleeve",
+                        "ring-contact-feedback"),
 }
 
 
@@ -1452,6 +1473,7 @@ def author(service, key):
         "elastomer-bushing": ("solid", .020, .016, None),
         "pulsed-annular-heater": ("ht", .036, .015, None),
         "pulsed-resistive-joint": ("ht", .024, .012, .008),
+        "ring-contact-feedback": ("ht", .025, .010, None),
         "graded-contact-pad": ("ht", .020, .020, None),
         "induction-sleeve": ("mf", .032, .014, None),
         "plastic-tensile-coupon": ("solid", .040, .0045, None),
@@ -1523,7 +1545,8 @@ def author(service, key):
     geom = edit("component", dimension="2Dsurf" if interface == "shell" else "1D" if interface == "beam"
                 else "2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
                 "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
-                "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon")
+                "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon",
+                "ring-contact-feedback")
                 else "3D" if depth else "2D")
 
     def named(node, title):
@@ -1560,11 +1583,15 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
-    elif key == "graded-contact-pad":
-        edit("parameters", rows=[dict(name="gradeAmplitude", expr="0.5")])
-        for title, x in (("Graded drive pad", 0), ("Uniform drive pad", 10)):
+    elif key in ("graded-contact-pad", "ring-contact-feedback"):
+        if key == "ring-contact-feedback":
+            sections = (("Inner ring", 20, 10, 10), ("Outer ring", 30, 15, 10))
+        else:
+            edit("parameters", rows=[dict(name="gradeAmplitude", expr="0.5")])
+            sections = (("Graded drive pad", 0, 10, 20), ("Uniform drive pad", 10, 10, 20))
+        for title, x, span, height in sections:
             named(edit("insert", parent=geom, kind="geom.rectangle",
-                       fields=dict(x=f"{x}[mm]", w="10[mm]", h="20[mm]")), title)
+                       fields=dict(x=f"{x}[mm]", w=f"{span}[mm]", h=f"{height}[mm]")), title)
         finalizer = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "geom.finalize")
         edit("configure", node=finalizer, fields=dict(action="none"))
     elif key == "pulsed-resistive-joint":
@@ -2150,7 +2177,8 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket", "buoyant-cavity"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad"):
+    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint",
+               "graded-contact-pad", "ring-contact-feedback"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
@@ -2177,6 +2205,9 @@ def author(service, key):
         left, right = [[edge["number"] for edge in edges if
                         max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
         require(len(left) == len(right) == 1, "tutorial-topology")
+    elif key == "ring-contact-feedback":
+        left, right = ends(.020), ends(.045)
+        require(len(left) == len(right) == 1 and len(build["entities"]["domain"]) == 2, "tutorial-topology")
     elif key == "gel-cassette":
         left, right = ends(0), ends(length*1000)
         require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
@@ -2374,6 +2405,21 @@ def author(service, key):
              free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
                                gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
         edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
+    elif key == "ring-contact-feedback":
+        pair, = (node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity")
+        table = edit("define", kind="func.interp", name="ringResistance", argument="temperature", argument_unit="K",
+                     output_unit="ohm*m^2", table=[dict(x="295[K]", y="0.0001125[ohm*m^2]"),
+                                                  dict(x="345[K]", y="0.0004875[ohm*m^2]")])
+        named(table, "Ring resistance")
+        edit("configure", node=pair, fields=dict(electrical_resistance="ringResistance(T)"))
+        named(pair, "Cylindrical contact")
+        domains = [item["number"] for item in build["entities"]["domain"]]
+        named(assign("material", domains, sigma="80[S/m]", k="1[W/(m*K)]",
+                     rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]"), "Illustrative conductive rings")
+        named(assign("ec.ground", left), "Inner terminal")
+        named(assign("ec.pot", right, V0="1.15[V]"), "Outer terminal")
+        named(assign("ht.init", [], T0="300[K]"), "Initial ring temperature")
+        named(assign("ht.temperature", left+right, T0="300[K]"), "Radial temperature clamps")
     elif key == "graded-contact-pad":
         domains = build["entities"]["domain"]
         require(len(domains) == 2, "tutorial-topology")
@@ -2941,6 +2987,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="2[mm]", hmin="1[mm]", hcurve="0.2")
     elif key == "graded-contact-pad":
         assign("mesh.size", [], hmax=".75[mm]", hmin=".375[mm]", hcurve="0.2")
+    elif key == "ring-contact-feedback":
+        assign("mesh.size", [], hmax=".45[mm]", hmin=".225[mm]", hcurve="0.2")
     elif key == "induction-sleeve":
         assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
     elif key == "seating-shoe":

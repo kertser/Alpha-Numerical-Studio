@@ -2752,3 +2752,38 @@ def test_graded_contact_pad_tutorial(tmp_path):
         assert report["total_W_per_m"] == pytest.approx(46.875, rel=.002)
         assert abs(frame["contact_thermal_energy"]["balance"]["residual"]) < 1e-8
         print("Graded contact pad with return current", current["source"]["run"], report["total_W_per_m"], flush=True)
+
+
+def test_ring_contact_feedback_tutorial(tmp_path):
+    with Service.blank(tmp_path/"ring-contact-feedback") as service:
+        author(service, "ring-contact-feedback")
+        a = Author(service)
+        view = a.science()
+        assert not view["diagnostics"]
+        pair, = (row["node"] for row in a.snap["nodes"] if row["label"] == "Cylindrical contact")
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        results = []
+        for feedback in (True, False):
+            if not feedback:
+                a.edit("configure", node=pair, fields=dict(electrical_resistance="0.00015[ohm*m^2]"))
+                assert a.science()["mesh"] == mesh["run"]
+            job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = job["result"]
+            source = result["source"]
+            assert source["mesh_hash"] == mesh["result"]["artifact"]
+            assert service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            contact, = result["electrical_contacts"]
+            heat = result["contact_joule_heat"]
+            assert contact["current_unit"] == "A"
+            assert abs(heat["residual_W"]) < 1e-4
+            assert heat["outward_W"] == pytest.approx(1.15*abs(contact["current"]), rel=.002)
+            results.append(result)
+            print("Ring contact lesson", job["run"], feedback, contact["current"], heat["total_W"], flush=True)
+        coupled, fixed = results
+        assert coupled["source"]["artifact"] != fixed["source"]["artifact"]
+        for result, current, power in ((coupled, 4.05309, 2.010808), (fixed, 4.773628, 1.813374)):
+            contact, = result["electrical_contacts"]
+            assert abs(contact["current"]) == pytest.approx(current, rel=.002)
+            assert result["contact_joule_heat"]["total_W"] == pytest.approx(power, rel=.002)
+        assert coupled["electrical_contacts"][0]["resistance_result"]["table"] == "ringResistance"
+        assert "resistance_result" not in fixed["electrical_contacts"][0]
