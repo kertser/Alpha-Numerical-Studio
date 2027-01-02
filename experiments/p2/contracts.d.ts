@@ -232,7 +232,7 @@ export type Name = string;
  * @maxItems 64
  */
 export type Rows = Parameter[];
-export type Dimension = "1D" | "2D" | "2Daxi" | "3D";
+export type Dimension = "1D" | "2D" | "2Daxi" | "2Dsurf" | "3D";
 export type Op19 = "component";
 export type Label = string;
 export type Node4 = string;
@@ -295,6 +295,7 @@ export type Also =
       | "acpr"
       | "plate"
       | "beam"
+      | "shell"
       | "mf"
       | "cir"
       | "optics"
@@ -328,6 +329,7 @@ export type Kind1 =
   | "acpr"
   | "plate"
   | "beam"
+  | "shell"
   | "mf"
   | "cir"
   | "optics"
@@ -435,6 +437,9 @@ export type Kind2 =
   | "beam.section"
   | "beam.fixed"
   | "beam.tip"
+  | "shell.section"
+  | "shell.symmetry"
+  | "shell.pressure"
   | "plate.lemm"
   | "plate.load"
   | "plate.simple"
@@ -659,12 +664,26 @@ export type Op35 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
 export type Build5 = string | null;
-export type Dimension1 = "1D" | "2D" | "2Daxi" | "3D";
+export type Dimension1 = "1D" | "2D" | "2Daxi" | "2Dsurf" | "3D";
 /**
  * @maxItems 13
  */
 export type Interfaces = (
-  "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "beam" | "mf" | "cir" | "optics"
+  | "ht"
+  | "ec"
+  | "spf"
+  | "solid"
+  | "es"
+  | "tds"
+  | "pde"
+  | "cd"
+  | "acpr"
+  | "plate"
+  | "beam"
+  | "shell"
+  | "mf"
+  | "cir"
+  | "optics"
 )[];
 export type Op36 = "guided-model";
 export type Study1 = ("stationary" | "time" | "eigen" | "freq" | "raytrace") | null;
@@ -705,7 +724,8 @@ export type Op38 = "configure-coupling";
 export type Relaxation = number;
 export type Study2 = string;
 export type Tolerance = number;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "beam" | "mf";
+export type Interface1 =
+  "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "beam" | "shell" | "mf";
 export type Iterations1 = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
@@ -1635,7 +1655,7 @@ export type Revision18 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
-export type Dimension3 = ("1D" | "2D" | "2Daxi" | "3D") | null;
+export type Dimension3 = ("1D" | "2D" | "2Daxi" | "2Dsurf" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind27 = string;

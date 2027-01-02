@@ -78,7 +78,7 @@ def solution(blob, source):
     with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
-        admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m", "beam_displacement_norm": "m"}
+        admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m", "beam_displacement_norm": "m", "shell_displacement_norm": "m"}
         selection = "all domains"
         if field == "phil" and "phil" in sol.meta.get("var_domains", {}):
             domains = sol.meta["var_domains"]["phil"]
@@ -98,8 +98,10 @@ def solution(blob, source):
         else:
             import pyvista as pv
             grid = pv.read(sol.frames[0].file)
-            values = np.asarray(grid.point_data["displacement" if field == "displacement_norm" else ARRAY_NAMES.get("beam_displacement" if field == "beam_displacement_norm" else field, field)])
-            if field in ("displacement_norm", "beam_displacement_norm"):
+            name = field.removesuffix("_norm") if field in (
+                "displacement_norm", "beam_displacement_norm", "shell_displacement_norm") else field
+            values = np.asarray(grid.point_data[ARRAY_NAMES.get(name, name)])
+            if name != field:
                 values = np.linalg.norm(values, axis=1)
         require(values.dtype == np.float64 and values.shape == (len(sol.topo.nodes),)
                 and np.isfinite(values).all() and digest(values.astype("<f8").tobytes()) == source["field_hash"],
@@ -412,6 +414,10 @@ def render_data(service: Service, request: Scene) -> bytes:
                 require(request.metric != "quality", "unsupported-mesh")
                 info["nativeMesh"] = "OpenFOAM"
         info["elementOrder"] = topo.order
+        shell = scope and topo.sdim == 2 and domain.model_at(state).component.get("sdim") == "2Dsurf"
+        if shell:
+            require(not (request.cut or request.metric or request.mirrored or request.volume), "invalid-shell-projection")
+            info["curvedShell"] = True
         if topo.sdim == 1:
             info["elementFamily"] = "line2"
         if topo.sdim == 2:
@@ -486,7 +492,11 @@ def render_data(service: Service, request: Scene) -> bytes:
                     ids, inverse = np.unique(wire.ravel(), return_inverse=True)
                     context = inverse.reshape(-1, 2) + len(xyz)
                     info["referenceLines"] = len(context)
-                    lines = np.vstack((wire, context))
+                    if shell:
+                        lines = np.vstack((planar_mesh_lines(topo), context))
+                        info["nativeShellEdges"] = True
+                    else:
+                        lines = np.vstack((wire, context))
                     xyz = np.vstack((xyz, original[ids]))
                     temp = np.concatenate((temp, np.full(len(ids), temp.min())))
             if source and source["quantity"]["selection"] != "all domains":
@@ -559,7 +569,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     # Unused points on the wire actor never enter the scalar surface.
                     temp = np.concatenate((temp,np.full(len(ids),temp.min())))
 
-            elif request.metric or (scope and not source and topo.sdim > 1 and info.get("elementFamily") != "hex8"):
+            elif request.metric or (scope and not source and topo.sdim > 1 and not shell and info.get("elementFamily") != "hex8"):
                 require(not source, "mesh-only")
                 require(info.get("elementFamily") != "hex8", "unsupported-mesh")
                 field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, mesh_section)
@@ -598,6 +608,9 @@ def render_data(service: Service, request: Scene) -> bytes:
                       and 0 <= lines.min() <= lines.max() < len(xyz))
             and set(map(str, face)) <= signatures.keys()
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
+    if lines is None and info.get("curvedShell") and request.worst is None:
+        lines = planar_mesh_lines(topo)
+        info["nativeShellEdges"] = True
     if lines is None:
         native_edges = (info.get("elementFamily") in ("triQuad4", "triQuad9") and request.worst is None
                         and (not source or source["quantity"]["selection"] == "all domains"))
@@ -688,6 +701,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                    "tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "Native two-node beam elements" if info.get("elementFamily") == "line2" else
+                                                  "Curved shell · quadrilateral mesh" if info.get("curvedShell") else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "quad4 × 2" if info.get("elementFamily") == "quad4" else
                                                   "Hex8 · quadrilateral boundary" if info.get("elementFamily") == "hex8" else

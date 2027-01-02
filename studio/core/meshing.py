@@ -42,7 +42,7 @@ NORMAL = "5"
 
 register(NodeType("mesh", "Mesh", "mesh", "mesh", deletable=False, can_disable=False,
                   children=lambda n: (["mesh.size", "mesh.ftet", "mesh.distribution"] if space_dim(n.ancestor("component")) == 3
-                                      else ["mesh.size"] if space_dim(n.ancestor("component")) == 1
+                                      else ["mesh.size"] if n.ancestor("component").get("sdim") in ("1D", "2Dsurf")
                                       else ["mesh.size", "mesh.ftri", "mesh.fquad", "mesh.mapped", "mesh.distribution",
                                             "mesh.bl"])
                   if n.get("sequence") == "user" else [],
@@ -147,7 +147,7 @@ class MeshResult:
     def to_elmer(self) -> ElmerMesh:
         em = ElmerMesh()
         em.nodes = self.nodes * self.scale
-        if self.sdim == 2:
+        if self.sdim == 2 and not (self.geometry and self.geometry.embedded):
             em.nodes[:, 2] = 0.0
         for dom, blocks in sorted(self.bulk.items()):
             for gt, conn in blocks:
@@ -228,12 +228,13 @@ class Mesher:
             geo = gb.build(display=False)
             apply_named_selections(self.model, geo)    # mesh features may use them below
             sd = geo.sdim
+            embedded = self.comp.get("sdim") == "2Dsurf"
             L = max(geo.bbox[3] - geo.bbox[0], geo.bbox[4] - geo.bbox[1],
-                    geo.bbox[5] - geo.bbox[2] if sd != 2 else 0.0) or 1.0
+                    geo.bbox[5] - geo.bbox[2] if sd != 2 or embedded else 0.0) or 1.0
             mn = self.mesh_node
             order = mn.get("order", "auto")
             order = physics_order(self.model) if order == "auto" else int(order)
-            if sd == 1:
+            if sd == 1 or embedded:
                 order = 1
             preset = _preset(mn.get("size", NORMAL))
             hmax, hmin, hcurve = preset[1] * L, preset[2] * L, preset[4]
@@ -392,6 +393,24 @@ class Mesher:
                                            dn.get("method", "geometric"), dn.get("symmetric", False), dn.get("reverse", False))
                 for num in nums:
                     gmsh.model.mesh.setTransfiniteCurve(geo.tag_of[level][num], n + 1, kind, coef)
+            if embedded:
+                curves = geo.tag_of["boundary"]
+                groups = {}
+                for num, tag in curves.items():
+                    groups.setdefault(gmsh.model.getType(1, tag), []).append(num)
+                if (set(groups) != {"Circle", "Line"} or any(len(group) != 2 for group in groups.values())
+                        or len(geo.numbers["domain"]) != 1):
+                    raise GeometryError("Build one quarter-cylinder with four boundary curves")
+                counts = {kind: max(2, math.ceil(max(geo.measure["boundary"][i] for i in group)/(hmax*geo.scale)))
+                          for kind, group in groups.items()}
+                if math.prod(counts.values()) > 200000:
+                    raise GeometryError("Use a larger shell mesh size to keep at most 200,000 cells")
+                for kind, group in groups.items():
+                    for num in group:
+                        gmsh.model.mesh.setTransfiniteCurve(curves[num], counts[kind] + 1)
+                tag, = geo.tag_of["domain"].values()
+                gmsh.model.mesh.setTransfiniteSurface(tag)
+                gmsh.model.mesh.setRecombine(2, tag)
             for sel in mapped:
                 doms = sel.resolve(geo.numbers["domain"]) if sel is not None else geo.numbers["domain"]
                 for num in doms:

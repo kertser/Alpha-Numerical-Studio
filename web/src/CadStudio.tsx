@@ -1739,10 +1739,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <p>Add a component to draw or import geometry.</p>
       </>}
       <div className="row dimensionChoices">
-        {(['1D', '2D', '2Daxi', '3D'] as const).map((d) => (
+        {(['1D', '2D', '2Daxi', '2Dsurf', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
             <Plus />
-            {d === '2Daxi' ? 'Axisymmetric' : d} component
+            {d === '2Daxi' ? 'Axisymmetric' : d === '2Dsurf' ? 'Shell surface' : d} component
           </button>
         ))}
       </div>

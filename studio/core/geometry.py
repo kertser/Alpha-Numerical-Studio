@@ -74,6 +74,8 @@ def _geom_children(node: Node):
     sd = space_dim(comp)
     if sd == 1:
         return ["geom.line"]
+    if comp and comp.get("sdim") == "2Dsurf":
+        return ["geom.shellCylinder"]
     return GEOM3D if sd == 3 else GEOM2D
 
 
@@ -90,6 +92,11 @@ register(NodeType("geom.line", "Line Segment", "seg", "geometry", dims=(1,), pro
          unit="LEN", section="Start point" if end == 0 else "End point")
     for end in (0, 1) for axis in "xyz"
 ]))
+
+register(NodeType("geom.shellCylinder", "Quarter Cylinder Surface", "cyls", "geometry", dims=(2,), props=[
+    Prop("r", "Mid-surface radius:", default="250[mm]", unit="LEN", section="Cylinder"),
+    Prop("h", "Axial length:", default="600[mm]", unit="LEN", section="Cylinder"),
+], description="An open quarter-cylinder around global Z, starting at the positive X axis."))
 
 # ---- 3D primitives
 register(NodeType("geom.block", "Block", "blk", "block", dims=(3,), props=[
@@ -335,6 +342,7 @@ class GeometryResult:
     unit: str
     scale: float                       # geometry unit -> meters
     bbox: tuple                        # (xmin,ymin,zmin,xmax,ymax,zmax) in geometry units
+    embedded: bool = field(default=False, kw_only=True)
     numbers: dict = field(default_factory=dict)       # level -> [1..N]
     tag_of: dict = field(default_factory=dict)        # level -> {number: gmsh tag}
     num_of: dict = field(default_factory=dict)        # level -> {gmsh tag: number}
@@ -687,6 +695,19 @@ class GeometryBuilder:
             if math.dist(start, end) <= 1e-12*max(1., *map(abs, start), *map(abs, end)):
                 raise GeometryError(f"{f.label}: choose two distinct endpoints")
             self.objects[f.tag] = [(1, occ.addLine(occ.addPoint(*start), occ.addPoint(*end)))]
+        elif k == "geom.shellCylinder":
+            import gmsh
+
+            radius, height = self.L(f, "r"), self.L(f, "h")
+            if min(radius, height) <= 0:
+                raise GeometryError(f"{f.label}: set positive radius and length")
+            cylinder = occ.addCylinder(0, 0, 0, 0, 0, height, radius, angle=math.pi/2)
+            occ.synchronize()
+            faces = gmsh.model.getBoundary([(3, cylinder)], oriented=False)
+            panel, = (tag for _, tag in faces if gmsh.model.getType(2, tag) == "Cylinder")
+            occ.remove([(3, cylinder)], recursive=False)
+            occ.remove([(2, tag) for _, tag in faces if tag != panel], recursive=True)
+            self.objects[f.tag] = [(2, panel)]
         elif k == "geom.block":
             w, d, h = self.L(f, "w"), self.L(f, "d"), self.L(f, "h")
             x, y, z = self.L(f, "x"), self.L(f, "y"), self.L(f, "z")
@@ -1600,7 +1621,9 @@ class GeometryBuilder:
             bb = (0, 0, 0, 1, 1, 1)
         if bb[0] > bb[3]:
             bb = (0, 0, 0, 1, 1, 1)
-        res = GeometryResult(sd, self.unit, self.ufac, tuple(bb))
+        component = self.geom.ancestor("component")
+        embedded = sd == 2 and component is not None and component.get("sdim") == "2Dsurf"
+        res = GeometryResult(sd, self.unit, self.ufac, tuple(bb), embedded=embedded)
         tol = max(res.diag * 1e-9, 1e-14)
         for level, dim in lv.items():
             ents = [t for d, t in gmsh.model.getEntities(dim)]

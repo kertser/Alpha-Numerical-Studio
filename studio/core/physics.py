@@ -638,6 +638,40 @@ define_physics(PhysicsDef(
     description="Timoshenko model of a straight beam with a constant section and global endpoint loads."))
 
 
+# =========================================================================== Shells (Reissner–Naghdi)
+def _shell_section(n, ctx, d):
+    return {"Youngs Modulus": ctx.matval(n, "E", d), "Poisson Ratio": ctx.matval(n, "nu", d),
+            "Density": ctx.matval(n, "rho", d), "Shell Thickness": ctx.value(n.get("h"))}
+
+
+def _shell_symmetry(n, ctx, d=None):
+    axis = "xyz".index(n.get("axis")) + 1
+    return {f"U {axis}": 0., f"DNU {axis}": 0.}
+
+
+def _shell_solvers(ph, ctx):
+    configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
+    configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
+    return [configuration]
+
+
+feature("shell.section", "Elastic Shell Section", "shsec", "feature_domain", "domain", "material", _shell_section,
+        default=True, props=[Prop("h", "Shell thickness:", default="2.5[mm]", unit="m", section="Section")])
+feature("shell.symmetry", "Shell Symmetry", "shsym", "feature_boundary", "boundary", "bc", _shell_symmetry,
+        props=[Prop("axis", "Normal axis:", "choice", "x", choices=[(a, a.upper()) for a in "xyz"], section="Symmetry")])
+feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", "bodyforce",
+        lambda n, ctx, d: {"Normal Pressure": ctx.value(n.get("p"))},
+        props=[Prop("p", "Normal pressure:", default="30[kPa]", unit="Pa", section="Load")],
+        description="Positive pressure acts along the outward normal of the cylinder.")
+
+define_physics(PhysicsDef(
+    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary",),
+    order="1", orders=("1",), depvars={},
+    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"], boundary=["shell.symmetry"],
+    mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
+    description="Stationary isotropic shell for a loaded quarter-cylinder mid-surface."))
+
+
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)
 # The 2D geometry is the midsurface.  The unknowns are the deflection w normal to it and the two rotations of the
 # normal, which Elmer keeps as the three components of "Deflection".  Smitc reads Thickness, Youngs Modulus,

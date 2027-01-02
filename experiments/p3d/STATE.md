@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-376 partially qualified and 420 migration-pending entries include discovery leads. Eight entries are verified within their stated beam scope. Function-level
+376 partially qualified and 420 migration-pending entries include discovery leads. Sixteen entries are verified within their stated beam and shell scopes. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -2407,6 +2407,12 @@ Results colors the line by original nodal displacement or rotation and can overl
 ### Offset sensor-arm tutorial
 
 The 52nd engineering tutorial uses a 240 mm aluminum arm with a constant 8 × 12 mm rectangular section. An 8 N sensor load at a 15 mm eccentricity is applied as a global endpoint force and a 0.12 N·m couple. The clamp carries the opposite couple and 1.92 N·m of bending. The native tip deflects 1.029372 mm and twists 0.904463 mrad. Setting the offset to zero gives zero twist with the same tip deflection and unchanged mesh. Workbench stores exact CAD point coordinates for the beam endpoints, so the authoring procedure can pick them by position. Chromium walked the five tutorial steps and exported both original endpoint summaries at 825 px. Manager showed the native deflection thumbnail in the Mechanics gallery at 1230 × 690 and 860 × 540. The local checkpoint retains both runs, `24c6966a98dd4405ae1c3378615f8a08` and `17e814b0005d4985909f4e0452547b8c`. [Tutorial controls](test_engineering_tutorials.py) · [Gallery](design-review/p3d-offset-sensor-arm-gallery.png) · [Workbench](design-review/p3d-offset-sensor-arm-guide.png)
+
+### Stationary cylindrical shell under normal pressure
+
+A Shell surface component builds an open quarter-cylinder in global XYZ. Shell authoring uses constant isotropic thickness, a uniform normal pressure and symmetry on the three coordinate planes bounding the benchmark. Gmsh retains the cylindrical mid-surface and creates mapped linear quadrilaterals. The Elmer input and archived mesh preserve the axial coordinates. Results reads native displacement and director change and projects displacement along the radial direction about Z. Graphics uses the original quadrilateral edges and labels the deformation scale. General shell surfaces, layered laws, arbitrary edge restraints and shell dynamics remain open. [Elmer ShellSolver](https://github.com/ElmerCSC/elmerfem/blob/release-26.2.1/fem/src/modules/ShellSolver.F90)
+
+On the bundled Elmer, an open cylinder of radius 250 mm and thickness 2.5 mm under 30 kPa expands radially by 10.699–10.702 µm on 384 elements and 10.707–10.710 µm on 1080 elements. The membrane value is 10.7143 µm. The refined native axial shortening of 7.7110 µm compares with 7.7143 µm from the Poisson contraction. The test checks each node and the native archive and verifies the radial field visualization against its hash. Chromium reopened the radial field and displaced mid-surface with the reference outline at 825 px. Local replay includes `623bafd96b204fb991f969e4b5d10349` and `98ca39eeda604dbbaa5a246d39e284c0`. [Analytical control](test_shell.py) · [Radial field](design-review/p3d-shell-radial-shape.png)
 
 ### Principal stress axes at extrema
 

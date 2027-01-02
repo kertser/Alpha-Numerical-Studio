@@ -1234,7 +1234,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
     # ---- simulation section
     sim: dict = {"Max Output Level": 5,
-                 "Coordinate System": "Axi Symmetric" if axi else f"Cartesian {3 if sd == 1 else sd}D",
+                 "Coordinate System": "Axi Symmetric" if axi else f"Cartesian {3 if sd == 1 or ctx.comp.get('sdim') == '2Dsurf' else sd}D",
                  "Coordinate Mapping": [1, 2, 3]}
     if mechanical_contacts:
         sim["Initialize Dirichlet Conditions"] = False

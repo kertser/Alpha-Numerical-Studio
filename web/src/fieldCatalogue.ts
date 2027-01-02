@@ -19,6 +19,7 @@ type PlotSource = {
 
 const nativeField = new Map<string, [field: string, quantity: string]>([
   ['T', ['temperature', 'temperature']],
+  ['shell_displacement_norm', ['shell_displacement', 'Magnitude']],
   ['beam_displacement_norm', ['beam_displacement', 'Magnitude']],
   ['displacement_norm', ['displacement', 'Magnitude']],
   ['displacement_amplitude', ['displacement_phasor', 'Magnitude']],
@@ -78,6 +79,9 @@ const catalogue = new Map<string, Description>([
   ['volume_ratio', ['Local volume ratio', 'det(F)', 'jacobian volumetric compression expansion dilatation finite deformation']],
   ['stress', ['Stress', 'solid.sx', 'σ von Mises equivalent principal Tresca normal shear']],
   ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
+  ['shell_displacement', ['Shell displacement', 'u', 'curved shell translation magnitude']],
+  ['shell_radial_displacement', ['Shell radial displacement', 'uᵣ', 'cylindrical shell radial expansion']],
+  ['shell_director_change', ['Change in shell director', 'Δn', 'shell normal change']],
   ['beam_displacement', ['Beam displacement', 'u', 'beam deflection translation magnitude']],
   ['beam_rotation', ['Beam rotation', 'θ', 'beam slope rotation']],
   ['mode_shape', ['Mode shape', 'solid.u_vec', 'eigenmode']],

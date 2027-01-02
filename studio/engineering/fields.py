@@ -24,7 +24,9 @@ FLUID_LAYOUT = "Elmer fluid domain"
 # Elmer publishes the unit terminal solution under a distinct VTU array name.
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
 BEAM_FIELDS = {"beam_displacement": ("u", "m", XYZ), "beam_rotation": ("theta", "rad", XYZ)}
-ARRAY_NAMES.update({name: alias for name, (alias, _, _) in BEAM_FIELDS.items()})
+SHELL_FIELDS = {"shell_displacement": ("u", "m", XYZ), "shell_director_change": ("dnu", "1", XYZ),
+                "shell_radial_displacement": ("shell.ur", "m", [])}
+ARRAY_NAMES.update({name: alias for name, (alias, _, _) in (BEAM_FIELDS | SHELL_FIELDS).items()})
 JOULE_SOURCE = "native_joule_heat"
 ARRAY_NAMES[JOULE_SOURCE] = "joule heating"
 # Native FluxSolver vectors, already scaled in physical SI units. A scalar
@@ -67,7 +69,7 @@ SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
 
 POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **BEAM_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **BEAM_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
@@ -170,8 +172,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         from studio.core.physics import PHYSICS
         require(sol.meta["physics"] == ["pde"], "field-mismatch")
         observed = PHYSICS["pde"].depvars["u"][2]
-    elif name in BEAM_FIELDS:
-        require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.stationary", "field-mismatch")
+    elif name in BEAM_FIELDS or name in SHELL_FIELDS:
+        dimension, physics = (1, "beam") if name in BEAM_FIELDS else (2, "shell")
+        require(sol.sdim == dimension and sol.physics_kinds == (physics,) and sol.kind == "study.stationary", "field-mismatch")
         observed = unit
     elif name in thermal.QUANTITIES:
         observed = thermal.QUANTITIES[name][1]
@@ -216,7 +219,15 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     require(modal == (sol.kind == "study.eigen") and observed == ("m" if modal else unit),
             "field-mismatch")
     layout = "native"
-    if name in thermal.QUANTITIES:
+    if name == "shell_radial_displacement":
+        require("u" in grid.point_data, "field-mismatch")
+        coordinates = sol.topo.nodes[:, :2]
+        radius = np.hypot(*coordinates.T)
+        displacement = grid.point_data["u"]
+        require((radius > 0).all() and displacement.shape == (len(radius), 3), "field-mismatch")
+        array = np.sum(displacement[:, :2]*coordinates, axis=1)/radius
+        layout = "Native shell displacement projected onto the radial direction about global Z"
+    elif name in thermal.QUANTITIES:
         recovered = thermal.recover(sol, frame)
         require(name in recovered, "field-mismatch")
         array = recovered[name]
@@ -2013,7 +2024,7 @@ def shape_field(frame):
     """The displacement source is independent of the scalar used for coloring."""
     for item in frame.get("fields", ()):
         if ((item["dimension"] in (2, 3) and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
-                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode"))
+                or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "shell_displacement"))
                 or (item["dimension"] == 1 and item["name"] == "beam_displacement")):
             return item
 
@@ -2022,9 +2033,10 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
     """Project only display coordinates, using the sealed vector on the same mesh."""
     with verified_array(cmd, result, blob) as (sol, record, values, _):
         plate = record["name"] in ("deflection", "plate_mode")
-        section = sol.sdim == 2 and not plate
+        shell = record["name"] == "shell_displacement"
+        section = sol.sdim == 2 and not plate and not shell
         beam = record["name"] == "beam_displacement"
-        require(not sol.moving and sol.sdim == (1 if beam else 2 if plate or section else 3) and len(xyz) == len(values),
+        require(not sol.moving and sol.sdim == (1 if beam else 2 if plate or section or shell else 3) and len(xyz) == len(values),
                 "deformation-unavailable")
         if plate:
             require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
@@ -2034,7 +2046,7 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)
         else:
-            require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape", "beam_displacement"),
+            require(phase_deg == 0 and record["name"] in ("displacement", "mode_shape", "beam_displacement", "shell_displacement"),
                     "deformation-unavailable")
         require(np.array_equal(xyz, sol.topo.nodes * sol.scale), "mesh-mismatch")
         if section:

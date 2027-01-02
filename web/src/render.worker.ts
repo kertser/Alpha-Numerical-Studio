@@ -524,7 +524,7 @@ function display(next: Style, selected: number[]) {
         : transfer(next.palette, next.centerK, minimum, maximum).stops,
     )
   }
-  const nativeEdges = !!(scene.m.nativePlanarEdges || scene.m.nativeHexEdges)
+  const nativeEdges = !!(scene.m.nativePlanarEdges || scene.m.nativeHexEdges || scene.m.nativeShellEdges)
   const wire = next.mode === 'Wire'
   main.actor.setVisibility(+(next.visible && !!opaqueCount && !volume && (!nativeEdges || !wire)))
   // A single level has uniform colour. Light only this constant-value

@@ -429,7 +429,7 @@ def type_title(kind: str, sdim: int = 3) -> str:
 def space_dim(comp: Node | None) -> int:
     if comp is None:
         return 3
-    return {"3D": 3, "2D": 2, "2Daxi": 2, "1D": 1}.get(comp.get("sdim", "3D"), 3)
+    return {"3D": 3, "2D": 2, "2Daxi": 2, "2Dsurf": 2, "1D": 1}.get(comp.get("sdim", "3D"), 3)
 
 
 def is_axisymmetric(comp: Node | None) -> bool:

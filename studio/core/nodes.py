@@ -33,7 +33,7 @@ register(NodeType("func.interp", "Interpolation", "int", "functions", props=[
 register(NodeType("component", "Component", "comp", "component", deletable=True, can_disable=False,
                   children=[], props=[
                       Prop("sdim", "Space dimension:", "choice", "3D",
-                           choices=[("3D", "3D"), ("2Daxi", "2D Axisymmetric"), ("2D", "2D"), ("1D", "1D")],
+                           choices=[("3D", "3D"), ("2Daxi", "2D Axisymmetric"), ("2D", "2D"), ("2Dsurf", "Shell surface"), ("1D", "1D")],
                            section="General",
                            readonly=True),
                   ]))

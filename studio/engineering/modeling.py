@@ -15,7 +15,7 @@ from .storage import load, save
 
 # Positive admission independent of future additions to the native registry.
 FEATURES = {"geom."+k for k in (
-    "line block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
+    "line shellCylinder block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon paramcurve tosolid "
     "workplane extrude revolve union difference intersection partition move copy rotate mirror scale array "
     "fillet2d chamfer2d fillet3d chamfer3d import boxsel ballsel cylsel setsel").split()}
 CONTAINERS = ("geometry", "geom.workplane")
@@ -366,7 +366,7 @@ def copy_feature(model, node):
 
 def transferable(n):
     return n.parent is not None and n.parent.kind == "geometry" and n.kind in {
-        "geom."+k for k in ("line block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon import").split()}
+        "geom."+k for k in ("line shellCylinder block sphere cylinder cone torus ellipsoid rectangle circle ellipse polygon import").split()}
 
 
 def transfer(model, state, n, change):

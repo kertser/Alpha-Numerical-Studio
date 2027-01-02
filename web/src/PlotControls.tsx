@@ -86,7 +86,8 @@ export function PlotControls({
   const unit = thermal ? displayUnits.unit : field?.unit ?? 'K'
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
-  const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined && manifest.domain3D === undefined
+  const curvedShell = !!manifest?.curvedShell
+  const planar = !curvedShell && manifest?.surface === 'domain' && manifest.fluidDomain === undefined && manifest.domain3D === undefined
   const lineMesh = manifest?.elementFamily === 'line2'
   const quadrilateral = !!manifest?.elementFamily && !lineMesh && manifest.elementFamily !== 'hex8'
   const mixedPlanar = manifest?.elementFamily === 'triQuad4' || manifest?.elementFamily === 'triQuad9'
@@ -381,7 +382,7 @@ export function PlotControls({
                   'Reflect the scalar field across the axis. Probes and integrals use the original meridian.'}
                 onClick={() => update({ mirrored: !layer.mirrored })}>Mirror about axis</button>
             )}
-            {(layer.cut || layer.volume || (manifest && !planar)) && (
+            {(layer.cut || layer.volume || (manifest && !planar && !curvedShell)) && (
               <>
                 <button
                   aria-pressed={!layer.cut && !layer.volume}
@@ -408,9 +409,9 @@ export function PlotControls({
               </>
             )}
             {(manifest?.velocityHash || manifest?.fluxHash) && <FlowControls seedAxis={manifest.seedAxis} flux={!!manifest.fluxHash} flow={flow} setFlow={setFlow} normal={layer.cut?.normal} meridian={manifest.meridian} />}
-            {((manifest && !planar) || manifest?.deformationField || layer.deformation || plotField) && (
+            {((manifest && !planar && !curvedShell) || manifest?.deformationField || layer.deformation || plotField) && (
               <ToolOptions label="Plot options">
-                {manifest && !planar && (
+                {manifest && !planar && !curvedShell && (
                   <div className="row wrap">
                     <button
                       onClick={() => {
@@ -543,6 +544,7 @@ export function PlotControls({
                     </label>
                     <button type="submit">Apply shape</button>
                     {lineMesh && <small>Beam axis · displacement in global coordinates</small>}
+                    {curvedShell && <small>Shell mid-surface · displacement in global coordinates</small>}
                     {planar && !lineMesh && <small>{manifest?.deformationField === 'deflection' || manifest?.deformationField === 'plate_mode'
                       ? 'Plate midsurface · transverse displacement'
                       : 'In-plane deformation · probes and integrals use the reference mesh.'}</small>}
@@ -836,7 +838,7 @@ export function PlotControls({
             {!measure && <button type="button" onClick={geometry}>
               Geometry
             </button>}
-            {lineMesh ? <small>Native two-node beam elements</small> : manifest?.elementFamily === 'hex8' ? <small>Hex8 · use Native mesh quality for cell and face statistics.</small> : <select
+            {lineMesh ? <small>Native two-node beam elements</small> : curvedShell ? <small>Mapped shell quadrilaterals</small> : manifest?.elementFamily === 'hex8' ? <small>Hex8 · use Native mesh quality for cell and face statistics.</small> : <select
               aria-label="Mesh display"
               value={layer.metric || ''}
               onChange={(e) => {
@@ -1071,7 +1073,7 @@ export function PlotControls({
               </details>
             </section>
           )}
-          {!planar && (!layer.metric || measure) && (
+          {!planar && !curvedShell && !lineMesh && (!layer.metric || measure) && (
             <details className="qualitySection">
               <summary>Section native cells{layer.cut ? " · " + (Object.keys(planes).find(key => planes[key].join() === layer.cut?.normal.join()) || "Plane") + " at " + short(100*layer.cut.position) + "%" : ""}</summary>
               <div className="row wrap">

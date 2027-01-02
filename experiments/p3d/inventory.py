@@ -1813,6 +1813,36 @@ def record_offset_sensor_arm(rows):
                               "line mesh. The load is reduced to an equivalent force and couple at the tip.")
 
 
+def record_cylindrical_shell(rows):
+    assessment = dict(
+        state="Verified bounded",
+        implementation=["studio/core/geometry.py", "studio/core/meshing.py", "studio/core/physics.py",
+                        "studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/fields.py",
+                        "studio/engineering/native.py", "web/scene.py"],
+        scientific="experiments/p3d/test_shell.py::test_pressurized_quarter_cylinder",
+        interaction="experiments/p3d/design-review/p3d-shell-radial-shape.png",
+        limitation=("Stationary isotropic Reissner–Naghdi shell on one quarter-cylinder with constant thickness, "
+                    "uniform surface pressure and three specified symmetry planes. Native mapped quadrilaterals "
+                    "retain XYZ coordinates. Field Results includes radial displacement and change in director. "
+                    "General curved CAD, arbitrary supports, laminates, recovered layer stresses and shell dynamics remain open."),
+    )
+    for kind, title in (
+        ("geom.shellCylinder", "Geometry > Quarter Cylinder Surface"),
+        ("physics.shell", "Physics > Shell"),
+        ("shell.section", "Shell > Elastic Shell Section"),
+        ("shell.symmetry", "Shell > Shell Symmetry"),
+        ("shell.pressure", "Shell > Normal Pressure"),
+    ):
+        rows.setdefault("node:"+kind, {}).update(assessment, ui=title)
+        if kind.startswith("shell."):
+            rows.setdefault("feature:"+kind, {}).update(assessment, ui=title)
+    for key in ("register:G2", "node:results.derived", "node:plot.deform"):
+        row = rows[key]
+        row["scientific"] += " and " + assessment["scientific"]
+        row["interaction"] += " and " + assessment["interaction"]
+        row["limitation"] += " Includes the bounded stationary quarter-cylinder shell route."
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4079,6 +4109,7 @@ def inventory(main, extended, baseline):
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
+    record_cylindrical_shell(ledger["rows"])
     return ledger
 
 

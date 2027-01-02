@@ -127,6 +127,8 @@ def validate(mesh):
         families = ({10: 9}, {8: 3})
     if mesh.order == 1:
         families = {1: ({1: 2}, {15: 1}), 2: ({2: 3}, {1: 2}), 3: ({4: 4}, {2: 3})}[mesh.sdim]
+    if mesh.sdim == 2 and mesh.order == 1 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {3}:
+        families = ({3: 4}, {1: 2})
     if mesh.sdim == 2 and mesh.stats.get("boundary_layers"):
         quad = 10 if mesh.order == 2 else 3
         require(any(t == quad for blocks in mesh.bulk.values() for t, _ in blocks), "missing-layer-elements")
@@ -213,7 +215,7 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
     if mesh.sdim == 2:
         settings = model.component.child("mesh")
         mapped = settings.child("mesh.mapped")
-        expected = {10 if mapped else 2 if mesh.order == 1 else 9}
+        expected = {3} if model.component.get("sdim") == "2Dsurf" else {10 if mapped else 2 if mesh.order == 1 else 9}
         if (layers := settings.child("mesh.bl")) and layers.enabled:
             expected.add(3 if mesh.order == 1 else 10)
         require({t for blocks in mesh.bulk.values() for t, _ in blocks} == expected, "element-family")
@@ -1010,14 +1012,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
-        values = np.linalg.norm(array, axis=1) if primary in ("displacement", "beam_displacement") else array
+        values = np.linalg.norm(array, axis=1) if primary in ("displacement", "beam_displacement", "shell_displacement") else array
         if route == "beam":
             from . import beam
 
             extra["beam"] = beam.terminal_report(sol, model, intent, arrays)
         if pde_diffusion and (balance := pde_results.frame_balance(sol, record, values, pde_diffusion)):
             extra["pde_diffusion"] = balance
-        field_name = primary + "_norm" if primary in ("displacement", "beam_displacement") else primary
+        field_name = primary + "_norm" if primary in ("displacement", "beam_displacement", "shell_displacement") else primary
         quantity = dict(evidence.FIELD, field=field_name,
                         unit=record["unit"], selection=fields.selection(record))
         data = None
