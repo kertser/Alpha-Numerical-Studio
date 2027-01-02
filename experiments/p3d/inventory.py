@@ -2183,6 +2183,20 @@ def record_transient_shell_pressure(rows):
                               "its submitted schedule alongside the displacement and director history.")
 
 
+def record_vibrating_cover_lesson(rows):
+    scientific = "experiments/p3d/test_engineering_tutorials.py::test_vibrating_cover"
+    interaction = "experiments/p3d/design-review/p3d-cover-gallery.png and experiments/p3d/design-review/p3d-cover-results.png"
+    for key in ("file:tools/dev_manager.py", "node:physics.shell", "node:study.eigen", "node:study.freq",
+                "node:results.datasets", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] += (" The editable cover lesson compares an unloaded mode with the signed off-resonance "
+                              "response and varies shell thickness on the same mapped mesh.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4487,6 +4501,7 @@ def inventory(main, extended, baseline):
     record_rectangular_shell_modes(ledger["rows"])
     record_harmonic_shell_pressure(ledger["rows"])
     record_transient_shell_pressure(ledger["rows"])
+    record_vibrating_cover_lesson(ledger["rows"])
     return ledger
 
 

@@ -104,6 +104,18 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   foam?: { cell_hash?: string; wall?: WallReport }
 }, run: string, artifact: string,
   revision: number, historyAxis?: 'time' | 'frequency'): AnalysisDraft | undefined {
+  if (id === 'vibrating-cover' && historyAxis === 'frequency') {
+    const field = data.fields?.find(f => f.name === 'shell_displacement_phasor' && f.association === 'point' &&
+      f.dimension === 2 && f.unit === 'm' && f.axes?.frequency_Hz && f.components.includes('Re z'))
+    if (!field) return
+    return {
+      title: 'Signed free-edge response',
+      spec: { kind: 'profile', start_m: [.120, .024, 0], history_axis: 'frequency',
+        phasor: 'real', phasor_axis: 'z',
+        source: { run, artifact, revision, field: field.name, name: 'Re z',
+          mesh: field.mesh, checksum: field.hash, frame: field.frame, derived: false } },
+    }
+  }
   if (id === 'lined-silencer' && historyAxis === 'frequency') {
     const field = data.fields?.find(f => f.name === 'acoustic_phasor' && f.association === 'point' &&
       f.dimension === 2 && f.unit === 'Pa' && f.axes?.frequency_Hz !== undefined)

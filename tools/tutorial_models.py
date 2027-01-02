@@ -18,6 +18,21 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "vibrating-cover": Tutorial(
+        "Pressure-driven vibration of an electronics cover", "Shell · Modes and Frequency Response", "Eigenfrequency · Shell surface", 17,
+        "Check whether a one-edge-mounted aluminum cover flexes above or below its first resonance "
+        "under a periodic pressure. Compare the motion after increasing the sheet thickness.",
+        "The 1 mm cover has a first bending mode near 58 Hz. At 30 Pa the free edge moves in phase "
+        "at 25 and 45 Hz and reverses phase at 90 Hz. A 1.2 mm section reduces deflection at 45 Hz.",
+        ("Inspect the 120 × 48 mm mid-surface, the 1 mm Elastic Shell Section and the clamp at X = 0.",
+         "Build the mapped mesh and compute Eigenfrequency. Plot the first displacement mode and show the reference outline.",
+         "Switch Study to Frequency Domain. Assign Normal Pressure of 30 Pa to the cover face and enter 25, 45 and 90 Hz. Compute on the existing mesh.",
+         "In Results open Signed free-edge response. Inspect the real Z displacement at the midpoint of the free edge. "
+         "The change of sign across the first mode marks a reversal in phase. The model assumes zero damping.",
+         "In Parameters set coverThickness to 1.2 mm and compute on the same mesh. Reopen Signed free-edge response "
+         "and compare the 45 Hz displacement with the previous saved dataset."),
+        "vibrating-cover", "Intermediate", "Engineering tutorials",
+    ),
     "offset-sensor-arm": Tutorial(
         "Bending and twist of an offset sensor arm", "Beam · Bending and Torsion", "Stationary · 1D", 14,
         "Estimate tip motion when an instrument rests on a rectangular aluminum arm. The instrument load acts "
@@ -1265,7 +1280,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
-    "offset-sensor-arm": "axial", "tank-release": "column",
+    "vibrating-cover": "plate", "offset-sensor-arm": "axial", "tank-release": "column",
     "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial", "elastomer-bushing": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
@@ -1287,7 +1302,8 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
                       "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch",
+                  "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm", "vibrating-cover"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1338,6 +1354,7 @@ def author(service, key):
         return call("model-commit", key=uid(), plan=preview["plan"], **request)["focus"]
 
     recipes = {
+        "vibrating-cover": ("shell", .120, .048, None),
         "offset-sensor-arm": ("beam", .240, .008, None),
         "tank-release": ("spf", .320, .160, None),
         "pulse-latch": ("solid", .044, .018, .0022),
@@ -1409,7 +1426,8 @@ def author(service, key):
         "spectrum": ("optics", .1, .02, .02),
     }
     interface, length, width, depth = recipes[key]
-    geom = edit("component", dimension="1D" if interface == "beam" else "2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
+    geom = edit("component", dimension="2Dsurf" if interface == "shell" else "1D" if interface == "beam"
+                else "2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
                 "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
                 "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon")
                 else "3D" if depth else "2D")
@@ -2034,7 +2052,7 @@ def author(service, key):
     if key == "induction-sleeve":
         edit("interface", kind="ht")
         edit("interface", kind="mp.ih")
-    edit("interface", kind={"solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
+    edit("interface", kind={"vibrating-cover": "eigen", "solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
@@ -2154,7 +2172,13 @@ def author(service, key):
         return edit("assign", kind=kind, build=build["build"], numbers=numbers,
                     fields=fields, variant=variant, library=library)
 
-    if key == "offset-sensor-arm":
+    if key == "vibrating-cover":
+        edit("parameters", rows=[dict(name="coverThickness", expr="1[mm]")])
+        named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Aluminum sheet")
+        assign("shell.section", [], h="coverThickness")
+        named(assign("shell.clamped", left), "Mounting flange clamp")
+        edit("configure-eigen", study=study, modes=4, analysis="modal", shift="0[Hz]")
+    elif key == "offset-sensor-arm":
         named(assign("material", [1], E="70[GPa]", nu=".33", rho="2700[kg/m^3]"), "Aluminum arm")
         assign("beam.section", [], A="96[mm^2]", I2="1152[mm^4]", I3="512[mm^4]", J="1210[mm^4]",
                kappa="5/6", nx="0", ny="1", nz="0")
@@ -2741,7 +2765,9 @@ def author(service, key):
                  dict(wavelength_nm=450, weight=.6, absorption_per_m=10),
                  dict(wavelength_nm=650, weight=.4, absorption_per_m=0),
              ])
-    if key == "offset-sensor-arm":
+    if key == "vibrating-cover":
+        assign("mesh.size", [], hmax="3[mm]", hmin="1.5[mm]", hcurve="0.2")
+    elif key == "offset-sensor-arm":
         assign("mesh.size", [], hmax="5[mm]", hmin="2.5[mm]", hcurve="0.2")
     elif key == "capillary-jacket":
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")

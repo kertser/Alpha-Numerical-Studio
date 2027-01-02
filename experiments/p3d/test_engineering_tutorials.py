@@ -94,6 +94,51 @@ def test_instrument_fork(tmp_path):
         verify_instrument_fork(editor, job)
 
 
+def test_vibrating_cover(tmp_path):
+    with Service.blank(tmp_path/"vibrating-cover") as service:
+        author(service, "vibrating-cover")
+        editor = Author(service)
+        view = editor.science()
+        study = view["study"]
+        mesh = run_job(editor, "generate-mesh", component=view["component"])
+        modal = run_job(editor, "compute", study=study, mesh=mesh["run"])
+        modes = modal["result"]["series"]
+        assert len(modes) == 4
+        first = modes[0]["source"]["quantity"]["frequency_Hz"]
+        expected = 1.875104068711961**2*np.sqrt(70e9*.001**2/(12*2700))/(2*np.pi*.120**2)
+        assert first == pytest.approx(expected, rel=.03)
+        editor.edit("change-study", study=study, kind="freq")
+        editor.shape = {"build": editor.science()["build"]}
+        editor.assign("shell.pressure", [1], p="30[Pa]")
+        editor.edit("configure-frequency", study=study, frequencies=["25[Hz]", "45[Hz]", "90[Hz]"])
+        assert editor.science()["mesh"] == mesh["run"]
+
+        def response():
+            job = run_job(editor, "compute", study=study, mesh=mesh["run"])
+            result = job["result"]
+            base = result["source"]
+            field = result["series"][0]["fields"][0]
+            assert result["convergence"] == "converged"
+            assert base["mesh_hash"] == modal["result"]["source"]["mesh_hash"]
+            source = dict(run=job["run"], artifact=base["artifact"], revision=job["revision"], frame=0,
+                          field=field["name"], mesh=field["mesh"], checksum=field["hash"], name="Re z", derived=False)
+            report = editor.call("evaluate-analysis", spec=dict(kind="profile", source=source,
+                                 history_axis="frequency", phasor="real", phasor_axis="z", start_m=[.120, .024, 0]))
+            assert [row["coordinate"] for row in report["samples"]] == [25., 45., 90.]
+            values = np.array([row["value"] for row in report["samples"]])
+            assert values[1] > values[0] > 0 > values[2]
+            print("Cover response", job["run"], values.tolist(), flush=True)
+            return values
+
+        original = response()
+        editor.edit("parameters", rows=[dict(name="coverThickness", expr="1.2[mm]")])
+        assert editor.science()["mesh"] == mesh["run"]
+        thicker = response()
+        factor = (1-(45/first)**2)/(1.2**3*(1-(45/(1.2*first))**2))
+        assert thicker[1]/original[1] == pytest.approx(factor, rel=.08)
+        print("Cover first mode", modal["run"], first, flush=True)
+
+
 def verify_pulse_latch(editor, job):
     result = job["result"]
     frames = result["series"]
