@@ -2179,7 +2179,7 @@ def record_piecewise_beam(rows):
     limitation = ("A straight conforming beam can use piecewise constant section properties and materials along "
                   "connected collinear segments with shared axes. The two-segment stationary control verifies "
                   "native displacement, rotation, clamp reactions and equilibrium across the common node. "
-                  "Distributed load uses the entire beam. Frames, general joints and dynamic segment loads remain open.")
+                  "Frames, general joints and dynamic segment loads remain open.")
     for prefix in ("node:", "feature:"):
         rows.setdefault(prefix+"beam.segment_section", {}).update(
             state="Verified bounded", ui="Beam > Beam Segment Section", implementation=implementation,
@@ -2191,6 +2191,28 @@ def record_piecewise_beam(rows):
         row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
         row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
         row["limitation"] = (row.get("limitation") or "") + " " + limitation
+
+
+def record_beam_segment_loads(rows):
+    scientific = "experiments/p3d/test_beam.py::test_segment_line_loads_on_a_cantilever"
+    interaction = ("experiments/p3d/design-review/p3d-segment-beam-loads.png and "
+                   "experiments/p3d/design-review/p3d-segment-beam-shear.png")
+    for key in ("node:beam.line_load", "feature:beam.line_load", "node:beam.segment_section",
+                "feature:beam.segment_section", "node:physics.beam", "node:beam.section", "feature:beam.section",
+                "node:beam.fixed", "feature:beam.fixed", "node:beam.tip", "feature:beam.tip", "node:geom.line",
+                "node:results.datasets", "node:results.derived", "register:P3", "register:G2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/beam.py", "studio/engineering/science.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        limitation = (row.get("limitation") or "").replace("Distributed load uses the entire beam. ", "").replace(
+            "Varying or timed line loads, distributed couples and multiple members remain open.",
+            "Distributed couples and multiple members remain open.")
+        row["limitation"] = (limitation + " Stationary line loads apply independently to disjoint spans. "
+                             "The three-segment control includes an unloaded middle span and verifies "
+                             "native clamp reactions, displacements and archived force and moment fields. "
+                             "Dynamic segment loads and continuous spatial variation remain open.").strip()
 
 
 def record_offset_sensor_arm(rows):
@@ -4742,6 +4764,7 @@ def inventory(main, extended, baseline):
     record_transient_beam(ledger["rows"])
     record_beam_section_resultants(ledger["rows"])
     record_piecewise_beam(ledger["rows"])
+    record_beam_segment_loads(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     record_rectangular_shell(ledger["rows"])

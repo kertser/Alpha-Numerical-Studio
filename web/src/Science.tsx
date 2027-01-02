@@ -4597,6 +4597,7 @@ type BeamTerminals = {
   line_load_N_m?: number[]
   line_force_N?: number[]
   line_moment_N_m?: number[]
+  line_loads?: { domain: number; tag: string; label: string; start_m: number; end_m: number; load_N_m: number[] }[]
   force_residual_N: number[]
   moment_residual_N_m: number[]
   tip_displacement_m: number[]
@@ -4612,8 +4613,10 @@ function BeamResults({ report, source }: { report: BeamTerminals; source: FieldS
     ['Clamp reaction moment', 'clamp_moment', 'N*m', report.moment_N_m],
     ['Tip applied force', 'applied_force', 'N', report.applied_force_N],
     ['Tip applied moment', 'applied_moment', 'N*m', report.applied_moment_N_m],
-    ...(report.line_load_N_m && report.line_force_N && report.line_moment_N_m ? [
+    ...(report.line_load_N_m ? [
       ['Distributed line load', 'line_load', 'N/m', report.line_load_N_m],
+    ] as [string, string, string, number[]][] : []),
+    ...(report.line_force_N && report.line_moment_N_m ? [
       ['Distributed resultant force', 'line_force', 'N', report.line_force_N],
       ['Distributed moment about clamp', 'line_moment', 'N*m', report.line_moment_N_m],
     ] as [string, string, string, number[]][] : []),
@@ -4642,12 +4645,33 @@ function BeamResults({ report, source }: { report: BeamTerminals; source: FieldS
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-beam-sections.csv')
   }
+  function exportLineLoads() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'reaction_sha256',
+      'domain', 'load_tag', 'label', 'start_m', 'end_m', 'qx_N_m', 'qy_N_m', 'qz_N_m']
+    const rows = (report.line_loads ?? []).map(row => [
+      source.run, source.revision, source.artifact, source.mesh_hash, report.reaction_sha256,
+      row.domain, row.tag, row.label, row.start_m, row.end_m, ...row.load_N_m,
+    ])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-beam-segment-loads.csv')
+  }
   return <PropertySection title="Beam endpoints">
     <small>Clamp {report.clamp} · tip {report.tip} · {describe(report.length_m)} m along the undeformed axis</small>
     <PropertyFacts rows={quantities.filter(([, key]) => !key.startsWith('applied_')).map(([label, , unit, values]) => [
       label, '(' + values.map(describe).join(', ') + ') ' + (unit === 'N*m' ? 'N·m' : unit),
     ])} />
     <div className="engineering-actions"><button type="button" onClick={exportTerminals}>Export beam endpoints (CSV)</button></div>
+    {!!report.line_loads?.length && <details>
+      <summary>Loaded beam segments</summary>
+      {report.line_loads.map(row => <div key={row.domain}>
+        <h4>Segment {row.domain} · {row.label}</h4>
+        <PropertyFacts rows={[
+          ['Distance from clamp', `${describe(row.start_m*1000)} to ${describe(row.end_m*1000)} mm`],
+          ['Global line load', '(' + row.load_N_m.map(describe).join(', ') + ') N/m'],
+        ]} />
+      </div>)}
+      <button type="button" onClick={exportLineLoads}>Export beam segment loads (CSV)</button>
+    </details>}
     {!!report.sections?.length && <details>
       <summary>Beam segment sections</summary>
       {report.sections.map(row => <div key={row.domain}>

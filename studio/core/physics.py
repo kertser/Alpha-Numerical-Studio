@@ -644,7 +644,7 @@ feature("beam.segment_section", "Beam Segment Section", "segsec", "feature_domai
 feature("beam.line_load", "Distributed Line Load", "bll", "feature_domain", "domain", "bodyforce", _beam_line_load,
         props=[Prop("q"+axis, "Load per length · "+axis.upper()+":", default="0", unit="N/m", section="Line load")
                for axis in "xyz"],
-        description="Apply a constant force per unit length in global coordinates along the beam reference axis.")
+        description="Apply a force per unit length in global coordinates to the selected beam segments.")
 feature("beam.fixed", "Fixed End", "fix", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "Theta") for i in (1, 2, 3)})
 feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "boundary", "bc", _beam_tip,

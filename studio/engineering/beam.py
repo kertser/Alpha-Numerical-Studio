@@ -41,12 +41,36 @@ def endpoint_nodes(sol, end):
     return tip, clamp, free
 
 
+def distributed_actions(loads, axis, distance):
+    """Integrate force and moment of each loaded span distal to the requested cuts."""
+    force = np.zeros(distance.shape+(3,))
+    moment = np.zeros_like(force)
+    for load in loads:
+        start, end = load["start_m"], load["end_m"]
+        near = np.clip(distance, start, end)
+        span_force = (end-near)[..., None]*np.asarray(load["load_N_m"])
+        arm = ((near+end)/2-distance)[..., None]*axis
+        force += span_force
+        moment += np.cross(arm, span_force)
+    return force, moment
+
+
+def load_action_scales(loads, axis):
+    force_scale = moment_scale = 0.
+    for load in loads:
+        start, end = load["start_m"], load["end_m"]
+        force = (end-start)*np.asarray(load["load_N_m"])
+        force_scale += np.linalg.norm(force)
+        moment_scale += np.linalg.norm(np.cross(((start+end)/2)*axis, force))
+    return force_scale, moment_scale
+
+
 def terminal_report(sol, model, intent, fields):
     beam = model.component.child("physics.beam")
     fixed, = (node for node in beam.children if node.kind == "beam.fixed" and node.enabled
               and node.meta.get("assignment"))
-    end, = fixed.selection.entities
-    tip, root, terminal = endpoint_nodes(sol, end)
+    clamp, = fixed.selection.entities
+    tip, root, terminal = endpoint_nodes(sol, clamp)
     direction = (sol.topo.nodes[terminal] - sol.topo.nodes[root]) * sol.scale
     native = reactions(sol)
     force, moment = native[root, :3], native[root, 3:]
@@ -55,21 +79,36 @@ def terminal_report(sol, model, intent, fields):
     applied_force, applied_moment = (np.array([entered.get(prefix+axis, {}).get("si", 0.) for axis in "xyz"])
                                      for prefix in ("F", "M"))
     length = float(np.linalg.norm(direction))
+    axis = direction/length
+    coordinates = (sol.topo.nodes-sol.topo.nodes[root])*sol.scale @ axis
+    spans = {}
+    for domain in sol.topo.bulk:
+        along = coordinates[sol._node_mask("domain", [domain])]
+        spans[domain] = (float(along.min()), float(along.max()))
     arm_moment = np.cross(direction, applied_force)
     distributed = {}
-    line_load = next((n for n in beam.children if n.kind == "beam.line_load" and n.enabled
-                      and n.meta.get("assignment") and n.selection.entities), None)
-    line_force, line_moment = np.zeros(3), np.zeros(3)
-    if line_load is not None:
-        components = np.array([intent["inputs"][line_load.tag]["q"+axis]["si"] for axis in "xyz"])
-        line_force = length*components
-        line_moment = np.cross(direction/2, line_force)
-        distributed = dict(line_load_N_m=components.tolist(), line_force_N=line_force.tolist(),
-                           line_moment_N_m=line_moment.tolist())
+    line_features = [n for n in beam.children if n.kind == "beam.line_load" and n.enabled
+                     and n.meta.get("assignment") and n.selection.entities]
+    loads = []
+    for node in line_features:
+        components = [intent["inputs"][node.tag]["q"+key]["si"] for key in "xyz"]
+        for domain in node.selection.entities:
+            start, end = spans[domain]
+            loads.append(dict(domain=domain, tag=node.tag, label=node.label, start_m=start, end_m=end,
+                              load_N_m=components))
+    loads.sort(key=lambda row: row["start_m"])
+    line_force, line_moment = distributed_actions(loads, axis, np.array(0.))
+    if loads:
+        distributed.update(line_force_N=line_force.tolist(), line_moment_N_m=line_moment.tolist())
+        if len(line_features) == 1 and len(loads) == len(spans):
+            distributed["line_load_N_m"] = loads[0]["load_N_m"]
+        if len(spans) > 1:
+            distributed["line_loads"] = loads
     force_residual = force + applied_force + line_force
     moment_residual = moment + applied_moment + arm_moment + line_moment
-    force_scale = np.linalg.norm(applied_force) + np.linalg.norm(line_force)
-    moment_scale = np.linalg.norm(applied_moment) + np.linalg.norm(arm_moment) + np.linalg.norm(line_moment)
+    line_force_scale, line_moment_scale = load_action_scales(loads, axis)
+    force_scale = np.linalg.norm(applied_force) + line_force_scale
+    moment_scale = np.linalg.norm(applied_moment) + np.linalg.norm(arm_moment) + line_moment_scale
     require(np.linalg.norm(force_residual) <= 1e-10 + 1e-5*force_scale
             and np.linalg.norm(moment_residual) <= 1e-10 + 1e-5*moment_scale, "beam-equilibrium")
     displacement, rotation = (fields[name][1] for name in ("beam_displacement", "beam_rotation"))
@@ -79,19 +118,17 @@ def terminal_report(sol, model, intent, fields):
                  for domain in node.selection.entities}
     sections = []
     if overrides or len(sol.topo.bulk) > 1:
-        coordinates = (sol.topo.nodes-sol.topo.nodes[root])*sol.scale @ (direction/length)
         default = beam.child("beam.section")
-        for domain in sol.topo.bulk:
+        for domain, (start, end) in spans.items():
             node = overrides.get(domain, default)
             properties = intent["inputs"][node.tag]
-            axis = coordinates[sol._node_mask("domain", [domain])]
             sections.append(dict(domain=domain, section=node.tag, label=node.label,
-                                 start_m=float(axis.min()), end_m=float(axis.max()),
+                                 start_m=start, end_m=end,
                                  area_m2=properties["A"]["si"], moment2_m4=properties["I2"]["si"],
                                  moment3_m4=properties["I3"]["si"], torsion_m4=properties["J"]["si"],
                                  shear_factor=properties["kappa"]["si"]))
         sections.sort(key=lambda row: row["start_m"])
-    return dict(clamp=end, tip=tip, length_m=length,
+    return dict(clamp=clamp, tip=tip, length_m=length,
                 force_N=force.tolist(), moment_N_m=moment.tolist(),
                 applied_force_N=applied_force.tolist(), applied_moment_N_m=applied_moment.tolist(),
                 force_residual_N=force_residual.tolist(),
@@ -132,12 +169,22 @@ def section_actions(sol, snapshot, report):
     basis = np.vstack((axis, second, np.cross(axis, second)))
     force = np.array(report["applied_force_N"])
     moment = np.array(report["applied_moment_N_m"])
-    line = np.array(report.get("line_load_N_m", [0., 0., 0.]))
     tail = np.clip(length-distance, 0., length)[:, None]
-    forces = force+tail*line
-    moments = moment+np.cross(axis, tail*force+.5*tail**2*line)
-    force_scale = np.linalg.norm(force) + length*np.linalg.norm(line)
-    moment_scale = np.linalg.norm(moment) + length*np.linalg.norm(np.cross(axis, force)) + .5*length**2*np.linalg.norm(np.cross(axis, line))
+    loads = report.get("line_loads")
+    if loads and "line_load_N_m" not in report:
+        distributed_force, distributed_moment = distributed_actions(loads, axis, distance)
+        forces = force+distributed_force
+        moments = moment+np.cross(axis, tail*force)+distributed_moment
+        line_force_scale, line_moment_scale = load_action_scales(loads, axis)
+        force_scale = np.linalg.norm(force) + line_force_scale
+        moment_scale = np.linalg.norm(moment) + length*np.linalg.norm(np.cross(axis, force)) + line_moment_scale
+    else:
+        # Preserve the section fields and hashes of archived uniformly loaded beams.
+        line = np.array(report.get("line_load_N_m", [0., 0., 0.]))
+        forces = force+tail*line
+        moments = moment+np.cross(axis, tail*force+.5*tail**2*line)
+        force_scale = np.linalg.norm(force) + length*np.linalg.norm(line)
+        moment_scale = np.linalg.norm(moment) + length*np.linalg.norm(np.cross(axis, force)) + .5*length**2*np.linalg.norm(np.cross(axis, line))
     require(np.linalg.norm(forces[root]+native[root, :3]) <= 1e-10 + 1e-5*force_scale
             and np.linalg.norm(moments[root]+native[root, 3:]) <= 1e-10 + 1e-5*moment_scale, "beam-equilibrium")
     values = np.column_stack((forces @ basis.T, moments @ basis.T)).T

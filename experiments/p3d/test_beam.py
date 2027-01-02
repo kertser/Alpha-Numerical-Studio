@@ -5,6 +5,7 @@ import struct
 import numpy as np
 
 from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import uid
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
 
@@ -201,6 +202,85 @@ def test_uniform_line_load_on_cantilever(tmp_path):
             errors.append(abs(beam["tip_displacement_m"][1]-deflection))
             print(job["run"], beam["tip_displacement_m"], beam["tip_rotation_rad"], errors[-1], flush=True)
         assert errors[1] < .15*errors[0]
+
+
+def test_segment_line_loads_on_a_cantilever(tmp_path):
+    project = tmp_path/"segment-line-loads"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        for start, end in ((0, 40), (40, 80), (80, 120)):
+            a.insert("line", x0=f"{start}[mm]", x1=f"{end}[mm]")
+        a.prepare()
+        domains = [row["number"] for row in sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])]
+        root = min(a.shape["entities"]["boundary"], key=lambda row: row["bounds"][0])["number"]
+        a.assign("material", domains, E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="100[mm^2]", I2="833[mm^4]", I3="833[mm^4]", J="1406[mm^4]",
+                 kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [root])
+        a.assign("beam.line_load", domains[:1], qx="30[N/m]", qy="-12[N/m]", qz="0")
+        a.assign("beam.line_load", domains[2:], qx="-20[N/m]", qy="18[N/m]", qz="0")
+        a.assign("beam.line_load", domains[:2], qx="3[N/m]", qy="0", qz="0")
+        assert any(issue["code"] == "beam-line-load-overlap" for issue in a.science()["issue_refs"].values())
+        a.call("undo", base=a.base, key=uid())
+        a.refresh()
+        a.size("1[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+    qualify_segment_line_loads(project, job["run"], domains)
+
+
+def qualify_segment_line_loads(project, run, domains):
+    from studio.engineering.fields import field_record, solution_archive
+
+    loads = ((0., .04, 30., -12.), (.08, .12, -20., 18.))
+
+    def exact(x):
+        n, v, m = (np.zeros_like(x) for _ in range(3))
+        for start, end, qx, qy in loads:
+            lower, upper = np.maximum(start-x, 0.), np.maximum(end-x, 0.)
+            n += qx*(upper-lower)
+            v += qy*(upper-lower)
+            m += qy/2*(upper**2-lower**2)
+        return n, v, m
+
+    with Service(project) as service:
+        job = Author(service).call("run", run=run)
+        result = job["result"]
+        report = result["beam"]
+        assert [row["domain"] for row in report["line_loads"]] == [domains[0], domains[2]]
+        assert "line_load_N_m" not in report
+        np.testing.assert_allclose(report["force_N"], [-.4, -.24, 0.], atol=1e-8)
+        np.testing.assert_allclose(report["moment_N_m"], [0., 0., -.0624], atol=1e-8)
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source, beam_report=report) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            for field, expected in zip(("beam_axial_force", "beam_shear_2", "beam_bending_3"), exact(x), strict=True):
+                record, data = field_record(sol, field, job["intent"]["component"], with_array=True)
+                original, = [row for row in result["fields"] if row["name"] == field]
+                assert record["hash"] == original["hash"]
+                np.testing.assert_allclose(data, expected, atol=1e-10)
+            young, area, inertia = 70e9, 100e-6, 833e-12
+            shear = (5/6)*young/(2*(1+.27))*area
+            def deflection_at(end):
+                ux = uy = 0.
+                knots = [0., min(.04, end), min(.08, end), end]
+                for a, b in zip(knots[:-1], knots[1:], strict=True):
+                    xi = (a+b)/2 + (b-a)/2*np.array([-1., 1.])/np.sqrt(3.)
+                    axial, transverse, moment = exact(xi)
+                    ux += (b-a)/2*np.sum(axial)/(young*area)
+                    uy += (b-a)/2*np.sum((end-xi)*moment/(young*inertia) + transverse/shear)
+                return ux, uy
+            expected = np.array([deflection_at(end) for end in x])
+            displacement = field_record(sol, "beam_displacement", job["intent"]["component"], with_array=True)[1]
+            np.testing.assert_allclose(displacement[:, 0], expected[:, 0], atol=2e-13, rtol=0)
+            np.testing.assert_allclose(displacement[:, 1], expected[:, 1], atol=2e-10, rtol=0)
+        print("Segment line loads", job["run"], report["tip_displacement_m"], report["force_N"],
+              report["moment_N_m"], flush=True)
 
 
 def test_unloaded_beam_modes(tmp_path):
