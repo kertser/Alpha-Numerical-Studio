@@ -1767,6 +1767,24 @@ def record_illustrated_reports(rows):
                          "Log scales persist in line and point-history queries. Arbitrary viewport figures and report history remain open.")
 
 
+def record_offline_analysis_attachments(rows):
+    scientific = ("experiments/p3d/test_reports.py::test_project_report_retains_saved_queries and archived "
+                  "native cell analyses d84c7149eaee477a9f61ad0091d1f57d and 6ecfba75514d4e939d10eb5579f02dcb")
+    for key in ("node:export.report", "register:L4", "register:L9"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "web/src/analysisReport.ts", "web/src/ProjectReports.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-report-with-data-dialog.png",
+            "experiments/p3d/design-review/p3d-report-with-data-offline.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Standalone HTML can offer exact analysis CSV and JSON exports from its saved source and query "
+            "after the server closes. The offline replay checked both original cell archives and meshes. "
+            "General file attachments and full solver archives remain open.")
+
+
+
 def record_spatial_report_figures(rows):
     row = rows["node:export.report"]
     row["implementation"].extend(["studio/engineering/plots.py", "web/src/ReportPlotFigure.tsx"])
@@ -4990,6 +5008,7 @@ def inventory(main, extended, baseline):
     record_interface_emitters(ledger["rows"])
     record_independent_source_spectra(ledger["rows"])
     record_spatial_report_figures(ledger["rows"])
+    record_offline_analysis_attachments(ledger["rows"])
     record_acoustic_sweep(ledger["rows"])
     record_sweep_probe(ledger["rows"])
     record_axisymmetric_acoustics(ledger["rows"])

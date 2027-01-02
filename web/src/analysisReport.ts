@@ -633,8 +633,10 @@ function htmlTable(label: string, headings: string[], rows: Value[][], rowHeadin
     `<table><thead><tr>${header}</tr></thead><tbody>${data}</tbody></table></div>`
 }
 
-function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: AnalysisFigure[] = [], subheading = false) {
-  const { headings, rows } = resultTable(report)
+function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: AnalysisFigure[] = [], subheading = false,
+                      attachment?: { stem: string; title: string }) {
+  const data = resultTable(report)
+  const { headings, rows } = data
   const [a, b] = sources(report)
   const lines = lineSummary(report)
   const cases = report.kind === 'profile' ? [report.primary.case, report.reference?.case] : []
@@ -690,6 +692,7 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       const pattern = item.pattern === 'dashed' || item.pattern === 'dotted' ? item.pattern : 'solid'
       return `<li><span aria-hidden="true" style="border-top:2px ${pattern} ${colour}"></span>${escape(item.label)}</li>`
     }).join('') + '</ul>' : '') + '</figure>').join('')
+  const files = attachment ? analysisAttachments(attachment.stem, attachment.title, spec, report, data) : ''
   const table = htmlTable('Numerical data', headings, rows)
   const difference = report.kind === 'field-difference'
     ? `<p>Difference SHA-256 <code>${escape(report.difference_hash)}</code></p>`
@@ -704,7 +707,7 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
   const distribution = report.kind === 'cells' && report.cells.distribution ? htmlCellDistribution(report.cells) : ''
   const named = 'named_selection' in report ? report.named_selection : undefined
   const region = named ? `<p>Archived named set ${escape(named.label)}<br>Selection SHA-256 <code>${escape(named.checksum)}</code></p>` : ''
-  const body = `<p>${escape(method(report))}</p>${region}${figure}${summary}${table}${distribution}` +
+  const body = `<p>${escape(method(report))}</p>${region}${figure}${summary}${files}${table}${distribution}` +
     `<h2>Source</h2><ul>${provenance}</ul>${difference}${window}<details><summary>Query</summary><pre>${escape(JSON.stringify(spec, null, 2))}</pre></details>`
   return subheading ? body.replaceAll('<h2>', '<h3>').replaceAll('</h2>', '</h3>') : body
 }
@@ -761,7 +764,8 @@ function htmlPlot(entry: ReportPlotEntry) {
     `<li>Plot <code>${escape(entry.plot)}</code></li></ul>`
 }
 
-export function exportProjectReport(title: string, version: number | undefined, entries: (ReportAnalysisEntry | ReportPlotEntry)[]) {
+export function exportProjectReport(title: string, version: number | undefined, entries: (ReportAnalysisEntry | ReportPlotEntry)[],
+                                    includeData = false) {
   const index = '<nav aria-label="Contents"><ol>' + entries.map((entry, i) =>
     `<li><a href="#section-${i+1}">${escape(entry.title)}</a></li>`).join('') + '</ol></nav>'
   const sections = entries.map((entry, i) => {
@@ -771,7 +775,8 @@ export function exportProjectReport(title: string, version: number | undefined, 
       const { version, spec, result, issue, graphics, graphicsUnavailable } = entry
       content = `<p>Saved analysis version ${version}</p>` +
         (graphicsUnavailable ? '<p>The analysis graphics could not be rendered during export.</p>' : '') +
-        (result ? htmlAnalysis(spec, result, graphics, true) :
+        (result ? htmlAnalysis(spec, result, graphics, true, includeData
+          ? { stem: 'section-' + (i+1) + '-v' + version, title: entry.title } : undefined) :
           `<p>Result unavailable. ${escape(issue)} Source revision ${spec.source.revision}.</p>`)
     }
     return `<section id="section-${i+1}"><h2>${escape(entry.title)}</h2>${content}</section>`
@@ -781,125 +786,147 @@ export function exportProjectReport(title: string, version: number | undefined, 
     reportFilename(title))
 }
 
+function slug(title: string, fallback = 'engineering-analysis') {
+  return title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || fallback
+}
+
 function reportFilename(title: string) {
-  const slug = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'analysis'
-  return 'studio-report-' + Array.from(slug).slice(0, 52).join('') + '.html'
+  return 'studio-report-' + Array.from(slug(title, 'analysis')).slice(0, 52).join('') + '.html'
+}
+
+function analysisCsv(spec: AnalysisSpec, report: AnalysisReport, { headings, rows } = resultTable(report)) {
+  const [a, b] = sources(report)
+  const lines = lineSummary(report)
+  const cases = report.kind === 'profile' ? [report.primary.case, report.reference?.case] : []
+  const origin = report.kind === 'detector' ? ['Method', 'Run', 'Revision', 'Artifact', 'Calibration SHA-256',
+    'Total (' + report.unit + ')', 'Standard error (' + report.unit + ')', 'Query JSON'] :
+    report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
+    'Share SHA-256', 'Query JSON'] : report.kind === 'wall' ? ['Method', 'Run', 'Revision', 'Artifact',
+    'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256',
+    ...(report.stress_hash ? ['wallShearStress SHA-256', 'yPlus SHA-256'] : []), 'Query JSON'] :
+    report.kind === 'particle-trace' ? ['Method', 'Run', 'Revision', 'Artifact', 'Mesh SHA-256',
+      'Archived velocity frames', 'Flow convergence', 'Release JSON',
+      ...(report.tracking.stokes ? [report.tracking.stokes.drag_model === 'schiller-naumann'
+        ? 'Schiller–Naumann sphere JSON' : 'Stokes sphere JSON'] : [])] :
+    ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
+    'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
+  const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
+    report.source.artifact, report.profile_hash, report.total, report.standard_error, JSON.stringify(spec)] :
+    report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
+    report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] :
+    report.kind === 'wall' ? [report.method, report.source.run, report.source.revision, report.source.artifact,
+    report.time_directory, report.face_hash, report.utility_hash,
+    ...(report.stress_hash ? [report.stress_hash, report.y_plus_hash] : []), JSON.stringify(spec)] :
+    report.kind === 'particle-trace' ? [method(report), report.source.run, report.source.revision, report.source.artifact,
+      report.source.mesh_hash, JSON.stringify(report.velocity_frames), report.convergence,
+      JSON.stringify(report.tracking.release), ...(report.tracking.stokes ? [JSON.stringify(report.tracking.stokes)] : [])] :
+    [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
+    b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
+    report.kind === 'cells' ? report.cells.cell_hash : null]
+  if ('named_selection' in report && report.named_selection) {
+    origin.push('Archived named set', 'Selection SHA-256')
+    values.push(report.named_selection.label, report.named_selection.checksum)
+  }
+  if (report.kind === 'cells' && report.cells.window) {
+    const { window } = report.cells
+    origin.push('Statistic', 'Window start (s)', 'Window end (s)', 'Statistic SHA-256', 'Native frames SHA-256', 'Native frame inputs')
+    values.push(window.statistic, window.start_s, window.end_s, window.values_sha256, window.inputs_sha256, JSON.stringify(window.inputs))
+  } else if (report.kind === 'cells') {
+    const { quantity } = report.cells.source
+    origin.push('Time (s)', 'Native output directory')
+    values.push(quantity.study === 'time' ? quantity.time_s : null, report.cells.time_directory)
+  }
+  if (report.kind === 'cells') {
+    origin.push('Mesh SHA-256', 'Cell count', 'Measure', 'Measure unit', 'Query JSON')
+    values.push(report.cells.source.mesh_hash, report.cells.count, report.cells.measure, report.cells.measure_unit, JSON.stringify(spec))
+  }
+  if (report.kind === 'wall' && report.density_kg_m3 != null) {
+    origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
+    values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
+  }
+  if (report.kind === 'integral' && report.expression_results || report.kind === 'series' && report.expression_group) {
+    origin.push('Mesh SHA-256', 'Query JSON')
+    values.push(report.source.mesh_hash, JSON.stringify(spec))
+  }
+  if (report.kind === 'distribution') {
+    origin.push('Field', 'Quantity', 'Mesh SHA-256', 'Query JSON', ...distributionRows(report).map(([k]) => k))
+    values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
+      report.source.mesh_hash, JSON.stringify(spec),
+      ...distributionRows(report).map(([,v]) => v))
+  }
+  if (report.kind === 'field-difference') {
+    origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
+    values.push(report.source.mesh_hash, report.difference_hash, report.count)
+  }
+  if (report.kind === 'cartesian-grid') {
+    origin.push('Mesh SHA-256', 'Sampled grid SHA-256', 'Coverage', 'Query JSON')
+    values.push(report.source.mesh_hash, report.sample_hash, `${report.inside}/${report.values.length}`, JSON.stringify(spec))
+  }
+  if (report.kind === 'temporal-field') {
+    origin.push('Mesh SHA-256', 'Temporal field SHA-256', 'Duration (s)', 'Archived frames JSON', 'Query JSON')
+    values.push(report.source.mesh_hash, report.source.field_hash, report.duration_s, JSON.stringify(report.frames), JSON.stringify(spec))
+  }
+  if (report.kind === 'profile-overlay') {
+    origin.push('Mesh SHA-256', 'Selected frames', 'Query JSON')
+    values.push(report.source.mesh_hash, JSON.stringify(report.curves.map(curve => curve.source.quantity.frame)), JSON.stringify(spec))
+  }
+  if (report.kind === 'streamlines') {
+    origin.push('Native velocity SHA-256', 'Mesh SHA-256', 'Streamline SHA-256', 'Terminations', 'Query JSON')
+    values.push(report.source.evaluation?.checksum, report.source.mesh_hash, report.streamline_hash,
+      JSON.stringify(report.lines.map(line => line.stops)), JSON.stringify(spec))
+  }
+  if (report.kind === 'profile') {
+    if (report.primary.drop && report.reference?.drop) {
+      const unit = report.primary.source.quantity.unit
+      origin.push('Initial A (' + unit + ')', 'Initial B (' + unit + ')')
+      values.push(report.primary.drop.initial, report.reference.drop.initial)
+    }
+    if (report.relative_l2_percent != null) {
+      origin.push('Relative L2 difference (%)')
+      values.push(report.relative_l2_percent)
+    }
+    origin.push('Quantity A', 'Quantity B')
+    values.push(profileLabel(report.primary), report.reference && profileLabel(report.reference))
+  }
+  if (cases.some(Boolean)) {
+    origin.push('Sweep case A', 'Sweep case B')
+    values.push(...cases.map(trial => trial && caseTitle(trial)))
+  }
+  if (lines) {
+    origin.push('Line method', ...lines.rows.flatMap(r => lines.labels.map(l => r.name + ' ' + l)))
+    values.push(lines.note, ...lines.rows.flatMap(r => r.values))
+  }
+  return [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
+    .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
+}
+
+function analysisJson(title: string, spec: AnalysisSpec, report: AnalysisReport) {
+  return JSON.stringify({ title, spec, report }, null, 2) + '\n'
+}
+
+function dataFile(filename: string, mime: string, content: string, label: string) {
+  const bytes = new TextEncoder().encode(content)
+  const chunks = []
+  for (let offset = 0; offset < bytes.length; offset += 16384) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 16384)))
+  }
+  return `<a download="${escape(filename)}" href="data:${mime};base64,${btoa(chunks.join(''))}">${escape(label)}</a>`
+}
+
+function analysisAttachments(stem: string, title: string, spec: AnalysisSpec, report: AnalysisReport,
+                             table: ReturnType<typeof resultTable>) {
+  const name = slug(title).slice(0, 50)
+  return '<ul aria-label="Analysis data files">' +
+    '<li>' + dataFile(stem + '-' + name + '.csv', 'text/csv;charset=utf-8', analysisCsv(spec, report, table), 'Download CSV') +
+    '</li><li>' + dataFile(stem + '-' + name + '.json', 'application/json', analysisJson(title, spec, report), 'Download JSON') +
+    '</li></ul>'
 }
 
 export function exportAnalysis(title: string, spec: AnalysisSpec, report: AnalysisReport,
                                format: 'csv' | 'json' | 'html', graphics?: AnalysisFigure[]) {
-  const filename = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'engineering-analysis'
-  const { headings, rows } = resultTable(report)
-  const [a, b] = sources(report)
-  const lines = lineSummary(report)
-  const cases = report.kind === 'profile' ? [report.primary.case, report.reference?.case] : []
-  let content: string
-  if (format === 'json') {
-    content = JSON.stringify({ title, spec, report }, null, 2) + '\n'
-  } else if (format === 'csv') {
-    const origin = report.kind === 'detector' ? ['Method', 'Run', 'Revision', 'Artifact', 'Calibration SHA-256',
-      'Total (' + report.unit + ')', 'Standard error (' + report.unit + ')', 'Query JSON'] :
-      report.kind === 'photochemistry' ? ['Method', 'Run', 'Revision', 'Artifact', 'Yield SHA-256',
-      'Share SHA-256', 'Query JSON'] : report.kind === 'wall' ? ['Method', 'Run', 'Revision', 'Artifact',
-      'Output directory', 'Wall face SHA-256', 'foamPostProcess SHA-256',
-      ...(report.stress_hash ? ['wallShearStress SHA-256', 'yPlus SHA-256'] : []), 'Query JSON'] :
-      report.kind === 'particle-trace' ? ['Method', 'Run', 'Revision', 'Artifact', 'Mesh SHA-256',
-        'Archived velocity frames', 'Flow convergence', 'Release JSON',
-        ...(report.tracking.stokes ? [report.tracking.stokes.drag_model === 'schiller-naumann'
-          ? 'Schiller–Naumann sphere JSON' : 'Stokes sphere JSON'] : [])] :
-      ['Method', 'Run A', 'Revision A', 'Frame A', 'Artifact A', 'Field hash A',
-      'Run B', 'Revision B', 'Frame B', 'Artifact B', 'Field hash B', 'Cell hash']
-    const values = report.kind === 'detector' ? [method(report), report.source.run, report.source.revision,
-      report.source.artifact, report.profile_hash, report.total, report.standard_error, JSON.stringify(spec)] :
-      report.kind === 'photochemistry' ? [method(report), report.source.run, report.source.revision,
-      report.source.artifact, report.yield_hash, report.share_hash, JSON.stringify(spec)] :
-      report.kind === 'wall' ? [report.method, report.source.run, report.source.revision, report.source.artifact,
-      report.time_directory, report.face_hash, report.utility_hash,
-      ...(report.stress_hash ? [report.stress_hash, report.y_plus_hash] : []), JSON.stringify(spec)] :
-      report.kind === 'particle-trace' ? [method(report), report.source.run, report.source.revision, report.source.artifact,
-        report.source.mesh_hash, JSON.stringify(report.velocity_frames), report.convergence,
-        JSON.stringify(report.tracking.release), ...(report.tracking.stokes ? [JSON.stringify(report.tracking.stokes)] : [])] :
-      [method(report), a?.run, a?.revision, a?.quantity.frame, a?.artifact, a?.field_hash,
-      b?.run, b?.revision, b?.quantity.frame, b?.artifact, b?.field_hash,
-      report.kind === 'cells' ? report.cells.cell_hash : null]
-    if ('named_selection' in report && report.named_selection) {
-      origin.push('Archived named set', 'Selection SHA-256')
-      values.push(report.named_selection.label, report.named_selection.checksum)
-    }
-    if (report.kind === 'cells' && report.cells.window) {
-      const { window } = report.cells
-      origin.push('Statistic', 'Window start (s)', 'Window end (s)', 'Statistic SHA-256', 'Native frames SHA-256', 'Native frame inputs')
-      values.push(window.statistic, window.start_s, window.end_s, window.values_sha256, window.inputs_sha256, JSON.stringify(window.inputs))
-    } else if (report.kind === 'cells') {
-      const { quantity } = report.cells.source
-      origin.push('Time (s)', 'Native output directory')
-      values.push(quantity.study === 'time' ? quantity.time_s : null, report.cells.time_directory)
-    }
-    if (report.kind === 'cells') {
-      origin.push('Mesh SHA-256', 'Cell count', 'Measure', 'Measure unit', 'Query JSON')
-      values.push(report.cells.source.mesh_hash, report.cells.count, report.cells.measure, report.cells.measure_unit, JSON.stringify(spec))
-    }
-    if (report.kind === 'wall' && report.density_kg_m3 != null) {
-      origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')
-      values.push(report.density_kg_m3, report.reference_speed_m_s, report.reference_pressure_Pa)
-    }
-    if (report.kind === 'integral' && report.expression_results || report.kind === 'series' && report.expression_group) {
-      origin.push('Mesh SHA-256', 'Query JSON')
-      values.push(report.source.mesh_hash, JSON.stringify(spec))
-    }
-    if (report.kind === 'distribution') {
-      origin.push('Field', 'Quantity', 'Mesh SHA-256', 'Query JSON', ...distributionRows(report).map(([k]) => k))
-      values.push(report.source.evaluation?.field ?? '', report.source.evaluation?.name ?? '',
-        report.source.mesh_hash, JSON.stringify(spec),
-        ...distributionRows(report).map(([,v]) => v))
-    }
-    if (report.kind === 'field-difference') {
-      origin.push('Shared mesh SHA-256', 'Difference SHA-256', 'Nodes')
-      values.push(report.source.mesh_hash, report.difference_hash, report.count)
-    }
-    if (report.kind === 'cartesian-grid') {
-      origin.push('Mesh SHA-256', 'Sampled grid SHA-256', 'Coverage', 'Query JSON')
-      values.push(report.source.mesh_hash, report.sample_hash, `${report.inside}/${report.values.length}`, JSON.stringify(spec))
-    }
-    if (report.kind === 'temporal-field') {
-      origin.push('Mesh SHA-256', 'Temporal field SHA-256', 'Duration (s)', 'Archived frames JSON', 'Query JSON')
-      values.push(report.source.mesh_hash, report.source.field_hash, report.duration_s, JSON.stringify(report.frames), JSON.stringify(spec))
-    }
-    if (report.kind === 'profile-overlay') {
-      origin.push('Mesh SHA-256', 'Selected frames', 'Query JSON')
-      values.push(report.source.mesh_hash, JSON.stringify(report.curves.map(curve => curve.source.quantity.frame)), JSON.stringify(spec))
-    }
-    if (report.kind === 'streamlines') {
-      origin.push('Native velocity SHA-256', 'Mesh SHA-256', 'Streamline SHA-256', 'Terminations', 'Query JSON')
-      values.push(report.source.evaluation?.checksum, report.source.mesh_hash, report.streamline_hash,
-        JSON.stringify(report.lines.map(line => line.stops)), JSON.stringify(spec))
-    }
-    if (report.kind === 'profile') {
-      if (report.primary.drop && report.reference?.drop) {
-        const unit = report.primary.source.quantity.unit
-        origin.push('Initial A (' + unit + ')', 'Initial B (' + unit + ')')
-        values.push(report.primary.drop.initial, report.reference.drop.initial)
-      }
-      if (report.relative_l2_percent != null) {
-        origin.push('Relative L2 difference (%)')
-        values.push(report.relative_l2_percent)
-      }
-      origin.push('Quantity A', 'Quantity B')
-      values.push(profileLabel(report.primary), report.reference && profileLabel(report.reference))
-    }
-    if (cases.some(Boolean)) {
-      origin.push('Sweep case A', 'Sweep case B')
-      values.push(...cases.map(trial => trial && caseTitle(trial)))
-    }
-    if (lines) {
-      origin.push('Line method', ...lines.rows.flatMap(r => lines.labels.map(l => r.name + ' ' + l)))
-      values.push(lines.note, ...lines.rows.flatMap(r => r.values))
-    }
-    content = [[...headings, ...origin], ...rows.map((r) => [...r, ...values])]
-      .map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
-  } else {
-    content = htmlDocument(title, htmlAnalysis(spec, report, graphics))
-  }
+  const filename = slug(title)
+  const content = format === 'csv' ? analysisCsv(spec, report) : format === 'json' ? analysisJson(title, spec, report) :
+    htmlDocument(title, htmlAnalysis(spec, report, graphics))
   const mime = { csv: 'text/csv', json: 'application/json', html: 'text/html' }[format]
   download(new Blob([content], {type: mime}), format === 'html' ? reportFilename(title) : `${filename}.${format}`)
 }

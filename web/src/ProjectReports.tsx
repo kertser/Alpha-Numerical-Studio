@@ -40,6 +40,7 @@ export function ProjectReports({ client, analyses, close, capture }: {
   const [title, editTitle] = useState('')
   const [sections, editSections] = useState<Section[]>([])
   const [operation, setOperation] = useState('')
+  const [includeData, setIncludeData] = useState(false)
   const [problem, setProblem] = useState('')
   const [status, setStatus] = useState('')
   const [confirm, setConfirm] = useState<'close' | 'remove'>()
@@ -199,7 +200,7 @@ export function ProjectReports({ client, analyses, close, capture }: {
         entries.push({ ...section, result, graphics, graphicsUnavailable })
       }
       if (signal.aborted) return
-      exportProjectReport(title.trim(), dirty ? undefined : saved?.version, entries)
+      exportProjectReport(title.trim(), dirty ? undefined : saved?.version, entries, includeData)
       const sectionsStatus = missing ? `${missing} unavailable ${missing === 1 ? 'section' : 'sections'}` : ''
       const figuresStatus = missingFigures ? `graphics unavailable in ${missingFigures} ${missingFigures === 1 ? 'section' : 'sections'}` : ''
       const issues = [sectionsStatus, figuresStatus].filter(Boolean)
@@ -280,6 +281,10 @@ export function ProjectReports({ client, analyses, close, capture }: {
         </EngineeringField>}
         {beforePlot != null && <button type="button" onClick={olderPlots}>Older plots</button>}
       </PropertySection>
+      {sections.some(section => 'analysis' in section) && <label>
+        <input type="checkbox" checked={includeData} onChange={event => setIncludeData(event.target.checked)} />
+        Include analysis CSV and JSON
+      </label>}
     </fieldset>
     <div className="engineering-actions">
       {confirm ? <>
