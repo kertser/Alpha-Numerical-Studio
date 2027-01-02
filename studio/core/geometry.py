@@ -568,6 +568,7 @@ class GeometryBuilder:
         comp = geom.ancestor("component")
         self.sdim = space_dim(comp)
         self.axi = is_axisymmetric(comp)
+        self.embedded_surface = comp is not None and comp.get("sdim") == "2Dsurf"
         self.unit = geom.get("unit", "m")
         self.ufac = units.unit_info(self.unit)[0]
         self.params = model.parameters(overrides)
@@ -1671,8 +1672,7 @@ class GeometryBuilder:
             bb = (0, 0, 0, 1, 1, 1)
         if bb[0] > bb[3]:
             bb = (0, 0, 0, 1, 1, 1)
-        component = self.geom.ancestor("component")
-        embedded = sd == 2 and component is not None and component.get("sdim") == "2Dsurf"
+        embedded = sd == 2 and self.embedded_surface and not self.in_plane
         res = GeometryResult(sd, self.unit, self.ufac, tuple(bb), embedded=embedded)
         tol = max(res.diag * 1e-9, 1e-14)
         for level, dim in lv.items():
