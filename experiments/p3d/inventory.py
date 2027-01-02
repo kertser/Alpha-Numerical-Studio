@@ -1483,6 +1483,21 @@ def record_wall_friction(rows):
                               "retain the speed and source, and averages use the native face measures.")
 
 
+def record_sand_grain_wall(rows):
+    implementation = ["studio/core/physics.py", "studio/core/backends/openfoam/case.py",
+                      "studio/core/backends/openfoam/runner.py", "studio/engineering/foam.py", "web/src/Science.tsx"]
+    for key in ("node:physics.spf", "node:spf.wall", "feature:spf.wall"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and experiments/p3d/test_foam.py::test_foundation_rough_wall"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-sand-grain-wall-results.png and "
+                               "experiments/p3d/design-review/p3d-sand-grain-wall-friction.png")
+        row["limitation"] += (" OpenFOAM RANS accepts constant equivalent sand-grain height and roughness "
+                              "coefficient per no-slip wall. The stationary planar k-epsilon control on "
+                              "Foundation 13 and 14 verifies native wall viscosity and the momentum balance. "
+                              "Spatial and transient rough-wall benchmarks and other closures remain open.")
+
+
 def record_pin_insert_lesson(rows):
     for key in ("node:physics.spf", "node:spf.wall", "register:M3"):
         row = rows[key]
@@ -4457,6 +4472,7 @@ def inventory(main, extended, baseline):
     record_free_surface_tank(ledger["rows"])
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
+    record_sand_grain_wall(ledger["rows"])
     record_native_association_catalogue(ledger["rows"])
     record_reusable_cell_analysis(ledger["rows"])
     record_pin_insert_lesson(ledger["rows"])

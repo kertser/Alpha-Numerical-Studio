@@ -137,7 +137,7 @@ VARIANTS = {
     "spf.inlet": {"normal": ("U0",), "field": ("ux", "uy", "uz"), "pressure": ("p0",),
                   "mass_rate": ("mass_rate",), "volume_rate": ("volume_rate",)},
     "spf.outlet": {"traction": ("p0",), "normal": ("p0",)},
-    "spf.wall": {"noslip": (), "slip": ()},
+    "spf.wall": {"noslip": (), "slip": (), "rough": ("Ks", "Cs")},
     "solid.bload": {"force": PROPS["solid.bload"], "total": ("Ftx", "Fty", "Ftz"), "pressure": ("p",)},
     "ht.heatflux": {"convective": PROPS["ht.heatflux"], "general": ("q0",)},
     "solid.disp": {axes: tuple("u"+axis for axis in axes) for axes in ("x","y","z","xy","xz","yz","xyz")},
@@ -2644,6 +2644,8 @@ def evaluate(model):
                 require(val > 0 and float(val).is_integer(), "invalid-electron-count")
             elif kind in ("beam.tip", "beam.line_load", "shell.pressure", "shell.edge_load") or kind == "beam.section" and k in ("nx", "ny", "nz"):
                 pass  # Signed global components.
+            elif kind == "spf.wall" and k in ("Ks", "Cs"):
+                require(val >= 0 if k == "Ks" else .5 <= val <= 1., "range", field=k)
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
@@ -3014,6 +3016,12 @@ def issues(state, model, refs=None):
         problems.append(text)
 
     physics = builder.physics_nodes(model)
+    if not foam_study(model):
+        for interface in physics:
+            for wall in interface.children:
+                if wall.kind == "spf.wall" and wall.enabled and wall.get("cond") == "rough":
+                    issue("Use an OpenFOAM Foundation RANS study for sand-grain wall roughness.",
+                          "rough-wall-rans-required", node=wall)
     if study and (time := study.child("study.time")) and time.meta.get("heat_monitors"):
         choices = {n.tag for n in eligible_heat_monitors(model, scope)}
         if not set(time.meta["heat_monitors"]) <= choices:

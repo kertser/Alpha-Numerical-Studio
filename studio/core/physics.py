@@ -1931,6 +1931,9 @@ def _spf_init(n, ctx, d):
 
 
 def _spf_wall(n, ctx, d=None):
+    if n.get("cond") == "rough":
+        from .sif import SifError
+        raise SifError(f"{n.label}: select an OpenFOAM Foundation RANS study for sand-grain roughness.")
     if n.get("cond", "noslip") != "noslip":
         return {"Normal-Tangential Velocity": True, "Velocity 1": 0.0}
     if not _spf_turbulent(n):
@@ -1966,14 +1969,19 @@ feature("spf.init", "Initial Values", "init", "initial_values", "domain", "ic", 
                                   tip="Must be positive. 0.09·k²/ε is the initial turbulent kinematic viscosity.")])
 feature("spf.wall", "Wall", "wall", "default_feature", "boundary", "bc", _spf_wall,
         default=True, props=[Prop("cond", "Wall condition:", "choice", "noslip",
-                                  choices=[("noslip", "No slip"), ("slip", "Slip")], section="Boundary Condition",
+                                  choices=[("noslip", "No slip"), ("slip", "Slip"), ("rough", "Rough wall")],
+                                  section="Boundary Condition",
                                   tip="With the k-epsilon model a No slip wall uses wall functions."),
                              Prop("delta_w", "Wall distance:", default="", unit="m", section="Wall Functions",
                                   symbol="δ_w",
                                   visible=lambda p: SPF_TURBULENT(p) and p.get("cond", "noslip") == "noslip",
                                   tip="Wall functions (k-epsilon): the boundary of the model lies this far off the "
                                       "physical wall, in the logarithmic layer. Choose it so that "
-                                      "δ_w·u_τ/ν is between about 30 and 300.")],
+                                  "δ_w·u_τ/ν is between about 30 and 300."),
+                             Prop("Ks", "Sand-grain roughness height:", default="50[um]", unit="m", section="Wall Functions",
+                                  visible=lambda p: p.get("cond") == "rough"),
+                             Prop("Cs", "Roughness constant:", default="0.5", unit="1", section="Wall Functions",
+                                  visible=lambda p: p.get("cond") == "rough")],
         equation=r"$\mathbf{u} = \mathbf{0}$")
 
 

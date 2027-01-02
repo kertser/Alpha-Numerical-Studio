@@ -564,6 +564,81 @@ def test_rans(tmp_path, version, closure):
         assert Author(service).science()["foam"]["distribution"] == grid
 
 
+@pytest.mark.parametrize("version", ["13", "14"])
+def test_foundation_rough_wall(tmp_path, version):
+    from tests import test_openfoam_turbulence as control
+    from studio.core.backends.openfoam import dicts
+    from studio.core.backends.openfoam.convert import _read_field
+    from studio.core.backends.openfoam.polymesh import PolyMesh
+    from studio.engineering import foam
+
+    if version not in foam.choices():
+        pytest.skip(f"OpenFOAM Foundation {version} is not installed")
+    path = tmp_path/"rough-channel"
+    height, constant, closure = 50e-6, .5, "k_epsilon"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="800[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        water = a.science()["materials"]["Water, liquid"]
+        nu = float(water["mu"])/float(water["rho"])
+        speed = control.RE_B*nu/control.H
+        a.assign("spf.inlet", [1], U0=f"{speed}[m/s]")
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        a.edit("assign", build=a.shape["build"], kind="spf.wall", variant="rough",
+               numbers=[2, 3], fields={"Ks": "50[um]", "Cs": "0.5"})
+        study = a.science()["study"]
+        assert any(row["code"] == "rough-wall-rans-required" for row in a.science()["issue_refs"].values())
+        settings = dict(study=study, backend="openfoam", version=version,
+                        distribution=dict(nx=control.NX, ny=control.NY, expansion_y=control.GROW))
+        a.edit("flow-backend", **settings)
+        assert any("RANS closure for sand-grain" in str(row) for row in a.science()["diagnostics"])
+        a.edit("flow-backend", **settings, turbulence=dict(closure=closure, intensity=.05))
+        job = run_job(a, "solve-foam", study=study)
+        report = job["result"]["foam"]
+        assert [row["boundary"] for row in report["rough_walls"]] == [2, 3]
+        assert all(row["height_m"] == pytest.approx(height) and row["constant"] == constant
+                   for row in report["rough_walls"])
+        folder = path/job["attempt"]/"std1"/"sol_0_0"
+        measured = control.measure_channel(foam.installation(version)[0], str(folder), closure, nu)
+        assert measured["meta"]["status"] == "converged"
+        assert measured["re_b"] == pytest.approx(control.RE_B, rel=1e-3)
+        assert measured["cf_wss"] == pytest.approx(measured["cf_dp"], rel=.05)
+        assert measured["cf_wss"] > 1.15*control._dean(measured["re_b"])
+
+        case = folder/"foam"
+        native_time = max((entry for entry in case.iterdir() if entry.name.isdigit()), key=lambda entry: int(entry.name))
+        mesh = PolyMesh(case)
+        k = _read_field(str(native_time/"k"), 1, mesh.n_cells)
+        viscosity = {name: (kind, values) for name, kind, values in dicts.scalar_patches(native_time/"nut")}
+        for boundary in (2, 3):
+            name = f"bnd{boundary}"
+            kind, nut = viscosity[name]
+            assert kind == "nutkRoughWallFunction"
+            faces = mesh.patch_faces(name)
+            centres = mesh.face_centres[faces]
+            owner = mesh.owner[faces]
+            developed = (centres[:, 0] > control.WIN[0]*control.H) & (centres[:, 0] < control.WIN[1]*control.H)
+            u_star = .09**.25 * np.sqrt(k[owner[developed]])
+            ks_plus = u_star * height / nu
+            y_plus = u_star * np.abs(mesh.cell_centres[owner[developed], 1] - centres[developed, 1]) / nu
+            assert np.all((2.25 < ks_plus) & (ks_plus < 90) & (y_plus > ks_plus))
+            # Transitionally rough log law in the Foundation wall function, evaluated on archived cells.
+            roughness_shift = np.sin(.4258 * np.log(ks_plus / 2.25)) * np.log(
+                constant*ks_plus + (ks_plus-2.25)/87.75)
+            expected = nu * (.41*y_plus / (np.log(9.8*y_plus) - roughness_shift) - 1)
+            np.testing.assert_allclose(nut[developed], expected, rtol=.005)
+            print(f"Foundation {version} boundary {boundary}: Ks+ {ks_plus.min():.3f}–{ks_plus.max():.3f}, "
+                  f"wall viscosity error {np.max(np.abs(nut[developed]/expected - 1)):.3%}")
+        if wall := report.get("wall"):
+            assert wall["status"] == "available"
+            assert [row["boundary"] for row in wall["boundaries"]] == [2, 3]
+
+
 @pytest.mark.parametrize('collapse', (False, True), ids=('hydrostatic', 'collapse'))
 def test_foundation_free_surface_tank(tmp_path, collapse):
     from studio.engineering import foam

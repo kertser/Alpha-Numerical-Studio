@@ -620,6 +620,7 @@ export type Variant =
       | "volume_rate"
       | "noslip"
       | "slip"
+      | "rough"
       | "traction"
       | "force"
       | "total"

@@ -884,6 +884,7 @@
                   "volume_rate",
                   "noslip",
                   "slip",
+                  "rough",
                   "traction",
                   "force",
                   "total",

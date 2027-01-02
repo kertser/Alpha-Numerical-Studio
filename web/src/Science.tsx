@@ -518,6 +518,7 @@ export type Job = {
       closure?: keyof typeof foamClosureLabels
       turbulence?: Record<string, number[]>
       resolved_turbulence?: ResolvedInlet[]
+      rough_walls?: { boundary: number; label: string | null; height_m: number; constant: number }[]
       cells: number
       iterations: number
       max_speed_m_s: number
@@ -3899,6 +3900,18 @@ export function Science({
                           </p>
                         ))}
                         <ResolvedInlets entries={result.foam.resolved_turbulence} format={format} />
+                        {!!result.foam.rough_walls?.length && <details>
+                          <summary>Wall roughness</summary>
+                          {result.foam.rough_walls.map(wall => (
+                            <div key={wall.boundary}>
+                              <h4>{wall.label || 'Wall'} · Boundary {wall.boundary}</h4>
+                              <PropertyFacts rows={[
+                                ['Sand-grain height', format(wall.height_m * 1e6) + ' µm'],
+                                ['Roughness constant', format(wall.constant)],
+                              ]} />
+                            </div>
+                          ))}
+                        </details>}
 
                         {series && <p>Native cell statistics for the final saved time.</p>}
                         <p>Maximum cell speed {result.foam.max_speed_m_s.toPrecision(7)} m/s</p>

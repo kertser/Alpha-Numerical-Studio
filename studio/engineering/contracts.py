@@ -641,7 +641,7 @@ class Assignment(Record):
                      "geometric", "reverse_geometric", "normal_speed", "flux_speed", "mean_speed", "moving_avg_bv", "moving_avg_primary", "moving_pulse_primary", "moving_primary", "avg_primary", "avg_linear", "avg_bv", "avg_lim", "avg_tafel_a", "avg_tafel_c", "bv_conc", "expr", "electrolyte", "activation", "stack", "mirror", "diffuse", "absorber", "coating", "absolute", "incident", "escaped", "entered",
                      "forward", "backward", "net",
                      "exitance", "collimated", "Lambertian", "isotropic", "background", "domain_override", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
-                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "conjugate", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip",
+                     "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "conjugate", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip", "rough",
                      "traction", "force", "total", "pressure", "convective", "general", "conversion",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None

@@ -637,6 +637,10 @@ class FoamStudy:
                                 **({"pressure_correctors": P.pressure_correctors, "outer_correctors": P.outer_correctors}
                                    if P.transient else {"relaxation": self.inst.dialect.steady_relaxation(P)})}}
         runtime = getattr(self, "runtime", {})
+        rough_walls = [dict(boundary=b, label=P.labels.get(b), height_m=float(values["Ks"]), constant=float(values["Cs"]))
+                       for b, (_, values) in sorted(P.bcs.items()) if "Ks" in values]
+        if rough_walls:
+            meta["foam"]["rough_walls"] = rough_walls
         if P.tank:
             meta["foam"]["tank"] = asdict(P.tank)
         meta["computational_environment"] = environment(

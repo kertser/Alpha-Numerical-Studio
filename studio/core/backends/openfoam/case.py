@@ -326,6 +326,8 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
             P.bcs[b], P.patch_types[b] = ("inlet_normal", {}), "patch"
         else:
             P.bcs[b], P.patch_types[b] = _bc(f, ex, pid)
+            if "Ks" in P.bcs[b][1] and not P.turbulence:
+                _fail(f"{f.label}: select a RANS closure for sand-grain roughness.")
     for b in exterior - set(per):
         P.bcs[b], P.patch_types[b] = (("wall", {}), "wall") if pid == "spf" else (("zero", {}), "patch")
 
@@ -399,7 +401,14 @@ def _bc(f: Node, ex: _Expr, pid: str):
     """(kind, expressions) and the patch type of one boundary feature."""
     lab = f.label
     if f.kind == "spf.wall":
-        return (("wall", {}) if f.get("cond", "noslip") == "noslip" else ("slip", {})), "wall"
+        condition = f.get("cond", "noslip")
+        if condition == "rough":
+            height = ex.const(f.get("Ks"), f"{lab}: sand-grain roughness height")
+            roughness_constant = ex.const(f.get("Cs"), f"{lab}: roughness constant")
+            if not np.isfinite(height) or height < 0 or not .5 <= roughness_constant <= 1:
+                _fail(f"{lab}: use a nonnegative roughness height and a constant between 0.5 and 1.0.")
+            return ("wall", dict(Ks=dicts.fmt(height), Cs=dicts.fmt(roughness_constant))), "wall"
+        return (("wall", {}) if condition == "noslip" else ("slip", {})), "wall"
     if f.kind == "spf.inlet":
         if f.get("type", "velocity") == "pressure":
             return ("pressure", {"p": ex.text(f.get("p0", "0"), f"{lab}: pressure")}), "patch"
@@ -741,7 +750,13 @@ def _turb_bc(specs: dict, ref: dict, field: str) -> str:
         if kind == "symmetry":
             body += _entry(f"bnd{b}", "type symmetryPlane;")
         elif kind == "wall":
-            body += _entry(f"bnd{b}", f"type {wall};\nvalue uniform {dicts.fmt(0.0 if field == 'nut' else v0)};")
+            values = s["values"]
+            if field == "nut" and "Ks" in values:
+                body += _entry(f"bnd{b}", "type nutkRoughWallFunction;\n"
+                               f"Ks {dicts.field_value(values['Ks'], nf)};\n"
+                               f"Cs {dicts.field_value(values['Cs'], nf)};\nvalue uniform 0;")
+            else:
+                body += _entry(f"bnd{b}", f"type {wall};\nvalue uniform {dicts.fmt(0.0 if field == 'nut' else v0)};")
         elif field == "nut":
             value = dicts.field_value(ref[b][field], nf) if b in ref and kind in ("inlet_normal", "inlet_field") else "uniform " + dicts.fmt(v0)
             body += _entry(f"bnd{b}", f"type calculated;\nvalue {value};")

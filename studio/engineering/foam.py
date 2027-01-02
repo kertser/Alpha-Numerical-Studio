@@ -142,6 +142,8 @@ def issues(model, scope):
         yield "Use a single stationary or time-dependent flow step."
         return
     ras = turbulence_settings(ph, study)
+    if not ras and any(n.kind == "spf.wall" and n.enabled and n.get("cond") == "rough" for n in ph.children):
+        yield "Select a RANS closure for sand-grain wall roughness."
     if tank := free_surface(study):
         if steps != ["study.time"] or study_version(study) != "14" or ras:
             yield "Select time-dependent laminar flow on Foundation 14 for a free surface."
