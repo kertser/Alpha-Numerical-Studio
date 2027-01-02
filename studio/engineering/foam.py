@@ -121,7 +121,8 @@ def turbulence_settings(physics, study=None):
 
 
 def requires_foundation14(dimension, ras):
-    return bool(ras and (dimension == "3D" or ras["closure"] in ("rng_k_epsilon", "realizable_k_epsilon")))
+    return bool(ras and (dimension == "3D" or ras["closure"] in (
+        "rng_k_epsilon", "realizable_k_epsilon", "spalart_allmaras")))
 
 
 def default_version(dimension, ras):
@@ -142,8 +143,11 @@ def issues(model, scope):
         yield "Use a single stationary or time-dependent flow step."
         return
     ras = turbulence_settings(ph, study)
-    if not ras and any(n.kind == "spf.wall" and n.enabled and n.get("cond") == "rough" for n in ph.children):
-        yield "Select a RANS closure for sand-grain wall roughness."
+    if any(n.kind == "spf.wall" and n.enabled and n.get("cond") == "rough" for n in ph.children):
+        if not ras:
+            yield "Select a RANS closure for sand-grain wall roughness."
+        elif ras["closure"] == "spalart_allmaras":
+            yield "Use a smooth no-slip wall for Spalart–Allmaras."
     if tank := free_surface(study):
         if steps != ["study.time"] or study_version(study) != "14" or ras:
             yield "Select time-dependent laminar flow on Foundation 14 for a free surface."
@@ -173,7 +177,8 @@ def issues(model, scope):
             yield "Remove particle tracing and parameter sweeps before solving the free-surface tank."
     if requires_foundation14(dimension, ras) and study_version(study) != "14":
         yield "Select OpenFOAM Foundation 14 for this turbulence model and dimension."
-    if dimension == "3D" and ras and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic":
+    if (dimension == "3D" and ras and ras["closure"] != "spalart_allmaras"
+            and ras.get("length_m") is None and ras.get("length_rule") != "hydraulic"):
         yield "Enter the turbulence length in Single-Phase Flow."
     if (dimension == "2D" or tank) and any(n.enabled and (n.kind == "mesh.distribution" or n.get("scope") in ("domain", "boundary"))
            for n in model.component.child("mesh").children):
@@ -198,7 +203,8 @@ def prepare(root, model, state, fds):
     ras = turbulence_settings(model.component.child("physics.spf"), study)
     if ras:
         model.component.child("physics.spf").props.update(
-            turbulence_model=ras["closure"], turb_intensity=str(ras["intensity"]),
+            turbulence_model=ras["closure"], turb_intensity=str(ras.get("intensity", .05)),
+            sa_ratio=str(ras.get("modified_viscosity_ratio") or 3.),
             turb_length_rule=ras.get("length_rule", "legacy"),
             turb_length="" if ras.get("length_m") is None else str(ras["length_m"])+"[m]")
     grid = options.get("distribution")
@@ -307,8 +313,7 @@ def native_cell_fields(output, count, density, turbulence, *, final=False):
     require(all(np.isfinite(values).all() for values in (velocity, pressure, static_pressure)), "invalid-foam-fields")
     data = dict(velocity_m_s=velocity, kinematic_pressure_m2_s2=pressure, pressure_Pa=static_pressure)
     if turbulence != "laminar":
-        dissipation = RANS_MODELS[turbulence][1]
-        for field in ("k", "nut", dissipation):
+        for field in (*RANS_MODELS[turbulence][1], "nut"):
             filename = output / field
             if not final and not filename.is_file():
                 continue

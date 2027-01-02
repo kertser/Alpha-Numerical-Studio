@@ -19,6 +19,7 @@ SCALARS = {
     "p_kinematic": ("kinematic_pressure_m2_s2", "m^2/s^2", "Kinematic pressure"),
     "k": ("k_m2_s2", "m^2/s^2", "Turbulent kinetic energy"),
     "nut": ("nut_m2_s", "m^2/s", "Turbulent kinematic viscosity"),
+    "nuTilda": ("nu_tilda_m2_s", "m^2/s", "Modified turbulent kinematic viscosity"),
     "epsilon": ("epsilon_m2_s3", "m^2/s^3", "Turbulent dissipation"),
     "omega": ("omega_per_s", "1/s", "Specific turbulent dissipation"),
 }

@@ -349,9 +349,11 @@ type ResolvedInlet = {
   hydraulic_diameter_m: number | null
   opening_patches?: number
   viscosity_ratio?: number
+  modified_viscosity_ratio?: number
   molecular_nu_m2_s?: number
   speed_m_s?: [number, number] | null
-  values: { k: [number, number]; epsilon: [number, number]; omega: [number, number]; nut: [number, number] }
+  values: { k?: [number, number]; epsilon?: [number, number]; omega?: [number, number];
+    nuTilda?: [number, number]; nut: [number, number] }
 }
 type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
 type PlasticState = { cells: number; checksum: string; minimum: number; maximum: number }
@@ -3903,6 +3905,9 @@ export function Science({
                         {result.foam.closure && (
                           <p>{foamClosureLabels[result.foam.closure]}</p>
                         )}
+                        {result.foam.closure === 'spalart_allmaras' && <small>
+                          OpenFOAM evaluates the viscosity damping factor from the preceding turbulence iterate.
+                        </small>}
                         {Object.entries(result.foam.turbulence || {}).map(([key, limits]) => (
                           <p key={key}>
                             {
@@ -3910,6 +3915,7 @@ export function Science({
                                 {
                                   k_m2_s2: 'Kinetic energy (m²/s²)',
                                   nut_m2_s: 'Turbulent viscosity (m²/s)',
+                                  nu_tilda_m2_s: 'Modified turbulent kinematic viscosity (m²/s)',
                                   epsilon_m2_s3: 'Dissipation (m²/s³)',
                                   omega_per_s: 'Specific dissipation (1/s)',
                                 } as Record<string, string>
@@ -4546,16 +4552,20 @@ function ResolvedInlets({ entries, format }: { entries?: ResolvedInlet[]; format
             ['Intensity', entry.intensity == null ? '' : format(100 * entry.intensity) + '%'],
             ['Speed', entry.speed_m_s ? range(entry.speed_m_s) + ' m/s' : ''],
             ['Viscosity ratio', entry.viscosity_ratio == null ? '' : format(entry.viscosity_ratio)],
+            ['Modified viscosity ratio (ν̃/ν)', entry.modified_viscosity_ratio == null ? '' : format(entry.modified_viscosity_ratio)],
             ['Molecular ν', entry.molecular_nu_m2_s == null ? '' : format(entry.molecular_nu_m2_s) + ' m²/s'],
-            ['k (m²/s²)', range(entry.values.k)],
-            ['ε (m²/s³)', range(entry.values.epsilon)],
-            ['ω (1/s)', range(entry.values.omega)],
+            ['k (m²/s²)', entry.values.k ? range(entry.values.k) : ''],
+            ['ε (m²/s³)', entry.values.epsilon ? range(entry.values.epsilon) : ''],
+            ['ω (1/s)', entry.values.omega ? range(entry.values.omega) : ''],
+            ['ν̃ (m²/s)', entry.values.nuTilda ? range(entry.values.nuTilda) : ''],
             ['Initial νₜ (m²/s)', range(entry.values.nut)],
           ]} />
           {entry.intensity != null && <small>k = 1.5(UI)² with a numerical floor of 10⁻¹² m²/s².{' '}
             {entry.viscosity_ratio == null ? 'ε = Cμ¾ k³ᐟ²/L.' : 'νₜ = (νₜ/ν)ν and ω = k/νₜ.'}</small>}
-          <p className="muted">ε = Cμ k ω, Cμ = 0.09.
-            {entry.viscosity_ratio == null && ' Initial νₜ = k/ω.'}</p>
+          {entry.values.nuTilda
+            ? <p className="muted">νₜ = ν̃ χ³/(χ³ + 7.1³), where χ = ν̃/ν.</p>
+            : <p className="muted">ε = Cμ k ω, Cμ = 0.09.
+                {entry.viscosity_ratio == null && ' Initial νₜ = k/ω.'}</p>}
         </section>
       ))}
     </details>
@@ -4986,6 +4996,7 @@ function nativeFlowFields(result: Job['result'], frame: number): NativeCatalogue
   const turbulence = foam.turbulence ?? {}
   if (turbulence.k_m2_s2) cells.push(['k', 'Turbulent kinetic energy', 'm^2/s^2'])
   if (turbulence.nut_m2_s) cells.push(['nut', 'Turbulent kinematic viscosity', 'm^2/s'])
+  if (turbulence.nu_tilda_m2_s) cells.push(['nuTilda', 'Modified turbulent kinematic viscosity', 'm^2/s'])
   if (turbulence.epsilon_m2_s3) cells.push(['epsilon', 'Turbulent dissipation', 'm^2/s^3'])
   if (turbulence.omega_per_s) cells.push(['omega', 'Specific turbulent dissipation', '1/s'])
   const fields: NativeCatalogueField[] = foam.cell_hash ? cells.map(([symbol, label, unit]) => ({

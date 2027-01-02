@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from . import dicts
 
 RANS_MODELS = {
-    "k_epsilon": ("kEpsilon", "epsilon"),
-    "k_omega_sst": ("kOmegaSST", "omega"),
-    "rng_k_epsilon": ("RNGkEpsilon", "epsilon"),
-    "realizable_k_epsilon": ("realizableKE", "epsilon"),
+    "k_epsilon": ("kEpsilon", ("k", "epsilon")),
+    "k_omega_sst": ("kOmegaSST", ("k", "omega")),
+    "rng_k_epsilon": ("RNGkEpsilon", ("k", "epsilon")),
+    "realizable_k_epsilon": ("realizableKE", ("k", "epsilon")),
+    "spalart_allmaras": ("SpalartAllmaras", ("nuTilda",)),
 }
 
 

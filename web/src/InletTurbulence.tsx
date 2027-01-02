@@ -36,6 +36,8 @@ export function inletInput(draft: InletDraft, pressure: boolean): InletTurbulenc
       throw new Error(`${name} must be greater than zero and at most ${max}.`)
     return value
   }
+  if (method === 'modified_viscosity_ratio')
+    return { method, viscosity_ratio: positive(draft.viscosityRatio, 'Modified viscosity ratio', 1000) }
   if (method === 'intensity')
     return {
       method,
@@ -75,25 +77,38 @@ export function InletTurbulenceEditor({
   pressure: boolean
   onChange: (value: InletDraft) => void
 }) {
-  const alpha = Number((100 * defaults.intensity).toPrecision(5)) + '%'
+  const alpha = Number((100 * (defaults.intensity ?? .05)).toPrecision(5)) + '%'
+  const modified = defaults.closure === 'spalart_allmaras'
+  const mismatch = draft.method !== 'inherit' && modified !== (draft.method === 'modified_viscosity_ratio')
   const needsSpeed = draft.method === 'intensity' || draft.method === 'viscosity_ratio'
   return (
     <details className="engineering-form" open={draft.method !== 'inherit' || undefined}>
       <summary>Inlet turbulence</summary>
       <EngineeringField label="Specification">
         <select
+          id="input-inlet-turbulence-specification"
           aria-label="Turbulence specification"
           value={draft.method}
           onChange={(event) => onChange({ ...draft, method: event.target.value as Method })}
         >
           <option value="inherit">Inherit physics defaults</option>
-          <option value="intensity">Intensity and length</option>
-          <option value="viscosity_ratio">Intensity and viscosity ratio</option>
-          <option value="k_epsilon">Prescribed k and ε</option>
-          <option value="k_omega">Prescribed k and ω</option>
+          {mismatch && <option value={draft.method} disabled>Update specification for this closure</option>}
+          {modified ? <option value="modified_viscosity_ratio">Modified viscosity ratio (ν̃/ν)</option> : <>
+            <option value="intensity">Intensity and length</option>
+            <option value="viscosity_ratio">Intensity and viscosity ratio</option>
+            <option value="k_epsilon">Prescribed k and ε</option>
+            <option value="k_omega">Prescribed k and ω</option>
+          </>}
         </select>
       </EngineeringField>
-      {draft.method === 'inherit' && (
+      {modified && draft.method === 'inherit' && <p>Inherited ν̃/ν = {defaults.modified_viscosity_ratio ?? 3}.</p>}
+      {modified && draft.method === 'modified_viscosity_ratio' && (
+        <EngineeringField label="Modified viscosity ratio (ν̃/ν)">
+          <input inputMode="decimal" required value={draft.viscosityRatio}
+            onChange={(event) => onChange({ ...draft, viscosityRatio: event.target.value })} />
+        </EngineeringField>
+      )}
+      {!modified && draft.method === 'inherit' && (
         <p>
           {alpha} intensity ·{' '}
           {defaults.length_m != null
@@ -103,10 +118,10 @@ export function InletTurbulenceEditor({
               : 'Original project length estimate'}
         </p>
       )}
-      {draft.method === 'inherit' && pressure && defaults.length_rule === 'hydraulic' && (
+      {!modified && draft.method === 'inherit' && pressure && defaults.length_rule === 'hydraulic' && (
         <p>Specify a reference speed or direct turbulence quantities for this pressure inlet.</p>
       )}
-      {needsSpeed && (
+      {!mismatch && needsSpeed && (
         <>
           <EngineeringField label="Intensity (%)" hint={`Inherited nominal intensity ${alpha}.`}>
             <input
@@ -167,7 +182,7 @@ export function InletTurbulenceEditor({
           )}
         </>
       )}
-      {(draft.method === 'k_epsilon' || draft.method === 'k_omega') && (
+      {!mismatch && (draft.method === 'k_epsilon' || draft.method === 'k_omega') && (
         <>
           <EngineeringField label="k (m²/s²)">
             <input

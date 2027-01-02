@@ -126,7 +126,10 @@ def fatal_message(rs: FoamRunState) -> str:
 
 def expected_equations(P: FoamPlan) -> list[str]:
     """The equations the solver of this case must report a solve for."""
-    return list(EXPECTED_EQUATIONS.get(getattr(P, "app", ""), ()))
+    equations = list(EXPECTED_EQUATIONS.get(getattr(P, "app", ""), ()))
+    if getattr(P, "turbulence", None) == "spalart_allmaras":
+        equations.append("nuTilda")
+    return equations
 
 
 def missing_equations(rs: FoamRunState, P: FoamPlan) -> list[str]:
@@ -140,7 +143,7 @@ def missing_equations(rs: FoamRunState, P: FoamPlan) -> list[str]:
         elif name == "p":
             seen = any(f in ("p", "pFinal") for f in fields)
         else:
-            seen = name in fields
+            seen = name in fields or name+"Final" in fields
         if not seen:
             missing.append(name)
     return missing

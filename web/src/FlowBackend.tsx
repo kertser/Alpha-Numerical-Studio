@@ -30,10 +30,11 @@ export const foamClosureLabels = {
   k_omega_sst: 'RANS k–ω SST',
   rng_k_epsilon: 'RANS RNG k–ε',
   realizable_k_epsilon: 'RANS realizable k–ε',
+  spalart_allmaras: 'RANS Spalart–Allmaras',
 } satisfies Record<Closure, string>
 
 const originalClosures: Closure[] = ['k_epsilon', 'k_omega_sst']
-const foundation14Closures: Closure[] = [...originalClosures, 'rng_k_epsilon', 'realizable_k_epsilon']
+const foundation14Closures: Closure[] = [...originalClosures, 'rng_k_epsilon', 'realizable_k_epsilon', 'spalart_allmaras']
 
 export function flowDetails(formulation: ConfigureFlow['formulation'], closure: Closure, planar: boolean, axial = false) {
   if (axial) return {
@@ -57,13 +58,12 @@ export function flowDetails(formulation: ConfigureFlow['formulation'], closure: 
       }
     case 'rans':
       return {
-        description:
-          'Incompressible turbulent flow using ' +
-          foamClosureLabels[closure] +
-          '. Configure turbulence at each inlet.',
+        description: closure === 'spalart_allmaras'
+          ? 'One-equation RANS with wall-resolved modified viscosity. Set ν̃/ν at the inlet and resolve the viscous sublayer.'
+          : 'Incompressible turbulent flow using ' + foamClosureLabels[closure] + '. Configure turbulence at each inlet.',
         studies: 'Stationary, time dependent',
         backend:
-          !planar || ['rng_k_epsilon', 'realizable_k_epsilon'].includes(closure)
+          !planar || !originalClosures.includes(closure)
             ? 'OpenFOAM Foundation 14'
             : 'OpenFOAM Foundation 13 or 14',
       }
@@ -118,18 +118,18 @@ export function FlowFormulation({
         event.preventDefault()
         if (locked || (formulation === 'rans' && !ransAvailable)) return
         const data = new FormData(event.currentTarget)
+        const inletDefaults: FoamSettings['turbulence'] = closure === 'spalart_allmaras'
+          ? { closure, modified_viscosity_ratio: formId ? 3 : Number(data.get('saRatio')) }
+          : {
+              closure,
+              intensity: formId ? .05 : Number(data.get('intensity')) / 100,
+              length_m: !formId && data.get('length') ? Number(data.get('length')) : null,
+              length_rule: data.get('rule') === 'legacy' ? 'legacy' : 'hydraulic',
+            }
         void commit({
           op: 'configure-flow',
           formulation,
-          turbulence:
-            formulation === 'rans'
-              ? {
-                  closure,
-                  intensity: formId ? 0.05 : Number(data.get('intensity')) / 100,
-                  length_m: !formId && data.get('length') ? Number(data.get('length')) : null,
-                  length_rule: data.get('rule') === 'legacy' ? 'legacy' : 'hydraulic',
-                }
-              : null,
+          turbulence: formulation === 'rans' ? inletDefaults : null,
         })
       }}
     >
@@ -161,7 +161,7 @@ export function FlowFormulation({
         {formulation === 'rans' && (
           <EngineeringField
             label="Turbulence model"
-            hint={!canUse14 ? 'RNG and realizable k–ε require Foundation 14.' : undefined}
+            hint={!canUse14 ? 'RNG k–ε, realizable k–ε and Spalart–Allmaras require Foundation 14.' : undefined}
           >
             <select
               aria-label="Turbulence model"
@@ -188,7 +188,13 @@ export function FlowFormulation({
         {!formId && (
           <>
             <p>{details.description}</p>
-            {formulation === 'rans' && (
+            {formulation === 'rans' && closure === 'spalart_allmaras' && (
+              <EngineeringField label="Inherited modified viscosity ratio (ν̃/ν)">
+                <input name="saRatio" type="number" min="1e-10" max="1000" step="any" required
+                  defaultValue={turbulence?.modified_viscosity_ratio ?? 3} />
+              </EngineeringField>
+            )}
+            {formulation === 'rans' && closure !== 'spalart_allmaras' && (
               <details className="engineering-form">
                 <summary>Inherited inlet defaults</summary>
                 <EngineeringField label="Intensity (%)">
@@ -450,7 +456,8 @@ export function FlowSettings({
                 defaultValue={initial('ny', grid?.ny ?? '')}
               />
             </EngineeringField>
-            <EngineeringField label="Y expansion ratio">
+            <EngineeringField label="Y expansion ratio"
+              hint="Size of the centreline cell divided by the size of the wall-adjacent cell.">
               <input
                 type="number"
                 name="ratio"

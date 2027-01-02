@@ -305,10 +305,11 @@ export type Also =
   | null;
 export type Formulation = "laminar" | "stokes" | "k_epsilon" | "rans";
 export type Op30 = "configure-flow";
-export type Closure = "k_epsilon" | "k_omega_sst" | "rng_k_epsilon" | "realizable_k_epsilon";
+export type Closure = "k_epsilon" | "k_omega_sst" | "rng_k_epsilon" | "realizable_k_epsilon" | "spalart_allmaras";
 export type Intensity = number;
 export type LengthM = number | null;
 export type LengthRule = "legacy" | "hydraulic";
+export type ModifiedViscosityRatio = number | null;
 export type Kind1 =
   | "ht"
   | "ec"
@@ -403,7 +404,7 @@ export type Intensity1 = number | null;
 export type K1 = number | null;
 export type LengthM1 = number | null;
 export type LengthSource = "inherit" | "hydraulic" | "manual";
-export type Method1 = "intensity" | "viscosity_ratio" | "k_epsilon" | "k_omega";
+export type Method1 = "intensity" | "viscosity_ratio" | "k_epsilon" | "k_omega" | "modified_viscosity_ratio";
 export type SpeedMS = number | null;
 export type ViscosityRatio = number | null;
 export type Kind2 =
@@ -2065,9 +2066,10 @@ export interface ConfigureFlow {
 }
 export interface FoamTurbulence {
   closure: Closure;
-  intensity: Intensity;
+  intensity?: Intensity;
   length_m?: LengthM;
   length_rule?: LengthRule;
+  modified_viscosity_ratio?: ModifiedViscosityRatio;
 }
 export interface Assignment {
   acoustic_impedance?: AcousticImpedanceTable | null;

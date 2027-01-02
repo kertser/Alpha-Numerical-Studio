@@ -564,6 +564,147 @@ def test_rans(tmp_path, version, closure):
         assert Author(service).science()["foam"]["distribution"] == grid
 
 
+def test_foundation_spalart_allmaras_channel(tmp_path):
+    from tests import test_openfoam_turbulence as control
+    from studio.engineering import foam
+
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    path = tmp_path/"spalart-allmaras-channel"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="800[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], library="Water, liquid")
+        water = a.science()["materials"]["Water, liquid"]
+        nu = float(water["mu"])/float(water["rho"])
+        speed = control.RE_B*nu/control.H
+        a.edit("configure-flow", formulation="rans",
+               turbulence=dict(closure="spalart_allmaras", modified_viscosity_ratio=3.))
+        a.edit("assign", build=a.shape["build"], kind="spf.inlet", numbers=[1], fields=dict(U0=f"{speed}[m/s]"),
+               inlet_turbulence=dict(method="modified_viscosity_ratio", viscosity_ratio=4.))
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        settings = dict(study=view["study"], backend="openfoam",
+                        distribution=dict(nx=160, ny=60, expansion_y=100.),
+                        numerics=dict(iterations=1800, residual_tolerance=1e-7, relaxation=.7))
+        with pytest.raises(Error, match="turbulence-model-requires-foundation-14"):
+            a.edit("flow-backend", version="13", **settings)
+        a.edit("flow-backend", version="14", **settings)
+        job = run_job(a, "solve-foam", study=view["study"])
+        qualify_spalart_allmaras_channel(a, job, nu, path/job["attempt"]/"std1"/"sol_0_0")
+
+
+def qualify_spalart_allmaras_channel(a, job, nu, folder):
+    from tests import test_openfoam_turbulence as control
+    from studio.core.backends.openfoam import dicts
+    from studio.core.backends.openfoam.convert import _read_field
+    from studio.core.backends.openfoam.polymesh import PolyMesh
+    from studio.engineering import foam
+
+    result = job["result"]
+    report = result["foam"]
+    assert result["convergence"] == "converged" and report["closure"] == "spalart_allmaras"
+    assert set(report["turbulence"]) == {"nu_tilda_m2_s", "nut_m2_s"}
+    inlet, = report["resolved_turbulence"]
+    assert inlet["modified_viscosity_ratio"] == 4.
+    assert inlet["values"]["nuTilda"] == pytest.approx([4*nu]*2)
+    measured = control.measure_channel(foam.installation("14")[0], str(folder), "spalart_allmaras", nu)
+    assert "Selecting RAS turbulence model SpalartAllmaras" in measured["log"]
+    assert "Solving for nuTilda," in measured["log"]
+    assert measured["re_b"] == pytest.approx(control.RE_B, rel=1e-3)
+    assert measured["cf_wss"] == pytest.approx(measured["cf_dp"], rel=.05)
+    assert measured["cf_wss"] == pytest.approx(control._dean(measured["re_b"]), rel=control.DEAN_BAND)
+    u_plus, _, y_plus = measured["u_plus"]
+    assert 0 < y_plus < 1.
+    assert u_plus == pytest.approx(y_plus, rel=.05)
+
+    case = folder/"foam"
+    native_time = case/report["time_directory"]
+    mesh = PolyMesh(case)
+    modified = _read_field(str(native_time/"nuTilda"), 1, mesh.n_cells)
+    eddy = _read_field(str(native_time/"nut"), 1, mesh.n_cells)
+    chi = modified/nu
+    # Foundation evaluates the damping factor before solving the last transport iterate.
+    np.testing.assert_allclose(eddy, modified*chi**3/(chi**3+7.1**3), rtol=2e-6, atol=1e-17)
+    patches = {name: (kind, values) for name, kind, values in dicts.scalar_patches(native_time/"nuTilda")}
+    assert patches["bnd1"][0] == "fixedValue"
+    np.testing.assert_allclose(patches["bnd1"][1], 4*nu, rtol=1e-12)
+    for label in ("bnd2", "bnd3"):
+        assert patches[label][0] == "fixedValue"
+        assert np.all(patches[label][1] == 0.)
+    source = {key: result["source"][key] for key in ("run", "revision", "artifact")}
+    analysis = a.call("evaluate-analysis", spec=dict(kind="cells", source=source, expressions=["nuTilda", "nut"]))
+    cells = analysis["cells"]
+    assert cells["cell_hash"] == report["cell_hash"]
+    for row, native in zip(cells["rows"], (modified, eddy), strict=True):
+        assert row["minimum"]["value"] == pytest.approx(native.min())
+        assert row["maximum"]["value"] == pytest.approx(native.max())
+        assert row["unit"] == "m^2/s"
+
+
+def test_foundation_spalart_allmaras_startup(tmp_path):
+    from studio.core.backends.openfoam.convert import _read_field
+    from studio.engineering import foam
+
+    if "14" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 14 is not installed")
+    path = tmp_path/"spalart-allmaras-startup"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.interface("spf")
+        a.insert("rectangle", w="100[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("time")
+        a.assign("material", [1], library="Water, liquid")
+        water = a.science()["materials"]["Water, liquid"]
+        nu = float(water["mu"])/float(water["rho"])
+        a.assign("spf.inlet", [1], U0="0.5[m/s]")
+        a.assign("spf.outlet", [4], p0="0[Pa]")
+        study = a.science()["study"]
+        a.edit("flow-backend", study=study, backend="openfoam", version="14",
+               distribution=dict(nx=40, ny=32, expansion_y=40.),
+               numerics=dict(linear_tolerance=1e-10, pressure_correctors=3, outer_correctors=2))
+        a.edit("configure-flow", formulation="rans",
+               turbulence=dict(closure="spalart_allmaras", modified_viscosity_ratio=5.))
+        a.edit("configure-time", study=study, interval="2[ms]", outputs=3, substeps=1, bdf="1")
+        assert not a.science()["diagnostics"]
+        job = run_job(a, "solve-foam", study=study)
+        result = job["result"]
+        report = result["foam"]
+        assert report["iterations"] == 3 and report["closure"] == "spalart_allmaras"
+        inlet, = report["resolved_turbulence"]
+        assert inlet["basis"] == "Inherited modified viscosity ratio" and inlet["modified_viscosity_ratio"] == 5.
+        assert [frame["time_s"] for frame in report["cell_frames"]] == [.002, .004, .006]
+        assert len({frame["cell_hash"] for frame in report["cell_frames"]}) == 3
+        source = {key: result["source"][key] for key in ("run", "revision", "artifact")}
+        native = path/job["attempt"]/"std1"/"sol_0_0"/"foam"
+        previous = _read_field(str(native/"0"/"nuTilda"), 1, report["cells"])
+        means = []
+        for frame in report["cell_frames"]:
+            case = native/frame["time_directory"]
+            modified = _read_field(str(case/"nuTilda"), 1, report["cells"])
+            eddy = _read_field(str(case/"nut"), 1, report["cells"])
+            chi = previous/nu
+            np.testing.assert_allclose(eddy, modified*chi**3/(chi**3+7.1**3), rtol=1e-12, atol=1e-17)
+            previous = modified
+            analysis = a.call("evaluate-analysis", spec=dict(kind="cells", source=source,
+                              expressions=["nuTilda"], frame=frame["frame"]))["cells"]
+            assert analysis["cell_hash"] == frame["cell_hash"]
+            value, = analysis["rows"]
+            assert value["maximum"]["value"] == pytest.approx(modified.max())
+            means.append(value["weighted_mean"])
+        assert len(set(means)) == 3
+        flow = a.call("evaluate-analysis", spec=dict(kind="foam-flow", source=source, quantity="flow", boundaries=[1, 4]))
+        assert [row["value"] for row in flow["samples"]] == pytest.approx([0.]*3, abs=2e-8)
+        print("Spalart–Allmaras startup", job["run"], means, flush=True)
+
+
 @pytest.mark.parametrize("version", ["13", "14"])
 def test_foundation_rough_wall(tmp_path, version):
     from tests import test_openfoam_turbulence as control

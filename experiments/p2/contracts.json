@@ -5322,7 +5322,8 @@
             "k_epsilon",
             "k_omega_sst",
             "rng_k_epsilon",
-            "realizable_k_epsilon"
+            "realizable_k_epsilon",
+            "spalart_allmaras"
           ],
           "title": "Closure",
           "type": "string"
@@ -5336,6 +5337,7 @@
               "type": "number"
             }
           ],
+          "default": 0.05,
           "gt": 0,
           "le": 1,
           "title": "Intensity"
@@ -5369,11 +5371,31 @@
           ],
           "title": "Length Rule",
           "type": "string"
+        },
+        "modified_viscosity_ratio": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "gt": 0,
+              "le": 1000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modified Viscosity Ratio"
         }
       },
       "required": [
-        "closure",
-        "intensity"
+        "closure"
       ],
       "title": "FoamTurbulence",
       "type": "object"
@@ -5983,7 +6005,8 @@
             "intensity",
             "viscosity_ratio",
             "k_epsilon",
-            "k_omega"
+            "k_omega",
+            "modified_viscosity_ratio"
           ],
           "title": "Method",
           "type": "string"

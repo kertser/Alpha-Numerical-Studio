@@ -131,6 +131,7 @@ class FoamPlan:
     turb_intensity: float = 0.05              # RANS inlet turbulence intensity I (fraction of the inflow speed)
     turb_length: float | None = None          # Inherited RANS turbulence length in metres.
     turb_length_rule: str = "legacy"
+    sa_ratio: float = 3.0                     # Modified viscosity divided by molecular viscosity
     inlet_turbulence: dict = field(default_factory=dict)
     resolved_turbulence: list = field(default_factory=list)
     nproc: int = 1                            # >1 => run in parallel (decomposePar / mpirun / reconstructPar)
@@ -155,8 +156,8 @@ class FoamPlan:
     tank: vof.Tank | None = None
 
     @property
-    def dissipation_field(self):
-        return RANS_MODELS[self.turbulence][1] if self.turbulence else None
+    def turbulence_variables(self):
+        return RANS_MODELS[self.turbulence][1] if self.turbulence else ()
 
     @property
     def DT(self) -> float:
@@ -227,7 +228,11 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
     if closure not in (None, "laminar") and closure not in RANS_MODELS:
         _fail(f"{ph.label}: unknown turbulence model '{closure}'.")
     P.turbulence = None if closure == "laminar" else closure
-    if P.turbulence:
+    if P.turbulence == "spalart_allmaras":
+        P.sa_ratio = ex.const(ph.get("sa_ratio", "3"), f"{ph.label}: modified viscosity ratio")
+        if not 0 < P.sa_ratio <= 1000:
+            _fail(f"{ph.label}: the modified viscosity ratio must be greater than zero and at most 1000.")
+    elif P.turbulence:
         P.turb_length_rule = ph.get("turb_length_rule", "legacy")
         P.turb_intensity = ex.const(ph.get("turb_intensity", "0.05"), f"{ph.label}: turbulence intensity")
         if not 0 < P.turb_intensity <= 1:
@@ -328,6 +333,8 @@ def plan_case(model: Model, study: Node, step: Node, layout: BlockLayout, overri
             P.bcs[b], P.patch_types[b] = _bc(f, ex, pid)
             if "Ks" in P.bcs[b][1] and not P.turbulence:
                 _fail(f"{f.label}: select a RANS closure for sand-grain roughness.")
+            if "Ks" in P.bcs[b][1] and P.turbulence == "spalart_allmaras":
+                _fail(f"{f.label}: use a smooth no-slip wall for Spalart–Allmaras.")
     for b in exterior - set(per):
         P.bcs[b], P.patch_types[b] = (("wall", {}), "wall") if pid == "spf" else (("zero", {}), "patch")
 
@@ -456,11 +463,10 @@ def _schemes(P: FoamPlan) -> str:
                f"    div(phi,U)      {'bounded ' if not P.transient else ''}Gauss linearUpwind grad(U);\n"
                "    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n")
         if P.turbulence:
-            tkey = P.dissipation_field
             # steady SIMPLE: the bounded form; transient pimpleFoam: no "bounded" (it removes div(phi) from a steady
             # equation, which a transient one does not need) and limitedLinear, as ESI's pimpleFoam RAS tutorials
             # (TJunction) use for the turbulence quantities
-            for q in ("k", tkey):
+            for q in P.turbulence_variables:
                 s = "Gauss limitedLinear 1" if P.transient else f"bounded Gauss linearUpwind grad({q})"
                 div += f"    {f'div(phi,{q})':<15} {s};\n"
     else:
@@ -483,21 +489,14 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
                   "SIMPLE\n{\n    nNonOrthogonalCorrectors 0;\n}\n")
     if P.app == "simpleFoam":
         relax = dialect.steady_relaxation(P)
-        tkey = P.dissipation_field
-        tsol = ""
-        tres = ""
-        trelax = ""
-        if tkey is not None:
-            tsol = (f"    k\n    {{\n        solver          smoothSolver;\n"
-                    f"        smoother        symGaussSeidel;\n"
-                    f"        tolerance       {tol};\n        relTol          0.1;\n        maxIter         {mi};\n    }}\n"
-                    f"    {tkey}\n    {{\n        solver          smoothSolver;\n"
-                    f"        smoother        symGaussSeidel;\n"
-                    f"        tolerance       {tol};\n        relTol          0.1;\n        maxIter         {mi};\n    }}\n")
-            tres = (f"        k               {P.tol:.6g};\n"
-                    f"        {tkey}          {P.tol:.6g};\n")
-            trelax = (f"        k               {relax:g};\n"
-                      f"        {tkey}          {relax:g};\n")
+        tsol = "".join(
+            f"    {name}\n    {{\n        solver          smoothSolver;\n"
+            f"        smoother        symGaussSeidel;\n"
+            f"        tolerance       {tol};\n        relTol          0.1;\n        maxIter         {mi};\n    }}\n"
+            for name in P.turbulence_variables
+        )
+        tres = "".join(f"        {name:<15} {P.tol:.6g};\n" for name in P.turbulence_variables)
+        trelax = "".join(f"        {name:<15} {relax:g};\n" for name in P.turbulence_variables)
         return (dicts.header("dictionary", "fvSolution", "system")
                 + f"solvers\n{{\n    p\n    {{\n        solver          GAMG;\n        smoother        GaussSeidel;\n"
                   f"        tolerance       {tol};\n        relTol          0.01;\n        maxIter         {mi};\n    }}\n"
@@ -511,7 +510,7 @@ def _solution(P: FoamPlan, dialect=OPENCFD) -> str:
                   f"{trelax}        \".*\"            {relax:g};\n"
                   "    }\n}\n")
     # PIMPLE solves every transported field twice (name and nameFinal); the RAS fields need entries as well
-    tnames = ["U"] + (["k", P.dissipation_field] if P.turbulence else [])
+    tnames = ("U", *P.turbulence_variables)
     upat = "(" + "|".join(f"{n}|{n}Final" for n in tnames) + ")"
     return (dicts.header("dictionary", "fvSolution", "system")
             + f"solvers\n{{\n    \"(p|pFinal)\"\n    {{\n        solver          GAMG;\n        smoother        GaussSeidel;\n"
@@ -650,21 +649,41 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
     """Resolve each inlet and seed the domain from the largest inlet k."""
     P.resolved_turbulence.clear()
     vel = {b: s for b, s in specs.items() if s["kind"] in ("inlet_normal", "inlet_field")}
-    pressure = [float(np.mean(s["p"])) for s in specs.values() if "p" in s]
-    pressure_speed = float(np.sqrt(2 * np.ptp(pressure))) if len(pressure) > 1 else 0.
-    uref = max((float(np.linalg.norm(s["U"], axis=1).max()) for s in vel.values()),
-               default=speed_init or pressure_speed)
     inlets = {b: specs[b] for b in sorted(set(vel) | set(P.inlet_turbulence)) if b in specs}
     if not inlets:
         inlets = {b: s for b, s in specs.items() if s["kind"] in _OPEN}
     if not inlets:
-        raise FoamRefusal("RANS initialization requires an inlet or pressure opening with a physical reference scale.")
+        raise FoamRefusal("RANS initialization requires an inlet or pressure opening.")
+    if P.turbulence == "spalart_allmaras":
+        resolved = {}
+        nu = P.mu/P.rho
+        for boundary in inlets:
+            override = P.inlet_turbulence.get(boundary, {})
+            if override and override.get("method") != "modified_viscosity_ratio":
+                raise FoamRefusal(f"{P.labels.get(boundary, boundary)}: select a modified viscosity ratio or inherit physics defaults.")
+            ratio = override.get("viscosity_ratio", P.sa_ratio)
+            modified = ratio*nu
+            nut = modified*ratio**3/(ratio**3+7.1**3)
+            values = dict(nuTilda=np.array([modified]), nut=np.array([nut]))
+            resolved[boundary] = values
+            P.resolved_turbulence.append(dict(boundary=boundary, label=P.labels.get(boundary),
+                                              basis="Prescribed modified viscosity ratio" if override else "Inherited modified viscosity ratio",
+                                              modified_viscosity_ratio=ratio, molecular_nu_m2_s=nu,
+                                              values={name: [float(a[0]), float(a[0])] for name, a in values.items()}))
+        seed = max(resolved.values(), key=lambda values: values["nuTilda"][0])
+        return {**{name: float(a[0]) for name, a in seed.items()}, **resolved}
+    pressure = [float(np.mean(s["p"])) for s in specs.values() if "p" in s]
+    pressure_speed = float(np.sqrt(2 * np.ptp(pressure))) if len(pressure) > 1 else 0.
+    uref = max((float(np.linalg.norm(s["U"], axis=1).max()) for s in vel.values()),
+               default=speed_init or pressure_speed)
     resolved = {}
     for b, spec in inlets.items():
         override = P.inlet_turbulence.get(b, {})
         speed = (np.linalg.norm(spec["U"], axis=1) if b in vel else
                  np.array([override.get("speed_m_s", uref)]))
         method = override.get("method", "intensity")
+        if method == "modified_viscosity_ratio":
+            raise FoamRefusal(f"{P.labels.get(b, b)}: choose a two-equation inlet specification or inherit physics defaults.")
         I = override.get("intensity", P.turb_intensity)
         length_source = override.get("length_source", "inherit")
         length = (None if length_source == "hydraulic" else override.get("length_m", P.turb_length))
@@ -738,12 +757,10 @@ def turbulence_scales(P: FoamPlan, specs: dict, speed_init: float = 0.0) -> dict
 
 
 def _turb_bc(specs: dict, ref: dict, field: str) -> str:
-    """boundaryField of a scalar RAS field (k / epsilon / omega / nut), ESI conventions: kqRWallFunction,
-    epsilonWallFunction and omegaWallFunction on walls with nutkWallFunction for nut; nut `calculated` elsewhere;
-    the inlet values from the intensity and length scale; inletOutlet where a pressure condition lets flow either way."""
+    """Write the transport-variable and eddy-viscosity patch conditions for the selected closure."""
     v0 = ref[field]
     wall = {"k": "kqRWallFunction", "epsilon": "epsilonWallFunction", "omega": "omegaWallFunction",
-            "nut": "nutkWallFunction"}[field]
+            "nuTilda": "fixedValue", "nut": "nutLowReWallFunction" if "nuTilda" in ref else "nutkWallFunction"}[field]
     body = ""
     for b, s in sorted(specs.items()):
         kind, nf = s["kind"], len(s["faces"])
@@ -756,7 +773,8 @@ def _turb_bc(specs: dict, ref: dict, field: str) -> str:
                                f"Ks {dicts.field_value(values['Ks'], nf)};\n"
                                f"Cs {dicts.field_value(values['Cs'], nf)};\nvalue uniform 0;")
             else:
-                body += _entry(f"bnd{b}", f"type {wall};\nvalue uniform {dicts.fmt(0.0 if field == 'nut' else v0)};")
+                value = 0. if field in ("nut", "nuTilda") else v0
+                body += _entry(f"bnd{b}", f"type {wall};\nvalue uniform {dicts.fmt(value)};")
         elif field == "nut":
             value = dicts.field_value(ref[b][field], nf) if b in ref and kind in ("inlet_normal", "inlet_field") else "uniform " + dicts.fmt(v0)
             body += _entry(f"bnd{b}", f"type calculated;\nvalue {value};")
@@ -772,15 +790,13 @@ def _turb_bc(specs: dict, ref: dict, field: str) -> str:
 
 
 def _turbulence_fields(P: FoamPlan, tdir: str, n_cells: int, specs: dict, empty: str, speed_init: float = 0.0) -> None:
-    """0/k, 0/epsilon|omega and 0/nut for a RAS simulation, started from the inlet turbulence state."""
-    sec = P.dissipation_field
-    if sec is None:
-        return
-    dim = "[0 2 -3 0 0 0 0]" if sec == "epsilon" else "[0 0 -1 0 0 0 0]"
+    """Initialize the closure's transported scalars and turbulent kinematic viscosity."""
+    dimensions = {"k": "[0 2 -2 0 0 0 0]", "epsilon": "[0 2 -3 0 0 0 0]", "omega": "[0 0 -1 0 0 0 0]",
+                  "nut": "[0 2 -1 0 0 0 0]", "nuTilda": "[0 2 -1 0 0 0 0]"}
     ref = turbulence_scales(P, specs, speed_init)
-    for name, dims in (("k", "[0 2 -2 0 0 0 0]"), (sec, dim), ("nut", "[0 2 -1 0 0 0 0]")):
+    for name in (*P.turbulence_variables, "nut"):
         text = (dicts.header("volScalarField", name, "0")
-                + f"dimensions      {dims};\n\ninternalField   uniform {dicts.fmt(ref[name])};\n\n"
+                + f"dimensions      {dimensions[name]};\n\ninternalField   uniform {dicts.fmt(ref[name])};\n\n"
                   f"boundaryField\n{{\n{_turb_bc(specs, ref, name)}{empty}}}\n")
         dicts.write(os.path.join(tdir, name), text)
 

@@ -472,9 +472,10 @@ class BlockDistribution(Record):
 
 class FoamTurbulence(Record):
     length_rule: Literal["legacy", "hydraulic"] = "legacy"
-    closure: Literal["k_epsilon", "k_omega_sst", "rng_k_epsilon", "realizable_k_epsilon"]
-    intensity: Annotated[int | float, Field(gt=0, le=1)]
+    closure: Literal["k_epsilon", "k_omega_sst", "rng_k_epsilon", "realizable_k_epsilon", "spalart_allmaras"]
+    intensity: Annotated[int | float, Field(gt=0, le=1)] = .05
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None
+    modified_viscosity_ratio: Annotated[int | float, Field(gt=0, le=1000)] | None = None
 
 
 class FoamNumerics(Record):
@@ -578,7 +579,7 @@ class OpticalCoating(Record):
 
 
 class InletTurbulence(Record):
-    method: Literal["intensity", "viscosity_ratio", "k_epsilon", "k_omega"]
+    method: Literal["intensity", "viscosity_ratio", "k_epsilon", "k_omega", "modified_viscosity_ratio"]
     length_source: Literal["inherit", "hydraulic", "manual"] = "inherit"
     intensity: Annotated[int | float, Field(gt=0, le=1)] | None = None
     length_m: Annotated[int | float, Field(gt=0, le=1e6)] | None = None

@@ -1765,9 +1765,16 @@ def assign(state, model, scope, change, node):
             node.meta.pop("inlet_turbulence", None)
         else:
             study = model.studies()[0] if foam_study(model) else None
-            require(foam.turbulence_settings(comp.child("physics.spf"), study),
-                    "openfoam-rans-required")
-            if override.method in ("intensity", "viscosity_ratio"):
+            turbulence = foam.turbulence_settings(comp.child("physics.spf"), study)
+            require(turbulence, "openfoam-rans-required")
+            spalart = turbulence["closure"] == "spalart_allmaras"
+            require(spalart == (override.method == "modified_viscosity_ratio"), "inlet-turbulence-model-mismatch")
+            if spalart:
+                require(override.viscosity_ratio is not None and override.viscosity_ratio <= 1000
+                        and override.intensity is None and override.k is None and override.dissipation is None
+                        and override.length_m is None and override.speed_m_s is None
+                        and override.length_source == "inherit", "invalid-inlet-turbulence")
+            elif override.method in ("intensity", "viscosity_ratio"):
                 require(override.k is None and override.dissipation is None, "invalid-inlet-turbulence")
                 pressure = node.get("type") == "pressure"
                 require(override.speed_m_s is None or pressure, "pressure-inlet-required")
@@ -2034,7 +2041,9 @@ def configure_flow(model, change):
     if ras:
         require(dimension in ("2D", "3D") and formulations.route(model) == "spf",
                 "openfoam-single-phase-required")
-        require(dimension != "3D" or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
+        spalart = ras["closure"] == "spalart_allmaras"
+        require(spalart or ras.get("modified_viscosity_ratio") is None, "invalid-flow-formulation")
+        require(dimension != "3D" or spalart or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
                 "spatial-turbulence-length-required")
         if study:
             require(study.child("study.stationary") or study.child("study.time"), "flow-study-required")
@@ -2310,12 +2319,15 @@ def apply(state, model, change, lookup):
         if change.backend == "openfoam":
             ras = (change.turbulence.model_dump(exclude_unset=True) if change.turbulence else None) if (
                 "turbulence" in change.model_fields_set) else foam.turbulence_settings(ph, study)
+            require(not ras or ras["closure"] == "spalart_allmaras" or ras.get("modified_viscosity_ratio") is None,
+                    "invalid-flow-formulation")
             if dimension == "2D":
                 require(not model.component.child("mesh").child("mesh.distribution"), "remove-gmsh-distribution")
                 require(not model.component.child("mesh").child("mesh.bl"), "remove-boundary-layers")
             else:
                 require(change.distribution is None, "block-sizing-requires-planar-flow")
-                require(ras is None or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
+                require(ras is None or ras["closure"] == "spalart_allmaras"
+                        or ras.get("length_m") is not None or ras.get("length_rule") == "hydraulic",
                         "spatial-turbulence-length-required")
             require(change.cell_size_m is None or change.distribution is None, "choose-one-block-sizing")
             if change.distribution:
@@ -3297,11 +3309,17 @@ def issues(state, model, refs=None):
     elif foam_study(model) and flow and len(model.studies()) == 1:
         from . import foam
         problems.extend(foam.issues(model, scope))
-        if foam.turbulence_settings(flow, study):
+        if ras := foam.turbulence_settings(flow, study):
             for inlet in flow.children:
                 override = inlet.meta.get("inlet_turbulence", {})
-                if (inlet.enabled and inlet.kind == "spf.inlet" and inlet.get("type") == "pressure"
-                        and override.get("method") == "viscosity_ratio" and override.get("speed_m_s") is None):
+                if not inlet.enabled or inlet.kind != "spf.inlet" or not override:
+                    continue
+                spalart = ras["closure"] == "spalart_allmaras"
+                if spalart != (override.get("method") == "modified_viscosity_ratio"):
+                    issue(f"Update the turbulence specification in {inlet.label} for the selected closure.",
+                          "inlet-turbulence-model-mismatch", node=inlet, field="inlet-turbulence-specification")
+                elif (inlet.get("type") == "pressure" and override.get("method") == "viscosity_ratio"
+                      and override.get("speed_m_s") is None):
                     issue(f"Enter a turbulence reference speed in {inlet.label}.", "turbulence-reference-speed-required",
                           node=inlet, field="inlet-reference-speed")
     elif len(model.studies()) != 1 or model.studies()[0].get("backend") != "elmer" or [

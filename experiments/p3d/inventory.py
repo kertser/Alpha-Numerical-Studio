@@ -1549,6 +1549,28 @@ def record_sand_grain_wall(rows):
                               "Spatial and transient rough-wall benchmarks and other closures remain open.")
 
 
+def record_spalart_allmaras(rows):
+    scientific = ("experiments/p3d/test_foam.py::test_foundation_spalart_allmaras_channel and "
+                  "experiments/p3d/test_foam.py::test_foundation_spalart_allmaras_startup")
+    interaction = ("experiments/p3d/design-review/p3d-spalart-allmaras-inlet.png and "
+                   "experiments/p3d/design-review/p3d-spalart-allmaras-cells.png")
+    modules = ["studio/core/backends/openfoam/case.py", "studio/core/backends/openfoam/dialect.py",
+               "studio/engineering/foam.py", "studio/engineering/cell_results.py", "web/src/FlowBackend.tsx",
+               "web/src/InletTurbulence.tsx", "web/src/Science.tsx"]
+    for key in ("node:physics.spf", "node:spf.inlet", "feature:spf.inlet", "node:spf.wall",
+                "node:results.datasets", "node:results.derived", "register:P6", "register:L9"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + modules))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = ((row.get("limitation") or "") + " Native Foundation 14 Spalart–Allmaras uses "
+                             "modified viscosity at inlets and resolves smooth no-slip walls. A planar "
+                             "stationary channel verifies momentum balance, the viscous sublayer and the relation "
+                             "between two archived viscosity fields. A planar startup verifies the preceding-step "
+                             "damping factor, flux closure and the source of each viscosity array. Spatial and external-flow "
+                             "qualification remain open. Sand-grain wall functions require a two-equation closure.").strip()
+
+
 def record_pin_insert_lesson(rows):
     for key in ("node:physics.spf", "node:spf.wall", "register:M3"):
         row = rows[key]
@@ -4653,6 +4675,7 @@ def inventory(main, extended, baseline):
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
     record_sand_grain_wall(ledger["rows"])
+    record_spalart_allmaras(ledger["rows"])
     record_native_association_catalogue(ledger["rows"])
     record_reusable_cell_analysis(ledger["rows"])
     record_pin_insert_lesson(ledger["rows"])
