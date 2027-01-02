@@ -1097,7 +1097,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
 
             try:
                 terminals = None if ctx.axi else voltage_pair(currents, constant_input)
-                drive = None if terminals else scheduled_drive(currents, constant_input, spatial=ctx.sdim == 3)
+                drive = None if terminals else scheduled_drive(currents, constant_input, spatial=not ctx.axi)
             except ValueError as error:
                 raise SifError(str(error)) from error
             if terminals:
@@ -1129,8 +1129,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 else:
                     excitation = f"{contact_drive['table']}(t)"
                 factor = f"({excitation}/({reference:.17g}))^2" if reference else "0"
-                if ctx.sdim == 3:
-                    coordinates = ("joint_x", "joint_y", "joint_z")
+                if ctx.sdim == 3 or heating.scheduled_shape is not None:
+                    coordinates = ("joint_x", "joint_y", "joint_z")[:ctx.sdim]
                     variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
                     variables["t"] = "Time"
                     shape = heating.flux_expression(share, side, coordinates)

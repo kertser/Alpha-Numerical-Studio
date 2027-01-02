@@ -2585,7 +2585,7 @@ def evaluate(model):
                 values[k] = law
                 continue
             if (kind, k) == ("ec.pot", "V0"):
-                spatial_joule = (dimension == "3D" and is_assembly(model)
+                spatial_joule = (dimension in ("2D", "3D") and is_assembly(model)
                                  and {ph.kind for ph in builder.physics_nodes(model)} == {"physics.ec", "physics.ht"})
                 if dimension == "2D" or spatial_joule:
                     from studio.core.contact_joule import voltage_program
@@ -2593,7 +2593,7 @@ def evaluate(model):
                     program = voltage_program(expr, spatial=True) if spatial_joule else None
                     multiplier = program[2] if program else None
                     symbols = units.free_symbols(multiplier or expr)
-                    coordinates = (symbols-env[0].keys()).intersection("xyz" if spatial_joule else "xy")
+                    coordinates = (symbols-env[0].keys()).intersection("xyz" if dimension == "3D" else "xy")
                     if coordinates or multiplier is not None:
                         length = (units.unit_dims("m"), False)
                         sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
@@ -4064,7 +4064,7 @@ def issues(state, model, refs=None):
 
             try:
                 if any(node.kind == "ec.ground" for node in prescribed_drives(e)):
-                    scheduled_drive(e, constant_input, spatial=sdim == "3D")
+                    scheduled_drive(e, constant_input, spatial=sdim in ("2D", "3D"))
                 elif sdim not in ("2D", "3D") or not voltage_pair(e, constant_input):
                     raise ValueError("Set an electrical ground and scheduled drive, or two prescribed terminal potentials on a Cartesian joint.")
             except ValueError as error:

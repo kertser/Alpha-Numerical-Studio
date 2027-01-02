@@ -782,7 +782,8 @@ class StudyRunner:
                     or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
                 raise StudyRunError("The electrical contact predictor has an incompatible native mesh.", "failed", folder)
             try:
-                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved) for row in contacts]
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,
+                                             scheduled_edge=bool(drive) and dimension == "2D") for row in contacts]
             except ValueError as error:
                 raise StudyRunError(str(error), "failed", folder) from error
             return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None

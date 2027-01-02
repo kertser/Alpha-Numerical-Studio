@@ -1352,3 +1352,80 @@ def test_radial_resistive_contact_joule_heating(tmp_path):
         assert heat["outward_W"] == pytest.approx(current*2, rel=5e-5)
         assert abs(heat["residual_W"]) < 2.5e-4*heat["outward_W"]
         print("Radial contact heating", job["run"], heat, flush=True)
+
+
+def test_graded_planar_transient_contact_heat(tmp_path):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    length, height = .030, .010
+    resistance = .0015
+    levels = (1.5, -2.5, 0., 3.)
+    with Service.blank(tmp_path/"graded-planar-transient-contact") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        a.insert("rectangle", w="10[mm]", h="10[mm]")
+        a.insert("rectangle", x="10[mm]", w="20[mm]", h="10[mm]")
+        finalizer, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        for kind in ("ec", "ht", "mp.jh", "time"):
+            a.interface(kind)
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for domain, sigma in zip(domains, (10, 20), strict=True):
+            a.assign("material", [domain["number"]], sigma=f"{sigma}[S/m]", k="8[W/(m*K)]",
+                     rho="2000[kg/m^3]", Cp="800[J/(kg*K)]")
+        edges = a.shape["entities"]["boundary"]
+        left, right = (next(row["number"] for row in edges if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, atol=1e-9, rtol=0)) for x in (0., length))
+        for side in (left, right):
+            a.assign("ht.temperature", [side], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]",
+                                                   source_heat_fraction=".7"))
+        a.edit("define", kind="func.interp", name="gradedDrive", argument="time", argument_unit="s",
+               output_unit="V", table=[dict(x=f"{time}[s]", y=f"{level}[V]")
+                                       for time, level in enumerate((0., *levels))])
+        a.assign("ec.ground", [right])
+        a.assign("ec.pot", [left], V0="gradedDrive(t)*(1+y/20[mm])")
+        for edge in edges:
+            x0, y0, _, x1, y1, _ = edge["bounds"]
+            if abs(y0-y1) < 1e-9 and x1-x0 > 1e-9:
+                base = "1-x/35[mm]" if x0 < .009 else "(30[mm]-x)/70[mm]"
+                a.assign("ec.pot", [edge["number"]], V0=f"gradedDrive(t)*(({1+y0/.02:g})*({base}))")
+        a.size(".8[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert len(result["electrical_schedules"]) == 5
+        assert {law["table"] for law in result["electrical_schedules"]} == {"gradedDrive"}
+        assert {law["spatial_multiplier"] for law in result["electrical_schedules"]}.issuperset({"1+y/20[mm]"})
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            x, y = (sol.topo.nodes*sol.scale)[:, :2].T
+            first = sol._node_mask("domain", [domains[0]["number"]])
+            voltage_shape = np.where(first, 1.-x/.035, (length-x)/.070)*(1.+y/.020)
+            power_at_one_volt = height*(1+.5+.25/3)*resistance/(.001+.001+resistance)**2
+            for i, (frame, level) in enumerate(zip(result["series"], levels, strict=True)):
+                heat = frame["contact_joule_heat"]
+                pair_heat, = heat["pairs"]
+                assert heat["reference_voltage_V"] == 3. and heat["voltage_V"] == level
+                assert pair_heat["source_fraction"] == .7
+                assert pair_heat["maximum_trace_error_V"] < .004
+                assert heat["total_W_per_m"] == pytest.approx(power_at_one_volt*level**2, rel=.003, abs=1e-10)
+                native = sol.arrays(i)["potential"]
+                np.testing.assert_allclose(native, level*voltage_shape, atol=.004, rtol=0)
+                assert heat["potential_sha256"] == next(row["hash"] for row in frame["fields"]
+                                                        if row["name"] == "potential")
+                energy = frame["contact_thermal_energy"]
+                if i >= 2:
+                    assert abs(energy["balance"]["residual"]) < 1e-8
+                print("Graded planar transient", job["run"], level, heat["total_W_per_m"],
+                      pair_heat["maximum_trace_error_V"], energy.get("balance"), flush=True)

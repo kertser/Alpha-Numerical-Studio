@@ -8,6 +8,16 @@ import numpy as np
 
 
 @dataclass(frozen=True)
+class ScheduledEdgeHeat:
+    origin: float
+    length: float
+    jump: np.ndarray
+    resistance: float
+    power_scale: tuple[float, float]
+    trace_error: float
+
+
+@dataclass(frozen=True)
 class ContactHeat:
     pair: str
     tangent: int
@@ -19,12 +29,24 @@ class ContactHeat:
     revolved: bool
     source_fraction: float
     measure: float
+    scheduled_shape: ScheduledEdgeHeat | None = None
 
     def record(self):
-        return dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
-                    coordinates_m=self.coordinates.tolist(), flux_density_W_m2=self.flux_density.tolist(),
-                    source_fraction=self.source_fraction,
-                    **({"power_W": self.power, "revolved": True} if self.revolved else {"power_W_per_m": self.power}))
+        record = dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
+                      coordinates_m=self.coordinates.tolist(), flux_density_W_m2=self.flux_density.tolist(),
+                      source_fraction=self.source_fraction,
+                      **({"power_W": self.power, "revolved": True} if self.revolved else {"power_W_per_m": self.power}))
+        if shape := self.scheduled_shape:
+            record.update(jump_coefficients_V=shape.jump.tolist(), flux_scale=list(shape.power_scale),
+                          maximum_trace_error_V=shape.trace_error)
+        return record
+
+    def flux_expression(self, share, side, symbols):
+        shape = self.scheduled_shape
+        u = f"(({symbols[self.tangent]}-({shape.origin:.17g}))/({shape.length:.17g}))"
+        a, b, c = shape.jump
+        edge_scale = shape.power_scale[side]/shape.resistance
+        return f"({share*edge_scale:.17g})*(({a:.17g})+({b:.17g})*{u}+({c:.17g})*{u}^2)^2"
 
     def sif_flux(self, share, _side):
         entries = "\n".join(f"      {s:.17g} {q*share:.17g}"
@@ -290,7 +312,30 @@ def _surface_profile(xyz, groups, nodes, potential, contact):
                            low, spans, jump, resistance, power, trace_error, power_scale, fraction)
 
 
-def profile(mesh, potential, contact, *, revolved=False):
+def _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jumps):
+    origin, length = float(knots[0]), float(knots[-1]-knots[0])
+    local = (knots-origin)/length
+    coefficients = np.polynomial.polynomial.polyfit(local, jumps, 2)
+    trace_error = float(np.max(abs(np.polynomial.polynomial.polyval(local, coefficients)-jumps)))
+    if trace_error > 1e-10 + .02*float(np.max(abs(jumps))):
+        raise ValueError("The interface voltage is too irregular for a quadratic edge heat distribution.")
+    applied = []
+    for side in groups:
+        total = 0.
+        for kind, cells in side:
+            x = np.sort(xyz[cells, tangent], axis=1)
+            voltage = np.polynomial.polynomial.polyval((x-origin)/length, coefficients)
+            # Elmer applies the nodal source using the boundary element's interpolation.
+            weights = np.array([1., 1.])/2 if kind == 1 else np.array([1., 4., 1.])/6
+            total += float((x[:, -1]-x[:, 0]) @ (voltage**2 @ weights))/resistance
+        applied.append(total)
+    if not np.isfinite(applied).all() or (power > 0 and min(applied) <= 0):
+        raise ValueError("The scheduled edge source has no finite native power.")
+    scale = tuple(power/value if value else 1. for value in applied)
+    return ScheduledEdgeHeat(origin, length, coefficients, resistance, scale, trace_error)
+
+
+def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
     xyz = mesh.nodes*mesh.scale
     value = np.asarray(potential)
     if value.shape != (len(xyz),) or not np.isfinite(value).all() or mesh.sdim not in (2, 3):
@@ -349,5 +394,9 @@ def profile(mesh, potential, contact, *, revolved=False):
     fraction = contact.get("source_heat_fraction", .5)
     if not 0 <= fraction <= 1:
         raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
+    shape = None
+    if scheduled_edge and max(abs(flux-power/area)) > 1e-9 + 1e-5*power/area:
+        jumps = _value(traces[0], knots)-_value(traces[1], knots)
+        shape = _scheduled_edge_profile(xyz, groups, tangent, resistance, power, knots, jumps)
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
-                       knots, flux, power, revolved, fraction, area)
+                       knots, flux, power, revolved, fraction, area, shape)

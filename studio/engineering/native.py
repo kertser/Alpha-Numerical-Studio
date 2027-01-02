@@ -520,6 +520,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                   table=law["dependencies"][0], unit=law["unit"], samples=law["samples"])
                     if kind == "tds" and (len(species) > 1 or interface.get("species", "c") != "c"):
                         report["species"] = interface.get("species", "c")
+                    if "spatial_multiplier" in law:
+                        report["spatial_multiplier"] = law["spatial_multiplier"]
                     schedules.append(dict(report, checksum=digest(report)))
             if schedules:
                 extra[channel] = schedules
@@ -718,7 +720,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         power_key = "power_"+power_suffix
         power = []
         for contact in electrical_contacts:
-            profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved).record()
+            profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved,
+                                           scheduled_edge=bool(contact_drive) and not (spatial or revolved)).record()
             transferred = staged[contact["pair"]]
             same_split = profile["source_fraction"] == transferred["source_fraction"]
             if spatial:
@@ -733,9 +736,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 face = dict(area_m2=transferred["area_m2"], maximum_trace_error_V=transferred["maximum_trace_error_V"])
             else:
                 require(profile["coordinates_m"] == transferred["coordinates_m"] and same_split
-                        and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
+                        and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7)
+                        and ("jump_coefficients_V" in profile) == ("jump_coefficients_V" in transferred),
                         "contact-joule-evidence")
                 face = {}
+                if "jump_coefficients_V" in profile:
+                    require(np.allclose(profile["jump_coefficients_V"], transferred["jump_coefficients_V"],
+                                        rtol=1e-7, atol=1e-9)
+                            and np.allclose(profile["flux_scale"], transferred["flux_scale"], rtol=1e-7, atol=1e-9)
+                            and np.isclose(profile["maximum_trace_error_V"], transferred["maximum_trace_error_V"],
+                                           rtol=1e-7, atol=1e-9)
+                            and np.isclose(profile[power_key], transferred[power_key], rtol=1e-7, atol=1e-12),
+                            "contact-joule-evidence")
+                    face["maximum_trace_error_V"] = transferred["maximum_trace_error_V"]
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
                               source_fraction=transferred["source_fraction"],

@@ -1100,6 +1100,23 @@ def record_graded_transient_contact_heat(rows):
                               "distribution verifies the time-dependent contact power and discrete thermal balance. "
                               "Results gives the fit error at the reference drive.")
 
+def record_graded_planar_contact_drive(rows):
+    scientific = "experiments/p3d/test_handoff.py::test_graded_planar_transient_contact_heat"
+    interaction = "experiments/p3d/design-review/p3d-graded-planar-result.png"
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = row["limitation"].replace(
+            "and nonuniform scheduled contact loading on section edges remain open.",
+            "and more general nonuniform scheduled contact loading remain open.")
+        row["limitation"] += (" A planar scheduled voltage may vary along matching Cartesian edges. Native "
+                              "jump fitting and conservative flux transfer pass the manufactured bilinear "
+                              "potential with sign reversal and zero drive. Results retains the fit error "
+                              "and original spatial multiplier.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4897,6 +4914,7 @@ def inventory(main, extended, baseline):
     record_contact_transient_energy(ledger["rows"])
     record_contact_external_heat_balance(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
+    record_graded_planar_contact_drive(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

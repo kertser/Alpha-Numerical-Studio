@@ -455,6 +455,7 @@ type SubmittedSchedule = {
   label: string; field: string; level: string; entities: number[]; table: string; unit: string
   samples: [number, number][]; checksum: string
   species?: string
+  spatial_multiplier?: string
 }
 export type Job = {
   attempt: string
@@ -1094,14 +1095,18 @@ export function Science({
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
-    const name = inputs[key]?.match(/^\s*(\w+)\(\s*t\s*\)\s*$/)?.[1] ?? ''
+    const expression = inputs[key] ?? ''
+    const law = kind === 'ec.pot' && key === 'V0'
+      ? expression.match(/^\s*(\w+)\(\s*t\s*\)\s*(\*\s*\(.+\))?\s*$/)
+      : expression.match(/^\s*(\w+)\(\s*t\s*\)\s*$/)
+    const name = law?.[1] ?? ''
     if (!tables.length && !name) return
     return <label className="materialUnit">
       Time table
       <select aria-label={'Time table for ' + key} value={name}
         onChange={event => {
           const selected = event.target.value
-          if (selected) changeInput(key, selected + '(t)')
+          if (selected) changeInput(key, selected + '(t)' + (law?.[2] ?? ''))
         }}>
         <option value="" disabled>Choose an interpolation function</option>
         {name && !tables.some(row => row.name === name) &&
@@ -4495,13 +4500,16 @@ function SubmittedSchedules({ title, kind, schedules, artifact, format }: {
       return <details key={law.checksum}>
         <summary>{law.species && law.species + ' · '}{law.label} · {law.field}</summary>
         <p>{law.level === 'domain' ? 'Domains' : 'Boundaries'} {law.entities.join(', ')} · {law.table}(t)</p>
+        {law.spatial_multiplier !== undefined && <p>Spatial multiplier <code>{law.spatial_multiplier}</code></p>}
         <Graph name={law.field} argument="Time" knots format={format}
           plot={{ x: law.samples.map(row => row[0]*timeScale), y: law.samples.map(row => row[1]*valueScale),
             x_unit: xUnit, y_unit: yUnit }} />
         <button type="button" onClick={() => download(new Blob([
-          [(law.species ? 'species,' : '') + 'time_s,value,unit,schedule_sha256,artifact_sha256',
+          [(law.species ? 'species,' : '') + 'time_s,value,unit,schedule_sha256,artifact_sha256' +
+              (law.spatial_multiplier === undefined ? '' : ',spatial_multiplier'),
             ...law.samples.map(([time, value]) =>
-              [...(law.species ? [law.species] : []), time, value, law.unit, law.checksum, artifact].join(',')),
+              [...(law.species ? [law.species] : []), time, value, law.unit, law.checksum, artifact,
+                ...(law.spatial_multiplier === undefined ? [] : [csvCell(law.spatial_multiplier)])].join(',')),
           ].join('\n'),
         ], {type: 'text/csv'}), [kind, 'schedule', law.species, law.table].filter(Boolean).join('-') + '.csv')}>Export table CSV</button>
       </details>
@@ -4744,12 +4752,13 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
     (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const terminals = report.voltage_terminals
+  const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
       'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
       ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
         'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
-      ...(report.spatial ? ['contact_area_m2', 'maximum_trace_error_V'] : []),
+      ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
       ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
       ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
         ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
@@ -4758,7 +4767,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
       pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
       outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
-      ...(report.spatial ? [pair.area_m2, pair.maximum_trace_error_V] : []),
+      ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
       ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
       ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
         [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
@@ -4777,7 +4786,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
         describe(terminal.voltage_V) + ' V']) ?? []),
       ...(report.voltage_V !== undefined ? [[terminals ? 'Terminal voltage difference' : 'Drive voltage',
         describe(report.voltage_V) + ' V'] as [string, string]] : []),
-      ...(report.spatial && report.reference_voltage_V !== undefined
+      ...((report.spatial || traceFit) && report.reference_voltage_V !== undefined
         ? [[terminals ? 'Reference terminal difference' : 'Reference drive voltage',
           describe(report.reference_voltage_V) + ' V'] as [string, string]] : []),
       ...(report.current_density_A_m2 !== undefined
@@ -4790,13 +4799,13 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
             [pair.label + ' · source', describe(power(pair)*fraction(pair)) + ' ' + unit],
             [pair.label + ' · destination', describe(power(pair)*(1-fraction(pair))) + ' ' + unit],
           ]),
-      ...(report.spatial ? report.pairs.flatMap((pair): [string, string][] => [
-        [pair.label + ' · contact area', describe(pair.area_m2!) + ' m²'],
-        [pair.label + (report.reference_voltage_V === undefined && report.reference_current_density_A_m2 === undefined
-          ? ' · maximum potential fit error'
-          : ' · maximum potential fit error at reference drive'),
-        describe(pair.maximum_trace_error_V!) + ' V'],
-      ]) : []),
+      ...report.pairs.flatMap((pair): [string, string][] => [
+        ...(pair.area_m2 === undefined ? [] : [[pair.label + ' · contact area', describe(pair.area_m2) + ' m²'] as [string, string]]),
+        ...(pair.maximum_trace_error_V === undefined ? [] : [[pair.label +
+          (report.reference_voltage_V === undefined && report.reference_current_density_A_m2 === undefined
+            ? ' · maximum potential fit error' : ' · maximum potential fit error at reference drive'),
+          describe(pair.maximum_trace_error_V) + ' V'] as [string, string]]),
+      ]),
       ...balance,
     ]} />
     {report.partition === 'equal' && <small>The contact flux is split equally between the two solids.</small>}
