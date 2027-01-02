@@ -6,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from studio.core import geometry, meshing, project, units
+from studio.core import elmer, geometry, meshing, project, units
+from studio.core.physics import plastic_materials
 from studio.core.results import Topology
 
 from . import domain, evidence, fields, jobs, meridian, science, formulations, thermal
@@ -110,7 +111,11 @@ def reservation(db, cmd, model, state):
         require(temperature_restart.supported(model), "initial-temperature-unavailable")
         initial = dict(initial_temperature=temperature_restart.reference(
             db, run, digest(row["artifact"]), common["temperature_geometry"]))
-    return dict(**common, op="solve", study=cmd.study, profile=jobs.binding()[1],
+    inst, profile = jobs.binding()
+    solid = model.component.child("physics.solid")
+    if solid and plastic_materials(solid):
+        require(elmer.capabilities(inst)["j2_plasticity"], "plastic-umat-unavailable")
+    return dict(**common, op="solve", study=cmd.study, profile=profile,
                 policy="reuse pinned NPZ", mesh_run=cmd.mesh, mesh_artifact=digest(row["artifact"]), **initial)
 
 
@@ -445,7 +450,7 @@ def conversion_sample(sol, arrays, rate, weights, frame=None):
 
 def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     from studio.core import builder
-    from studio.core.physics import maxwell_materials, plastic_materials
+    from studio.core.physics import maxwell_materials
     from . import plasticity
     route = formulations.route(model)
     path = Path(folder)

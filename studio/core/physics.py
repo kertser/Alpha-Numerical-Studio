@@ -512,6 +512,7 @@ def _solid_solvers(ph, ctx):
     elif ctx.step.kind == "study.time" and plastic_materials(ph):
         s.update({"Procedure": ("ElasticSolve", "ElasticSolver"), "Large Deflection": False,
                   "Timestepping Method": "Bossak", "Calculate Loads": True, "Output State Variables": True,
+                  "Nonlinear System Linesearch": True,
                   **ctx.solver_settings(ph, nonlin(maxit=20, tol=1e-8, newton_after=0))})
         if ctx.axi:
             # Use the invariants stored by the UMAT. The nodal tensor export

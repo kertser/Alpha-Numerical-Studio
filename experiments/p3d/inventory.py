@@ -1039,6 +1039,16 @@ def record_revolved_j2_plasticity(rows):
                               "exchanges axial and hoop labels, so its components are excluded in this route.")
 
 
+def record_j2_solver_capability(rows):
+    for key in ("node:solid.plastic", "feature:solid.plastic", "node:study.time"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/elmer.py", "studio/engineering/native.py"]))
+        row["limitation"] += (" Preflight and Compute require an Elmer installation with the native J2 "
+                              "plastic routine in UMATLib. The bundled portable 26.2.1 omits that routine. "
+                              "Its Workbench can read the original archives.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3856,6 +3866,7 @@ def inventory(main, extended, baseline):
     record_induction_temperature_feedback(ledger["rows"])
     record_j2_plasticity(ledger["rows"])
     record_revolved_j2_plasticity(ledger["rows"])
+    record_j2_solver_capability(ledger["rows"])
     return ledger
 
 

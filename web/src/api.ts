@@ -151,6 +151,8 @@ export function explain(e: unknown) {
     return 'Move the boundary condition away from X = 0. At the symmetry axis, the pressure has zero radial gradient.'
   if (p?.error === 'magnetic-axis-regularity')
     return 'Select an edge away from the symmetry axis. The azimuthal magnetic potential is zero at X = 0.'
+  if (p?.error === 'plastic-umat-unavailable')
+    return 'Select an Elmer installation with the J2 plastic routine in UMATLib.'
   if (p?.error === 'electrode-axis-area')
     return 'Select an electrode edge with positive area after revolution. The symmetry axis has zero area.'
   if (p?.error === 'invalid-curved-mesh-quality')

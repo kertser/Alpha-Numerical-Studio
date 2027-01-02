@@ -4227,6 +4227,7 @@ def inspect(state, model, db, revision):
                     if nodes:
                         view["time"]["nodes"] = nodes
                 break
+    elmer_installation = None
     try:
         if foam_study(model):
             from . import foam
@@ -4242,7 +4243,7 @@ def inspect(state, model, db, revision):
             view["solver"] = dict(optical.profile(), openmp_threads=view.get("optical", {}).get("threads", 2))
             view["mesh_issue"] = "Ray Tracing builds an independent optical mesh."
         else:
-            _, view["solver"] = jobs.binding()
+            elmer_installation, view["solver"] = jobs.binding()
     except (Error, OSError, RuntimeError):
         view["solver"] = None
     coupling = coupling_for(interfaces) if comp.child("multiphysics") else None
@@ -4367,6 +4368,14 @@ def inspect(state, model, db, revision):
     extent = max(max(b[i+3] for b in bounds) - min(b[i] for b in bounds) for i in range(3))
     issue_refs = {}
     diagnostics = issues(state, projected, issue_refs)
+    solid = projected.component.child("physics.solid")
+    if solid and (plastic := plastic_materials(solid)) and elmer_installation:
+        from studio.core.elmer import capabilities
+
+        if not capabilities(elmer_installation)["j2_plasticity"]:
+            issue_refs[str(len(diagnostics))] = dict(code="plastic-umat-unavailable", severity="error",
+                node=ids[plastic[0].tag], study=view.get("study"), component=ids[comp.tag], field="solver")
+            diagnostics.append("Select an Elmer installation with the J2 plastic routine in UMATLib.")
     if timed and (view.get("mesh") or timed.meta.get("initial_temperature_run")):
         from . import temperature_restart
         selected = timed.meta.get("initial_temperature_run")

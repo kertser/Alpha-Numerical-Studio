@@ -280,10 +280,11 @@ def capabilities(inst: ElmerInstall | None) -> dict:
 
     diffusion_current -- StatCurrentSolve adds F*sum z_i D_i grad c_i (multi-ion electrolytes; ElmerCSC #871)
     advdiff_migration -- AdvectionDiffusion has the ion-migration keywords
+    j2_plasticity     -- UMATLib includes the native J2 radial-return routine
     user_solvers      -- a Fortran compiler can build user solvers against this Elmer
     """
     if inst is None:
-        return {"diffusion_current": False, "advdiff_migration": False, "user_solvers": False}
+        return {"diffusion_current": False, "advdiff_migration": False, "j2_plasticity": False, "user_solvers": False}
     key = (inst.home, inst.solver)
     if key in _CAPS:
         return _CAPS[key]
@@ -302,6 +303,7 @@ def capabilities(inst: ElmerInstall | None) -> dict:
 
     caps = {"diffusion_current": has("StatCurrentSolve", "diffusion current"),
             "advdiff_migration": has("AdvectionDiffusion", "migration"),
+            "j2_plasticity": has("UMATLib", "pl_j2_update", "plastic"),
             "user_solvers": bool(fortran_compiler(inst))}
     _CAPS[key] = caps
     return caps
