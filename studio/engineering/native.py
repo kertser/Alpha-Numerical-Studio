@@ -810,7 +810,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if not material.enabled or not material.meta.get("assignment"):
                 continue
             definitions = [(key, body) for key, body in intent["inputs"].get(material.tag, {}).items()
-                           if key in science.TEMPERATURE_LAWS and body.get("variable") == "T"]
+                           if key in science.TEMPERATURE_LAWS and body.get("variable") == "T"
+                           and (key != "E" or "solid" in physics)]
             regions = set(material.selection.resolve(mesh.bulk))
             for key, definition in definitions:
                 domains = frozenset(regions & fluid if key == "mu" else regions)
@@ -829,7 +830,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 require(low-tolerance <= interval[0] <= interval[1] <= high+tolerance,
                         science.TEMPERATURE_LAWS[key][1]+"-outside-table", material=material.label, interval_K=interval,
                         valid_interval_K=[low, high])
-                laws.append(dict(material=material.label, property=key, interval_K=interval, valid_interval_K=[low, high]))
+                record = dict(material=material.label, property=key, interval_K=interval, valid_interval_K=[low, high])
+                if key == "E":
+                    samples = np.asarray(definition["samples"])
+                    knots = samples[(samples[:, 0] > interval[0]) & (samples[:, 0] < interval[1]), 0]
+                    evaluated = np.interp([*interval, *knots], *samples.T)
+                    record["value_interval_Pa"] = [float(evaluated.min()), float(evaluated.max())]
+                laws.append(record)
         if laws:
             extra["thermal_laws"] = laws
             # Keep conductivity evidence available to existing clients.

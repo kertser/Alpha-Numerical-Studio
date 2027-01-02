@@ -1178,6 +1178,24 @@ def record_support_reaction_history(rows):
                               "Moment histories remain open.")
 
 
+def record_temperature_dependent_modulus(rows):
+    scientific = "experiments/p3d/test_expansion.py::test_tabulated_youngs_modulus_in_thermoelasticity"
+    interaction = ("experiments/p3d/design-review/p3d-thermoelastic-modulus-transient.png and "
+                   "experiments/p3d/design-review/p3d-thermoelastic-modulus-gradient.png")
+    for key in ("node:material", "node:physics.solid", "node:physics.ht", "node:mp.te",
+                "node:func.interp", "node:study.time", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/core/sif.py", "studio/engineering/science.py", "studio/engineering/native.py",
+            "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" Young’s modulus can use a positive temperature table in linear 3D "
+                              "thermoelastic studies. Native controls verify transient and stationary "
+                              "restrained stress and a spatially varying axial compliance. Reduced-dimensional "
+                              "and inelastic temperature-dependent elasticity remain open.")
+
+
 def record_thermal_maxwell_relaxation(rows):
     for key in ("node:solid.maxwell", "feature:solid.maxwell", "node:mp.te", "node:physics.ht",
                 "node:physics.solid", "node:study.time", "node:results.derived"):
@@ -4901,6 +4919,7 @@ def inventory(main, extended, baseline):
     record_section_heat_balance(ledger["rows"])
     record_radiation_enclosure(ledger["rows"])
     record_transient_thermoelasticity(ledger["rows"])
+    record_temperature_dependent_modulus(ledger["rows"])
     record_support_moments(ledger["rows"])
     record_interpolated_temperature(ledger["rows"])
     record_step_conjugate_geometry(ledger["rows"])

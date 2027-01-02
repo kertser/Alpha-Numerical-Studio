@@ -456,7 +456,10 @@ class SifContext:
         return self._xsub(str(expr))
 
     def matval(self, node: Node, key: str, domain: int) -> SifValue:
-        return self.value(self._mat_expr(node, key, domain))
+        value = self.value(self._mat_expr(node, key, domain))
+        if key == "E" and "Temperature" in value.depends and not any(ph.kind == "physics.ht" for ph in self.active):
+            raise SifError("Tabulated Young’s modulus requires Heat Transfer in the same study step.")
+        return value
 
     def matnum(self, node: Node, key: str, domain, src_key=None, boundary=False) -> str:
         if boundary and domain is None and node.selection is not None:

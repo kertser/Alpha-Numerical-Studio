@@ -549,7 +549,8 @@ export type Job = {
     optical?: TraceReport
     dose?: DoseReport
     conductivity?: { material: string; interval_K: number[]; valid_interval_K: number[] }[]
-    thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma' | 'mu'; interval_K: number[]; valid_interval_K: number[] }[]
+    thermal_laws?: { material: string; property: 'k' | 'Cp' | 'sigma' | 'mu' | 'E'; interval_K: number[];
+      valid_interval_K: number[]; value_interval_Pa?: number[] }[]
     initial_temperature?: {
       run: string; revision: number; artifact: string; mesh_hash: string; field_hash: string
       target_mesh_hash?: string; mapped_field_hash?: string; mapped_nodes?: number
@@ -1119,8 +1120,9 @@ export function Science({
   function temperatureLaw(key: string) {
     if (!info.required.includes(key) || !info.rows.some(r => r.kind === 'physics.ht')) return
     if (key === 'sigma' && !info.rows.some(r => r.kind === 'physics.ec')) return
+    if (key === 'E' && !info.rows.some(r => r.kind === 'mp.te')) return
     const axes = key === 'sigma' ? ['S/m', 'metalSigma'] : key === 'k' ? ['W/(m*K)', 'wallK']
-      : key === 'Cp' ? ['J/(kg*K)', 'wallCp'] : null
+      : key === 'Cp' ? ['J/(kg*K)', 'wallCp'] : key === 'E' ? ['Pa', 'elasticModulus'] : null
     if (!axes) return
     const [unit, example] = axes
     const tables = info.rows.filter(r => r.kind === 'func.interp' && r.evaluated?.argument === 'K'
@@ -4005,9 +4007,11 @@ export function Science({
                     {(result.thermal_laws ?? result.conductivity?.map((law) => ({ ...law, property: 'k' as const })))?.map((law) => (
                       <p key={law.material + '/' + law.property}>
                         {law.material} · {{ k: 'thermal conductivity', sigma: 'electrical conductivity',
-                          Cp: 'heat capacity', mu: 'dynamic viscosity' }[law.property]} evaluated over{' '}
+                          Cp: 'heat capacity', mu: 'dynamic viscosity', E: 'Young’s modulus' }[law.property]} evaluated over{' '}
                         {law.interval_K.map(format).join('–')} K in the saved solution.
                         Table range {law.valid_interval_K.map(format).join('–')} K.
+                        {'value_interval_Pa' in law && law.value_interval_Pa &&
+                          ' Evaluated modulus ' + law.value_interval_Pa.map(value => format(value/1e9)).join('–') + ' GPa.'}
                       </p>
                     ))}
                     <SubmittedSchedules title="Submitted heat schedules" kind="heat" schedules={result.heat_schedules}

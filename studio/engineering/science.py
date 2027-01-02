@@ -23,7 +23,8 @@ from .contracts import Error, decode, digest, encode, require
 
 MATERIAL = ("k", "rho", "Cp", "sigma")
 TEMPERATURE_LAWS = {"k": ("W/(m*K)", "conductivity"), "Cp": ("J/(kg*K)", "heat-capacity"),
-                    "sigma": ("S/m", "electrical-conductivity"), "mu": ("Pa*s", "dynamic-viscosity")}
+                    "sigma": ("S/m", "electrical-conductivity"), "mu": ("Pa*s", "dynamic-viscosity"),
+                    "E": ("Pa", "youngs-modulus")}
 TIME_TABLE_FIELDS = {
     ("ht.source", "Q0"): "Volumetric heat source",
     ("ht.temperature", "T0"): "Prescribed temperature",
@@ -2504,7 +2505,10 @@ def temperature_table(model, expression, key):
     xs, ys, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("K") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
     require(xs[0] > 0 and min(ys) > 0, "nonpositive", field=key)
-    return dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
+    law = dict(unit=unit, variable="T", interval_K=[xs[0], xs[-1]], dependencies=[call[1]])
+    if key == "E":
+        law["samples"] = [[temperature, value] for temperature, value in zip(xs, ys, strict=True)]
+    return law
 
 
 def time_table(model, expression, kind, key, unit, env):
@@ -3285,10 +3289,10 @@ def issues(state, model, refs=None):
                 continue
             for key, (_, name) in TEMPERATURE_LAWS.items():
                 law = temperature_table(model, material.get("values").get(key, ""), key)
-                if not law:
+                if not law or key == "E" and not expansion:
                     continue
-                label = name.replace("-", " ")
-                if key != "mu" and configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
+                label = "Young’s modulus" if key == "E" else name.replace("-", " ")
+                if key not in ("mu", "E") and configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
                     issue(f"Temperature-dependent {label} needs nonlinear iterations.",
                           name+"-needs-nonlinear-iterations", node=study, field="solver")
                 lo, hi = law["interval_K"]
@@ -3400,6 +3404,18 @@ def issues(state, model, refs=None):
             issue(f"Domain {i} needs {', '.join(missing)}", "missing-material-property", node=node,
                   field=missing[0], command=None if node else "library",
                   selection=dict(level="domain", entities=[i]))
+        if "E" in required and values.get("E") and temperature_table(model, values["E"], "E"):
+            elastic = comp.child("physics.solid")
+            coupling = mp and mp.enabled and mp.child("mp.te")
+            step = study and (study.child("study.time") or study.child("study.stationary"))
+            selected = step.get("physics", {}) if step else {}
+            if (comp.get("sdim") != "3D" or {ph.kind for ph in physics} != {"physics.ht", "physics.solid"}
+                    or not (elastic and expansion and coupling and coupling.enabled and step)
+                    or not (selected.get(h.tag, True) and selected.get(elastic.tag, True))
+                    or elastic.get("nlgeom") or any(feature.enabled and feature.kind in
+                        ("solid.damp", "solid.plastic", "solid.maxwell") for feature in elastic.children)):
+                issue("Use a 3D linear thermoelastic study with Heat Transfer and Solid Mechanics active for tabulated Young’s modulus.",
+                      "youngs-modulus-needs-thermal-expansion", node=node, field="E")
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
             if conductivity and conductivity.get("variable") == "T":

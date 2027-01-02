@@ -27,8 +27,6 @@ def test_expansion(tmp_path, imported):
         else:
             a.insert("block", w="20[mm]", d="20[mm]", h="20[mm]")
         a.prepare()
-        with pytest.raises(Error, match="stationary-required"):
-            a.interface("time")
         a.interface("stationary")
         # A rigid 1 µm offset retains zero strain and gives the relative solver
         # convergence test a nonzero displacement norm.
@@ -375,3 +373,107 @@ def test_thermoviscoelastic_maxwell(tmp_path, kinematics):
             axial = [row[key][0] for row in output["values"] if row[key][0] is not None]
             assert sorted(axial) == pytest.approx([stress*area, -stress*area], rel=1e-7)
             print(kinematics, instant, entry["values"]["volume_mean"], axial, flush=True)
+
+
+def test_tabulated_youngs_modulus_in_thermoelasticity(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    table = ((300., 200.), (302., 180.), (304., 150.), (305., 145.))
+    with Service.blank(tmp_path/"thermoelastic-modulus") as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w="12[mm]", d="10[mm]", h="8[mm]")
+        a.prepare()
+        for kind in ("solid", "ht", "mp.te", "time"):
+            a.interface(kind)
+        a.assign("mp.te", Tref="300[K]")
+        a.edit("define", kind="func.interp", name="elasticModulus", argument="temperature", argument_unit="K",
+               output_unit="Pa", table=[dict(x=f"{temperature:g}[K]", y=f"{modulus:g}[GPa]")
+                                        for temperature, modulus in table])
+        a.assign("material", [1], E="elasticModulus(T)", nu=".25", alpha="1e-5[1/K]",
+                 rho="8000[kg/m^3]", Cp="500[J/(kg*K)]", k="20[W/(m*K)]")
+        edges = [row["number"] for row in a.shape["entities"]["boundary"]]
+        a.assign("solid.fixed", edges)
+        heating = a.assign("ht.source", [1], Q0="8e6[W/m^3]")
+        a.assign("ht.init", T0="299[K]")
+        assert any(issue["code"] == "youngs-modulus-outside-table" for issue in a.science()["issue_refs"].values())
+        a.assign("ht.init", T0="300[K]")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval=".5[s]", outputs=4, substeps=2, bdf="2")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        a.size("3[mm]")
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        transient = run_job(a, "compute", study=study, mesh=mesh)
+        a.edit("change-study", study=study, kind="stationary")
+        a.assign("ht.source", [1], node=heating, Q0="0")
+        a.assign("ht.temperature", edges, T0="303.5[K]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        stationary = run_job(a, "compute", study=study, mesh=mesh)
+        assert transient["result"]["source"]["mesh_hash"] == stationary["result"]["source"]["mesh_hash"]
+        for job, temperatures in ((transient, [301., 302., 303., 304.]), (stationary, [303.5])):
+            result = job["result"]
+            assert result["convergence"] == "converged"
+            moduli = 1e9*np.interp(temperatures, *np.asarray(table).T)
+            law, = result["thermal_laws"]
+            assert law["property"] == "E" and law["valid_interval_K"] == [300., 305.]
+            assert law["interval_K"] == pytest.approx([min(temperatures), max(temperatures)], abs=1e-8)
+            assert law["value_interval_Pa"] == pytest.approx([moduli.min(), moduli.max()], abs=100.)
+            source = result["source"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            with solution_archive(blob, source) as sol:
+                for i, (frame, temperature, modulus) in enumerate(zip(
+                        result.get("series", [result]), temperatures, moduli, strict=True)):
+                    stress = -modulus*1e-5*(temperature-300.)/(1.-2*.25)
+                    arrays = sol.arrays(i)
+                    np.testing.assert_allclose(arrays["temperature"], temperature, atol=1e-8, rtol=0)
+                    np.testing.assert_allclose(arrays["displacement"], 0., atol=1e-11, rtol=0)
+                    for statistic in ("minimum", "maximum"):
+                        for axis in ("xx", "yy", "zz", "xy", "yz", "xz"):
+                            assert frame["statistics"]["stress"][axis][statistic] == pytest.approx(
+                                stress if axis[0] == axis[1] else 0., abs=5.)
+                    print("Tabulated modulus", job["run"], temperature, modulus, stress, flush=True)
+        verify_spatial_temperature_modulus(a, study, mesh)
+
+
+def verify_spatial_temperature_modulus(a, study, mesh):
+    view = a.science()
+    temperature, = (row for row in view["rows"] if row["kind"] == "ht.temperature")
+    fixed, = (row for row in view["rows"] if row["kind"] == "solid.fixed")
+    material, = (row for row in view["rows"] if row["kind"] == "material")
+    length = .012
+    inlet, outlet = ([face["number"] for face in a.shape["entities"]["boundary"]
+                      if np.allclose(face["bounds"][::3], x, atol=1e-9, rtol=0)] for x in (0., length))
+    a.edit("assign", kind="solid.fixed", node=fixed["node"], build=view["build"], numbers=inlet, fields={})
+    a.edit("assign", kind="ht.temperature", node=temperature["node"], build=view["build"], numbers=inlet,
+           fields=dict(T0="300[K]"))
+    a.edit("assign", kind="ht.temperature", build=view["build"], numbers=outlet, fields=dict(T0="304[K]"))
+    a.edit("assign", kind="solid.bload", build=view["build"], numbers=outlet,
+           fields=dict(Fx="10[MPa]", Fy="0", Fz="0"))
+    a.edit("assign", kind="material", node=material["node"], build=view["build"], numbers=[1],
+           fields=dict(material["fields"], nu="0", alpha="0[1/K]"))
+    job = run_job(a, "compute", study=study, mesh=mesh)
+    check_spatial_temperature_modulus(a, job)
+
+
+def check_spatial_temperature_modulus(a, job):
+    from studio.engineering.fields import solution_archive
+
+    length = .012
+    result = job["result"]
+    source = result["source"]
+    blob = a.s.artifact(dict(version=1, project=a.s.project, run=job["run"], artifact=source["artifact"]))
+    with solution_archive(blob, source) as sol:
+        x = sol.topo.nodes[:, 0]*sol.scale
+        native = sol.arrays(0)
+        delta = 4*x/length
+        modulus = np.interp(delta, [0., 2., 4.], [200e9, 180e9, 150e9])
+        compliance = np.where(delta <= 2., np.log(modulus/200e9)/(-10e9),
+                              np.log(180e9/200e9)/(-10e9) + np.log(modulus/180e9)/(-15e9))
+        expected = 1e7*length*compliance/4
+        np.testing.assert_allclose(native["temperature"], 300.+delta, atol=1e-8, rtol=0)
+        np.testing.assert_allclose(native["displacement"][:, 0], expected, atol=4e-10, rtol=0)
+        np.testing.assert_allclose(native["displacement"][:, 1:], 0., atol=1e-10, rtol=0)
+        tip = native["displacement"][np.isclose(x, length), 0].mean()
+        assert tip == pytest.approx(float(expected[x.argmax()]), abs=2e-10)
+        print("Spatial Young’s modulus", job["run"], tip, float(max(abs(native["displacement"][:, 0]-expected))), flush=True)
