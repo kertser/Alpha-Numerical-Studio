@@ -526,6 +526,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const key = node.node + '/' + kind,
     fields = drafts[key] || {}
+  const sticking = node.kind === 'pair.identity' &&
+    (fields.tangential_contact ?? lib?.fields.find(p => p.key === 'tangential_contact')?.value) === 'sticking'
   const info = projectionInfo?.base === base ? projectionInfo.info : undefined
   const final_build = scene?.final && scene.revision === base ? scene.build : undefined
   const running = info?.runs.find((r) => ['running', 'queued', 'stopping', 'unknown'].includes(r.status))
@@ -3527,9 +3529,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           <p>{lib?.fields.some(property => ['rth', 'electrical_resistance'].includes(property.key))
             ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
             : 'For stationary elasticity, paired boundaries can separate or transmit compression. Restrain each body and leave normal motion free at the joint.'}</p>
-          {lib?.fields.some(property => property.key === 'sliding_friction') && <p>
-            For continuous sliding, enter the kinetic friction coefficient and the tangential direction of the source
-            relative to the destination in global coordinates.
+          {lib?.fields.some(property => property.key === 'tangential_contact') && <p>
+            {sticking ? 'Stick while engaged restrains tangential motion across matching boundary nodes.'
+              : 'Sliding uses the kinetic friction coefficient and the source direction in global coordinates.'}
           </p>}
           {!!boundaryPair && boundaryPair.initial_clearance_m != null && <p>
             Initial clearance {Number(boundaryPair.initial_clearance_m.toPrecision(7))} m
@@ -3616,7 +3618,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             }}
           >
             <fieldset className="cadInputs" disabled={pendingBase || busy || lib.revision !== base}>
-              {Array.from(new Set(lib.fields.map((f) => f.section))).map((section) => (
+              {Array.from(new Set(lib.fields.map((f) => f.section)))
+                .filter(section => !sticking || section !== 'Steady sliding').map((section) => (
                 <section className="propertyGroup" key={section}>
                   {section && (
                     <button

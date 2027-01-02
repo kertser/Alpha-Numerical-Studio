@@ -1403,6 +1403,24 @@ def record_steady_sliding_contact(rows):
                               "The native shear magnitudes reverse the supported tangential reaction with the drive "
                               "and vanish at separation. Automatic stick–slip transitions and general sliding geometry remain open.")
 
+
+def record_sticking_contact(rows):
+    scientific = "experiments/p3d/test_structural_contact.py::test_sticking_contact_under_axial_and_shear_load"
+    interaction = "experiments/p3d/design-review/p3d-sticking-contact-face.png"
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/core/sif.py", "studio/engineering/structural_contact.py",
+            "web/src/MechanicalContact.tsx", "web/src/ContactFaceMap.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" Stick while engaged constrains tangential motion at coincident matching nodes "
+                              "on a fixed Cartesian mortar interface. The planar and spatial stationary controls "
+                              "verify normal and tangential equilibrium, the original stick flags, displacement "
+                              "continuity and release of shear when contact opens. Automatic Coulomb transitions "
+                              "and moving or nonmatching sticking interfaces remain open.")
+
+
 def record_contact_edge_profile(rows):
     for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
         row = rows[key]
@@ -4801,6 +4819,7 @@ def inventory(main, extended, baseline):
     record_spatial_structural_contact(ledger["rows"])
     record_spatial_initial_contact_clearance(ledger["rows"])
     record_steady_sliding_contact(ledger["rows"])
+    record_sticking_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

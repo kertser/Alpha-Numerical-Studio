@@ -44,7 +44,8 @@ def visible(model, n):
         currents = component and component.child("physics.ec")
         if component and component.child("physics.solid") and not heat and not currents:
             axes = "xy" if component.get("sdim") == "2D" else "xyz"
-            return {key: n.type.prop(key) for key in ("sliding_friction", *("slide_"+axis for axis in axes))}
+            keys = ("tangential_contact", "sliding_friction", *("slide_"+axis for axis in axes))
+            return {key: n.type.prop(key) for key in keys}
         keys = (["rth"] if heat or not currents else []) + (["electrical_resistance"] if currents or not heat else [])
         coupling = component and component.child("multiphysics")
         if heat and currents and coupling and coupling.child("mp.jh"):

@@ -156,6 +156,8 @@ export function explain(e: unknown) {
   if (p?.error === 'shell-simple-edge') return 'Select straight Cartesian edges on a flat shell.'
   if (p?.error === 'rigid-stop-face')
     return 'Select one exterior face at a Cartesian extreme, or an axial end in a revolved model.'
+  if (p?.error === 'sticking-contact-mesh')
+    return 'Build matching mesh nodes on both sides of the sticking contact.'
   if (p?.error === 'electrode-axis-area')
     return 'Select an electrode edge with positive area after revolution. The symmetry axis has zero area.'
   if (p?.error === 'invalid-curved-mesh-quality')

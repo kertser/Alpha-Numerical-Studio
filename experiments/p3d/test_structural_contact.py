@@ -275,3 +275,72 @@ def test_steady_sliding_contact(tmp_path, dimension):
                 loaded.append(reactions[0])
             print(dimension, job["run"], force, shear, reactions, flush=True)
         assert loaded[0] == pytest.approx(-loaded[1], rel=.002)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_sticking_contact_under_axial_and_shear_load(tmp_path, dimension):
+    spatial = dimension == "3D"
+    path = tmp_path/"sticking-contact"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        cross = dict(d="10[mm]", h="10[mm]") if spatial else dict(h="10[mm]")
+        kind = "block" if spatial else "rectangle"
+        a.insert(kind, w="10[mm]", **cross)
+        a.insert(kind, x="10[mm]", w="20[mm]", **cross)
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        a.interface("solid")
+        a.interface("stationary")
+        for region, modulus in zip(sorted(a.shape["entities"]["domain"], key=lambda d: d["bounds"][0]), (2, 1), strict=True):
+            a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu="0", rho="1000[kg/m^3]")
+        boundaries = a.shape["entities"]["boundary"]
+        left, right = ([face["number"] for face in boundaries if np.allclose(face["bounds"][::3], x, atol=1e-10)]
+                       for x in (0., .03))
+        a.assign("solid.fixed", left)
+        imposed = dict(ux="-100[um]", uy="-1[um]", **({"uz": "0"} if spatial else {}))
+        variant = "xyz" if spatial else "xy"
+        tip = a.edit("assign", kind="solid.disp", variant=variant, build=a.shape["build"], numbers=right, fields=imposed)
+        for y, shear in ((0., 20.), (.01, -20.)):
+            faces = [face["number"] for face in boundaries if np.allclose(face["bounds"][1::3], y, atol=1e-10)]
+            a.assign("solid.bload", faces, Fx=f"{shear}[Pa]", Fy="0", **({"Fz": "0"} if spatial else {}))
+        pair, = [node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
+        a.edit("configure", node=pair, fields=dict(tangential_contact="sticking"))
+        a.size("1.25[mm]" if spatial else "1[mm]")
+        view = a.science()
+        a.edit("configure-solver", study=view["study"], interface="solid", nonlinear=1e-12)
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        closed = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        a.edit("assign", kind="solid.disp", variant=variant, node=tip, build=a.shape["build"], numbers=right,
+               fields=dict(imposed, ux="100[um]"))
+        opened = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        scale = .0001 if spatial else .01
+        for job, eng in ((closed, True), (opened, False)):
+            result = a.call("run", run=job["run"])["result"]
+            report, = result["mechanical_contacts"]
+            assert report["status"] == ("engaged" if eng else "open")
+            force = report["compressive_force_N" if spatial else "compressive_force_N_per_m"]
+            assert force == pytest.approx(4000.*scale if eng else 0., abs=1e-8)
+            stick = report["sticking"]
+            assert stick["nodes"] == (report["nodes"] if eng else 0)
+            assert stick["maximum_tangential_jump_m"] < 1e-11
+            assert stick["resultant"] == pytest.approx(20.*scale if eng else 0., abs=1e-8)
+            assert stick["integrated_shear"] == pytest.approx(20.*scale if eng else 0., abs=1e-8)
+            source = result["source"]
+            profile = a.call("mechanical-contact-profile", run=job["run"], revision=job["revision"],
+                             artifact=source["artifact"], pair=report["pair"])
+            assert profile["inputs"]["stick"] == report["inputs"]["stick"]
+            assert all((row["stick"] == 1) == eng for row in profile["samples"])
+            if eng:
+                np.testing.assert_allclose([row["shear_Pa"] for row in profile["samples"]], 20., atol=1e-5)
+                blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+                with solution_archive(blob, source) as sol:
+                    x = sol.topo.nodes[:, 0]*sol.scale
+                    compliance = np.minimum(x, .01)/2e6 + np.maximum(x-.01, 0.)/1e6
+                    u = sol.arrays(0)["displacement"]
+                    np.testing.assert_allclose(u[:, 0], -4000.*compliance, atol=5e-11)
+                    np.testing.assert_allclose(u[:, 1], -40.*compliance, atol=5e-11)
+            print("Sticking contact", dimension, job["run"], report["status"], force, stick, flush=True)

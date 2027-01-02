@@ -1002,11 +1002,16 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         clearance = geo.pair_clearance_m.get(pair.meta.get("pair_key") if pair is not None else tag)
         if clearance and not solid_contact:
             raise SifError("An assembly pair with initial clearance requires stationary linear Solid Mechanics")
-        friction = pair is not None and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
+        sticking = pair is not None and pair.get("tangential_contact") == "sticking"
+        friction = pair is not None and not sticking and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
         if friction and (not solid_contact or nproc != 1):
             raise SifError("Steady sliding contact requires a serial stationary linear Solid Mechanics study.")
+        if sticking and (not solid_contact or nproc != 1 or clearance or len(src) != 1 or len(dst) != 1):
+            raise SifError("Sticking contact requires coincident Cartesian boundaries and serial stationary linear Solid Mechanics.")
         if solid_contact:
             axis = cartesian_face(geo.bbox_of["boundary"][src[0]], ctx.sdim) if len(src) == 1 else None
+            if sticking and axis is None:
+                raise SifError("Use a Cartesian boundary for sticking contact.")
             sliding = contact_sliding(pair, ctx.params, ctx.sdim, axis) if friction else None
             for side, faces in (("source", src), ("destination", dst)):
                 for b in faces:
@@ -1016,7 +1021,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[b].update({"Mortar BC": ("__pair__", tag), "Mortar BC Nonlinear": True,
                               ("Plane Projector" if ctx.sdim == 3 else "Flat Projector"): True,
                               "Galerkin Projector": True})
-                if sliding:
+                if sticking:
+                    bc[b].update({"Stick Contact": True, "Mortar BC Static": True})
+                elif sliding:
                     direction = " ".join(fmt_num(value) for value in sliding["direction"])
                     bc[b].update({"Slide Contact": True, "Dynamic Friction Coefficient": sliding["coefficient"],
                                   "Contact Velocity(3)": SifValue("Real "+direction)})
@@ -1024,6 +1031,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             record = dict(pair=tag, source=src, destination=dst)
             if clearance:
                 record["initial_clearance_m"] = clearance
+            if sticking:
+                record["sticking"] = True
             if sliding:
                 record["sliding"] = sliding
             mechanical_contacts.append(record)
