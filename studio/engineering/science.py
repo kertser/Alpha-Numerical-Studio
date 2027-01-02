@@ -93,7 +93,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
-              "plate.disp": ("w0",), "acpr.src": ("source_real", "source_imag"), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
+              "plate.disp": ("w0",), "acpr.start": ("initial_pressure", "initial_pressure_rate"), "acpr.src": ("source_real", "source_imag"), "acpr.pressure": ("p0",), "acpr.soft": (), "acpr.nacc": ("an",), "acpr.imp": ("Z", "Zimag"),
               "acpr.pwr": (), "acpr.swr": ("x0", "y0", "z0"), "acpr.efc": ("px", "py", "pz"), "cd.es": ("phis", "Eeq"), "cd.pot": ("phil0",), "cd.init": ("phil0",),
               "cd.ncd": ("in",), "cd.sym": (), "cd.source": ("Ql",),
               "pde.cfeq": ("c", "a", "f", "da", "bx", "by", "bz"), "pde.init": ("u0",),
@@ -247,7 +247,7 @@ def variant_of(node):
         return node.get("type")
 
 
-INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
+INITIAL = ("acpr.start", "cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip",
             "shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load",
@@ -1683,6 +1683,9 @@ def assign(state, model, scope, change, node):
             scope_kind = variant or "background"
             require(not node or variant_of(node) == scope_kind, "pde-coefficient-scope")
             node = ph.child(kind) if scope_kind == "background" else node or builder.add_feature(model, ph, kind)
+        elif kind == "acpr.start":
+            node = ph.child(kind) or builder.add_feature(model, ph, kind)
+            node.selection.all = True
         elif kind in INITIAL or kind in ("beam.section", "shell.section", "plate.lemm", "tds.tp"):
             node = ph.child(kind)
         else:
@@ -2626,6 +2629,16 @@ def evaluate(model):
                 continue
             if (kind, k) in TIME_TABLE_FIELDS and (law := time_table(model, expr, kind, k, p["unit"], env)):
                 values[k] = law
+                continue
+            if kind == "acpr.start":
+                symbols = units.free_symbols(expr)
+                coordinates = (symbols-env[0].keys()).intersection("xyz" if dimension == "3D" else "xy")
+                length = (units.unit_dims("m"), False)
+                sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
+                          {**env[1], **dict.fromkeys(coordinates, length)}, *env[2:])
+                value, _ = definitions.scalar(expr, sample, p["unit"], k)
+                values[k] = dict(unit=p["unit"], dependencies=sorted(symbols),
+                                 **(dict(coordinates=sorted(coordinates)) if coordinates else dict(si=value)))
                 continue
             if (kind, k) == ("ec.pot", "V0"):
                 spatial_joule = (dimension in ("2D", "3D") and is_assembly(model)
@@ -3795,6 +3808,10 @@ def issues(state, model, refs=None):
         if model.studies() and not (harmonic or transient):
             problems.append("Use a Frequency Domain or Cartesian Time Dependent study for Pressure Acoustics.")
         excited = [n for n in acoustic.children if n.enabled and n.meta.get("assignment")]
+        initial = acoustic.child("acpr.start")
+        if initial and initial.enabled and not transient:
+            issue("Select a Time Dependent study for Initial Pressure and Rate.",
+                  "acoustic-initial-time-study", node=initial)
         if transient:
             if comp.get("sdim") not in ("2D", "3D"):
                 issue("Use a Cartesian component for time-dependent pressure acoustics.",
@@ -3864,14 +3881,17 @@ def issues(state, model, refs=None):
         if incident:
             if len(waves) != 1 or len(scope["entities"]["domain"]) != 1:
                 problems.append("Use a single acoustic domain and one closed outer sphere for plane-wave scattering.")
-        elif not kinds.intersection(("acpr.pressure", "acpr.nacc")):
+        elif not kinds.intersection(("acpr.pressure", "acpr.nacc")) and not (transient and initial and initial.enabled):
             if not any(value["si"] != 0 for source in sources for value in facts[source.tag].values()):
                 if sources:
                     issue("Set a nonzero real or imaginary volume injection.", "zero-acoustic-source",
                           node=sources[0], field="source_real")
                 else:
-                    problems.append("Add a monopole domain source, prescribe a pressure or normal acceleration, "
-                                    "or specify an incident plane wave.")
+                    if transient:
+                        problems.append("Set an initial pressure or rate, prescribe a pressure or use normal acceleration.")
+                    else:
+                        problems.append("Add a monopole domain source, prescribe a pressure or normal acceleration, "
+                                        "or specify an incident plane wave.")
     elif route == "cd" or heating:
         if kinds.intersection(SOLID_ELECTRODE):
             electrodes = [n for n in comp.walk() if n.kind == "cd.electrode" and n.meta.get("assignment")]
@@ -4611,16 +4631,21 @@ def inspect(state, model, db, revision):
         for entry in view["physics"]:
             if entry["kind"] == "ht":
                 entry["features"] = [f for f in entry["features"] if f["kind"] != "ht.fluid"]
+    initial_acoustic = projected.component.child("physics.acpr").child("acpr.start") if route == "acpr" else None
+    authored_acoustic_initial = timed and initial_acoustic and initial_acoustic.enabled
     if timed and route == "acpr":
+        if authored_acoustic_initial:
+            view["time"]["acoustic_initial"] = True
         acoustic = view["formulations"]["acpr"]
         acoustic.update(formulation="Transient pressure waves · WaveSolver", study="time",
-            fields=["transient_acoustic_pressure"], initial="Zero pressure and zero pressure rate",
+            fields=["transient_acoustic_pressure", *(["acoustic_pressure_rate"] if authored_acoustic_initial else [])],
+            initial="Authored pressure and pressure rate" if authored_acoustic_initial else "Zero pressure and zero pressure rate",
             boundaries=[feature for feature in acoustic["boundaries"] if feature not in ACOUSTIC_FREQUENCY_ONLY],
             restriction="Cartesian fluids. Viscous diffusivity uses pressure, hard or soft walls. Lossless fluids also support normal acceleration and plane wave radiation.")
-        for entry in view["physics"]:
-            if entry["kind"] == "acpr":
-                entry["features"] = [feature for feature in entry["features"]
-                                     if feature["kind"] not in ACOUSTIC_FREQUENCY_ONLY]
+    for entry in view["physics"]:
+        if entry["kind"] == "acpr":
+            excluded = ACOUSTIC_FREQUENCY_ONLY if timed else {"acpr.start"}
+            entry["features"] = [feature for feature in entry["features"] if feature["kind"] not in excluded]
     if axial:
         for key in set(AXISYMMETRIC).intersection(view["formulations"]):
             view["formulations"][key].update(dimension=2, element="triangle6",
@@ -4728,6 +4753,8 @@ def inspect(state, model, db, revision):
             if n.kind == "ht.solid" and comp.child("physics.ht").child("ht.fluid") else
             "The azimuthal vector potential stays zero on the symmetry axis and on other exterior edges without an explicit condition."
             if axial and n.kind == "mf.mi" else
+            "The study applies the authored Initial Pressure and Rate."
+            if authored_acoustic_initial and n.kind == "acpr.init" else
             "The transient wave equation starts with zero pressure and pressure rate."
             if timed and n.kind == "acpr.init" else
             "The transient wave equation uses density, sound speed and optional viscous acoustic diffusivity."
@@ -4796,7 +4823,8 @@ def inspect(state, model, db, revision):
     # units with 3D. Moving electrodes are planar only.
     specs = [descriptor(k, planar=planar and not (axial and k == "cd.es"), circuit="cir" in interfaces, ke=turbulent(comp)) for k in PROPS
              if (k == coupling or k.split(".")[0] in (*interfaces, "mesh", "local", "material"))
-             and (k != "tds.esc" or "cd" in interfaces)]
+             and (k != "tds.esc" or "cd" in interfaces)
+             and (k != "acpr.start" or timed or initial_acoustic)]
     if section_migration(comp):
         specs = [item for item in specs if item["kind"] not in MIGRATION_EXCLUDED]
     if not mapped_supported(comp, scope) and not comp.child("mesh").child("mesh.mapped"):

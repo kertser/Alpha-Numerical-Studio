@@ -1020,6 +1020,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names = ("pressure", "velocity")
         if route == "acpr" and timed:
             names = ("transient_acoustic_pressure",)
+            initial = interfaces[0].child("acpr.start")
+            if initial and initial.enabled:
+                names = (*names, "acoustic_pressure_rate")
+                extra["acoustic_initial_state"] = dict(pressure=initial.get("initial_pressure"),
+                                                       pressure_rate=initial.get("initial_pressure_rate"))
             deck = (path/"case.sif").read_text()
             diffusivity = {region: value for material in model.component.child("materials").children
                            if material.enabled and material.meta.get("assignment")

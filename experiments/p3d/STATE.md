@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-378 partially qualified and 418 migration-pending entries include discovery leads. Twenty-eight entries are verified within their stated scopes. Function-level
+378 partially qualified and 418 migration-pending entries include discovery leads. Thirty entries are verified within their stated scopes. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -2927,3 +2927,10 @@ A Cartesian time-dependent material can supply a nonnegative viscous acoustic di
 The independent standing-wave calculation expands the forced duct response in sine modes. It gives the exact modal response for a sinusoidal pressure drive with the same initial pressure and rate. The 2D and 3D meshes with 7.5 m²/s agree with it within 0.00509 Pa over all 16 native outputs. On the same planar mesh, the final maximum falls from 4.059774 Pa for zero diffusivity to 2.968453 Pa. The two-run control reflects at a pressure-release end. The coefficient is illustrative and the route assumes a linear viscous wave equation.
 
 The 2D runs `c40de5d515b148cfb505345ca7667e4c` and `d8a97d0d49f74fefae9d7f2da1f049d8` are archived in `viscous-acoustic-duct-2d`. The 3D run `a99dcb4432974098b3c419597ae56d37` is in `viscous-acoustic-duct-3d`. Chromium switched between the two original planar datasets, verified the pressure checksum at 1.28 ms and displayed 7.5 m²/s for the viscous case. Attenuating axisymmetric waves and absorbing or impedance terminations in the viscous formulation remain open. [Results](design-review/p3d-viscous-acoustic-archive.png)
+
+
+### Authored acoustic initial pressure and rate
+
+Initial Pressure and Rate sets two independent Cartesian expressions throughout the transient pressure component. Workbench records the submitted expressions and exposes the native time derivative of pressure in Pa/s. Existing models without an explicit initial state still start at rest. The pressure rate measures the scalar time derivative of pressure.
+
+The 160 mm fluid section has two pressure-release ends. The initial pressure is 2 Pa × sin(πx/L) and the initial pressure rate is −5,000 Pa/s × sin(πx/L). An independent standing-mode solution gives the time history after release with no boundary drive. At 4 µs internal steps the native 2D and 3D pressures are within 0.027387 Pa. The pressure rates agree within 184.673 and 190.363 Pa/s over all 16 saved frames. The archives are `9e07ac841a8e432b8e1943400f23355c` in `acoustic-initial-state-2d` and `05c56e56040249a3a2084a5a9f668d44` in `acoustic-initial-state-3d`. Chromium at 825 px verified the two submitted expressions, the rate scene at 0.32 ms and the archived point history. The initial state requires a Cartesian Time Dependent study. [Results](design-review/p3d-acoustic-native-pressure-rate.png)

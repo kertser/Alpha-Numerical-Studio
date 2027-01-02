@@ -117,6 +117,7 @@ const catalogue = new Map<string, Description>([
   ['acoustic_velocity', ['Acoustic particle velocity', 'acpr.v', 'harmonic phasor amplitude phase sound']],
   ['active_intensity', ['Active acoustic intensity', 'acpr.I', 'sound energy flux time averaged']],
   ['reactive_intensity', ['Reactive acoustic intensity', 'acpr.Q', 'sound energy flux quadrature']],
+  ['acoustic_pressure_rate', ['Acoustic pressure rate', 'acpr.dpdt', 'time derivative of acoustic pressure']],
   ['transient_acoustic_pressure', ['Instantaneous acoustic pressure', 'acpr.p', 'transient wave pulse pressure history']],
   ['sound_level', ['Sound pressure level', 'acpr.Lp', 'SPL decibels']],
   ['flux_density_phasor', ['Magnetic flux density phasor', 'mf.B', 'complex harmonic induction Bx By Bz']],

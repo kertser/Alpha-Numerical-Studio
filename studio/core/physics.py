@@ -2341,6 +2341,24 @@ feature("acpr.pam", "Pressure Acoustics", "pam", "feature_domain", "domain", "ma
         _acpr_material, default=True, props=matprop_props(["c", "rho"], "Pressure Acoustics Model"),
         equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) + \frac{-k^2+i k\beta}{\rho}p=0,\quad k=\frac{\omega}{c}$")
 feature("acpr.init", "Initial Values", "init", "initial_values", "domain", "ic", lambda n, ctx, d: {}, default=True)
+
+
+def _acpr_initial_state(node, ctx, domain):
+    if ctx.step.kind != "study.time":
+        from .sif import SifError
+
+        raise SifError("An acoustic initial state requires a Time Dependent study.")
+    return {"Acoustic Pressure": ctx.value(node.get("initial_pressure")),
+            "Acoustic Pressure Velocity": ctx.value(node.get("initial_pressure_rate"))}
+
+
+feature("acpr.start", "Initial Pressure and Rate", "start", "initial_values", "domain", "ic", _acpr_initial_state,
+        props=[Prop("initial_pressure", "Initial pressure", default="0[Pa]", unit="Pa", section="Initial State", symbol="p₀"),
+               Prop("initial_pressure_rate", "Initial pressure rate", default="0[Pa/s]", unit="Pa/s",
+                    section="Initial State", symbol="∂ₜp₀")],
+        description="Set initial pressure and its time derivative throughout the fluid. Expressions may use Cartesian coordinates.")
+
+
 def _acpr_source(node, ctx, domain):
     # Elmer divides its pressure source by density. The continuity source
     # enters the pressure equation as i*omega*s with exp(+i*omega*t).
@@ -2494,6 +2512,9 @@ def _acpr_solvers(ph, ctx):
                 raise SifError(f"{node.label} requires a Frequency Domain study.")
         s = {"Equation": "Pressure Wave Equation", "Procedure": ("WaveSolver", "WaveSolver"),
              "Variable": "Acoustic Pressure"}
+        initial = ph.child("acpr.start")
+        if initial and initial.enabled:
+            s["Calculate Velocity"] = True
         s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
         return [s]
     s = {"Equation": "Helmholtz Equation", "Procedure": ("HelmholtzSolve", "HelmholtzSolver"),
@@ -2507,7 +2528,7 @@ define_physics(PhysicsDef(
     studies=("freq", "time"),
     depvars={"p": ("Pressure Wave 1", "Pressure (real part)", "Pa")},
     defaults=[("acpr.pam", "domain"), ("acpr.init", "domain"), ("acpr.hard", "boundary")],
-    domain=["acpr.pam", "acpr.init", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
+    domain=["acpr.pam", "acpr.init", "acpr.start", "acpr.src"], boundary=["acpr.hard", "acpr.soft", "acpr.pressure", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc"],
     mat_props=["c", "rho"], solvers=_acpr_solvers,
     plots=lambda ph, sd, st: [
         {"label": "Instantaneous acoustic pressure", "type": "surface", "expr": "acpr.p",

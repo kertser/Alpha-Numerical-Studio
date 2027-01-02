@@ -177,6 +177,7 @@ export type Info = {
     cfl?: number
     sine_frequency?: string | null
     maxwell?: boolean
+    acoustic_initial?: boolean
     seconds: number
   }
   initial_temperature?: { run: string | null; choices: { run: string; revision: number; interpolated?: boolean }[] }
@@ -484,6 +485,7 @@ export type Job = {
     }
     domain_history?: DomainHistory
     acoustic_diffusivity?: { domain: number; diffusivity_m2_s: number }[]
+    acoustic_initial_state?: { pressure: string; pressure_rate: string }
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       acoustic_power?: AcousticPowerReport
@@ -3489,7 +3491,8 @@ export function Science({
                           </>}
                         </>
                       ) : info.route === 'acpr' ? (
-                        <p>Bossak integration · zero initial pressure and pressure rate</p>
+                        <p>Bossak integration · {info.time.acoustic_initial
+                          ? 'authored initial pressure and pressure rate' : 'zero initial pressure and pressure rate'}</p>
                       ) : info.time.integrator ? (
                         <>
                           <label>
@@ -4083,6 +4086,12 @@ export function Science({
                             run: result.source!.run, revision: result.source!.revision, artifact: result.source!.artifact,
                           } },
                         }) : undefined} />}
+                    {result.acoustic_initial_state && <PropertySection title="Submitted acoustic initial state">
+                      <PropertyFacts rows={[
+                        ['Pressure', result.acoustic_initial_state.pressure],
+                        ['Pressure rate', result.acoustic_initial_state.pressure_rate],
+                      ]} />
+                    </PropertySection>}
                     {!!result.acoustic_diffusivity?.length && <PropertySection title="Viscous acoustic attenuation">
                       <PropertyFacts rows={result.acoustic_diffusivity.map(({ domain, diffusivity_m2_s }) =>
                         ['Domain ' + domain + ' diffusivity', describe(diffusivity_m2_s) + ' m²/s'])} />

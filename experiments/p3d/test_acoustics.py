@@ -850,3 +850,66 @@ def test_viscous_acoustic_diffusivity_damps_transient_response(tmp_path, dimensi
                 assert max(errors) < .035
         if dimension == "2D":
             assert final_peak[0] < .75*final_peak[1]
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_transient_acoustic_initial_pressure_and_rate(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    length, speed = .16, 343.2
+    eigen_angular_frequency = np.pi*speed/length
+    pressure = "2[Pa]*sin(pi*x/(160[mm]))"
+    rate = "-5000[Pa/s]*sin(pi*x/(160[mm]))"
+    with Service.blank(tmp_path/"closed-pressure-pulse") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="160[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="160[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        a.assign("material", [1], library="Air")
+        ends = [face["number"] for face in a.shape["entities"]["boundary"]
+                if any(np.allclose(face["bounds"][::3], x, atol=1e-9) for x in (0., length))]
+        assert len(ends) == 2
+        a.assign("acpr.soft", ends)
+        a.assign("acpr.start", initial_pressure=pressure, initial_pressure_rate=rate)
+        a.size("6[mm]" if dimension == "2D" else "8[mm]")
+        view = a.science()
+        assert view["time"]["acoustic_initial"]
+        a.edit("configure-time", study=view["study"], interval="0.08[ms]", outputs=16, substeps=20, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        assert result["acoustic_initial_state"] == dict(pressure=pressure, pressure_rate=rate)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        with solution_archive(service.artifact(address), source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            shape = np.sin(np.pi*x/length)
+            pressure_errors, rate_errors = [], []
+            for i, frame in enumerate(sol.frames):
+                t = frame.value
+                w = eigen_angular_frequency
+                native = sol.arrays(i)
+                exact_pressure = (2*np.cos(w*t)-5000/w*np.sin(w*t))*shape
+                exact_rate = (-2*w*np.sin(w*t)-5000*np.cos(w*t))*shape
+                pressure_errors.append(np.max(np.abs(native["acoustic pressure"]-exact_pressure)))
+                rate_errors.append(np.max(np.abs(native["acoustic pressure velocity"]-exact_rate)))
+                record, = [field for field in result["series"][i]["fields"] if field["name"] == "acoustic_pressure_rate"]
+                assert record["unit"] == "Pa/s" and record["axes"] == {"time_s": t}
+            print(dimension, job["run"], max(pressure_errors), max(rate_errors), flush=True)
+            assert max(pressure_errors) < .032
+            assert max(rate_errors) < 215
+        rate_record, = [field for field in result["series"][3]["fields"] if field["name"] == "acoustic_pressure_rate"]
+        spec = dict(kind="profile", start_m=[.08, .01, .01 if dimension == "3D" else 0.], history_axis="time",
+                    source=dict(run=job["run"], revision=job["revision"], frame=3, artifact=source["artifact"],
+                                field=rate_record["name"], checksum=rate_record["hash"], mesh=rate_record["mesh"],
+                                name=rate_record["name"], derived=False))
+        history = a.call("evaluate-analysis", spec=spec)
+        assert len(history["samples"]) == 16
+        assert any(sample["value"] < 0 for sample in history["samples"])
+        assert any(sample["value"] > 0 for sample in history["samples"])
