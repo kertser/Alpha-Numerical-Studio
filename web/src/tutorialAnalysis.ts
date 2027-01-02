@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['duct-pulse', { title: 'Midpoint pressure', field: 'transient_acoustic_pressure',
+    history_axis: 'time', start_m: [.08, .01, 0] }],
   ['loaded-sensor-rail', { title: 'Shear along the rail', field: 'beam_shear_2',
     start_m: [0, 0, 0], end_m: [.12, 0, 0], count: 61 }],
   ['plastic-tensile-coupon', { title: 'Plastic strain at the gauge centre', field: 'equivalent_plastic_strain',
@@ -230,6 +232,7 @@ export function tutorialAnalysis(id: string, data: Dataset & {
   if (id === 'vented-source-cavity' && (native.dimension !== 2 || native.unit !== 'Pa' ||
       native.axes?.frequency_Hz === undefined)) return
   if (id === 'vent-panel' && (native.dimension !== 2 || native.unit !== 'm' || native.axes)) return
+  if (id === 'duct-pulse' && (native.dimension !== 2 || native.unit !== 'Pa' || native.axes?.time_s == null)) return
   if (id === 'pulse-latch' && (native.dimension !== 3 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (id === 'sleeve-pulse' && (native.dimension !== 2 || native.unit !== 'm' || native.axes?.time_s == null)) return
   if (['foil-heater', 'pulsed-annular-heater'].includes(id) &&

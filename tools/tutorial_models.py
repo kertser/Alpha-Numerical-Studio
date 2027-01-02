@@ -18,6 +18,22 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "duct-pulse": Tutorial(
+        "Pressure pulse and reflection in an acoustic duct", "Pressure Acoustics · Wave propagation",
+        "Time Dependent · Planar", 14,
+        "Compare a pressure pulse leaving an ideal matched duct with the echo from a pressure-release end.",
+        "The incident peak passes the midpoint at about 0.53 ms. A pressure-release end returns an "
+        "opposite-sign peak at about 1.00 ms. With plane wave radiation, the pulse leaves the duct.",
+        ("Inspect the 160 × 20 mm air duct and its hard side walls. The outlet uses Plane Wave Radiation.",
+         "Open the pressureBurst table. It rises smoothly to 5 Pa and returns to zero by 0.6 ms.",
+         "Mesh and compute. Study saves every 0.08 ms and takes ten internal steps per output. "
+         "In Results use the time slider to follow the pulse toward the outlet.",
+         "Open Midpoint pressure and export the signed time history. Check the arrival against 80 mm divided by 343.2 m/s "
+         "plus the 0.3 ms time of peak excitation.",
+         "Remove the Radiation outlet and add Sound Soft Boundary on the same edge. Compute on the existing mesh. "
+         "Compare the two saved midpoint histories around 1.00 ms and check the sign of the echo."),
+        "duct-pulse", "Introductory", "Engineering tutorials",
+    ),
     "vibrating-cover": Tutorial(
         "Pressure-driven vibration of an electronics cover", "Shell · Modes and Frequency Response", "Eigenfrequency · Shell surface", 17,
         "Check whether a one-edge-mounted aluminum cover flexes above or below its first resonance "
@@ -1354,7 +1370,7 @@ BENCHMARK = {
     "vibrating-cover": "plate", "offset-sensor-arm": "axial", "loaded-sensor-rail": "axial", "tank-release": "column",
     "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial", "elastomer-bushing": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
-    "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
+    "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "duct-pulse": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
     "led-condenser": "spectrum", "turbidity-monitor": "spectrum",
     "flow-cell": "spectrum", "copper-link": "busbar", "bushing": "capacitor", "drive-shaft": "scalar",
     "gapped-core": "circuit", "pot-magnet": "coil", "offset-bend": "column", "metering-sleeve": "column",
@@ -1381,7 +1397,7 @@ TOPICS = {
                    "flow-cell", "cyclone", "settling-duct", "conjugate-plate", "pin-insert", "square-duct-rans", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone", "settling-duct"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
-    "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
+    "Acoustics": ("duct", "duct-pulse", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
     "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint", "graded-contact-pad"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core", "induction-sleeve"),
     "Circuits": ("circuit", "gapped-core"),
@@ -1490,6 +1506,7 @@ def author(service, key):
         "column": ("spf", .04, .01, .01),
         "buoyant-cavity": ("spf", .02, .02, None),
         "duct": ("acpr", 1., .05, None),
+        "duct-pulse": ("acpr", .16, .02, None),
         "vent-panel": ("plate", .24, .16, None),
         "plate": ("plate", 1., 1., None),
         "scalar": ("pde", .04, .01, .01),
@@ -2143,7 +2160,7 @@ def author(service, key):
         edit("interface", kind="mp.ih")
     edit("interface", kind={"vibrating-cover": "eigen", "solar-trough": "raytrace", "twin-driver": "freq", "gapped-core": "freq",
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
-                            "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
+                            "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "duct-pulse": "time", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "pulsed-annular-heater": "time", "pulsed-resistive-joint": "time",
                             "graded-contact-pad": "time", "species-decay": "time", "sensor-carrier": "time",
@@ -2779,6 +2796,21 @@ def author(service, key):
         assign("material", [1], rho="1000", mu="0.01")
         assign("spf.outlet", right, p0="1[Pa]")
         assign("spf.gravity", [1], gx="-9.81[m/s^2]", gy="0", gz="0")
+    elif key == "duct-pulse":
+        import math
+
+        require(len(left) == len(right) == len(build["entities"]["domain"]) == 1, "tutorial-topology")
+        named(assign("material", [1], library="Air"), "Lossless air")
+        edit("parameters", rows=[dict(name="peakPressure", expr="5[Pa]")])
+        pulse = [dict(x=f"{.02*i:.4g}[ms]", y=f"{math.sin(math.pi*i/30)**2:.12g}*peakPressure")
+                 for i in range(31)]
+        pulse[0]["y"] = pulse[-1]["y"] = "0[Pa]"
+        pulse.append(dict(x="1.28[ms]", y="0[Pa]"))
+        edit("define", kind="func.interp", name="pressureBurst", argument="time", argument_unit="s",
+             output_unit="Pa", table=pulse)
+        named(assign("acpr.pressure", left, p0="pressureBurst(t)"), "Incident pressure")
+        named(assign("acpr.pwr", right), "Radiation outlet")
+        edit("configure-time", study=study, interval="0.08[ms]", outputs=16, substeps=10, bdf="2")
     elif key == "duct":
         assign("material", [1], library="Air")
         assign("acpr.pressure", left, p0="1[Pa]")
@@ -2934,7 +2966,7 @@ def author(service, key):
     elif interface != "optics" and key not in ("flow-cell", "pin-insert", "square-duct-rans", "tank-release", "settling-duct"):
         mesh = {"foil-heater": .00056, "sleeve-cell": .00016, "ion-throat": .000026, "oil-heater": .00022, "pressure-adapter": .001, "metering-sleeve": .00018, "gas-mixer": .0015, "thermal-flexure": .0013, "cold-plate": .0016, "twin-driver": .055, "offset-bend": .0015, "gapped-core": .0015, "drive-shaft": .0004, "vent-panel": .003, "labyrinth": .0005, "pot-magnet": .0008, "comb-cell": .00016, "splitter": .0006, "bushing": .002, "duct": .03, "plate": .025, "electrolyte": 16e-6, "coil": .005, "circuit": .005,
                 "species-decay": .005, "tracer-conversion": .0015, "heat-sink": .001, "laminated-spreader": .0015, "clamped-thermal-joint": .0016, "bracket": .002,
-                "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
+                "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "duct-pulse": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
     diagnostics = [message for i, message in enumerate(info["diagnostics"])
