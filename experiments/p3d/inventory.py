@@ -2443,6 +2443,19 @@ def record_polyline(rows):
         row["limitation"] += " Up to 32 intermediate vertices. All vertices sampled. Unsampled gaps require finer spacing."
 
 
+def record_profile_coverage(rows):
+    for key in ("node:dset.cutline", "node:plot.linegraph", "node:results.derived", "node:export.report", "register:L8"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*row["implementation"], "studio/engineering/fields.py",
+            "studio/engineering/analyses.py", "web/src/SpatialProbe.tsx", "web/src/analysisReport.ts"]))
+        row["scientific"] += (" and experiments/p3d/test_polyline.py::test_profile_coverage_only_connects_valid_samples"
+                              " and replay of archived shell runs b3f6322a90d14056ab126e56b578875a and fc63e39ba8734a268cacc886935c90ba")
+        row["interaction"] += " and experiments/p3d/design-review/p3d-shell-path-coverage.png"
+        row["limitation"] += (" A partial profile reports its sampled length, fraction and distance ranges. "
+                              "Comparisons evaluate coverage for each original mesh and the shared difference. "
+                              "Coverage follows intervals with values at both sample endpoints. Narrow gaps require finer spacing.")
+
+
 def record_profile_overlay(rows):
     for key in ("node:dset.cutline", "node:plot.linegraph", "register:L8", "node:results"):
         row = rows[key]
@@ -4633,6 +4646,7 @@ def inventory(main, extended, baseline):
     record_rectangular_shell_edge_and_stress(ledger["rows"])
     record_polygon_shell(ledger["rows"])
     record_shell_cutout(ledger["rows"])
+    record_profile_coverage(ledger["rows"])
     return ledger
 
 

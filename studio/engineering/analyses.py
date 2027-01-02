@@ -597,6 +597,8 @@ def evaluate(spec, project, primary, reference):
             relative = None
         rows.append(dict(distance_m=a["distance_m"], xyz_m=a["xyz_m"], a=a_value, b=b_value,
                          difference=delta, relative_percent=relative))
+    if shared := fields.sampled_path_coverage(rows, "difference"):
+        report["difference_sampled_coverage"] = shared
     if stats := fields.line_statistics(rows, spec.source.field, "difference"):
         report["difference_statistics"] = stats
         baseline = profile.get("line_statistics", {}).get("rms")

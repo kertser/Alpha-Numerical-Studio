@@ -1756,6 +1756,23 @@ def time_statistics(rows):
         return dict(**stats, start_s=times[0], end_s=times[-1], method="Piecewise linear between saved times")
 
 
+def sampled_path_coverage(samples, key="value"):
+    """Measure sampled intervals whose two endpoints both have a value."""
+    if len(samples) < 2:
+        return None
+    distances = np.asarray([row["distance_m"] for row in samples])
+    length = float(distances[-1]-distances[0])
+    if length <= 0:
+        return None
+    valid = np.asarray([row[key] is not None for row in samples])
+    intervals = valid[:-1] & valid[1:]
+    endpoints = np.flatnonzero(np.diff(np.r_[False, intervals, False])).reshape(-1, 2)
+    ranges = distances[endpoints]
+    covered = float((ranges[:, 1]-ranges[:, 0]).sum())
+    return dict(length_m=length, sampled_m=covered, fraction=covered/length,
+                ranges_m=ranges.tolist())
+
+
 def line_statistics(samples, field, key="value"):
     """Statistics of the sampled curve, without inferring topology between samples."""
     if len(samples) < 2 or field in {"sound_level", "scattered_level", *MODES}:
@@ -2106,6 +2123,8 @@ def spatial_samples(cmd, result, blob, *, arc=None, via=None, curve=None, exteri
             profile["vertices"] = vertices
             profile["method"] += (f". Polyline with {len(via)+1} segments. Distances follow the path. "
                                   "Every vertex is included. Gaps are detected only at sample locations.")
+        if coverage := sampled_path_coverage(rows):
+            profile["sampled_coverage"] = coverage
         if stats := line_statistics(rows, cmd.field):
             profile["line_statistics"] = stats
         return profile

@@ -4,7 +4,7 @@ import pytest
 
 from experiments.p3b2.test_science import Author, run_job
 from studio.engineering.contracts import Error, uid
-from studio.engineering.fields import polyline_points
+from studio.engineering.fields import polyline_points, sampled_path_coverage
 from studio.engineering.service import Service
 
 
@@ -17,6 +17,20 @@ def test_vertex_samples():
     for via in ([a], [b,b], [c], [b,a,b]):
         with pytest.raises(Error, match="analysis-polyline"):
             polyline_points(a, via, c, 4)
+
+
+def test_profile_coverage_only_connects_valid_samples():
+    distances = [0., .01, .02, .035, .055, .075, .1]
+    values = [2., 3., None, 4., 5., None, 6.]
+    samples = [dict(distance_m=d, value=v) for d, v in zip(distances, values, strict=True)]
+    coverage = sampled_path_coverage(samples)
+    assert coverage["length_m"] == .1
+    assert coverage["sampled_m"] == pytest.approx(.03)
+    assert coverage["fraction"] == pytest.approx(.3)
+    assert coverage["ranges_m"] == [[0., .01], [.035, .055]]
+    assert sampled_path_coverage(samples[:1]) is None
+    outside = [dict(sample, value=None) for sample in samples]
+    assert sampled_path_coverage(outside) == dict(length_m=.1, sampled_m=0., fraction=0., ranges_m=[])
 
 
 def store_path(editor, job):
@@ -50,6 +64,8 @@ def verify_path(editor, saved):
     stats = profile["line_statistics"]
     assert stats["length_m"] == pytest.approx(.11)
     assert stats["mean"] == pytest.approx((300*.1 + 305*.01)/.11, abs=1e-5)
+    assert profile["sampled_coverage"]["ranges_m"] == [[0., stats["length_m"]]]
+    assert profile["sampled_coverage"]["fraction"] == 1.
 
 
 def test_bent_profile(tmp_path):

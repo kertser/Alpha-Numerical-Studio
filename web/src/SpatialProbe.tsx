@@ -57,6 +57,10 @@ export function SpatialProbe({
       address.name,
       output.method,
     ]
+    if (output.sampled_coverage) {
+      context.push('requested_length_m', 'sampled_length_m', 'sampled_coverage')
+      provenance.push(output.sampled_coverage.length_m, output.sampled_coverage.sampled_m, output.sampled_coverage.fraction)
+    }
     const csv = [[...context, ...columns], ...rows.map((row) => [...provenance, ...row])]
       .map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(','))
       .join('\n')
@@ -144,6 +148,10 @@ export function SpatialProbe({
           <p>
             {output.method} · {coverage}/{output.samples.length} samples inside the field
           </p>
+          {output.sampled_coverage && output.sampled_coverage.fraction < 1 && <p>
+            Sampled length {describe(output.sampled_coverage.sampled_m)} of {describe(output.sampled_coverage.length_m)} m
+            {' '}({describe(100 * output.sampled_coverage.fraction)}%). Both endpoints of each included interval have values.
+          </p>}
           {output.samples.length > 1 && (
             <>
               <ProfileChart ordinate={profileQuantity(output)} series={[{ label: address.name, samples: output.samples }]} active={active} select={select} unit={unit} />

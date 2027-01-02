@@ -24,7 +24,17 @@ type ExteriorSource = Omit<FieldSource, 'quantity'> & {
 export type Profile = {
   drop?: { label: string; initial: number }
   elements?: {cell: number; domain: number; value: number}[]
-  curve?: ProfileAnalysis['curve']; vertices?: number[]; case?: SweepCase; arc?: ProfileAnalysis['arc']; source: FieldSource | ExteriorSource; samples: ProfileSample[]; method: string; coordinates: string; line_statistics?: LineStatistics }
+  curve?: ProfileAnalysis['curve']
+  vertices?: number[]
+  case?: SweepCase
+  arc?: ProfileAnalysis['arc']
+  source: FieldSource | ExteriorSource
+  samples: ProfileSample[]
+  method: string
+  coordinates: string
+  line_statistics?: LineStatistics
+  sampled_coverage?: SampledCoverage
+}
 export function profileQuantity({ source, drop, arc }: Profile) {
   if (arc?.tangential) return 'Tangential velocity'
   const q = source.quantity
@@ -39,6 +49,12 @@ export function profileLabel(profile: Profile) {
   const axis = 'frequency_Hz' in q && q.frequency_Hz != null ? q.frequency_Hz + ' Hz' :
     'time_s' in q ? q.time_s + ' s' : ''
   return [profileQuantity(profile), 'mode' in q ? 'Mode ' + q.mode : '', axis, 'r' + source.revision].filter(Boolean).join(' · ')
+}
+type SampledCoverage = {
+  length_m: number
+  sampled_m: number
+  fraction: number
+  ranges_m: [number, number][]
 }
 type LineStatistics = {
   length_m: number
@@ -251,7 +267,8 @@ export type AnalysisReport =
   | { kind: 'cells'; cells: CellReport }
   | SeriesReport
   | { kind: 'profile'; primary: Profile; reference?: Profile; comparison?: ComparedSample[];
-      coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics }
+      coverage?: number; relative_l2_percent?: number; comparison_method?: string; difference_statistics?: LineStatistics;
+      difference_sampled_coverage?: SampledCoverage }
 
 type TimeProfile = Omit<Profile, 'source'> & { source: FieldSource & { quantity: Extract<FieldSource['quantity'], { study: 'time' }> } }
 export type ProfileOverlayReport = { kind: 'profile-overlay'; source: TimeProfile['source']; curves: TimeProfile[]; method: string }
@@ -273,14 +290,22 @@ export type AnalysisFigure = { png: string; label: string; legend: { label: stri
 export function lineSummary(report: AnalysisReport) {
   if (report.kind !== 'profile' || report.primary.samples.length < 2) return
   const unit = report.primary.source.quantity.unit
-  const curves: [string, LineStatistics | undefined][] = [[report.reference ? 'A' : 'Profile', report.primary.line_statistics]]
-  if (report.reference) curves.push(['B', report.reference.line_statistics], ['B − A', report.difference_statistics])
-  const stats = curves.flatMap(([, values]) => values ? [values] : [])
+  const curves = [{
+    name: report.reference ? 'A' : 'Profile', stats: report.primary.line_statistics, coverage: report.primary.sampled_coverage,
+  }]
+  if (report.reference) curves.push(
+    { name: 'B', stats: report.reference.line_statistics, coverage: report.reference.sampled_coverage },
+    { name: 'B − A', stats: report.difference_statistics, coverage: report.difference_sampled_coverage },
+  )
+  const stats = curves.find(curve => curve.stats)?.stats
+  const partialCoverage = curves.some(curve => curve.coverage && curve.coverage.fraction < 1)
   const missing = report.primary.samples.some(s => s.value === null) ||
-    report.reference?.samples.some(s => s.value === null)
-  if (!stats.length && !missing) return
+    report.reference?.samples.some(s => s.value === null) || partialCoverage
+  if (!stats && !missing) return
   const norm = report.relative_l2_percent
-  const note = [stats[0]?.method, norm != null && 'Relative L² difference ‖B − A‖ / ‖A‖ = ' +
+  const note = [stats?.method,
+    partialCoverage && 'Sampled length counts intervals with a value at both endpoints. Refine spacing near boundaries and narrow gaps.',
+    norm != null && 'Relative L² difference ‖B − A‖ / ‖A‖ = ' +
     Number(norm.toPrecision(7)) + '%.', missing && 'Missing samples prevent totals for the affected curves.']
     .filter(Boolean).join(' ')
   const integrated = unit === '1' ? 'm' : unit.includes('/') ? '(' + unit + ')·m' : unit + '·m'
@@ -288,11 +313,19 @@ export function lineSummary(report: AnalysisReport) {
   const integral = arc?.tangential
     ? (arc.stop_deg - arc.start_deg === 360 ? 'Circulation (m²/s)' : 'Tangential integral (m²/s)')
     : 'Integral (' + integrated + ')'
-  const labels = ['Length (m)', integral,
+  const showStatistics = !!stats || !partialCoverage
+  const labels = [...(partialCoverage ? ['Requested length (m)', 'Sampled length (m)', 'Sampled coverage (%)'] : []),
+    ...(showStatistics ? [
+    'Length (m)', integral,
     'Mean (' + unit + ')', 'RMS (' + unit + ')', 'Std. dev. (' + unit + ')',
-    'Mean absolute (' + unit + ')', 'Max absolute (' + unit + ')', 'Distance at max absolute (m)']
-  const rows = curves.map(([name, v]) => ({
-    name, values: [v?.length_m, v?.integral, v?.mean, v?.rms, v?.standard_deviation, v?.mean_absolute, v?.max_absolute, v?.max_absolute_m],
+    'Mean absolute (' + unit + ')', 'Max absolute (' + unit + ')', 'Distance at max absolute (m)',
+  ] : [])]
+  const rows = curves.map(({name, stats: v, coverage}) => ({
+    name, values: [
+      ...(partialCoverage ? [coverage?.length_m, coverage?.sampled_m, coverage && 100*coverage.fraction] : []),
+      ...(showStatistics ? [v?.length_m, v?.integral, v?.mean, v?.rms, v?.standard_deviation,
+        v?.mean_absolute, v?.max_absolute, v?.max_absolute_m] : []),
+    ],
   }))
   return { note, labels, rows }
 }
