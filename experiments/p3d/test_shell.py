@@ -351,3 +351,103 @@ def test_transient_rectangular_shell_ramp(tmp_path):
         manifest = json.loads(packet[4:4+size])
         assert manifest["flatShell"] and manifest["deformationField"] == "shell_displacement"
         assert manifest["source"]["field_hash"] == result["series"][3]["source"]["field_hash"]
+
+
+def test_quarter_cylinder_breathing(tmp_path):
+    radius, thickness, young, density, pressure = .25, .0025, 70e9, 2700., 30e3
+    angular = np.sqrt(young/density)/radius
+    compliance = radius**2/(young*thickness)
+    project = tmp_path/"cylindrical-shell-dynamics"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="eigen")
+        a.insert("shellCylinder", r="250[mm]", h="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="2.5[mm]")
+        for i, axis in enumerate("xyz"):
+            number, = [edge["number"] for edge in a.shape["entities"]["boundary"]
+                       if max(abs(edge["bounds"][i]), abs(edge["bounds"][i+3])) < 1e-8]
+            a.edit("assign", build=a.shape["build"], kind="shell.symmetry", variant=axis, numbers=[number], fields={})
+        a.size("15[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-eigen", study=study, modes=8, analysis="modal", shift="3240[Hz]")
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert not a.science()["diagnostics"]
+        modal = run_job(a, "compute", study=study, mesh=mesh["run"])
+        a.edit("change-study", study=study, kind="freq")
+        load = a.assign("shell.pressure", [1], p="30[kPa]")
+        a.edit("configure-frequency", study=study, frequencies=["1000[Hz]", "2000[Hz]", "4000[Hz]"])
+        assert not a.science()["diagnostics"] and a.science()["mesh"] == mesh["run"]
+        harmonic = run_job(a, "compute", study=study, mesh=mesh["run"])
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-dynamics", study=study, interval="25[us]", outputs=8, substeps=10)
+        a.edit("define", kind="func.interp", name="breathingRamp", argument="time", argument_unit="s",
+               output_unit="Pa", table=[dict(x="0[s]", y="0[Pa]"), dict(x="100[us]", y="30[kPa]"),
+                                        dict(x="200[us]", y="30[kPa]")])
+        a.assign("shell.pressure", [1], node=load, p="breathingRamp(t)")
+        assert not a.science()["diagnostics"] and a.science()["mesh"] == mesh["run"]
+        transient = run_job(a, "compute", study=study, mesh=mesh["run"])
+
+    check_quarter_cylinder_dynamics(project, (modal, harmonic, transient), mesh["result"]["artifact"],
+                                    radius, angular, pressure, compliance)
+
+
+def check_quarter_cylinder_dynamics(project, jobs, mesh_hash, radius, angular, pressure, compliance):
+    with Service(project) as service:
+        a = Author(service)
+        for job in jobs:
+            result = a.call("run", run=job["run"])["result"]
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            blob = service.artifact(address)
+            assert source["mesh_hash"] == mesh_hash
+            study_kind = source["quantity"]["study"]
+            if study_kind != "eigen":
+                assert result["convergence"] == "converged"
+                residuals = result["criteria"]["relative_linear_residual"]["values"]
+                assert len(residuals) == (3 if study_kind == "freq" else 80)
+            breathing = []
+            with solution_archive(blob, source) as sol:
+                normal = sol.topo.nodes[:, :2]*sol.scale/radius
+                for index, frame in enumerate(result["series"]):
+                    if study_kind == "eigen":
+                        values = sol.arrays(index)["u"]
+                        radial = np.sum(normal*values[:, :2], axis=1)
+                        participation = abs(radial.mean())/np.sqrt(np.mean(np.sum(values**2, axis=1)))
+                        if participation > .99:
+                            breathing.append(index)
+                            frequency = frame["source"]["quantity"]["frequency_Hz"]
+                            np.testing.assert_allclose(frequency, angular/(2*np.pi), rtol=.001)
+                            np.testing.assert_allclose(radial/radial.mean(), 1, atol=.002)
+                            print("Breathing mode", job["run"], index+1, frequency, flush=True)
+                    elif study_kind == "freq":
+                        values = sol.arrays(index)["u"]
+                        radial = np.sum(normal*values[:, :2], axis=1)
+                        frequency = frame["source"]["quantity"]["frequency_Hz"]
+                        expected = pressure*compliance/(1-((2*np.pi*frequency)/angular)**2)
+                        np.testing.assert_allclose(radial, expected, rtol=.003)
+                        assert not sol.arrays(index)["u im"].any()
+                        print("Harmonic breathing", job["run"], frequency, radial.mean(), flush=True)
+                    else:
+                        record, radial = field_record(sol, "shell_radial_displacement", job["intent"]["component"],
+                                                      index, with_array=True)
+                        assert record == frame["fields"][1]
+                        t = frame["source"]["quantity"]["time_s"]
+                        ramp = .0001
+                        delay = max(t-ramp, 0.)
+                        expected = pressure*compliance*((t-delay)-(np.sin(angular*t)-np.sin(angular*delay))/angular)/ramp
+                        np.testing.assert_allclose(radial, expected, atol=8e-8, rtol=0)
+                        print("Transient breathing", job["run"], t, radial.mean(), flush=True)
+            if study_kind == "eigen":
+                index, = breathing
+            else:
+                index = 0
+            packet = render_data(service, Scene(**address, op="scene", revision=source["revision"], frame=index,
+                                 deformation=dict(scale="auto", phase_deg=180 if study_kind == "freq" else 0, outline=True)))
+            size, = struct.unpack_from("<I", packet)
+            manifest = json.loads(packet[4:4+size])
+            assert manifest["curvedShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
+            assert manifest["source"]["quantity"]["study"] == study_kind
+            assert manifest["source"]["field_hash"] == result["series"][index]["source"]["field_hash"]

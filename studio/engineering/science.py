@@ -2081,9 +2081,6 @@ def study_alternatives(model, scope):
     if active in (["beam"], ["shell"]) or active == ["solid"] and "freq" in options:
         if active == ["solid"] and scope and not conforming_domains(scope):
             options = ["stationary"]
-        if active == ["shell"] and scope and not any(
-                node.enabled and node.kind == "geom.rectangle" for node in comp.child("geometry").children):
-            options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
                                     if study.meta.get("sweep", {}).get("axes") else {}))
                 for target in options if target != current]
@@ -3556,9 +3553,6 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             if quarter:
-                if modal or harmonic or transient:
-                    issue("Use a rectangular mid-surface for shell dynamics.",
-                          "shell-dynamics-rectangle", node=shell)
                 if section.meta.get("configured"):
                     thickness = evaluate(model)[section.tag]["h"]["si"]
                     arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)

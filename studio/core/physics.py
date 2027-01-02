@@ -665,7 +665,8 @@ def _shell_symmetry(n, ctx, d=None):
 
 def _shell_solvers(ph, ctx):
     configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
-    if (rectangle := ctx.comp.child("geometry").child("geom.rectangle")) and rectangle.enabled:
+    rectangle = ctx.comp.child("geometry").child("geom.rectangle")
+    if ctx.step.kind != "study.stationary" or rectangle and rectangle.enabled:
         configuration["Large Deflection"] = False
     configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
     if ctx.step.kind in ("study.freq", "study.time"):
@@ -696,7 +697,7 @@ define_physics(PhysicsDef(
     order="1", orders=("1",), depvars={},
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"], boundary=["shell.symmetry", "shell.clamped"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
-    description="Isotropic shell under normal pressure, with unloaded eigenfrequency on a rectangular mid-surface."))
+    description="Isotropic shell under normal pressure or unloaded eigenfrequency on a rectangle or quarter-cylinder."))
 
 
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)

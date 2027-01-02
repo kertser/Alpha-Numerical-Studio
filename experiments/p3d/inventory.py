@@ -2197,6 +2197,24 @@ def record_vibrating_cover_lesson(rows):
                               "response and varies shell thickness on the same mapped mesh.")
 
 
+def record_cylindrical_shell_dynamics(rows):
+    scientific = "experiments/p3d/test_shell.py::test_quarter_cylinder_breathing"
+    interaction = ("experiments/p3d/design-review/p3d-curved-shell-breathing-mode.png and "
+                   "experiments/p3d/design-review/p3d-curved-shell-breathing-ramp.png")
+    for key in ("node:geom.shellCylinder", "node:physics.shell", "node:shell.section", "feature:shell.section",
+                "node:shell.symmetry", "feature:shell.symmetry", "node:shell.pressure", "feature:shell.pressure",
+                "node:study.eigen", "node:study.freq", "node:study.time", "node:results.datasets", "node:plot.deform",
+                "register:P3"):
+        row = rows[key]
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] = row["limitation"].replace(" and shell dynamics remain open", " remain open")
+        row["limitation"] = row["limitation"].replace("and curves in the modal route", "and general curved CAD")
+        row["limitation"] += (" Unloaded breathing modes and linear forced vibration on a quarter-cylinder "
+                              "with three plane symmetries. Modal, harmonic and transient radial controls "
+                              "use zero Poisson ratio to isolate the membrane response.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4502,6 +4520,7 @@ def inventory(main, extended, baseline):
     record_harmonic_shell_pressure(ledger["rows"])
     record_transient_shell_pressure(ledger["rows"])
     record_vibrating_cover_lesson(ledger["rows"])
+    record_cylindrical_shell_dynamics(ledger["rows"])
     return ledger
 
 
