@@ -3,7 +3,7 @@
 import numpy as np
 
 from . import plate, strain
-from .gradients import on_planar_quadrilaterals
+from .gradients import on_planar_quadrilaterals, on_simplices
 
 
 FACES = ("shell_top", "shell_bottom")
@@ -30,14 +30,18 @@ def material(deck, constant):
 def recover(sol):
     props = getattr(sol, "shell_material", None)
     if (not props or sol.kind != "study.stationary" or sol.sdim != 2 or sol.moving
-            or sol.physics_kinds != ("shell",) or len(sol.topo.bulk) != 1):
+            or sol.physics_kinds != ("shell",) or len(sol.topo.bulk) != 1
+            or not (sol.topo.nodes[:, 2] == 0.).all()):
         return {}
     native = sol.arrays(0)
     displacement, director = (native.get(name) for name in ("u", "dnu"))
     if any(row is None or row.shape != (len(sol.topo.nodes), 3) or not np.isfinite(row).all()
            for row in (displacement, director)):
         return {}
-    gradients = on_planar_quadrilaterals(sol, np.column_stack((displacement[:, :2], director[:, :2])))
+    values = np.column_stack((displacement[:, :2], director[:, :2]))
+    triangles = all(kind == 2 for groups in sol.topo.bulk.values() for kind, _ in groups)
+    gradients = (on_simplices(sol, values, all_components=True) if triangles
+                 else on_planar_quadrilaterals(sol, values))
     if gradients is None:
         return {}
     young, poisson, thickness = props

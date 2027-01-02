@@ -13,7 +13,7 @@ import numpy as np
 from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
-from studio.core.geometry import MESH_NEUTRAL_SELECTIONS
+from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, shell_surface_kind
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
 from studio.core.physics import maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions
@@ -3545,15 +3545,15 @@ def issues(state, model, refs=None):
         shell = comp.child("physics.shell")
         domains, edges = (scope["entities"][level] for level in ("domain", "boundary"))
         geometry = comp.child("geometry")
-        surfaces = {node.kind for node in geometry.children if node.enabled}
-        quarter, rectangle = ("geom."+kind in surfaces for kind in ("shellCylinder", "rectangle"))
-        if len(domains) != 1 or len(edges) != 4 or quarter == rectangle:
-            problems.append("Build one rectangle or quarter-cylinder with four boundary curves.")
+        surface = shell_surface_kind(geometry)
+        planar_shell = surface in ("geom.rectangle", "geom.polygon")
+        if len(domains) != 1 or surface is None or (surface != "geom.polygon" and len(edges) != 4):
+            problems.append("Build one filled rectangle, polygon or quarter-cylinder.")
         else:
             section = shell.child("shell.section")
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
-            if quarter:
+            if surface == "geom.shellCylinder":
                 if section.meta.get("configured"):
                     thickness = evaluate(model)[section.tag]["h"]["si"]
                     arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)
@@ -3566,14 +3566,14 @@ def issues(state, model, refs=None):
                                                    for n in conditions):
                     problems.append("Set one shell symmetry on each of the X = 0, Y = 0 and Z = 0 boundaries.")
             elif "shell.clamped" not in kinds:
-                issue("Clamp at least one shell edge to restrain the rectangular mid-surface.",
+                issue("Clamp at least one shell edge to restrain the flat mid-surface.",
                       "shell-clamp-required", node=shell, command="input-shell.clamped")
         if modal and kinds.intersection(("shell.pressure", "shell.edge_load")):
             issue("Remove shell loads to solve unloaded modes.", "shell-modes-unloaded", node=shell)
-        if "shell.edge_load" in kinds and (not rectangle or harmonic or transient):
-            issue("Use Shell Edge Load on a stationary rectangular mid-surface.", "shell-edge-load-study", node=shell)
+        if "shell.edge_load" in kinds and (not planar_shell or harmonic or transient):
+            issue("Use Shell Edge Load on a stationary flat mid-surface.", "shell-edge-load-study", node=shell)
         if not modal and not kinds.intersection(("shell.pressure", "shell.edge_load")):
-            problems.append("Apply Normal Pressure or a stationary rectangular Shell Edge Load.")
+            problems.append("Apply Normal Pressure or a stationary Shell Edge Load on a flat surface.")
         if (harmonic or transient or modal) and int(study.get("np", 1) or 1) != 1:
             issue("Use one solver process for shell dynamics.", "shell-dynamics-serial", node=study)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
@@ -4604,8 +4604,13 @@ def inspect(state, model, db, revision):
         view["formulations"]["solid"]["element"] = "hexahedron8"
     if comp.get("sdim") in ("1D", "2Dsurf"):
         specs = [item for item in specs if item["kind"] not in ("local.size", "mesh.distribution")]
-        next(item for item in specs if item["kind"] == "mesh.size")["title"] = (
-            "Line mesh · linear" if comp.get("sdim") == "1D" else "Mapped shell mesh · linear quadrilaterals")
+        mesh_title = "Line mesh · linear"
+        if comp.get("sdim") == "2Dsurf":
+            triangles = shell_surface_kind(comp.child("geometry")) == "geom.polygon"
+            mesh_title = "Free shell mesh · linear triangles" if triangles else "Mapped shell mesh · linear quadrilaterals"
+            if triangles and "shell" in view["formulations"]:
+                view["formulations"]["shell"]["element"] = "triangle3"
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = mesh_title
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = (

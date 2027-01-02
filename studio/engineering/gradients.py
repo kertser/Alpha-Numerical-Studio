@@ -55,7 +55,7 @@ def recovered_gradient(nodes, cells, values, *, derivatives=None):
     return total / weights[:, None, None]
 
 
-def on_simplices(sol, values, domain=None, *, grid=None):
+def on_simplices(sol, values, domain=None, *, grid=None, all_components=False):
     if grid is None:
         grid = sol.topo.bulk_grid()
     if len(grid.celltypes) == 0 or len(grid.celltypes) > 150000:
@@ -73,10 +73,11 @@ def on_simplices(sol, values, domain=None, *, grid=None):
             return None
         ids, local = np.unique(cells, return_inverse=True)
         cells = local.reshape(cells.shape)
+    derivatives = shape_gradients(sol.sdim, cells.shape[1] > sol.sdim+1) if all_components else None
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         try:
             gradient = recovered_gradient(nodes[ids] if ids is not None else nodes, cells,
-                                          values[ids] if ids is not None else values)
+                                          values[ids] if ids is not None else values, derivatives=derivatives)
         except np.linalg.LinAlgError:
             return None
         if gradient is None or not np.isfinite(gradient).all():

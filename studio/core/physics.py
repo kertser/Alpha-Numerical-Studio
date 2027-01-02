@@ -15,6 +15,7 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import Callable
 
+from .geometry import shell_surface_kind
 from .model import NodeType, Prop, register
 
 SDIM3 = lambda p: p.get("__sdim", 3) == 3  # noqa: E731
@@ -665,8 +666,8 @@ def _shell_symmetry(n, ctx, d=None):
 
 def _shell_solvers(ph, ctx):
     configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
-    rectangle = ctx.comp.child("geometry").child("geom.rectangle")
-    if ctx.step.kind != "study.stationary" or rectangle and rectangle.enabled:
+    surface = shell_surface_kind(ctx.comp.child("geometry"))
+    if ctx.step.kind != "study.stationary" or surface in ("geom.rectangle", "geom.polygon"):
         configuration["Large Deflection"] = False
     configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
     if ctx.step.kind in ("study.freq", "study.time"):
@@ -695,7 +696,7 @@ feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "bounda
         lambda n, ctx, d=None: {f"Resultant Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)},
         props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
                for axis in "xyz"],
-        description="Force per unit edge length in global XYZ on a stationary rectangular shell.")
+        description="Force per unit edge length in global XYZ on a stationary flat shell.")
 
 define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
@@ -703,7 +704,7 @@ define_physics(PhysicsDef(
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"],
     boundary=["shell.symmetry", "shell.clamped", "shell.edge_load"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
-    description="Isotropic shell under normal pressure or unloaded eigenfrequency on a rectangle or quarter-cylinder."))
+    description="Isotropic shell under normal pressure or unloaded eigenfrequency on a flat surface or quarter-cylinder."))
 
 
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)

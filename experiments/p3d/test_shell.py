@@ -300,6 +300,64 @@ def test_harmonic_rectangular_shell_pressure(tmp_path):
         assert manifest["source"]["field_hash"] == result["series"][2]["source"]["field_hash"]
 
 
+def test_polygon_shell_membrane(tmp_path):
+    young, thickness, force = 70e9, .0012, 1000.
+    project = tmp_path/"polygon-shell"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        a.insert("polygon", ptype="solid", xs="0[mm] 120[mm] 120[mm] 78[mm] 78[mm] 0[mm]",
+                 ys="0[mm] 0[mm] 30[mm] 30[mm] 80[mm] 80[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="1.2[mm]")
+        clamp, = [edge["number"] for edge in a.shape["entities"]["boundary"]
+                  if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-10]
+        loaded = [edge["number"] for edge in a.shape["entities"]["boundary"]
+                  if abs(edge["bounds"][0]-edge["bounds"][3]) < 1e-10 and edge["number"] != clamp]
+        assert len(loaded) == 2
+        a.assign("shell.clamped", [clamp])
+        a.assign("shell.edge_load", loaded, qx="1000[N/m]", qy="0", qz="0")
+        a.size("7[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["formulations"]["shell"]["element"] == "triangle3"
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["result"]["asset"]["family"] == "triangle"
+        assert mesh["result"]["asset"]["order"] == 1
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            xyz = sol.topo.nodes*sol.scale
+            np.testing.assert_allclose(sol.arrays(0)["u"][:, 0], force*xyz[:, 0]/(young*thickness), rtol=0, atol=1e-11)
+            np.testing.assert_allclose(sol.arrays(0)["u"][:, 1:], 0., rtol=0, atol=1e-11)
+            for name, expected in (("shell_membrane_force", force), ("shell_bending_moment", 0.),
+                                   ("shell_top", force/thickness), ("shell_bottom", force/thickness)):
+                record, value = field_record(sol, name, job["intent"]["component"], with_array=True)
+                assert record == next(row for row in result["fields"] if row["name"] == name)
+                np.testing.assert_allclose(value[:, 0], expected, rtol=1e-8, atol=1e-7)
+                np.testing.assert_allclose(value[:, 1:], 0., rtol=0, atol=1e-7)
+        measure = a.call("evaluate-analysis", spec=dict(kind="integral", level="domain", entities=[],
+            revolved=False, source=dict(run=job["run"], artifact=source["artifact"], revision=source["revision"],
+                                       mesh=record["mesh"], field=record["name"], name="xx",
+                                       checksum=record["hash"], derived=True)))
+        assert abs(measure["measure"]-.0075) < 1e-12
+        packet = render_data(service, Scene(**address, op="scene", revision=job["revision"],
+                             evaluation=dict(field=record["name"], checksum=record["hash"], name="xx", derived=True),
+                             deformation=dict(scale="auto", phase_deg=0, outline=True)))
+        size, = struct.unpack_from("<I", packet)
+        manifest = json.loads(packet[4:4+size])
+        assert manifest["flatShell"] and manifest["nativeShellEdges"] and manifest["elementFamily"] == "tri3"
+        assert manifest["referenceLines"] > 0 and manifest["source"]["evaluation"]["checksum"] == record["hash"]
+        print("Polygon shell membrane", job["run"], result["mesh"], measure["mean"], flush=True)
+
+
 def test_transient_rectangular_shell_ramp(tmp_path):
     length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
     project = tmp_path/"shell-pressure-ramp"

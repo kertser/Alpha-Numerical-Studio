@@ -67,6 +67,12 @@ WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "ge
             "geom.union", "geom.difference",
             "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
             "geom.chamfer2d"]
+SHELL_SURFACES = ("geom.rectangle", "geom.polygon", "geom.shellCylinder")
+
+
+def shell_surface_kind(geometry: Node):
+    surfaces = [node.kind for node in geometry.children if node.enabled and node.kind in SHELL_SURFACES]
+    return surfaces[0] if len(surfaces) == 1 else None
 
 
 def _geom_children(node: Node):
@@ -75,7 +81,7 @@ def _geom_children(node: Node):
     if sd == 1:
         return ["geom.line"]
     if comp and comp.get("sdim") == "2Dsurf":
-        return ["geom.rectangle", "geom.shellCylinder"]
+        return list(SHELL_SURFACES)
     return GEOM3D if sd == 3 else GEOM2D
 
 

@@ -2269,6 +2269,24 @@ def record_rectangular_shell_edge_and_stress(rows):
         row["limitation"] += " " + limitation
 
 
+def record_polygon_shell(rows):
+    scientific = "experiments/p3d/test_shell.py::test_polygon_shell_membrane"
+    interaction = ("experiments/p3d/design-review/p3d-polygon-shell-shape.png and "
+                   "experiments/p3d/design-review/p3d-polygon-shell-profile.png")
+    implementation = ["studio/core/geometry.py", "studio/core/meshing.py", "studio/engineering/native.py",
+                      "studio/engineering/shell.py", "web/scene.py"]
+    for key in ("node:geom.polygon", "node:physics.shell", "node:shell.edge_load", "feature:shell.edge_load",
+                "node:results.datasets", "node:results.derived", "register:P3", "register:G2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        limitation = (" A filled planar shell polygon supports a native linear triangular mesh and stationary "
+                      "global edge loads. A stepped outline verifies uniform membrane tension, zero bending, "
+                      "the selected triangular area and both recovered face stresses.")
+        row["limitation"] = (row.get("limitation") or "") + limitation
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4578,6 +4596,7 @@ def inventory(main, extended, baseline):
     record_vibrating_cover_lesson(ledger["rows"])
     record_cylindrical_shell_dynamics(ledger["rows"])
     record_rectangular_shell_edge_and_stress(ledger["rows"])
+    record_polygon_shell(ledger["rows"])
     return ledger
 
 

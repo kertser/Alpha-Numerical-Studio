@@ -419,14 +419,16 @@ def render_data(service: Service, request: Scene) -> bytes:
         shell = scope and topo.sdim == 2 and domain.model_at(state).component.get("sdim") == "2Dsurf"
         if shell:
             require(not (request.cut or request.metric or request.mirrored or request.volume), "invalid-shell-projection")
-            rectangle = domain.model_at(state).component.child("geometry").child("geom.rectangle")
-            info["flatShell" if rectangle and rectangle.enabled else "curvedShell"] = True
+            shell_kind = geometry.shell_surface_kind(domain.model_at(state).component.child("geometry"))
+            info["curvedShell" if shell_kind == "geom.shellCylinder" else "flatShell"] = True
         if topo.sdim == 1:
             info["elementFamily"] = "line2"
         if topo.sdim == 2:
             types = {t for blocks in topo.bulk.values() for t, _ in blocks}
             if types == {3}:
                 info["elementFamily"] = "quad4"
+            elif shell and types == {2}:
+                info["elementFamily"] = "tri3"
             elif types == {10}:
                 info["elementFamily"] = "quad9"
             elif types in ({2, 3}, {9, 10}):
@@ -712,7 +714,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
                                                   "Native two-node beam elements" if info.get("elementFamily") == "line2" else
                                                   "Curved shell · quadrilateral mesh" if info.get("curvedShell") else
-                                                  "Planar shell · quadrilateral mesh" if info.get("flatShell") else
+                                                  ("Planar shell · triangular mesh" if info.get("elementFamily") == "tri3"
+                                                   else "Planar shell · quadrilateral mesh") if info.get("flatShell") else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "quad4 × 2" if info.get("elementFamily") == "quad4" else
                                                   "Hex8 · quadrilateral boundary" if info.get("elementFamily") == "hex8" else

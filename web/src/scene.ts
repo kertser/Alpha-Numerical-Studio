@@ -292,7 +292,7 @@ export type Manifest = Geometry &
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
-    elementFamily?: 'line2' | 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
+    elementFamily?: 'line2' | 'tri3' | 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
     curvedShell?: boolean
     flatShell?: boolean
     nativeShellEdges?: boolean
@@ -518,7 +518,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         n > 250000 ||
         (!c && !l))) ||
     (m.curvedShell !== undefined && m.flatShell !== undefined) ||
-    ([m.curvedShell, m.flatShell].some(shell => shell !== undefined && (shell !== true || m.elementFamily !== 'quad4' ||
+    (m.elementFamily === 'tri3' && !m.flatShell) ||
+    ([m.curvedShell, m.flatShell].some(shell => shell !== undefined && (shell !== true ||
+      (m.curvedShell ? m.elementFamily !== 'quad4' : !['quad4', 'tri3'].includes(m.elementFamily ?? '')) ||
       m.surface !== 'domain' || !m.run || !!m.cut || !!m.metric || !!m.volumeGrid))) ||
     (m.elementFamily === 'line2' && (c !== 0 || !l || !m.run || m.surface !== 'domain' || !!m.cut || !!m.metric)) ||
     ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 || i === 1 && m.elementFamily === 'line2' ? 0 : 1) && v <= 750000)

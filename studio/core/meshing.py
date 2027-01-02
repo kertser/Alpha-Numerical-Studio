@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .elmer_mesh import CORNERS, GMSH_TO_ELMER, ElmerMesh
-from .geometry import GeometryBuilder, GeometryError, GeometryResult, apply_named_selections, levels_for
+from .geometry import GeometryBuilder, GeometryError, GeometryResult, apply_named_selections, levels_for, shell_surface_kind
 from .gmsh_session import session
 from .model import Model, Node, NodeType, Prop, register, space_dim
 
@@ -400,18 +400,20 @@ class Mesher:
                                            dn.get("method", "geometric"), dn.get("symmetric", False), dn.get("reverse", False))
                 for num in nums:
                     gmsh.model.mesh.setTransfiniteCurve(geo.tag_of[level][num], n + 1, kind, coef)
-            if embedded:
+            shell_kind = shell_surface_kind(self.geom_node) if embedded else None
+            if embedded and (shell_kind is None or len(geo.numbers["domain"]) != 1):
+                raise GeometryError("Build one filled rectangle, polygon or quarter-cylinder for the shell mesh")
+            if embedded and shell_kind != "geom.polygon":
                 curves = geo.tag_of["boundary"]
                 groups = {}
-                rectangle = self.geom_node.child("geom.rectangle")
                 for num, tag in curves.items():
                     curve_kind = gmsh.model.getType(1, tag)
-                    if curve_kind == "Line" and rectangle and rectangle.enabled:
+                    if curve_kind == "Line" and shell_kind == "geom.rectangle":
                         bounds = geo.bbox_of["boundary"][num]
                         curve_kind = "x" if bounds[3]-bounds[0] > bounds[4]-bounds[1] else "y"
                     groups.setdefault(curve_kind, []).append(num)
                 if (set(groups) not in ({"Circle", "Line"}, {"x", "y"})
-                        or any(len(group) != 2 for group in groups.values()) or len(geo.numbers["domain"]) != 1):
+                        or any(len(group) != 2 for group in groups.values())):
                     raise GeometryError("Build one rectangle or quarter-cylinder with four boundary curves")
                 counts = {kind: max(2, math.ceil(max(geo.measure["boundary"][i] for i in group)/(hmax*geo.scale)))
                           for kind, group in groups.items()}
@@ -510,6 +512,8 @@ class Mesher:
             if progress:
                 progress(0.8, "Extracting mesh")
             res = self._extract(geo, order)
+            if embedded and res.stats["elements"] > 200000:
+                raise GeometryError("Use a larger shell mesh size to keep at most 200,000 cells")
             for selection, count, distribution in dists:
                 if selection is None or not distribution.meta.get("configured"):
                     continue
