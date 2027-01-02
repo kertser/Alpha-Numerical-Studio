@@ -20,6 +20,10 @@ class Route:
 
 
 ROUTES = {
+    "beam": Route("Timoshenko beam · BeamSolver3D", ("E", "nu", "rho"), ("beam.fixed", "beam.tip"),
+                  ("beam_displacement", "beam_rotation"), "experiments/p3d/test_beam.py",
+                  "A straight beam with a constant section, endpoint forces and moments, and one fixed end.",
+                  dimension=1, element="line2"),
     "mf": Route("Planar magnetic fields · MagnetoDynamics2D", ("mur", "sigma"),
                 ("mf.pot", "mf.pmc"), ("flux_density", "magnetic_potential", "current_density"),
                 "experiments/p3d/test_magnetic.py", "Stationary current sources and stranded coils. Harmonic eddy currents driven by magnetic potential.",

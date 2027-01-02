@@ -62,7 +62,9 @@ def series(rows):
 
 def mesh_metadata(mesh):
     kinds = {t for blocks in mesh.bulk.values() for t, _ in blocks}
-    if mesh.sdim == 3:
+    if mesh.sdim == 1:
+        family = "line"
+    elif mesh.sdim == 3:
         family = "tetrahedron"
     elif kinds in ({2, 3}, {9, 10}):
         family = "triangle-quadrilateral"

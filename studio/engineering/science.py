@@ -71,6 +71,8 @@ REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
 REGION_FIELDS = {f"{vector}_{axis}": (vector, axis) for vector in REGION_VECTORS for axis in "xyz"}
 REGION = ("power", *(key for key, (vector, _) in REGION_FIELDS.items() if vector != "direction"))
 PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
+              "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"), "beam.fixed": (),
+              "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
@@ -226,7 +228,8 @@ def variant_of(node):
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
-            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
+            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip",
+            "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
@@ -337,7 +340,7 @@ def enclosure_nodes(comp):
 
 
 def linear_mesh(comp):
-    return bool(comp.child("physics.plate") or enclosure_nodes(comp)
+    return bool(comp.get("sdim") == "1D" or comp.child("physics.plate") or enclosure_nodes(comp)
                 or comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.spf"))
 
 
@@ -616,7 +619,8 @@ def is_assembly(model):
 
 
 def supported(model, *, allow_import=False):
-    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"), "single-component-required")
+    require(len(model.components()) == 1 and model.component.get("sdim") in ("1D", "2D", "2Daxi", "3D"),
+            "single-component-required")
     geom = model.component.child("geometry")
     require(allow_import or not has_import(model), "import-meshing-unavailable")
     require(not any(n.kind in ("geom.chamfer3d", "geom.fillet3d") and n.get("edges")
@@ -1191,7 +1195,10 @@ def add_interface(model, kind):
                and (kind == SECTION_PAIRS[pair]
                     or kind == ("freq" if pair == INDUCTION_INTERFACES else "stationary")
                     or kind == "time" and transient_pair(active, dimension)))
-    if dimension == "2Daxi":
+    if dimension == "1D":
+        require(not active and kind == "beam" or active == ["beam"] and kind == "stationary",
+                "unsupported-linear-interface")
+    elif dimension == "2Daxi":
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["acpr"], ["mf"], ["solid"]) and kind == "freq")
@@ -1212,6 +1219,7 @@ def add_interface(model, kind):
                 or (kind == "eigen" and active in (["plate"], ["solid"])), "unsupported-planar-interface")
     else:
         require(kind not in (*PLANAR_ONLY, "cir", "mp.ih"), "planar-component-required")
+        require(kind != "beam", "incompatible-dimension")
     if kind in INTERFACES and model.component.child("physics.ht") and model.component.child("physics.ht").child("ht.fluid"):
         raise Error("prescribed-heat-velocity")
     if kind == "raytrace":
@@ -1312,8 +1320,8 @@ def configure_windows(state, model, scope, window):
 
 def insert_interface(model, kind):
     if not model.components() and kind in INTERFACES:
-        builder.add_component(model, "2D" if kind in PLANAR_ONLY else "3D")
-    require(len(model.components()) == 1 and model.component.get("sdim") in ("2D", "2Daxi", "3D"),
+        builder.add_component(model, "1D" if kind == "beam" else "2D" if kind in PLANAR_ONLY else "3D")
+    require(len(model.components()) == 1 and model.component.get("sdim") in ("1D", "2D", "2Daxi", "3D"),
             "single-component-required")
     return add_interface(model, kind)
 
@@ -1419,6 +1427,9 @@ def assign(state, model, scope, change, node):
     require(change.coating is None or (kind == "optics.finish" and change.variant == "coating"),
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
+    if model.component.get("sdim") == "1D":
+        require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip") and not change.algorithm,
+                "unsupported-linear-feature")
     if model.component.get("sdim") == "2Daxi":
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
     if model.component.get("sdim") in ("2D", "2Daxi"):
@@ -1617,7 +1628,7 @@ def assign(state, model, scope, change, node):
             scope_kind = variant or "background"
             require(not node or variant_of(node) == scope_kind, "pde-coefficient-scope")
             node = ph.child(kind) if scope_kind == "background" else node or builder.add_feature(model, ph, kind)
-        elif kind in INITIAL or kind in ("plate.lemm", "tds.tp"):
+        elif kind in INITIAL or kind in ("beam.section", "plate.lemm", "tds.tp"):
             node = ph.child(kind)
         else:
             node = node or builder.add_feature(model, ph, kind)
@@ -2583,6 +2594,8 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind in ("cd.es", "tds.esc") and k == "nel":
                 require(val > 0 and float(val).is_integer(), "invalid-electron-count")
+            elif kind == "beam.tip" or kind == "beam.section" and k in ("nx", "ny", "nz"):
+                pass  # Signed global components.
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
@@ -3436,6 +3449,29 @@ def issues(state, model, refs=None):
             if not any(len(item["up"]) == 1 and item["up"][0] in group and item["number"] not in natural
                        for item in scope["entities"]["boundary"]):
                 problems.append("Keep magnetic insulation or a prescribed magnetic potential on each connected region.")
+    elif route == "beam":
+        beam = comp.child("physics.beam")
+        ends = scope["entities"]["boundary"]
+        section = beam.child("beam.section")
+        if len(ends) != 2 or len(scope["entities"]["domain"]) != 1:
+            problems.append("Build one straight segment with two endpoints.")
+        elif not section.meta.get("configured"):
+            issue("Set area, moments of area, torsional constant and orientation in Elastic Beam Section.",
+                  "beam-section-required", node=section)
+        else:
+            tangent = np.subtract(ends[1]["bounds"][:3], ends[0]["bounds"][:3])
+            values = evaluate(model)[section.tag]
+            reference = np.array([values["n"+axis]["si"] for axis in "xyz"])
+            if np.linalg.norm(np.cross(tangent, reference)) <= 1e-8*np.linalg.norm(tangent)*np.linalg.norm(reference):
+                issue("Choose an axis 2 reference direction with a component across the beam.",
+                      "beam-axis-parallel", node=section, field="ny")
+        active_ends = [n for n in beam.children if n.enabled and n.meta.get("assignment")]
+        fixed = [i for n in active_ends if n.kind == "beam.fixed" for i in n.selection.entities]
+        loaded = [i for n in active_ends if n.kind == "beam.tip" for i in n.selection.entities]
+        if len(fixed) != 1:
+            problems.append("Select exactly one endpoint in Fixed End.")
+        if len(loaded) > 1 or set(loaded).intersection(fixed):
+            problems.append("Apply the force and moment at the endpoint opposite the clamp.")
     elif route == "plate":
         plate = comp.child("physics.plate")
         if not plate.child("plate.lemm").meta.get("configured"):
@@ -3868,6 +3904,8 @@ def feature_index(interface, planar=False, *, axial=False):
 
 
 def interface_dimensions(kind):
+    if kind == "beam":
+        return ["1D"]
     dimensions = []
     if kind in PLANAR or kind == "cir":
         dimensions.append("2D")
@@ -3878,13 +3916,15 @@ def interface_dimensions(kind):
     return dimensions
 
 
-GUIDED_DIMENSIONS = {"3D": "3D", "2D": "2D planar", "2Daxi": "2D axisymmetric"}
+GUIDED_DIMENSIONS = {"3D": "3D", "2D": "2D planar", "2Daxi": "2D axisymmetric", "1D": "1D beam"}
 STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "freq": "Frequency Domain",
                 "eigen": "Eigenfrequency", "raytrace": "Ray Tracing"}
 
 
 def study_options(interfaces, dimension, finite=False):
     interfaces = tuple(interfaces)
+    if dimension == "1D":
+        return ["stationary"] if interfaces == ("beam",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
         return []
     active = frozenset(interfaces)
@@ -4080,7 +4120,11 @@ def inspect(state, model, db, revision):
             view["optical_design"] = design_options(model, ids)
     axial = comp and comp.get("sdim") == "2Daxi"
     planar = comp and comp.get("sdim") in ("2D", "2Daxi")
-    available = AXISYMMETRIC if axial else PLANAR if planar else tuple(k for k in INTERFACES if k != "cir" and (not comp or k not in PLANAR_ONLY))
+    if comp and comp.get("sdim") == "1D":
+        available = ("beam",)
+    else:
+        available = AXISYMMETRIC if axial else PLANAR if planar else tuple(
+            k for k in INTERFACES if k != "cir" and (not comp or k not in (*PLANAR_ONLY, "beam")))
     timed = model.studies()[0].child("study.time") if model.studies() else None
     modal = model.studies()[0].child("study.eigen") if model.studies() else None
     harmonic = model.studies()[0].child("study.freq") if model.studies() else None
@@ -4299,8 +4343,9 @@ def inspect(state, model, db, revision):
                       for kind in study_options(interfaces, comp.get("sdim"), finite))
     if not comp:
         for option in create:
-            option["title"] += " · new 2D component" if option["kind"] in PLANAR_ONLY else " · new 3D component"
-    elif len(model.components()) != 1 or comp.get("sdim") not in ("2D", "2Daxi", "3D"):
+            dimension = "1D" if option["kind"] == "beam" else "2D" if option["kind"] in PLANAR_ONLY else "3D"
+            option["title"] += f" · new {dimension} component"
+    elif len(model.components()) != 1 or comp.get("sdim") not in ("1D", "2D", "2Daxi", "3D"):
         create = []
     view.update(interfaces=create, interfacePairs=interface_pairs(model, create), rows=[], assignments=[], defaults={
         ids[n.tag]: dict(label=modeling.displayed_label(n), description=(
@@ -4404,6 +4449,9 @@ def inspect(state, model, db, revision):
                 item["fields"][0].update(label="Azimuthal magnetic vector potential", symbol="A_φ")
     if enclosure_nodes(comp):
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free tetrahedra · linear"
+    if comp.get("sdim") == "1D":
+        specs = [item for item in specs if item["kind"] not in ("local.size", "mesh.distribution")]
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Line mesh · linear"
     if planar:
         specs = [item for item in specs if planar_feature(item["kind"])]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = (
@@ -4435,7 +4483,7 @@ def inspect(state, model, db, revision):
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []
     for n in model.root.walk():
-        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.mf", "physics.cir", "physics.optics", "study.raytrace",
+        if n.kind not in (*definitions.KINDS, *PROPS, *COUPLINGS, "physics.ht", "physics.ec", "physics.spf", "physics.solid", "physics.es", "physics.tds", "physics.pde", "physics.cd", "physics.acpr", "physics.plate", "physics.beam", "physics.mf", "physics.cir", "physics.optics", "study.raytrace",
                           *DEFAULTS, "study.stationary", "study.time", "study.eigen", "study.freq"):
             continue
         assignment = n.meta.get("assignment")

@@ -213,15 +213,16 @@ function load(data: Surface) {
   surfaceProbe = lineStart = undefined
   pathKey = markerKey = ''
   activeFaces = data.faces
-  opaqueCount = data.tri.length
+  const lineMesh = data.m.elementFamily === 'line2'
+  opaqueCount = lineMesh ? data.lines.length : data.tri.length
   activeTri = data.tri
   const referenceLength = (data.m.referenceLines ?? 0) * 2
   activeLines = data.lines.subarray(0, data.lines.length - referenceLength)
   activeCurves = data.curves
   points = keep(vtk.vtkPoints())
   points.setData(array(data.xyz, 3))
-  const skin = poly(data.tri, 3)
-  if (skin.getNumberOfCells() !== data.m.triangles) throw Error('Triangle count mismatch')
+  const skin = lineMesh ? poly(activeLines, 2) : poly(data.tri, 3)
+  if (skin.getNumberOfCells() !== (lineMesh ? activeLines.length / 2 : data.m.triangles)) throw Error('Cell count mismatch')
   scalar = undefined
   if (data.temp) {
     const t = array(data.temp, 1, 'T')
@@ -529,7 +530,9 @@ function display(next: Style, selected: number[]) {
   // A single level has uniform colour. Light only this constant-value
   // surface to reveal its depth without shading quantitative field maps.
   const isosurface = field && scene.m.cut?.level != null
-  main.prop.setLighting(!field || isosurface)
+  const lineMesh = scene.m.elementFamily === 'line2'
+  main.prop.setLineWidth(lineMesh ? 4 : 1)
+  main.prop.setLighting(!lineMesh && (!field || isosurface))
   main.prop.setAmbient(isosurface ? 0.52 : 0.28)
   main.prop.setDiffuse(isosurface ? 0.48 : 0.73)
   main.prop.setColor(...(scene.m.run ? [0.64, 0.75, 0.84] : [0.64, 0.76, 0.82]))
@@ -541,7 +544,9 @@ function display(next: Style, selected: number[]) {
   displayFlow(scene, next, field)
   displayVolume(next)
   edges.actor.setVisibility(+(next.visible && activeLines.length > 0 &&
-    (next.edges || nativeEdges && (wire || next.mode === 'Mesh'))))
+    (!lineMesh && (next.edges || nativeEdges && (wire || next.mode === 'Mesh')))))
+  reference.prop.setLineWidth(lineMesh ? 2 : 1)
+  reference.prop.setOpacity(lineMesh ? 1 : 0.55)
   reference.actor.setVisibility(+(next.visible && !!scene.m.referenceLines))
   if (visibilityChanged || style?.highlight !== next.highlight || selection.join() !== selected.join()) {
     selection = selected

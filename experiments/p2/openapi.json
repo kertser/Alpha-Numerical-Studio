@@ -567,6 +567,9 @@
               "cir.resistor",
               "cir.vsource",
               "cir.isource",
+              "beam.section",
+              "beam.fixed",
+              "beam.tip",
               "plate.lemm",
               "plate.load",
               "plate.simple",
@@ -1203,6 +1206,7 @@
           },
           "dimension": {
             "enum": [
+              1,
               2,
               3
             ],
@@ -1889,6 +1893,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "1D",
                   "2D",
                   "2Daxi",
                   "3D"
@@ -3121,6 +3126,7 @@
         "properties": {
           "dimension": {
             "enum": [
+              "1D",
               "2D",
               "2Daxi",
               "3D"
@@ -3452,6 +3458,7 @@
               "cd",
               "acpr",
               "plate",
+              "beam",
               "mf"
             ],
             "title": "Interface",
@@ -5535,6 +5542,7 @@
           },
           "dimension": {
             "enum": [
+              "1D",
               "2D",
               "2Daxi",
               "3D"
@@ -5555,6 +5563,7 @@
                 "cd",
                 "acpr",
                 "plate",
+                "beam",
                 "mf",
                 "cir",
                 "optics"
@@ -6212,6 +6221,7 @@
                   "cd",
                   "acpr",
                   "plate",
+                  "beam",
                   "mf",
                   "cir",
                   "optics",
@@ -6258,6 +6268,7 @@
               "cd",
               "acpr",
               "plate",
+              "beam",
               "mf",
               "cir",
               "optics",
@@ -6688,6 +6699,7 @@
           },
           "family": {
             "enum": [
+              "line",
               "tetrahedron",
               "triangle",
               "quadrilateral",
@@ -7415,6 +7427,7 @@
           },
           "dimension": {
             "enum": [
+              1,
               2,
               3
             ],

@@ -442,6 +442,8 @@ export type Job = {
   result?: Dataset & {
     stats?: {
       types: Record<string, number>
+      min_segment_m?: number
+      max_segment_m?: number
       boundary_layers?: { node: string; boundaries: number[]; first: number; layers: number; stretch: number; thickness: number }[]
     }
     domain_history?: DomainHistory
@@ -541,6 +543,7 @@ export type Job = {
     contact_joule_heat?: ContactJouleHeatReport
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
+    beam?: BeamTerminals
     mechanical_contacts?: MechanicalContactReport[]
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
@@ -3755,6 +3758,11 @@ export function Science({
                     <p>
                       {result.mesh.nodes} nodes · {result.mesh.elements} elements
                     </p>
+                    {result.stats?.min_segment_m !== undefined && result.stats.max_segment_m !== undefined &&
+                      <PropertyFacts rows={[
+                        ['Shortest segment', describe(1000 * result.stats.min_segment_m) + ' mm'],
+                        ['Longest segment', describe(1000 * result.stats.max_segment_m) + ' mm'],
+                      ]} />}
                     {!!result.stats?.boundary_layers?.length && (
                       <PropertySection title="Built boundary layers">
                         {result.stats.boundary_layers.map(layer => <PropertyFacts key={layer.node} rows={[
@@ -3822,6 +3830,7 @@ export function Science({
                         ? onAnalyze : undefined} />}
                     {result.plastic_state && result.source?.quantity.study === 'time' &&
                       <PlasticStateSummary report={result.plastic_state} source={result.source} />}
+                    {result.beam && result.source && <BeamResults report={result.beam} source={result.source} />}
                     {result.rigid_stop && result.source &&
                       <RigidStopSummary report={result.rigid_stop} source={result.source} />}
                     {result.source && result.mechanical_contacts?.map(report =>
@@ -4516,6 +4525,51 @@ function PlasticStateSummary({ report, source }: { report: PlasticState; source:
     ]} />
     <small>Elmer archived one equivalent plastic strain value per element at this time.</small>
     <div className="engineering-actions"><button type="button" onClick={exportState}>Export element summary (CSV)</button></div>
+  </PropertySection>
+}
+
+type BeamTerminals = {
+  clamp: number
+  tip: number
+  length_m: number
+  force_N: number[]
+  moment_N_m: number[]
+  applied_force_N: number[]
+  applied_moment_N_m: number[]
+  force_residual_N: number[]
+  moment_residual_N_m: number[]
+  tip_displacement_m: number[]
+  tip_rotation_rad: number[]
+  reaction_sha256: string
+}
+
+function BeamResults({ report, source }: { report: BeamTerminals; source: FieldSource }) {
+  const quantities: [string, string, string, number[]][] = [
+    ['Clamp reaction force', 'clamp_force', 'N', report.force_N],
+    ['Clamp reaction moment', 'clamp_moment', 'N*m', report.moment_N_m],
+    ['Tip applied force', 'applied_force', 'N', report.applied_force_N],
+    ['Tip applied moment', 'applied_moment', 'N*m', report.applied_moment_N_m],
+    ['Force residual', 'force_residual', 'N', report.force_residual_N],
+    ['Moment residual about clamp', 'moment_residual', 'N*m', report.moment_residual_N_m],
+    ['Tip displacement', 'tip_displacement', 'm', report.tip_displacement_m],
+    ['Tip rotation', 'tip_rotation', 'rad', report.tip_rotation_rad],
+  ]
+  function exportTerminals() {
+    const rows = [
+      'quantity,unit,x,y,z,length_m,clamp_endpoint,tip_endpoint,run,revision,artifact,reaction_sha256',
+      ...quantities.map(([, key, unit, values]) => [
+        key, unit, ...values, report.length_m, report.clamp, report.tip,
+        source.run, source.revision, source.artifact, report.reaction_sha256,
+      ].join(',')),
+    ]
+    download(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }), source.run + '-beam-endpoints.csv')
+  }
+  return <PropertySection title="Beam endpoints">
+    <small>Clamp {report.clamp} · tip {report.tip} · {describe(report.length_m)} m along the undeformed axis</small>
+    <PropertyFacts rows={quantities.filter(([, key]) => !key.startsWith('applied_')).map(([label, , unit, values]) => [
+      label, '(' + values.map(describe).join(', ') + ') ' + (unit === 'N*m' ? 'N·m' : unit),
+    ])} />
+    <div className="engineering-actions"><button type="button" onClick={exportTerminals}>Export beam endpoints (CSV)</button></div>
   </PropertySection>
 }
 

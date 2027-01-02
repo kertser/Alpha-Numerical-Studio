@@ -1,0 +1,89 @@
+"""Stationary Timoshenko cantilever checks through the public Workbench authoring path."""
+import json
+import struct
+
+import numpy as np
+
+from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.service import Service
+from web.scene import Scene, render_data
+
+
+def manifest(packet):
+    length, = struct.unpack_from("<I", packet)
+    return json.loads(packet[4:4+length])
+
+
+def test_cantilever(tmp_path):
+    project = tmp_path/"cantilever"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.interface("beam")
+        a.insert("line", x1="600[mm]")
+        a.prepare()
+        a.interface("stationary")
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.fixed", [1])
+        a.assign("beam.tip", [2], Fx="0", Fy="-1.5[N]", Fz="0", Mx="0", My="0", Mz="0")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]", J="5000[mm^4]", kappa="5/6", nx="0", ny="1", nz="0")
+        a.size("12.5[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        mesh_packet = render_data(service, Scene(version=1, op="scene", project=service.project,
+                                  revision=mesh["revision"], run=mesh["run"], artifact=mesh["result"]["artifact"]))
+        assert manifest(mesh_packet)["elementFamily"] == "line2"
+        assert manifest(mesh_packet)["lines"] == mesh["result"]["asset"]["elements"]
+        assert mesh["result"]["asset"]["order"] == 1
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        beam = result["beam"]
+        assert [f["unit"] for f in result["fields"]] == ["m", "rad"]
+        np.testing.assert_allclose(beam["force_N"], [0., 1.5, 0.], atol=1e-8)
+        np.testing.assert_allclose(beam["moment_N_m"], [0., 0., .9], atol=1e-8)
+        np.testing.assert_allclose(beam["tip_rotation_rad"], [0., 0., -1.5*.6**2/(2*70e9*5832e-12)], atol=1e-8)
+        youngs, shear = 70e9, 70e9/(2*(1+.27))
+        # Linear nodal rotation integrates the quadratic bending slope by trapezoids.
+        # The finite-element tip correction is F L h² / (12 E I).
+        h = .6/mesh["result"]["asset"]["elements"]
+        deflection = -1.5*(.6**3/(3*youngs*5832e-12) + .6/((5/6)*shear*216e-6)
+                           - .6*h*h/(12*youngs*5832e-12))
+        np.testing.assert_allclose(beam["tip_displacement_m"], [0., deflection, 0.], atol=5e-11)
+        address = dict(version=1, op="scene", project=service.project, revision=job["revision"],
+                       run=job["run"], artifact=result["source"]["artifact"])
+        base = manifest(render_data(service, Scene(**address)))
+        moved = manifest(render_data(service, Scene(**address, deformation=dict(scale=200, phase_deg=0, outline=True))))
+        assert base["points"] == mesh["result"]["asset"]["nodes"]
+        assert moved["source"]["field_hash"] == base["source"]["field_hash"] == result["source"]["field_hash"]
+        assert moved["referenceLines"] == base["lines"] == moved["lines"] // 2
+        assert moved["deformationFactor"] == 200
+
+
+def test_oblique_axial_force_and_torque(tmp_path):
+    project = tmp_path/"oblique"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="360[mm]", z1="480[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.fixed", [1])
+        # Both the force and couple follow the beam axis (three-four-five direction).
+        a.assign("beam.tip", [2], Fx="3[N]", Fy="0", Fz="4[N]", Mx="0.12[N*m]", My="0", Mz="0.16[N*m]")
+        section = dict(A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]", J="5000[mm^4]", kappa="5/6")
+        a.assign("beam.section", **section, nx=".6", ny="0", nz=".8")
+        assert "across the beam" in str(a.science()["diagnostics"])
+        # A nonparallel reference with an axial component must be projected before Elmer.
+        a.assign("beam.section", **section, nx="1", ny="1", nz="0")
+        a.size("30[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        beam = job["result"]["beam"]
+        axis = np.array([.6, 0., .8])
+        np.testing.assert_allclose(beam["force_N"], -5*axis, atol=1e-8)
+        np.testing.assert_allclose(beam["moment_N_m"], -.2*axis, atol=1e-8)
+        np.testing.assert_allclose(beam["tip_displacement_m"], 5*.6/(70e9*216e-6)*axis, atol=1e-11)
+        np.testing.assert_allclose(beam["tip_rotation_rad"], .2*.6/((70e9/(2*(1+.27)))*5e-9)*axis, atol=1e-11)

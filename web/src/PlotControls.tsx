@@ -87,7 +87,8 @@ export function PlotControls({
   const temperature = thermal ? displayUnits.temperature : (x: number) => String(Number(x.toPrecision(6)))
   const picker = useRef<HTMLInputElement>(null)
   const planar = manifest?.surface === 'domain' && manifest.fluidDomain === undefined && manifest.domain3D === undefined
-  const quadrilateral = !!manifest?.elementFamily && manifest.elementFamily !== 'hex8'
+  const lineMesh = manifest?.elementFamily === 'line2'
+  const quadrilateral = !!manifest?.elementFamily && !lineMesh && manifest.elementFamily !== 'hex8'
   const mixedPlanar = manifest?.elementFamily === 'triQuad4' || manifest?.elementFamily === 'triQuad9'
   const cutCells = manifest?.elementFamily === 'hex8' ? 'Linearized hexahedra' :
     manifest?.elementOrder === 1 ? 'Linear tetrahedra' : 'Linear subcells through quadratic nodes'
@@ -136,7 +137,7 @@ export function PlotControls({
     : draft
   const iso = layer.cut?.level
   const contourPlane = !!layer.cut && iso == null
-  const showContours = !layer.volume && (planar || contourPlane)
+  const showContours = !lineMesh && !layer.volume && (planar || contourPlane)
   const [contourText, editContours] = useState<string>()
   const [contourError, reportContourError] = useState(false)
   useEffect(() => {
@@ -541,7 +542,8 @@ export function PlotControls({
                       Reference outline
                     </label>
                     <button type="submit">Apply shape</button>
-                    {planar && <small>{manifest?.deformationField === 'deflection' || manifest?.deformationField === 'plate_mode'
+                    {lineMesh && <small>Beam axis · displacement in global coordinates</small>}
+                    {planar && !lineMesh && <small>{manifest?.deformationField === 'deflection' || manifest?.deformationField === 'plate_mode'
                       ? 'Plate midsurface · transverse displacement'
                       : 'In-plane deformation · probes and integrals use the reference mesh.'}</small>}
                     {manifest && (
@@ -834,7 +836,7 @@ export function PlotControls({
             {!measure && <button type="button" onClick={geometry}>
               Geometry
             </button>}
-            {manifest?.elementFamily === 'hex8' ? <small>Hex8 · use Native mesh quality for cell and face statistics.</small> : <select
+            {lineMesh ? <small>Native two-node beam elements</small> : manifest?.elementFamily === 'hex8' ? <small>Hex8 · use Native mesh quality for cell and face statistics.</small> : <select
               aria-label="Mesh display"
               value={layer.metric || ''}
               onChange={(e) => {

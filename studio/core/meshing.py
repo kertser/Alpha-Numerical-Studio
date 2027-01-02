@@ -42,6 +42,7 @@ NORMAL = "5"
 
 register(NodeType("mesh", "Mesh", "mesh", "mesh", deletable=False, can_disable=False,
                   children=lambda n: (["mesh.size", "mesh.ftet", "mesh.distribution"] if space_dim(n.ancestor("component")) == 3
+                                      else ["mesh.size"] if space_dim(n.ancestor("component")) == 1
                                       else ["mesh.size", "mesh.ftri", "mesh.fquad", "mesh.mapped", "mesh.distribution",
                                             "mesh.bl"])
                   if n.get("sequence") == "user" else [],
@@ -228,10 +229,12 @@ class Mesher:
             apply_named_selections(self.model, geo)    # mesh features may use them below
             sd = geo.sdim
             L = max(geo.bbox[3] - geo.bbox[0], geo.bbox[4] - geo.bbox[1],
-                    geo.bbox[5] - geo.bbox[2] if sd == 3 else 0.0) or 1.0
+                    geo.bbox[5] - geo.bbox[2] if sd != 2 else 0.0) or 1.0
             mn = self.mesh_node
             order = mn.get("order", "auto")
             order = physics_order(self.model) if order == "auto" else int(order)
+            if sd == 1:
+                order = 1
             preset = _preset(mn.get("size", NORMAL))
             hmax, hmin, hcurve = preset[1] * L, preset[2] * L, preset[4]
             hnarrow, hgrad = preset[5], preset[3]
@@ -490,6 +493,8 @@ class Mesher:
                 n_bulk += len(conn)
                 name = gmsh.model.mesh.getElementProperties(t)[0]
                 type_counts[name] = type_counts.get(name, 0) + len(conn)
+                if sd == 1:
+                    continue  # Gmsh minSICN is not defined for point and line elements.
                 try:
                     q = np.asarray(gmsh.model.mesh.getElementQualities(et, "minSICN"))
                     qs.append(q)
@@ -525,10 +530,11 @@ class Mesher:
         q = np.concatenate(qual_all) if qual_all else np.zeros(0)
         res.stats.update({
             "nodes": len(xyz), "elements": n_bulk, "boundary_elements": n_bnd, "types": type_counts,
-            "min_quality": float(q.min()) if q.size else float("nan"),
-            "avg_quality": float(q.mean()) if q.size else float("nan"),
             "order": order,
         })
+        if sd != 1:
+            res.stats.update(min_quality=float(q.min()) if q.size else float("nan"),
+                             avg_quality=float(q.mean()) if q.size else float("nan"))
         if n_bulk == 0:
             raise GeometryError("The mesh has no domain elements (is the geometry empty?)")
         return res

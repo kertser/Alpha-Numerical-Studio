@@ -201,12 +201,16 @@ class Builder(geometry.GeometryBuilder):
 
 
 def packet(geo, info):
-    face = "domain" if geo.sdim == 2 else "boundary"
-    edge = "boundary" if geo.sdim == 2 else "edge"
+    face = "boundary" if geo.sdim == 3 else "domain"
+    edge = {1: "domain", 2: "boundary", 3: "edge"}[geo.sdim]
     coords, tris, faces, lines, curves = [], [], [], [], []
     offset = 0
-    require(set(geo.display[face]) == set(geo.numbers[face]), "incomplete-tessellation")
-    for level, groups, numbers in [(face, tris, faces), (edge, lines, curves)]:
+    require(set(geo.display[edge if geo.sdim == 1 else face]) == set(geo.numbers[edge if geo.sdim == 1 else face]),
+            "incomplete-tessellation")
+    primitives = [(edge, lines, curves)]
+    if geo.sdim > 1:
+        primitives.insert(0, (face, tris, faces))
+    for level, groups, numbers in primitives:
         for number, (xyz, cells) in geo.display[level].items():
             coords.append(xyz)
             groups.append(cells+offset)

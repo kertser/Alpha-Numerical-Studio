@@ -1770,6 +1770,38 @@ def record_native_face_comparison(rows):
         "CSV includes both exact face populations. A native pre-solve mesh check and automatic opening remain open.")
 
 
+def record_stationary_beam(rows):
+    scientific = ("experiments/p3d/test_beam.py::test_cantilever and "
+                  "experiments/p3d/test_beam.py::test_oblique_axial_force_and_torque")
+    interaction = ("experiments/p3d/design-review/p3d-beam-endpoints.png and "
+                   "experiments/p3d/design-review/p3d-beam-shape.png")
+    implementation = ["studio/core/geometry.py", "studio/core/meshing.py", "studio/core/physics.py",
+                      "studio/engineering/beam.py", "studio/engineering/science.py", "studio/engineering/fields.py",
+                      "studio/engineering/native.py", "web/scene.py", "web/src/Science.tsx"]
+    limitation = (
+        "Stationary small-displacement Timoshenko beam on one straight line embedded in global XYZ. "
+        "Constant isotropic section, linear mesh, one clamp and optional force and moment at the free tip. "
+        "Results retains native global displacement, rotation and clamp reactions with a force and moment balance. "
+        "Multiple members, distributed loads, general restraints, beam dynamics and shells remain open.")
+    for kind, title in (
+        ("geom.line", "Geometry > Line Segment"),
+        ("physics.beam", "Physics > Beam"),
+        ("beam.section", "Beam > Elastic Beam Section"),
+        ("beam.fixed", "Beam > Fixed End"),
+        ("beam.tip", "Beam > Point Force and Moment"),
+    ):
+        entry = dict(state="Verified bounded", ui=title, implementation=implementation.copy(),
+                     scientific=scientific, interaction=interaction, limitation=limitation)
+        rows.setdefault("node:"+kind, {}).update(entry)
+        if kind.startswith("beam."):
+            rows.setdefault("feature:"+kind, {}).update(entry)
+    for key in ("register:G2", "node:results.derived", "node:plot.deform"):
+        entry = rows[key]
+        entry["scientific"] += " and " + scientific
+        entry["interaction"] = " and ".join(filter(None, (entry["interaction"], interaction)))
+        entry["limitation"] += " Includes the bounded stationary straight-beam route."
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4034,6 +4066,7 @@ def inventory(main, extended, baseline):
     record_structural_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
+    record_stationary_beam(ledger["rows"])
     return ledger
 
 

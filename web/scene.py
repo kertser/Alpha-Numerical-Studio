@@ -78,7 +78,7 @@ def solution(blob, source):
     with solution_archive(blob, source) as sol:
         quantity = source["quantity"]
         field = quantity["field"]
-        admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m"}
+        admitted = {"flux_density": "T", "deflection": "m", "phil": "V", "u": "1", "concentration": "mol/m^3", "T": "K", "pressure": "Pa", "potential": "V", "terminal_potential": "V", "displacement_norm": "m", "beam_displacement_norm": "m"}
         selection = "all domains"
         if field == "phil" and "phil" in sol.meta.get("var_domains", {}):
             domains = sol.meta["var_domains"]["phil"]
@@ -98,8 +98,8 @@ def solution(blob, source):
         else:
             import pyvista as pv
             grid = pv.read(sol.frames[0].file)
-            values = np.asarray(grid.point_data["displacement" if field == "displacement_norm" else ARRAY_NAMES.get(field, field)])
-            if field == "displacement_norm":
+            values = np.asarray(grid.point_data["displacement" if field == "displacement_norm" else ARRAY_NAMES.get("beam_displacement" if field == "beam_displacement_norm" else field, field)])
+            if field in ("displacement_norm", "beam_displacement_norm"):
                 values = np.linalg.norm(values, axis=1)
         require(values.dtype == np.float64 and values.shape == (len(sol.topo.nodes),)
                 and np.isfinite(values).all() and digest(values.astype("<f8").tobytes()) == source["field_hash"],
@@ -412,6 +412,8 @@ def render_data(service: Service, request: Scene) -> bytes:
                 require(request.metric != "quality", "unsupported-mesh")
                 info["nativeMesh"] = "OpenFOAM"
         info["elementOrder"] = topo.order
+        if topo.sdim == 1:
+            info["elementFamily"] = "line2"
         if topo.sdim == 2:
             types = {t for blocks in topo.bulk.values() for t, _ in blocks}
             if types == {3}:
@@ -453,7 +455,16 @@ def render_data(service: Service, request: Scene) -> bytes:
                     "invalid-mesh-section")
             mesh_section = request.cut
         if request.worst is None:
-            xyz, tri, face = surface(topo)
+            if topo.sdim == 1:
+                require(not (request.cut or request.metric or request.mirrored) and topo.order == 1
+                        and (not source or source["quantity"]["selection"] == "all domains"), "invalid-beam-projection")
+                grid = topo.bulk_grid()
+                require(set(grid.celltypes) == {3}, "unsupported-mesh")
+                xyz = topo.nodes * topo.scale
+                lines = grid.cell_connectivity.reshape(-1, 2)
+                tri, face = np.empty((0, 3), dtype=int), np.empty(0, dtype=int)
+            else:
+                xyz, tri, face = surface(topo)
             region = None
             if request.deformation:
                 from studio.engineering.fields import deformed_surface
@@ -471,7 +482,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 info["deformation"] = settings.model_dump()
                 info["deformationFactor"] = factor
                 if settings.outline and factor:
-                    wire = outline(original, tri, face)
+                    wire = lines if topo.sdim == 1 else outline(original, tri, face)
                     ids, inverse = np.unique(wire.ravel(), return_inverse=True)
                     context = inverse.reshape(-1, 2) + len(xyz)
                     info["referenceLines"] = len(context)
@@ -548,7 +559,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     # Unused points on the wire actor never enter the scalar surface.
                     temp = np.concatenate((temp,np.full(len(ids),temp.min())))
 
-            elif request.metric or (scope and not source and info.get("elementFamily") != "hex8"):
+            elif request.metric or (scope and not source and topo.sdim > 1 and info.get("elementFamily") != "hex8"):
                 require(not source, "mesh-only")
                 require(info.get("elementFamily") != "hex8", "unsupported-mesh")
                 field, info["metrics"] = metrics(topo, tri, face, request.metric, request.qualityBins, mesh_section)
@@ -569,7 +580,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                     temp = np.repeat(field,3)
                     lines = np.empty((0,2), dtype=int)
         else:
-            require(scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
+            require(topo.sdim > 1 and scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
             # Local corner hull for inspection only. No CAD picking or BC assignment.
             quad = topo.sdim == 2 and len(cell["nodes"]) in (4, 9)
@@ -582,7 +593,10 @@ def render_data(service: Service, request: Scene) -> bytes:
         require(request.artifact is None, "malformed")
         xyz, tri, face = cad(model, info["topology"])
     require(len(xyz) <= 250000 and len(tri) <= 250000 and np.isfinite(xyz).all()
-            and 0 <= tri.min() <= tri.max() < len(xyz) and set(map(str, face)) <= signatures.keys()
+            and (0 <= tri.min() <= tri.max() < len(xyz) if len(tri)
+                 else info.get("elementFamily") == "line2" and len(lines) > 0
+                      and 0 <= lines.min() <= lines.max() < len(xyz))
+            and set(map(str, face)) <= signatures.keys()
             and all(t["ref"]["number"] in face for t in info["terminals"]), "invalid-scene")
     if lines is None:
         native_edges = (info.get("elementFamily") in ("triQuad4", "triQuad9") and request.worst is None
@@ -673,6 +687,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                                                   ("Linearized hex8 cut" if info.get("elementFamily") == "hex8" else
                                                    "tet4 cut" if info.get("elementOrder") == 1 else "Linearized tet10 cut") if request.cut else
                                                   "Cell data" if request.metric else "Cell corner hull" if request.worst is not None else
+                                                  "Native two-node beam elements" if info.get("elementFamily") == "line2" else
                                                   "quad9 × 8" if info.get("elementFamily") == "quad9" else
                                                   "quad4 × 2" if info.get("elementFamily") == "quad4" else
                                                   "Hex8 · quadrilateral boundary" if info.get("elementFamily") == "hex8" else

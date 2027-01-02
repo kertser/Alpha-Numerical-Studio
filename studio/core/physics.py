@@ -580,6 +580,64 @@ define_physics(PhysicsDef(
                           (p.get("__sdim", 3) != 2 or p.get("__axi", False) or p.get("plane") != "stress"))])
 
 
+# =========================================================================== Beam (Timoshenko)
+def _beam_section(n, ctx, d):
+    import numpy as np
+
+    from . import units
+    from .sif import SifValue, fmt_num
+
+    youngs = ctx.matnum(n, "E", d)
+    poisson = ctx.matnum(n, "nu", d)
+    reference = np.array([float(units.evaluate(n.get("n"+axis), ctx.params)) for axis in "xyz"])
+    first, second = (ctx.geo.bbox_of["boundary"][end][:3] for end in ctx.geo.adj_down["domain"][d])
+    tangent = np.subtract(second, first)
+    tangent /= np.linalg.norm(tangent)
+    primary = reference - np.dot(reference, tangent)*tangent
+    primary = SifValue("Real " + " ".join(fmt_num(x) for x in primary/np.linalg.norm(primary)))
+    return {"Youngs Modulus": ctx.value(youngs), "Shear Modulus": ctx.value(f"({youngs})/(2*(1+({poisson})))"),
+            "Density": ctx.matval(n, "rho", d), "Principal Direction 2(3)": primary,
+            "Shear Correction Factor": ctx.value(n.get("kappa")),
+            "Cross Section Area": ctx.value(n.get("A")), "Second Moment of Area 2": ctx.value(n.get("I2")),
+            "Second Moment of Area 3": ctx.value(n.get("I3")), "Torsional Constant": ctx.value(n.get("J"))}
+
+
+def _beam_tip(n, ctx, d=None):
+    return {f"{variable} {i} Load": ctx.value(n.get(prefix+axis)) for variable, prefix in (("U", "F"), ("Theta", "M"))
+            for i, axis in enumerate("xyz", 1)}
+
+
+def _beam_solvers(ph, ctx):
+    s = {"Equation": "Beam equations", "Procedure": ("BeamSolver3D", "TimoshenkoSolver"),
+         "Displace Mesh": False, "Calculate Loads": True}
+    s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
+    return [s]
+
+
+feature("beam.section", "Elastic Beam Section", "section", "feature_domain", "domain", "material", _beam_section, default=True,
+        props=[Prop("A", "Cross section area:", default="100[mm^2]", unit="m^2", section="Section"),
+               Prop("I2", "Second moment about axis 2:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+               Prop("I3", "Second moment about axis 3:", default="833.333333[mm^4]", unit="m^4", section="Section"),
+               Prop("J", "Torsional constant:", default="1406[mm^4]", unit="m^4", section="Section"),
+               Prop("kappa", "Shear correction factor:", default="1", unit="1", section="Section"),
+               *(Prop("n"+axis, "Axis 2 reference · "+axis.upper()+":", default="1" if axis == "y" else "0",
+                       unit="1", section="Section orientation") for axis in "xyz")],
+        description="Use the projection of the axis 2 reference onto the cross-section plane.")
+feature("beam.fixed", "Fixed End", "fix", "feature_boundary", "boundary", "bc",
+        lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "Theta") for i in (1, 2, 3)})
+feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "boundary", "bc", _beam_tip,
+        props=[Prop(prefix+axis, title+" "+axis.upper()+":", default="0", unit=unit, section=title)
+               for prefix, title, unit in (("F", "Force", "N"), ("M", "Moment", "N*m")) for axis in "xyz"],
+        description="Forces and moments are entered in global coordinates at a beam endpoint.")
+
+define_physics(PhysicsDef(
+    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary",),
+    order="1", orders=("1",), depvars={},
+    defaults=[("beam.section", "domain")], domain=["beam.section"], boundary=["beam.fixed", "beam.tip"],
+    mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],
+    description="Timoshenko model of a straight beam with a constant section and global endpoint loads."))
+
+
 # =========================================================================== Plate (Reissner-Mindlin, Elmer Smitc)
 # The 2D geometry is the midsurface.  The unknowns are the deflection w normal to it and the two rotations of the
 # normal, which Elmer keeps as the three components of "Deflection".  Smitc reads Thickness, Youngs Modulus,

@@ -217,7 +217,7 @@ class Parameters(Record):
 
 class Component(Record):
     op: Literal["component"]
-    dimension: Literal["2D", "2Daxi", "3D"]
+    dimension: Literal["1D", "2D", "2Daxi", "3D"]
 
 
 class Rename(Record):
@@ -293,8 +293,8 @@ class Wizard(Record):
 
 class GuidedModel(Record):
     op: Literal["guided-model"]
-    dimension: Literal["2D", "2Daxi", "3D"]
-    interfaces: list[Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate",
+    dimension: Literal["1D", "2D", "2Daxi", "3D"]
+    interfaces: list[Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "beam",
                              "mf", "cir", "optics"]] = Field(default_factory=list, max_length=13)
     study: Literal["stationary", "time", "eigen", "freq", "raytrace"] | None = None
     build: Hash | None = None
@@ -310,8 +310,8 @@ class DisplayValue(Base):
 class Interface(Record):
     second_species: bool = False
     op: Literal["interface"]
-    kind: Literal["ht", "ec", "mp.jh", "mp.ih", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"]
-    also: Literal["ht", "ec", "mp.jh", "mp.ih", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf", "cir", "optics", "raytrace"] | None = None
+    kind: Literal["ht", "ec", "mp.jh", "mp.ih", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "beam", "mf", "cir", "optics", "raytrace"]
+    also: Literal["ht", "ec", "mp.jh", "mp.ih", "mp.te", "mp.nitf", "mp.ech", "stationary", "time", "eigen", "freq", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "beam", "mf", "cir", "optics", "raytrace"] | None = None
 
     flow: ConfigureFlow | None = None
 
@@ -533,7 +533,7 @@ class ConfigureCoupling(Record):
 class ConfigureSolver(Record):
     op: Literal["configure-solver"]
     study: Id
-    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "mf"]
+    interface: Literal["ht", "ec", "spf", "solid", "es", "tds", "pde", "cd", "acpr", "plate", "beam", "mf"]
     species_interface: Id | None = None
     linear: Literal["auto", "direct", "iterative"] = "auto"
     method: Literal["BiCGStabl", "GMRES"] = "BiCGStabl"
@@ -624,7 +624,7 @@ class Assignment(Record):
                   "ht.init", "ec.init", "mesh.mapped", "mesh.distribution", "mesh.bl", "mesh.size", "local.size",
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
-                  "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
+                  "beam.section", "beam.fixed", "beam.tip", "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.src", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",
@@ -1638,7 +1638,7 @@ class CadNode(Record):
     transferable: bool
     construction: Hash | None
     component: Id | None
-    dimension: Literal["2D", "2Daxi", "3D"] | None
+    dimension: Literal["1D", "2D", "2Daxi", "3D"] | None
     unit: str | None
     support: CadSupport | None
     pair_key: str | None = None
@@ -1707,7 +1707,7 @@ class CadAssemblyPair(Record):
 class CadBuild(CadSource):
     smooth: dict[str, list[list[int]]] = Field(default_factory=dict)
     pairs: list[CadAssemblyPair] = Field(default_factory=list)
-    dimension: Literal[2, 3]
+    dimension: Literal[1, 2, 3]
     final: bool
     local: bool
     unit: str
@@ -1783,7 +1783,7 @@ class NativeField(Record):
     association: Literal["point", "cell", "face", "integration-point", "particle", "quadrature", "global"]
     components: list[str]
     dtype: Literal["float64", "complex128"]
-    dimension: Literal[2, 3]
+    dimension: Literal[1, 2, 3]
     layout: str
     hash: Hash
     component: Id
@@ -1806,7 +1806,7 @@ class MeshTopology(Record):
     frame: str
     regions: list[int]
     unit: str
-    family: Literal["tetrahedron", "triangle", "quadrilateral", "triangle-quadrilateral", "polyhedron"]
+    family: Literal["line", "tetrahedron", "triangle", "quadrilateral", "triangle-quadrilateral", "polyhedron"]
     order: int
     nodes: int
     elements: int

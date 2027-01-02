@@ -232,7 +232,7 @@ export type Name = string;
  * @maxItems 64
  */
 export type Rows = Parameter[];
-export type Dimension = "2D" | "2Daxi" | "3D";
+export type Dimension = "1D" | "2D" | "2Daxi" | "3D";
 export type Op19 = "component";
 export type Label = string;
 export type Node4 = string;
@@ -294,6 +294,7 @@ export type Also =
       | "cd"
       | "acpr"
       | "plate"
+      | "beam"
       | "mf"
       | "cir"
       | "optics"
@@ -326,6 +327,7 @@ export type Kind1 =
   | "cd"
   | "acpr"
   | "plate"
+  | "beam"
   | "mf"
   | "cir"
   | "optics"
@@ -430,6 +432,9 @@ export type Kind2 =
   | "cir.resistor"
   | "cir.vsource"
   | "cir.isource"
+  | "beam.section"
+  | "beam.fixed"
+  | "beam.tip"
   | "plate.lemm"
   | "plate.load"
   | "plate.simple"
@@ -654,12 +659,12 @@ export type Op35 = "wizard";
 export type Physics = "heat" | "joule";
 export type Stationary = boolean;
 export type Build5 = string | null;
-export type Dimension1 = "2D" | "2Daxi" | "3D";
+export type Dimension1 = "1D" | "2D" | "2Daxi" | "3D";
 /**
  * @maxItems 13
  */
 export type Interfaces = (
-  "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "mf" | "cir" | "optics"
+  "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "beam" | "mf" | "cir" | "optics"
 )[];
 export type Op36 = "guided-model";
 export type Study1 = ("stationary" | "time" | "eigen" | "freq" | "raytrace") | null;
@@ -700,7 +705,7 @@ export type Op38 = "configure-coupling";
 export type Relaxation = number;
 export type Study2 = string;
 export type Tolerance = number;
-export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "mf";
+export type Interface1 = "ht" | "ec" | "spf" | "solid" | "es" | "tds" | "pde" | "cd" | "acpr" | "plate" | "beam" | "mf";
 export type Iterations1 = number;
 export type Limit = number;
 export type Linear = "auto" | "direct" | "iterative";
@@ -1630,7 +1635,7 @@ export type Revision18 = number;
 export type ModelHash = string;
 export type Component3 = string | null;
 export type Construction = string | null;
-export type Dimension3 = ("2D" | "2Daxi" | "3D") | null;
+export type Dimension3 = ("1D" | "2D" | "2Daxi" | "3D") | null;
 export type Editable = boolean;
 export type Enabled = boolean;
 export type Kind27 = string;
@@ -1672,7 +1677,7 @@ export type Entities2 = CadEntity[];
 export type Level5 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Build8 = string;
 export type Component5 = string;
-export type Dimension4 = 2 | 3;
+export type Dimension4 = 1 | 2 | 3;
 export type Final1 = boolean;
 export type Asset = string;
 export type Bodies = number;
@@ -1741,7 +1746,7 @@ export type TimeS3 = number | null;
 export type Component6 = string;
 export type Components1 = string[];
 export type Coordinates = string;
-export type Dimension6 = 2 | 3;
+export type Dimension6 = 1 | 2 | 3;
 export type Dtype1 = "float64" | "complex128";
 export type Frame11 = number;
 export type Hash1 = string;
@@ -1758,7 +1763,7 @@ export type Component7 = string;
 export type Edges2 = string | null;
 export type Elements = number;
 export type Faces = string | null;
-export type Family = "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
+export type Family = "line" | "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
 export type Frame12 = string;
 export type Inventory = string;
 export type Native1 = string;

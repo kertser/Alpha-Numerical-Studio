@@ -120,13 +120,13 @@ def reservation(db, cmd, model, state):
 
 
 def validate(mesh):
-    require((mesh.sdim, mesh.order) in ((2, 1), (2, 2), (3, 1), (3, 2)) and np.isfinite(mesh.nodes).all()
+    require((mesh.sdim, mesh.order) in ((1, 1), (2, 1), (2, 2), (3, 1), (3, 2)) and np.isfinite(mesh.nodes).all()
             and mesh.nodes.shape == (len(mesh.nodes), 3) and 0 < len(mesh.nodes) <= 250000, "invalid-mesh")
     families = ({11: 10}, {9: 6}) if mesh.sdim == 3 else ({9: 6}, {8: 3})
     if mesh.sdim == 2 and mesh.order == 2 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {10}:
         families = ({10: 9}, {8: 3})
     if mesh.order == 1:
-        families = ({4: 4}, {2: 3}) if mesh.sdim == 3 else ({2: 3}, {1: 2})
+        families = {1: ({1: 2}, {15: 1}), 2: ({2: 3}, {1: 2}), 3: ({4: 4}, {2: 3})}[mesh.sdim]
     if mesh.sdim == 2 and mesh.stats.get("boundary_layers"):
         quad = 10 if mesh.order == 2 else 3
         require(any(t == quad for blocks in mesh.bulk.values() for t, _ in blocks), "missing-layer-elements")
@@ -140,6 +140,17 @@ def validate(mesh):
                 require(conn.ndim == 2 and conn.shape[1] == family[typ] and len(conn)
                         and np.issubdtype(conn.dtype, np.integer) and 0 <= conn.min() and conn.max() < len(mesh.nodes)
                         and (np.diff(np.sort(conn, axis=1), axis=1) > 0).all(), "invalid-connectivity")
+    if mesh.sdim == 1:
+        require(len(mesh.bulk) == 1 and len(mesh.bnd) == 2 and mesh.scale > 0, "beam-mesh-topology")
+        (_, segments), = next(iter(mesh.bulk.values()))
+        endpoint_nodes = [cells.item() for ((_, cells),) in mesh.bnd.values()]
+        degrees = np.bincount(segments.ravel(), minlength=len(mesh.nodes))
+        lengths = np.linalg.norm(mesh.nodes[segments[:, 1]] - mesh.nodes[segments[:, 0]], axis=1)
+        chord = np.linalg.norm(mesh.nodes[endpoint_nodes[1]] - mesh.nodes[endpoint_nodes[0]])
+        require(len(segments) == len(mesh.nodes)-1 and set(np.flatnonzero(degrees == 1)) == set(endpoint_nodes)
+                and np.isin(degrees, [1, 2]).all() and (lengths > 0).all()
+                and np.isclose(lengths.sum(), chord, rtol=1e-10, atol=0), "beam-mesh-topology")
+        return []
     worst = []
     for region, blocks in mesh.bulk.items():
         quality = mesh.quality.get(region)
@@ -221,7 +232,14 @@ def record(mesh, folder, intent):
                                    native=digest(blob), frame="Cartesian", regions=sorted(mesh.bulk),
                                    unit=mesh.unit, family=result["mesh"]["family"], order=mesh.order,
                                    nodes=len(mesh.nodes), elements=mesh.stats["elements"]).model_dump(exclude_none=True)
-    result.update(stats=mesh.stats, worst=validate(mesh), quality="Gmsh minSICN", index_base=0)
+    worst = validate(mesh)
+    result.update(stats=dict(mesh.stats), worst=worst, index_base=0)
+    if mesh.sdim == 1:
+        (_, segments), = next(iter(mesh.bulk.values()))
+        lengths = np.linalg.norm(mesh.nodes[segments[:, 1]] - mesh.nodes[segments[:, 0]], axis=1)*mesh.scale
+        result["stats"].update(min_segment_m=float(lengths.min()), max_segment_m=float(lengths.max()))
+    else:
+        result["quality"] = "Gmsh minSICN"
     return result, blob
 
 
@@ -992,10 +1010,15 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]
-        values = np.linalg.norm(array, axis=1) if primary == "displacement" else array
+        values = np.linalg.norm(array, axis=1) if primary in ("displacement", "beam_displacement") else array
+        if route == "beam":
+            from . import beam
+
+            extra["beam"] = beam.terminal_report(sol, model, intent, arrays)
         if pde_diffusion and (balance := pde_results.frame_balance(sol, record, values, pde_diffusion)):
             extra["pde_diffusion"] = balance
-        quantity = dict(evidence.FIELD, field="displacement_norm" if primary == "displacement" else primary,
+        field_name = primary + "_norm" if primary in ("displacement", "beam_displacement") else primary
+        quantity = dict(evidence.FIELD, field=field_name,
                         unit=record["unit"], selection=fields.selection(record))
         data = None
         if terminal:

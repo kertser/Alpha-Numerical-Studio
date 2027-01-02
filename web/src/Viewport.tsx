@@ -549,10 +549,11 @@ export function Viewport(props: Props) {
   const palette = values && transfer(values.palette, values.center, values.minimum, values.maximum)
   const [centerText, enterCenter] = useState<string>()
   const editable = !layer.cut && !layer.volume && !!loaded && (layer.revision === current || !!props.reviewedPick)
+  const lineMesh = scene?.elementFamily === 'line2'
   const pickable =
-    editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
+    !lineMesh && editable && style.visible && style.mode !== 'Wire' && (style.highlight !== 'curve' || style.edges)
   const [probing, setProbing] = useState(false)
-  const canProbe = !!(loaded && layer.source && mode && style.visible &&
+  const canProbe = !!(!lineMesh && loaded && layer.source && mode && style.visible &&
     !layer.volume && !layer.deformation && !layer.mirrored && !style.plane)
   const measuring = probing && canProbe
   const sample = measuring ? frame?.surfaceProbe : undefined
@@ -692,7 +693,7 @@ export function Viewport(props: Props) {
               setProbing(true)
             }}>Probe surface</button>
         )}
-        {(!layer.source || pickable) && (
+        {(!layer.source && !lineMesh || pickable) && (
           <>
             <button
               disabled={!pickable}
@@ -1405,7 +1406,7 @@ export function Viewport(props: Props) {
                       ? 'Window → · Crossing ← · Through all depths'
                       : 'Drag to orbit · Right drag to pan · Wheel to zoom')}
         </span>}
-        {!layer.sweepReview && (!layer.source || pickable) && <button
+        {!layer.sweepReview && (!layer.source && !lineMesh || pickable) && <button
           title="Selection inspector and controls"
           onClick={props.cad?.open ?? (() => showList(!list))}
         >

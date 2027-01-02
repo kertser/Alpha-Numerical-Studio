@@ -62,7 +62,7 @@ type NativeQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> &
     | { field: 'concentration'; unit: 'mol/m^3' }
     | { field: 'pressure'; unit: 'Pa' }
     | { field: 'flux_density'; unit: 'T' }
-    | { field: 'displacement_norm' | 'deflection'; unit: 'm' }
+    | { field: 'displacement_norm' | 'beam_displacement_norm' | 'deflection'; unit: 'm' }
   )
 export type Evaluation = { field: string; checksum: string; name: string; derived: boolean }
 type NodalQuantity = Omit<Source['quantity'], 'field' | 'unit' | 'selection'> & {
@@ -209,7 +209,7 @@ export function fieldTitle(source?: FieldSource | null): string {
   if (source?.quantity.field === 'potential') return 'Electric potential'
   return source?.quantity.field === 'pressure'
     ? 'Pressure'
-    : source?.quantity.field === 'displacement_norm'
+    : source?.quantity.field === 'displacement_norm' || source?.quantity.field === 'beam_displacement_norm'
       ? 'Displacement magnitude'
       : 'Temperature'
 }
@@ -287,11 +287,11 @@ export type Manifest = Geometry &
     cad?: boolean
     meshFrame?: string
     elementOrder?: 1 | 2
-    elementFamily?: 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
+    elementFamily?: 'line2' | 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
     nativePlanarEdges?: boolean
     nativeHexEdges?: boolean
     plotEvaluation?: Evaluation
-    deformationField?: 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
+    deformationField?: 'beam_displacement' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'
@@ -508,7 +508,8 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         c > 250000 ||
         n > 250000 ||
         (!c && !l))) ||
-    ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 ? 0 : 1) && v <= 750000)
+    (m.elementFamily === 'line2' && (c !== 0 || !l || !m.run || m.surface !== 'domain' || !!m.cut || !!m.metric)) ||
+    ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 || i === 1 && m.elementFamily === 'line2' ? 0 : 1) && v <= 750000)
   )
     throw Error('Scene identity mismatch')
   if (m.cut?.additional) {
@@ -637,6 +638,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'liquid_fraction:1',
             'concentration:mol/m^3',
             'displacement_norm:m',
+            'beam_displacement_norm:m',
             'deflection:m',
             'mode_norm:a.u.',
             'plate_mode:a.u.',

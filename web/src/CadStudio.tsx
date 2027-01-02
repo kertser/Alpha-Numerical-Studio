@@ -153,7 +153,7 @@ function viewIds(build: Build, level: Level, ids: number[]) {
     level === 'domain'
       ? ids
       : build.entities.object.filter((x) => ids.includes(x.number)).flatMap((x) => x.down)
-  return build.dimension === 2
+  return build.dimension !== 3
     ? domains
     : build.entities.boundary.filter((x) => x.up.some((n) => domains.includes(n))).map((x) => x.number)
 }
@@ -790,11 +790,11 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     )
   }
   const items = scene?.entities[level] || []
-  const surface = scene?.dimension === 2 ? 'domain' : 'boundary'
+  const surface = scene?.dimension === 3 ? 'boundary' : 'domain'
   const highlight =
-    level === 'point'
+    level === 'point' || (scene?.dimension === 1 && level === 'boundary')
       ? 'point'
-      : level === 'edge' || (scene?.dimension === 2 && level === 'boundary')
+      : level === 'edge' || (scene?.dimension === 2 && level === 'boundary') || scene?.dimension === 1
         ? 'curve'
         : 'face'
   const displayed =
@@ -1517,6 +1517,8 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   function resolveHits(ids: number[], window = false) {
     if (!scene || (!live && !assigning)) return []
+    if (scene.dimension === 1 && level === 'object')
+      return collectGroups(ids, items, window).filter((id) => !currentMask.object.includes(id))
     if (highlight !== 'face' || level === surface) return ids
     const domains = (
       scene.dimension === 2 ? ids : collectGroups(ids, scene.entities.domain, window)
@@ -1737,7 +1739,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         <p>Add a component to draw or import geometry.</p>
       </>}
       <div className="row dimensionChoices">
-        {(['2D', '2Daxi', '3D'] as const).map((d) => (
+        {(['1D', '2D', '2Daxi', '3D'] as const).map((d) => (
           <button key={d} className="primary" onClick={() => commit({ op: 'component', dimension: d })}>
             <Plus />
             {d === '2Daxi' ? 'Axisymmetric' : d} component

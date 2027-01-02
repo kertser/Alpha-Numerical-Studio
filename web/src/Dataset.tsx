@@ -653,7 +653,7 @@ function Locations({
         onClick={() => bounds ? openStreamlines(bounds) : void evaluate('streamlines')}>Spatial streamlines…</button>}
       {onAnalyze && (!statistics || bounds) && (
         <div className="engineering-actions">
-          {(['line', 'arc'] as const).map((shape) => (
+          {(['line', 'arc'] as const).filter(shape => field.dimension !== 1 || shape === 'line').map((shape) => (
             <button
               key={shape}
               type="button"
@@ -677,9 +677,9 @@ function Locations({
       {onAnalyze && <div className="engineering-actions">
         <button type="button" disabled={busy}
           onClick={() => metric ? openDistribution(selected, metric) : void evaluate('distribution')}>Distribution…</button>
-        {(!statistics || scope) && <button type="button" disabled={busy}
+        {field.dimension !== 1 && (!statistics || scope) && <button type="button" disabled={busy}
           onClick={() => metric ? openIntegral(selected, metric, scope) : void evaluate('integral')}>Integral and mean…</button>}
-        {field.association === 'point' && field.coordinates === 'Cartesian' &&
+        {field.dimension !== 1 && field.association === 'point' && field.coordinates === 'Cartesian' &&
           dataset?.quantity.configuration === 'undeformed' && <button type="button" disabled={busy}
             onClick={() => metric && bounds ? openGrid(bounds, selected, metric) : void evaluate('grid')}>Cartesian grid…</button>}
         {(timeFrames ?? 0) > 1 && dataset?.quantity.configuration === 'undeformed' &&

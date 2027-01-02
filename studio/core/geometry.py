@@ -72,6 +72,8 @@ WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "ge
 def _geom_children(node: Node):
     comp = node.ancestor("component")
     sd = space_dim(comp)
+    if sd == 1:
+        return ["geom.line"]
     return GEOM3D if sd == 3 else GEOM2D
 
 
@@ -82,6 +84,12 @@ register(NodeType("geometry", "Geometry", "geom", "geometry", label="Geometry", 
                               section="Units"),
                          Prop("repair_tol", "Default repair tolerance:", "choice", "auto",
                               choices=[("auto", "Automatic"), ("relative", "Relative")], section="Advanced")]))
+
+register(NodeType("geom.line", "Line Segment", "seg", "geometry", dims=(1,), props=[
+    Prop(f"{axis}{end}", f"{axis.upper()}:", default="1" if end == 1 and axis == "x" else "0",
+         unit="LEN", section="Start point" if end == 0 else "End point")
+    for end in (0, 1) for axis in "xyz"
+]))
 
 # ---- 3D primitives
 register(NodeType("geom.block", "Block", "blk", "block", dims=(3,), props=[
@@ -375,6 +383,8 @@ class GeometryResult:
         return out
 
     def _domains_of(self, level, num) -> set:
+        if self.sdim == 1 and level == "point":
+            level = "boundary"
         if level == "domain":
             return {num}
         order = list(levels_for(self.sdim))
@@ -448,10 +458,11 @@ class GeometryResult:
 
 LEVEL_DIM3 = {"domain": 3, "boundary": 2, "edge": 1, "point": 0}
 LEVEL_DIM2 = {"domain": 2, "boundary": 1, "point": 0}
+LEVEL_DIM1 = {"domain": 1, "boundary": 0}
 
 
 def levels_for(sdim):
-    return LEVEL_DIM3 if sdim == 3 else LEVEL_DIM2
+    return {1: LEVEL_DIM1, 2: LEVEL_DIM2, 3: LEVEL_DIM3}[sdim]
 
 
 class GeometryError(RuntimeError):
@@ -671,7 +682,12 @@ class GeometryBuilder:
     def _build_feature(self, occ, f: Node):
         k = f.kind
         sd = self.sdim
-        if k == "geom.block":
+        if k == "geom.line":
+            start, end = (tuple(self.L(f, f"{axis}{index}") for axis in "xyz") for index in (0, 1))
+            if math.dist(start, end) <= 1e-12*max(1., *map(abs, start), *map(abs, end)):
+                raise GeometryError(f"{f.label}: choose two distinct endpoints")
+            self.objects[f.tag] = [(1, occ.addLine(occ.addPoint(*start), occ.addPoint(*end)))]
+        elif k == "geom.block":
             w, d, h = self.L(f, "w"), self.L(f, "d"), self.L(f, "h")
             x, y, z = self.L(f, "x"), self.L(f, "y"), self.L(f, "z")
             if min(w, d, h) <= 0:
@@ -1628,6 +1644,9 @@ class GeometryBuilder:
                 if down_level:
                     res.adj_down[level][num] = sorted(res.num_of[down_level][int(t)] for t in down
                                                       if int(t) in res.num_of[down_level])
+        if sd == 1:
+            for index in (res.numbers, res.tag_of, res.num_of, res.bbox_of, res.adj_up, res.adj_down):
+                index["point"] = index["boundary"]
         res.objects = object_names
         return res
 
@@ -1731,7 +1750,7 @@ class GeometryBuilder:
                 T = np.vstack(tris)
                 used = np.unique(T)
                 disp[face_level][num] = (xyz[used].copy(), np.searchsorted(used, T))
-        curve_level = "edge" if sd == 3 else "boundary"
+        curve_level = {1: "domain", 2: "boundary", 3: "edge"}[sd]
         for num, tag in res.tag_of.get(curve_level, {}).items():
             segs = []
             try:

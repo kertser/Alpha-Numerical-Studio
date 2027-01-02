@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-366 partially qualified and 420 migration-pending entries include discovery leads. Function-level
+376 partially qualified and 420 migration-pending entries include discovery leads. Eight entries are verified within their stated beam scope. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -2395,6 +2395,14 @@ Inspect edge profile reopens the source-side normal pressure and current normal 
 The 51st engineering tutorial uses an original 42 mm section with separate tapered parts and an offset guided actuator. On the 1,422-element mesh, the native pressure varies from 185 to 692 kPa across the 10 mm edge. The integral is 2.393218 kN/m and agrees with the opposite outer support reactions. Refining to 2,792 elements gives 2.392862 kN/m. Pressure rises to 743 kPa at the sharp end on the finer mesh. The weak mortar trace has local gap residuals below 1.2 nm in both engaged runs. Reversing the drive opens the whole edge by 85 µm with zero load on the original mesh.
 
 Chromium checked the five steps and exported the original pressure and gap samples at 825 px. Manager displayed the native axial stress thumbnail with the contact location at 1230 × 690 and 860 × 540. [Gallery](design-review/p3d-seating-shoe-gallery.png) · [Pressure](design-review/p3d-seating-shoe-pressure.png) · [Gap](design-review/p3d-seating-shoe-gap.png)
+
+### Stationary Timoshenko beam in global XYZ
+
+A 1D component authors a straight axis from two Cartesian endpoints. Elastic Beam Section accepts area, principal second moments, torsional constant, shear correction factor and a reference vector projected onto the cross-section plane. Preflight requires one clamped end and places any point force and moment on the free end. Gmsh retains two-node segments with the original endpoint IDs and reports their lengths. The model uses the native stationary Elmer BeamSolver3D. It covers small displacement, a constant isotropic section and a single member. Frames, distributed loads, dynamics and shells remain open. [Elmer reference material and stiffness assembly](https://github.com/ElmerCSC/elmerfem/blob/release-26.2.1/fem/src/SolidMechanicsUtils.F90#L151-L299)
+
+On the bundled Elmer 26.2.1, a 600 mm aluminum cantilever with 48 elements and a transverse load of 1.5 N gives 264.702988 µm tip deflection and 0.661375661 mrad tip rotation. The Timoshenko comparison includes the finite-mesh slope integration term. The clamp carries 1.5 N and 0.9 N·m. A separate oblique control applies 5 N axial force and 0.2 N·m torque. Its 0.198412698 µm extension and 0.870857143 mrad twist agree with the axial and torsional closed forms, and the global balance residuals are below 10⁻¹² N and N·m. The controls also reject a parallel reference in preflight and reopen native fields from a pinned archive. [Controls](test_beam.py)
+
+Results colors the line by original nodal displacement or rotation and can overlay the original axis on a scaled shape. The endpoint CSV retains global components, residuals, model revision, artifact and native reaction checksum. Chromium at 825 px verified the endpoint export and auto-scaled shape. The local checkpoint archives retain runs `837778b333b14a37b1dcd4d371faa981` and `f8fa3e928b5344feb0762e89ec2441c8`. [Endpoint results](design-review/p3d-beam-endpoints.png) · [Deformed axis](design-review/p3d-beam-shape.png)
 
 ### Principal stress axes at extrema
 
