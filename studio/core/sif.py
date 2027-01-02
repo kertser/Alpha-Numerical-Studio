@@ -1375,7 +1375,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
-    if axi and step.kind == "study.time" and "acpr" in active_kinds:
+    if axi and step.kind in ("study.time", "study.eigen") and "acpr" in active_kinds:
         meta["acoustic_annulus"] = True
     facet_buckling = analysis == "buckling" and "shell" in active_kinds
     if facet_buckling:

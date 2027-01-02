@@ -2355,9 +2355,9 @@ def _acpr_material(node, ctx, domain):
     material = ctx.material_for(domain)
     entries = material.get("values") if material else {}
     timed = ctx.step.kind == "study.time"
-    if timed and ctx.axi:
+    if ctx.axi and (timed or ctx.step.kind == "study.eigen"):
         if ctx.geo.bbox_of["domain"][domain][0] <= 0.:
-            raise SifError("Transient meridional acoustics requires a fluid with positive inner radius.")
+            raise SifError("Meridional pressure waves require a fluid with positive inner radius in this study.")
         # WaveSolver assembles the Cartesian weak form. Its inverse-density
         # weight must include radius for both the volume and boundary terms.
         density = ctx.matnum(node, "rho", domain)
@@ -2578,8 +2578,8 @@ def _acpr_solvers(ph, ctx):
 
         eigen = ctx.step.kind == "study.eigen"
         dimension = ctx.comp.get("sdim")
-        if dimension not in ("2D", "3D") and (eigen or dimension != "2Daxi"):
-            raise SifError("Use Cartesian pressure acoustics or a transient annular meridional section.")
+        if dimension not in ("2D", "2Daxi", "3D"):
+            raise SifError("Use a Cartesian fluid or an annular meridional section for pressure acoustics.")
         for node in ph.children:
             if not node.enabled:
                 continue
@@ -2614,7 +2614,7 @@ define_physics(PhysicsDef(
          "cmap": "Wave", "dims": sd, "symmetric": True}] if st == "eigen" else [
         {"label": "Acoustic Pressure (acpr)", "type": "surface", "expr": "p_re", "cmap": "Wave", "dims": sd, "symmetric": True},
         {"label": "Sound Pressure Level (acpr)", "type": "surface", "expr": "Lp", "cmap": "RainbowLight", "dims": sd}],
-    description="Harmonic Helmholtz pressure waves, time-dependent propagation and Cartesian cavity modes.",
+    description="Harmonic Helmholtz pressure waves, time-dependent propagation and unloaded cavity modes.",
     equation=r"$\nabla\cdot\left(-\frac{1}{\rho}\nabla p\right) - \frac{k^2}{\rho}p = 0,\quad k=\frac{\omega}{c}$"))
 
 

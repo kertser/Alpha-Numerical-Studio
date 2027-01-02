@@ -391,11 +391,13 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         if revolved:
             layout += " on the annular meridian"
     elif name == "acoustic_mode":
+        revolved = sol.meta.get("axi") and sol.meta.get("acoustic_annulus")
         native = f"acoustic pressure EigenMode{sol.frames[frame].mode}"
         require(sol.kind == "study.eigen" and sol.meta["physics"] == ["acpr"]
-                and sol.sdim in (2, 3) and not sol.meta.get("axi") and native in grid.point_data, "field-mismatch")
+                and (sol.sdim in (2, 3) and not sol.meta.get("axi") or sol.sdim == 2 and revolved)
+                and native in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[native])
-        layout = "Elmer acoustic pressure eigenmode"
+        layout = "Elmer acoustic pressure eigenmode on the annular meridian" if revolved else "Elmer acoustic pressure eigenmode"
     elif name == "sound_level":
         require(sol.kind == "study.freq" and sol.meta["physics"] == ["acpr"], "field-mismatch")
         array = sol.evaluate(alias, frame)
@@ -506,7 +508,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
                   components=components, dtype="float64", hash=digest(array.astype("<f8").tobytes()),
                   component=component, regions=regions, coordinates="Cartesian", frame=frame,
                   study=sol.kind, native=digest(path.read_bytes()), mesh=digest((path.parent.parent/"mesh.npz").read_bytes()))
-    if name in ("transient_acoustic_pressure", "acoustic_pressure_rate") and sol.meta.get("acoustic_annulus"):
+    if name in ("transient_acoustic_pressure", "acoustic_pressure_rate", "acoustic_mode") and sol.meta.get("acoustic_annulus"):
         record["coordinates"] = "Meridional X radius, Y axial"
     if modal:
         if name not in SHELL_MODES:

@@ -840,6 +840,75 @@ def test_annular_transient_acoustic_radial_wave(tmp_path):
         assert errors[1] < errors[0] < .00001
 
 
+def test_annular_acoustic_cavity_modes(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    radius, outer, speed = .02, .18, 343.2
+    project = tmp_path/"annular-acoustic-modes"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.edit("parameters", rows=[dict(name="boreRadius", expr="0[mm]")])
+        a.insert("rectangle", x="boreRadius", w="160[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("eigen")
+        assert any(row["code"] == "acoustic-modal-annulus" for row in a.science()["issue_refs"].values())
+        a.edit("parameters", rows=[dict(name="boreRadius", expr="20[mm]")])
+        a.prepare()
+        a.assign("material", [1], c="343.2[m/s]", rho="1.204[kg/m^3]")
+        end, = [face["number"] for face in a.shape["entities"]["boundary"]
+                if np.allclose(face["bounds"][::3], outer, atol=1e-9)]
+        soft = a.assign("acpr.soft", [end])
+        a.size("4.5[mm]")
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-eigen", study=study, analysis="modal", modes=4, shift="0[Hz]")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        jobs = []
+        for closed in (False, True):
+            if closed:
+                a.edit("remove-input", node=soft)
+                assert a.science()["mesh"] == mesh
+            jobs.append(run_job(a, "compute", study=study, mesh=mesh))
+
+    # Cell-centred radial Sturm–Liouville problem with symmetry at the bore.
+    # Its face conductance and cell mass are integrated independently from the finite element mesh.
+    faces = np.linspace(radius, outer, 641)
+    distance = faces[1]-faces[0]
+    r = (faces[1:]+faces[:-1])/2
+    mass = distance*r
+    link = faces[1:-1]/distance
+    off = -link/np.sqrt(mass[:-1]*mass[1:])
+    with Service(project) as service:
+        for closed, job in zip((False, True), jobs, strict=True):
+            outer_link = 0. if closed else 2*outer/distance
+            diagonal = np.r_[0., link]+np.r_[link, outer_link]
+            roots, vectors = np.linalg.eigh(np.diag(diagonal/mass)+np.diag(off, 1)+np.diag(off, -1))
+            expected = np.sqrt(np.maximum(roots[:4], 0.))*speed/(2*np.pi)
+            shapes = vectors[:, :4]/np.sqrt(mass[:, None])
+            if closed:
+                expected[0] = 0.
+            source = job["result"]["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                assert sol.meta["acoustic_annulus"]
+                actual = np.asarray([frame.value for frame in sol.frames])
+                np.testing.assert_allclose(actual, expected, rtol=.0008, atol=0.)
+                x = sol.topo.nodes[:, 0]*sol.scale
+                for i, entry in enumerate(job["result"]["series"]):
+                    record, = entry["fields"]
+                    assert record["coordinates"] == "Meridional X radius, Y axial"
+                    target = np.interp(x, np.r_[radius, r, outer],
+                                       np.r_[shapes[0, i],shapes[:, i],shapes[-1, i] if closed else 0.])
+                    native = sol.arrays(i)["acoustic pressure"]
+                    correlation = native @ target/(np.linalg.norm(native)*np.linalg.norm(target))
+                    assert abs(correlation) > .9999
+                if closed:
+                    assert sol.meta["native_acoustic_eigen"][0] == job["result"]["acoustic_uniform_mode"]["native_eigenvalue"]
+                print("Annular modes", closed, job["run"], actual, expected,flush=True)
+
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_transient_monopole_volume_source(tmp_path, dimension):
     from studio.engineering.contracts import digest

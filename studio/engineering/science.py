@@ -1019,7 +1019,7 @@ def sync_modes(model):
     if route in ("plate", "beam", "acpr"):
         require(step.get("analysis") == "modal", f"unloaded-{route}-required")
         if route == "acpr":
-            require(model.component.get("sdim") in ("2D", "3D"), "acoustic-modal-cartesian")
+            require(model.component.get("sdim") in ("2D", "2Daxi", "3D"), "unsupported-acoustic-component")
     elif route == "shell":
         require(step.get("analysis") in ("modal", "buckling"), "unsupported-shell-analysis")
     else:
@@ -1248,7 +1248,7 @@ def add_interface(model, kind):
         require(coupled
                 or (not active and kind in AXISYMMETRIC) or (active and kind == "stationary")
                 or (active in (["acpr"], ["mf"], ["solid"]) and kind == "freq")
-                or (active == ["solid"] and kind == "eigen")
+                or (active in (["solid"], ["acpr"]) and kind == "eigen")
                 or (kind == "spf" and active == ["tds", "tds"])
                 or (kind == "time" and (active in (["ht"], ["pde"], ["tds"], ["spf"], ["solid"], ["acpr"])
                                         or transient_pair(active, dimension))),
@@ -3836,17 +3836,22 @@ def issues(state, model, refs=None):
     elif route == "acpr":
         acoustic = comp.child("physics.acpr")
         if model.studies() and not (harmonic or transient or modal):
-            problems.append("Use Frequency Domain, Time Dependent or Cartesian Eigenfrequency for Pressure Acoustics.")
+            problems.append("Use Frequency Domain, Time Dependent or Eigenfrequency for Pressure Acoustics.")
         excited = [n for n in acoustic.children if n.enabled and n.meta.get("assignment")]
         initial = acoustic.child("acpr.start")
         volume_sources = [n for n in excited if n.kind == "acpr.pulse"]
         if initial and initial.enabled and not transient:
             issue("Select a Time Dependent study for Initial Pressure and Rate.",
                   "acoustic-initial-time-study", node=initial)
+        annular = comp.get("sdim") == "2Daxi"
+        reaches_axis = annular and any(domain["bounds"][0] <= 0. for domain in scope["entities"]["domain"])
         if modal:
-            if comp.get("sdim") not in ("2D", "3D") or int(study.get("np", 1) or 1) != 1:
-                issue("Use a serial Cartesian study for an acoustic cavity's eigenfrequencies.",
-                      "acoustic-modal-cartesian", node=study)
+            if int(study.get("np", 1) or 1) != 1:
+                issue("Use one solver process for acoustic cavity eigenfrequencies.",
+                      "acoustic-modal-serial", node=study)
+            if reaches_axis:
+                issue("Use a positive inner radius for meridional acoustic eigenfrequencies.",
+                      "acoustic-modal-annulus", node=study)
             for node in excited:
                 if node.kind != "acpr.soft":
                     issue(f"Disable {node.label} for unloaded acoustic cavity modes.",
@@ -3854,8 +3859,7 @@ def issues(state, model, refs=None):
         if transient:
             from studio.core.sif import cartesian_face
 
-            annular = comp.get("sdim") == "2Daxi"
-            if annular and any(domain["bounds"][0] <= 0. for domain in scope["entities"]["domain"]):
+            if reaches_axis:
                 issue("Use a positive inner radius for transient meridional pressure waves.",
                       "acoustic-transient-annulus", node=study)
             for node in excited:
@@ -4373,7 +4377,7 @@ def study_options(interfaces, dimension, finite=False):
     if active == {"optics"}:
         return ["raytrace"]
     if active == {"acpr"}:
-        return ["freq", "time", "eigen"] if dimension in ("2D", "3D") else ["freq", "time"]
+        return ["freq", "time", "eigen"]
     if active == INDUCTION_INTERFACES:
         return ["freq"]
     options = ["stationary"]
@@ -4439,7 +4443,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Plane strain or plane stress. Time-dependent response uses fixed supports and in-plane traction or pressure." if planar and kind == "solid"
-                                else "Harmonic Helmholtz waves, transient propagation and unloaded Cartesian cavity modes." if kind == "acpr"
+                                else "Harmonic Helmholtz waves, transient propagation and unloaded cavity modes." if kind == "acpr"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -4736,10 +4740,15 @@ def inspect(state, model, db, revision):
         mf_restriction = ("X is radius and Y is axial. Leave magnetic insulation at X = 0. "
                           "In Frequency Domain, prescribe the real azimuthal potential on an edge off the axis.")
         view["formulations"]["mf"].update(formulation=label, restriction=mf_restriction)
-        if timed:
-            acoustic = ("The fluid meridian must have positive inner radius. X is radius and Y is axial. "
-                        "Radiation for axial plane waves is available on axial ends of a lossless fluid.")
-            view["formulations"]["acpr"].update(formulation="Annular pressure waves · WaveSolver", restriction=acoustic)
+        if timed or modal:
+            geometry = "The fluid meridian must have positive inner radius. X is radius and Y is axial. "
+            if timed:
+                acoustic = geometry + "Radiation for axial plane waves is available on axial ends of a lossless fluid."
+                formulation = "Annular pressure waves · WaveSolver"
+            else:
+                acoustic = geometry + "Use hard or pressure-release walls. A closed cavity includes its uniform mode."
+                formulation = "Lossless annular cavity modes"
+            view["formulations"]["acpr"].update(formulation=formulation, restriction=acoustic)
         else:
             acoustic = ("Axisymmetric pressure waves without azimuthal variation. X is radius and Y is axial. "
                         "Leave the axis at X = 0 free for regularity. Power integrates over a full revolution.")
