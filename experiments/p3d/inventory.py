@@ -988,6 +988,24 @@ def record_scheduled_resistive_contact(rows):
                               "spatial deposition remain open.")
 
 
+def record_current_driven_contact_heat(rows):
+    scientific = "experiments/p3d/test_handoff.py::test_current_driven_transient_contact_joule_heating"
+    interaction = ("experiments/p3d/design-review/p3d-current-heat-authoring.png and "
+                   "experiments/p3d/design-review/p3d-current-heat-results-1.png")
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:ec.ncd", "feature:ec.ncd", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/core/contact_joule.py", "studio/core/sif.py", "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        limitation = (row.get("limitation") or "").replace("Scheduled current, independent biases,",
+                                                          "Independent biases,")
+        row["limitation"] = (limitation + " One shared uniform normal-current-density table drives a linear "
+                             "planar or spatial resistive contact. Native potential reversal, quadratic losses "
+                             "and the discrete transient heat balance are checked at every saved output.").strip()
+
+
 
 def record_transient_spatial_contact_heat(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
@@ -4496,6 +4514,7 @@ def inventory(main, extended, baseline):
     record_spatial_contact_joule_heat(ledger["rows"])
     record_scheduled_resistive_contact(ledger["rows"])
     record_transient_spatial_contact_heat(ledger["rows"])
+    record_current_driven_contact_heat(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])

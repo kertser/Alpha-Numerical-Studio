@@ -72,21 +72,22 @@ def voltage_program(expression, spatial=False):
     return re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*"+suffix, expression)
 
 
-def scheduled_voltage(interface, constant, spatial=False):
-    """Return the shared voltage table for an electrical problem linear in one drive."""
+def scheduled_drive(interface, constant, spatial=False):
+    """Locate a shared voltage or uniform current-density table for a linear drive."""
     inputs = [(node, key, node.get(key)) for node in interface.children
               if node.enabled and not node.meta.get("default") and node.selection is not None
               and (node.selection.all or node.selection.entities)
               for key in ({"ec.pot": ("V0",), "ec.ncd": ("Jn",)}.get(node.kind, ()))]
-    varying = [(node, key, expression, voltage_program(expression, spatial))
+    varying = [(node, key, expression, voltage_program(expression, spatial and node.kind == "ec.pot"))
                for node, key, expression in inputs]
-    tables = {match[1] for _, _, _, match in varying if match}
-    if not tables:
+    drives = {(match[1], node.kind) for node, _, _, match in varying if match}
+    if not drives:
         return None
-    if len(tables) != 1 or any(node.kind != "ec.pot" if match else constant(node, key, expression) != 0
+    if len(drives) != 1 or any(not match and constant(node, key, expression) != 0
                                for node, key, expression, match in varying):
-        raise ValueError("Use a shared voltage table, ground and zero static inputs for scheduled contact heating.")
-    return tables.pop()
+        raise ValueError("Use one shared voltage or current-density table, ground and zero static inputs for scheduled contact heating.")
+    table, kind = drives.pop()
+    return table, "voltage_V" if kind == "ec.pot" else "current_density_A_m2"
 
 
 def potential_checksum(potential):

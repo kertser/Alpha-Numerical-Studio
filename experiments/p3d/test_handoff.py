@@ -1059,6 +1059,93 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                     print("Transient resistive contact", follow["run"], dt, heat[total_key], error, flush=True)
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_current_driven_transient_contact_joule_heating(tmp_path, dimension):
+    spatial = dimension == "3D"
+    shape = "block" if spatial else "rectangle"
+    section = dict(d="12[mm]", h="8[mm]") if spatial else dict(h="12[mm]")
+    project = tmp_path/"current-driven-joint"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        a.insert(shape, w="8[mm]", **section)
+        a.insert(shape, x="8[mm]", w="16[mm]", **section)
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        for kind in ("ec", "ht", "mp.jh", "time"):
+            a.interface(kind)
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for body, sigma, k in zip(domains, (16, 32), (8, 16), strict=True):
+            a.assign("material", [body["number"]], sigma=f"{sigma}[S/m]", k=f"{k}[W/(m*K)]",
+                     rho="2000[kg/m^3]", Cp="800[J/(kg*K)]")
+        inlet, outlet = (next(face["number"] for face in a.shape["entities"]["boundary"]
+                              if all(abs(face["bounds"][i]-x) < 1e-9 for i in (0, 3))) for x in (0., .024))
+        for face in (inlet, outlet):
+            a.assign("ht.temperature", [face], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        a.assign("ec.ground", [outlet])
+        a.edit("define", kind="func.interp", name="driveCurrent", argument="time", argument_unit="s", output_unit="A/m^2",
+               table=[dict(x=f"{time}[s]", y=f"{current}[A/m^2]") for time, current in enumerate((0., 1000., -1500., 0.))])
+        a.assign("ec.ncd", [inlet], Jn="driveCurrent(t)")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".001[ohm*m^2]",
+                                                   source_heat_fraction=".65"))
+        a.size("2[mm]")
+        view = a.science()
+        a.edit("configure-time", study=view["study"], interval="1[s]", outputs=3, substeps=1, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    check_current_driven_joint(project, job["run"], spatial)
+
+
+def check_current_driven_joint(project, run, spatial):
+    import numpy as np
+    from studio.engineering import quadrature
+    from studio.engineering.fields import solution_archive
+
+    area = .012*.008 if spatial else .012
+    resistance, capacity = .001, 1.6e6
+    # Use the existing spatial mortar tolerances for independent meshes.
+    power_tolerance = 2e-4 if spatial else 2e-5
+    potential_tolerance = .002 if spatial else 1e-5
+    with Service(project) as service:
+        result = Author(service).call("run", run=run)["result"]
+        assert result["convergence"] == "converged"
+        schedule, = result["electrical_schedules"]
+        assert schedule["field"] == "Inward current density" and schedule["unit"] == "A/m^2"
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=run, artifact=source["artifact"]))
+        suffix = "W" if spatial else "W_per_m"
+        with solution_archive(blob, source) as sol:
+            xyz = sol.topo.nodes*sol.scale
+            domains = sorted(sol.topo.bulk, key=lambda domain: xyz[sol._node_mask("domain", [domain]), 0].min())
+            groups = [group for domain in sol.topo.bulk.values() for group in domain]
+            storage = [0.]
+            for i, (frame, current) in enumerate(zip(result["series"], (1000., -1500., 0.), strict=True)):
+                heat = frame["contact_joule_heat"]
+                bulk = frame["bulk_joule_heat"]
+                outward = frame["thermal_reaction"]["outward_"+suffix]
+                assert heat["current_density_table"] == "driveCurrent"
+                assert heat["current_density_A_m2"] == current and heat["reference_current_density_A_m2"] == -1500.
+                assert heat["total_"+suffix] == pytest.approx(area*resistance*current**2, rel=power_tolerance, abs=1e-12)
+                assert bulk["generated"] == pytest.approx(area*(.008/16+.016/32)*current**2, rel=power_tolerance, abs=1e-12)
+                assert heat["pairs"][0]["source_fraction"] == .65
+                assert heat["potential_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "potential")
+                native = sol.arrays(i)
+                for n, domain in enumerate(domains):
+                    mask = sol._node_mask("domain", [domain])
+                    x = xyz[mask, 0]
+                    reference = (resistance+.016/32+(.008-x)/16) if n == 0 else (.024-x)/32
+                    np.testing.assert_allclose(native["potential"][mask], current*reference, atol=potential_tolerance, rtol=0)
+                storage.append(capacity*quadrature.integrate(xyz, groups, native["temperature"]-300, False)[0])
+                rate = storage[1] if i == 0 else (3*storage[i+1]-4*storage[i]+storage[i-1])/2
+                assert bulk["generated"]+heat["total_"+suffix] == pytest.approx(outward+rate, abs=1e-8)
+                print("Scheduled contact current", run, current, heat["total_"+suffix],
+                      bulk["generated"], outward, rate, flush=True)
+
+
 def test_radial_resistive_contact_joule_heating(tmp_path):
     inner, joint, outer, height = .02, .03, .045, .02
     contact_resistance = .0015

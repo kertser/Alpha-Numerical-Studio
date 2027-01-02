@@ -3973,11 +3973,11 @@ def issues(state, model, refs=None):
         laws = time_tables(e, material_facts)
         check_time_coverage(laws, end, "electrical", issue)
         if transient and resistive_heating and laws:
-            from studio.core.contact_joule import scheduled_voltage
+            from studio.core.contact_joule import scheduled_drive
 
             try:
-                scheduled_voltage(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"),
-                                  spatial=sdim == "3D")
+                scheduled_drive(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"),
+                                spatial=sdim == "3D")
             except ValueError as error:
                 node, key, _ = laws[0]
                 issue(str(error), "contact-joule-time-drive", node=node, field=key)

@@ -1061,29 +1061,31 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
-            from .contact_joule import scheduled_voltage
+            from .contact_joule import scheduled_drive
 
-            def constant_voltage(node, key, expression):
+            def constant_input(node, key, expression):
                 value = ctx.value(expression)
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                table = scheduled_voltage(currents, constant_voltage, spatial=ctx.sdim == 3)
+                drive = scheduled_drive(currents, constant_input, spatial=ctx.sdim == 3)
             except ValueError as error:
                 raise SifError(str(error)) from error
-            if table:
+            if drive:
+                table, quantity = drive
                 if table not in ctx.interp:
-                    raise SifError("Use an interpolation table for the scheduled contact voltage.")
+                    raise SifError("Use an interpolation table for the scheduled contact drive.")
                 samples = ctx.interp[table]
                 when, peak = max(samples, key=lambda point: abs(point[1]))
-                contact_drive = dict(table=table, samples=samples, reference_time_s=when, reference_voltage_V=peak)
+                contact_drive = dict(table=table, samples=samples, reference_time_s=when,
+                                     **{"reference_"+quantity: peak})
     for heating in contact_heat:
         for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
                                                (heating.destination, 1-heating.source_fraction))):
             if contact_drive:
-                voltage = contact_drive["reference_voltage_V"]
+                reference = contact_drive.get("reference_voltage_V", contact_drive.get("reference_current_density_A_m2"))
                 table = contact_drive["table"]
-                factor = f"({table}(t)/({voltage:.17g}))^2" if voltage else "0"
+                factor = f"({table}(t)/({reference:.17g}))^2" if reference else "0"
                 if ctx.sdim == 3:
                     coordinates = ("joint_x", "joint_y", "joint_z")
                     variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}

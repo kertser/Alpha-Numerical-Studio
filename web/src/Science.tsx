@@ -391,6 +391,9 @@ type ContactJouleHeatReport = {
   voltage_table?: string
   voltage_V?: number
   reference_voltage_V?: number
+  current_density_table?: string
+  current_density_A_m2?: number
+  reference_current_density_A_m2?: number
   total_W_per_m?: number
   total_W?: number
   potential_sha256: string
@@ -1065,7 +1068,7 @@ export function Science({
     const structuralSchedule = ['solid.bload', 'solid.bodyload', 'solid.disp', 'beam.tip', 'beam.line_load'].includes(kind)
     if ((!structuralSchedule && !['ht.source/Q0', 'ht.temperature/T0', 'ht.heatflux/q0', 'ht.heatflux/h', 'ht.heatflux/Text',
       'ht.radiation/Tamb', 'ht.radiation/eps', 'tds.conc/c0', 'tds.flux/N0', 'tds.reac/R0', 'pde.cfeq/f', 'pde.dir/r', 'pde.flux/g',
-      'pde.flux/q', 'shell.pressure/p'].includes(kind + '/' + key))
+      'pde.flux/q', 'shell.pressure/p', 'ec.pot/V0', 'ec.ncd/Jn'].includes(kind + '/' + key))
       || [...symbols, ...local].some(symbol => symbol.name === 't')) return
     const tables = info.rows.filter(row => row.kind === 'func.interp' && row.evaluated?.argument === 's'
       && row.evaluated.unit === unit).map(row => ({ node: row.node, label: row.label, name: String(row.evaluated?.name ?? row.label) }))
@@ -4650,13 +4653,15 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
         'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
       ...(report.spatial ? ['contact_area_m2', 'maximum_trace_error_V'] : []),
-      ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : [])]
+      ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
+      ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
     const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
       pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
       outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
       ...(report.spatial ? [pair.area_m2, pair.maximum_trace_error_V] : []),
-      ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : [])])
+      ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
+      ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
   }
@@ -4670,6 +4675,10 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       ...(report.voltage_V !== undefined ? [['Drive voltage', describe(report.voltage_V) + ' V'] as [string, string]] : []),
       ...(report.spatial && report.reference_voltage_V !== undefined
         ? [['Reference drive voltage', describe(report.reference_voltage_V) + ' V'] as [string, string]] : []),
+      ...(report.current_density_A_m2 !== undefined
+        ? [['Drive current density', describe(report.current_density_A_m2) + ' A/m²'] as [string, string]] : []),
+      ...(report.spatial && report.reference_current_density_A_m2 !== undefined
+        ? [['Reference drive current density', describe(report.reference_current_density_A_m2) + ' A/m²'] as [string, string]] : []),
       ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5
         ? [[pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit]]
         : [
@@ -4678,7 +4687,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
           ]),
       ...(report.spatial ? report.pairs.flatMap((pair): [string, string][] => [
         [pair.label + ' · contact area', describe(pair.area_m2!) + ' m²'],
-        [pair.label + (report.reference_voltage_V === undefined
+        [pair.label + (report.reference_voltage_V === undefined && report.reference_current_density_A_m2 === undefined
           ? ' · maximum potential fit error'
           : ' · maximum potential fit error at reference drive'),
         describe(pair.maximum_trace_error_V!) + ' V'],

@@ -679,8 +679,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(schedule.ndim == 2 and schedule.shape[1] == 2 and len(schedule) >= 2
                     and np.isfinite(schedule).all() and (np.diff(schedule[:, 0]) > 0).all(),
                     "contact-joule-predictor")
-            reference_voltage = contact_drive["reference_voltage_V"]
-            require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_voltage,
+            drive_quantity, drive_table = (("voltage_V", "voltage_table") if "reference_voltage_V" in contact_drive
+                                          else ("current_density_A_m2", "current_density_table"))
+            reference_drive = contact_drive["reference_"+drive_quantity]
+            require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_drive,
                     "contact-joule-predictor")
         else:
             contact_reference_potential = sol.arrays(0).get("potential")
@@ -939,12 +941,13 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     ratio = 1.
                     report = contact_report
                     if contact_drive:
-                        voltage = float(np.interp(times[i], *schedule.T))
-                        ratio = voltage/reference_voltage if reference_voltage else 0.
+                        drive_value = float(np.interp(times[i], *schedule.T))
+                        ratio = drive_value/reference_drive if reference_drive else 0.
                         scaled_pairs = [dict(pair, **{power_key: pair[power_key]*ratio**2}) for pair in report["pairs"]]
-                        report = dict(report, pairs=scaled_pairs, voltage_V=voltage, voltage_table=contact_drive["table"],
-                                      reference_voltage_V=reference_voltage,
-                                      **{"total_"+power_suffix: sum(row[power_key] for row in scaled_pairs)})
+                        report = dict(report, pairs=scaled_pairs, **{
+                            drive_quantity: drive_value, drive_table: contact_drive["table"],
+                            "reference_"+drive_quantity: reference_drive,
+                            "total_"+power_suffix: sum(row[power_key] for row in scaled_pairs)})
                     require(np.allclose(potential, contact_reference_potential*ratio, rtol=1e-7, atol=1e-9),
                             "contact-joule-time-drive")
                     entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
