@@ -913,6 +913,26 @@ def record_transient_contact_joule_heat(rows):
                               "potential and exports the original time and heat split.")
 
 
+def record_spatial_contact_joule_heat(rows):
+    for key in ("node:pair.identity", "node:mp.jh", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/contact_joule.py", "studio/core/sif.py", "studio/core/study_runner.py",
+            "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact[3D]"
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-spatial-joule-heat-0.png and "
+            "experiments/p3d/design-review/p3d-spatial-joule-heat-1.png")))
+        row["limitation"] = row["limitation"].replace(
+            "Spatial contact heat deposition and scheduled electrical drives with resistive contacts remain open.",
+            "More general spatial heat distributions and scheduled electrical drives with resistive contacts remain open.")
+        row["limitation"] += (" Stationary spatial contact heat uses a complete planar rectangle and quadratic "
+                              "native triangles on both sides. The squared jump is integrated on their exact common "
+                              "refinement. A bounded quadratic voltage fit supplies the heat distribution and is "
+                              "rescaled on each side to conserve power. Results records coverage, fit error and "
+                              "the exterior heat balance in watts.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4105,6 +4125,7 @@ def inventory(main, extended, baseline):
     record_revolved_contact_joule_heat(ledger["rows"])
     record_contact_heat_partition(ledger["rows"])
     record_transient_contact_joule_heat(ledger["rows"])
+    record_spatial_contact_joule_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

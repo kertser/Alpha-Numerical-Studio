@@ -1015,14 +1015,12 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
     for heating in contact_heat:
-        for faces, share in ((heating.source, heating.source_fraction),
-                             (heating.destination, 1-heating.source_fraction)):
-            entries = "\n".join(f"      {s:.17g} {q*share:.17g}"
-                                for s, q in zip(heating.coordinates, heating.flux_density, strict=True))
-            flux = SifValue(f"Variable Coordinate {heating.tangent+1}\n    Real\n{entries}\n    End")
+        for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
+                                               (heating.destination, 1-heating.source_fraction))):
+            flux = SifValue(heating.sif_flux(share, side))
             for boundary in faces:
                 if "Heat Flux" in bc[boundary]:
-                    raise SifError("Use the paired contact heat source as the heat flux on these edges.")
+                    raise SifError("Use the paired contact heat source as the heat flux on these boundaries.")
                 bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 

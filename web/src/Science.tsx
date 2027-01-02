@@ -384,8 +384,10 @@ type BulkJouleHeatReport = {
 }
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
-    power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number }[]
+    power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number;
+    area_m2?: number; maximum_trace_error_V?: number }[]
   revolved?: boolean
+  spatial?: boolean
   total_W_per_m?: number
   total_W?: number
   potential_sha256: string
@@ -4607,24 +4609,28 @@ function RigidStopSummary({ report, source }: { report: RigidStopReport; source:
 }
 
 function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; source: FieldSource }) {
-  const unit = report.revolved ? 'W' : 'W/m'
+  const whole = report.revolved || report.spatial
+  const unit = whole ? 'W' : 'W/m'
+  const entities = report.spatial ? 'faces' : 'edges'
   const time = source.quantity.study === 'time' ? source.quantity.time_s : undefined
-  const suffix = report.revolved ? '_W' : '_W_per_m'
-  const outward = report.revolved ? report.outward_W : report.outward_W_per_m
-  const residual = report.revolved ? report.residual_W : report.residual_W_per_m
-  const total = (report.revolved ? report.total_W : report.total_W_per_m)!
+  const suffix = whole ? '_W' : '_W_per_m'
+  const outward = whole ? report.outward_W : report.outward_W_per_m
+  const residual = whole ? report.residual_W : report.residual_W_per_m
+  const total = (whole ? report.total_W : report.total_W_per_m)!
   const power = (pair: ContactJouleHeatReport['pairs'][number]) =>
-    (report.revolved ? pair.power_W : pair.power_W_per_m)!
+    (whole ? pair.power_W : pair.power_W_per_m)!
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
-      'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_edges', 'destination_edges',
+      'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
       ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
-        'balance_residual'].map(name => name + suffix), 'reaction_edges', 'source_heat_fraction', 'time_s']
+        'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
+      ...(report.spatial ? ['contact_area_m2', 'maximum_trace_error_V'] : [])]
     const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
       pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
-      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? ''])
+      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
+      ...(report.spatial ? [pair.area_m2, pair.maximum_trace_error_V] : [])])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
   }
@@ -4641,6 +4647,10 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
             [pair.label + ' · source', describe(power(pair)*fraction(pair)) + ' ' + unit],
             [pair.label + ' · destination', describe(power(pair)*(1-fraction(pair))) + ' ' + unit],
           ]),
+      ...(report.spatial ? report.pairs.flatMap((pair): [string, string][] => [
+        [pair.label + ' · contact area', describe(pair.area_m2!) + ' m²'],
+        [pair.label + ' · maximum potential fit error', describe(pair.maximum_trace_error_V!) + ' V'],
+      ]) : []),
       ...balance,
     ]} />
     {report.partition === 'equal' && <small>The contact flux is split equally between the two solids.</small>}

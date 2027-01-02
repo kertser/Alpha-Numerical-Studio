@@ -664,22 +664,36 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         staged = {entry["pair"]: entry for entry in contact_heat}
         require(staged.keys() == {entry["pair"] for entry in electrical_contacts}, "contact-joule-evidence")
         revolved = bool(meta.get("axi"))
-        power_suffix = "W" if revolved else "W_per_m"
+        spatial = sol.sdim == 3
+        power_suffix = "W" if revolved or spatial else "W_per_m"
         power_key = "power_"+power_suffix
         power = []
         for contact in electrical_contacts:
             profile = contact_joule.profile(sol.topo, contact_reference_potential, contact, revolved=revolved).record()
             transferred = staged[contact["pair"]]
-            require(profile["coordinates_m"] == transferred["coordinates_m"]
-                    and profile["source_fraction"] == transferred["source_fraction"]
-                    and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
-                    "contact-joule-evidence")
+            same_split = profile["source_fraction"] == transferred["source_fraction"]
+            if spatial:
+                require(profile["tangent_axes"] == transferred["tangent_axes"]
+                        and profile["origin_m"] == transferred["origin_m"]
+                        and profile["spans_m"] == transferred["spans_m"] and same_split
+                        and np.allclose(profile["jump_coefficients_V"], transferred["jump_coefficients_V"],
+                                        rtol=1e-7, atol=1e-9)
+                        and np.isclose(profile["power_W"], transferred["power_W"], rtol=1e-7, atol=1e-12)
+                        and np.allclose(profile["flux_scale"], transferred["flux_scale"], rtol=1e-7, atol=1e-9),
+                        "contact-joule-evidence")
+                face = dict(area_m2=transferred["area_m2"], maximum_trace_error_V=transferred["maximum_trace_error_V"])
+            else:
+                require(profile["coordinates_m"] == transferred["coordinates_m"] and same_split
+                        and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
+                        "contact-joule-evidence")
+                face = {}
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
                               source_fraction=transferred["source_fraction"],
-                              profile_sha256=digest(transferred), **{power_key: transferred[power_key]}))
+                              profile_sha256=digest(transferred), **face, **{power_key: transferred[power_key]}))
         partition = "equal" if all(row["source_fraction"] == .5 for row in power) else "prescribed"
         extra["contact_joule_heat"] = dict(pairs=power, revolved=revolved,
+                                           **({"spatial": True} if spatial else {}),
                                            potential_sha256=contact_joule.potential_checksum(contact_reference_potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})

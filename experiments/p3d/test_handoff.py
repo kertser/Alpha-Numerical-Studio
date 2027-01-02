@@ -838,12 +838,74 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                     a.edit("remove-input", node=node)
                 a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
         else:
-            assert any(row["code"] == "joule-resistive-contact" for row in view["issue_refs"].values())
+            assert not view["diagnostics"], view["diagnostics"]
+            mesh = run_job(a, "generate-mesh", component=view["component"])
+            joint = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = joint["result"]
+            current_density = 2/(.001+.001+.0015)
+            expected = area*.0015*current_density**2
+            contact_heat = result["contact_joule_heat"]
+            assert contact_heat["spatial"] and not contact_heat["revolved"]
+            assert contact_heat["partition"] == "equal"
+            assert contact_heat["total_W"] == pytest.approx(expected, rel=2e-4)
+            assert contact_heat["outward_W"] == pytest.approx(2*current_density*area, rel=2e-4)
+            assert abs(contact_heat["residual_W"]) < 1e-5
+            joint_source = result["source"]
+            blob = service.artifact(dict(version=1, project=service.project, run=joint["run"],
+                                         artifact=joint_source["artifact"]))
+            with solution_archive(blob, joint_source) as sol:
+                raw = sol.arrays(0)
+                assert contact_heat["potential_sha256"] == digest(raw["potential"].astype("<f8").tobytes())
+                transfer = sol.meta["contact_joule_heat"][0]
+                assert transfer["area_m2"] == pytest.approx(area)
+                jump, *nonconstant = transfer["jump_coefficients_V"]
+                assert jump**2/.0015 == pytest.approx(expected/area, rel=.001)
+                assert nonconstant == pytest.approx([0]*5, abs=5e-4)
+                assert transfer["maximum_trace_error_V"] < .001
+                reaction = raw["temperature loads"]
+                assert [-reaction[sol._node_mask("boundary", [face])].sum() for face in (inlet, outlet)
+                        ] == pytest.approx([196.42857143*area, 946.42857143*area], rel=2e-4)
+            print("Uniform spatial joint", joint["run"], contact_heat, flush=True)
+
+            # Manufacture a solution that varies in both directions on the contact rectangle.
+            a.assign("ec.pot", [inlet], node=drive, V0="2[V]*(1+y/20[mm]+z/40[mm])")
+            lateral = []
+            for face in a.shape["entities"]["boundary"]:
+                x0, y0, z0, x1, y1, z1 = face["bounds"]
+                if x1-x0 <= 1e-9:
+                    continue
+                if abs(y1-y0) < 1e-9:
+                    factor = f"({1+y0/.02:.16g}+z/40[mm])"
+                elif abs(z1-z0) < 1e-9:
+                    factor = f"({1+z0/.04:.16g}+y/20[mm])"
+                else:
+                    continue
+                base = "(1-x/35[mm])" if x0 < .009 else "(30[mm]-x)/70[mm]"
+                lateral.append(a.assign("ec.pot", [face["number"]], V0=f"2[V]*{factor}*({base})"))
+            assert len(lateral) == 8
+            a.size("1.25[mm]")
+            graded_mesh = run_job(a, "generate-mesh", component=view["component"])
+            nonuniform = run_job(a, "compute", study=view["study"], mesh=graded_mesh["run"])
+            spread = nonuniform["result"]["contact_joule_heat"]
+            a1, a2 = .50, .25
+            integral = area*(1+a1+a2 + (a1*a1+a2*a2)/3 + a1*a2/2)
+            analytic_contact = current_density**2*.0015*integral
+            normal_bulk = current_density**2*.002*integral
+            tangent_bulk = area*(50**2+25**2)*sum(
+                sigma*length*(v0*v0+v0*v1+v1*v1)/3 for sigma, length, v0, v1 in
+                ((10., .01, 2., 10/7), (20., .02, 4/7, 0.)))
+            assert spread["total_W"] == pytest.approx(analytic_contact, rel=.002)
+            assert spread["outward_W"] == pytest.approx(analytic_contact+normal_bulk+tangent_bulk, rel=.002)
+            assert abs(spread["residual_W"]) < 1e-6
+            assert spread["pairs"][0]["maximum_trace_error_V"] < .01
+            print("Two-coordinate graded joint", nonuniform["run"], spread, flush=True)
+            for node in lateral:
+                a.edit("remove-input", node=node)
+            a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
+            a.size("2.5[mm]")
         a.edit("configure", node=pair, fields=dict(electrical_resistance="0[ohm*m^2]"))
         view = a.science()
         assert not view["diagnostics"], view["diagnostics"]
-        if mesh is None:
-            mesh = run_job(a, "generate-mesh", component=view["component"])
         job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         result = job["result"]
         assert result["convergence"] == "converged"

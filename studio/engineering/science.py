@@ -2550,9 +2550,12 @@ def evaluate(model):
             if (kind, k) in TIME_TABLE_FIELDS and (law := time_table(model, expr, kind, k, p["unit"], env)):
                 values[k] = law
                 continue
-            if (kind, k) == ("ec.pot", "V0") and model.component.get("sdim") == "2D":
+            dimension = model.component.get("sdim")
+            spatial_joule = (dimension == "3D" and is_assembly(model)
+                             and {ph.kind for ph in builder.physics_nodes(model)} == {"physics.ec", "physics.ht"})
+            if (kind, k) == ("ec.pot", "V0") and (dimension == "2D" or spatial_joule):
                 symbols = units.free_symbols(expr)
-                coordinates = (symbols-env[0].keys()).intersection(("x", "y"))
+                coordinates = (symbols-env[0].keys()).intersection("xyz" if spatial_joule else "xy")
                 if coordinates:
                     length = (units.unit_dims("m"), False)
                     sample = ({**env[0], **dict.fromkeys(coordinates, 0.)},
@@ -3051,11 +3054,13 @@ def issues(state, model, refs=None):
                 pair = model.by_tag(tag)
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
                     faces = scope["entities"]["boundary"]
-                    if (comp.get("sdim") not in ("2D", "2Daxi") or int(study.get("np", 1) or 1) != 1
+                    face_dimension = 3 if sdim == "3D" else 2
+                    if (sdim not in ("2D", "2Daxi", "3D") or sdim == "3D" and not stationary
+                            or int(study.get("np", 1) or 1) != 1
                             or len(source) != 1 or len(destination) != 1 or any(
-                                cartesian_face(faces[number-1]["bounds"], 2) is None
+                                cartesian_face(faces[number-1]["bounds"], face_dimension) is None
                                 for number in source + destination)):
-                        issue("Use a serial planar or meridional study with matching Cartesian edges for contact Joule heating.",
+                        issue("Use matching Cartesian boundaries and a serial Elmer study. Spatial contact heat requires a stationary study.",
                               "joule-resistive-contact", node=pair, field="electrical_resistance")
                     else:
                         resistive_heating = True

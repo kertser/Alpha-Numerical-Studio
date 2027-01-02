@@ -747,8 +747,10 @@ class StudyRunner:
 
         dimension = self.model.component.get("sdim")
         revolved = dimension == "2Daxi"
-        if mesh.sdim != 2 or dimension not in ("2D", "2Daxi") or step.kind not in ("study.stationary", "study.time") or self.nproc != 1:
-            raise StudyRunError("Contact Joule heating requires a serial Elmer study on planar or meridional edges.",
+        studied = (dimension in ("2D", "2Daxi") and mesh.sdim == 2 and step.kind in ("study.stationary", "study.time")
+                   or dimension == "3D" and mesh.sdim == 3 and step.kind == "study.stationary")
+        if not studied or self.nproc != 1:
+            raise StudyRunError("Use serial stationary contact heating in 3D or a serial section study.",
                                 "failed", self.workdir)
         predictor = build_sif(*sif_args, only_physics={"physics.ec"},
                               quasi_static_time=0. if step.kind == "study.time" else None,
