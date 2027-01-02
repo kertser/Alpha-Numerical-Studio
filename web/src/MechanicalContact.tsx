@@ -93,7 +93,7 @@ function ContactProfile({ report, source, client }: {
     return () => abort.abort()
   }, [artifact, client, meshHash, pair, profile, requested, revision, run])
   if (!profile) return <div className="engineering-actions">
-    <button type="button" disabled={requested && !error} onClick={() => {
+    <button type="button" disabled={requested > 0 && !error} onClick={() => {
       fail('')
       request(attempt => attempt + 1)
     }}>{requested && !error ? 'Loading edge profile…' : 'Inspect edge profile'}</button>
