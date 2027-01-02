@@ -669,6 +669,8 @@ def _shell_section(n, ctx, d):
 
 def _shell_symmetry(n, ctx, d=None):
     axis = "xyz".index(n.get("axis")) + 1
+    if shell_buckling(ctx.step):
+        return {f"U {axis}": 0., **{f"Theta {i}": 0. for i in (1, 2, 3) if i != axis}}
     return {f"U {axis}": 0., f"DNU {axis}": 0.}
 
 
@@ -679,6 +681,39 @@ def shell_buckling(step):
 def _shell_clamped(n, ctx, d=None):
     rotation = "Theta" if shell_buckling(ctx.step) else "DNU"
     return {f"{variable} {i}": 0. for variable in ("U", rotation) for i in (1, 2, 3)}
+
+
+def _shell_diaphragm(n, ctx, d=None):
+    return {f"U {i}": 0. for i in range(1, 4 if n.get("type") == "fixed" else 3)}
+
+
+def cylinder_buckling_issues(shell, edge_axes, selection, value):
+    explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
+    unsupported = set(n.kind for n in explicit) - {"shell.symmetry", "shell.diaphragm", "shell.edge_load"}
+    if unsupported:
+        yield "Use side symmetry, end diaphragms and an axial edge load.", "shell-buckling-scope", shell, None
+    sides = [n for n in explicit if n.kind == "shell.symmetry"]
+    if sorted(n.get("axis") for n in sides) != ["x", "y"] or any(
+        [edge_axes.get(b) for b in selection(n)] != ["xyz".index(n.get("axis"))] for n in sides
+    ):
+        yield "Set X and Y symmetry on the two straight sides.", "shell-cylinder-sides", shell, None
+    ends = {b for b, axis in edge_axes.items() if axis == 2}
+    supports = [n for n in explicit if n.kind == "shell.diaphragm"]
+    supported = [b for n in supports for b in selection(n)]
+    fixed = {b for n in supports if n.get("type") == "fixed" for b in selection(n)}
+    if len(ends) != 2 or len(supported) != 2 or set(supported) != ends or len(fixed) != 1:
+        yield ("Add diaphragms to both ends and fix axial displacement at one end.",
+               "shell-cylinder-diaphragms", shell, None)
+    loads = [n for n in explicit if n.kind == "shell.edge_load"]
+    if len(loads) != 1 or not value(loads[0], "qz"):
+        yield "Apply one nonzero axial Shell Edge Load.", "shell-buckling-load", shell, None
+    for node in loads:
+        if set(selection(node)) != ends - fixed or len(selection(node)) != 1:
+            yield ("Apply the load to the diaphragm that is free axially.",
+                   "shell-cylinder-load-end", node, "selection")
+        for key in ("qx", "qy"):
+            if value(node, key):
+                yield "Set the transverse force to zero.", "shell-buckling-plane", node, key
 
 
 def _shell_edge_load(n, ctx, d=None):
@@ -722,6 +757,10 @@ feature("shell.simple", "Simply Supported Shell Edge", "shpin", "feature_boundar
         description="Hard simple support on a Cartesian edge of a flat shell. Transverse displacement and tangential director change are fixed.")
 feature("shell.symmetry", "Shell Symmetry", "shsym", "feature_boundary", "boundary", "bc", _shell_symmetry,
         props=[Prop("axis", "Normal axis:", "choice", "x", choices=[(a, a.upper()) for a in "xyz"], section="Symmetry")])
+feature("shell.diaphragm", "Shell End Diaphragm", "shdia", "feature_boundary", "boundary", "bc",
+        _shell_diaphragm, props=[Prop("type", "Axial displacement:", "choice", "free",
+                                    choices=[("free", "Free axially"), ("fixed", "Fixed axially")], section="Support")],
+        description="Restrain transverse displacement at a cylindrical end arc. Shell rotations are free.")
 feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", "bodyforce",
         lambda n, ctx, d: {"Normal Pressure": ctx.value(n.get("p"))},
         props=[Prop("p", "Normal pressure:", default="30[kPa]", unit="Pa", section="Load")],
@@ -730,13 +769,13 @@ feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "bounda
         _shell_edge_load,
         props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
                for axis in "xyz"],
-        description="Force per unit edge length in global XYZ on a flat shell.")
+        description="Force per unit edge length in global XYZ. For cylindrical buckling use axial force on the free end diaphragm.")
 
 define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.local_section", "shell.pressure"],
-    boundary=["shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load"],
+    boundary=["shell.symmetry", "shell.clamped", "shell.simple", "shell.diaphragm", "shell.edge_load"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
     description="Isotropic shell under normal pressure or unloaded eigenfrequency on a flat surface or quarter-cylinder."))
 

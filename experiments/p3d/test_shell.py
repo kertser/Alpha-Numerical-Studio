@@ -589,6 +589,90 @@ def test_simply_supported_shell_linear_buckling(tmp_path):
             assert manifest["source"]["field_hash"] == frames[0]["source"]["field_hash"]
 
 
+def test_quarter_cylinder_axial_buckling(tmp_path):
+    radius, length, thickness, young, poisson, load = .25, .6, .0025, 70e9, .3, 100_000.
+    classical = young*thickness**2/(radius*np.sqrt(3*(1-poisson**2)))/load
+    project = tmp_path/"cylindrical-shell-buckling"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="eigen")
+        a.insert("shellCylinder", r="250[mm]", h="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".3", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="2.5[mm]")
+        edges = a.shape["entities"]["boundary"]
+
+        def edge_at(axis, coordinate):
+            number, = (edge["number"] for edge in edges if
+                       max(abs(edge["bounds"][i]-coordinate) for i in (axis, axis+3)) < 1e-7)
+            return number
+
+        for i, axis in enumerate("xy"):
+            a.edit("assign", build=a.shape["build"], kind="shell.symmetry", variant=axis,
+                   numbers=[edge_at(i, 0.)], fields={})
+        study = a.science()["study"]
+        a.edit("configure-eigen", study=study, analysis="buckling", modes=4, shift="0[Hz]")
+        assert any(row["code"] == "shell-cylinder-diaphragms" for row in a.science()["issue_refs"].values())
+        zmax = max(edge["bounds"][5] for edge in edges)
+        fixed, free = edge_at(2, 0.), edge_at(2, zmax)
+        for end, variant in ((fixed, "fixed"), (free, "free")):
+            a.edit("assign", build=a.shape["build"], kind="shell.diaphragm", numbers=[end],
+                   variant=variant, fields={})
+        force = a.assign("shell.edge_load", [fixed], qx="0", qy="0", qz="-100000[N/m]")
+        assert any(row["code"] == "shell-cylinder-load-end" for row in a.science()["issue_refs"].values())
+        a.assign("shell.edge_load", [free], node=force, qx="0", qy="0", qz="-100000[N/m]")
+        jobs = []
+        for size in ("15[mm]", "10[mm]"):
+            a.size(size)
+            view = a.science()
+            assert not view["diagnostics"], view["diagnostics"]
+            mesh = run_job(a, "generate-mesh", component=view["component"])
+            assert mesh["result"]["asset"]["family"] == "quadrilateral"
+            jobs.append(run_job(a, "compute", study=study, mesh=mesh["run"]))
+        a.assign("shell.edge_load", [free], node=force, qx="0", qy="0", qz="100000[N/m]")
+        jobs.append(run_job(a, "compute", study=study, mesh=mesh["run"]))
+
+    spectra = []
+    with Service(project) as service:
+        for job in jobs:
+            source = job["result"]["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            series = job["result"]["series"]
+            factors = np.array([entry["source"]["quantity"]["load_factor"] for entry in series])
+            spectra.append(factors)
+            assert all("frequency_Hz" not in entry["source"]["quantity"] for entry in series)
+            with solution_archive(service.artifact(address), source) as sol:
+                assert sol.meta["facet_shell_surface"] == "geom.shellCylinder"
+                np.testing.assert_array_equal(factors, -np.array(sol.meta["native_eigen"]))
+                coords = sol.topo.nodes*sol.scale
+                x, y, z = coords.T
+                r = np.hypot(x, y)
+                np.testing.assert_allclose(r, radius, atol=1e-10)
+                normals = np.column_stack((x/r, y/r, np.zeros(len(r))))
+                at_ends = np.isclose(z, 0.) | np.isclose(z, length)
+                for frame in range(len(factors)):
+                    raw = sol.arrays(frame)
+                    record, radial = field_record(sol, "shell_radial_mode", job["intent"]["component"],
+                                                  frame, with_array=True)
+                    np.testing.assert_allclose(radial, np.sum(raw["u"]*normals, axis=1), atol=1e-12)
+                    np.testing.assert_allclose(raw["dnu"], np.cross(raw["theta"], normals), atol=1e-12)
+                    assert record["axes"] == {"mode": frame+1, "load_factor": factors[frame]}
+                    assert np.max(abs(radial[at_ends])) < 1e-10*np.max(abs(radial))
+                    assert np.min(radial) < 0 < np.max(radial)
+            packet = render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=0,
+                                 deformation=dict(scale="auto", phase_deg=0, outline=True)))
+            size, = struct.unpack_from("<I", packet)
+            manifest = json.loads(packet[4:4+size])
+            assert manifest["deformationField"] == "shell_mode"
+            assert manifest["source"]["field_hash"] == series[0]["source"]["field_hash"]
+
+    coarse, refined, reversed_load = spectra
+    assert 0 < coarse[0] and 0 < refined[0]
+    assert max(abs(coarse[0]/classical-1), abs(refined[0]/classical-1)) < .02
+    np.testing.assert_allclose(refined, coarse, rtol=.03)
+    np.testing.assert_allclose(reversed_load, -refined, rtol=1e-7)
+
+
 def test_transient_rectangular_shell_ramp(tmp_path):
     length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
     project = tmp_path/"shell-pressure-ramp"

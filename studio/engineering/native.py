@@ -1015,6 +1015,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if modal:
             names = {"acpr": ("acoustic_mode",), "plate": ("plate_mode",), "beam": tuple(fields.BEAM_MODES),
                      "shell": tuple(fields.SHELL_MODES)}.get(route, ("mode_shape",))
+            if route == "shell" and sol.meta.get("facet_shell_surface") != "geom.shellCylinder":
+                names = tuple(name for name in names if name != "shell_radial_mode")
         elif harmonic and route == "solid":
             names = ("displacement_phasor",)
         elif harmonic and route == "beam":

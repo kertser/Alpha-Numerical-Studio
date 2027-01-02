@@ -86,6 +86,7 @@ const catalogue = new Map<string, Description>([
   ['shell_displacement', ['Shell displacement', 'u', 'shell translation magnitude']],
   ['shell_mode', ['Shell mode displacement', 'u', 'eigenmode flexural translation']],
   ['shell_director_mode', ['Shell mode director', 'dnu', 'eigenmode normal rotation']],
+  ['shell_radial_mode', ['Shell radial mode', 'uᵣ', 'signed radial projection of the eigenmode']],
   ['shell_displacement_phasor', ['Shell displacement phasor', 'u', 'shell frequency response bending']],
   ['shell_director_phasor', ['Shell director phasor', 'dnu', 'shell frequency response normal rotation']],
   ['shell_membrane_force', ['Shell membrane force per width', 'N', 'in-plane shell resultant']],

@@ -14,11 +14,15 @@ from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
 from studio.core.contact_joule import resistance_table_name
-from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, shell_surface_kind
+from studio.core.geometry import (
+    MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, cylindrical_shell_boundary_axis,
+    shell_surface_kind,
+)
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
 from studio.core.physics import (
-    ACOUSTIC_FREQUENCY_ONLY, ACOUSTIC_INVISCID_BOUNDARIES, maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions,
+    ACOUSTIC_FREQUENCY_ONLY, ACOUSTIC_INVISCID_BOUNDARIES, cylinder_buckling_issues, maxwell_materials,
+    plastic_materials, tds_consumed_by_conversion, tds_conversions,
 )
 
 from . import definitions, domain, modeling, formulations
@@ -88,7 +92,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "beam.segment_section": ("A", "I2", "I3", "J", "kappa"), "beam.fixed": (),
               "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
               "shell.section": ("h",), "shell.local_section": ("h",), "shell.pressure": ("p",),
-              "shell.symmetry": (), "shell.clamped": (), "shell.simple": (),
+              "shell.symmetry": (), "shell.clamped": (), "shell.simple": (), "shell.diaphragm": (),
               "shell.edge_load": ("qx", "qy", "qz"),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
@@ -118,6 +122,7 @@ DETECTOR_AXIS = ("axis_x", "axis_y", "axis_z")
 VARIANTS = {
     "shell.symmetry": dict.fromkeys("xyz", ()),
     "shell.simple": {"slip": (), "normal": ()},
+    "shell.diaphragm": {"free": (), "fixed": ()},
     "optics.medium": {"background": PROPS["optics.medium"],
                       "domain_override": ("n", "absorption", "scattering", "g")},
     "acpr.swr": {"radiating": PROPS["acpr.swr"],
@@ -250,7 +255,7 @@ def variant_of(node):
 INITIAL = ("acpr.start", "cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
             "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip",
-            "shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load",
+            "shell.symmetry", "shell.clamped", "shell.simple", "shell.diaphragm", "shell.edge_load",
             "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -1473,7 +1478,7 @@ def assign(state, model, scope, change, node):
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2Dsurf":
         require(kind in ("material", "mesh.size", "shell.section", "shell.local_section", "shell.pressure", "shell.symmetry", "shell.clamped",
-                         "shell.simple", "shell.edge_load") and not change.algorithm,
+                         "shell.simple", "shell.diaphragm", "shell.edge_load") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
         require(kind in ("material", "mesh.size", "beam.section", "beam.segment_section",
@@ -1484,7 +1489,7 @@ def assign(state, model, scope, change, node):
     if model.component.get("sdim") in ("2D", "2Daxi"):
         require(planar_feature(kind) and not change.algorithm and change.target_level != "edge", "unsupported-planar-feature")
     variant = change.variant or (variant_of(node) if node and kind in (
-        "optics.medium", "optics.detector", "pde.cfeq", "shell.symmetry", "shell.simple") else None)
+        "optics.medium", "optics.detector", "pde.cfeq", "shell.symmetry", "shell.simple", "shell.diaphragm") else None)
     spec = descriptor(kind, variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
@@ -1516,6 +1521,10 @@ def assign(state, model, scope, change, node):
         require(len(selected) == 1 and shell_symmetry_edge(scope, selected[0], axis), "shell-symmetry-plane")
     if kind == "shell.simple":
         require(all(simple_shell_axis(model.component, edge) is not None for edge in selected), "shell-simple-edge")
+    if kind == "shell.diaphragm":
+        require(shell_surface_kind(model.component.child("geometry")) == "geom.shellCylinder"
+                and len(selected) == 1 and cylindrical_shell_boundary_axis(selected[0]["bounds"]) == 2,
+                "shell-diaphragm-end")
     if kind == "solid.stop":
         require(len(selected) == 1 and rigid_stop_frame(scope, selected[0], model.component.get("sdim")),
                 "rigid-stop-face")
@@ -3693,6 +3702,8 @@ def issues(state, model, refs=None):
         geometry = comp.child("geometry")
         surface = shell_surface_kind(geometry)
         planar_shell = surface in SHELL_PLANAR_SURFACES
+        buckling = bool(modal and modal.get("analysis") == "buckling")
+        cylinder_buckling = buckling and surface == "geom.shellCylinder"
         joined_faces = surface == "geom.union" and len(domains) > 1 and conforming_domains(scope)
         if (surface is None or len(domains) != 1 and not joined_faces
                 or surface not in SHELL_TRIANGULAR_SURFACES and len(edges) != 4):
@@ -3723,18 +3734,27 @@ def issues(state, model, refs=None):
                               "shell-thickness-range", node=section, field="h")
                 conditions = [n for n in shell.children if n.enabled and n.kind == "shell.symmetry" and n.meta.get("assignment")]
                 axes = sorted(n.get("axis") for n in conditions)
-                if axes != list("xyz") or not all(shell_symmetry_edge(scope, edges[n.selection.entities[0]-1], n.get("axis"))
-                                                   for n in conditions):
+                if not cylinder_buckling and (axes != list("xyz") or not all(
+                    shell_symmetry_edge(scope, edges[n.selection.entities[0]-1], n.get("axis")) for n in conditions
+                )):
                     problems.append("Set one shell symmetry on each of the X = 0, Y = 0 and Z = 0 boundaries.")
             elif not normals.issuperset((0, 1)) and not any(
                     n.kind == "shell.clamped" and n.enabled and n.meta.get("assignment") for n in shell.children):
                 issue("Clamp an edge, or restrain in-plane normal displacement at two orthogonal simple supports.",
                       "shell-restraint-required" if simple_supports else "shell-clamp-required",
                       node=shell, command="input-shell.simple" if simple_supports else "input-shell.clamped")
-        buckling = bool(modal and modal.get("analysis") == "buckling")
         if modal and not buckling and kinds.intersection(("shell.pressure", "shell.edge_load")):
             issue("Remove shell loads to solve unloaded modes.", "shell-modes-unloaded", node=shell)
-        if buckling:
+        if "shell.diaphragm" in kinds and not cylinder_buckling:
+            issue("Use Shell End Diaphragm in a quarter-cylinder buckling study.", "shell-diaphragm-study", node=shell)
+        if cylinder_buckling:
+            edge_axes = {edge["number"]: cylindrical_shell_boundary_axis(edge["bounds"]) for edge in edges}
+            loads = evaluate(model)
+            for message, code, node, field in cylinder_buckling_issues(
+                shell, edge_axes, lambda n: n.selection.entities, lambda n, key: loads[n.tag][key].get("si")
+            ):
+                issue(message, code, node=node, field=field)
+        elif buckling:
             edge_loads = [n for n in shell.children if n.enabled and n.kind == "shell.edge_load" and n.meta.get("assignment")]
             if not planar_shell or kinds.intersection(("shell.pressure", "shell.symmetry")):
                 issue("Use a flat shell with clamped or simply supported edges and in-plane reference loads.",
@@ -3745,8 +3765,9 @@ def issues(state, model, refs=None):
             for node in edge_loads:
                 if loads[node.tag]["qz"].get("si") != 0:
                     issue("Set the transverse component to zero for shell buckling.", "shell-buckling-plane", node=node, field="qz")
-        if "shell.edge_load" in kinds and not planar_shell:
-            issue("Use Shell Edge Load on a flat mid-surface.", "shell-edge-load-study", node=shell)
+        if "shell.edge_load" in kinds and not (planar_shell or cylinder_buckling):
+            issue("Use Shell Edge Load on a flat mid-surface or in quarter-cylinder buckling.",
+                  "shell-edge-load-study", node=shell)
         if not modal and not kinds.intersection(("shell.pressure", "shell.edge_load")):
             problems.append("Apply Normal Pressure or a Shell Edge Load on a flat surface.")
         if (harmonic or transient or modal) and int(study.get("np", 1) or 1) != 1:
@@ -4892,6 +4913,8 @@ def inspect(state, model, db, revision):
             surface = shell_surface_kind(comp.child("geometry"))
             if surface == "geom.shellCylinder":
                 specs = [item for item in specs if item["kind"] not in ("shell.simple", "shell.local_section")]
+            else:
+                specs = [item for item in specs if item["kind"] != "shell.diaphragm"]
             triangles = surface in SHELL_TRIANGULAR_SURFACES
             mesh_title = "Free shell mesh · linear triangles" if triangles else "Mapped shell mesh · linear quadrilaterals"
             if triangles and "shell" in view["formulations"]:

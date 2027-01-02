@@ -16,10 +16,13 @@ import numpy as np
 
 from . import units
 from .builder import ensure_solver_configs, physics_nodes
-from .geometry import SHELL_PLANAR_SURFACES, shell_surface_kind
+from .geometry import SHELL_PLANAR_SURFACES, cylindrical_shell_boundary_axis, shell_surface_kind
 from .materials import MATPROPS
 from .model import Model, Node, is_axisymmetric, space_dim
-from .physics import COUPLINGS, FEATURES, instance_variable, maxwell_materials, physics_def, plastic_materials, shell_buckling
+from .physics import (
+    COUPLINGS, FEATURES, cylinder_buckling_issues, instance_variable, maxwell_materials, physics_def,
+    plastic_materials, shell_buckling,
+)
 
 SIGMA_SB = 5.670374419e-08
 
@@ -926,6 +929,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             fns = _feature_fns(f.kind, "bc")
             # Default insulation and walls act on exterior boundaries only.
             selected = _entities(ctx, f, "boundary", exterior if f.meta.get("default") else pb)
+            if f.kind == "shell.diaphragm" and (
+                not shell_buckling(ctx.step) or shell_surface_kind(ctx.comp.child("geometry")) != "geom.shellCylinder"
+            ):
+                raise SifError("Use Shell End Diaphragm in a quarter-cylinder buckling study.")
             by_domain = {None: selected}
             if f.kind in ("acpr.nacc", "acpr.imp"):
                 by_domain = {}
@@ -1319,16 +1326,28 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     meta["analysis"] = analysis
     facet_buckling = analysis == "buckling" and "shell" in active_kinds
     if facet_buckling:
-        if nproc != 1 or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
-            raise SifError("Use a flat mid-surface and one Elmer process for shell buckling.")
+        surface = shell_surface_kind(ctx.comp.child("geometry"))
+        if nproc != 1:
+            raise SifError("Use one Elmer process for shell buckling.")
         shell = next(ph for ph in ctx.active if ph.kind == "physics.shell")
-        explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
-        if any(n.kind in ("shell.pressure", "shell.symmetry") for n in explicit):
-            raise SifError("Use clamped or simply supported edges and an in-plane reference load for shell buckling.")
-        loads = [n for n in explicit if n.kind == "shell.edge_load"]
-        if not loads or any(units.evaluate(n.get("qz", "0"), ctx.params) for n in loads):
-            raise SifError("Set an in-plane Shell Edge Load with zero transverse force for buckling.")
+        if surface == "geom.shellCylinder":
+            edge_axes = {b: cylindrical_shell_boundary_axis(bounds) for b, bounds in geo.bbox_of["boundary"].items()}
+            problem = next(cylinder_buckling_issues(
+                shell, edge_axes, lambda n: _entities(ctx, n, "boundary", phys_bnds[shell.tag]),
+                lambda n, key: units.evaluate(n.get(key, "0"), ctx.params)), None)
+            if problem:
+                raise SifError(problem[0])
+        elif surface in SHELL_PLANAR_SURFACES:
+            explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
+            if any(n.kind in ("shell.pressure", "shell.symmetry") for n in explicit):
+                raise SifError("Use clamped or simply supported edges and an in-plane reference load for shell buckling.")
+            loads = [n for n in explicit if n.kind == "shell.edge_load"]
+            if not loads or any(units.evaluate(n.get("qz", "0"), ctx.params) for n in loads):
+                raise SifError("Set an in-plane Shell Edge Load with zero transverse force for buckling.")
+        else:
+            raise SifError("Use a flat mid-surface or quarter-cylinder for shell buckling.")
         meta["facet_shell_buckling"] = True
+        meta["facet_shell_surface"] = surface
     if eigen:
         neig = int(step.get("neig", 6))
         meta["neig"] = neig

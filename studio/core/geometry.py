@@ -72,6 +72,14 @@ SHELL_PLANAR_SURFACES = ("geom.rectangle", *SHELL_TRIANGULAR_SURFACES)
 SHELL_SURFACES = (*SHELL_PLANAR_SURFACES, "geom.shellCylinder")
 
 
+def cylindrical_shell_boundary_axis(bounds):
+    """Normal of a symmetry plane or end diaphragm on the built-in quarter-cylinder."""
+    tolerance = 1e-9*max(map(abs, bounds))
+    if abs(bounds[5]-bounds[2]) <= tolerance:
+        return 2
+    return next((i for i in (0, 1) if max(abs(bounds[i]), abs(bounds[i+3])) <= tolerance), None)
+
+
 def shell_surface_kind(geometry: Node):
     surfaces = {}
     for node in geometry.children:

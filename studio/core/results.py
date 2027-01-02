@@ -608,6 +608,15 @@ class Solution:
         self._set_geometry(i)
         return i
 
+    def cylindrical_shell_normals(self):
+        normals = self.topo.nodes.copy()
+        normals[:, 2] = 0.
+        return normals / np.linalg.norm(normals, axis=1)[:, None]
+
+    def facet_shell_director(self, rotation):
+        normals = self.cylindrical_shell_normals() if self.meta.get("facet_shell_surface") == "geom.shellCylinder" else [0., 0., 1.]
+        return np.cross(rotation, normals)
+
     # -- raw arrays mapped onto our topology
     def arrays(self, i: int, side: int | None = None) -> dict:
         """The arrays of frame *i* on the nodes.  *side*: a domain number; the fields that jump at material
@@ -648,7 +657,7 @@ class Solution:
                 if k.endswith(suffix):
                     out[k[: -len(suffix)]] = out[k]
             if self.meta.get("facet_shell_buckling") and "theta" in out:
-                out["dnu"] = np.cross(out["theta"], [0., 0., 1.])
+                out["dnu"] = self.facet_shell_director(out["theta"])
         # a harmonic solution: Elmer 9 writes "<var> harmonicmode1" (+ " im"), later versions "<var>" and
         # "<var> im"; use the later names for both
         for k in [k for k in out if k.endswith(" harmonicmode1") or k.endswith(" harmonicmode1 im")]:

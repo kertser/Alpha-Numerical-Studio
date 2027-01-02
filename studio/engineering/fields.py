@@ -27,7 +27,8 @@ FLUID_LAYOUT = "Elmer fluid domain"
 ARRAY_NAMES = {"kinetic_energy": "kinetic energy", "dissipation_rate": "kinetic dissipation", "terminal_potential": "potential ConstraintMode1"}
 BEAM_FIELDS = {"beam_displacement": ("u", "m", XYZ), "beam_rotation": ("theta", "rad", XYZ)}
 BEAM_MODES = {"beam_mode": ("u", "a.u.", XYZ), "beam_rotation_mode": ("theta", "a.u.", XYZ)}
-SHELL_MODES = {"shell_mode": ("u", "a.u.", XYZ), "shell_director_mode": ("dnu", "a.u.", XYZ)}
+SHELL_MODES = {"shell_mode": ("u", "a.u.", XYZ), "shell_director_mode": ("dnu", "a.u.", XYZ),
+               "shell_radial_mode": ("shell.ur", "a.u.", [])}
 EMBEDDED_MODES = BEAM_MODES | SHELL_MODES
 MODES = frozenset(("mode_shape", "plate_mode", "acoustic_mode", *EMBEDDED_MODES))
 SHELL_FIELDS = {"shell_displacement": ("u", "m", XYZ), "shell_director_change": ("dnu", "1", XYZ),
@@ -336,12 +337,19 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
     elif name in EMBEDDED_MODES:
         facet = sol.meta.get("facet_shell_buckling")
         rotation = facet and name == "shell_director_mode"
-        layout = ("theta" if rotation else alias) + mode_suffix(sol.frames[frame].mode, sol.meta.get("native_eigen", ()))
+        radial = name == "shell_radial_mode"
+        if radial:
+            require(sol.meta.get("facet_shell_surface") == "geom.shellCylinder", "field-mismatch")
+        native = "theta" if rotation else "u" if radial else alias
+        layout = native + mode_suffix(sol.frames[frame].mode, sol.meta.get("native_eigen", ()))
         require(layout in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[layout])
         if rotation:
-            array = np.cross(array, [0., 0., 1.])
+            array = sol.facet_shell_director(array)
             layout = "Director change from " + layout
+        elif radial:
+            array = np.sum(array*sol.cylindrical_shell_normals(), axis=1)
+            layout = "Radial projection of " + layout
     elif name == "plate_mode":
         require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
         layout = f"deflection EigenMode{sol.frames[frame].mode}"

@@ -628,7 +628,7 @@ class Assignment(Record):
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
                   "beam.section", "beam.segment_section", "beam.fixed", "beam.tip", "beam.line_load",
-                  "shell.section", "shell.local_section", "shell.symmetry", "shell.clamped", "shell.simple",
+                  "shell.section", "shell.local_section", "shell.symmetry", "shell.clamped", "shell.simple", "shell.diaphragm",
                   "shell.pressure", "shell.edge_load", "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.start", "acpr.src", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
@@ -646,7 +646,7 @@ class Assignment(Record):
                      "forward", "backward", "net",
                      "exitance", "collimated", "Lambertian", "isotropic", "background", "domain_override", "stranded", "massive", "film_primary", "film_linear", "film_bv", "current_primary", "current_bv", "current_linear", "current_lim", "current_tafel_a",
                      "current_tafel_c", "primary", "bv", "linear", "lim", "tafel_a", "tafel_c", "forced", "boussinesq", "conjugate", "supg", "galerkin", "flow_supg", "flow_galerkin", "migration", "faraday", "nernst", "mt", "normal", "field", "mass_rate", "volume_rate", "noslip", "slip", "rough",
-                     "traction", "force", "total", "pressure", "convective", "general", "conversion",
+                     "traction", "force", "total", "pressure", "convective", "general", "conversion", "free", "fixed",
                      "w", "thx", "thy", "w_thx", "w_thy", "thx_thy", "w_thx_thy",
                      "x", "y", "z", "xy", "yz", "xz", "xyz"] | None = None
     node: Id | None = None
