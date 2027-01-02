@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import math
 from pathlib import Path
 
 import numpy as np
@@ -753,7 +754,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 energy_history = []
                 power_unit = thermal.reaction_measure(sol)[1]
                 energy_unit = "J/m" if power_unit == "W/m" else "J"
-                volume_power = thermal.contact_volumetric_heat(model, intent["inputs"], bulk_heat)
+                volume_sources = thermal.contact_volume_sources(model, intent["inputs"], bulk_heat)
                 bdf = int(timed.get("bdf", "2"))
                 substeps = int(timed.get("substeps", 1))
     reaction_scope = None
@@ -822,6 +823,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             conductivity = [{k: v for k, v in law.items() if k != "property"} for law in laws if law["property"] == "k"]
             if conductivity:
                 extra["conductivity"] = conductivity
+    if contact_capacity is not None:
+        prescribed_nodes = reaction_scope[1] if reaction_scope else None
+        boundary_conditions = thermal.contact_boundary_conditions(model, intent["inputs"], sol, prescribed_nodes)
     if (reference := meta.get("pressure_reference_m")) is not None:
         extra["pressure_reference_m"] = reference
     if "cd" in physics and (metal := model.component.child("physics.cd").child("cd.electrode")):
@@ -1002,12 +1006,24 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                         energy = dict(stored=stored, energy_unit=energy_unit, power_unit=power_unit,
                                       reference_time_s=times[0], bdf=bdf, substeps=substeps,
                                       temperature_sha256=temperature_record["hash"], storage_rate=rate)
-                        if rate is not None and volume_power is not None:
-                            outward = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
+                        if rate is not None and volume_sources is not None and boundary_conditions is not None:
+                            bulk_reaction = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
+                            volume_power = math.fsum(measure*thermal.prescribed_heat_value(law, times[i])
+                                                     for measure, law in volume_sources)
+                            inward, convective, shared = thermal.contact_surface_heat(boundary_conditions, temperature, times[i])
+                            # Native loads use the bulk equations. At prescribed-temperature nodes subtract
+                            # the contribution of adjacent flux faces assembled with the same test functions.
+                            temperature_outward = bulk_reaction-shared
+                            outward = temperature_outward+convective-inward
                             bulk = entry["bulk_joule_heat"]["generated"]
                             joint = report["total_"+power_suffix]
-                            energy.update(balance=dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
-                                                       volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate))
+                            balance = dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
+                                           volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate)
+                            if boundary_conditions:
+                                balance.update(temperature_outward=temperature_outward,
+                                               prescribed_inward=inward, convective_outward=convective,
+                                               shared_surface_outward=shared)
+                            energy["balance"] = balance
                         entry["contact_thermal_energy"] = energy
                 if induction:
                     report = entry["bulk_joule_heat"]

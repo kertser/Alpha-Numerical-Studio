@@ -297,24 +297,77 @@ def contact_heat_capacity(deck, domains, count):
     return capacity
 
 
-def contact_volumetric_heat(model, inputs, domains):
-    """The scalar volumetric contribution is available for constant sources and closed exterior accounting."""
+def prescribed_heat_value(law, time):
+    if law.get("variable") == "t":
+        return float(np.interp(time, *np.asarray(law["samples"]).T))
+    return law["si"]
+
+
+def contact_volume_sources(model, inputs, domains):
     interface = model.component.child("physics.ht")
     measure = {domain: float(weights.sum()) for domain, _, weights in domains}
     amounts = {}
     domain_ids = list(measure)
     for node in interface.children:
+        if not node.enabled or not node.meta.get("assignment") or node.kind != "ht.source":
+            continue
+        law = inputs.get(node.tag, {}).get("Q0", {})
+        if "si" not in law and law.get("variable") != "t":
+            return None
+        for domain in node.selection.resolve(domain_ids):
+            amounts[domain] = measure[domain], law
+    return list(amounts.values())
+
+
+def contact_boundary_conditions(model, inputs, sol, prescribed_nodes):
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    revolved = bool(sol.meta.get("axi"))
+    conditions = []
+    for node in model.component.child("physics.ht").children:
         if not node.enabled or not node.meta.get("assignment"):
             continue
-        if node.kind in ("ht.heatflux", "ht.radiation", "ht.enclosure"):
+        if node.kind in ("ht.radiation", "ht.enclosure"):
             return None
-        if node.kind == "ht.source":
-            power_density = inputs.get(node.tag, {}).get("Q0", {}).get("si")
-            if power_density is None:
-                return None
-            for domain in node.selection.resolve(domain_ids):
-                amounts[domain] = power_density*measure[domain]
-    return math.fsum(amounts.values())
+        if node.kind != "ht.heatflux":
+            continue
+        keys = ("h", "Text") if node.get("type") == "convective" else ("q0",)
+        laws = [inputs.get(node.tag, {}).get(key, {}) for key in keys]
+        if any("si" not in law and law.get("variable") != "t" for law in laws):
+            return None
+        faces = [sol.topo.bnd.get(face) for face in node.selection.entities]
+        if any(not face for face in faces):
+            return None
+        groups = [group for face in faces for group in face]
+        integrated = quadrature.nodal_weights(xyz, groups, revolved)
+        if integrated is None:
+            return None
+        weights, area = integrated
+        shared = np.zeros_like(weights)
+        shared_area = 0.
+        if prescribed_nodes is not None and any(prescribed_nodes[cells].any() for _, cells in groups):
+            shared, shared_area = quadrature.nodal_weights(xyz, groups, revolved, test_field=prescribed_nodes)
+        if not np.isfinite([area, shared_area]).all() or not (np.isfinite(weights).all() and np.isfinite(shared).all()):
+            return None
+        nodes = np.flatnonzero((weights != 0.) | (shared != 0.))
+        conditions.append((nodes, weights[nodes], shared[nodes], area, shared_area, laws))
+    return conditions
+
+
+def contact_surface_heat(conditions, temperature, time):
+    inward = convective = shared_outward = 0.
+    for nodes, weights, shared, area, shared_area, laws in conditions:
+        if len(laws) == 1:
+            flux = prescribed_heat_value(laws[0], time)
+            inward += area*flux
+            shared_outward -= shared_area*flux
+        else:
+            h, ambient = (prescribed_heat_value(law, time) for law in laws)
+            difference = temperature[nodes]-ambient
+            convective += h*float(weights @ difference)
+            shared_outward += h*float(shared @ difference)
+    return inward, convective, shared_outward
 
 
 def archived_bdf_rate(values, seconds, order, substeps):

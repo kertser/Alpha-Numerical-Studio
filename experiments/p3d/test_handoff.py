@@ -1146,8 +1146,10 @@ def check_current_driven_joint(project, run, spatial):
                       bulk["generated"], outward, rate, flush=True)
 
 
-@pytest.mark.parametrize("dimension", ["2D", "3D"])
-def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
+@pytest.mark.parametrize("dimension,external_heat", [
+    ("2D", False), ("3D", False), ("2D", True), ("3D", True),
+], ids=["2D", "3D", "2D-external-heat", "3D-external-heat"])
+def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, external_heat):
     import numpy as np
     from studio.engineering import quadrature
     from studio.engineering.fields import solution_archive
@@ -1160,6 +1162,10 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
         "supply": ((0., .5), (1., 3.), (2., 2.), (3., -1.), (4., 0.)),
         "returnBus": ((0., .5), (1.5, 2.), (3., 2.), (4., 0.)),
     }
+    wall_flux = (0., 50., 20., -35., 75.)
+    coefficient = (25., 30., 35., 40., 50.)
+    ambient = (300., 296., 297., 298., 304.)
+    source_power_density = (0., 5000., -4000., 6000., 10000.)
     with Service.blank(project) as service:
         a = Author(service)
         a.edit("component", dimension=dimension)
@@ -1178,6 +1184,23 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
                               if all(abs(face["bounds"][i]-x) < 1e-9 for i in (0, 3))) for x in (0., .024))
         for face in (inlet, outlet):
             a.assign("ht.temperature", [face], T0="300[K]")
+        if external_heat:
+            cool, heat_faces = ([face["number"] for face in a.shape["entities"]["boundary"]
+                                if all(abs(face["bounds"][i]-y) < 1e-9 for i in (1, 4))]
+                               for y in (0., .012))
+            assert len(cool) == len(heat_faces) == 2
+            for name, unit, samples in (
+                ("wallPulse", "W/m^2", wall_flux), ("film", "W/(m^2*K)", coefficient),
+                ("airTemperature", "K", ambient), ("heaterCore", "W/m^3", source_power_density),
+            ):
+                a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                       output_unit=unit, table=[dict(x=f"{time}[s]", y=f"{value}[{unit}]")
+                                                for time, value in enumerate(samples)])
+            a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=heat_faces,
+                   variant="general", fields=dict(q0="wallPulse(t)"))
+            a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=cool,
+                   variant="convective", fields=dict(h="film(t)", Text="airTemperature(t)"))
+            a.assign("ht.source", [domains[0]["number"]], Q0="heaterCore(t)")
         a.assign("ht.init", T0="300[K]")
         pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
         a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".001[ohm*m^2]",
@@ -1210,6 +1233,11 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
             xyz = sol.topo.nodes*sol.scale
             domains = sorted(sol.topo.bulk, key=lambda domain: xyz[sol._node_mask("domain", [domain]), 0].min())
             groups = [group for domain in sol.topo.bulk.values() for group in domain]
+            if external_heat:
+                cool_groups = [group for boundary in cool for group in sol.topo.bnd[boundary]]
+                heated_groups = [group for boundary in heat_faces for group in sol.topo.bnd[boundary]]
+                prescribed = sol._node_mask("boundary", [inlet, outlet]).astype(float)
+                heated_overlap = quadrature.integrate(xyz, heated_groups, prescribed, False)[0]
             stored = [0.]
             for i, frame in enumerate(result["series"]):
                 a_volts, b_volts = [float(np.interp(i+1, *np.asarray(table).T)) for table in programs.values()]
@@ -1230,8 +1258,21 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
                                                atol=absolute_potential_error, rtol=0)
                 stored.append(1.6e6*quadrature.integrate(xyz, groups, native["temperature"]-300, False)[0])
                 rate = stored[1] if i == 0 else (3*stored[i+1]-4*stored[i]+stored[i-1])/2
-                outward = frame["thermal_reaction"]["outward_"+suffix]
-                assert bulk["generated"]+heat["total_"+suffix] == pytest.approx(outward+rate, abs=1e-8)
+                temperature_outward = frame["thermal_reaction"]["outward_"+suffix]
+                outward, volumetric, inward, convective = temperature_outward, 0., 0., 0.
+                if external_heat:
+                    inward = wall_flux[i+1]*.024*(.008 if spatial else 1.)
+                    difference = native["temperature"]-ambient[i+1]
+                    film_integral, area_cool = quadrature.integrate(xyz, cool_groups, difference, False)
+                    assert area_cool == pytest.approx(.024*(.008 if spatial else 1.))
+                    convective = coefficient[i+1]*film_integral
+                    overlap = sum(float(np.sum(measure*(prescribed[ids] @ shape.T)*(difference[ids] @ shape.T)))
+                                  for ids, measure, shape in quadrature.weighted_basis(xyz, cool_groups, False))
+                    shared = coefficient[i+1]*overlap-wall_flux[i+1]*heated_overlap
+                    temperature_outward -= shared
+                    volumetric = source_power_density[i+1]*.008*area
+                    outward = temperature_outward+convective-inward
+                assert bulk["generated"]+heat["total_"+suffix]+volumetric == pytest.approx(outward+rate, abs=1e-8)
                 energy = frame["contact_thermal_energy"]
                 assert energy["reference_time_s"] == 1. and energy["bdf"] == 2 and energy["substeps"] == 1
                 assert energy["stored"] == pytest.approx(stored[i+1]-stored[1], abs=1e-9)
@@ -1239,14 +1280,20 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension):
                 assert energy["temperature_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "temperature")
                 if i >= 2:
                     assert energy["storage_rate"] == pytest.approx(rate, abs=1e-9)
-                    assert energy["balance"]["outward"] == outward
+                    assert energy["balance"]["outward"] == pytest.approx(outward, abs=1e-11)
+                    assert energy["balance"]["volumetric"] == pytest.approx(volumetric, abs=1e-12)
+                    if external_heat:
+                        assert energy["balance"]["temperature_outward"] == pytest.approx(temperature_outward, abs=1e-12)
+                        assert energy["balance"]["prescribed_inward"] == pytest.approx(inward, abs=1e-12)
+                        assert energy["balance"]["convective_outward"] == pytest.approx(convective, abs=1e-12)
+                        assert energy["balance"]["shared_surface_outward"] == pytest.approx(shared, abs=1e-12)
                     assert energy["balance"]["contact_joule"] == heat["total_"+suffix]
                     assert energy["balance"]["bulk_joule"] == bulk["generated"]
                     assert abs(energy["balance"]["residual"]) < 1e-8
                 else:
                     assert energy["storage_rate"] is None and "balance" not in energy
                 print("Two-terminal contact", dimension, job["run"], a_volts, b_volts,
-                      heat["total_"+suffix], bulk["generated"], outward, rate, flush=True)
+                      heat["total_"+suffix], bulk["generated"], outward, rate, energy.get("balance"), flush=True)
 
 
 def test_contact_heat_rate_requires_native_bdf_history():

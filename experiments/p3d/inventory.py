@@ -1049,6 +1049,26 @@ def record_contact_transient_energy(rows):
                              "boundaries and dynamic heat sources lack a complete balance.").strip()
 
 
+def record_contact_external_heat_balance(rows):
+    scientific = ("experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating[2D-external-heat] and "
+                  "experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating[3D-external-heat]")
+    interaction = "experiments/p3d/design-review/p3d-contact-external-heat.png"
+    for key in ("node:physics.ht", "node:ht.heatflux", "node:ht.source", "node:mp.jh", "node:study.time",
+                "node:results.datasets", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/engineering/native.py", "studio/engineering/thermal.py", "studio/engineering/quadrature.py",
+            "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "").replace(
+            "Flux and radiation boundaries and dynamic heat sources lack a complete balance.", "")
+        row["limitation"] += (" The planar and spatial transient contact energy balance includes scheduled "
+                              "prescribed flux, convection and a volumetric source. Independent quadrature "
+                              "checks signed surface power and the shared-node correction to the native "
+                              "temperature reaction. Radiation remains open for this balance.")
+
+
 def record_transient_spatial_contact_heat(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
                 "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
@@ -4875,6 +4895,7 @@ def inventory(main, extended, baseline):
     record_current_driven_contact_heat(ledger["rows"])
     record_two_terminal_contact_heat(ledger["rows"])
     record_contact_transient_energy(ledger["rows"])
+    record_contact_external_heat_balance(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
