@@ -58,6 +58,7 @@ function bounds(frame: SavedFrame): [number, number] | undefined {
     displacement_amplitude: 'displacement_phasor',
     beam_displacement_amplitude: 'beam_displacement_phasor',
     shell_displacement_amplitude: 'shell_displacement_phasor',
+    shell_displacement_norm: 'shell_displacement',
     beam_displacement_norm: 'beam_displacement',
     az_amplitude: 'az_phasor',
   }[field as string]

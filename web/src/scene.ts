@@ -132,7 +132,7 @@ type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame
     | { field: 'nodal'; unit: 'm/s' }
     | { field: 'nodal'; unit: 'm/s^2' }
     | { field: 'T' | 'nodal'; unit: 'K' }
-    | { field: 'displacement_norm' | 'beam_displacement_norm' | 'nodal'; unit: 'm' }
+    | { field: 'displacement_norm' | 'beam_displacement_norm' | 'shell_displacement_norm' | 'nodal'; unit: 'm' }
     | { field: 'nodal'; unit: 'rad' }
   )
 export function modeLabel(q: ModalQuantity) {

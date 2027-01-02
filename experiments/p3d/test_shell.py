@@ -268,3 +268,86 @@ def test_harmonic_rectangular_shell_pressure(tmp_path):
         assert manifest["deformationField"] == "shell_displacement_phasor"
         assert manifest["deformation"]["phase_deg"] == 180
         assert manifest["source"]["field_hash"] == result["series"][2]["source"]["field_hash"]
+
+
+def test_transient_rectangular_shell_ramp(tmp_path):
+    length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
+    project = tmp_path/"shell-pressure-ramp"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="time")
+        a.insert("rectangle", w="600[mm]", h="240[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="5[mm]")
+        a.edit("define", kind="func.interp", name="pressureRamp", argument="time", argument_unit="s",
+               output_unit="Pa", table=[dict(x="0[s]", y="0[Pa]"), dict(x="40[ms]", y="100[Pa]"),
+                                        dict(x="80[ms]", y="100[Pa]")])
+        a.assign("shell.pressure", [1], p="pressureRamp(t)")
+        left, = (edge["number"] for edge in a.shape["entities"]["boundary"]
+                 if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-8)
+        a.assign("shell.clamped", [left])
+        a.size("15[mm]")
+        view = a.science()
+        a.edit("change-study", study=view["study"], kind="stationary")
+        assert any(row["code"] == "shell-pressure-time-study" for row in a.science()["issue_refs"].values())
+        a.edit("change-study", study=view["study"], kind="time")
+        a.edit("configure-dynamics", study=view["study"], interval="10[ms]", outputs=9, substeps=10)
+        assert any(row["code"] == "shell-pressure-time-coverage" for row in a.science()["issue_refs"].values())
+        a.edit("configure-dynamics", study=view["study"], interval="10[ms]", outputs=8, substeps=10)
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        residual = result["criteria"]["relative_linear_residual"]
+        assert len(residual["values"]) == 80 and max(residual["values"]) < residual["tolerance"] <= 1e-7
+        schedule, = result["load_schedules"]
+        assert schedule["field"] == "Normal pressure" and schedule["unit"] == "Pa"
+        assert schedule["samples"] == [[0., 0.], [.04, 100.], [.08, 100.]]
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            # Orthogonal cantilever eigenfunctions for the distributed load.
+            abscissas, weights = np.polynomial.legendre.leggauss(48)
+            abscissas, weights = (abscissas+1)/2, weights/2
+            def eigenfunction(beta, fraction):
+                scale = np.sinh(beta)+np.sin(beta)
+                sigma = (np.cosh(beta)+np.cos(beta))/scale
+                delta = (-np.exp(-beta)+np.sin(beta)-np.cos(beta))/scale
+                z = beta*fraction
+                return (delta*np.exp(z)+(1+sigma)*np.exp(-z))/2-np.cos(z)+sigma*np.sin(z)
+
+            modes = []
+            for mode in range(16):
+                beta = (mode+.5)*np.pi
+                for _ in range(10):
+                    beta -= (np.cos(beta)+1/np.cosh(beta))/(-np.sin(beta)-np.sinh(beta)/np.cosh(beta)**2)
+                omega = (beta/length)**2*np.sqrt(young*thickness**2/(12*density))
+                basis = eigenfunction(beta, abscissas)
+                acceleration = pressure/(density*thickness)*(weights @ basis)/(weights @ (basis**2))
+                modes.append((omega, acceleration*eigenfunction(beta, x/length)))
+            assert len(result["series"]) == 8
+            errors = []
+            for i, frame in enumerate(result["series"]):
+                t = (i+1)*.01
+                assert abs(frame["source"]["quantity"]["time_s"]-t) < 1e-15
+                record, displacement = field_record(sol, "shell_normal_displacement", job["intent"]["component"],
+                                                    i, with_array=True)
+                assert record == frame["fields"][1]
+                delay = max(t-ramp, 0.)
+                expected = sum(acceleration*((t-delay)-(np.sin(omega*t)-np.sin(omega*delay))/omega)/(ramp*omega**2)
+                               for omega, acceleration in modes)
+                errors.append(float(np.max(np.abs(displacement-expected))))
+                assert not displacement[x == 0].any()
+                print("Transient shell", job["run"], t, displacement[np.argmax(x)], errors[-1], flush=True)
+            assert max(errors) < 6e-6
+        packet = render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=3,
+                             deformation=dict(scale="auto", phase_deg=0, outline=True)))
+        size, = struct.unpack_from("<I", packet)
+        manifest = json.loads(packet[4:4+size])
+        assert manifest["flatShell"] and manifest["deformationField"] == "shell_displacement"
+        assert manifest["source"]["field_hash"] == result["series"][3]["source"]["field_hash"]

@@ -57,6 +57,7 @@ TIME_TABLE_FIELDS = {
     **{("beam.tip", prefix+axis.lower()): f"{axis} {label}"
        for prefix, label in (("F", "point force"), ("M", "point moment")) for axis in "XYZ"},
     **{("beam.line_load", "q"+axis.lower()): f"{axis} force per length" for axis in "XYZ"},
+    ("shell.pressure", "p"): "Normal pressure",
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
@@ -1052,7 +1053,7 @@ def sync_times(model):
     """Resolve the authored interval on each model edit, including parameter changes."""
     step = model.studies()[0].child("study.time")
     interfaces = [p.kind for p in builder.physics_nodes(model)]
-    dynamic = interfaces in (["physics.solid"], ["physics.beam"])
+    dynamic = interfaces in (["physics.solid"], ["physics.beam"], ["physics.shell"])
     motion = interfaces == ["physics.cd"] or bool(model.component.child("definitions").child("dg.pnmv"))
     if not motion:
         step.meta.pop("motion", None)
@@ -1211,7 +1212,7 @@ def add_interface(model, kind):
                     or kind == ("freq" if pair == INDUCTION_INTERFACES else "stationary")
                     or kind == "time" and transient_pair(active, dimension)))
     if dimension == "2Dsurf":
-        require(not active and kind == "shell" or active == ["shell"] and kind in ("stationary", "freq", "eigen"),
+        require(not active and kind == "shell" or active == ["shell"] and kind in ("stationary", "time", "freq", "eigen"),
                 "unsupported-shell-interface")
     elif dimension == "1D":
         require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "time", "freq", "eigen"),
@@ -2229,7 +2230,7 @@ def apply(state, model, change, lookup):
         require(step is not None, "time-study-required")
         step.meta.update(interval=change.interval, outputs=change.outputs)
         route = formulations.route(model)
-        dynamic = route in ("solid", "beam")
+        dynamic = route in ("solid", "beam", "shell")
         require(dynamic == (change.op == "configure-dynamics"), "unsupported-combination")
         if change.op == "configure-time" and change.monitor is not None:
             require(monitor_field(solve_model(model)), "monitor-unavailable")
@@ -2259,7 +2260,7 @@ def apply(state, model, change, lookup):
         if motion:
             step.meta["motion"] = dict(integrator=change.integrator, cfl=change.cfl)
         elif dynamic:
-            require(route != "beam" or change.sine_frequency is None, "beam-drive-table-required")
+            require(route == "solid" or change.sine_frequency is None, f"{route}-drive-table-required")
             step.meta["sine_frequency"] = change.sine_frequency
         elif not (solid and solid.enabled and maxwell_materials(solid)):
             step.props["bdf"] = change.bdf
@@ -2495,7 +2496,8 @@ def time_table(model, expression, kind, key, unit, env):
     table = next((node for node in model.global_defs.children
                   if node.kind == "func.interp" and node.enabled and node.get("fname") == call[1]), None)
     category = {"ht": "thermal", "ec": "electrical", "tds": "species",
-                "pde": "pde", "solid": "structural", "beam": "structural"}[kind.split(".", 1)[0]]
+                "pde": "pde", "solid": "structural", "beam": "structural",
+                "shell": "shell-pressure"}[kind.split(".", 1)[0]]
     require(table is not None, category+"-time-table", field=key)
     times, values, dx, dy = definitions.points(table, modeling.parameters(model))
     require(dx == units.unit_dims("s") and dy == units.unit_dims(unit), "dimension", field=key, expected=unit)
@@ -3554,8 +3556,8 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             if quarter:
-                if modal or harmonic:
-                    issue("Use a rectangular mid-surface for shell eigenfrequency or frequency response.",
+                if modal or harmonic or transient:
+                    issue("Use a rectangular mid-surface for shell dynamics.",
                           "shell-dynamics-rectangle", node=shell)
                 if section.meta.get("configured"):
                     thickness = evaluate(model)[section.tag]["h"]["si"]
@@ -3575,6 +3577,10 @@ def issues(state, model, refs=None):
             issue("Disable Normal Pressure to solve unloaded shell modes.", "shell-modes-unloaded", node=shell)
         elif not modal and "shell.pressure" not in kinds:
             problems.append("Apply Normal Pressure to the shell mid-surface.")
+        if (harmonic or transient or modal) and int(study.get("np", 1) or 1) != 1:
+            issue("Use one solver process for shell dynamics.", "shell-dynamics-serial", node=study)
+        end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
+        check_time_coverage(time_tables(shell, evaluate(model)), end, "shell-pressure", issue)
     elif route == "beam":
         beam = comp.child("physics.beam")
         ends = scope["entities"]["boundary"]
@@ -4067,7 +4073,7 @@ def study_options(interfaces, dimension, finite=False):
     if dimension == "1D":
         return ["stationary", "time", "freq", "eigen"] if interfaces == ("beam",) else []
     if dimension == "2Dsurf":
-        return ["stationary", "freq", "eigen"] if interfaces == ("shell",) else []
+        return ["stationary", "time", "freq", "eigen"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
         return []
     active = frozenset(interfaces)
@@ -4292,7 +4298,7 @@ def inspect(state, model, db, revision):
         if "motion" in timed.meta:
             view["time"].pop("bdf")
             view["time"].update(timed.meta["motion"])
-        if route in ("solid", "beam"):
+        if route in ("solid", "beam", "shell"):
             view["time"].pop("bdf")
         if route == "solid":
             view["time"]["sine_frequency"] = timed.meta.get("sine_frequency")

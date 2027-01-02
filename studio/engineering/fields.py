@@ -198,7 +198,7 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = unit
     elif name in BEAM_FIELDS or name in beam.SECTION_FIELDS or name in SHELL_FIELDS:
         dimension, physics = (2, "shell") if name in SHELL_FIELDS else (1, "beam")
-        step_kinds = ("study.stationary", "study.time") if name in BEAM_FIELDS else ("study.stationary",)
+        step_kinds = ("study.stationary", "study.time") if name in BEAM_FIELDS or name in SHELL_FIELDS else ("study.stationary",)
         require(sol.sdim == dimension and sol.physics_kinds == (physics,) and sol.kind in step_kinds, "field-mismatch")
         observed = unit
     elif name in thermal.QUANTITIES:

@@ -668,12 +668,15 @@ def _shell_solvers(ph, ctx):
     if (rectangle := ctx.comp.child("geometry").child("geom.rectangle")) and rectangle.enabled:
         configuration["Large Deflection"] = False
     configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
-    if ctx.step.kind == "study.freq":
+    if ctx.step.kind in ("study.freq", "study.time"):
         for key in [key for key in configuration if key.startswith(("Linear System", "BiCGstabl"))]:
             del configuration[key]
-        configuration.update({"Harmonic Analysis": True, "Optimize Bandwidth": False, **linsys("direct", "UMFPack"),
-                              "Skip Compute Nonlinear Change": False,
+        configuration.update({**linsys("direct", "UMFPack"), "Skip Compute Nonlinear Change": False,
                               "Nonlinear System Convergence Measure": "linear system residual"})
+        if ctx.step.kind == "study.freq":
+            configuration.update({"Harmonic Analysis": True, "Optimize Bandwidth": False})
+        else:
+            configuration["Timestepping Method"] = "Bossak"
     return [configuration]
 
 
@@ -689,7 +692,7 @@ feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", 
         description="Positive pressure follows the mid-surface normal. The XY rectangle uses global +Z.")
 
 define_physics(PhysicsDef(
-    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "freq", "eigen"),
+    "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"], boundary=["shell.symmetry", "shell.clamped"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],

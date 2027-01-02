@@ -2171,6 +2171,18 @@ def record_harmonic_shell_pressure(rows):
                               "remain on the native mesh with phase view and signed point response.")
 
 
+def record_transient_shell_pressure(rows):
+    for key in ("node:physics.shell", "node:shell.pressure", "feature:shell.pressure", "node:study.time",
+                "node:results.datasets", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_shell.py::test_transient_rectangular_shell_ramp"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-shell-ramp-input.png and "
+                               "experiments/p3d/design-review/p3d-shell-ramp-history.png")
+        row["limitation"] += (" Native Bossak time stepping from rest for a clamped homogeneous rectangular shell. "
+                              "Uniform normal pressure accepts a constant or an authored time table and retains "
+                              "its submitted schedule alongside the displacement and director history.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4474,6 +4486,7 @@ def inventory(main, extended, baseline):
     record_rectangular_shell(ledger["rows"])
     record_rectangular_shell_modes(ledger["rows"])
     record_harmonic_shell_pressure(ledger["rows"])
+    record_transient_shell_pressure(ledger["rows"])
     return ledger
 
 

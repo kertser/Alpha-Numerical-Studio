@@ -496,7 +496,8 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     if timed:
         species = science.dissolved_species(model)
         for kind, channel in (("ht", "heat_schedules"), ("ec", "electrical_schedules"),
-                              ("tds", "species_schedules"), ("solid", "load_schedules"), ("beam", "load_schedules")):
+                              ("tds", "species_schedules"), ("solid", "load_schedules"),
+                              ("beam", "load_schedules"), ("shell", "load_schedules")):
             schedules = []
             for interface in (n for n in interfaces if n.kind == "physics."+kind):
                 for node, key, law in science.time_tables(interface, intent["inputs"]):
@@ -851,6 +852,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "shell_mode": "shell_mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude",
                       "shell_displacement_phasor": "shell_displacement_amplitude", "beam_displacement": "beam_displacement_norm",
+                      "shell_displacement": "shell_displacement_norm",
                       "temperature": "T"}.get(primary, primary)
         selected = len(sol.frames)-1 if timed else 0
         extra["series"] = []
@@ -1181,7 +1183,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
     log = (path/"solver.log").read_text(errors="replace")
     status, criteria = evidence.convergence(meta, log,
                                             one_pass=bool(timed or harmonic and (induction or route in ("mf", "beam", "shell"))))
-    if harmonic and route == "shell":
+    if (harmonic or timed) and route == "shell":
         from studio.core.elmer import RunState
 
         history = RunState()
@@ -1190,8 +1192,9 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         residuals = [value for _, equation, kind, value, _ in history.conv
                      if equation.lower() == "shell equations" and kind == "NS"]
         tolerance, = (entry["nl_tol"] for entry in criteria["solvers"] if entry["equation"] == "shell equations")
-        require(status == "converged" and len(residuals) == len(sol.frames)
-                and all(np.isfinite(r) and 0 <= r <= tolerance for r in residuals), "shell-harmonic-residual")
+        substeps = int(timed.get("substeps", 1)) if timed else 1
+        require(status == "converged" and len(residuals) == len(sol.frames)*substeps
+                and all(np.isfinite(r) and 0 <= r <= tolerance for r in residuals), "shell-dynamic-residual")
         criteria["relative_linear_residual"] = dict(tolerance=tolerance, values=residuals)
     if plastic:
         criteria.update(plasticity.nonlinear_history(log, timed.meta["outputs"]*timed.get("substeps", 1)))

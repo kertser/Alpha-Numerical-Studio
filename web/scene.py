@@ -382,7 +382,7 @@ def render_data(service: Service, request: Scene) -> bytes:
                 if not selected:
                     record = frame["fields"][0]
                     vector = record["name"] in ("mode_shape", "beam_mode", "shell_mode", "beam_displacement_phasor",
-                                                "shell_displacement_phasor", "beam_displacement", "az_phasor",
+                                                "shell_displacement_phasor", "beam_displacement", "shell_displacement", "az_phasor",
                                                 "acoustic_phasor", "displacement_phasor", "displacement")
                     selected = Evaluation(field=record["name"], checksum=record["hash"],
                                           name="Magnitude" if vector else record["name"], derived=vector)
