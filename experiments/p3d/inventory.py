@@ -1332,6 +1332,19 @@ def record_pulsed_annular_heater(rows):
                               "properties and thermal clamps are illustrative.")
 
 
+
+def record_resistive_joint_lesson(rows):
+    for key in ("file:tools/dev_manager.py", "node:pair.identity", "node:physics.ec", "node:mp.jh",
+                "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + ["tools/tutorial_models.py"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_pulsed_resistive_joint"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-resistive-joint-lesson-gallery.png, "
+                               "p3d-resistive-joint-lesson-guide.png and p3d-resistive-joint-lesson-results.png")
+        row["limitation"] += (" The editable 3D contact lesson compares separate bulk and contact dissipation, "
+                              "the source heat fraction and the remaining heat after a voltage pulse. "
+                              "The constant pad and return-block properties and isothermal clamps are illustrative.")
+
 def record_native_wall_results(rows):
     modules = ["studio/core/backends/openfoam/walls.py", "studio/engineering/foam.py",
                "web/src/WallDiagnostics.tsx"]
@@ -4306,6 +4319,7 @@ def inventory(main, extended, baseline):
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
     record_pulsed_annular_heater(ledger["rows"])
+    record_resistive_joint_lesson(ledger["rows"])
     record_maxwell_relaxation(ledger["rows"])
     record_support_reaction_history(ledger["rows"])
     record_thermal_maxwell_relaxation(ledger["rows"])

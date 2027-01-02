@@ -87,6 +87,22 @@ TUTORIALS = {
          "Change peakVoltage from 1.8 to 0.9 V and solve on the same mesh. In Results compare the final temperature and the power at 0.6 s."),
         "pulsed-annular-heater", "Intermediate", "Engineering tutorials",
     ),
+    "pulsed-resistive-joint": Tutorial(
+        "Pulse heating in a resistive contact", "Electric Currents · Heat Transfer", "Time Dependent · 3D", 16,
+        "Separate the heat produced in a replaceable conductive pad from the heat produced at its contact "
+        "with the return block. The blocks have separate meshes and illustrative constant material properties.",
+        "At 3 V the 96 mm² contact releases about 0.216 W. The two blocks generate about 0.216 W in total. "
+        "Halving the peak drive reduces each power to about 0.054 W. The joint remains warm after the drive returns to zero.",
+        ("Inspect the two blocks in Geometry. In Definitions open Pad contact and read the electrical "
+         "and thermal resistance per unit area.",
+         "Open Contact voltage pulse in Definitions. The drive reaches 3 V at 1 s, holds until 2 s and returns to zero at 3 s.",
+         "Build the mesh and solve through 4 s. In Results select 2 s and read Contact Joule heat and Bulk Joule heat.",
+         "Export Contact Joule heat at 2 s and verify that the source and destination receive the assigned shares. "
+         "At 3 s check that electrical power has fallen to zero while the solid is still warmer than its clamps.",
+         "Set peakDrive to 1.5 V in Parameters and recompute with the same mesh. Compare contact power and "
+         "temperature rise at 2 s."),
+        "pulsed-resistive-joint", "Intermediate", "Engineering tutorials",
+    ),
     "tank-release": Tutorial(
         "Sudden water release in a test tank", "Laminar Flow · Two Phases", "Time Dependent", 15,
         "Follow the early motion of a released water column in a closed rectangular test tank. "
@@ -1249,6 +1265,7 @@ TUTORIALS = {
 # The linked benchmark exercises one constituent mechanism. It is not a
 # numerical reference for the full engineering geometry.
 BENCHMARK = {
+    "offset-sensor-arm": "axial", "tank-release": "column",
     "instrument-fork": "axial", "pulse-latch": "axial", "sleeve-pulse": "axial", "elastomer-bushing": "axial",
     "heat-sink": "wall", "vent-panel": "plate", "bracket": "axial", "pressure-adapter": "axial",
     "silencer": "duct", "lined-silencer": "duct", "twin-driver": "duct", "light-guide": "spectrum", "solar-trough": "spectrum",
@@ -1260,23 +1277,23 @@ BENCHMARK = {
     "cooled-coupon": "electrolyte", "vacuum-capsule": "nonlinear-wall", "oil-heater": "column", "foil-heater": "busbar", "ceramic-heater": "busbar", "conjugate-plate": "wall", "pin-insert": "column",
     "laminated-spreader": "wall", "clamped-thermal-joint": "wall", "sensor-carrier": "wall", "gel-cassette": "diffusion",
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
-    "pulsed-annular-heater": "busbar",
-    "induction-sleeve": "pot-magnet",
-    "plastic-tensile-coupon": "elastomer-bushing", "seating-shoe": "axial",
+    "pulsed-annular-heater": "busbar", "pulsed-resistive-joint": "busbar",
+    "induction-sleeve": "coil",
+    "plastic-tensile-coupon": "axial", "seating-shoe": "axial",
 }
 
 TOPICS = {
     "Heat transfer": ("wall", "nonlinear-wall", "busbar", "buoyant-cavity", "heat-sink", "oil-heater", "cold-plate", "thermal-flexure",
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
-                      "pulsed-annular-heater", "induction-sleeve"),
+                      "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
     "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon", "seating-shoe", "offset-sensor-arm"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
     "Optics": ("spectrum", "solar-trough", "light-guide", "led-condenser", "turbidity-monitor", "flow-cell"),
     "Acoustics": ("duct", "silencer", "twin-driver", "lined-silencer", "vented-source-cavity"),
-    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater"),
+    "Electric fields": ("busbar", "current", "capacitor", "copper-link", "foil-heater", "bushing", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint"),
     "Magnetics": ("coil", "circuit", "pot-magnet", "gapped-core", "induction-sleeve"),
     "Circuits": ("circuit", "gapped-core"),
     "Electrochemistry": ("electrolyte", "comb-cell", "ion-throat", "sleeve-cell", "cooled-coupon"),
@@ -1285,7 +1302,7 @@ TOPICS = {
     "Coupled physics": ("busbar", "circuit", "copper-link", "foil-heater", "thermal-flexure", "gas-mixer", "cold-plate",
                         "oil-heater", "ion-throat", "sleeve-cell", "gapped-core", "flow-cell", "offset-bend", "cyclone",
                         "conjugate-plate", "ceramic-heater", "cooled-coupon", "capillary-jacket", "buoyant-cavity",
-                        "pulsed-annular-heater", "induction-sleeve"),
+                        "pulsed-annular-heater", "pulsed-resistive-joint", "induction-sleeve"),
 }
 
 
@@ -1327,6 +1344,7 @@ def author(service, key):
         "sleeve-pulse": ("solid", .400, .010, None),
         "elastomer-bushing": ("solid", .020, .016, None),
         "pulsed-annular-heater": ("ht", .036, .015, None),
+        "pulsed-resistive-joint": ("ht", .024, .012, .008),
         "induction-sleeve": ("mf", .032, .014, None),
         "plastic-tensile-coupon": ("solid", .040, .0045, None),
         "seating-shoe": ("solid", .042, .016, None),
@@ -1425,6 +1443,17 @@ def author(service, key):
             dict(name="deltaT", expr="rayleigh*airConductivity*airViscosity/(g_const*airExpansion*cavityVolume*airDensity*airDensity*airCapacity)"),
         ])
         named(edit("insert", parent=geom, kind="geom.rectangle", fields=dict(w="cavitySide", h="cavitySide")), "Air cavity")
+    elif key == "pulsed-resistive-joint":
+        edit("parameters", rows=[
+            dict(name="peakDrive", expr="3[V]"), dict(name="clampT", expr="300[K]"),
+            dict(name="contactResistance", expr="0.001[ohm*m^2]"),
+            dict(name="contactThermalResistance", expr="0.0015[m^2*K/W]"),
+        ])
+        for title, x, span in (("Replaceable pad", 0, 8), ("Return block", 8, 16)):
+            named(edit("insert", parent=geom, kind="geom.block",
+                       fields=dict(x=f"{x}[mm]", w=f"{span}[mm]", d=f"{width}[m]", h=f"{depth}[m]")), title)
+        finalizer = next(node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "geom.finalize")
+        edit("configure", node=finalizer, fields=dict(action="none"))
     elif key == "pulsed-annular-heater":
         edit("parameters", rows=[dict(name="resistorLength", expr="36[mm]"), dict(name="boreRadius", expr="6[mm]"),
                                  dict(name="neckRadius", expr="10[mm]"), dict(name="peakVoltage", expr="1.8[V]")])
@@ -1997,7 +2026,7 @@ def author(service, key):
     if key in ("cold-plate", "oil-heater", "conjugate-plate", "capillary-jacket", "buoyant-cavity"):
         edit("interface", kind="ht")
         edit("interface", kind="mp.nitf")
-    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater"):
+    if key in ("copper-link", "foil-heater", "ceramic-heater", "pulsed-annular-heater", "pulsed-resistive-joint"):
         edit("interface", kind="ec")
         edit("interface", kind="mp.jh")
     if key in ("circuit", "gapped-core"):
@@ -2009,7 +2038,7 @@ def author(service, key):
                             "instrument-fork": "freq", "spectrum": "raytrace", "light-guide": "raytrace",
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
-                            "foil-heater": "time", "pulsed-annular-heater": "time", "species-decay": "time", "sensor-carrier": "time",
+                            "foil-heater": "time", "pulsed-annular-heater": "time", "pulsed-resistive-joint": "time", "species-decay": "time", "sensor-carrier": "time",
                             "sleeve-pulse": "time", "tank-release": "time", "induction-sleeve": "freq",
                             "plastic-tensile-coupon": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
@@ -2206,6 +2235,28 @@ def author(service, key):
              free_surface=dict(liquid_width=.120, liquid_height=.120, gas_density=1.2,
                                gas_viscosity=1.8e-5, surface_tension=.072, gravity=9.81))
         edit("configure-time", study=study, interval="30[ms]", outputs=5, substeps=30, bdf="1")
+    elif key == "pulsed-resistive-joint":
+        pad, return_block = sorted(build["entities"]["domain"], key=lambda d: d["bounds"][0])
+        require(len(left) == len(right) == 1, "tutorial-topology")
+        pair, = (node["node"] for node in call("snapshot")["nodes"] if node["kind"] == "pair.identity")
+        edit("configure", node=pair, fields=dict(electrical_resistance="contactResistance",
+                                                rth="contactThermalResistance",
+                                                source_heat_fraction="0.65"))
+        named(pair, "Pad contact")
+        named(assign("material", [pad["number"]], sigma="16[S/m]", k="2[W/(m*K)]",
+                     rho="1600[kg/m^3]", Cp="1000[J/(kg*K)]"), "Illustrative conductive pad")
+        named(assign("material", [return_block["number"]], sigma="32[S/m]", k="5[W/(m*K)]",
+                     rho="2000[kg/m^3]", Cp="800[J/(kg*K)]"), "Illustrative return block material")
+        edit("define", kind="func.interp", name="contactPulse", argument="time", argument_unit="s", output_unit="V",
+             table=[dict(x=f"{time}[s]", y=value) for time, value in (
+                 (0, "0[V]"), (1, "peakDrive"), (2, "peakDrive"), (3, "0[V]"), (4, "0[V]"))])
+        table = next(row["node"] for row in call("snapshot")["nodes"] if row["kind"] == "func.interp")
+        named(table, "Contact voltage pulse")
+        named(assign("ec.pot", left, V0="contactPulse(t)"), "Pulsed terminal")
+        named(assign("ec.ground", right), "Return terminal")
+        named(assign("ht.init", [], T0="clampT"), "Initial solid temperature")
+        named(assign("ht.temperature", left+right, T0="clampT"), "Isothermal clamps")
+        edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
     elif key == "pulsed-annular-heater":
         named(assign("material", [1], sigma="2500[S/m]", k="14[W/(m*K)]", rho="3800[kg/m^3]",
                      Cp="750[J/(kg*K)]"), "Illustrative conductive ceramic")
@@ -2696,6 +2747,8 @@ def author(service, key):
         assign("mesh.size", [], hmax=".55[mm]", hmin=".275[mm]", hcurve="0.2")
     elif key == "pulsed-annular-heater":
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
+    elif key == "pulsed-resistive-joint":
+        assign("mesh.size", [], hmax="2[mm]", hmin="1[mm]", hcurve="0.2")
     elif key == "induction-sleeve":
         assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
     elif key == "seating-shoe":

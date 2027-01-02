@@ -2419,6 +2419,67 @@ def test_pulsed_annular_heater(tmp_path):
         assert energy_half == pytest.approx(energy/4, rel=1e-10)
 
 
+
+def test_pulsed_resistive_joint(tmp_path):
+    from studio.engineering import quadrature
+
+    with Service.blank(tmp_path/"pulsed-resistive-joint") as service:
+        author(service, "pulsed-resistive-joint")
+        a = Author(service)
+        science = a.science()
+        mesh = run_job(a, "generate-mesh", component=science["component"])
+        contact_area = .012*.008
+        areal_joint_resistance = .001
+        areal_bulk_resistance = .008/16 + .016/32
+        heat_capacity = 1.6e6
+
+        def solve(peak):
+            job = run_job(a, "compute", study=science["study"], mesh=mesh["run"])
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"],
+                                         artifact=source["artifact"]))
+            stored = [0.]
+            maximum = []
+            with solution_archive(blob, source) as sol:
+                groups = [group for domain in sol.topo.bulk.values() for group in domain]
+                xyz = sol.topo.nodes*sol.scale
+                for i, (frame, voltage) in enumerate(zip(result["series"], (peak, peak, 0., 0.), strict=True)):
+                    assert frame["source"]["quantity"]["time_s"] == i+1
+                    arrays = sol.arrays(i)
+                    heat = frame["contact_joule_heat"]
+                    pair, = heat["pairs"]
+                    assert pair["source_fraction"] == .65 and pair["area_m2"] == pytest.approx(contact_area)
+                    assert heat["voltage_V"] == voltage
+                    assert heat["potential_sha256"] == digest(arrays["potential"].astype("<f8").tobytes())
+                    current_density = voltage/(areal_joint_resistance+areal_bulk_resistance)
+                    contact_power = current_density**2*contact_area*areal_joint_resistance
+                    bulk_power = current_density**2*contact_area*areal_bulk_resistance
+                    assert heat["total_W"] == pytest.approx(contact_power, rel=.002, abs=1e-12)
+                    bulk = frame["bulk_joule_heat"]["generated"]
+                    assert bulk == pytest.approx(bulk_power, rel=.002, abs=1e-12)
+                    rise = arrays["temperature"]-300
+                    maximum.append(float(rise.max()))
+                    stored.append(heat_capacity*quadrature.integrate(xyz, groups, rise, False)[0])
+                    rate = stored[-1] if i == 0 else (3*stored[-1]-4*stored[-2]+stored[-3])/2
+                    outward = frame["thermal_reaction"]["outward_W"]
+                    assert bulk+heat["total_W"]-outward == pytest.approx(rate, abs=1e-8)
+            assert maximum[1] > maximum[0] > 0
+            assert maximum[1] > maximum[2] >= maximum[3] > 0
+            print("Resistive contact pulse", job["run"], result["series"][1]["contact_joule_heat"]["total_W"],
+                  maximum, flush=True)
+            return source, np.asarray(maximum)
+
+        baseline, rise = solve(3.)
+        parameters = dict(peakDrive="1.5[V]", clampT="300[K]", contactResistance="0.001[ohm*m^2]",
+                          contactThermalResistance="0.0015[m^2*K/W]")
+        a.edit("parameters", rows=[dict(name=name, expr=value) for name, value in parameters.items()])
+        reduced, reduced_rise = solve(1.5)
+        assert reduced["mesh_hash"] == baseline["mesh_hash"]
+        np.testing.assert_allclose(reduced_rise, rise/4, atol=1e-7, rtol=0)
+
+
 def test_induction_sleeve(tmp_path):
     with Service.blank(tmp_path/"induction-sleeve") as service:
         author(service, "induction-sleeve")
