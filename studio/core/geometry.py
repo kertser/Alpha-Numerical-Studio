@@ -67,12 +67,26 @@ WP_KINDS = ["geom.rectangle", "geom.circle", "geom.ellipse", "geom.polygon", "ge
             "geom.union", "geom.difference",
             "geom.intersection", "geom.partition", "geom.move", "geom.rotate", "geom.copy", "geom.array", "geom.fillet2d",
             "geom.chamfer2d"]
-SHELL_SURFACES = ("geom.rectangle", "geom.polygon", "geom.shellCylinder")
+SHELL_TRIANGULAR_SURFACES = ("geom.polygon", "geom.circle", "geom.difference")
+SHELL_PLANAR_SURFACES = ("geom.rectangle", *SHELL_TRIANGULAR_SURFACES)
+SHELL_SURFACES = (*SHELL_PLANAR_SURFACES, "geom.shellCylinder")
 
 
 def shell_surface_kind(geometry: Node):
-    surfaces = [node.kind for node in geometry.children if node.enabled and node.kind in SHELL_SURFACES]
-    return surfaces[0] if len(surfaces) == 1 else None
+    surfaces = {}
+    for node in geometry.children:
+        if not node.enabled or node.kind not in SHELL_SURFACES:
+            continue
+        if node.kind == "geom.difference":
+            base, tools = node.get("input"), node.get("tools")
+            operands = set(base) | set(tools)
+            if not base or not tools or any(surfaces.get(tag) not in SHELL_PLANAR_SURFACES for tag in operands):
+                return None
+            if not node.get("keep"):
+                for tag in operands:
+                    surfaces.pop(tag)
+        surfaces[node.tag] = node.kind
+    return next(iter(surfaces.values())) if len(surfaces) == 1 else None
 
 
 def _geom_children(node: Node):

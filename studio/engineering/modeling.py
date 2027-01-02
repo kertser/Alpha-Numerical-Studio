@@ -578,6 +578,17 @@ def apply(state, model, change, lookup):
 
 
 def displayed_label(node):
+    if node.kind == "mesh.ftet" and node.label.startswith("Free Tetrahedral"):
+        comp = node.ancestor("component")
+        if comp.get("sdim") == "1D":
+            return "Linear beam mesh"
+        if comp.get("sdim") == "2Dsurf":
+            surface = geometry.shell_surface_kind(comp.child("geometry"))
+            if surface in geometry.SHELL_TRIANGULAR_SURFACES:
+                return "Free triangular shell mesh"
+            if surface in geometry.SHELL_SURFACES:
+                return "Mapped quadrilateral shell mesh"
+            return "Shell mesh"
     if node.kind == "solid.lemm" and node.meta.get("default") and node.parent.get("nlgeom"):
         return "Finite Elastic Material"
     if node.kind == "geom.finalize" and node.get("action") == "none":

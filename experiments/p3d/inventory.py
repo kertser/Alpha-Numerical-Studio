@@ -2302,6 +2302,25 @@ def record_polygon_shell(rows):
         row["limitation"] = (row.get("limitation") or "") + limitation
 
 
+def record_shell_cutout(rows):
+    scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
+    interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
+                   "experiments/p3d/design-review/p3d-shell-cutout-profile.png")
+    implementation = ["studio/core/geometry.py", "studio/core/meshing.py", "studio/engineering/native.py",
+                      "studio/engineering/modeling.py", "studio/engineering/science.py"]
+    for key in ("node:geom.circle", "node:geom.difference", "node:physics.shell", "node:results.derived",
+                "register:P3", "register:G2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " A planar CAD Difference with a circular opening uses native triangular shell elements. "
+            "The stationary tension control recovers the stress concentration under refinement. "
+            "A profile through the opening reports missing values inside the void. The shell analysis uses "
+            "one connected face and one homogeneous section.")
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4613,6 +4632,7 @@ def inventory(main, extended, baseline):
     record_cylindrical_shell_dynamics(ledger["rows"])
     record_rectangular_shell_edge_and_stress(ledger["rows"])
     record_polygon_shell(ledger["rows"])
+    record_shell_cutout(ledger["rows"])
     return ledger
 
 

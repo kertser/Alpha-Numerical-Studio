@@ -358,6 +358,83 @@ def test_polygon_shell_membrane(tmp_path):
         print("Polygon shell membrane", job["run"], result["mesh"], measure["mean"], flush=True)
 
 
+def test_shell_membrane_around_a_circular_cutout(tmp_path):
+    length, width, radius = .160, .080, .005
+    thickness, edge_force = .0012, 1200.
+    project = tmp_path/"shell-cutout"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        blank = a.insert("rectangle", w="160[mm]", h="80[mm]", base="center")
+        drill = a.insert("circle", r="5[mm]")
+        a.insert("difference", input=[blank], tools=[drill])
+        a.prepare()
+        edges = a.shape["entities"]["boundary"]
+        assert len(edges) == 8 and len(a.shape["entities"]["domain"]) == 1
+        a.assign("material", [1], E="70[GPa]", nu=".3", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="1.2[mm]")
+        for side in (-1, 1):
+            x = side*length/2
+            end, = [edge["number"] for edge in edges
+                    if max(abs(edge["bounds"][i]-x) for i in (0, 3)) < 1e-9]
+            if side < 0:
+                a.assign("shell.clamped", [end])
+            else:
+                a.assign("shell.edge_load", [end], qx="1200[N/m]", qy="0", qz="0")
+        runs = []
+        for size, curvature in (("2.5[mm]", ".25"), ("1[mm]", ".08")):
+            a.assign("mesh.size", hmax=size, hmin=size+"/2", hcurve=curvature)
+            view = a.science()
+            assert not view["diagnostics"], view["diagnostics"]
+            assert view["formulations"]["shell"]["element"] == "triangle3"
+            mesh = run_job(a, "generate-mesh", component=view["component"])
+            assert mesh["result"]["asset"]["family"] == "triangle"
+            runs.append(run_job(a, "compute", study=view["study"], mesh=mesh["run"]))
+
+    peaks, areas = [], []
+    with Service(project) as service:
+        a = Author(service)
+        for job in runs:
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                xyz = sol.topo.nodes*sol.scale
+                radial = np.linalg.norm(xyz[:, :2], axis=1)
+                rim = np.isclose(radial, radius, rtol=0, atol=1e-10)
+                assert np.all(radial >= radius-1e-10) and rim.sum() >= 16
+                record, top = field_record(sol, "shell_top", job["intent"]["component"], with_array=True)
+                _, bottom = field_record(sol, "shell_bottom", job["intent"]["component"], with_array=True)
+                np.testing.assert_allclose(top, bottom, rtol=0, atol=.01)
+                maximum = np.flatnonzero(rim)[np.argmax(top[rim, 0])]
+                assert abs(xyz[maximum, 0]) < radius*.3
+                peaks.append(top[maximum, 0]/(edge_force/thickness))
+            integral = a.call("evaluate-analysis", spec=dict(kind="integral", level="domain", entities=[],
+                              revolved=False, source=dict(run=job["run"], artifact=source["artifact"],
+                                  revision=source["revision"], mesh=record["mesh"], field=record["name"], name="xx",
+                                  checksum=record["hash"], derived=True)))
+            full_area = length*width - np.pi*radius**2
+            areas.append(integral["measure"]-full_area)
+            print("Shell cutout", job["run"], peaks[-1], "area error", areas[-1], flush=True)
+        profile = a.call("evaluate-analysis", spec=dict(kind="profile", start_m=[0., -.025, 0.],
+                         end_m=[0., .025, 0.], count=101, source=dict(run=job["run"], artifact=source["artifact"],
+                             revision=source["revision"], mesh=record["mesh"], field=record["name"], name="xx",
+                             checksum=record["hash"], derived=True)))["primary"]
+        assert "line_statistics" not in profile
+        for sample in profile["samples"]:
+            y = abs(sample["xyz_m"][1])
+            if y < radius-1e-10:
+                assert sample["value"] is None
+            elif y > radius+1e-10:
+                assert sample["value"] > 0
+    # Kirsch's infinite-width result is three times the remote stress. The finite strip and
+    # clamped end perturb that value, so qualify the local concentration together with refinement.
+    assert abs(peaks[1]-3.) < .15
+    assert abs(peaks[1]-3.) < abs(peaks[0]-3.)
+    assert abs(areas[1]) < abs(areas[0]) < .02*np.pi*radius**2
+
+
 def test_transient_rectangular_shell_ramp(tmp_path):
     length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
     project = tmp_path/"shell-pressure-ramp"

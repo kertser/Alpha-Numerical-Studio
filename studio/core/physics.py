@@ -15,7 +15,7 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import Callable
 
-from .geometry import shell_surface_kind
+from .geometry import SHELL_PLANAR_SURFACES, shell_surface_kind
 from .model import NodeType, Prop, register
 
 SDIM3 = lambda p: p.get("__sdim", 3) == 3  # noqa: E731
@@ -667,7 +667,7 @@ def _shell_symmetry(n, ctx, d=None):
 def _shell_solvers(ph, ctx):
     configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
     surface = shell_surface_kind(ctx.comp.child("geometry"))
-    if ctx.step.kind != "study.stationary" or surface in ("geom.rectangle", "geom.polygon"):
+    if ctx.step.kind != "study.stationary" or surface in SHELL_PLANAR_SURFACES:
         configuration["Large Deflection"] = False
     configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
     if ctx.step.kind in ("study.freq", "study.time"):

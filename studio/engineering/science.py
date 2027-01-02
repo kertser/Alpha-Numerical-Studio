@@ -13,7 +13,7 @@ import numpy as np
 from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
-from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, shell_surface_kind
+from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, shell_surface_kind
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
 from studio.core.physics import maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions
@@ -1598,9 +1598,9 @@ def assign(state, model, scope, change, node):
                 mesh.props["algo3"] = change.algorithm
         node = node or model.create("mesh.size", mesh, index=0 if kind == "mesh.size" else None)
         node.props.update(mode="custom", scope=spec["level"] if selected else "entire", **fields)
-        family = "mesh.ftri" if comp.get("sdim") in ("2D", "2Daxi") else "mesh.ftet"
         require(kind != "local.size" or not mesh.child("mesh.mapped"), "mapped-use-distribution")
-        if not mesh.child(family) and not mesh.child("mesh.mapped"):
+        family = {"2D": "mesh.ftri", "2Daxi": "mesh.ftri", "3D": "mesh.ftet"}.get(comp.get("sdim"))
+        if family and not mesh.child(family) and not mesh.child("mesh.mapped"):
             model.create(family, mesh)
     elif kind == "dg.pnmv":
         require(comp.get("sdim") == "2D" and [p.kind for p in builder.physics_nodes(model)] == ["physics.tds"]
@@ -3554,9 +3554,9 @@ def issues(state, model, refs=None):
         domains, edges = (scope["entities"][level] for level in ("domain", "boundary"))
         geometry = comp.child("geometry")
         surface = shell_surface_kind(geometry)
-        planar_shell = surface in ("geom.rectangle", "geom.polygon")
-        if len(domains) != 1 or surface is None or (surface != "geom.polygon" and len(edges) != 4):
-            problems.append("Build one filled rectangle, polygon or quarter-cylinder.")
+        planar_shell = surface in SHELL_PLANAR_SURFACES
+        if len(domains) != 1 or surface is None or (surface not in SHELL_TRIANGULAR_SURFACES and len(edges) != 4):
+            problems.append("Build one flat face or quarter-cylinder. Use Difference to cut openings in a flat face.")
         else:
             section = shell.child("shell.section")
             if not section.meta.get("configured"):
@@ -4614,7 +4614,7 @@ def inspect(state, model, db, revision):
         specs = [item for item in specs if item["kind"] not in ("local.size", "mesh.distribution")]
         mesh_title = "Line mesh · linear"
         if comp.get("sdim") == "2Dsurf":
-            triangles = shell_surface_kind(comp.child("geometry")) == "geom.polygon"
+            triangles = shell_surface_kind(comp.child("geometry")) in SHELL_TRIANGULAR_SURFACES
             mesh_title = "Free shell mesh · linear triangles" if triangles else "Mapped shell mesh · linear quadrilaterals"
             if triangles and "shell" in view["formulations"]:
                 view["formulations"]["shell"]["element"] = "triangle3"

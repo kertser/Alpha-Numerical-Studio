@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.core import elmer, geometry, meshing, project, units
-from studio.core.geometry import shell_surface_kind
+from studio.core.geometry import SHELL_PLANAR_SURFACES, SHELL_TRIANGULAR_SURFACES, shell_surface_kind
 from studio.core.physics import plastic_materials
 from studio.core.results import Topology
 
@@ -223,7 +223,7 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
         expected = {10 if mapped else 2 if mesh.order == 1 else 9}
         if model.component.get("sdim") == "2Dsurf":
             shell_kind = shell_surface_kind(model.component.child("geometry"))
-            expected = {2} if shell_kind == "geom.polygon" else {3}
+            expected = {2} if shell_kind in SHELL_TRIANGULAR_SURFACES else {3}
         if (layers := settings.child("mesh.bl")) and layers.enabled:
             expected.add(3 if mesh.order == 1 else 10)
         require({t for blocks in mesh.bulk.values() for t, _ in blocks} == expected, "element-family")
@@ -558,7 +558,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
         if route == "shell":
-            if shell_surface_kind(model.component.child("geometry")) in ("geom.rectangle", "geom.polygon"):
+            if shell_surface_kind(model.component.child("geometry")) in SHELL_PLANAR_SURFACES:
                 names = ("shell_displacement", "shell_normal_displacement", "shell_director_change")
         if maxwell:
             if route == "solid":

@@ -8,7 +8,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .elmer_mesh import CORNERS, GMSH_TO_ELMER, ElmerMesh
-from .geometry import GeometryBuilder, GeometryError, GeometryResult, apply_named_selections, levels_for, shell_surface_kind
+from .geometry import (
+    SHELL_TRIANGULAR_SURFACES, GeometryBuilder, GeometryError, GeometryResult, apply_named_selections,
+    levels_for, shell_surface_kind,
+)
 from .gmsh_session import session
 from .model import Model, Node, NodeType, Prop, register, space_dim
 
@@ -402,8 +405,8 @@ class Mesher:
                     gmsh.model.mesh.setTransfiniteCurve(geo.tag_of[level][num], n + 1, kind, coef)
             shell_kind = shell_surface_kind(self.geom_node) if embedded else None
             if embedded and (shell_kind is None or len(geo.numbers["domain"]) != 1):
-                raise GeometryError("Build one filled rectangle, polygon or quarter-cylinder for the shell mesh")
-            if embedded and shell_kind != "geom.polygon":
+                raise GeometryError("Build one flat face or quarter-cylinder for the shell mesh")
+            if embedded and shell_kind not in SHELL_TRIANGULAR_SURFACES:
                 curves = geo.tag_of["boundary"]
                 groups = {}
                 for num, tag in curves.items():
