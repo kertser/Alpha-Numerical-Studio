@@ -1783,7 +1783,8 @@ export type Component7 = string;
 export type Edges2 = string | null;
 export type Elements = number;
 export type Faces = string | null;
-export type Family = "line" | "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
+export type Family =
+  "line" | "hexahedron" | "tetrahedron" | "triangle" | "quadrilateral" | "triangle-quadrilateral" | "polyhedron";
 export type Frame12 = string;
 export type Inventory = string;
 export type Native1 = string;

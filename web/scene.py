@@ -593,9 +593,16 @@ def render_data(service: Service, request: Scene) -> bytes:
             require(topo.sdim > 1 and scope and not source and 0 <= request.worst < len(job["result"]["worst"]), "invalid-cell")
             cell = job["result"]["worst"][request.worst]
             # Local corner hull for inspection only. No CAD picking or BC assignment.
-            quad = topo.sdim == 2 and len(cell["nodes"]) in (4, 9)
-            xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 and not quad else 4]] * topo.scale
-            tri = np.array([[0, 1, 2], [0, 2, 3]]) if quad else np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+            if info.get("elementFamily") == "hex8":
+                from studio.core.elmer_mesh import FACES
+
+                ring = np.asarray(FACES[808][4])
+                xyz = topo.nodes[cell["nodes"]] * topo.scale
+                tri = ring[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
+            else:
+                quad = topo.sdim == 2 and len(cell["nodes"]) in (4, 9)
+                xyz = topo.nodes[cell["nodes"][:3 if topo.sdim == 2 and not quad else 4]] * topo.scale
+                tri = np.array([[0, 1, 2], [0, 2, 3]]) if quad else np.array([[0, 1, 2]]) if topo.sdim == 2 else np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
             face = np.arange(1, len(tri)+1)
             owners = {str(i): None for i in range(1, len(tri)+1)}
             signatures = {str(i): digest([cell, i]) for i in range(1, len(tri)+1)}

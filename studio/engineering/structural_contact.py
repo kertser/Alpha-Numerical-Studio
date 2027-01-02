@@ -1,4 +1,4 @@
-"""Verify the normal contact evidence of a closed or open planar mortar pair."""
+"""Verify the normal contact evidence of a closed or open mortar pair."""
 
 import numpy as np
 
@@ -7,7 +7,7 @@ from .quadrature import nodal_weights
 
 
 def contact_arrays(sol, pair):
-    require(sol.sdim == 2 and not sol.meta.get("axi") and len(sol.frames) == 1,
+    require(sol.sdim in (2, 3) and not sol.meta.get("axi") and len(sol.frames) == 1,
             "structural-contact-evidence")
     arrays = sol.arrays(0)
     names = {"gap": "distance", "pressure": "normalload", "weight": "weight", "active": "active"}
@@ -39,9 +39,18 @@ def report(sol, model, pair):
     arrays, native, source, destination = contact_arrays(sol, pair)
     weights = native["weight"]
     groups = [group for face in pair["source"] for group in sol.topo.bnd[face]]
-    expected = nodal_weights(sol.topo.nodes*sol.scale, groups, False)
-    require(expected is not None and np.isclose(weights.sum(), expected[1], rtol=1e-6, atol=0),
-            "structural-contact-evidence")
+    xyz = sol.topo.nodes*sol.scale
+    if sol.sdim == 3:
+        require(len(groups) == 1 and groups[0][0] == 3, "structural-contact-evidence")
+        points = xyz[groups[0][1]]
+        face_area = np.linalg.norm(np.cross(points[:, 1]-points[:, 0], points[:, 3]-points[:, 0]), axis=1)
+        require((face_area > 0).all(), "structural-contact-evidence")
+        measure = float(face_area.sum())
+    else:
+        expected = nodal_weights(xyz, groups, False)
+        require(expected is not None, "structural-contact-evidence")
+        measure = expected[1]
+    require(np.isclose(weights.sum(), measure, rtol=1e-6, atol=0), "structural-contact-evidence")
     gap, pressure, active = (native[name][source] for name in ("gap", "pressure", "active"))
     require(np.all(np.isin(active, [-1., 0., 1.])), "structural-contact-evidence")
     tolerance = gap_tolerance(sol)
@@ -54,10 +63,11 @@ def report(sol, model, pair):
     signed = [float(np.sum(residual[mask, 0])) for mask in (source, destination)]
     require(np.allclose(np.abs(signed), force, rtol=1e-5, atol=1e-8), "structural-contact-balance")
     feature = model.by_tag(pair["pair"])
-    return dict(**pair, label=feature.label if feature else pair["pair"],
+    totals = (dict(area_m2=float(weights.sum()), compressive_force_N=max(0., force)) if sol.sdim == 3
+              else dict(length_m=float(weights.sum()), compressive_force_N_per_m=max(0., force)))
+    return dict(**pair, **totals, label=feature.label if feature else pair["pair"],
                 status="engaged" if force > 1e-8 else "touching" if gap.min() <= tolerance else "open",
                 minimum_gap_m=float(gap.min()), maximum_gap_m=float(gap.max()),
-                length_m=float(weights.sum()), compressive_force_N_per_m=max(0., force),
                 mean_pressure_Pa=max(0., force)/weights.sum(), active_nodes=int(np.count_nonzero(active == 1)),
                 nodes=int(np.count_nonzero(source)), inputs=checksums(native, residual))
 
@@ -80,6 +90,8 @@ def edge_profile(result, blob, tag):
                 "structural-contact-evidence")
         indices = np.flatnonzero(mask)
         xyz = sol.topo.nodes[indices]*sol.scale
+        if sol.sdim == 3:
+            return face_profile(sol, field, contact, native, indices, xyz)
         axis = int(np.argmax(np.ptp(xyz[:, :2], axis=0)))
         order = np.argsort(xyz[:, axis])
         indices, xyz = indices[order], xyz[order]
@@ -94,3 +106,22 @@ def edge_profile(result, blob, tag):
                              pressure_Pa=float(native["pressure"][node]), gap_m=float(native["gap"][node]),
                              weight_m=float(native["weight"][node]), active=int(native["active"][node]))
                         for node, point, distance in zip(indices, xyz, distances, strict=True)])
+
+
+def face_profile(sol, field, contact, native, indices, xyz):
+    face, = contact["source"]
+    (kind, cells), = sol.topo.bnd[face]
+    require(kind == 3 and len(indices) <= 16000, "contact-face-display-limit")
+    span = np.ptp(xyz, axis=0)
+    fixed = int(np.argmin(span))
+    require(span[fixed] <= 1e-10*span.max(), "structural-contact-evidence")
+    axes = [axis for axis in range(3) if axis != fixed]
+    coords = xyz[:, axes] - xyz[:, axes].min(axis=0)
+    local = np.searchsorted(indices, cells)
+    require(local.max() < len(indices) and np.array_equal(indices[local], cells), "structural-contact-evidence")
+    return dict(face=face, pair=contact["pair"], axes=["xyz"[axis] for axis in axes], inputs=contact["inputs"],
+                mesh_hash=field["mesh_hash"], cells=local.tolist(), gap_tolerance_m=gap_tolerance(sol), samples=[
+                    dict(index=int(node), uv_m=contact_point.tolist(), xyz_m=point.tolist(),
+                         pressure_Pa=float(native["pressure"][node]), gap_m=float(native["gap"][node]),
+                         weight_m2=float(native["weight"][node]), active=int(native["active"][node]))
+                    for node, point, contact_point in zip(indices, xyz, coords, strict=True)])

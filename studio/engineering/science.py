@@ -14,6 +14,7 @@ from studio.core import acoustics, optical_library, physics, quantity_units
 
 from studio.core import builder, materials, units
 from studio.core.geometry import MESH_NEUTRAL_SELECTIONS
+from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
 from studio.core.physics import maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions
 
@@ -344,7 +345,7 @@ def enclosure_nodes(comp):
 
 
 def linear_mesh(comp):
-    return bool(comp.get("sdim") in ("1D", "2Dsurf") or comp.child("physics.plate") or enclosure_nodes(comp)
+    return bool(comp.get("sdim") in ("1D", "2Dsurf") or structured_contact_mesh(comp) or comp.child("physics.plate") or enclosure_nodes(comp)
                 or comp.get("sdim") in ("2D", "2Daxi") and comp.child("physics.spf"))
 
 
@@ -1451,6 +1452,8 @@ def assign(state, model, scope, change, node):
     spec = descriptor(kind, variant, planar=model.component.get("sdim") in ("2D", "2Daxi"), circuit=bool(model.component.child("physics.cir")), ke=turbulent(model.component))
     require(kind == "local.size" or change.target_level is None, "unsupported-level")
     require(kind == "mesh.size" or change.algorithm is None, "unsupported-algorithm")
+    if structured_contact_mesh(model.component):
+        require(kind not in ("local.size", "mesh.distribution") and not change.algorithm, "structured-contact-mesh")
     if kind == "local.size":
         spec["level"] = change.target_level or (node.get("scope") if node else "domain")
     if kind == "mesh.size" and "hgrad" not in fields:
@@ -2924,7 +2927,7 @@ def shell_symmetry_edge(scope, item, axis):
     return max(abs(item["bounds"][i]) for i in (index, index+3)) <= 1e-7*extent
 
 
-def sufficient_3d_constraints(solid, entities):
+def sufficient_3d_constraints(solid, entities, domain=None):
     """Check that the Cartesian constraints remove the six rigid body modes."""
     from studio.core.sif import cartesian_face
 
@@ -2933,12 +2936,16 @@ def sufficient_3d_constraints(solid, entities):
     for condition in solid.children:
         if not condition.enabled or not condition.meta.get("assignment"):
             continue
+        faces = [entities["boundary"][i-1] for i in condition.selection.entities]
+        if domain is not None:
+            faces = [face for face in faces if face["up"] == [domain]]
+        if not faces:
+            continue
         if condition.kind == "solid.fixed" or condition.kind == "solid.disp" and variant_of(condition) == "xyz":
             return True
         if condition.kind not in ("solid.disp", "solid.roller", "solid.symmetry"):
             continue
-        for number in condition.selection.entities:
-            face = entities["boundary"][number-1]
+        for face in faces:
             if condition.kind == "solid.disp":
                 directions = ["xyz".index(axis) for axis in variant_of(condition)]
             else:
@@ -3001,10 +3008,11 @@ def issues(state, model, refs=None):
         joule = multiphysics and multiphysics.enabled and multiphysics.child("mp.jh")
         joule_assembly = kinds == {"physics.ht", "physics.ec"} and solid_heat and (stationary or transient) and joule and joule.enabled
         solid = comp.child("physics.solid")
-        mechanical_assembly = (kinds == {"physics.solid"} and stationary and comp.get("sdim") == "2D"
+        sdim = comp.get("sdim")
+        mechanical_assembly = (kinds == {"physics.solid"} and stationary and sdim in ("2D", "3D")
                                and not solid.get("nlgeom") and len(scope["entities"]["domain"]) == 2)
         if not (heat_assembly or electrical_assembly or joule_assembly or mechanical_assembly):
-            issue("Use heat conduction, stationary electric currents, Joule heating or stationary planar elasticity for a paired assembly.",
+            issue("Use heat conduction, stationary electric currents, Joule heating or stationary elasticity for a paired assembly.",
                   "unsupported-assembly", node=study)
             return problems
         contacts = active_pairs(model, SimpleNamespace(pairs=saved_pairs))
@@ -3014,15 +3022,26 @@ def issues(state, model, refs=None):
             if len(contacts) != 1 or any(len(source) != 1 or len(destination) != 1 for _, source, destination in contacts):
                 issue("Enable one complete matching contact pair between the two solids.",
                       "structural-contact-pair", node=study)
-            if not all(restrained_planar_body(solid, scope, i) for i in (1, 2)):
+            if sdim == "3D":
+                shapes = [n for n in comp.child("geometry").children if n.enabled and n.kind != "geom.finalize"]
+                if len(shapes) != 2 or any(n.kind != "geom.block" for n in shapes):
+                    issue("Build the spatial contact from two Cartesian blocks with no additional construction features.",
+                          "spatial-contact-blocks", node=solid)
+                if int(study.get("np", 1) or 1) != 1:
+                    issue("Use one Elmer process for spatial mortar contact.", "spatial-contact-serial", node=study)
+            restrained = (all(sufficient_3d_constraints(solid, scope["entities"], i) for i in (1, 2)) if sdim == "3D"
+                          else all(restrained_planar_body(solid, scope, i) for i in (1, 2)))
+            if not restrained:
                 issue("Restrain each solid against rigid motion with fixed or component displacement conditions.",
                       "structural-contact-restraints", node=solid)
             for tag, source, destination in contacts:
                 for number in source + destination:
                     face = scope["entities"]["boundary"][number-1]
-                    axis = cartesian_face(face["bounds"], 2)
-                    if axis is None or shares_normal_constraint(scope, number, axis, solid, "2D"):
-                        issue("Use Cartesian contact edges and keep their normal displacement free at the end points.",
+                    axis = cartesian_face(face["bounds"], 3 if sdim == "3D" else 2)
+                    if axis is None or shares_normal_constraint(scope, number, axis, solid, sdim):
+                        issue(("Use Cartesian contact faces and keep normal motion free along their perimeters."
+                               if sdim == "3D" else
+                               "Use Cartesian contact edges and keep their normal displacement free at the end points."),
                               "structural-contact-normal", node=model.by_tag(tag))
         if joule_assembly:
             from studio.core.sif import cartesian_face
@@ -4501,6 +4520,11 @@ def inspect(state, model, db, revision):
                 item["fields"][0].update(label="Azimuthal magnetic vector potential", symbol="A_φ")
     if enclosure_nodes(comp):
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Free tetrahedra · linear"
+    if structured_contact_mesh(comp):
+        view["structured_contact"] = True
+        specs = [item for item in specs if item["kind"] not in ("local.size", "mesh.distribution")]
+        next(item for item in specs if item["kind"] == "mesh.size")["title"] = "Mapped contact mesh · linear bricks"
+        view["formulations"]["solid"]["element"] = "hexahedron8"
     if comp.get("sdim") in ("1D", "2Dsurf"):
         specs = [item for item in specs if item["kind"] not in ("local.size", "mesh.distribution")]
         next(item for item in specs if item["kind"] == "mesh.size")["title"] = (

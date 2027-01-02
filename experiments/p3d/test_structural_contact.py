@@ -79,3 +79,66 @@ def test_planar_frictionless_contact(tmp_path, size, loads):
                 assert support_force == pytest.approx([force, -force], rel=1e-7, abs=1e-7)
             print(distance, contact["status"], contact["compressive_force_N_per_m"],
                   contact["minimum_gap_m"], job["run"], flush=True)
+
+
+def test_spatial_frictionless_contact(tmp_path):
+    project = tmp_path/"spatial-frictionless-contact"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w="10[mm]", d="10[mm]", h="10[mm]")
+        a.insert("block", x="10[mm]", w="20[mm]", d="10[mm]", h="10[mm]")
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields={"action": "none"})
+        a.prepare()
+        a.interface("solid")
+        a.interface("stationary")
+        for region, modulus in zip(sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0]), (2, 1), strict=True):
+            a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu=".25", rho="1000[kg/m^3]")
+        a.size("2.5[mm]")
+
+        def side(axis, position):
+            return [face["number"] for face in a.shape["entities"]["boundary"]
+                    if np.allclose(face["bounds"][axis::3], position, atol=1e-10, rtol=0)]
+
+        def prescribe(axis, numbers, value, node=None):
+            return a.edit("assign", kind="solid.disp", variant=axis, node=node,
+                          build=a.shape["build"], numbers=numbers, fields={"u"+axis: value})
+
+        prescribe("x", side(0, 0), "0[m]")
+        drive = prescribe("x", side(0, .03), "-100[um]")
+        assert "structural-contact-restraints" in str(a.science()["issue_refs"])
+        prescribe("y", side(1, 0)+side(1, .01), "0[m]")
+        prescribe("z", side(2, 0)+side(2, .01), "0[m]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        assert mesh["result"]["asset"]["family"] == "hexahedron"
+        assert mesh["result"]["asset"]["elements"] == 192
+        closed = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        prescribe("x", side(0, .03), "100[um]", node=drive)
+        opened = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        support_faces = [side(0, position) for position in (0, .03)]
+    with Service(project) as service:
+        a = Author(service)
+        for job, expected_force in ((closed, .48), (opened, 0.)):
+            result = a.call("run", run=job["run"])["result"]
+            report, = result["mechanical_contacts"]
+            assert result["convergence"] == "converged"
+            assert report["area_m2"] == pytest.approx(.0001)
+            assert report["compressive_force_N"] == pytest.approx(expected_force, abs=1e-8)
+            assert report["mean_pressure_Pa"] == pytest.approx(expected_force/.0001, abs=1e-5)
+            assert report["status"] == ("engaged" if expected_force else "open")
+            assert report["minimum_gap_m"] == pytest.approx(0. if expected_force else 100e-6, abs=1e-9)
+            source = result["source"]
+            face = a.call("mechanical-contact-profile", run=job["run"], revision=job["revision"],
+                          artifact=source["artifact"], pair=report["pair"])
+            assert face["axes"] == ["y", "z"] and face["inputs"] == report["inputs"]
+            assert len(face["samples"]) == 25 and len(face["cells"]) == 16
+            assert sum(row["weight_m2"]*row["pressure_Pa"] for row in face["samples"]) == pytest.approx(expected_force)
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                loads = sol.arrays(0)["displacement loads"][:, 0]
+                forces = [loads[sol._node_mask("boundary", faces)].sum() for faces in support_faces]
+                assert forces == pytest.approx([expected_force, -expected_force], abs=1e-8)
+            print(report["status"], report["compressive_force_N"], report["minimum_gap_m"], job["run"], flush=True)

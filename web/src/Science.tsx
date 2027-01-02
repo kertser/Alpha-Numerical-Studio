@@ -236,6 +236,7 @@ export type Info = {
   coupling?: CouplingSettings
   settings?: Settings[]
   algorithm: NonNullable<Assignment['algorithm']>
+  structured_contact?: boolean
   extent: number
   targets: Record<Target, number[]>
   domains: number[]
@@ -943,6 +944,11 @@ export function Science({
         : 'Gmsh · quadratic triangles'
   const axial = dimensions[0] === '2Daxi'
   const planar = axial || dimensions[0] === '2D'
+  const tetrahedra = dimensions[0] === '3D' && !info.structured_contact
+  const fixedMeshLabel = info.structured_contact ? 'Gmsh · mapped linear bricks for spatial contact'
+    : dimensions[0] === '1D' ? 'Gmsh · linear beam segments'
+    : dimensions[0] === '2Dsurf' ? 'Gmsh · mapped linear shell quadrilaterals'
+    : triangleLabel
   const structuralTime = info.route === 'solid'
   const [electrodeId, setElectrodeId] = useState('')
   const [speciesId, setSpeciesId] = useState('')
@@ -1396,8 +1402,7 @@ export function Science({
           inlet_turbulence: spec.kind === 'spf.inlet' && info.flow_turbulence
             ? inletInput(inlet, spec.variant === 'pressure') : undefined,
           ...(spec.kind === 'local.size' ? { target_level: spec.level } : {}),
-          ...((spec.kind === 'mesh.size' && algorithm !== '1') ||
-          (spec.kind === 'mesh.size' && info.algorithm !== '1')
+          ...(spec.kind === 'mesh.size' && tetrahedra && (algorithm !== '1' || info.algorithm !== '1')
             ? { algorithm }
             : {}),
           build: info.build,
@@ -2429,8 +2434,8 @@ export function Science({
                     )}
                     {spec.kind === 'mesh.size' && (
                       <>
-                        {planar ? (
-                          <p>{triangleLabel}</p>
+                        {!tetrahedra ? (
+                          <p>{fixedMeshLabel}</p>
                         ) : (
                           <label className="cadField">
                             Gmsh · quadratic tetrahedra

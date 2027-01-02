@@ -181,6 +181,12 @@ class MeshResult:
         return np.vstack(tris), np.concatenate(ids)
 
 
+def structured_contact_mesh(component):
+    solid = component.child("physics.solid") if component else None
+    return bool(solid and solid.enabled and not solid.get("nlgeom") and component.get("sdim") == "3D"
+                and component.child("geometry").child("geom.finalize").get("action") == "none")
+
+
 def physics_order(model: Model) -> int:
     comp = model.component
     if comp is None:
@@ -234,7 +240,8 @@ class Mesher:
             mn = self.mesh_node
             order = mn.get("order", "auto")
             order = physics_order(self.model) if order == "auto" else int(order)
-            if sd == 1 or embedded:
+            structured_contact = structured_contact_mesh(self.comp)
+            if sd == 1 or embedded or structured_contact:
                 order = 1
             preset = _preset(mn.get("size", NORMAL))
             hmax, hmin, hcurve = preset[1] * L, preset[2] * L, preset[4]
@@ -411,6 +418,32 @@ class Mesher:
                 tag, = geo.tag_of["domain"].values()
                 gmsh.model.mesh.setTransfiniteSurface(tag)
                 gmsh.model.mesh.setRecombine(2, tag)
+            if structured_contact:
+                domains = geo.tag_of["domain"]
+                shapes = [n for n in self.geom_node.children if n.enabled and n.kind != "geom.finalize"]
+                if (len(domains) != 2 or len(geo.pairs) != 1 or len(shapes) != 2
+                        or any(n.kind != "geom.block" for n in shapes)):
+                    raise GeometryError("Use two Cartesian blocks with one complete paired face for spatial contact")
+                consumed = 0
+                for number, volume in domains.items():
+                    bounds = geo.bbox_of["domain"][number]
+                    count = [max(2, math.ceil((bounds[axis+3]-bounds[axis])/hmax - 1e-10)) for axis in range(3)]
+                    consumed += math.prod(count)
+                    if consumed > 120000:
+                        raise GeometryError("Use a larger mesh size to keep the spatial contact mesh below 120,000 cells")
+                    faces = gmsh.model.getBoundary([(3, volume)], oriented=False)
+                    if len(faces) != 6:
+                        raise GeometryError("Use untrimmed Cartesian blocks for spatial contact")
+                    edges = set(gmsh.model.getBoundary(faces, combined=False, oriented=False))
+                    for _, curve in edges:
+                        box = gmsh.model.getBoundingBox(1, curve)
+                        spans = [box[i+3]-box[i] for i in range(3)]
+                        axis = int(np.argmax(spans))
+                        gmsh.model.mesh.setTransfiniteCurve(curve, count[axis]+1)
+                    for _, face in faces:
+                        gmsh.model.mesh.setTransfiniteSurface(face)
+                        gmsh.model.mesh.setRecombine(2, face)
+                    gmsh.model.mesh.setTransfiniteVolume(volume)
             for sel in mapped:
                 doms = sel.resolve(geo.numbers["domain"]) if sel is not None else geo.numbers["domain"]
                 for num in doms:

@@ -1182,6 +1182,24 @@ def record_structural_contact(rows):
                               "friction, large sliding and opening from an initial gap remain open.")
 
 
+def record_spatial_structural_contact(rows):
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:G8"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/meshing.py", "studio/core/sif.py", "studio/engineering/science.py",
+            "studio/engineering/structural_contact.py", "web/src/MechanicalContact.tsx", "web/src/ContactFaceMap.tsx",
+        ]))
+        row["scientific"] += " and experiments/p3d/test_structural_contact.py::test_spatial_frictionless_contact"
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-spatial-mortar-engaged.png and "
+            "experiments/p3d/design-review/p3d-spatial-mortar-open.png")))
+        row["limitation"] = row["limitation"].replace("Spatial interfaces, friction, large sliding", "Friction, large sliding")
+        row["limitation"] += (" Stationary small-strain spatial contact supports an initially coincident rectangular "
+                              "pair between two independently restrained Cartesian blocks. Native linear bricks use "
+                              "plane mortar projection in a serial Elmer study. The original face map exports native "
+                              "gap, pressure, area weights and active set with the total force in newtons.")
+
+
 def record_contact_edge_profile(rows):
     for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
         row = rows[key]
@@ -4105,6 +4123,7 @@ def inventory(main, extended, baseline):
     record_plastic_tensile_coupon(ledger["rows"])
     record_rigid_stop(ledger["rows"])
     record_structural_contact(ledger["rows"])
+    record_spatial_structural_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

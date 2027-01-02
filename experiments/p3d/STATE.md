@@ -2414,6 +2414,14 @@ A Shell surface component builds an open quarter-cylinder in global XYZ. Shell a
 
 On the bundled Elmer, an open cylinder of radius 250 mm and thickness 2.5 mm under 30 kPa expands radially by 10.699–10.702 µm on 384 elements and 10.707–10.710 µm on 1080 elements. The membrane value is 10.7143 µm. The refined native axial shortening of 7.7110 µm compares with 7.7143 µm from the Poisson contraction. The test checks each node and the native archive and verifies the radial field visualization against its hash. Chromium reopened the radial field and displaced mid-surface with the reference outline at 825 px. Local replay includes `623bafd96b204fb991f969e4b5d10349` and `98ca39eeda604dbbaa5a246d39e284c0`. [Analytical control](test_shell.py) · [Radial field](design-review/p3d-shell-radial-shape.png)
 
+### Frictionless spatial contact between two blocks
+
+The spatial assembly route accepts two independently restrained Cartesian solid blocks and one complete, coincident rectangular contact pair. Native mapped linear bricks preserve separate node sets on both sides. The stationary small-strain solver uses Elmer's plane mortar projection with one process. Preflight checks each body's independent restraints and leaves the contact-normal displacement free around the face perimeter. Friction, initial clearance, trimmed or curved contact faces and large sliding remain open.
+
+The bundled Elmer gives 0.48 N and 4.8 kPa on the 100 mm² face for 100 µm closure. The two remote restraints carry 0.48 N in opposite directions. Both the 192-cell control and the 1536-cell refinement agree within 10⁻⁸ N. Reversing the drive on the original mesh opens a 100 µm gap and gives zero contact load. The native run records are `37cab8b12b0e4c01953db13f83654251`, `3c3948260ebc49d49a53f81ee23933b2` and `4e33fe988b864d16a04a15b81983b2a9`.
+
+Results loads the original source quadrilaterals and nodal data from a verified archive. It displays pressure or gap over two physical axes and exports area weights in m², coordinates, active-set values and the original array hashes. Chromium at 825 px reopened both states and reconstructed the total force and area from the exported rows. [Numerical contact controls](test_structural_contact.py) · [Contact pressure](design-review/p3d-spatial-mortar-engaged.png) · [Open gap](design-review/p3d-spatial-mortar-open.png)
+
 ### Principal stress axes at extrema
 
 At each reported extremum of a Cartesian 3D nodal principal stress, the inspector evaluates the symmetric archived tensor and projects its unsigned principal axis into Graphics. Separation must exceed 10⁻⁸ of the largest absolute principal stress at the node. Values within that tolerance show an unresolved axis. CSV preserves coordinates, the raw signed representative of the axis and the source field checksum. The glyph indicates orientation on the reference mesh.

@@ -127,6 +127,8 @@ def validate(mesh):
         families = ({10: 9}, {8: 3})
     if mesh.order == 1:
         families = {1: ({1: 2}, {15: 1}), 2: ({2: 3}, {1: 2}), 3: ({4: 4}, {2: 3})}[mesh.sdim]
+    if mesh.sdim == 3 and mesh.order == 1 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {5}:
+        families = ({5: 8}, {3: 4})
     if mesh.sdim == 2 and mesh.order == 1 and {t for blocks in mesh.bulk.values() for t, _ in blocks} == {3}:
         families = ({3: 4}, {1: 2})
     if mesh.sdim == 2 and mesh.stats.get("boundary_layers"):
@@ -222,6 +224,8 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
         if mapped:
             require(sum(len(c) for blocks in mesh.bulk.values() for _, c in blocks)
                     == science.mapped_counts(model.component, scope), "mapped-count-mismatch")
+    if meshing.structured_contact_mesh(model.component):
+        require({t for blocks in mesh.bulk.values() for t, _ in blocks} == {5}, "element-family")
     if model.component.get("sdim") == "2Daxi":
         require(mesh.nodes[:, 0].min() >= -32*np.spacing(np.abs(mesh.nodes).max()), "negative-radius")
     require(digest(model.to_dict()) == digest(state["model"]), "input-mismatch")

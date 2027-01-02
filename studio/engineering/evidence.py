@@ -65,7 +65,7 @@ def mesh_metadata(mesh):
     if mesh.sdim == 1:
         family = "line"
     elif mesh.sdim == 3:
-        family = "tetrahedron"
+        family = "hexahedron" if kinds == {5} else "tetrahedron"
     elif kinds in ({2, 3}, {9, 10}):
         family = "triangle-quadrilateral"
     else:

@@ -961,7 +961,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     thermal_contacts, electrical_contacts = [], []
     mechanical_contacts = []
     solid_contact = (ctx.active[0] if len(ctx.active) == 1 and ctx.active[0].kind == "physics.solid"
-                     and ctx.sdim == 2 and not ctx.axi and step.kind == "study.stationary"
+                     and ctx.sdim in (2, 3) and not ctx.axi and step.kind == "study.stationary"
                      and not ctx.active[0].get("nlgeom") else None)
     for tag, src, dst in active_pairs(model, geo):
         if solid_contact:
@@ -971,7 +971,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                                   "Mass Consistent Normals": True})
             for b in src:
                 bc[b].update({"Mortar BC": ("__pair__", tag), "Mortar BC Nonlinear": True,
-                              "Flat Projector": True, "Galerkin Projector": True})
+                              ("Plane Projector" if ctx.sdim == 3 else "Flat Projector"): True,
+                              "Galerkin Projector": True})
             pair_names.append((tag, src, dst))
             mechanical_contacts.append(dict(pair=tag, source=src, destination=dst))
             continue

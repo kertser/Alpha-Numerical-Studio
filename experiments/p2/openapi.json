@@ -6710,6 +6710,7 @@
           "family": {
             "enum": [
               "line",
+              "hexahedron",
               "tetrahedron",
               "triangle",
               "quadrilateral",
