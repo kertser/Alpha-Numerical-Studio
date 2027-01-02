@@ -254,6 +254,12 @@ Draft PR #23 now pins `aeec4100a2a3319b530d2a6683d7dbca131dfa49`. [Source checks
 
 The owner approved [signed Preview aeec410](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-aeec4100a2a3319b530d2a6683d7dbca131dfa49). The canonical timestamp `53297039446001` expires at `2027-01-09T12:32:19Z`. Its snapshot, targets and manifest identify the exact revision and all four package digests. The following candidate contains the 64-frame transient resistance feedback, forced radial pressure waves in a positive-radius annulus and the annular cavity eigenmodes.
 
+### Completion-oriented checkpoint
+
+The owner requested measured completion against the agreed scope on 2 January. There are 45 unique mandatory outcomes at the baseline. Four are qualified, three have confirmed equivalent architecture, two await qualification, 32 are partial, two are unimplemented and two depend on owner equipment or approval. One of 13 packages is closed. The remaining active-work estimates are 169, 405 and 872 hours. Progress includes transient joint feedback, annular waves and eigenmodes and a bounded resistive termination. These advances satisfy portions of the grouped requirements. The first execution package starts with recoverable CAD attempts and the distinction between a still-running or interrupted build and a missing response. Results and scene contracts support the later WebGPU and native scientific dependencies. The [full frozen plan](../../P3D_COMPLETION_PLAN.md) includes the source mapping, estimates, critical path and physical acceptance protocol.
+
+The next candidate in draft PR #23 is `23f36e05be16a23d046c7511b2a33564b8afdc4c`. Its [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53298523572) passed. The [source checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53298528833) are running. The early publisher verification did not open signing. The current canonical Preview remains the owner-signed `aeec410`.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -262,7 +268,7 @@ New owner feedback updates the applicable entry, its priority and its
 acceptance evidence. The [capability ledger](ledger.json) is the feature-level
 inventory. Local AI_GUIDELINES remain the owner acceptance specification.
 
-The [2 January capability audit](CAPABILITY_AUDIT_RU.md) separates historical evidence from functional requirements, classifies the checked scenarios by qualification and lists the remaining engineering packages and P3D-V1 handoff conditions.
+The [completion plan](../../P3D_COMPLETION_PLAN.md) freezes the mandatory outcomes, maps all 74 historical register entries to package owners and records the completion gates. The [2 January capability audit](CAPABILITY_AUDIT_RU.md) separates historical evidence from functional requirements, classifies the checked scenarios by qualification and lists the remaining engineering packages and P3D-V1 handoff conditions.
 
 | Priority | Requirement | Dependencies | Implementation and acceptance |
 |---|---|---|---|
