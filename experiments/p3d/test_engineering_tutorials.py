@@ -2452,3 +2452,37 @@ def test_induction_sleeve(tmp_path):
         assert reduced == original
         np.testing.assert_allclose(half_power, power/4, rtol=1e-9)
         np.testing.assert_allclose(half_peak-300, (peak-300)/4, atol=2e-7, rtol=0)
+
+
+def test_plastic_tensile_coupon(tmp_path):
+    with Service.blank(tmp_path/"plastic-tensile-coupon") as service:
+        author(service, "plastic-tensile-coupon")
+        a = Author(service)
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+
+        def solve():
+            job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = job["result"]
+            assert result["convergence"] == "converged" and result["criteria"]["steps"] == 16
+            frames = result["series"]
+            peak = frames[3]
+            last = frames[-1]
+            fixed = next(item["tag"] for item in last["support_reactions"]["values"] if item["label"] == "Fixed grip")
+            source = result["source"]
+            history = a.call("evaluate-analysis", spec=dict(kind="support-reaction", support=fixed, axis="y",
+                source=dict(run=job["run"], revision=job["revision"], artifact=source["artifact"])))
+            forces = [sample["value"] for sample in history["samples"]]
+            plastic = [frame["plastic_state"]["maximum"] for frame in frames]
+            print("Coupon", job["run"], result["mesh"]["elements"], forces[3], forces[-1], plastic, flush=True)
+            return source["mesh_hash"], forces, peak["plastic_state"]["maximum"], last["plastic_state"]["maximum"]
+
+        baseline, forces, peak, residual = solve()
+        assert peak > .001 and residual >= peak*.999
+        assert forces[3] < -4000 and forces[-1] > 0
+        parameters = dict(gaugeRadius="2.5[mm]", gripRadius="4.5[mm]", peakTravel="18[um]")
+        a.edit("parameters", rows=[dict(name=name, expr=value) for name, value in parameters.items()])
+        reduced, elastic, elastic_peak, elastic_residual = solve()
+        assert reduced == baseline
+        assert max(elastic_peak, elastic_residual) < 1e-8
+        assert abs(elastic[-1]) < 1

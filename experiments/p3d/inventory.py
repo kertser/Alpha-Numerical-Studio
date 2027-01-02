@@ -1049,6 +1049,20 @@ def record_j2_solver_capability(rows):
                               "Its Workbench can read the original archives.")
 
 
+def record_plastic_tensile_coupon(rows):
+    for key in ("file:tools/dev_manager.py", "node:physics.solid", "node:solid.plastic", "feature:solid.plastic",
+                "node:study.time", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "tools/tutorial_models.py", "web/src/tutorialAnalysis.ts"]))
+        row["scientific"] += " and experiments/p3d/test_engineering_tutorials.py::test_plastic_tensile_coupon"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-plastic-tensile-coupon-gallery.png and "
+                               "experiments/p3d/design-review/p3d-plastic-coupon-profile.png")
+        row["limitation"] += (" The round-coupon lesson distinguishes persistent plastic strain from "
+                              "elastic unloading using the same grip geometry and mesh at two drive amplitudes. "
+                              "The grip positions remain prescribed throughout the test.")
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3867,6 +3881,7 @@ def inventory(main, extended, baseline):
     record_j2_plasticity(ledger["rows"])
     record_revolved_j2_plasticity(ledger["rows"])
     record_j2_solver_capability(ledger["rows"])
+    record_plastic_tensile_coupon(ledger["rows"])
     return ledger
 
 

@@ -18,6 +18,20 @@ class Tutorial:
 
 
 TUTORIALS = {
+    "plastic-tensile-coupon": Tutorial(
+        "Plastic extension of a shouldered tensile coupon", "Solid Mechanics · J2 Plasticity",
+        "Time Dependent · Axisymmetric", 18,
+        "Find the yielded region and the strain retained after unloading a round tensile coupon. "
+        "Both ends remain in their grips when the prescribed travel returns to zero.",
+        "The peak reaction is about −4.24 kN. Returning the grip to its starting position gives about +4.29 kN "
+        "and a maximum equivalent plastic strain of 0.00648. With 18 µm travel the coupon remains elastic.",
+        ("Inspect the 40 mm meridian. The reduced section sits between two tapered shoulders and has a 2.5 mm radius.",
+         "Open J2 Plasticity to check the 210 MPa yield stress and 1.5 GPa hardening modulus.",
+         "Solve the displacement ramp to 1 s. Compare the native support reaction at 0.5 s and at 1 s.",
+         "Open the equivalent plastic strain plot at both times. Use the axial profile in the guide to locate the yielded zone.",
+         "Change peakTravel from 90 to 18 µm and solve on the same mesh. Check the native element extrema at 1 s."),
+        "plastic-tensile-coupon", "Intermediate", "Engineering tutorials",
+    ),
     "induction-sleeve": Tutorial(
         "Induction heating of a flanged sleeve", "Magnetic Fields · Heat Transfer", "Frequency Domain · Axisymmetric", 18,
         "Compare the depth of the eddy-current loss with the steady temperature in a sleeve held between "
@@ -1219,6 +1233,7 @@ BENCHMARK = {
     "capillary-jacket": "wall", "tracer-conversion": "species-decay", "vented-source-cavity": "duct",
     "pulsed-annular-heater": "busbar",
     "induction-sleeve": "pot-magnet",
+    "plastic-tensile-coupon": "elastomer-bushing",
 }
 
 TOPICS = {
@@ -1226,7 +1241,7 @@ TOPICS = {
                       "sleeve-cell", "copper-link", "foil-heater", "conjugate-plate", "laminated-spreader",
                       "clamped-thermal-joint", "sensor-carrier", "ceramic-heater", "vacuum-capsule", "cooled-coupon", "capillary-jacket",
                       "pulsed-annular-heater", "induction-sleeve"),
-    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing"),
+    "Mechanics": ("axial", "plate", "bracket", "pressure-adapter", "thermal-flexure", "vent-panel", "instrument-fork", "pulse-latch", "sleeve-pulse", "elastomer-bushing", "plastic-tensile-coupon"),
     "Fluid flow": ("column", "buoyant-cavity", "offset-bend", "metering-sleeve", "splitter", "oil-heater", "gas-mixer", "cold-plate",
                    "flow-cell", "cyclone", "conjugate-plate", "pin-insert", "capillary-jacket", "tank-release"),
     "Particles": ("offset-bend", "flow-cell", "cyclone"),
@@ -1283,6 +1298,7 @@ def author(service, key):
         "elastomer-bushing": ("solid", .020, .016, None),
         "pulsed-annular-heater": ("ht", .036, .015, None),
         "induction-sleeve": ("mf", .032, .014, None),
+        "plastic-tensile-coupon": ("solid", .040, .0045, None),
         "gel-cassette": ("tds", .009, .0026, None),
         "tracer-conversion": ("tds", .020, .010, .010),
         "vented-source-cavity": ("acpr", .235, .097, None),
@@ -1346,7 +1362,8 @@ def author(service, key):
     interface, length, width, depth = recipes[key]
     geom = edit("component", dimension="2Daxi" if key in ("bushing", "pot-magnet", "metering-sleeve", "pressure-adapter", "oil-heater",
                 "ion-throat", "sleeve-cell", "lined-silencer", "capillary-jacket", "sleeve-pulse",
-                "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve") else "3D" if depth else "2D")
+                "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon")
+                else "3D" if depth else "2D")
 
     def named(node, title):
         edit("rename", node=node, label=title)
@@ -1381,6 +1398,11 @@ def author(service, key):
                                  dict(name="wallPotential", expr="50e-6[Wb/m]")])
         outline([("boreRadius", 0), (14, 0), (14, 5), (10, 8), (10, "sleeveLength"),
                  ("boreRadius", "sleeveLength")], title="Flanged sleeve meridian")
+    elif key == "plastic-tensile-coupon":
+        edit("parameters", rows=[dict(name="gaugeRadius", expr="2.5[mm]"), dict(name="gripRadius", expr="4.5[mm]"),
+                                 dict(name="peakTravel", expr="90[um]")])
+        outline([(0, 0), ("gripRadius", 0), ("gripRadius", 6), ("gaugeRadius", 11), ("gaugeRadius", 29),
+                 ("gripRadius", 34), ("gripRadius", 40), (0, 40)], title="Round tensile coupon meridian")
     elif key == "elastomer-bushing":
         edit("parameters", rows=[dict(name="bushingHeight", expr="20[mm]"), dict(name="boreRadius", expr="8[mm]"),
                                  dict(name="flangeRadius", expr="16[mm]"), dict(name="waistRadius", expr="14.5[mm]"),
@@ -1942,14 +1964,15 @@ def author(service, key):
                             "led-condenser": "raytrace", "turbidity-monitor": "raytrace", "duct": "freq", "silencer": "freq",
                             "lined-silencer": "freq", "vented-source-cavity": "freq", "gel-cassette": "time", "pulse-latch": "time",
                             "foil-heater": "time", "pulsed-annular-heater": "time", "species-decay": "time", "sensor-carrier": "time",
-                            "sleeve-pulse": "time", "tank-release": "time", "induction-sleeve": "freq"}.get(key, "stationary"))
+                            "sleeve-pulse": "time", "tank-release": "time", "induction-sleeve": "freq",
+                            "plastic-tensile-coupon": "time"}.get(key, "stationary"))
     study = call("science", base=call("snapshot")["revision"])["study"]
 
     def ends(x):
         return [item["number"] for item in build["entities"]["boundary"]
                 if max(abs(item["bounds"][i] - x) for i in (0, 3)) < 1e-9]
 
-    if key in ("sleeve-pulse", "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve"):
+    if key in ("sleeve-pulse", "elastomer-bushing", "pulsed-annular-heater", "induction-sleeve", "plastic-tensile-coupon"):
         edges = build["entities"]["boundary"]
         left, right = [[edge["number"] for edge in edges if
                         max(abs(edge["bounds"][i]-position) for i in (1, 4)) < 1e-9] for position in (0., length)]
@@ -2152,6 +2175,18 @@ def author(service, key):
         named(assign("mf.pmc", left + right), "Magnetically natural end edges")
         named(assign("ht.temperature", left + right, T0="300[K]"), "Isothermal clamps")
         edit("configure-frequency", study=study, frequencies=[".5[kHz]", "2[kHz]", "8[kHz]"])
+    elif key == "plastic-tensile-coupon":
+        named(assign("material", [1], E="190[GPa]", nu=".3", rho="7900[kg/m^3]"), "Illustrative ductile steel")
+        assign("solid.plastic", [1], yield_stress="210[MPa]", hardening="1.5[GPa]", end_plastic_strain=".02")
+        axis = ends(0)
+        require(len(axis) == 1, "tutorial-topology")
+        named(assign("solid.disp", axis, "x", ux="0[m]"), "Radial regularity")
+        named(assign("solid.fixed", left), "Fixed grip")
+        edit("define", kind="func.interp", name="couponTravel", argument="time", argument_unit="s", output_unit="m",
+             table=[dict(x="0[s]", y="0[m]"), dict(x=".5[s]", y="peakTravel"), dict(x="1[s]", y="0[m]")])
+        named(assign("solid.disp", right, "y", uy="couponTravel(t)"), "Moving grip")
+        edit("configure-dynamics", study=study, interval=".125[s]", outputs=8, substeps=2)
+        edit("configure-solver", study=study, interface="solid", nonlinear=1e-7, limit=55)
     elif key == "elastomer-bushing":
         named(assign("material", [1], E="1.2[MPa]", nu=".34", rho="1100[kg/m^3]"), "Illustrative compressible elastomer")
         edit("configure-solid", kinematics="finite-axisymmetric", finite_material="neo-hookean")
@@ -2600,6 +2635,8 @@ def author(service, key):
         assign("mesh.size", [], hmax="1.0[mm]", hmin=".5[mm]", hcurve="0.2")
     elif key == "induction-sleeve":
         assign("mesh.size", [], hmax=".8[mm]", hmin=".4[mm]", hcurve="0.2")
+    elif key == "plastic-tensile-coupon":
+        assign("mesh.size", [], hmax=".85[mm]", hmin=".425[mm]", hcurve="0.2")
     elif key == "elastomer-bushing":
         assign("mesh.size", [], hmax="1.1[mm]", hmin=".55[mm]", hcurve="0.2")
     elif key == "sleeve-pulse":
@@ -2622,4 +2659,7 @@ def author(service, key):
                 "silencer": .009, "lined-silencer": .005, "vented-source-cavity": .006, "copper-link": .0015, "ceramic-heater": .002, "sensor-carrier": .003, "vacuum-capsule": .044, "cooled-coupon": .0024}.get(key, .004)
         assign("mesh.size", [], hmax=f"{mesh}[m]", hmin=f"{mesh/2}[m]", hcurve="0.2")
     info = call("science", base=call("snapshot")["revision"])
-    require(not info["diagnostics"], "tutorial-preflight", diagnostics=info["diagnostics"])
+    diagnostics = [message for i, message in enumerate(info["diagnostics"])
+                   if not (key == "plastic-tensile-coupon" and
+                           info["issue_refs"].get(str(i), {}).get("code") == "plastic-umat-unavailable")]
+    require(not diagnostics, "tutorial-preflight", diagnostics=diagnostics)

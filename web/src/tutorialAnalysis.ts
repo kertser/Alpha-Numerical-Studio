@@ -10,6 +10,8 @@ type Template = Pick<ProfileAnalysis, 'start_m' | 'end_m' | 'history_axis' | 'ph
 }
 
 const templates = new Map<string, Template>([
+  ['plastic-tensile-coupon', { title: 'Plastic strain at the gauge centre', field: 'equivalent_plastic_strain',
+    history_axis: 'time', start_m: [.00125, .020, 0] }],
   ['induction-sleeve', { title: 'Sleeve temperature by frequency', field: 'temperature',
     history_axis: 'frequency', start_m: [.0075, .020, 0] }],
   ['pulsed-annular-heater', { title: 'Neck and terminal temperatures', field: 'temperature', history_axis: 'time',
@@ -205,6 +207,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
       (native.dimension !== 2 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'induction-sleeve' &&
       (native.dimension !== 2 || native.unit !== 'K' || native.axes?.frequency_Hz == null)) return
+  if (id === 'plastic-tensile-coupon' &&
+      (native.dimension !== 2 || native.unit !== '1' || native.axes?.time_s == null)) return
   if (id === 'sensor-carrier' && (native.dimension !== 3 || native.unit !== 'K' || native.axes?.time_s == null)) return
   if (id === 'gel-cassette' && (native.dimension !== 2 || native.unit !== 'mol/m^3' || native.axes?.time_s == null)) return
   if (id === 'sleeve-cell' && (native.dimension !== 2 || native.unit !== 'K' || native.axes)) return
@@ -216,7 +220,8 @@ export function tutorialAnalysis(id: string, data: Dataset & {
     spec: {
       kind: 'profile', count: 65, ...location,
       source: { run, artifact, revision, field, mesh: native.mesh, checksum: native.hash,
-        name: quantity ?? field, derived: quantity === 'Magnitude', frame: native.axes ? native.frame : undefined },
+        name: quantity ?? field, derived: quantity === 'Magnitude' || id === 'plastic-tensile-coupon',
+        frame: native.axes ? native.frame : undefined },
     },
   }
 }
@@ -326,6 +331,11 @@ export function tutorialAnalyses(...args: Parameters<typeof tutorialAnalysis>): 
       spec: { kind: 'profile', source, start_m: [.005, .020, 0], end_m: [.010, .020, 0], count: 65 } },
     { title: 'Induction power by frequency', spec: { kind: 'integral', source, level: 'domain',
       entities: [], revolved: true, history_axis: 'frequency', reduction: 'integral' } }]
+  }
+  if (args[0] === 'plastic-tensile-coupon' && spec.kind === 'profile') {
+    return [main, { title: 'Plastic strain through the reduced section',
+      spec: { kind: 'profile', source: spec.source, start_m: [.00125, 0, 0],
+        end_m: [.00125, .040, 0], count: 81 } }]
   }
   if (args[0] === 'pulse-latch' && spec.kind === 'profile') {
     return [{ ...main, spec: { ...spec, probes_m: [[.023, -.0005, .0011], [.008, 0, .0011]] } }]
