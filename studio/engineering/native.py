@@ -365,7 +365,7 @@ def thermal_contact_report(sol, values, contacts, model):
     return reports
 
 
-def electrical_contact_report(sol, contacts, model, potential):
+def electrical_contact_report(sol, contacts, model, potential, frame=0):
     require(potential is not None and potential.shape == (len(sol.topo.nodes),) and np.isfinite(potential).all(),
             "invalid-values")
     from studio.core import contact_joule
@@ -374,9 +374,10 @@ def electrical_contact_report(sol, contacts, model, potential):
     reports = []
     for item, from_V, to_V, measure in assembly_contact_means(sol, potential, contacts):
         if "resistance_law" in item:
-            require(sol.kind == "study.stationary", "contact-resistance-temperature-study")
+            require(sol.kind == "study.stationary" or sol.meta.get("contact_transient_feedback"),
+                    "contact-resistance-temperature-study")
             distribution = contact_joule.profile(sol.topo, potential, item, revolved=revolved,
-                                                  temperature=sol.arrays(0)["temperature"])
+                                                  temperature=sol.arrays(frame)["temperature"])
             resistance_result = dict(distribution.resistance_result)
             current = resistance_result.pop("current_A" if revolved or sol.sdim == 3 else "current_A_per_m")
             resistance = resistance_result.pop("mean_ohm_m2")
@@ -396,6 +397,62 @@ def electrical_contact_report(sol, contacts, model, potential):
                             measure=measure, current_unit="A" if revolved or sol.sdim == 3 else "A/m",
                             **({"revolved": True} if revolved else {})))
     return reports
+
+
+def dynamic_contact_heat(sol, contacts, model, frame, potential_record, temperature_record, clamp):
+    """Integrate the native current-driven boundary load on each saved frame."""
+    from studio.core import contact_joule
+    from . import quadrature
+
+    raw = sol.arrays(frame)
+    current = raw.get("volume current")
+    potential, temperature = raw["potential"], raw["temperature"]
+    require(current is not None and current.shape == (len(temperature), 3) and np.isfinite(current).all(),
+            "contact-joule-current-evidence")
+    xyz = sol.topo.nodes*sol.scale
+    pairs = []
+    direct = []
+    for contact in contacts:
+        axis = contact["normal_axis"]
+        reference = contact_joule.profile(sol.topo, potential, contact, temperature=temperature)
+        share = contact["source_heat_fraction"]
+        powers, field_sources = [], []
+        for side, portion in (("source", share), ("destination", 1-share)):
+            groups = [segment for boundary in contact[side] for segment in sol.topo.bnd[boundary]]
+            nodes = np.unique(np.concatenate([cells.ravel() for _, cells in groups]))
+            flux = np.zeros(len(xyz))
+            local = temperature[nodes]
+            if law := contact.get("resistance_law"):
+                samples = np.asarray(law["samples"])
+                require(local.min() >= samples[0, 0]-1e-8 and local.max() <= samples[-1, 0]+1e-8,
+                        "contact-resistance-law-evidence")
+                resistance = np.interp(local, *samples.T)
+            else:
+                resistance = contact["resistance_ohm_m2"]
+            flux[nodes] = portion * resistance * current[nodes, axis]**2
+            integrated = quadrature.integrate(xyz, groups, flux, False)
+            require(integrated is not None and np.isfinite(integrated[0])
+                    and np.isclose(integrated[0], portion*reference.power, rtol=.005, atol=1e-9),
+                    "contact-joule-current-evidence")
+            powers.append(integrated[0])
+            field_sources.append(dict(side=side, boundaries=contact[side], weights=portion,
+                                      checksum=contact_joule.potential_checksum(flux[nodes])))
+            if clamp is not None and clamp[nodes].any():
+                weights = quadrature.nodal_weights(xyz, groups, False, test_field=clamp)
+                require(weights is not None and np.isfinite(weights[0]).all(), "contact-joule-balance")
+                direct.append(float(weights[0] @ flux))
+        pairs.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
+                          source=contact["source"], destination=contact["destination"], source_fraction=share,
+                          source_power_W_per_m=powers[0], destination_power_W_per_m=powers[1],
+                          power_W_per_m=math.fsum(powers), profile_sha256=digest(field_sources)))
+    result = dict(pairs=pairs, revolved=False, native_current_feedback=True,
+                  potential_sha256=potential_record["hash"], temperature_sha256=temperature_record["hash"],
+                  volume_current_sha256=contact_joule.potential_checksum(current),
+                  partition="equal" if all(row["source_fraction"] == .5 for row in pairs) else "prescribed",
+                  total_W_per_m=math.fsum(row["power_W_per_m"] for row in pairs))
+    if direct:
+        result["contact_heat_at_prescribed_W_per_m"] = math.fsum(direct)
+    return result
 
 
 def boundary_impedances(model, step, inputs):
@@ -727,11 +784,20 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if not timed:
                 extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)
     contact_heat = meta.get("contact_joule_heat")
+    dynamic_contact = bool(meta.get("contact_transient_feedback"))
     contact_drive = meta.get("contact_joule_drive")
     terminal_samples = None
     independent_drive = bool(contact_drive and "tables" in contact_drive)
     mixed_programs = contact_drive.get("mixed_programs") if independent_drive else None
     contact_capacity = None
+    if dynamic_contact:
+        require(timed and electrical_contacts and bulk_heat is not None and not contact_heat
+                and not contact_drive and not meta.get("axi") and sol.sdim == 2, "contact-joule-current-evidence")
+        for contact in electrical_contacts:
+            if law := contact.get("resistance_law"):
+                authored = intent["inputs"][contact["pair"]]["electrical_resistance"]
+                require(law == dict(table=authored["dependencies"][0], samples=authored["samples"]),
+                        "contact-resistance-law-evidence")
     if contact_heat:
         from studio.core import contact_joule
 
@@ -887,22 +953,23 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     temperature_tolerance_K=bound, temperature_sha256=history[-1]["temperature_sha256"],
                     precursor_temperature_sha256=history[-2]["temperature_sha256"])
         extra["contact_joule_heat"] = contact_report
-        if timed:
-            capacity_laws = {domain: law["samples"] for material in model.component.child("materials").children
-                             if material.enabled and material.meta.get("assignment")
-                             if (law := intent["inputs"].get(material.tag, {}).get("Cp", {})).get("variable") == "T"
-                             for domain in material.selection.resolve(mesh.bulk)}
-            contact_capacity = thermal.contact_heat_capacity((path/"case.sif").read_text(), bulk_heat, len(mesh.nodes),
-                                                             capacity_laws)
-            if contact_capacity is not None:
-                reference_temperature = sol.evaluate("T", 0)
-                energy_history = deque(maxlen=3)
-                temperature_history = deque(maxlen=3)
-                power_unit = thermal.reaction_measure(sol)[1]
-                energy_unit = "J/m" if power_unit == "W/m" else "J"
-                volume_sources = thermal.contact_volume_sources(model, intent["inputs"], bulk_heat)
-                bdf = int(timed.get("bdf", "2"))
-                substeps = int(timed.get("substeps", 1))
+    if timed and (contact_heat or dynamic_contact):
+        capacity_laws = {domain: law["samples"] for material in model.component.child("materials").children
+                         if material.enabled and material.meta.get("assignment")
+                         if (law := intent["inputs"].get(material.tag, {}).get("Cp", {})).get("variable") == "T"
+                         for domain in material.selection.resolve(mesh.bulk)}
+        contact_capacity = thermal.contact_heat_capacity((path/"case.sif").read_text(), bulk_heat, len(mesh.nodes),
+                                                         capacity_laws)
+        if contact_capacity is not None:
+            reference_temperature = sol.evaluate("T", 0)
+            energy_history = deque(maxlen=3)
+            temperature_history = deque(maxlen=3)
+            _, power_unit, _ = thermal.reaction_measure(sol)
+            power_suffix = "W_per_m" if power_unit == "W/m" else "W"
+            energy_unit = "J/m" if power_unit == "W/m" else "J"
+            volume_sources = thermal.contact_volume_sources(model, intent["inputs"], bulk_heat)
+            bdf = int(timed.get("bdf", "2"))
+            substeps = int(timed.get("substeps", 1))
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -911,7 +978,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         heated_stack = electrochemical and electrochemical.enabled and electrochemical.get("solid_heat")
         if enclosure and not timed:
             extra["radiation_enclosure"] = thermal.enclosure_summary(sol, enclosure, intent["inputs"])
-        if (induction or enclosure or contacts or contact_heat or science.conjugate_heat(model.component)
+        if (induction or enclosure or contacts or contact_heat or dynamic_contact or science.conjugate_heat(model.component)
                 or heated_stack and bool(sol.meta.get("axi"))
                 or ("ec" in physics or heated_stack) and sol.sdim == 3 and len(mesh.bulk) > 1):
             # Dirichlet reactions use the union of the prescribed faces.
@@ -1152,10 +1219,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["thermal_contacts"] = thermal_contact_report(sol, scalar, contacts, model)
             if electrical_contacts and timed:
                 entry["electrical_contacts"] = electrical_contact_report(
-                    sol, electrical_contacts, model, arrays["potential"][1])
+                    sol, electrical_contacts, model, arrays["potential"][1], i)
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
-                if contact_heat:
+                if dynamic_contact:
+                    entry["contact_joule_heat"] = dynamic_contact_heat(
+                        sol, electrical_contacts, model, i, arrays["potential"][0], arrays["temperature"][0],
+                        reaction_scope[1] if reaction_scope else None)
+                elif contact_heat:
                     potential_record, potential = arrays["potential"]
                     expected = contact_reference_potential
                     report = contact_report
@@ -1192,48 +1263,49 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                     require(np.allclose(potential, expected, rtol=1e-7, atol=1e-9),
                             "contact-joule-time-drive")
                     entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
-                    if contact_capacity is not None:
-                        temperature_record, temperature = arrays["temperature"]
-                        tabulated = bool(contact_capacity[1])
-                        if tabulated:
-                            temperature_history.append(temperature)
-                            derivative = thermal.archived_bdf_rate(temperature_history, timed.meta["seconds"], bdf, substeps)
-                            stored, rate = thermal.contact_heat_storage(
-                                sol, contact_capacity, reference_temperature, temperature, derivative)
-                        else:
-                            stored = float(contact_capacity[0] @ (temperature-reference_temperature))
-                            require(np.isfinite(stored), "field-mismatch")
-                        energy_history.append(stored)
-                        enthalpy_rate = thermal.archived_bdf_rate(energy_history, timed.meta["seconds"], bdf, substeps)
-                        if not tabulated:
-                            rate = enthalpy_rate
-                        energy = dict(stored=stored, energy_unit=energy_unit, power_unit=power_unit,
-                                      reference_time_s=times[0], bdf=bdf, substeps=substeps,
-                                      temperature_sha256=temperature_record["hash"], storage_rate=rate)
-                        if tabulated:
-                            energy.update(storage_method="tabulated_heat_capacity", enthalpy_rate=enthalpy_rate)
-                        if rate is not None and volume_sources is not None and boundary_conditions is not None:
-                            bulk_reaction = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
-                            volume_power = math.fsum(measure*thermal.prescribed_heat_value(law, times[i])
-                                                     for measure, law in volume_sources)
-                            inward, convective, radiative, shared = thermal.contact_surface_heat(
-                                sol, boundary_conditions, prescribed_nodes, temperature, times[i])
-                            # Native loads use the bulk equations. At prescribed-temperature nodes subtract
-                            # the contribution of adjacent flux faces assembled with the same test functions.
-                            temperature_outward = bulk_reaction-shared
-                            outward = temperature_outward+convective+radiative-inward
-                            bulk = entry["bulk_joule_heat"]["generated"]
-                            joint = report["total_"+power_suffix]
-                            balance = dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
-                                           volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate)
-                            if any(boundary_conditions):
-                                balance.update(temperature_outward=temperature_outward,
-                                               prescribed_inward=inward, convective_outward=convective,
-                                               shared_surface_outward=shared)
-                            if boundary_conditions[1]:
-                                balance["radiative_outward"] = radiative
-                            energy["balance"] = balance
-                        entry["contact_thermal_energy"] = energy
+                if contact_capacity is not None:
+                    report = entry["contact_joule_heat"]
+                    temperature_record, temperature = arrays["temperature"]
+                    tabulated = bool(contact_capacity[1])
+                    if tabulated:
+                        temperature_history.append(temperature)
+                        derivative = thermal.archived_bdf_rate(temperature_history, timed.meta["seconds"], bdf, substeps)
+                        stored, rate = thermal.contact_heat_storage(
+                            sol, contact_capacity, reference_temperature, temperature, derivative)
+                    else:
+                        stored = float(contact_capacity[0] @ (temperature-reference_temperature))
+                        require(np.isfinite(stored), "field-mismatch")
+                    energy_history.append(stored)
+                    enthalpy_rate = thermal.archived_bdf_rate(energy_history, timed.meta["seconds"], bdf, substeps)
+                    if not tabulated:
+                        rate = enthalpy_rate
+                    energy = dict(stored=stored, energy_unit=energy_unit, power_unit=power_unit,
+                                  reference_time_s=times[0], bdf=bdf, substeps=substeps,
+                                  temperature_sha256=temperature_record["hash"], storage_rate=rate)
+                    if tabulated:
+                        energy.update(storage_method="tabulated_heat_capacity", enthalpy_rate=enthalpy_rate)
+                    if rate is not None and volume_sources is not None and boundary_conditions is not None:
+                        bulk_reaction = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
+                        volume_power = math.fsum(measure*thermal.prescribed_heat_value(law, times[i])
+                                                 for measure, law in volume_sources)
+                        inward, convective, radiative, shared = thermal.contact_surface_heat(
+                            sol, boundary_conditions, prescribed_nodes, temperature, times[i])
+                        # Native loads use the bulk equations. At prescribed-temperature nodes subtract
+                        # the contribution of adjacent flux faces assembled with the same test functions.
+                        temperature_outward = bulk_reaction-shared+report.get("contact_heat_at_prescribed_"+power_suffix, 0.)
+                        outward = temperature_outward+convective+radiative-inward
+                        bulk = entry["bulk_joule_heat"]["generated"]
+                        joint = report["total_"+power_suffix]
+                        balance = dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
+                                       volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate)
+                        if any(boundary_conditions):
+                            balance.update(temperature_outward=temperature_outward,
+                                           prescribed_inward=inward, convective_outward=convective,
+                                           shared_surface_outward=shared)
+                        if boundary_conditions[1]:
+                            balance["radiative_outward"] = radiative
+                        energy["balance"] = balance
+                    entry["contact_thermal_energy"] = energy
                 if induction:
                     report = entry["bulk_joule_heat"]
                     key, _, _ = thermal.reaction_measure(sol)

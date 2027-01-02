@@ -3230,9 +3230,12 @@ def issues(state, model, refs=None):
             resistance = pair.get("electrical_resistance", "0")
             law = contact_resistance_table(model, resistance)
             serial = int(study.get("np", 1) or 1) == 1
-            if law and not (joule_assembly and stationary and sdim in ("2D", "2Daxi", "3D") and serial):
-                issue("Use stationary Joule Heating with one Elmer process for temperature-dependent joint resistance.",
+            if law and not (joule_assembly and serial and (stationary or transient and sdim == "2D")):
+                issue("Use stationary or planar Time Dependent Joule Heating with one Elmer process.",
                       "contact-resistance-temperature-study", node=pair, field="electrical_resistance")
+            if law and transient and units.evaluate(pair.get("rth", "0"), parameters) > 0.:
+                issue("Use continuous thermal contact with transient temperature-dependent joint resistance.",
+                      "contact-resistance-thermal-continuity", node=pair, field="rth")
             if joule_assembly and (law or units.evaluate(resistance, parameters) > 0):
                 faces = scope["entities"]["boundary"]
                 face_dimension = 3 if sdim == "3D" else 2
@@ -3365,8 +3368,8 @@ def issues(state, model, refs=None):
                 law = temperature_table(model, material.get("values").get(key, ""), key)
                 if not law or key == "E" and not expansion:
                     continue
-                if key == "sigma" and resistive_heating and transient:
-                    issue("Use a stationary study for temperature-dependent electrical conductivity at a resistive contact.",
+                if key == "sigma" and resistive_heating and transient and sdim != "2D":
+                    issue("Use a stationary or planar Time Dependent study for temperature-dependent conductivity at a resistive contact.",
                           "contact-conductivity-feedback-study", node=material, field=key)
                 label = "Young’s modulus" if key == "E" else name.replace("-", " ")
                 if key not in ("mu", "E") and configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):

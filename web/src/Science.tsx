@@ -388,6 +388,7 @@ type BulkJouleHeatReport = {
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
     power_W_per_m?: number; power_W?: number; profile_sha256: string; source_fraction?: number;
+    source_power_W_per_m?: number; destination_power_W_per_m?: number;
     area_m2?: number; maximum_trace_error_V?: number; maximum_relative_trace_error?: number;
     maximum_relative_flux_error?: number }[]
   revolved?: boolean
@@ -404,7 +405,10 @@ type ContactJouleHeatReport = {
   total_W_per_m?: number
   total_W?: number
   potential_sha256: string
-  precursor_sha256: string
+  precursor_sha256?: string
+  native_current_feedback?: boolean
+  temperature_sha256?: string
+  volume_current_sha256?: string
   partition: 'equal' | 'prescribed'
   conductivity_feedback?: { iterations: number; initial_contact_power: number;
     potential_tolerance_V: number; maximum_potential_change_V: number; temperature_tolerance_K?: number;
@@ -4917,10 +4921,12 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       'maximum_feedback_potential_change_V', 'feedback_potential_tolerance_V'] : []),
     ...(feedback?.temperature_sha256 ? ['temperature_sha256', 'precursor_temperature_sha256',
       'maximum_feedback_temperature_change_K', 'feedback_temperature_tolerance_K'] : []),
+    ...(report.native_current_feedback ? ['temperature_sha256', 'volume_current_sha256'] : []),
     ...(direct === undefined ? [] : ['contact_heat_at_prescribed'+suffix])]
   const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
     report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
-    pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
+    pair.destination.join(' '), power(pair), pair.source_power_W_per_m ?? power(pair)*fraction(pair),
+    pair.destination_power_W_per_m ?? power(pair)*(1-fraction(pair)), total,
     outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
     ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
     ...(fluxFit ? [pair.maximum_relative_flux_error] : []),
@@ -4935,6 +4941,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
       feedback.maximum_potential_change_V, feedback.potential_tolerance_V] : []),
     ...(feedback?.temperature_sha256 ? [feedback.temperature_sha256, feedback.precursor_temperature_sha256,
       feedback.maximum_temperature_change_K, feedback.temperature_tolerance_K] : []),
+    ...(report.native_current_feedback ? [report.temperature_sha256, report.volume_current_sha256] : []),
     ...(direct === undefined ? [] : [direct])])
   return {columns, rows}
 }
@@ -4985,6 +4992,7 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
+      ...(report.native_current_feedback ? [['Electrothermal feedback', 'Coupled at each time step']] as [string, string][] : []),
       ...(feedback ? [
         [feedback.temperature_sha256 ? 'Electrothermal feedback' : 'Conductivity feedback',
           `${feedback.iterations} coupled solves`],
@@ -5009,11 +5017,11 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
         ? [['Drive current density', describe(report.current_density_A_m2) + ' A/m²'] as [string, string]] : []),
       ...(report.spatial && report.reference_current_density_A_m2 !== undefined
         ? [['Reference drive current density', describe(report.reference_current_density_A_m2) + ' A/m²'] as [string, string]] : []),
-      ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5
+      ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5 && !report.native_current_feedback
         ? [[pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit]]
         : [
-            [pair.label + ' · source', describe(power(pair)*fraction(pair)) + ' ' + unit],
-            [pair.label + ' · destination', describe(power(pair)*(1-fraction(pair))) + ' ' + unit],
+            [pair.label + ' · source', describe(pair.source_power_W_per_m ?? power(pair)*fraction(pair)) + ' ' + unit],
+            [pair.label + ' · destination', describe(pair.destination_power_W_per_m ?? power(pair)*(1-fraction(pair))) + ' ' + unit],
           ]),
       ...report.pairs.flatMap((pair): [string, string][] => [
         ...(pair.area_m2 === undefined ? [] : [[pair.label + ' · contact area', describe(pair.area_m2) + ' m²'] as [string, string]]),

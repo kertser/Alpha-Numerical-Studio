@@ -637,7 +637,9 @@ class StudyRunner:
                             predictor_potential = None
                             if (sif.meta.get("electrical_contacts")
                                     and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
-                                    {"physics.ec", "physics.ht"} and not sif.meta.get("contact_conductivity_feedback")):
+                                    {"physics.ec", "physics.ht"} and not (
+                                        sif.meta.get("contact_conductivity_feedback") or sif.meta.get("contact_transient_feedback")
+                                    )):
                                 joint_heat, predictor_hash, predictor_potential = self._contact_heat(
                                     sif_args, sif.meta["electrical_contacts"], mesh, step, job, total,
                                     sif.meta.get("contact_joule_drive"))

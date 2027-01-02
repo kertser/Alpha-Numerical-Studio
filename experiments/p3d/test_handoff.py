@@ -2121,3 +2121,131 @@ def test_spatial_joint_resistance_temperature_gradient(tmp_path):
             assert heat["contact_heat_at_prescribed_W"] == pytest.approx(clamp_power, rel=.01)
         print("Spatial joint resistance", job["run"], contact["current"], heat["total_W"],
               heat["contact_heat_at_prescribed_W"], heat["residual_W"], detail["maximum_relative_flux_error"], flush=True)
+
+
+def test_transient_joint_resistance_with_native_current(tmp_path):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    half_length, width = .01, .01
+    conductivity, sigma, capacity = 1., 80., 1e6
+    voltage, ambient, base, slope = 1.15, 300., .00015, .0000075
+    interval, count = .25, 64
+    with Service.blank(tmp_path/"transient-joint-feedback") as service:
+        a = Author(service)
+        a.edit("component", dimension="2D")
+        for interface in ("ht", "ec", "mp.jh", "time"):
+            a.interface(interface)
+        a.insert("rectangle", w="10[mm]", h="10[mm]")
+        a.insert("rectangle", x="10[mm]", w="10[mm]", h="10[mm]")
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        pair, = [row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity"]
+        a.edit("define", kind="func.interp", name="jointResistance", argument="temperature", argument_unit="K",
+               output_unit="ohm*m^2", table=[dict(x=f"{t}[K]", y=f"{base+slope*(t-ambient):.12g}[ohm*m^2]")
+                                            for t in (295, 345)])
+        a.edit("configure", node=pair, fields=dict(electrical_resistance="jointResistance(T)"))
+        a.assign("material", [1, 2], k="1[W/(m*K)]", sigma="80[S/m]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        a.assign("ht.init", T0="300[K]")
+        faces = a.shape["entities"]["boundary"]
+        left, right = [next(face["number"] for face in faces if np.allclose(face["bounds"][::3], x, atol=1e-9))
+                       for x in (0., 2*half_length)]
+        a.assign("ec.ground", [left])
+        a.assign("ec.pot", [right], V0="1.15[V]")
+        a.assign("ht.temperature", [left, right], T0="300[K]")
+        a.size(".55[mm]")
+        view = a.science()
+        a.edit("configure-time", study=view["study"], interval="0.25[s]", outputs=count, substeps=1, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        reference = contact_feedback_slab_reference(half_length, conductivity, sigma, capacity, voltage,
+                                                    ambient, base, slope, interval, count)
+        assert len(result["series"]) == count
+        max_temperature_error = np.zeros(len(reference))
+        balances = 0
+        max_balance = 0.
+        with solution_archive(service.artifact(address), source) as sol:
+            for index, (frame, (temperature, density, flux)) in enumerate(zip(result["series"], reference, strict=True)):
+                heat = frame["contact_joule_heat"]
+                contact, = frame["electrical_contacts"]
+                assert heat["native_current_feedback"]
+                assert contact["resistance_result"]["table"] == "jointResistance"
+                assert abs(contact["current"]) == pytest.approx(width*density, rel=.003)
+                assert heat["total_W_per_m"] == pytest.approx(width*flux, rel=.006)
+                assert heat["potential_sha256"] == next(field["hash"] for field in frame["fields"]
+                                                       if field["name"] == "potential")
+                if balance := frame["contact_thermal_energy"].get("balance"):
+                    balances += 1
+                    max_balance = max(max_balance, abs(balance["residual"]))
+                contact_nodes = np.unique(np.concatenate([cells.ravel() for number in contact["source"]
+                                                          for _, cells in sol.topo.bnd[number]]))
+                actual = sol.arrays(index)["temperature"][contact_nodes]
+                max_temperature_error[index] = np.max(abs(actual-temperature))
+        assert max_temperature_error.max() < .055
+        assert max_temperature_error[7:].max() < .003
+        assert balances == count-2
+        assert max_balance < .0001
+        print("Transient contact feedback",job["run"], max_temperature_error.max(),
+              max_temperature_error[7:].max(), max_balance, heat["total_W_per_m"], flush=True)
+
+
+def contact_feedback_slab_reference(length, conductivity, sigma, capacity, voltage,
+                                    ambient, base, slope, interval, outputs):
+    """Mirrored finite-volume half-slab with independent electrical and contact-heat iteration."""
+    import numpy as np
+
+    cells = 144
+    spacing = length/cells
+    substeps = 10
+    dt = interval/substeps
+    off_diagonal = -conductivity/spacing**2
+    transient = capacity/dt
+    clamp = np.zeros(cells)
+    clamp[0] = -2*off_diagonal*ambient
+    contact_face = np.zeros(cells)
+    contact_face[-1] = 1/spacing
+
+    def diagonal(a0):
+        values = np.full(cells, a0*transient-2*off_diagonal)
+        values[0] -= off_diagonal
+        values[-1] += off_diagonal
+        for cell in range(1, cells):
+            values[cell] -= off_diagonal**2/values[cell-1]
+        return values
+
+    def solve(diag, rhs):
+        out = rhs.copy()
+        for cell in range(1, cells):
+            out[cell] -= off_diagonal*out[cell-1]/diag[cell-1]
+        out[-1] /= diag[-1]
+        for cell in range(cells-2, -1, -1):
+            out[cell] = (out[cell]-off_diagonal*out[cell+1])/diag[cell]
+        return out
+
+    operators = [(d, solve(d, np.ones(cells)), solve(d, contact_face)) for d in (diagonal(1), diagonal(1.5))]
+    old = older = np.full(cells, ambient)
+    reference = []
+    for step in range(outputs*substeps):
+        diag, bulk, contact = operators[bool(step)]
+        history = old if step == 0 else 2*old-.5*older
+        baseline = solve(diag, clamp+transient*history)
+        lo, hi = ambient, ambient+30
+        for _ in range(40):
+            estimate = (lo+hi)/2
+            resistance = base+slope*(estimate-ambient)
+            current = voltage/(2*length/sigma+resistance)
+            flux = .5*current**2*resistance
+            profile = baseline+current**2/sigma*bulk+flux*contact
+            if profile[-1]+flux*spacing/(2*conductivity) > estimate:
+                lo = estimate
+            else:
+                hi = estimate
+        older, old = old, profile
+        if (step+1) % substeps == 0:
+            reference.append((estimate, current, 2*flux))
+    return reference

@@ -1088,10 +1088,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             expression = pair.get("electrical_resistance", "0")
             name = resistance_table_name(expression)
             if name:
-                if (step.kind != "study.stationary" or nproc != 1 or active_kinds != {"ec", "ht"}
+                if (step.kind not in ("study.stationary", "study.time") or nproc != 1 or active_kinds != {"ec", "ht"}
                         or len(src) != 1 or len(dst) != 1
                         or any(cartesian_face(geo.bbox_of["boundary"][face], ctx.sdim) is None for face in src + dst)):
-                    raise SifError("Temperature-dependent joint resistance requires stationary Joule Heating "
+                    raise SifError("Temperature-dependent joint resistance requires Joule Heating "
                                    "with one process and matching Cartesian boundaries.")
                 samples = ctx.interp.get(name)
                 if not samples or any(not np.isfinite([t, r]).all() or min(t, r) <= 0 for t, r in samples):
@@ -1139,9 +1139,34 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         any("resistance_law" in row for row in electrical_contacts) or any(
             isinstance(value := material.get("Electric Conductivity"), SifValue) and "Temperature" in value.depends
             for material in mat.values())))
-    if contact_feedback and (step.kind != "study.stationary" or nproc != 1):
-        raise SifError("Use a serial stationary study for temperature-dependent electrical conductivity at a resistive contact.")
-    if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
+    dynamic_contact = bool(contact_feedback and step.kind == "study.time")
+    if contact_feedback and nproc != 1:
+        raise SifError("Use one solver process for electrothermal contact feedback.")
+    if dynamic_contact:
+        if ctx.comp.get("sdim") != "2D":
+            raise SifError("Transient electrothermal contact feedback requires a planar component.")
+        temperature_jumps = {row["pair"] for row in thermal_contacts}
+        for contact in electrical_contacts:
+            if "resistance_law" in contact and contact["pair"] in temperature_jumps:
+                raise SifError("Use a continuous thermal contact with transient temperature-dependent joint resistance.")
+            faces = contact["source"] + contact["destination"]
+            axes = {cartesian_face(geo.bbox_of["boundary"][b], 2) for b in faces}
+            if len(contact["source"]) != 1 or len(contact["destination"]) != 1 or len(axes) != 1 or None in axes:
+                raise SifError("Use a matching pair of straight edges for transient electrothermal contact feedback.")
+            contact["normal_axis"], = axes
+            current_name = f'Volume Current {contact["normal_axis"]+1}'
+            fraction = contact["source_heat_fraction"]
+            local_resistance = (contact["resistance_law"]["table"]+"(T)" if "resistance_law" in contact
+                                else fmt_num(contact["resistance_ohm_m2"]))
+            variables = {"T": "Temperature", "joint_current": current_name}
+            for side, share in (("source", fraction), ("destination", 1-fraction)):
+                formula = ctx._inline_interp(f"({share})*({local_resistance})*joint_current^2", force_compact=True)
+                names, code = units.to_matc(formula, {}, variables, ctx.matc_defs)
+                boundary, = contact[side]
+                if "Heat Flux" in bc[boundary]:
+                    raise SifError("Use the paired contact heat source as the heat flux on these boundaries.")
+                bc[boundary]["Heat Flux"] = SifValue(f'Variable {", ".join(names)}\n    Real MATC "{code}"', tuple(names))
+    elif electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
             from .contact_joule import (
@@ -1238,7 +1263,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
-    contact_ambient_radiation = (bool(contact_heat) and step.kind == "study.time"
+    contact_ambient_radiation = (bool(contact_heat or dynamic_contact) and step.kind == "study.time"
                                  and any(values.get("Radiation") == "Idealized" for values in bc.values()))
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
     solvers: list[SolverEntry] = []
@@ -1252,6 +1277,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     induction_feedback = bool(induction and induction.enabled and magnetic
                               and "temperature" in ctx.phys_nonlinear.get(magnetic.tag, ()))
     first = "physics.ht" if thermal_first else "physics.mf" if induction and induction.enabled else None
+    if dynamic_contact:
+        first = "physics.ec"
     for ph in sorted(ctx.active, key=lambda p: (p.kind == "physics.tds", p.kind != first)):
         ctx._current_physics = ph
         pd = physics_def(ph.kind)
@@ -1275,7 +1302,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             s.keywords["Calculate Loads"] = True
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
-            if ((thermal_contacts or contact_heat) and s.physics.kind == "physics.ht"
+            if ((thermal_contacts or contact_heat or dynamic_contact) and s.physics.kind == "physics.ht"
                     or electrical_contacts and s.physics.kind == "physics.ec"):
                 s.keywords["Calculate Loads"] = True
         if mechanical_contacts and s.physics is solid_contact and not s.post:
@@ -1335,7 +1362,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                                      for heating in contact_heat]
     if contact_drive:
         meta["contact_joule_drive"] = contact_drive
-    if contact_feedback:
+    if dynamic_contact:
+        meta["contact_transient_feedback"] = True
+    elif contact_feedback:
         meta["contact_conductivity_feedback"] = True
     if contact_ambient_radiation:
         meta["contact_ambient_radiation"] = "newton"
