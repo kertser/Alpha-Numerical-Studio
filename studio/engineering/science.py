@@ -85,7 +85,7 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "spf.gravity": ("gx", "gy", "gz"), "spf.vf": ("Fx", "Fy", "Fz"),
               "es.infinity": (), "es.pot": ("V0",), "es.ground": (), "es.init": ("V0",), "es.scd": ("rs",),
               "es.scharge": ("rv",), "es.terminal": ("V0",), "ec.ncd": ("Jn",),
-              "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",),
+              "solid.roller": (), "solid.symmetry": (), "solid.spring": ("k",), "solid.stop": ("gap",),
               "solid.damp": ("alpha", "beta"), "solid.maxwell": ("eta",),
               "solid.plastic": ("yield_stress", "hardening", "end_plastic_strain"),
               "solid.disp": ("ux",), "solid.bodyload": ("Fx", "Fy", "Fz"),
@@ -226,7 +226,7 @@ def variant_of(node):
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
-            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
+            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
 SOLIDS = ("Copper", "Aluminum", "Structural steel", "Stainless steel 304", "Titanium beta-21S",
@@ -544,7 +544,7 @@ SOLID_ELECTRODE = ("cd.electrode", "cd.ies", "cd.egnd", "cd.encd", "cd.epot")
 PLANAR_ONLY = ("plate", "mf")
 PLANAR = ("ec", "es", "cd", "tds", "pde", "ht", "spf", "acpr", "solid", *PLANAR_ONLY)
 PLANAR_SOLID = ("solid.rotframe", "solid.fixed", "solid.disp", "solid.bload", "solid.bodyload",
-                "solid.symmetry", "solid.roller", "solid.damp", "solid.maxwell", "solid.plastic")
+                "solid.symmetry", "solid.roller", "solid.damp", "solid.maxwell", "solid.plastic", "solid.stop")
 SPHERICAL = ("acpr.efc", "acpr.swr", "es.infinity")
 
 
@@ -1448,6 +1448,9 @@ def assign(state, model, scope, change, node):
                 default = next(p["initial"] for p in spec["fields"] if p["key"] == key)
                 fields = dict(fields, **{key: node.get(key, default) if node else default})
     selected = members(state, scope, change, spec["level"], variant)
+    if kind == "solid.stop":
+        require(len(selected) == 1 and rigid_stop_frame(scope, selected[0], model.component.get("sdim")),
+                "rigid-stop-face")
     if kind == "ht.enclosure":
         require(all(len(face["up"]) == 1 for face in selected), "radiation-exterior-faces")
         model.component.child("mesh").props["order"] = "1"
@@ -2556,6 +2559,8 @@ def evaluate(model):
                 require(val > 0, "nonpositive", field=k)
             elif kind == "solid.plastic":
                 require(val >= 0 if k == "hardening" else val > 0, "range", field=k)
+            elif kind == "solid.stop":
+                require(val >= 0, "range", field=k)
             elif kind == "acpr.src":
                 pass  # signed peak phasor components
             elif kind == "acpr.swr" and k == "p0":
@@ -2799,6 +2804,41 @@ def symmetry_axis_edges(scope):
     edges = scope["entities"]["boundary"]
     tolerance = 32 * math.ulp(max((abs(edge["bounds"][3]) for edge in edges), default=0.))
     return {edge["number"] for edge in edges if max(abs(edge["bounds"][i]) for i in (0, 3)) <= tolerance}
+
+
+def rigid_stop_frame(scope, face, sdim):
+    from studio.core.sif import flow_axis
+
+    if len(face["up"]) != 1:
+        return None
+    domain = scope["entities"]["domain"][face["up"][0]-1]
+    frame = flow_axis(face["bounds"], domain["bounds"], 3 if sdim == "3D" else 2)
+    return frame if frame and (sdim != "2Daxi" or frame[0] == 1) else None
+
+
+def rigid_stop_faces(scope, solid, sdim):
+    faces = scope["entities"]["boundary"]
+    for feature in solid.children:
+        if feature.kind != "solid.stop" or not feature.enabled or not feature.meta.get("assignment"):
+            continue
+        if len(feature.selection.entities) == 1:
+            face, = feature.selection.entities
+            yield feature, face, rigid_stop_frame(scope, faces[face-1], sdim)
+
+
+def shares_stop_normal(scope, face, axis, solid, sdim):
+    boundaries = scope["entities"]["boundary"]
+    edges = scope["entities"].get("edge", ())
+
+    def points(number):
+        children = boundaries[number-1]["down"]
+        return {p for child in children for p in edges[child-1]["down"]} if sdim == "3D" else set(children)
+
+    stop_points = points(face)
+    return any(stop_points.intersection(points(other)) for condition in solid.children
+               if condition.enabled and condition.meta.get("assignment") and
+               (condition.kind == "solid.fixed" or condition.kind == "solid.disp" and condition.get("on"+"xyz"[axis]))
+               for other in condition.selection.entities)
 
 
 def magnetic_axis_exclusions(scope, kind):
@@ -3173,6 +3213,19 @@ def issues(state, model, refs=None):
             if kinds.intersection(("solid.maxwell", "solid.damp", "solid.roller", "solid.symmetry", "solid.spring")):
                 issue("Use fixed or component displacement restraints and mechanical loads with J2 Plasticity.",
                       "plastic-constraints", node=plastic[0])
+        if "solid.stop" in kinds:
+            stops = list(rigid_stop_faces(scope, solid, comp.get("sdim")))
+            if (len(stops) != 1 or not study or not study.child("study.stationary") or expansion
+                    or solid.get("nlgeom") or len(scope["entities"]["domain"]) != 1 or scope.get("assembly")
+                    or kinds.intersection(("solid.roller", "solid.symmetry"))):
+                problems.append("Use one rigid stop on a stationary small-strain solid with component restraints.")
+            for stop, face, frame in stops:
+                if frame is None:
+                    issue("Select an exterior face at a Cartesian extreme or an axial end in axisymmetry.",
+                          "rigid-stop-face", node=stop, field="selection")
+                elif shares_stop_normal(scope, face, frame[0], solid, comp.get("sdim")):
+                    issue("Keep the normal displacement free at the stop, including shared edge and corner nodes.",
+                          "rigid-stop-restraint", node=stop, field="selection")
         axis_symmetry = False
         if comp.get("sdim") == "2Daxi" and (harmonic or transient or modal):
             edges = symmetry_axis_edges(scope)

@@ -353,6 +353,23 @@ type ResolvedInlet = {
 }
 type HeatReaction = { boundaries: number[] } & ({ outward_W: number } | { outward_W_per_m: number })
 type PlasticState = { cells: number; checksum: string; minimum: number; maximum: number }
+type RigidStopReport = {
+  boundary: number
+  axis: 'x' | 'y' | 'z'
+  outward_sign: 1 | -1
+  clearance_m: number
+  minimum_gap_m: number
+  maximum_gap_m: number
+  status: 'open' | 'touching' | 'engaged'
+  compressive_force: number
+  force_unit: 'N' | 'N/m'
+  measure: number
+  measure_unit: 'm' | 'm²'
+  mean_pressure_Pa: number
+  revolved: boolean
+  contact_load_sha256: string
+  displacement_sha256: string
+}
 type BulkJouleHeatReport = {
   domains: { domain: number; power: number }[]
   generated: number
@@ -506,6 +523,7 @@ export type Job = {
     electrode_geometry?: '2D' | '2Daxi' | '3D'
     bulk_joule_heat?: BulkJouleHeatReport
     plastic_state?: PlasticState
+    rigid_stop?: RigidStopReport
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
       electrode: number
@@ -3781,6 +3799,8 @@ export function Science({
                         ? onAnalyze : undefined} />}
                     {result.plastic_state && result.source?.quantity.study === 'time' &&
                       <PlasticStateSummary report={result.plastic_state} source={result.source} />}
+                    {result.rigid_stop && result.source &&
+                      <RigidStopSummary report={result.rigid_stop} source={result.source} />}
                     {result.foam?.tank && result.source && (
                       <>
                         <FreeSurfaceResults key={job.run} report={result.foam.tank} source={result.source}
@@ -4471,6 +4491,34 @@ function PlasticStateSummary({ report, source }: { report: PlasticState; source:
     ]} />
     <small>Elmer archived one equivalent plastic strain value per element at this time.</small>
     <div className="engineering-actions"><button type="button" onClick={exportState}>Export element summary (CSV)</button></div>
+  </PropertySection>
+}
+
+function RigidStopSummary({ report, source }: { report: RigidStopReport; source: FieldSource }) {
+  const direction = (report.outward_sign === 1 ? '+' : '−') + report.axis.toUpperCase()
+  function exportContact() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'contact_load_sha256', 'displacement_sha256',
+      'boundary', 'axis', 'outward_sign', 'state', 'initial_clearance_m', 'minimum_gap_m', 'maximum_gap_m',
+      'compressive_force', 'force_unit', 'measure', 'measure_unit', 'mean_pressure_Pa', 'revolved']
+    const row = [source.run, source.revision, source.artifact, source.mesh_hash,
+      report.contact_load_sha256, report.displacement_sha256, report.boundary, report.axis, report.outward_sign,
+      report.status, report.clearance_m, report.minimum_gap_m, report.maximum_gap_m, report.compressive_force,
+      report.force_unit, report.measure, report.measure_unit, report.mean_pressure_Pa, report.revolved ? 'Yes' : 'No']
+    const csv = [columns, row].map(values => values.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], {type: 'text/csv'}), source.run + '-rigid-stop.csv')
+  }
+  return <PropertySection title="Rigid stop results">
+    <PropertyFacts rows={[
+      ['State', report.status.charAt(0).toUpperCase() + report.status.slice(1)],
+      ['Boundary', report.boundary + ' · outward ' + direction],
+      ['Initial clearance', describe(report.clearance_m) + ' m'],
+      ['Remaining clearance', describe(report.minimum_gap_m) + ' … ' + describe(report.maximum_gap_m) + ' m'],
+      ['Compressive force', describe(report.compressive_force) + ' ' + report.force_unit],
+      ['Mean pressure over the selected face', describe(report.mean_pressure_Pa) + ' Pa'],
+    ]} />
+    <small>{report.revolved ? 'The reaction and area include the full revolution.' :
+      report.force_unit === 'N/m' ? 'Force is reported per metre of section depth.' : 'The reaction is integrated over the selected face.'}</small>
+    <div className="engineering-actions"><button type="button" onClick={exportContact}>Export stop results (CSV)</button></div>
   </PropertySection>
 }
 

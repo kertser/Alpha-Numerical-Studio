@@ -343,6 +343,10 @@ feature("solid.roller", "Roller", "rol", "feature_boundary", "boundary", "bc",
 feature("solid.symmetry", "Symmetry", "sym", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {"Normal-Tangential Displacement": True, "Displacement 1": 0.0},
         equation=r"$\mathbf{u}\cdot\mathbf{n} = 0$")
+feature("solid.stop", "Rigid Stop", "stop", "feature_boundary", "boundary", "bc", None,
+        props=[Prop("gap", "Initial clearance:", default="0", unit="m", section="Rigid Stop", symbol="g")],
+        description="A rigid plane limits outward travel of the selected exterior face. Tangential motion remains free.",
+        equation=r"$\mathbf{u}\cdot\mathbf{n}\le g$")
 
 
 def _solid_bload(n, ctx, d=None):
@@ -504,6 +508,10 @@ def _solid_solvers(ph, ctx):
     if ctx.step.kind == "study.stationary" and not any(
             n.enabled and n.kind in ("solid.roller", "solid.symmetry") for n in ph.children):
         s["Calculate Loads"] = True
+    if ctx.step.kind == "study.stationary" and any(n.kind == "solid.stop" and n.enabled and n.meta.get("assignment")
+                                                 for n in ph.children):
+        s.update({"Apply Limiter": True, "Calculate Loads": True,
+                  **ctx.solver_settings(ph, nonlin(maxit=30, tol=1e-9))})
     if ctx.step.kind == "study.time" and maxwell_materials(ph):
         # The ordinary VTU stress projector reports the elastic trial stress.
         # Keep the assembled mechanical reactions and omit that projection.
@@ -555,7 +563,7 @@ define_physics(PhysicsDef(
              "w": ("Displacement 3", "Displacement field, z component", "m")},
     defaults=[("solid.lemm", "domain"), ("solid.init", "domain"), ("solid.free", "boundary")],
     domain=["solid.lemm", "solid.damp", "solid.maxwell", "solid.plastic", "solid.bodyload", "solid.gravity", "solid.rotframe", "solid.init"],
-    boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.bload", "solid.spring", "solid.free"],
+    boundary=["solid.fixed", "solid.disp", "solid.roller", "solid.symmetry", "solid.stop", "solid.bload", "solid.spring", "solid.free"],
     mat_props=["E", "nu", "rho"], solvers=_solid_solvers, plots=_solid_plots,
     description="Linear elastic stress analysis: stationary, transient (Bossak), eigenfrequencies and frequency "
                 "response with Rayleigh damping. Elmer StressSolver.",

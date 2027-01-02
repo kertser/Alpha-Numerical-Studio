@@ -915,6 +915,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             conversion["samples"].append(conversion_sample(sol, arrays, conversion["rate_s_inv"], conversion_weights))
         extra["statistics"] = {k: fields.summary(v, r, fields.field_nodes(sol, r)) for k, (r, v) in arrays.items()}
         if "solid" in physics:
+            from . import rigid_stop
             from .traction import support_reactions
 
             solid = model.component.child("physics.solid")
@@ -925,6 +926,18 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             reactions = support_reactions(sol, solid)
             if reactions:
                 extra["support_reactions"] = reactions
+            stops = [node for node in solid.children if node.kind == "solid.stop" and node.enabled
+                     and node.meta.get("assignment")]
+            if stops:
+                from studio.core.sif import flow_axis
+
+                stop, = stops
+                face, = stop.selection.entities
+                geometry = mesh.geometry
+                adjacent, = geometry.adj_up["boundary"][face]
+                frame = flow_axis(geometry.bbox_of["boundary"][face], geometry.bbox_of["domain"][adjacent], mesh.sdim)
+                require(frame is not None, "rigid-stop-evidence")
+                extra["rigid_stop"] = rigid_stop.report(sol, face, *frame, intent["inputs"][stop.tag]["gap"]["si"])
     if route and not step:
         primary = names[0] if route != "spf" else "pressure"
         record, array = arrays[primary]

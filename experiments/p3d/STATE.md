@@ -226,6 +226,8 @@ Draft PR #23 qualified `d5e7d47caf050dcbefe291d41e88fd4bdae18262` in [Source CI]
 
 The [Windows and Linux Manager builds](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53220673527) passed on `78785187d8ec594aabcac557416cea02546257d2`, with [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53220680361) on the same revision. The checksum-pinned portable Elmer 26.2.1 lacks the J2 plastic routine. The follow-up candidate includes solver-capability preflight and retains the archive reader on either installation.
 
+The draft now pins `edddb7c4d6a1ab24a07382e2ce2985a3a64f4244`, with axisymmetric J2 and the implementation check for UMATLib. The [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53221712346) passed. [Source CI](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53221719508) runs on the same revision. The grip lesson and stationary rigid-stop contact continue locally.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
@@ -2343,6 +2345,12 @@ The same displacement cycle in a 10 mm radius cylinder gives −2.96619353 N axi
 The checksum-pinned portable Elmer 26.2.1 can open existing J2 archives. To compute, select an Elmer installation that includes the `plastic` routine in UMATLib. Preflight and Compute check the selected installation. The local qualified Elmer 26.2 build supplies the routine. The line search enables converged stepping through localized yielding in the shouldered coupon.
 
 The [editable tensile coupon](design-review/p3d-plastic-tensile-coupon-gallery.png) compares two load cycles on a 520-element meridional mesh. The 90 µm drive gives −4.243538 kN fixed-grip reaction and a maximum equivalent plastic strain of 0.004504 at 0.5 s. When travel returns to zero, reverse loading gives +4.288466 kN and a maximum strain of 0.006485. The 18 µm control stays elastic, with −2.417436 kN at maximum travel and a final reaction below 11 µN. Manager displayed the original projected field in its 1230 × 690 and 860 × 540 galleries. Chromium opened both original archives, checked the native state export and evaluated the [residual strain profile](design-review/p3d-plastic-coupon-profile.png) at 825 px.
+
+### Unilateral contact against a rigid stop
+
+[Rigid Stop](design-review/p3d-rigid-stop-physics.png) accepts one exterior end at a Cartesian extreme and an initial clearance in metres. It uses Elmer's native unilateral displacement limiter. The stationary solid keeps tangential motion free at the stop. Preflight checks the selected orientation and overlapping normal restraints at common edges or corners. [Elmer soft limiters](https://ftp.csc.fi/index/elmer/webinar/02-ElmerWebinar-Multiphysics.pdf#page=46)
+
+At the 40 µm stop, both Cartesian and axisymmetric confined-bar controls give 600 Pa mean compressive pressure. The load is 6 N/m for the planar section with the stop on its negative side, 0.06 N in 3D and 0.188495559 N on the full axial end of the cylinder. The lighter 3D case retains 20 µm clearance with zero compressive load on the same mesh. Displacements agree with the analytical axial profile to within 2 nm on the checksum-pinned portable Elmer. Chromium checked the [open](design-review/p3d-rigid-stop-open.png) and [engaged](design-review/p3d-rigid-stop-engaged.png) archives and their signed direction, force, clearance and original load and displacement checksums at 825 px. Two-body contact, friction and spatial contact pressure remain open.
 
 ### Principal stress axes at extrema
 

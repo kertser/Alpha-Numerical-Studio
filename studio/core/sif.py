@@ -635,6 +635,17 @@ def _cartesian_flow(ctx, b, kws):
     return out
 
 
+def _rigid_stop(ctx, face, feature):
+    adjacent = ctx.geo.adj_up["boundary"].get(face, ())
+    frame = (flow_axis(ctx.geo.bbox_of["boundary"][face], ctx.geo.bbox_of["domain"][adjacent[0]], ctx.sdim)
+             if len(adjacent) == 1 else None)
+    if frame is None:
+        raise SifError(f"{feature.label}: use an exterior face on a Cartesian extreme of the solid.")
+    axis, sign = frame
+    limit = "Upper" if sign > 0 else "Lower"
+    return {f"Displacement {axis+1} {limit} Limit": ctx.value(f"{sign}*({feature.get('gap')})")}
+
+
 def _bc_kind(key: str) -> str | None:
     if key.startswith(("Displacement", "Normal-Tangential Displacement")):
         return "constraint"
@@ -895,10 +906,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 for fn in fns:
                     kws.update(fn(f, ctx, domain))
                 for b in faces:
+                    values = _rigid_stop(ctx, b, f) if f.kind == "solid.stop" else kws
                     if b in per and physics_def(ph.kind).id == "solid":
-                        per[b] = _stack_solid_bc(per[b], kws)
+                        per[b] = _stack_solid_bc(per[b], values)
                     else:
-                        per[b] = dict(kws)
+                        per[b] = dict(values)
         align_flow = ph.kind == "physics.spf" and any(
             f.meta.get("configured") and (f.kind == "spf.symmetry" or
             (f.kind == "spf.wall" and f.get("cond") == "slip")) for f in _features(ph, "boundary"))

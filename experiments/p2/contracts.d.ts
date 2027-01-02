@@ -484,6 +484,7 @@ export type Kind2 =
   | "solid.symmetry"
   | "solid.spring"
   | "solid.disp"
+  | "solid.stop"
   | "solid.bodyload"
   | "solid.gravity"
   | "solid.rotframe"

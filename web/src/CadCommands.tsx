@@ -96,6 +96,7 @@ const art: Record<string, LucideIcon> = {
   'solid.damp': SlidersHorizontal,
   'solid.maxwell': SlidersHorizontal,
   'solid.plastic': SlidersHorizontal,
+  'solid.stop': SlidersHorizontal,
   'tds.esc': Zap,
   'tds.init': Clock3,
   'tds.sym': FlipHorizontal,

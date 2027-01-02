@@ -1063,6 +1063,28 @@ def record_plastic_tensile_coupon(rows):
                               "The grip positions remain prescribed throughout the test.")
 
 
+def record_rigid_stop(rows):
+    scientific = "experiments/p3d/test_rigid_stop.py::test_rigid_stop"
+    interaction = ("experiments/p3d/design-review/p3d-rigid-stop-physics.png and "
+                   "experiments/p3d/design-review/p3d-rigid-stop-engaged.png")
+    implementation = ["studio/core/physics.py", "studio/core/sif.py", "studio/engineering/science.py",
+                      "studio/engineering/rigid_stop.py", "studio/engineering/native.py", "web/src/Science.tsx"]
+    limitation = ("A stationary small-strain solid has one plane rigid stop on a Cartesian end face. "
+                  "Axisymmetry supports axial ends. The native limiter leaves tangential motion free. "
+                  "Results verifies clearance, compressive resultant and mean pressure over the selected face. "
+                  "Contact between two deformable bodies, local pressure maps and friction remain open.")
+    for key in ("node:solid.stop", "feature:solid.stop"):
+        rows.setdefault(key, {}).update(state="Partially qualified", ui="Physics > Rigid Stop",
+                                        implementation=implementation, scientific=scientific,
+                                        interaction=interaction, limitation=limitation)
+    for key in ("node:physics.solid", "node:results.derived"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + implementation))
+        row["scientific"] += " and " + scientific
+        row["interaction"] += " and " + interaction
+        row["limitation"] += " " + limitation
+
+
 def record_pulsed_annular_heater(rows):
     for key in ("file:tools/dev_manager.py", "node:physics.ec", "node:mp.jh", "node:study.time", "node:results.derived"):
         row = rows[key]
@@ -3882,6 +3904,7 @@ def inventory(main, extended, baseline):
     record_revolved_j2_plasticity(ledger["rows"])
     record_j2_solver_capability(ledger["rows"])
     record_plastic_tensile_coupon(ledger["rows"])
+    record_rigid_stop(ledger["rows"])
     return ledger
 
 
